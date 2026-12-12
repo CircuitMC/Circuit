@@ -6,6 +6,9 @@
 #include "../support/net_fakes.hpp"
 #include <circuit/protocol/framing.hpp>
 #include <format>
+#include <memory>
+#include <optional>
+#include <variant>
 #include <vector>
 
 namespace {
@@ -21,12 +24,18 @@ net::Bytes packet(std::uint8_t id, std::size_t size, std::uint8_t fill = 7) {
     return p;
 }
 net::Bytes framed(const net::Bytes& p, std::int32_t threshold) { return protocol::encode_frame(p, threshold); }
+
+std::shared_ptr<test::MemoryPeer> joined(MemoryNetwork& network, std::int32_t protocol = 772) {
+    auto peer = network.connect(protocol);
+    network.admit({peer, {}, {}});
+    return peer;
+}
 } // namespace
 
 CIRCUIT_TEST("an outbox writes one connection's items in the order sent, at flush") {
     MemoryNetwork network(256);
     MemoryOutbox out(network);
-    const auto peer = network.connect();
+    const auto peer = joined(network);
     const auto chunk = out.share(packet(0x27, 900));
     out.send(peer->id(), packet(0x01, 10));
     out.send(peer->id(), chunk);
@@ -43,7 +52,7 @@ CIRCUIT_TEST("a shared frame is the same bytes for every recipient, framed at th
     MemoryNetwork network(256);
     MemoryOutbox out(network);
     std::vector<net::ConnId> viewers;
-    for (int i = 0; i < 5; ++i) viewers.push_back(network.connect()->id());
+    for (int i = 0; i < 5; ++i) viewers.push_back(joined(network)->id());
     for (const std::size_t size : {std::size_t{10}, std::size_t{4000}}) {
         const auto p = packet(0x27, size);
         const auto frame = out.share(p);
@@ -62,7 +71,7 @@ CIRCUIT_TEST("a shared frame is the same bytes for every recipient, framed at th
 CIRCUIT_TEST("a kick is the last item of its connection") {
     MemoryNetwork network;
     MemoryOutbox out(network);
-    const auto a = network.connect(), b = network.connect();
+    const auto a = joined(network), b = joined(network);
     out.send(a->id(), packet(0x01, 4));
     out.kick(a->id(), "Kicked by an operator");
     out.send(a->id(), packet(0x02, 4)); // after the kick: dropped
@@ -74,12 +83,15 @@ CIRCUIT_TEST("a kick is the last item of its connection") {
     out.send(a->id(), packet(0x04, 4));
     out.flush();
     require(network.delivered(a->id()).frames.size() == 1, "nothing reaches a closed connection");
+    const auto batch = network.take_batch();
+    require(batch.events.size() == 3 && batch.events.back().from == a->id() &&
+                std::holds_alternative<net::Leave>(batch.events.back().payload), "the kick publishes one leave after the joins");
 }
 
 CIRCUIT_TEST("items of two outboxes for one connection are ordered by their flushes") {
     MemoryNetwork network;
     MemoryOutbox first(network), second(network);
-    const auto peer = network.connect();
+    const auto peer = joined(network);
     first.send(peer->id(), packet(0x01, 4));
     second.send(peer->id(), packet(0x02, 4));
     second.flush();
@@ -88,20 +100,89 @@ CIRCUIT_TEST("items of two outboxes for one connection are ordered by their flus
     require(d.size() == 2 && d[0] == framed(packet(0x02, 4), 256) && d[1] == framed(packet(0x01, 4), 256), "the second outbox flushed first");
 }
 
-CIRCUIT_TEST("inbound packets come in arrival order, numbered over all connections") {
+CIRCUIT_TEST("one cutoff applies to all connections while the game reads a batch") {
     MemoryNetwork network;
-    const auto a = network.connect(), b = network.connect(769);
-    require(a->protocol() == 772 && b->protocol() == 769, "each peer speaks its protocol");
-    network.receive(*a, packet(0x10, 2));
-    network.receive(*b, packet(0x11, 2));
-    network.receive(*a, packet(0x12, 2));
-    std::vector<net::InboundPacket> in;
-    require(a->take_inbound(in) == 2 && b->take_inbound(in) == 1, "two from a, one from b");
-    require(in[0].packet == packet(0x10, 2) && in[1].packet == packet(0x12, 2) && in[2].packet == packet(0x11, 2), "each peer's in its order");
-    require(in[0].arrival < in[2].arrival && in[2].arrival < in[1].arrival, "arrival numbers merge the peers into one order");
-    std::vector<net::InboundPacket> again;
-    require(a->take_inbound(again) == 0 && again.empty(), "taken packets are gone");
-    network.disconnect(*a);
-    network.receive(*a, packet(0x13, 2));
-    require(a->closed() && a->take_inbound(again) == 0, "a closed connection receives nothing");
+    net::Inbox& inbox = network;
+    net::PlayHost& host = network;
+    require(inbox.take_batch().cutoff == 0, "initial cutoff");
+    const auto a = joined(network), b = joined(network, 769);
+    const auto joins = inbox.take_batch();
+    require(joins.cutoff == 2 && joins.events.size() == 2, "two joins");
+    const auto& first = std::get<net::JoinRequest>(joins.events[0].payload);
+    require(first.peer == a && first.peer->protocol() == 772 && joins.events[0].arrival == 1, "read A");
+    require(first.main_hand == 1 && first.skin_parts == 0 && first.view_distance == 8, "initial client defaults");
+
+    // A#1 and B#2 arrive after the game reads A, before it reads B.
+    host.receive(a->id(), packet(0x10, 2));
+    host.receive(b->id(), packet(0x11, 2));
+    const auto& second = std::get<net::JoinRequest>(joins.events[1].payload);
+    require(second.peer == b && second.peer->protocol() == 769 && joins.events[1].arrival == 2, "read B");
+    require(joins.events.size() == 2 && joins.cutoff == 2, "neither new packet enters this batch");
+
+    host.receive(a->id(), packet(0x12, 2));
+    const auto next = inbox.take_batch();
+    const auto& in = next.events;
+    require(next.cutoff == 5 && in.size() == 3, "all new packets are in the next batch");
+    require(in[0].arrival == 3 && in[0].from == a->id() && std::get<net::Bytes>(in[0].payload) == packet(0x10, 2), "A#1");
+    require(in[1].arrival == 4 && in[1].from == b->id() && std::get<net::Bytes>(in[1].payload) == packet(0x11, 2), "B#2");
+    require(in[2].arrival == 5 && in[2].from == a->id() && std::get<net::Bytes>(in[2].payload) == packet(0x12, 2), "A#3");
+    const auto empty = inbox.take_batch();
+    require(empty.events.empty() && empty.cutoff == next.cutoff, "consumed once, cutoff unchanged");
+}
+
+CIRCUIT_TEST("admission preserves signed properties and initial client settings") {
+    for (const auto protocol : {769, 772}) {
+        MemoryNetwork network;
+        const auto peer = network.connect(protocol);
+        net::Identity identity{"e5c2ef7e-7d4b-4e36-a2ea-ff42fd1bb60c", "Ada", true,
+                               {{"textures", "value", "signature"}, {"unsigned", "data", std::nullopt}}};
+        network.admit({peer, identity, "fr_fr", 12, 0x42, 0});
+        network.admit({peer, {}, {}}); // duplicate configuration acknowledgement
+        const auto batch = network.take_batch();
+        require(batch.events.size() == 1 && batch.events.front().from == peer->id(), "one join");
+        const auto& join = std::get<net::JoinRequest>(batch.events.front().payload);
+        require(join.identity.uuid == identity.uuid && join.identity.name == identity.name && join.identity.verified, "identity");
+        require(join.identity.properties == identity.properties, "ordered properties with and without a signature");
+        require(join.locale == "fr_fr" && join.view_distance == 12 && join.skin_parts == 0x42 && join.main_hand == 0,
+                "the client chose a non-default skin mask and the left hand");
+    }
+}
+
+CIRCUIT_TEST("a leave preserves earlier packets and isolates a reused slot") {
+    MemoryNetwork network;
+    MemoryOutbox out(network);
+    const auto old = joined(network);
+    const auto before = old->id();
+    network.receive(before, packet(0x01, 2));
+    out.send(before, packet(0x02, 1));
+    network.leave(before);
+    const auto current = joined(network);
+    const auto after = current->id();
+    require(before.reactor == after.reactor && before.slot == after.slot && before.generation != after.generation, "new generation");
+    network.receive(before, packet(0x03, 2));
+    network.leave(before);
+    network.receive(after, packet(0x04, 2));
+    out.kick(before, "stale kick");
+    out.flush();
+    require(old->closed() && !current->closed() && network.delivered(after).frames.empty(), "old sends and closes stay isolated");
+
+    const auto batch = network.take_batch();
+    const auto& events = batch.events;
+    require(batch.cutoff == 5 && events.size() == 5, "two joins, two packets, one leave");
+    for (std::size_t i = 0; i < events.size(); ++i) require(events[i].arrival == i + 1, "no holes across event kinds");
+    require(std::get<net::JoinRequest>(events[0].payload).peer == old, "original join");
+    require(events[1].from == before && std::get<net::Bytes>(events[1].payload) == packet(0x01, 2), "packet before close");
+    require(events[2].from == before && std::holds_alternative<net::Leave>(events[2].payload), "original leave");
+    require(std::get<net::JoinRequest>(events[3].payload).peer == current, "replacement join");
+    require(events[4].from == after && std::get<net::Bytes>(events[4].payload) == packet(0x04, 2), "replacement packet only");
+}
+
+CIRCUIT_TEST("disconnecting before admission publishes no play events") {
+    MemoryNetwork network;
+    const auto peer = network.connect();
+    network.receive(peer->id(), packet(0x12, 2));
+    network.leave(peer->id());
+    network.admit({peer, {}, {}});
+    const auto batch = network.take_batch();
+    require(peer->closed() && batch.events.empty() && batch.cutoff == 0, "unadmitted connection stayed outside play");
 }

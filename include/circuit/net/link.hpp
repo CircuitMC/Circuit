@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/protocol/codec.hpp>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <variant>
 #include <vector>
 
 // The boundary between the network layer (net lane: sockets, framing,
@@ -17,8 +20,9 @@
 // by one simulation thread at a time, the one that owns the player (one
 // island; with one simulation thread, that thread), concurrently with the
 // network side. An Outbox is used by one producing thread and hands its
-// contents to the network side at flush(). PlayHost::admit is called by the
-// network side from any of its threads.
+// contents to the network side at flush(). All reactors publish to the same
+// PlayHost. The simulation thread takes one batch from its Inbox per service
+// loop, even when the world clock is paused.
 namespace circuit::net {
 
 using protocol::Bytes;
@@ -38,15 +42,6 @@ struct ConnId {
 // recipient. Immutable once made.
 using Frame = std::shared_ptr<const Bytes>;
 
-// A play packet the client sent: its id and fields (a decrypted, inflated,
-// unframed packet), with the order it arrived in. Arrival numbers increase
-// over all connections of the process, so packets of several players merge
-// into one arrival order.
-struct InboundPacket {
-    std::uint64_t arrival{};
-    Bytes packet; // VarInt id followed by the fields
-};
-
 // The game side's handle of one connection in play.
 class Peer {
 public:
@@ -54,12 +49,9 @@ public:
     [[nodiscard]] virtual ConnId id() const = 0;
     // The protocol number the client speaks (772: 1.21.8, 769: 1.21.4).
     [[nodiscard]] virtual std::int32_t protocol() const = 0;
-    // Appends the play packets received since the last call, in arrival
-    // order, and returns how many. The network side stops reading a
-    // connection whose packets are not taken, which pushes back through TCP.
-    virtual std::size_t take_inbound(std::vector<InboundPacket>& out) = 0;
-    // The connection ended (the client left, a limit closed it, or a kick
-    // was written); nothing more arrives and sends to it are dropped.
+    // Transport state only. The game processes a leave at its position in
+    // the inbox, even if the connection has already closed while reading a
+    // previous batch.
     [[nodiscard]] virtual bool closed() const = 0;
     // Bytes given to the network side for this connection and not yet
     // written: the back-pressure gauge. Above a soft mark the game sends only
@@ -90,29 +82,69 @@ public:
     virtual void flush() = 0;
 };
 
+struct ProfileProperty {
+    std::string name;
+    std::string value;
+    std::optional<std::string> signature;
+    bool operator==(const ProfileProperty&) const = default;
+};
+
 // Who a completed login is.
 struct Identity {
     std::string uuid;       // canonical form with dashes
     std::string name;
     bool verified{};        // confirmed by the session service (online mode); otherwise an offline identity
-    std::vector<std::pair<std::string, std::string>> properties; // name, value (textures), from the session service
+    std::vector<ProfileProperty> properties;
 };
 
 // A connection that finished login and configuration and enters play.
 struct JoinRequest {
     std::shared_ptr<Peer> peer;
     Identity identity;
-    std::string locale;          // as the client's information gave it
-    std::uint8_t view_distance{}; // the client's own setting, before the server's limit
+    std::string locale;            // as the client's information gave it
+    std::uint8_t view_distance{8}; // the client's own setting, before the server's limit
+    std::uint8_t skin_parts{};     // cape through hat, bits 0 through 6
+    std::uint8_t main_hand{1};     // 0 left, 1 right
 };
 
-// The game side, as the network side sees it.
+// Producers publish one join, zero or more raw play packets and one leave
+// for each admitted connection. A failed login produces no events. The full
+// ConnId identifies every operation, so late input or closure of a reused
+// slot cannot affect its new generation.
 class PlayHost {
 public:
     virtual ~PlayHost() = default;
-    // A player enters the world. Called from any network thread; the game
-    // side queues it and places the player at a tick boundary.
     virtual void admit(JoinRequest request) = 0;
+    // Decrypted and inflated, with the VarInt packet id followed by the fields.
+    // The network side bounds queued input per connection and applies TCP
+    // back pressure when the consumer falls behind.
+    virtual void receive(ConnId from, Bytes packet) = 0;
+    virtual void leave(ConnId from) = 0;
+};
+
+struct Leave {};
+
+struct InboundEvent {
+    std::uint64_t arrival{};
+    ConnId from;
+    std::variant<JoinRequest, Bytes, Leave> payload;
+};
+
+struct InboundBatch {
+    std::uint64_t cutoff{}; // last published arrival, unchanged for an empty batch
+    std::vector<InboundEvent> events;
+};
+
+// The consumer side of the same inbox. Publication assigns consecutive
+// arrival numbers starting at 1 across all connections and event kinds.
+// Each take atomically detaches the complete prefix (previous cutoff, cutoff]
+// in publication order. A reserved but unpublished number cannot advance the
+// cutoff. Events published while processing the returned batch wait for the
+// next take. A close never retracts input that was already published.
+class Inbox {
+public:
+    virtual ~Inbox() = default;
+    [[nodiscard]] virtual InboundBatch take_batch() = 0;
 };
 
 } // namespace circuit::net
