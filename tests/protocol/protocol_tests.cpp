@@ -220,6 +220,16 @@ int main() {
                CodecError::too_large, "uncompressed limit");
         reject(Writer().varint(2097152).take(), -1, CodecError::too_large, "frame limit");
         reject(hex({0x80, 0x80, 0x80, 0x01}), -1, CodecError::too_large, "four-byte frame length");
+        // The encoded length, even for a one-byte body, is at most three bytes.
+        const auto overlong = hex({0x81, 0x80, 0x80, 0x00, 0x00});
+        reject(overlong, -1, CodecError::too_large, "four-byte encoding of one, in one read");
+        FrameDecoder split;
+        for (std::size_t i = 0; i < 3; ++i) {
+            require(split.feed(std::span(overlong).subspan(i, 1)).has_value(), "one more length byte");
+            const auto next = split.next();
+            if (i < 2) require(next && !*next, "incomplete length");
+            else require(!next && next.error() == CodecError::too_large, "reject at the third continuation byte");
+        }
         reject(hex({0x00}), -1, CodecError::malformed, "empty frame");
     });
 

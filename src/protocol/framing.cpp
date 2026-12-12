@@ -19,14 +19,10 @@ std::expected<void, CodecError> FrameDecoder::feed(std::span<const std::byte> by
 std::expected<std::optional<Bytes>, CodecError> FrameDecoder::next() {
     Reader r(std::span<const std::byte>(buffer_).subspan(read_));
     const auto length = r.varint();
-    if (!length) {
-        if (length.error() == CodecError::incomplete) {
-            // A frame length longer than three bytes cannot be valid.
-            if (r.remaining() == 0 && buffered() >= 3) return std::unexpected(CodecError::too_large);
-            return std::optional<Bytes>{};
-        }
-        return std::unexpected(length.error());
-    }
+    // A fourth length byte is invalid even when already buffered and
+    // redundant (the encoded value itself may still be small).
+    if (r.position_in_input() > 3 || (!length && buffered() >= 3)) return std::unexpected(CodecError::too_large);
+    if (!length) return std::optional<Bytes>{};
     if (*length <= 0) return std::unexpected(CodecError::malformed);
     if (static_cast<std::size_t>(*length) > limits_.max_frame) return std::unexpected(CodecError::too_large);
     if (r.remaining() < static_cast<std::size_t>(*length)) return std::optional<Bytes>{};
