@@ -126,7 +126,7 @@ bash tools/worktree.sh retarget 2 world # switch a clean slot to another lane br
 bash tools/worktree.sh remove 2         # refused when the slot is dirty or has unpushed commits
 ```
 
-`add` creates `lane/<lane>` from `main` or attaches the branch when it exists, and refuses a fifth worktree. It writes a git-ignored `.circuit-worktree.env` into the worktree, which `tools/check.sh --lane` and the gates read:
+`add` creates `lane/<lane>` from `main` or attaches the branch when it exists, and refuses a fifth worktree. A slot can be a symlink to a managed checkout location. Create the link before `add`, with a distinct, unused destination for each slot. Git and `list` use the resolved paths. The script writes a git-ignored `.circuit-worktree.env` into the worktree, which `tools/check.sh --lane` and the gates read:
 
 | Variable | Meaning |
 | --- | --- |

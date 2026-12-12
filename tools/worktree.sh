@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Linked worktrees for parallel lanes.
 #
-# Slot k (1 to 4) is the directory <main>-wt-<k> next to the main checkout, on branch
+# Slot k (1 to 4) is the directory or symlink <main>-wt-<k> next to the main checkout, on branch
 # lane/<lane>. Each slot has its own build directory, a port range and a work directory, and
 # reads the git-ignored governing documents of the main checkout through $CIRCUIT_MAIN; they
 # are never copied into a worktree.
@@ -44,7 +44,14 @@ here=$(git -C "$script_dir" rev-parse --show-toplevel) || die "not inside a git 
 main=$(git -C "$here" worktree list --porcelain | sed -n '1s/^worktree //p')
 [[ -n $main && -d $main ]] || die "cannot find the main checkout"
 
-slot_path() { printf '%s/%s-wt-%s\n' "$(dirname "$main")" "$(basename "$main")" "$1"; }
+# Git records the physical checkout path. A slot may point at a managed
+# checkout directory that does not exist yet when the slot is added.
+slot_path() {
+    local path
+    path=$(realpath -m -- "$main-wt-$1") || return 1
+    [[ $path != "$main" ]] || die "slot $1 points at the main checkout"
+    printf '%s\n' "$path"
+}
 
 need_slot() {
     [[ ${1:-} =~ ^[1-9][0-9]*$ ]] || die "a slot is a number from 1 to $MAX_SLOTS"
@@ -188,12 +195,14 @@ cmd_env() {
 
 cmd_list() {
     local slot path branch head state first last hooks hook status
+    local -A known=(["$main"]=1)
     printf '%-5s %-44s %-22s %-8s %-6s %s\n' slot path branch head state ports
     printf '%-5s %-44s %-22s %-8s %-6s %s\n' main "$main" \
         "$(git -C "$main" symbolic-ref --quiet --short HEAD 2>/dev/null || echo detached)" \
         "$(git -C "$main" rev-parse --short HEAD)" "$(is_clean "$main" && echo clean || echo dirty)" -
     for ((slot = 1; slot <= MAX_SLOTS; slot++)); do
         path=$(slot_path "$slot")
+        known[$path]=1
         first=$((PORT_ORIGIN + PORT_SPAN * slot))
         last=$((first + PORT_SPAN - 1))
         if is_worktree "$path"; then
@@ -206,7 +215,7 @@ cmd_list() {
         fi
     done
     git -C "$main" worktree list --porcelain | sed -n 's/^worktree //p' | while read -r path; do
-        [[ $path == "$main" || $path == "$(dirname "$main")/$(basename "$main")"-wt-[1-$MAX_SLOTS] ]] && continue
+        [[ -n ${known[$path]:-} ]] && continue
         printf '%-5s %s\n' other "$path"
     done
     hooks=$(git -C "$main" config --get core.hooksPath || true)
