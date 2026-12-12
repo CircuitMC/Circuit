@@ -408,5 +408,6 @@ gate_tree_checks() {
     gate_command_in "$tree" "${prefix}ledger-tools" "$logs/ledger-tools.log" python3 tests/tools/compat_ledger_tests.py
     gate_command_in "$tree" "${prefix}gate-tools" "$logs/gate-tools.log" bash tests/tools/gate_program_list_tests.sh
     gate_command_in "$tree" "${prefix}matrix-tools" "$logs/matrix-tools.log" python3 tests/tools/engine_matrix_tests.py
+    gate_command_in "$tree" "${prefix}bench-tools" "$logs/bench-tools.log" python3 tests/tools/bench_table_tests.py
     gate_command_in "$tree" "${prefix}case-coverage" "$logs/case-coverage.log" bash tests/tools/gate_case_coverage_tests.sh
 }
