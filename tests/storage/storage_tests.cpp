@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <iterator>
 #include <fstream>
+#include <iostream>
 #include <cstring>
 #include <format>
 #include <map>
@@ -896,6 +897,9 @@ int main() {
         }
         const auto before = contents(fs, root);
         const auto child_recovers = [&] {
+            // A sanitizer can flush inherited buffers even on _exit. Keep
+            // completed case reports in the parent process only.
+            std::cout.flush();
             const pid_t pid = ::fork();
             if (pid == 0) {
                 WorldDirectory d(fs, root, bundle_id, rules_id());
