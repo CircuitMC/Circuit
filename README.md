@@ -1,6 +1,6 @@
 # Circuit
 
-Circuit is an experimental Minecraft Java Edition server written in C++23 and built with xmake. Its goal is a server that is faster than the official one on a single thread and that scales across cores: first as independent islands of the world, like Folia, and then with several threads inside one island.
+Circuit is an experimental Minecraft Java Edition server written in C++23 and built with xmake. Its first goal is to match vanilla server behavior on 1.21.4 and 1.21.8 and outperform Paper with one simulation thread. The next goals are independent islands, as in Folia, followed by parallel work within a single island.
 
 ## Status: core restructuring
 
@@ -11,7 +11,7 @@ What the tree contains now:
 - **Contracts** (`src/contracts`): identities, logical time, version bundles, normalized commands, traces and replay records.
 - **Reference rules** (`src/gameplay`): redstone, pistons and moving blocks, containers, hoppers, dispensers and droppers, crafters, furnaces, brewing, fluids, fire, plants and random ticks, light, falling blocks, TNT and explosions, items, experience orbs, arrows, minecarts and boats, chunk tickets, player inventories and menus. The rules are plain functions over `RuleContext` and know nothing about threads or storage.
 - **The oracle** (`tests/oracle`): a sequential executor that applies the rules in the vanilla order. It is the specification of the single-threaded runtime.
-- **Evidence** (`src/evidence`, `tests/fixtures`): the circuit-trace format and runner. The rules match 225 traces recorded on unmodified 1.21.8 servers and 220 on 1.21.4 servers; 31 of them need the official data packs.
+- **Evidence** (`src/evidence`, `tests/fixtures`) includes the circuit-trace format and runner. The oracle matches 231 official traces on 1.21.8 and 226 on 1.21.4. On each version, 32 of these require official data packs and four additional traces have known differences.
 - **Protocol** (`src/protocol`): codec, NBT, framing with limits, item components and packet tables for protocols 772 (1.21.8) and 769 (1.21.4).
 - **Content data** (`src/data`, `src/server`): data packs from the official jar, loot tables, recipes, the recipe book, synchronized registries, packet layouts and the block palette.
 - **Storage** (`src/storage`, `src/server/anvil.cpp`): crash-safe world directories with checkpoints and a write-ahead log, and 1.21.8 Anvil import and export.
@@ -21,13 +21,11 @@ There is no runnable server in this state. See [the roadmap](TODO.md) for the or
 
 ## Direction
 
-1. **A single-threaded runtime in vanilla order.** The rules run on a new world store built for speed (hashed column index, paletted sections, active sets, time-ordered tick queues) and must match the oracle exactly. Target: faster than Paper on one thread.
-2. **Islands.** Groups of chunks that cannot affect each other tick independently on their own clocks, on all cores, without a global tick barrier. Target: faster than Folia.
-3. **Threads inside an island.** Each chunk is a unit of work with an estimated cost. An island whose estimated work does not fit in a tick is divided into connected sub-islands, each with its own execution order, and a thread that falls behind hands the outer chunks of its share to idle threads.
-4. **Networking on PACE**, the project owner's networking library, with coroutine sessions, batched writes and several reactors for large player counts.
-5. **Entities and players in the engine**, with a living-entity base shared by players and mobs, then the player view and gameplay breadth.
+1. **One simulation thread.** Restore the playable server with PACE networking, players in the rule tick and a per-player view. Complete and verify [all vanilla server gameplay](docs/VANILLA_COMPLETION.md) on both versions. Preserve vanilla order and improve performance through compact data layouts and incremental updates. The same full-feature build must beat Paper on equivalent workloads before work on islands begins.
+2. **Independent islands.** Run independent groups of chunks on their own clocks without a global tick barrier. Each island advances on one thread at a time. Verify transfers and recovery, then measure performance against Folia.
+3. **Threads inside an island.** Once independent islands pass their checks, divide work within an overloaded island. Verify causal order, replay and speedup as workers are added.
 
-Every mode keeps the vanilla order where it can. Visible differences of island mode are documented, never silent.
+Strict mode remains the single-threaded reference. Each parallel mode must document any visible differences.
 
 ## Build
 
