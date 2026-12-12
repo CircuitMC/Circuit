@@ -6,20 +6,19 @@ file of the directory into it.
 | Program | Directory |
 | --- | --- |
 | `contract_tests` | `tests/contracts/` |
+| `net_tests` | `tests/net/` |
 | `rules_tests` | `tests/rules/` |
 | `simulation_tests` | `tests/sim/` |
-| `control_tests` | `tests/control/` |
 | `evidence_tests` | `tests/evidence/` |
 | `protocol_tests` | `tests/protocol/` |
-| `storage_tests` | `tests/storage/` |
 | `data_tests` | `tests/data/` |
+| `content_tests` | `tests/content/` |
+| `storage_tests` | `tests/storage/` |
 | `anvil_tests` | `tests/anvil/` |
-| `server_tests` | `tests/server/` |
-| `extension_tests` | `tests/extensions/` (all but `sdk_probe.cpp`, the probe libraries' source) |
-| `runtime_tests` | `tests/runtime/` |
 
-`interface_tests`, `validation_tests`, `plugin_tests` and `parallel_models` are
-single programs without named cases.
+When adding a program, register its `*_tests` target in `xmake.lua` and
+`GATE_PROGRAMS` in `tools/gate/lib.sh` in the same commit. The gate checks
+each active test target appears exactly once in the list.
 
 ## Adding cases
 
@@ -53,7 +52,7 @@ share with other work; new cases go into new files.
 A program runs its cases sorted by name and ends with one summary line:
 
 ```
-server_tests: 99 passed, 0 failed, 0 skipped for a missing jar
+net_tests: 8 passed, 0 failed, 0 skipped for a missing jar
 ```
 
 The exit status is 0 when every case passed, 1 when a case failed, and 2 when
@@ -72,7 +71,7 @@ ephemeral ports and their own temporary directories.
 
 ## Official server jars
 
-Some cases of `server_tests` and `data_tests` read the data packs of the
+Some cases of `content_tests` and `data_tests` read the data packs of the
 official server jars named by `CIRCUIT_VANILLA_JAR_1_21_8` and
 `CIRCUIT_VANILLA_JAR_1_21_4`. They get the paths from
 `circuit::test::official_jar()`. Without a jar such a case leaves out the
@@ -82,16 +81,18 @@ gate cannot pass without having run those checks.
 
 ## Long cases
 
-Four walks over large inputs are several cases each, so that shards divide
-them:
+The following programs split large inputs across cases so that shards
+can share the work.
 
-- `evidence_tests`: the target-version traces (per version) and the
-  repository's fixtures and skeletons, each in four parts;
-- `server_tests`: the official traces with the official data packs, per
-  version in four parts;
-- `storage_tests`: the crash at every file operation, one case per history and
-  storage policy.
+- `evidence_tests` checks each version's traces, the repository's fixtures
+  and the skeletons in four parts each.
+- `content_tests` checks the official traces with the official data packs
+  in four parts per version.
+- `storage_tests` injects a crash at every file operation, with one case
+  per history and storage policy.
+- `simulation_tests` runs each fixed scenario as its own case and divides
+  the 64 random seeds among eight cases.
 
-A part is every fourth file of the sorted directory listing
+Each fixture part takes every fourth file of the sorted directory listing
 (`tests/support/fixture_parts.hpp`), so each file is checked in exactly one
 part.

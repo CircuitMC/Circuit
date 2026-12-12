@@ -255,28 +255,49 @@ gate_judge() {
     gate_record PASS "$step" "$seconds" "${line:0:70}"
 }
 
-# gate_program_list <prefix> <tree>: one step that passes when the tree's test targets (the
-# targets of its xmake.lua whose names end in `_tests`) are exactly GATE_PROGRAMS.
+# gate_program_list <prefix> <tree> [mode]: check the active *_tests targets against
+# GATE_PROGRAMS. Only standalone checks of unconfigured projects omit the mode.
 gate_program_list() {
-    local prefix=$1 tree=$2 targets=() missing=() extra=() target program found detail
+    local prefix=$1 tree=$2 mode=${3:-} targets=() missing=() extra=() target program found detail output
+    local -A listed=()
     if [[ ! -r $tree/xmake.lua ]]; then
         gate_record NOT-RUN "${prefix}program-list" 0 "no xmake.lua in $tree"
         return 1
     fi
-    mapfile -t targets < <(sed -n 's/^[[:space:]]*target("\([A-Za-z0-9_]*_tests\)").*/\1/p' "$tree/xmake.lua" | sort -u)
+    # Ask xmake for the targets active in this build mode. Mark the names so
+    # that xmake diagnostics on stdout cannot become entries in the list.
+    if ! output=$(cd "$tree" && xmake lua -P . -F xmake.lua -c '
+        import("core.project.config")
+        import("core.project.project")
+        if config.load() then print("gate-mode:%s", config.mode() or "") end
+        for name in pairs(project.targets()) do
+            if name:endswith("_tests") then print("gate-target:%s", name) end
+        end'); then
+        printf '%s\n' "$output" >&2
+        gate_record FAIL "${prefix}program-list" 0 "cannot list test targets in $tree"
+        return 1
+    fi
+    if [[ -n $mode ]] && ! grep -Fxq "gate-mode:$mode" <<<"$output"; then
+        gate_record FAIL "${prefix}program-list" 0 "expected a configured $mode build in $tree"
+        return 1
+    fi
+    mapfile -t targets < <(sed -n 's/^gate-target://p' <<<"$output" | LC_ALL=C sort)
     if ((${#targets[@]} == 0)); then
         gate_record FAIL "${prefix}program-list" 0 "no test target in $tree/xmake.lua"
         return 1
     fi
-    for target in "${targets[@]}"; do
-        found=0
-        for program in "${GATE_PROGRAMS[@]}"; do [[ $program == "$target" ]] && found=1; done
-        ((found)) || missing+=("$target")
-    done
     for program in "${GATE_PROGRAMS[@]}"; do
+        if [[ -n ${listed[$program]:-} ]]; then
+            gate_record FAIL "${prefix}program-list" 0 "duplicate in GATE_PROGRAMS: $program"
+            return 1
+        fi
+        listed[$program]=1
         found=0
         for target in "${targets[@]}"; do [[ $program == "$target" ]] && found=1; done
         ((found)) || extra+=("$program")
+    done
+    for target in "${targets[@]}"; do
+        [[ -n ${listed[$target]:-} ]] || missing+=("$target")
     done
     if ((${#missing[@]} || ${#extra[@]})); then
         detail=
@@ -298,7 +319,7 @@ gate_run_programs() {
     local -A shard_cases=()
     if ((${#programs[@]} == 0)); then
         programs=("${GATE_PROGRAMS[@]}")
-        gate_program_list "$prefix" "$tree" || failed=1
+        gate_program_list "$prefix" "$tree" "$mode" || return 1
     fi
     if ! bin=$(gate_binary_directory "$tree" "$mode"); then
         for program in "${programs[@]}"; do

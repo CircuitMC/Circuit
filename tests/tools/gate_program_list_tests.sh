@@ -11,41 +11,68 @@ trap 'rm -rf "$work"' EXIT
 failures=0
 
 expect() {
-    local want=$1 label=$2 tree=$3 rc
+    local want=$1 label=$2 tree=$3 detail=${4:-} mode=${5:-} rc
     gate_steps=()
-    gate_program_list "" "$tree" >"$work/out" 2>&1
+    gate_program_list "" "$tree" "$mode" >"$work/out" 2>&1
     rc=$?
-    if [[ $want == pass && $rc -ne 0 ]] || [[ $want == fail && $rc -eq 0 ]]; then
-        echo "FAIL $label: expected $want, got exit $rc: $(cat "$work/out")"
+    if [[ $want == pass && $rc -ne 0 ]] || [[ $want == fail && $rc -eq 0 ]] ||
+        [[ ${#gate_steps[@]} -ne 1 || ${gate_steps[0]} != *"|program-list|0|"*"$detail"* ]]; then
+        echo "FAIL $label: expected $want '$detail', got exit $rc: $(cat "$work/out")"
         failures=$((failures + 1))
     else
-        echo "ok   $label: $(cut -c1-100 "$work/out")"
+        echo "ok   $label"
     fi
 }
 
 # The repository as it is.
 expect pass "the tree's test targets are the gate's programs" "$root"
 
-# A new test target that the gate list does not name.
-mkdir -p "$work/added"
-cp "$root/xmake.lua" "$work/added/xmake.lua"
-printf '\ntarget("newly_added_tests")\n    set_kind("binary")\ntarget_end()\n' >>"$work/added/xmake.lua"
-expect fail "a test target missing from GATE_PROGRAMS" "$work/added"
-
-# A program the gate list names that is no longer built.
-mkdir -p "$work/removed"
-grep -v '^target("rules_tests")' "$root/xmake.lua" >"$work/removed/xmake.lua"
-expect fail "a gate program that is no longer a target" "$work/removed"
-
-# No build file at all.
-mkdir -p "$work/empty"
-expect fail "a tree without xmake.lua" "$work/empty"
-
 # A program dropped from the gate list.
 saved=("${GATE_PROGRAMS[@]}")
 GATE_PROGRAMS=("${saved[@]:1}")
-expect fail "a program dropped from GATE_PROGRAMS" "$root"
-GATE_PROGRAMS=("${saved[@]}")
+expect fail "a program dropped from GATE_PROGRAMS" "$root" "not in GATE_PROGRAMS: ${saved[0]}"
+
+# Small independent projects keep the failure cases free of package dependencies.
+GATE_PROGRAMS=(base_tests)
+expect fail "a tree without xmake.lua" "$work" "no xmake.lua"
+printf 'target("helper")\ntarget_end()\n' >"$work/xmake.lua"
+expect fail "no test targets" "$work" "no test target in"
+printf 'target("base_tests")\ntarget_end()\n' >"$work/xmake.lua"
+expect fail "a missing build configuration" "$work" "expected a configured debug build" debug
+GATE_PROGRAMS+=(removed_tests)
+expect fail "a listed program that is no longer built" "$work" "not a target of the tree: removed_tests"
+GATE_PROGRAMS=(base_tests base_tests)
+expect fail "the same program twice" "$work" "duplicate in GATE_PROGRAMS: base_tests"
+
+GATE_PROGRAMS=(base_tests)
+printf 'target("newly_added_tests")\ntarget_end()\n' >>"$work/xmake.lua"
+expect fail "a new target" "$work" "not in GATE_PROGRAMS: newly_added_tests"
+GATE_PROGRAMS+=(newly_added_tests)
+printf "target ( 'new-name_tests' )\ntarget_end()\n" >>"$work/xmake.lua"
+expect fail "alternate quoting and spacing" "$work" "not in GATE_PROGRAMS: new-name_tests"
+GATE_PROGRAMS+=(new-name_tests)
+cat >>"$work/xmake.lua" <<'EOF'
+for _, prefix in ipairs({"generated"}) do
+    target(prefix .. "_tests")
+    target_end()
+end
+EOF
+expect fail "a generated target" "$work" "not in GATE_PROGRAMS: generated_tests"
+GATE_PROGRAMS+=(generated_tests)
+cat >>"$work/xmake.lua" <<'EOF'
+if is_mode("release") then
+    target("release_tests")
+    target_end()
+end
+EOF
+expect pass "only active targets are required" "$work"
+(cd "$work" && xmake f -m release -y) || exit 1
+expect fail "the wrong build mode" "$work" "expected a configured debug build" debug
+expect fail "a target enabled by the build mode" "$work" "not in GATE_PROGRAMS: release_tests" release
+GATE_PROGRAMS+=(release_tests)
+expect pass "the configured targets are registered" "$work" "5 test programs" release
+echo 'target(' >>"$work/xmake.lua"
+expect fail "xmake cannot load the project" "$work" "cannot list test targets"
 
 if ((failures)); then
     echo "gate_program_list_tests: $failures failed"

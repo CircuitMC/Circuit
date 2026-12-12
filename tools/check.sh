@@ -43,7 +43,7 @@ if [[ -z $gate ]]; then
     xmake build -y --all
     # shellcheck source=tools/gate/lib.sh
     source tools/gate/lib.sh
-    gate_program_list "" "$PWD"
+    gate_program_list "" "$PWD" debug
     for program in "${GATE_PROGRAMS[@]}"; do
         xmake run "$program"
     done
