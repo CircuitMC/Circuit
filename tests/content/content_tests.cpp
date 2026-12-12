@@ -5,6 +5,7 @@
 // Moved from server_tests when the server was removed for the restructuring.
 #include "../oracle/fixture_executor.hpp"
 #include "../support/check.hpp"
+#include "../support/engine_run.hpp"
 #include "../support/fixture_parts.hpp"
 #include "../../src/server/registries.hpp"
 #include "../../src/server/server_data.hpp"
@@ -363,8 +364,10 @@ int main() {
             const auto& bundle = **contracts::BundleRegistry::find(bundle_id);
             const auto loaded = server::load_server_data(bundle, {jar, {}});
             require(loaded.has_value(), loaded ? "" : loaded.error());
-            const auto game = loaded->game;
-            const auto executor = oracle::oracle_executor([game](const contracts::VersionBundle&) { return game; });
+            const evidence::DataSource packs = [&bundle, game = loaded->game](const contracts::VersionBundle& requested) {
+                require(requested.id == bundle.id && game, "data packs must match the fixture bundle");
+                return game;
+            };
             const auto text = [](const fs::path& p) {
                 std::ifstream in(p, std::ios::binary);
                 return std::string{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
@@ -374,14 +377,22 @@ int main() {
             for (const auto& entry : part_of(all, part, fixture_parts)) {
                 const auto trace = evidence::parse_fixture(text(entry.path()));
                 require(trace.has_value(), entry.path().string());
-                const auto r = evidence::evaluate_fixture(*trace, executor);
-                require(r.outcome == evidence::FixtureReport::Outcome::passed, std::format("{}: {}", entry.path().string(), r.detail));
+                const auto check = [&](const evidence::Fixture& f, const fs::path& path) {
+                    EngineRun run;
+                    const auto r = evidence::evaluate_fixture(f, evidence::engine_executor(run.factory(), packs));
+                    require(r.outcome == evidence::FixtureReport::Outcome::passed, std::format("{}: {}", path.string(), r.detail));
+                    run.finish((path.parent_path().filename() / path.filename()).generic_string());
+                };
+                check(*trace, entry.path());
                 if (!of_loot(*trace)) continue;
                 if (std::string_view(bundle_id) != "java-1.21.8") continue;
                 const auto skeleton = evidence::parse_fixture(text(fixtures / "skeletons" / entry.path().filename()));
-                const auto recorded = evidence::record_fixture(*skeleton, executor);
-                require(recorded && evidence::write_fixture(*recorded) == text(fixtures / "reference" / entry.path().filename()),
+                require(skeleton.has_value(), entry.path().string());
+                const auto recorded = evidence::record_fixture(*skeleton, oracle::oracle_executor(packs));
+                const auto reference = fixtures / "reference" / entry.path().filename();
+                require(recorded && evidence::write_fixture(*recorded) == text(reference),
                         std::format("{}: the reference recording no longer matches", entry.path().filename().string()));
+                check(*recorded, reference);
             }
             if (part == 0) {
                 const auto loot = std::ranges::count_if(all, [&](const fs::directory_entry& e) {
@@ -392,6 +403,30 @@ int main() {
             }
         });
       }
+
+    suite.run("a packed leaves decay run detects an engine ignoring its data", [] {
+        const auto* jar = official_jar("CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) return;
+        const auto& bundle = **contracts::BundleRegistry::find("java-1.21.8");
+        const auto loaded = server::load_server_data(bundle, {jar, {}});
+        require(loaded && loaded->game, "official data");
+        std::ifstream in(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/harness/leaves_decay.ctrace");
+        const std::string text{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+        const auto trace = evidence::parse_fixture(text);
+        require(trace.has_value(), "leaves_decay fixture");
+        // The harness still has the pack. Only the engine loses it.
+        const auto selected = engine_under_test();
+        bool injected = false;
+        const runtime::EngineFactory faulty = [&](const auto& b, auto seed, auto options, const auto* state) {
+            require(options.data == loaded->game && b.id == bundle.id, "the selected engine received the correct pack");
+            injected = true;
+            options.data.reset();
+            return selected(b, seed, options, state);
+        };
+        const auto report = evidence::evaluate_fixture(*trace, evidence::engine_executor(faulty, [&](const auto&) { return loaded->game; }));
+        require(injected && report.outcome == evidence::FixtureReport::Outcome::failed,
+                "the packed observation must detect the missing loot: " + report.detail);
+    });
 
     suite.run("loot tables and recipes of the official packs agree with the official servers", [] {
         // The operator's jars, when given (CIRCUIT_VANILLA_JAR_1_21_8, _1_21_4).

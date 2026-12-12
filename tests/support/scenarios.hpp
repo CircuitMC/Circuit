@@ -375,8 +375,8 @@ inline Scenario transient_head_scenario() {
 // through grass; water stops at a wall. Registry blocks also replace each
 // other and are removed. Named and damaged items pass through hoppers across
 // the edge, and a named item falls into one.
-inline Scenario registry_block_scenario() {
-    return {"registry_blocks", 61, 120, [](Tick t) -> std::vector<CommandBody> {
+inline Scenario registry_block_scenario(std::int32_t protocol = 772) {
+    return {"registry_blocks", 61, 120, [protocol](Tick t) -> std::vector<CommandBody> {
         if (t == 1) return {ticket(1, {0, 0}, 2)};
         const auto dirt = registry_block("dirt");
         const auto top_slab = registry_block("oak_slab", {{"type", "top"}});
@@ -397,10 +397,10 @@ inline Scenario registry_block_scenario() {
             b.push_back(place({22, 1, 10}, blocks::water_source()));
             append(b, {place({15, 1, 14}, blocks::chest()), place({15, 0, 14}, blocks::hopper(D::east)),
                        place({16, 0, 14}, blocks::hopper(D::east)), place({17, 0, 14}, blocks::chest()),
-                       InsertItem{{15, 1, 14}, 0, named(items::stone, 5, "tagged")},
+                       InsertItem{{15, 1, 14}, 0, named(items::stone, 5, "tagged", 0, protocol)},
                        InsertItem{{15, 1, 14}, 1, ItemStack{items::iron_pickaxe, 1, 40}},
-                       InsertItem{{15, 1, 14}, 2, named(items::iron_pickaxe, 1, "worn", 7)},
-                       SpawnItem{at_block(16.5, 3.5, 14.5), {}, named(items::redstone, 3, "dust")}});
+                       InsertItem{{15, 1, 14}, 2, named(items::iron_pickaxe, 1, "worn", 7, protocol)},
+                       SpawnItem{at_block(16.5, 3.5, 14.5), {}, named(items::redstone, 3, "dust", 0, protocol)}});
             return b;
         }
         std::vector<CommandBody> c;
@@ -1309,8 +1309,8 @@ inline Scenario waterlogged_scenario() {
 // Fire across the x=16 chunk edge on a hard world: planks, wool and TNT
 // burning while a player stands near, nothing but rescheduling once the
 // player leaves, and burning again with allowFireTicksAwayFromPlayer.
-inline Scenario fire_scenario() {
-    return {"fire", 61, 300, [](Tick t) -> std::vector<CommandBody> {
+inline Scenario fire_scenario(bool has_away_rule = true) {
+    return {"fire", 61, 300, [has_away_rule](Tick t) -> std::vector<CommandBody> {
         if (t == 1) return {ticket(1, {0, 0}, 1), SetDifficulty{3}, PlayerPresence{{1, 1}, at_block(16.5, 0.0, 2.5)}};
         std::vector<CommandBody> c;
         if (t == 2) {
@@ -1338,7 +1338,7 @@ inline Scenario fire_scenario() {
             c.push_back(SummonEntity{"minecraft:arrow", at_block(10.5, 0.5, 2.5), {0.6, 0.0, 0.0}, 0, 0});
         }
         if (t == 150) c.push_back(PlayerPresence{{1, 1}, {}, false, false});
-        if (t == 200) c.push_back(SetGameRule{"allowFireTicksAwayFromPlayer", 1});
+        if (t == 200 && has_away_rule) c.push_back(SetGameRule{"allowFireTicksAwayFromPlayer", 1});
         return c;
     }, 10};
 }

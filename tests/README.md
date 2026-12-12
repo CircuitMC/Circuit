@@ -63,7 +63,9 @@ the selection or the set of names is invalid.
 | `CIRCUIT_TEST_FILTER=text` | Run only the cases whose names contain the text |
 | `CIRCUIT_TEST_SHARD=i/n` | Of the selected cases, sorted by name, run those whose index modulo `n` is `i` (`0 <= i < n`); `n` processes with `i` from 0 to `n - 1` run every case exactly once |
 | `CIRCUIT_TEST_LIST=1` | Print the selected case names, one per line, and run nothing |
-| `CIRCUIT_TEST_TIMES=1` | Print the duration of each passed case |
+| `CIRCUIT_TEST_TIMES=1` | Print the duration of each passed case and the engine matrix rows |
+| `CIRCUIT_ENGINE=oracle` | Select the engine under test (currently the only engine) |
+| `CIRCUIT_ENGINE_RUNS=1` | Print matrix rows without enabling timings |
 | `CIRCUIT_REQUIRE_JARS=1` | Fail every case that needs an official server jar that was not given |
 
 Use selection variables when running a test binary directly or via `xmake run`.
@@ -94,9 +96,13 @@ can share the work.
   in four parts per version.
 - `storage_tests` injects a crash at every file operation, with one case
   per history and storage policy.
-- `simulation_tests` runs each fixed scenario as its own case and divides
-  the 64 random seeds among eight cases.
+- For each version, `simulation_tests` runs each fixed scenario as its own
+  case and divides 64 random seeds among eight cases.
 
 Each fixture part takes every fourth file of the sorted directory listing
 (`tests/support/fixture_parts.hpp`), so each file is checked in exactly one
 part.
+
+When adding a scenario or a recorded input, update the [engine matrix](../tools/gate/README.md#engine-matrix)
+in the same change. A matrix row identifies one input within a case. For
+example, each batch of eight seeds must produce eight different rows.

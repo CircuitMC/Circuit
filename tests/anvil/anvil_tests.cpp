@@ -10,7 +10,7 @@
 #include <circuit/gameplay/rng.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <circuit/protocol/nbt.hpp>
-#include "../support/engine_under_test.hpp"
+#include "../support/engine_run.hpp"
 #include <circuit/server/anvil.hpp>
 #include <cstdlib>
 #include <cstring>
@@ -311,11 +311,16 @@ int main() {
     suite.run("scenario states round-trip through Anvil", [&] {
         std::size_t exported = 0, with_ticks = 0, with_entities = 0, with_moving = 0;
         for (const auto& s : all_scenarios()) {
-            auto engine = make_engine(bundle(), s.seed);
+            EngineRun run;
+            const auto factory = run.factory();
+            auto engine = factory(bundle(), s.seed, {}, nullptr);
+            const auto previous = exported;
             Admissions admit;
             for (Tick t = 1; t <= s.ticks; ++t) {
                 engine->advance(admit(s.inputs(t)));
-                if (t % std::max<Tick>(1, s.ticks / 4) != 0 && t != s.ticks) continue;
+                // Every regular sample of chunk_levels has pending block events,
+                // which Anvil cannot store. Sample its built world before tick 3.
+                if (t % std::max<Tick>(1, s.ticks / 4) != 0 && t != s.ticks && !(s.name == "chunk_levels" && t == 2)) continue;
                 const auto state = engine->dump();
                 if (!state.overworld().block_events.empty()) continue;
                 const auto target = root / std::format("{}-{}", s.name, t);
@@ -329,7 +334,7 @@ int main() {
                             && back->state.weather.thunder_level == (state.weather.thundering ? 1.0f : 0.0f),
                         "imported weather levels follow their flags");
                 // The imported state is one the engine accepts and continues.
-                auto resumed = restore_engine(bundle(), s.seed, back->state);
+                auto resumed = factory(bundle(), s.seed, {}, &back->state);
                 resumed->advance({});
                 ++exported;
                 with_ticks += state.overworld().ticks.empty() ? 0 : 1;
@@ -337,6 +342,8 @@ int main() {
                 with_moving += std::ranges::any_of(state.overworld().block_entities, [](const auto& b) { return b.second.kind == BlockType::moving_piston; });
                 if (keep) fs::copy(target, fs::path(keep) / target.filename(), fs::copy_options::recursive | fs::copy_options::overwrite_existing);
             }
+            require(exported > previous, s.name + ": no Anvil round trip");
+            run.finish(s.name);
         }
         std::cout << std::format("  {} states exported and imported ({} with scheduled ticks, {} with item entities, {} with moving pistons)\n",
                                  exported, with_ticks, with_entities, with_moving);

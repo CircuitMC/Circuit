@@ -23,6 +23,25 @@ T3 and T4 are combinations of the commands below; they have no script of their o
 
 The programs that take minutes run as shards (`CIRCUIT_TEST_SHARD=i/n`, `i` from 0 to `n - 1`), each shard its own step: `evidence_tests` and `simulation_tests` in four, `storage_tests` in three. `CIRCUIT_GATE_SHARDS="evidence_tests=8 storage_tests=2"` replaces that list and an empty value turns shards off. A shard may run zero cases only when its slice of the inventory is empty. `CIRCUIT_GATE_TEST_TIMEOUT` and `CIRCUIT_GATE_BUILD_TIMEOUT` bound a program and a build in seconds (defaults 7200 and 3600).
 
+## Engine matrix
+
+A complete lane run and every T2 mode check `engine-matrix.log` against
+[`engine_inputs.txt`](engine_inputs.txt) and the expansion rules in
+[`engine_runs.py`](engine_runs.py). Each row identifies the program,
+selected engine, bundle, data packs, seed, input, outcome, fresh starts
+and restores. The test observes these inputs at the factory. Missing,
+duplicate and unexpected runs fail even if the case counts match. Only
+logs from the current run are used. A failed shard invalidates the matrix.
+
+The current matrix requires `oracle`. Both versions replay all 457 official
+traces in total with their own data packs. Without packs, 64 of those
+traces and 32 reference recordings must report missing loot data. Eight
+open traces must reproduce their recorded first mismatch. The report
+counts these two groups separately from passes. The 41 fixed scenarios
+and 64 random seeds run on both versions. Storage and Anvil scenario
+round trips cover 1.21.8. Review catalogue changes with their fixtures
+and run `python3 tests/tools/engine_matrix_tests.py` to check failure cases.
+
 ## T1: `t1.sh`
 
 Runs `tools/check.sh --lane` in the tree the script belongs to, then the client scenarios named on the command line (or selected with `--tag`) against a copy of the `circuit-server` it just built. The copy matters: a later build rewrites the build output, and a probe must not have its server replaced under it.

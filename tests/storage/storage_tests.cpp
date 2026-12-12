@@ -9,7 +9,7 @@
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <circuit/protocol/framing.hpp>
-#include "../support/engine_under_test.hpp"
+#include "../support/engine_run.hpp"
 #include <circuit/storage/world_directory.hpp>
 #include <climits>
 #include <filesystem>
@@ -25,7 +25,6 @@
 #include <zlib.h>
 
 using namespace circuit::test;
-using circuit::test::make_engine;
 using circuit::test::restore_engine;
 using circuit::storage::Checkpoint;
 using circuit::storage::Recovery;
@@ -46,9 +45,9 @@ struct History {
     std::vector<WorldDump> dumps;             // index t
     [[nodiscard]] Tick ticks() const { return inputs.size(); }
 };
-History record(const Scenario& s, Tick limit) {
+History record(const Scenario& s, Tick limit, const circuit::runtime::EngineFactory& factory = engine_under_test()) {
     History h{s.name, s.seed, {}, {}};
-    auto engine = make_engine(bundle(), s.seed);
+    auto engine = factory(bundle(), s.seed, {}, nullptr);
     Admissions admit;
     h.dumps.push_back(engine->dump());
     for (Tick t = 1; t <= std::min(limit, s.ticks); ++t) {
@@ -241,7 +240,9 @@ int main() {
     suite.run("checkpoints round-trip scenario states", [&] {
         bool rules = false, weather = false;
         for (const auto& s : all_scenarios()) {
-            const auto h = record(s, s.ticks);
+            EngineRun run;
+            const auto factory = run.factory();
+            const auto h = record(s, s.ticks, factory);
             for (const Tick t : {Tick{0}, h.ticks() / 2, h.ticks()}) {
                 const auto c = checkpoint_at(h, t);
                 rules |= !c.state.game_rules.empty();
@@ -251,7 +252,14 @@ int main() {
                 require(decoded.has_value(), std::format("{} at {}: {}", s.name, t, decoded ? "" : decoded.error()));
                 require(*decoded == c, std::format("{} at {}: decoded checkpoint differs", s.name, t));
                 require(circuit::storage::encode_checkpoint(*decoded) == encoded, std::format("{} at {}: encoding is canonical", s.name, t));
+                auto restored = factory(bundle(), h.seed, {}, &decoded->state);
+                require(restored->dump() == h.dumps[t], std::format("{}: restored checkpoint at {}", s.name, t));
+                if (t < h.ticks()) {
+                    restored->advance(h.inputs[t]);
+                    require(restored->dump() == h.dumps[t + 1], std::format("{}: resumed checkpoint at {}", s.name, t));
+                }
             }
+            run.finish(s.name);
         }
         require(rules && weather, "a scenario sets a game rule and changes the weather");
     });

@@ -1,0 +1,283 @@
+# Fixed scenarios: name, world seed, number of Anvil round trips on 1.21.8.
+# The same seeds apply to both simulation versions and 1.21.8 storage.
+scenario vertical_slice 3 4
+scenario observer_clocks 5 4
+scenario pistons 9 4
+scenario hoppers_and_items 13 4
+scenario water_corner 17 4
+scenario wheat_observers 21 4
+scenario many_machines 23 4
+scenario tickets 29 4
+scenario piston_chains 31 2
+scenario comparators_and_double_chests 37 4
+scenario piston_pulses 41 4
+scenario drops_and_pushes 43 4
+scenario observed_pistons 53 4
+scenario transient_heads 59 4
+scenario registry_blocks 61 4
+scenario chunk_levels 61 1
+scenario crop_light 71 4
+scenario falling_blocks 83 4
+scenario primed_tnt 97 4
+scenario projectiles 101 5
+scenario vehicles 103 4
+scenario torches_buttons 107 4
+scenario plates_targets 109 4
+scenario doors 111 4
+scenario honey 113 4
+scenario push_classes 115 4
+scenario daylight 116 4
+scenario note_blocks 117 4
+scenario rails 118 4
+scenario minecart_rails 119 4
+scenario minecart_meeting 120 4
+scenario detector_rails 121 4
+scenario coral_fans 122 4
+scenario dispensers 123 4
+scenario tnt_duper 124 4
+scenario flying_engine 125 4
+scenario item_sorter 126 4
+scenario lava_water 41 4
+scenario waterlogged 43 4
+scenario fire 61 4
+scenario snow 67 4
+
+# Official traces: basename, pack dependency or reference type, applicable game versions.
+# Each has a 1.21.8 Circuit reference except the documented lamp example.
+fixture anvils_falling basic 1.21.8 1.21.4
+fixture anvils_falling_far basic 1.21.8 1.21.4
+fixture anvils_falling_more basic 1.21.8 1.21.4
+fixture arrow_flight basic 1.21.8 1.21.4
+fixture arrow_life basic 1.21.8 1.21.4
+fixture arrow_tnt basic 1.21.8 1.21.4
+fixture bamboo_growth basic 1.21.8 1.21.4
+fixture barrel_containers basic 1.21.8 1.21.4
+fixture block_event_order basic 1.21.8 1.21.4
+fixture block_event_rings basic 1.21.8 1.21.4
+fixture boat_land basic 1.21.8 1.21.4
+fixture bonemeal_dispensers basic 1.21.8 1.21.4
+fixture bookshelves loot 1.21.8 1.21.4
+fixture brewing loot 1.21.8 1.21.4
+fixture brewing_hoppers loot 1.21.8 1.21.4
+fixture button_basics basic 1.21.8 1.21.4
+fixture cactus_damage basic 1.21.8 1.21.4
+fixture cane_cactus_growth basic 1.21.8 1.21.4
+fixture chain_limit basic 1.21.8 1.21.4
+fixture comparator_priority basic 1.21.8 1.21.4
+fixture comparator_signal basic 1.21.8 1.21.4
+fixture composter_break basic 1.21.8 1.21.4
+fixture composter_inputs loot 1.21.8 1.21.4
+fixture composter_inputs2 loot 1.21.8 1.21.4
+fixture composter_use basic 1.21.8 1.21.4
+fixture composters_items basic 1.21.8 1.21.4
+fixture composters_items_new basic 1.21.8
+fixture connections basic 1.21.8 1.21.4
+fixture connections_moved basic 1.21.8 1.21.4
+fixture coral_fans basic 1.21.8 1.21.4
+fixture crafters loot 1.21.8 1.21.4
+fixture crafters_more loot 1.21.8 1.21.4
+fixture crafters_partial loot 1.21.8 1.21.4
+fixture crops_growth basic 1.21.8 1.21.4
+fixture daylight_basics basic 1.21.8 1.21.4
+fixture daylight_cycle basic 1.21.8 1.21.4
+fixture daylight_more basic 1.21.8 1.21.4
+fixture detector_rails basic 1.21.8 1.21.4
+fixture detector_rails_more basic 1.21.8 1.21.4
+fixture diode_priority basic 1.21.8 1.21.4
+fixture dispenser_buckets basic 1.21.8 1.21.4
+fixture dispenser_cases basic 1.21.8 1.21.4
+fixture dispenser_flint basic 1.21.8 1.21.4
+fixture dispenser_items basic 1.21.8 1.21.4
+fixture dispenser_shears basic 1.21.8 1.21.4
+fixture dispenser_tnt_rule basic 1.21.8
+fixture dispensers basic 1.21.8 1.21.4
+fixture dispensers_more basic 1.21.8 1.21.4
+fixture door_basics basic 1.21.8 1.21.4
+fixture door_more basic 1.21.8 1.21.4
+fixture double_chest basic 1.21.8 1.21.4
+fixture double_chest_left_input basic 1.21.8 1.21.4
+fixture dripleaf_arrows basic 1.21.8 1.21.4
+fixture dripleaves basic 1.21.8 1.21.4
+fixture dripstone_growth basic 1.21.8 1.21.4
+fixture dripstone_shapes loot 1.21.8 1.21.4
+fixture dust_shape basic 1.21.8 1.21.4
+fixture dust_steps basic 1.21.8 1.21.4
+fixture eggs_blossoms basic 1.21.8 1.21.4
+fixture ender_chests loot 1.21.8 1.21.4
+fixture entities_in_lava basic 1.21.8 1.21.4
+fixture falling_column basic 1.21.8 1.21.4
+fixture falling_drop basic 1.21.8 1.21.4
+fixture falling_onto basic 1.21.8 1.21.4
+fixture falling_void basic 1.21.8 1.21.4
+fixture farmland loot 1.21.8 1.21.4
+fixture fire_basics basic 1.21.8
+fixture fire_charge_use basic 1.21.8 1.21.4
+fixture fire_log basic 1.21.8 1.21.4
+fixture fire_netherrack basic 1.21.8 1.21.4
+fixture fire_planks basic 1.21.8 1.21.4
+fixture fire_spread basic 1.21.8 1.21.4
+fixture fire_stone basic 1.21.8 1.21.4
+fixture fire_tnt basic 1.21.8 1.21.4
+fixture fire_wool basic 1.21.8 1.21.4
+fixture flint_and_steel_use basic 1.21.8 1.21.4
+fixture fluid_sources basic 1.21.8 1.21.4
+fixture fluid_washes basic 1.21.8 1.21.4
+fixture flying_engine basic 1.21.8 1.21.4
+fixture flying_engine_more basic 1.21.8 1.21.4
+fixture frosted_ice basic 1.21.8 1.21.4
+fixture frosted_ice_ticks basic 1.21.8 1.21.4
+fixture furnaces loot 1.21.8 1.21.4
+fixture furnaces_more loot 1.21.8 1.21.4
+fixture grass_spread basic 1.21.8 1.21.4
+fixture gravity_machines basic 1.21.8 1.21.4
+fixture honey_basics basic 1.21.8 1.21.4
+fixture honey_entry basic 1.21.8 1.21.4
+fixture honey_more basic 1.21.8 1.21.4
+fixture honey_slide basic 1.21.8 1.21.4
+fixture hopper_chain basic 1.21.8 1.21.4
+fixture hopper_chained basic 1.21.8 1.21.4
+fixture hopper_competition basic 1.21.8 1.21.4
+fixture ice_break loot 1.21.8 1.21.4
+fixture item_chest_scatter basic 1.21.8 1.21.4
+fixture item_chunk_edge basic 1.21.8 1.21.4
+fixture item_drop_piston basic 1.21.8 1.21.4
+fixture item_hopper_area basic 1.21.8 1.21.4
+fixture item_hopper_inside basic 1.21.8 1.21.4
+fixture item_hopper_pickup basic 1.21.8 1.21.4
+fixture item_inside_block basic 1.21.8 1.21.4
+fixture item_inside_piston loot 1.21.8 1.21.4
+fixture item_inside_thrown loot 1.21.8 1.21.4
+fixture item_inside_ways basic 1.21.8 1.21.4
+fixture item_merge basic 1.21.8 1.21.4
+fixture item_merge_crossing basic 1.21.8 1.21.4
+fixture item_merge_moving basic 1.21.8 1.21.4
+fixture item_merge_timers basic 1.21.8 1.21.4
+fixture item_merge_vertical basic 1.21.8 1.21.4
+fixture item_piston_push basic 1.21.8 1.21.4
+fixture item_sorter basic 1.21.8 1.21.4
+fixture item_sorter_overflow basic 1.21.8 1.21.4
+fixture item_water_channel basic 1.21.8 1.21.4
+fixture item_water_current basic 1.21.8 1.21.4
+fixture item_water_fall basic 1.21.8 1.21.4
+fixture item_water_falling basic 1.21.8 1.21.4
+fixture item_water_ice_corner basic 1.21.8 1.21.4
+fixture item_water_spread basic 1.21.8 1.21.4
+fixture item_water_still basic 1.21.8 1.21.4
+fixture items_in_fire basic 1.21.8 1.21.4
+fixture kelp_vines_growth basic 1.21.8 1.21.4
+fixture lamp_timing documented 1.21.8 1.21.4
+fixture lava_edges basic 1.21.8 1.21.4
+fixture lava_fire basic 1.21.8
+fixture lava_flow basic 1.21.8 1.21.4
+fixture lava_water basic 1.21.8 1.21.4
+fixture leaves_decay loot 1.21.8 1.21.4
+fixture lectern_pages loot 1.21.8 1.21.4
+fixture lever_attachment basic 1.21.8 1.21.4
+fixture light_shapes basic 1.21.8 1.21.4
+fixture light_spread basic 1.21.8 1.21.4
+fixture light_timing basic 1.21.8 1.21.4
+fixture loot_bonus loot 1.21.8 1.21.4
+fixture loot_many loot 1.21.8 1.21.4
+fixture loot_rolls loot 1.21.8 1.21.4
+fixture loot_single loot 1.21.8 1.21.4
+fixture loot_tools loot 1.21.8 1.21.4
+fixture melt_weather basic 1.21.8 1.21.4
+fixture minecart_ground basic 1.21.8 1.21.4
+fixture minecart_meeting basic 1.21.8 1.21.4
+fixture minecart_meeting_more basic 1.21.8 1.21.4
+fixture minecart_rails basic 1.21.8 1.21.4
+fixture minecart_tracks basic 1.21.8 1.21.4
+fixture minecart_water basic 1.21.8 1.21.4
+fixture moved_arrivals basic 1.21.8 1.21.4
+fixture mushrooms basic 1.21.8 1.21.4
+fixture note_instruments basic 1.21.8 1.21.4
+fixture note_play basic 1.21.8 1.21.4
+fixture observer_clock basic 1.21.8 1.21.4
+fixture observer_moved basic 1.21.8 1.21.4
+fixture observer_pulse basic 1.21.8 1.21.4
+fixture orbs basic 1.21.8 1.21.4
+fixture orbs_merge basic 1.21.8 1.21.4
+fixture orbs_more basic 1.21.8 1.21.4
+fixture piston_destroys basic 1.21.8 1.21.4
+fixture piston_draws basic 1.21.8 1.21.4
+fixture piston_entities basic 1.21.8 1.21.4
+fixture piston_observed basic 1.21.8 1.21.4
+fixture piston_slime basic 1.21.8 1.21.4
+fixture piston_timing basic 1.21.8 1.21.4
+fixture plant_grounds basic 1.21.8 1.21.4
+fixture plant_supports basic 1.21.8 1.21.4
+fixture plate_target_more basic 1.21.8 1.21.4
+fixture pressure_plates basic 1.21.8 1.21.4
+fixture pulse_generators basic 1.21.8 1.21.4
+fixture pulse_limiters basic 1.21.8 1.21.4
+fixture push_classes basic 1.21.8 1.21.4
+fixture quasi_connectivity basic 1.21.8 1.21.4
+fixture rail_more basic 1.21.8 1.21.4
+fixture rail_power basic 1.21.8 1.21.4
+fixture rail_shapes basic 1.21.8 1.21.4
+fixture random_ticks_chunks basic 1.21.8 1.21.4
+fixture random_ticks_farmland basic 1.21.8 1.21.4
+fixture random_ticks_sections basic 1.21.8 1.21.4
+fixture repeater_lock basic 1.21.8 1.21.4
+fixture ring_blocks basic 1.21.8 1.21.4
+fixture shears_break loot 1.21.8 1.21.4
+fixture shears_use basic 1.21.8 1.21.4
+fixture shulker_boxes loot 1.21.8 1.21.4
+fixture signs_beds basic 1.21.8 1.21.4
+fixture sky_light basic 1.21.8 1.21.4
+fixture slime_entities basic 1.21.8 1.21.4
+fixture slime_landing basic 1.21.8 1.21.4
+fixture snow_explosion loot 1.21.8 1.21.4
+fixture snow_layers basic 1.21.8 1.21.4
+fixture stairs_shapes basic 1.21.8 1.21.4
+fixture stems_growth basic 1.21.8 1.21.4
+fixture strong_power basic 1.21.8 1.21.4
+fixture support basic 1.21.8 1.21.4
+fixture supported_blocks basic 1.21.8 1.21.4
+fixture tall_flowers basic 1.21.8 1.21.4
+fixture target_block basic 1.21.8 1.21.4
+fixture tick_priority basic 1.21.8 1.21.4
+fixture tnt_chain_edge basic 1.21.8 1.21.4
+fixture tnt_drops basic 1.21.8 1.21.4
+fixture tnt_duper basic 1.21.8 1.21.4
+fixture tnt_duper_corners basic 1.21.8 1.21.4
+fixture tnt_duper_edges basic 1.21.8 1.21.4
+fixture tnt_duper_turns basic 1.21.8 1.21.4
+fixture tnt_duper_wall basic 1.21.8 1.21.4
+fixture tnt_entity_order basic 1.21.8 1.21.4
+fixture tnt_explodes_disabled basic 1.21.8
+fixture tnt_ignition basic 1.21.8 1.21.4
+fixture tnt_items basic 1.21.8 1.21.4
+fixture tnt_knockback basic 1.21.8 1.21.4
+fixture tnt_motion basic 1.21.8 1.21.4
+fixture tnt_obsidian basic 1.21.8 1.21.4
+fixture tnt_power basic 1.21.8 1.21.4
+fixture tnt_redstone_ignition basic 1.21.8 1.21.4
+fixture tnt_reload basic 1.21.8 1.21.4
+fixture tnt_void basic 1.21.8 1.21.4
+fixture tnt_water basic 1.21.8 1.21.4
+fixture tnt_water_current basic 1.21.8 1.21.4
+fixture torch_basics basic 1.21.8 1.21.4
+fixture torch_button_piston basic 1.21.8 1.21.4
+fixture trapped_chest_pairs basic 1.21.8 1.21.4
+fixture unload_reload basic 1.21.8 1.21.4
+fixture vertical_slice basic 1.21.8 1.21.4
+fixture vines loot 1.21.8 1.21.4
+fixture wart_berry_cocoa_growth basic 1.21.8 1.21.4
+fixture water_channel basic 1.21.8 1.21.4
+fixture water_drop basic 1.21.8 1.21.4
+fixture water_torch_button basic 1.21.8 1.21.4
+fixture water_washes basic 1.21.8 1.21.4
+fixture waterlogged_flow basic 1.21.8 1.21.4
+fixture weak_power basic 1.21.8 1.21.4
+fixture xp_explosion loot 1.21.8 1.21.4
+fixture xp_furnaces loot 1.21.8 1.21.4
+fixture xp_merge loot 1.21.8 1.21.4
+fixture xp_merge_more loot 1.21.8 1.21.4
+fixture xp_ores loot 1.21.8 1.21.4
+
+# First mismatches in the open directories. These are never passes.
+open arrow_reload 1.21.8 1.21.4
+open boat_motion 1.21.8 1.21.4
+open tnt_duper_reload 1.21.8 1.21.4
+open tnt_reload_pending 1.21.8 1.21.4

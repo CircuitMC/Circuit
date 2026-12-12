@@ -14,16 +14,19 @@
 
 namespace circuit::test {
 
-inline std::string engine_under_test_name() {
+struct SelectedEngine {
+    std::string_view name;
+    runtime::EngineFactory make;
+};
+
+// The factory and its report identity come from the same selection.
+inline SelectedEngine selected_engine() {
     const char* name = std::getenv("CIRCUIT_ENGINE");
-    return name && *name ? name : "oracle";
+    if (!name || !*name || std::string_view(name) == "oracle") return {"oracle", oracle::oracle_engine_factory()};
+    throw std::invalid_argument("CIRCUIT_ENGINE: unknown engine " + std::string(name) + " (known: oracle)");
 }
 
-inline runtime::EngineFactory engine_under_test() {
-    const auto name = engine_under_test_name();
-    if (name == "oracle") return oracle::oracle_engine_factory();
-    throw std::invalid_argument("CIRCUIT_ENGINE: unknown engine " + name + " (known: oracle)");
-}
+inline runtime::EngineFactory engine_under_test() { return selected_engine().make; }
 
 // A new world on the engine under test.
 inline std::unique_ptr<runtime::Engine> make_engine(const contracts::VersionBundle& bundle, std::uint64_t seed,

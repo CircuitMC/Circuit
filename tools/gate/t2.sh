@@ -89,6 +89,7 @@ expected_steps() {
     echo "$kind/build"
     if [[ $kind == debug ]]; then echo "$kind/warnings"; fi
     echo "$kind/program-list"
+    echo "$kind/engine-matrix"
     for program in "${GATE_PROGRAMS[@]}"; do
         echo "$kind/$program/list"
         shards=$(gate_shards_of "$program")
@@ -105,6 +106,7 @@ expected_steps() {
         echo "$kind/ledger-tools"
         echo "$kind/gate-tools"
         echo "$kind/case-coverage"
+        echo "$kind/matrix-tools"
     fi
 }
 

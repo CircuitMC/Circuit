@@ -299,7 +299,7 @@ gate_run_programs() {
     local prefix=$1 tree=$2 mode=$3 jobs=$4 logs=$5 jars=$6
     shift 6
     local programs=("$@") program bin shards shard index running=0 start wall sum=0 failed=0
-    local queue=() item step log rc seconds inventory
+    local queue=() item step log rc seconds inventory run_logs=()
     if ((${#programs[@]} == 0)); then
         programs=("${GATE_PROGRAMS[@]}")
         gate_program_list "$prefix" "$tree" "$mode" || return 1
@@ -362,6 +362,7 @@ gate_run_programs() {
             continue
         fi
         log=$logs/$mode-$program${shard:+-shard-${shard%%/*}}.log
+        run_logs+=("$program=$log")
         gate_judge "$step" "$log" "$program" "$logs/$mode-$program.cases" "$shard" || failed=1
         if [[ -s $log.rc ]]; then
             read -r rc seconds <"$log.rc"
@@ -369,6 +370,16 @@ gate_run_programs() {
         fi
     done
     echo "${prefix}programs: $wall s side by side with $jobs at a time; $sum s one after another"
+    # Only full gates run the entire engine matrix. Never glob logs from
+    # previous shard layouts or treat a failed test process as evidence.
+    if (($# == 0)); then
+        if ((failed)); then
+            gate_record NOT-RUN "${prefix}engine-matrix" 0 "a test process did not pass"
+        else
+            gate_command "${prefix}engine-matrix" "$logs/engine-matrix.log" python3 "$tree/tools/gate/engine_runs.py" \
+                "$tree/tools/gate/engine_inputs.txt" oracle "${run_logs[@]}" || failed=1
+        fi
+    fi
     return $failed
 }
 
@@ -396,5 +407,6 @@ gate_tree_checks() {
     gate_command_in "$tree" "${prefix}ledger" "$logs/ledger.log" python3 tools/compat_ledger.py check
     gate_command_in "$tree" "${prefix}ledger-tools" "$logs/ledger-tools.log" python3 tests/tools/compat_ledger_tests.py
     gate_command_in "$tree" "${prefix}gate-tools" "$logs/gate-tools.log" bash tests/tools/gate_program_list_tests.sh
+    gate_command_in "$tree" "${prefix}matrix-tools" "$logs/matrix-tools.log" python3 tests/tools/engine_matrix_tests.py
     gate_command_in "$tree" "${prefix}case-coverage" "$logs/case-coverage.log" bash tests/tools/gate_case_coverage_tests.sh
 }

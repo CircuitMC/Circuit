@@ -2,13 +2,13 @@
 // Differential tests: the engine under test (tests/support/engine_under_test.hpp,
 // behind runtime::Engine) against the oracle, the specification of strict
 // mode, on the 41 fixed scenarios of tests/support/scenarios.hpp, 64 seeded
-// random machines, restores and replays: traces tick by tick, states and
-// change feeds at checkpoints. The first generation's cases about its
+// random machines, restores and replays: traces, states and change feeds
+// after every tick. The first generation's cases about its
 // region-parallel engine (worker counts, region layouts, seeded schedules,
 // injected aborts, region merging, its statistics) went with that engine.
 #include "../oracle/oracle.hpp"
 #include "../support/check.hpp"
-#include "../support/engine_under_test.hpp"
+#include "../support/engine_run.hpp"
 #include "../support/light_reference.hpp"
 #include "../support/scenarios.hpp"
 #include <cmath>
@@ -45,48 +45,51 @@ Inputs materialize(const Scenario& s) {
 struct Reference {
     std::vector<std::vector<TraceRecord>> traces;
     std::map<Tick, WorldDump> dumps;
-    std::map<Tick, ChangeFeed> feeds; // at the checkpoints after the first tick
 };
 Reference run_oracle(const Scenario& s, const Inputs& in, const VersionBundle& b = bundle(), std::optional<std::int64_t> level_random_seed = {}) {
     Reference ref;
     Oracle oracle(b, s.seed, {}, level_random_seed);
     for (Tick t = 1; t <= s.ticks; ++t) {
         const bool checkpoint = t % s.dump_every == 0 || t == s.ticks;
-        std::optional<WorldDump> before;
-        if (checkpoint) before = oracle.dump();
         oracle.advance(in.per_tick[t - 1]);
         ref.traces.push_back(oracle.trace());
-        if (checkpoint) {
-            ref.dumps[t] = oracle.dump();
-            ref.feeds[t] = changes_between(*before, ref.dumps[t]);
-        }
+        if (checkpoint) ref.dumps[t] = oracle.dump();
     }
     return ref;
 }
 
-// Returns an empty string when the engine under test matches the reference
-// exactly: every tick's trace, and at the reference's checkpoints the state
-// and the tick's change feed.
-std::string compare(const Scenario& s, const Inputs& in, const Reference& ref,
-                    const circuit::runtime::EngineFactory& factory = engine_under_test()) {
-    auto engine = factory(bundle(), s.seed, {}, nullptr);
+// Keep only two oracle dumps. Restored engines join the comparison after
+// their split, so no tick (including the first after restore) goes unchecked.
+std::string compare(const Scenario& s, const Inputs& in, const VersionBundle& b,
+                    const circuit::runtime::EngineFactory& factory = engine_under_test(), bool restore = false) {
+    Oracle oracle(b, s.seed);
+    auto before = oracle.dump();
+    std::vector<std::pair<Tick, std::unique_ptr<Engine>>> engines;
+    engines.emplace_back(0, factory(b, s.seed, {}, nullptr));
     for (Tick t = 1; t <= s.ticks; ++t) {
-        engine->advance(in.per_tick[t - 1]);
-        const auto& expected = ref.traces[t - 1];
-        if (const auto at = first_divergence(engine->trace(), expected)) {
-            const auto show = [&](const std::vector<TraceRecord>& v) {
-                return *at < v.size() ? describe(v[*at]) : std::string("<end>");
-            };
-            return std::format("{}: tick {} trace record {}: engine {} | oracle {}", s.name, t, *at, show(engine->trace()), show(expected));
+        const auto& commands = in.per_tick[t - 1];
+        oracle.advance(commands);
+        auto after = oracle.dump();
+        const auto feed = changes_between(before, after);
+        for (auto& [split, engine] : engines) {
+            engine->advance(commands);
+            if (const auto at = first_divergence(engine->trace(), oracle.trace())) {
+                const auto show = [&](const auto& v) { return *at < v.size() ? describe(v[*at]) : std::string("<end>"); };
+                return std::format("{} {} split {} tick {} trace record {}: engine {} | oracle {}", b.id, s.name, split, t,
+                                   *at, show(engine->trace()), show(oracle.trace()));
+            }
+            const auto diff = first_difference(engine->dump(), after);
+            if (!diff.empty()) return std::format("{} {} split {} tick {} state: {}", b.id, s.name, split, t, diff);
+            if (engine->changes() != feed)
+                return std::format("{} {} split {} tick {}: the change feed differs", b.id, s.name, split, t);
         }
-        if (const auto it = ref.dumps.find(t); it != ref.dumps.end()) {
-            const auto diff = first_difference(engine->dump(), it->second);
-            if (!diff.empty()) return std::format("{}: tick {} state: {}", s.name, t, diff);
-            if (const auto feed = ref.feeds.find(t); feed != ref.feeds.end() && !(engine->changes() == feed->second))
-                return std::format("{}: tick {}: the change feed differs ({} blocks, {} entities against {} and {})", s.name, t,
-                                   engine->changes().blocks.size(), engine->changes().entities.size(), feed->second.blocks.size(),
-                                   feed->second.entities.size());
+        if (restore && (t == 1 || t == s.ticks / 3 || t == 2 * s.ticks / 3 || t == s.ticks - 1)) {
+            const auto saved = engines.front().second->dump();
+            auto restored = factory(b, s.seed, {}, &saved);
+            if (restored->dump() != saved) return std::format("{} {}: restored state at {}", b.id, s.name, t);
+            engines.emplace_back(t, std::move(restored));
         }
+        before = std::move(after);
     }
     return {};
 }
@@ -143,16 +146,20 @@ std::vector<std::tuple<TraceKind, BlockPos, std::uint64_t, std::uint64_t, std::u
 // wrong implementation, which the comparison must catch.
 class DroppingEngine final : public Engine {
 public:
-    DroppingEngine(std::unique_ptr<Engine> inner, Tick drop_at) : inner_(std::move(inner)), drop_at_(drop_at) {}
+    DroppingEngine(std::unique_ptr<Engine> inner, Tick drop_at, bool feed_only = false)
+        : inner_(std::move(inner)), drop_at_(drop_at), feed_only_(feed_only) {}
     void advance(const std::vector<Command>& commands) override {
         auto kept = commands;
-        if (inner_->time() + 1 == drop_at_ && !kept.empty()) kept.pop_back();
+        if (!feed_only_ && inner_->time() + 1 == drop_at_ && !kept.empty()) kept.pop_back();
         inner_->advance(kept);
     }
     Tick time() const override { return inner_->time(); }
     const std::vector<TraceRecord>& trace() const override { return inner_->trace(); }
     WorldDump dump() const override { return inner_->dump(); }
-    const ChangeFeed& changes() const override { return inner_->changes(); }
+    const ChangeFeed& changes() const override {
+        static const ChangeFeed empty;
+        return feed_only_ && time() == drop_at_ ? empty : inner_->changes();
+    }
     circuit::contracts::Result<BlockState> block(DimensionId level, BlockPos pos) const override { return inner_->block(level, pos); }
     circuit::contracts::Result<std::optional<circuit::gameplay::BlockEntity>> block_entity(DimensionId level, BlockPos pos) const override {
         return inner_->block_entity(level, pos);
@@ -163,6 +170,7 @@ public:
 private:
     std::unique_ptr<Engine> inner_;
     Tick drop_at_;
+    bool feed_only_;
 };
 
 // The 41 fixed scenarios of the first generation's simulation_tests
@@ -199,34 +207,26 @@ int main() {
                 std::format("{} scenarios; the list must keep every scenario of pre-refactor, by name:{}", names.size(), listed));
     });
 
-    // Each scenario on the engine under test: every tick's trace, and the
-    // state and change feed at the checkpoints, as the oracle's; then engines
-    // restored from its dumps at four ticks continue exactly.
-    for (std::size_t i = 0; i < scenarios.size(); ++i)
-        suite.run(std::format("scenario {} matches the oracle and continues after restores", scenarios[i].name), [&, i] {
-            const auto& s = scenarios[i];
-            const auto& ref = reference_of(i);
-            const auto diff = compare(s, inputs[i], ref);
-            require(diff.empty(), diff);
-            for (const Tick split : {Tick{1}, s.ticks / 3, 2 * s.ticks / 3, s.ticks - 1}) {
-                auto original = make_engine(bundle(), s.seed);
-                for (Tick t = 1; t <= split; ++t) original->advance(inputs[i].per_tick[t - 1]);
-                auto restored = restore_engine(bundle(), s.seed, original->dump());
-                require(restored->dump() == original->dump(), std::format("{}: restored state at {}", s.name, split));
-                for (Tick t = split + 1; t <= s.ticks; ++t) {
-                    restored->advance(inputs[i].per_tick[t - 1]);
-                    const auto at = first_divergence(restored->trace(), ref.traces[t - 1]);
-                    require(!at, std::format("{}: split {} tick {} trace record {}", s.name, split, t, at.value_or(0)));
-                    if (const auto it = ref.dumps.find(t); it != ref.dumps.end())
-                        require(first_difference(restored->dump(), it->second).empty(), std::format("{}: split {} tick {} state", s.name, split, t));
-                }
-            }
-        });
+    // Keep the original input on 1.21.8. On 1.21.4 name items in its
+    // component protocol and omit the fire rule that did not exist yet.
+    for (const auto id : {"java-1.21.8", "java-1.21.4"}) {
+        const auto* version = *BundleRegistry::select_for_simulation(id);
+        for (std::size_t i = 0; i < scenarios.size(); ++i)
+            suite.run(std::format("scenario {} matches the oracle and continues after restores ({})", scenarios[i].name, id),
+                      [&, i, version] {
+                auto s = scenarios[i];
+                if (s.name == "registry_blocks") s = registry_block_scenario(version->protocol);
+                if (s.name == "fire") s = fire_scenario(version->schema.game_rule("allowFireTicksAwayFromPlayer") != nullptr);
+                EngineRun run;
+                const auto diff = compare(s, materialize(s), *version, run.factory(), true);
+                require(diff.empty(), diff);
+                run.finish(s.name);
+            });
+    }
 
     suite.run("an engine that differs from the oracle is caught", [&] {
         // The comparison itself: an engine that leaves out one command must fail it.
         const auto& s = scenarios[0];
-        const auto& ref = reference_of(0);
         Tick with_commands = 0;
         for (Tick t = 1; t <= s.ticks && !with_commands; ++t)
             if (!inputs[0].per_tick[t - 1].empty()) with_commands = t;
@@ -236,9 +236,21 @@ int main() {
                                                             const WorldDump* state) -> std::unique_ptr<Engine> {
             return std::make_unique<DroppingEngine>(inner(b, seed, o, state), with_commands);
         };
-        const auto diff = compare(s, inputs[0], ref, dropping);
+        const auto diff = compare(s, inputs[0], bundle(), dropping);
         require(!diff.empty(), "a dropped command went unnoticed");
         std::cout << "  caught: " << diff.substr(0, 120) << "\n";
+    });
+
+    suite.run("a missing change feed between checkpoints is caught", [&] {
+        const auto& s = scenarios.front();
+        const Tick tick = 2;
+        require(tick < s.ticks && tick % s.dump_every != 0, "fault must be between checkpoints");
+        const auto inner = engine_under_test();
+        const circuit::runtime::EngineFactory broken = [&](const auto& b, auto seed, const auto& options, const auto* state) {
+            return std::make_unique<DroppingEngine>(inner(b, seed, options, state), tick, true);
+        };
+        const auto diff = compare(s, inputs.front(), bundle(), broken);
+        require(diff.contains("tick 2") && diff.contains("change feed"), "missing feed went unnoticed: " + diff);
     });
 
     suite.run("references are non-trivial", [&] {
@@ -368,13 +380,16 @@ int main() {
     // Bounded exploration: random placements of redstone components, pistons,
     // slime, hoppers, chests and stone around the chunk corner at (0, 0),
     // compared with the oracle after every tick. 64 seeds, in 8 cases of 8.
-    for (unsigned batch = 0; batch < 8; ++batch)
-      suite.run(std::format("seeded random machines {} to {} match the oracle", batch * 8 + 1, batch * 8 + 8), [batch] {
-        const auto& b = bundle();
+    for (const auto id : {"java-1.21.8", "java-1.21.4"})
+      for (unsigned batch = 0; batch < 8; ++batch)
+      suite.run(std::format("seeded random machines {} to {} match the oracle ({})", batch * 8 + 1, batch * 8 + 8, id), [batch, id] {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
         for (unsigned seed = batch * 8 + 1; seed <= batch * 8 + 8; ++seed) {
             circuit::gameplay::Rng rng(seed);
-            auto engine = make_engine(b, seed);
+            EngineRun run;
+            auto engine = run.factory()(b, seed, {}, nullptr);
             Oracle oracle(b, seed);
+            auto before = oracle.dump();
             Admissions admit;
             for (Tick t = 1; t <= 60; ++t) {
                 std::vector<CommandBody> bodies;
@@ -409,11 +424,15 @@ int main() {
                 engine->advance(commands);
                 oracle.advance(commands);
                 const auto at = first_divergence(engine->trace(), oracle.trace());
-                const auto diff = first_difference(engine->dump(), oracle.dump());
+                auto after = oracle.dump();
+                require(engine->changes() == changes_between(before, after), std::format("seed {} tick {} change feed", seed, t));
+                const auto diff = first_difference(engine->dump(), after);
+                before = std::move(after);
                 require(!at && diff.empty(),
                         std::format("seed {} tick {}: {}{}", seed, t, diff,
                                     at && *at < engine->trace().size() ? " trace " + describe(engine->trace()[*at]) : ""));
             }
+            run.finish("random_machine");
         }
     });
 
@@ -504,7 +523,7 @@ int main() {
             const auto in = materialize(s);
             const auto ref = run_oracle(s, in);
             // The engine under test matches the oracle.
-            const auto diff = compare(s, in, ref);
+            const auto diff = compare(s, in, bundle());
             require(diff.empty(), diff);
             const auto& last = ref.dumps.rbegin()->second;
             require(last.levels.size() == 2, std::format("{}: two levels hold state", s.name));
@@ -551,7 +570,7 @@ int main() {
         const auto grown_ref = run_oracle(grown, materialize(grown));
         const auto& end = grown_ref.dumps.rbegin()->second;
         require(end.overworld().blocks != end.level(DimensionId::the_nether).blocks, "wheat grows independently in each level");
-        const auto grown_diff = compare(grown, materialize(grown), grown_ref);
+        const auto grown_diff = compare(grown, materialize(grown), bundle());
         require(grown_diff.empty(), grown_diff);
     });
 

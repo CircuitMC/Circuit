@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // circuit-trace fixtures: format, content mapping, recording and evaluation
-// on the sequential reference executor (the oracle).
+// on the selected engine, with independent oracle recordings.
 #include "../oracle/fixture_executor.hpp"
-#include "../oracle/oracle.hpp"
+#include "../support/engine_run.hpp"
 #include "../support/check.hpp"
 #include "../support/fixture_parts.hpp"
 #include "../support/light_reference.hpp"
@@ -30,7 +30,8 @@
 #include <sstream>
 
 using namespace circuit::evidence;
-using circuit::oracle::Oracle;
+using circuit::test::EngineRun;
+using circuit::test::engine_under_test;
 using circuit::test::fixture_parts;
 using circuit::test::part_of;
 using circuit::test::require;
@@ -44,6 +45,8 @@ namespace fs = std::filesystem;
 namespace {
 using circuit::oracle::oracle_executor;
 
+ExecutorFactory tested_executor() { return engine_executor(engine_under_test()); }
+
 std::string read_text(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
     return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
@@ -51,6 +54,16 @@ std::string read_text(const fs::path& p) {
 
 // Scenarios whose drops come from loot tables run only with data packs.
 bool needs_data_packs(const Fixture& f) { return std::ranges::find(f.mechanisms, "loot") != f.mechanisms.end(); }
+
+void check_recording(const fs::path& path, const Fixture& f) {
+    EngineRun run;
+    const auto r = evaluate_fixture(f, engine_executor(run.factory()));
+    const bool missing_packs = r.outcome == Outcome::unsupported &&
+                               r.detail == "the scenario's loot tables need the official data packs (--vanilla-jar)";
+    require(needs_data_packs(f) ? missing_packs : r.outcome == Outcome::passed,
+            std::format("{}: {}", path.string(), r.detail));
+    run.finish((path.parent_path().filename() / path.filename()).generic_string(), outcome_name(r.outcome));
+}
 
 Fixture parse(std::string_view text) {
     const auto f = parse_fixture(text);
@@ -235,12 +248,12 @@ int main(int argc, char** argv) {
         require(status.size() == 25 && status.at({0, 0}) == "entity_ticking" && status.at({1, 1}) == "block_ticking"
                     && status.at({2, -2}) == "border",
                 std::format("{} chunks at tick 1", status.size()));
-        require(evaluate_fixture(*recorded, oracle_executor()).outcome == Outcome::passed, "its own recording passes");
+        require(evaluate_fixture(*recorded, tested_executor()).outcome == Outcome::passed, "its own recording passes");
         // Other commands are not modeled.
         const auto other = parse(head + "at 1 command gamerule spawnChunkRadius 3\n");
-        require(evaluate_fixture(other, oracle_executor()).outcome == Outcome::unsupported, "other commands");
+        require(evaluate_fixture(other, tested_executor()).outcome == Outcome::unsupported, "other commands");
         const auto big = parse(head + "at 1 command forceload add 0 0 300 300\n");
-        require(evaluate_fixture(big, oracle_executor()).outcome == Outcome::unsupported, "more than 256 chunks");
+        require(evaluate_fixture(big, tested_executor()).outcome == Outcome::unsupported, "more than 256 chunks");
     });
 
     suite.run("players break blocks with tools in fixtures", [&] {
@@ -264,7 +277,7 @@ int main(int argc, char** argv) {
         require(std::ranges::any_of(recorded->recorded_changes, [](const auto& c) { return c.tick == 2 && c.after == "minecraft:air"; })
                     && recorded->entity_events.empty(),
                 "broken without a drop");
-        require(evaluate_fixture(*recorded, oracle_executor()).outcome == Outcome::passed, "its own recording passes");
+        require(evaluate_fixture(*recorded, tested_executor()).outcome == Outcome::passed, "its own recording passes");
         const auto enchanted = record_fixture(f, oracle_executor());
         require(!enchanted && enchanted.error().find("enchanted tools need the official data packs") != std::string::npos,
                 enchanted ? "recorded without data packs" : enchanted.error());
@@ -1326,22 +1339,26 @@ int main(int argc, char** argv) {
                                                 {S, 0.25f, N, N}, {S, 0.75f, N, N}, {W, 0.25f, E, E}, {W, 0.75f, E, E}}};
         const auto read = [&](const char* file, std::set<std::string>* absent) {
             std::map<std::string, std::array<std::string, 15>> out;
-            std::istringstream lines(read_text(fixtures / "placement" / file));
+            std::ifstream lines(fixtures / "placement" / file);
+            require(lines.is_open(), file);
             for (std::string line; std::getline(lines, line);) {
                 if (line.empty() || line.front() == '#') continue;
                 std::istringstream fields(line);
                 std::string item;
                 fields >> item;
                 if (item == "absent") {
-                    for (std::string a; fields >> a;) absent->insert(a);
+                    require(absent != nullptr, "unexpected absence list");
+                    for (std::string a; fields >> a;) require(absent->insert(a).second, a);
                     continue;
                 }
                 std::array<std::string, 15> states;
                 for (std::size_t i = 0; i < 15; ++i) {
-                    fields >> states[i];
+                    require(bool(fields >> states[i]), item);
+                    require(i || states[i] != "\"", item);
                     if (states[i] == "\"") states[i] = states[i - 1];
                 }
-                out[item] = states;
+                require((fields >> std::ws).eof(), item);
+                require(out.emplace(item, states).second, item);
             }
             return out;
         };
@@ -1360,14 +1377,18 @@ int main(int argc, char** argv) {
         std::set<std::string> absent;
         const auto newest = read("placement-1.21.8.txt", nullptr);
         const auto older = read("placement-1.21.4-only.txt", &absent);
-        std::size_t compared = 0;
-        std::vector<std::string> mismatches;
+        require(newest.size() == 965 && older.size() == 4 && absent.size() == 10, "incomplete placement reports");
+        for (const auto& [item, states] : older) require(newest.contains(item) && !absent.contains(item), item);
+        for (const auto& item : absent) require(newest.contains(item), item);
         for (const auto release : {"java-1.21.8", "java-1.21.4"}) {
+            std::size_t compared = 0;
+            std::vector<std::string> mismatches;
             const bool old = release == std::string_view("java-1.21.4");
             const auto& bundle = **circuit::contracts::BundleRegistry::select_for_simulation(release);
-            Oracle oracle(bundle, 7);
+            EngineRun run;
+            auto engine = run.factory()(bundle, 7, {}, nullptr);
             Admissions admit;
-            oracle.advance(admit({ticket(1, {2, 0}, 4)}));
+            engine->advance(admit({ticket(1, {2, 0}, 4)}));
             const circuit::contracts::PlayerKey alex{1, 2};
             const auto grass = registry_block("grass_block", {{"snowy", "false"}});
             std::set<std::string> placed_items, unplaced;
@@ -1383,9 +1404,9 @@ int main(int argc, char** argv) {
                     for (int dx = -1; dx <= 1; ++dx)
                         for (int dy = -1; dy <= 1; ++dy)
                             for (int dz = -1; dz <= 1; ++dz) clear.push_back(place({static_cast<std::int32_t>(k) * 4 + dx, 1 + dy, dz}, blocks::air()));
-                oracle.advance(admit(std::move(clear)));
+                engine->advance(admit(std::move(clear)));
                 std::vector<CommandBody> commands;
-                const auto before = oracle.dump();
+                const auto before = engine->dump();
                 for (const auto& e : before.overworld().entities) commands.push_back(circuit::contracts::RemoveEntity{e.id});
                 commands.push_back(circuit::contracts::SetPlayerSlot{alex, 36, {*id, 1, 0}});
                 for (std::size_t k = 0; k < contexts.size(); ++k) {
@@ -1402,9 +1423,8 @@ int main(int argc, char** argv) {
                     use.yaw = yaw_of(c.horizontal);
                     commands.push_back(use);
                 }
-                oracle.advance(admit(std::move(commands)));
-                const auto dump = oracle.dump();
-
+                engine->advance(admit(std::move(commands)));
+                const auto dump = engine->dump();
 
                 for (std::size_t k = 0; k < contexts.size(); ++k) {
                     const auto s = state_at(dump, {static_cast<std::int32_t>(k) * 4, 1, 0});
@@ -1427,10 +1447,14 @@ int main(int argc, char** argv) {
                     ++compared;
                 }
             }
-            std::cout << std::format("{}: {} items placed, {} items not placed yet\n", release, placed_items.size(), unplaced.size());
+            for (const auto& m : mismatches) std::cout << m << '\n';
+            require(mismatches.empty(), std::format("{} placements differ", mismatches.size()));
+            std::cout << std::format("{}: {} comparisons, {} items placed, {} items not placed yet\n",
+                                     release, compared, placed_items.size(), unplaced.size());
+            // Keep the current coverage floor while more items gain placement support.
+            require(compared >= (old ? 11768u : 11843u), "fewer placements checked than the reviewed baseline");
+            run.finish("placement");
         }
-        for (const auto& m : mismatches) std::cout << m << '\n';
-        require(mismatches.empty(), std::format("{} placements differ", mismatches.size()));
     });
 
     suite.run("light properties match both official servers", [&] {
@@ -1578,10 +1602,10 @@ int main(int argc, char** argv) {
         require(!m->item("examplemod:gizmo").has_value(), "unknown item");
     });
 
-    suite.run("record and evaluate on the oracle", [] {
+    suite.run("evaluate an independent oracle recording on the selected engine", [] {
         const auto skeleton = parse(skeleton_text);
         require(skeleton.is_skeleton(), "placeholders");
-        require(evaluate_fixture(skeleton, oracle_executor()).outcome == Outcome::invalid, "skeletons are not evaluated");
+        require(evaluate_fixture(skeleton, tested_executor()).outcome == Outcome::invalid, "skeletons are not evaluated");
         const auto by_oracle = record_fixture(skeleton, oracle_executor());
         require(by_oracle.has_value(), "recorded");
         const auto text = write_fixture(*by_oracle);
@@ -1589,8 +1613,8 @@ int main(int argc, char** argv) {
         require(recorded.source == circuit::contracts::EvidenceSource::circuit_reference
                     && recorded.harness == "circuit-reference-rules-v12", "provenance");
         require(!recorded.recorded_changes.empty(), "changes recorded");
-        for (const auto& exec : {oracle_executor()}) {
-            const auto r = evaluate_fixture(recorded, exec);
+        {
+            const auto r = evaluate_fixture(recorded, tested_executor());
             require(r.outcome == Outcome::passed && r.changes_compared > 0 && r.probes_compared == 4, r.detail);
         }
     });
@@ -1615,43 +1639,43 @@ int main(int argc, char** argv) {
                     && removal->reason == "discarded", "the hopper takes e1");
         require(recorded.slot_probes[0].item.value == "minecraft:redstone" && recorded.slot_probes[0].count == 3, "into its slot");
         require(!recorded.entity_probes.empty() && !recorded.entity_orders.empty(), "probes and orders recorded");
-        for (const auto& exec : {oracle_executor()}) {
-            const auto r = evaluate_fixture(recorded, exec);
+        {
+            const auto r = evaluate_fixture(recorded, tested_executor());
             require(r.outcome == Outcome::passed && r.events_compared > 0 && r.probes_compared > 0, r.detail);
         }
         // A position 1/8192 block off fails exactly and passes within a declared tolerance.
         auto moved = recorded;
         moved.entity_probes[0].position[1] += 1.0 / 8192.0;
-        auto r = evaluate_fixture(moved, oracle_executor());
+        auto r = evaluate_fixture(moved, tested_executor());
         require(r.outcome == Outcome::failed && r.detail.find("entity probe") != std::string::npos, r.detail);
         moved.tolerance = 0.001;
-        require(evaluate_fixture(moved, oracle_executor()).outcome == Outcome::passed, "within the tolerance");
+        require(evaluate_fixture(moved, tested_executor()).outcome == Outcome::passed, "within the tolerance");
         // Removal reasons, stages and tick order are compared.
         auto reason = recorded;
         std::ranges::find_if(reason.entity_events, [](const EntityEvent& e) { return e.kind == EntityEvent::Kind::removed; })->reason = "killed";
-        r = evaluate_fixture(reason, oracle_executor());
+        r = evaluate_fixture(reason, tested_executor());
         require(r.outcome == Outcome::failed && r.detail.find("removed (killed)") != std::string::npos, r.detail);
         auto stage = recorded;
         stage.entity_events[0].stage = "entities";
-        require(evaluate_fixture(stage, oracle_executor()).outcome == Outcome::failed, "stages are compared");
+        require(evaluate_fixture(stage, tested_executor()).outcome == Outcome::failed, "stages are compared");
         auto order = recorded;
         const auto two = std::ranges::find_if(order.entity_orders, [](const EntityOrder& o) { return o.handles.size() == 2; });
         require(two != order.entity_orders.end(), "both items tick");
         std::ranges::reverse(two->handles);
-        r = evaluate_fixture(order, oracle_executor());
+        r = evaluate_fixture(order, tested_executor());
         require(r.outcome == Outcome::failed && r.detail.find("entity order") != std::string::npos, r.detail);
         // Draws from the level random are counted per stage: these items draw nothing.
         auto rng = recorded;
         rng.observe_rng = true;
         rng.rng.push_back({1, "random_ticks", "level", 3, 0});
-        r = evaluate_fixture(rng, oracle_executor());
+        r = evaluate_fixture(rng, tested_executor());
         require(r.outcome == Outcome::failed && r.detail.find("expected 3 draws from `level` in random_ticks, observed 0") != std::string::npos,
                 r.detail);
         // Any position is exact: doubles as the target versions keep them.
         auto odd = skeleton;
         odd.actions[2].position[0] = 1.1;
         const auto odd_recorded = record_fixture(odd, oracle_executor());
-        require(odd_recorded && evaluate_fixture(*odd_recorded, oracle_executor()).outcome == Outcome::passed
+        require(odd_recorded && evaluate_fixture(*odd_recorded, tested_executor()).outcome == Outcome::passed
                     && odd_recorded->entity_events[0].position[0] == 1.1,
                 "positions are exact");
     });
@@ -1665,7 +1689,7 @@ int main(int argc, char** argv) {
         const auto value = probe + std::string_view("block 5 -1 0 1 minecraft:redstone_lamp[lit=").size();
         if (wrong.compare(value, 4, "true") == 0) wrong.replace(value, 4, "false");
         else wrong.replace(value, 5, "true");
-        auto r = evaluate_fixture(parse(wrong), oracle_executor());
+        auto r = evaluate_fixture(parse(wrong), tested_executor());
         require(r.outcome == Outcome::failed && r.detail.find("block probe (line") != std::string::npos, r.detail);
         // Two adjacent changes swapped: ordered fails, unordered passes.
         auto lines = std::vector<std::string>{};
@@ -1680,32 +1704,32 @@ int main(int argc, char** argv) {
         std::swap(lines[first], lines[first + 1]);
         std::string swapped;
         for (const auto& l : lines) swapped += l + "\n";
-        r = evaluate_fixture(parse(swapped), oracle_executor());
+        r = evaluate_fixture(parse(swapped), tested_executor());
         require(r.outcome == Outcome::failed && r.detail.find("change 0") != std::string::npos, r.detail);
         auto unordered = swapped;
         unordered.replace(unordered.find("changes ordered"), 15, "changes unordered");
-        require(evaluate_fixture(parse(unordered), oracle_executor()).outcome == Outcome::passed, "unordered");
+        require(evaluate_fixture(parse(unordered), tested_executor()).outcome == Outcome::passed, "unordered");
         // A missing change.
         lines.erase(lines.begin() + static_cast<std::ptrdiff_t>(first));
         std::string missing;
         for (const auto& l : lines) missing += l + "\n";
-        r = evaluate_fixture(parse(missing), oracle_executor());
+        r = evaluate_fixture(parse(missing), tested_executor());
         require(r.outcome == Outcome::failed && r.detail.find("expected") != std::string::npos, r.detail);
     });
 
     suite.run("unsupported and invalid fixtures", [] {
         const std::string h = header;
         auto r = evaluate_fixture(parse(h + "changes ordered\nchange 1 0 0 0 minecraft:air examplemod:gadget\n"),
-                                  oracle_executor());
+                                  tested_executor());
         require(r.outcome == Outcome::unsupported && r.detail.find("line 10") != std::string::npos, r.detail);
-        r = evaluate_fixture(parse(h + "at 0 set 0 0 0 minecraft:piston[extended=true,facing=up]\n"), oracle_executor());
+        r = evaluate_fixture(parse(h + "at 0 set 0 0 0 minecraft:piston[extended=true,facing=up]\n"), tested_executor());
         require(r.outcome == Outcome::unsupported && r.detail.find("rejected") != std::string::npos, r.detail);
         auto other = h;
         other.replace(other.find("mechanisms piston"), 17, "mechanisms teleport");
-        require(evaluate_fixture(parse(other), oracle_executor()).outcome == Outcome::invalid, "unknown mechanism");
+        require(evaluate_fixture(parse(other), tested_executor()).outcome == Outcome::invalid, "unknown mechanism");
         other = h;
         other.replace(other.find("1.21.8"), 6, "1.20.4");
-        require(evaluate_fixture(parse(other), oracle_executor()).outcome == Outcome::unsupported, "no mapping");
+        require(evaluate_fixture(parse(other), tested_executor()).outcome == Outcome::unsupported, "no mapping");
     });
 
     // The repository's own fixtures pass on both executors, and its skeletons
@@ -1717,11 +1741,7 @@ int main(int argc, char** argv) {
             const auto all = sorted_entries({fixtures / "documented", fixtures / "reference"});
             for (const auto& entry : part_of(all, part, fixture_parts)) {
                 const auto f = parse(read_text(entry.path()));
-                for (const auto& exec : {oracle_executor()}) {
-                    const auto r = evaluate_fixture(f, exec);
-                    require(r.outcome == (needs_data_packs(f) ? Outcome::unsupported : Outcome::passed),
-                            std::format("{}: {}", entry.path().string(), r.detail));
-                }
+                check_recording(entry.path(), f);
             }
             if (part == 0) require(all.size() >= 9, std::format("{} evaluated", all.size()));
         });
@@ -1768,13 +1788,7 @@ int main(int argc, char** argv) {
         for (const auto& entry : part_of(all, part, fixture_parts)) {
             const auto trace = parse(read_text(entry.path()));
             require_recorded_from_skeleton(fixtures, entry.path(), trace, version);
-            for (const auto& exec : {oracle_executor()}) {
-                const auto r = evaluate_fixture(trace, exec);
-                // Without the data packs, scenarios of loot tables wait for them
-                // (server_tests checks them with the operator's jars).
-                require(r.outcome == (needs_data_packs(trace) ? Outcome::unsupported : Outcome::passed),
-                        std::format("{}: {}", entry.path().string(), r.detail));
-            }
+            check_recording(entry.path(), trace);
         }
         if (part == 0) require(all.size() >= 20, std::format("{} target-version traces for {}", all.size(), version));
         });
@@ -1798,8 +1812,9 @@ int main(int argc, char** argv) {
                 require_recorded_from_skeleton(fixtures, entry.path(), trace, version);
                 const auto name = entry.path().filename().string();
                 require(expected.contains(name), std::format("{}: not listed in EXPECTED.txt", entry.path().string()));
-                for (const auto& exec : {oracle_executor()}) {
-                    const auto r = evaluate_fixture(trace, exec);
+                {
+                    EngineRun run;
+                    const auto r = evaluate_fixture(trace, engine_executor(run.factory()));
                     require(r.outcome != Outcome::passed,
                             std::format("{} passes now: move it to the harness directory and update the ledger", entry.path().string()));
                     require(r.outcome == Outcome::failed || r.outcome == Outcome::unsupported,
@@ -1807,6 +1822,7 @@ int main(int argc, char** argv) {
                     const auto observed = std::format("{} {}", outcome_name(r.outcome), r.detail.substr(0, r.detail.find(':')));
                     require(observed == expected[name], std::format("{}: the first mismatch moved from `{}` to `{}`: {}", entry.path().string(),
                                                                     expected[name], observed, r.detail));
+                    run.finish((fs::path(directory) / name).generic_string(), "KNOWN_MISMATCH");
                 }
                 expected.erase(name);
                 ++traces;
@@ -1860,7 +1876,7 @@ int main(int argc, char** argv) {
         require(write_fixture(parse(write_fixture(with_rule))) == write_fixture(with_rule), "game rules round-trip");
         require(first_difference(with_rule, parse(read_text(fixtures / "harness" / "tnt_redstone_ignition.ctrace")))
                     == std::optional<std::string>("different scenarios: observation headers"), "a game rule changes the scenario");
-        require(evaluate_fixture(with_rule, oracle_executor()).outcome == Outcome::passed, "tntExplodes is modeled");
+        require(evaluate_fixture(with_rule, tested_executor()).outcome == Outcome::passed, "tntExplodes is modeled");
         require(!parse_fixture(std::string(header) + "gamerule tntExplodes false\n"), "game rules need version 2");
         require(!parse_fixture(std::string(header2) + "gamerule a true\ngamerule a false\n"), "duplicate game rule");
         // A rule at its default changes nothing; randomTickSpeed and
@@ -1870,22 +1886,22 @@ int main(int argc, char** argv) {
         // version lacks makes the scenario invalid there.
         auto text = read_text(fixtures / "reference" / "item_drop_piston.ctrace");
         text.insert(text.find("entities observed"), "gamerule tntExplodes true\ngamerule randomTickSpeed 0\n");
-        require(evaluate_fixture(parse(text), oracle_executor()).outcome == Outcome::passed, "rules at their defaults");
+        require(evaluate_fixture(parse(text), tested_executor()).outcome == Outcome::passed, "rules at their defaults");
         auto faster = text;
         faster.replace(faster.find("randomTickSpeed 0"), 17, "randomTickSpeed 5");
-        const auto ticking = evaluate_fixture(parse(faster), oracle_executor());
+        const auto ticking = evaluate_fixture(parse(faster), tested_executor());
         require(ticking.outcome == Outcome::failed && ticking.detail.find("rng") != std::string::npos,
                 std::format("randomTickSpeed draws from the level random: {}", ticking.detail));
         auto off = text;
         off.replace(off.find("tntExplodes true"), 16, "tntExplodes false");
-        require(evaluate_fixture(parse(off), oracle_executor()).outcome == Outcome::passed, "tntExplodes off");
+        require(evaluate_fixture(parse(off), tested_executor()).outcome == Outcome::passed, "tntExplodes off");
         auto changed = text;
         changed.replace(changed.find("tntExplodes true"), 16, "mobGriefing false");
-        const auto r = evaluate_fixture(parse(changed), oracle_executor());
+        const auto r = evaluate_fixture(parse(changed), tested_executor());
         require(r.outcome == Outcome::unsupported && r.detail.find("mobGriefing") != std::string::npos, r.detail);
         auto old = text;
         old.replace(old.find("game-version 1.21.8"), 19, "game-version 1.21.4");
-        const auto o = evaluate_fixture(parse(old), oracle_executor());
+        const auto o = evaluate_fixture(parse(old), tested_executor());
         require(o.outcome == Outcome::invalid && o.detail.find("tntExplodes does not exist in 1.21.4") != std::string::npos, o.detail);
     });
 
