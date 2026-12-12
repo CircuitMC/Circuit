@@ -107,6 +107,7 @@ expected_steps() {
         echo "$kind/gate-tools"
         echo "$kind/case-coverage"
         echo "$kind/matrix-tools"
+        echo "$kind/bench-tools"
     fi
 }
 

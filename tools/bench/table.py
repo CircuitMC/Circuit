@@ -14,6 +14,7 @@ script exits with status 1 when a workload's digest differs between runs: the
 worker count must never change the result.
 """
 import collections
+import math
 import statistics
 import sys
 
@@ -23,18 +24,63 @@ PHASE_TITLES = ["commands", "block ticks", "fluid ticks", "chunk stage", "random
                 "light (within the phases)", "between the phases"]
 
 
-def read(path):
-    runs, order = collections.defaultdict(list), []
+# The legacy driver has no version or engine fields. If a run supplies
+# them, every repetition of that workload must supply the same values.
+CONDITIONS = ("wl", "ticks", "loaded", "version", "engine", "mode", "trace", "seed", "rules", "packs", "input", "task_times")
+
+
+def read(path, *, diagnostic):
+    runs, first = collections.defaultdict(list), {}
     with open(path) as f:
-        for line in f:
-            if not line.startswith("RUN "):
+        for number, line in enumerate(f, 1):
+            words = line.split()
+            if not words or words[0] != "RUN":
                 continue
-            fields = dict(token.split("=", 1) for token in line.split()[1:])
+            fields = {}
+            for token in words[1:]:
+                key, _, value = token.partition("=")
+                if not key or not value or key in fields:
+                    raise ValueError(f"line {number}: invalid or duplicate {key!r}")
+                fields[key] = value
+            for key in ("wl", "workers", "ticks", "digest"):
+                if key not in fields:
+                    raise ValueError(f"line {number}: missing {key}")
+            for key in ("workers", "ticks"):
+                if not fields[key].isascii() or not fields[key].isdigit() or int(fields[key]) <= 0:
+                    raise ValueError(f"line {number}: expected positive {key}")
             name = fields["wl"].rsplit(".", 1)[0]
-            if name not in order:
-                order.append(name)
+            reference = first.setdefault(name, fields)
+            for key in CONDITIONS:
+                if reference.get(key) != fields.get(key):
+                    raise ValueError(f"line {number}: {name} has inconsistent {key}")
+            if not diagnostic and reference["digest"] != fields["digest"]:
+                raise ValueError(f"line {number}: {name} has conflicting digests (use the digests report for details)")
             runs[(name, int(fields["workers"]))].append(fields)
-    return runs, order
+    if not first:
+        raise ValueError("no RUN records")
+    return runs, list(first)
+
+
+def check_metrics(runs, mode):
+    # Check the entire input before emitting even the first workload.
+    required = {
+        "summary": ["mean", "p50", "p95", "p99"],
+        "scaling": ["mean", "p50", "p95", "p99"],
+        "digests": ["attempts", "tasks", "loaded", "regions"],
+        "phases": ["mean", "runner", "commit", *PHASES],
+    }
+    for (name, _), rows in runs.items():
+        metrics = required[mode]
+        if mode == "phases" and all(row.get("task_times") == "1" for row in rows):
+            metrics = metrics + ["work", "critical"]
+        for row in rows:
+            for field in metrics:
+                try:
+                    value = float(row[field])
+                except (KeyError, ValueError):
+                    raise ValueError(f"{name}: missing or invalid {field}") from None
+                if not math.isfinite(value) or (field == "mean" and value <= 0):
+                    raise ValueError(f"{name}: invalid {field}")
 
 
 def median(rows, field, per_tick=False):
@@ -42,10 +88,14 @@ def median(rows, field, per_tick=False):
 
 
 def main():
-    if len(sys.argv) < 2:
-        sys.exit(__doc__)
-    runs, order = read(sys.argv[1])
     mode = sys.argv[2] if len(sys.argv) > 2 else "scaling"
+    if len(sys.argv) not in (2, 3) or mode not in ("summary", "scaling", "phases", "digests"):
+        sys.exit(__doc__)
+    try:
+        runs, order = read(sys.argv[1], diagnostic=mode == "digests")
+        check_metrics(runs, mode)
+    except (OSError, ValueError) as error:
+        sys.exit(f"table.py: {error}")
     workers = sorted({w for _, w in runs})
     status = 0
     if mode == "scaling":
@@ -110,8 +160,6 @@ def main():
                 timed = all(r.get("task_times") == "1" for r in rows)
                 print(f"| {name} | {w} | {median(rows, 'mean') * 1000:.0f} | " + " | ".join(us(p) for p in PHASES)
                       + f" | {us('work') if timed else '-'} | {us('critical') if timed else '-'} | {us('runner')} | {us('commit')} |")
-    else:
-        sys.exit(__doc__)
     sys.exit(status)
 
 

@@ -53,6 +53,7 @@ if [[ -z $gate ]]; then
     bash tests/tools/gate_program_list_tests.sh
     bash tests/tools/gate_case_coverage_tests.sh
     python3 tests/tools/engine_matrix_tests.py
+    python3 tests/tools/bench_table_tests.py
     exit 0
 fi
 

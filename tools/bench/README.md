@@ -10,6 +10,19 @@ Folia on the same workloads.
 | `workloads.py` | Writes the constructed workloads as `.wl` files into `build/bench/workloads/` |
 | `table.py` | Turns benchmark output lines into Markdown tables |
 
+## Comparing runs
+
+Run `python3 tools/bench/table.py runs.txt digests` first. A workload with
+different world digests across repetitions or worker counts is marked
+`NO` and the command exits with status 1. The `scaling`, `summary` and
+`phases` reports check the same condition before printing any timings.
+
+Use a separate input file per configuration. For the same workload, keep
+the full filename, tick count and loaded column count fixed. When present,
+`version`, `engine`, `mode`, `trace`, `seed`, `rules`, `packs`, `input` and
+`task_times` must also agree. Legacy runs lack some of these fields. The
+report cannot establish equivalence for metadata the driver never recorded.
+
 ## Workloads
 
 **Recorded** workloads are the five `.ctrace` files of
