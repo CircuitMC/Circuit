@@ -322,10 +322,11 @@ void Oracle::restore(const WorldDump& state) {
                 bad("entity piston push");
             if (!std::isfinite(e.fall_distance) || e.fall_distance < 0.0 || e.fall_distance > highest - lowest) bad("entity fall distance");
             if (const auto fault = entity_payload_fault(e)) bad(*fault);
-            if (!lv.chunks.contains(contracts::chunk_of(contracts::block_of(e.position)))) bad("entity in an unknown column");
+            const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
+            if (owner == lv.chunks.end()) bad("entity in an unknown column");
             if (!entity_ids.insert(e.id).second) bad("duplicate entity id");
-            // Saved with its column and not back yet.
-            if (e.returns != 0 && e.returns <= state.time) bad("entity return");
+            // Only a reloaded column can have an entity waiting to return.
+            if (e.returns != 0 && (e.returns <= state.time || owner->second.level == ChunkLevel::unloaded)) bad("entity return");
             lv.entities.emplace(e.id, e);
         }
         for (const auto& t : l.ticks) {

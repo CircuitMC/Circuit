@@ -76,14 +76,16 @@ void check_item_reload(const VersionBundle& bundle, bool interrupt) {
             require(item.id.value == 1 && !item.returns && state.next_entity_id == 2 && !engine->entity(overworld, {1}),
                     "unloading cancels the pending return without allocating an id");
             auto corrupt = state;
-            corrupt.level(overworld).entities.front().returns = t;
-            bool refused = false;
-            try {
-                (void)restore_engine(bundle, 7, corrupt);
-            } catch (const std::invalid_argument&) {
-                refused = true;
+            for (const Tick due : {t, t + 1}) {
+                corrupt.level(overworld).entities.front().returns = due;
+                bool refused = false;
+                try {
+                    (void)restore_engine(bundle, 7, corrupt);
+                } catch (const std::invalid_argument&) {
+                    refused = true;
+                }
+                require(refused, "an unloaded item cannot have a pending return");
             }
-            require(refused, "a stale return in a supplied dump is still invalid");
         }
         if (t >= back)
             require(!engine->entity(overworld, {1}) && engine->entity(overworld, {2}) == item && item.id.value == 2 &&
