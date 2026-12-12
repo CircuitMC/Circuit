@@ -65,7 +65,7 @@ target_end()
 target("circuit_net")
     set_kind("static")
     add_files("src/net/*.cpp")
-    add_deps("circuit_protocol")
+    add_deps("circuit_protocol", "circuit_auth", "circuit_server")
     add_packages("pace", {public = true})
 target_end()
 

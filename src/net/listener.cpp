@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "listener.hpp"
+#include "login.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/protocol/packets.hpp>
 #include <pace/operation.hpp>
 #include <array>
+#include <atomic>
 #include <format>
 #include <stdexcept>
-#include <string_view>
 #include <system_error>
 #include <utility>
 
@@ -16,22 +17,21 @@ using protocol::Bound;
 using protocol::State;
 using protocol::Writer;
 
-std::string escape_motd(std::string_view text) {
-    std::string out;
-    for (const auto c : text) {
-        switch (c) {
-        case '"': out += "\\\""; break;
-        case '\\': out += "\\\\"; break;
-        case '\n': out += "\\n"; break;
-        case '\r': out += "\\r"; break;
-        case '\t': out += "\\t"; break;
-        default:
-            if (static_cast<unsigned char>(c) < 0x20) out += std::format("\\u{:04x}", static_cast<unsigned>(c));
-            else out += c;
-        }
-    }
-    return out;
-}
+// No slot reuse or outgoing play queue until play transport is attached.
+class ConnectionPeer final : public Peer {
+public:
+    ConnectionPeer(ConnId id, std::int32_t protocol) : id_(id), protocol_(protocol) {}
+    ConnId id() const override { return id_; }
+    std::int32_t protocol() const override { return protocol_; }
+    bool closed() const override { return closed_.load(); }
+    std::size_t queued_bytes() const override { return 0; }
+    void close() { closed_.store(true); }
+
+private:
+    ConnId id_;
+    std::int32_t protocol_;
+    std::atomic<bool> closed_{};
+};
 } // namespace
 
 Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost& host, const ListenerConfig& config)
@@ -40,6 +40,7 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
     if (timeout_.count() <= 0) throw std::invalid_argument("connection timeout must be positive");
+    if (config.offline_login) login_ = std::make_unique<OfflineLogin>(**bundle, config.compression_threshold);
     intention_ = ids->id(State::handshaking, Bound::serverbound, "intention");
     request_ = ids->id(State::status, Bound::serverbound, "status_request");
     ping_ = ids->id(State::status, Bound::serverbound, "ping_request");
@@ -48,9 +49,11 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     const auto json = std::format(
         R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":{},"online":0,"sample":[]}},)"
         R"("description":{{"text":"{}"}},"enforcesSecureChat":false}})",
-        (*bundle)->game_version, ids->protocol(), config.max_players, escape_motd(config.motd));
+        (*bundle)->game_version, ids->protocol(), config.max_players, server::json_escape(config.motd));
     response_ = protocol::encode_frame(Writer().varint(response).string(json).bytes());
 }
+
+Listener::~Listener() = default;
 
 void Listener::start() {
     if (started_ || stopping_.token().stop_requested()) return;
@@ -78,11 +81,22 @@ pace::task<void> Listener::accept() {
 }
 
 pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline deadline) {
+    std::optional<JoinRequest> request;
     try {
-        co_await pace::with_options(status(socket), {.cancellation = stopping_.token(), .deadline = deadline});
+        request = co_await pace::with_options(negotiate(socket), {.cancellation = stopping_.token(), .deadline = deadline});
     } catch (const std::system_error&) {
         // Read/write failure, deadline or shutdown affects only this client.
+        co_return;
     }
+    if (!request || !next_slot_) co_return;
+    const auto peer = std::make_shared<ConnectionPeer>(ConnId{0, next_slot_++, 1}, login_->protocol_number());
+    request->peer = peer;
+    host_.admit(std::move(*request));
+    // This listener currently ends at the handoff. No play packets are
+    // fabricated while the play transport and outbox are absent.
+    socket.close();
+    peer->close();
+    host_.leave(peer->id());
 }
 
 pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol::FrameDecoder& decoder) {
@@ -101,39 +115,43 @@ pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol
     co_return std::move(*next);
 }
 
-pace::task<void> Listener::status(pace::tcp::stream& socket) {
+pace::task<std::optional<JoinRequest>> Listener::negotiate(pace::tcp::stream& socket) {
     // A 255-unit address takes at most 765 bytes. Leave room for the packet
     // id, protocol number, length, port and intention, even if overencoded.
     protocol::FrameDecoder decoder({.max_frame = 1024, .max_buffered = 4096});
     auto hello = co_await read_packet(socket, decoder);
-    if (!hello) co_return;
+    if (!hello) co_return std::nullopt;
     auto handshake = protocol::open_packet(*hello);
-    if (!handshake || handshake->id != intention_) co_return;
+    if (!handshake || handshake->id != intention_) co_return std::nullopt;
     auto& fields = handshake->fields;
     // A status probe can use a different protocol number (including -1).
-    if (!fields.varint() || !fields.string(255) || !fields.u16()) co_return;
+    const auto version = fields.varint();
+    if (!version || !fields.string(255) || !fields.u16()) co_return std::nullopt;
     const auto intent = fields.varint();
-    if (!intent || fields.remaining() || *intent != 1) co_return; // login and transfer are not served yet
+    if (!intent || fields.remaining()) co_return std::nullopt;
+    if (login_ && (*intent == 2 || *intent == 3)) co_return co_await login_->run(socket, decoder, *version);
+    if (*intent != 1) co_return std::nullopt;
 
     // One optional status request, then a ping. A ping can also arrive
     // directly after the handshake.
     for (unsigned step = 0; step < 2; ++step) {
         auto packet = co_await read_packet(socket, decoder);
-        if (!packet) co_return;
+        if (!packet) co_return std::nullopt;
         auto view = protocol::open_packet(*packet);
-        if (!view) co_return;
+        if (!view) co_return std::nullopt;
         if (step == 0 && view->id == request_ && !view->fields.remaining()) {
             co_await socket.write_all(response_);
             continue;
         }
-        if (view->id != ping_) co_return;
+        if (view->id != ping_) co_return std::nullopt;
         const auto value = view->fields.i64();
-        if (!value || view->fields.remaining()) co_return;
+        if (!value || view->fields.remaining()) co_return std::nullopt;
         const auto reply = protocol::encode_frame(Writer().varint(pong_).i64(*value).bytes());
         co_await socket.write_all(reply);
         co_await socket.close_gracefully();
-        co_return;
+        co_return std::nullopt;
     }
+    co_return std::nullopt;
 }
 
 } // namespace circuit::net
