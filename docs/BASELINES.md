@@ -8,7 +8,8 @@ Tick times of the official server, Paper and Folia on Circuit's recorded workloa
 - **Servers:** the official servers 1.21.8 and 1.21.4 (the jars whose SHA-1 the version manifests in `compatibility/versions/` record); Paper 1.21.8 build 60 and 1.21.4 build 232; Folia 1.21.8 build 6 and 1.21.4 build 6 (the latter an alpha build), with the SHA-256 the PaperMC download service published. Released jars, unmodified; no server source was read.
 - **World:** a void flat world, offline, peaceful, view and simulation distance 4, `max-tick-time=-1`; the fixture runner's game rules (`randomTickSpeed 0`, no daylight, weather or mob spawning) and `spawnChunkRadius 0`; the workload's area force-loaded with one chunk of margin.
 - **Workloads:** the five recorded workloads of `tests/fixtures/workloads/` (`tools/generate_workloads.py`): 64 dust clocks, hopper lines, 256 observer clocks, piston engines and a water flood. Their `set` actions became `/setblock`, their `insert` actions a `/setblock` of the container with its items. On the official server and Paper each action landed on its fixture tick (`/tick freeze` and `/tick step`); Folia has no `/tick`, so its actions were sent in tick order.
-- **Measurement:** after the fixture's settle time, a window of 600 ticks at 20 ticks per second. The official server and Paper: `/tick query` every 5 seconds (the server's average and P50, P95 and P99 over its last 100 ticks). Folia: `/tps` every 5 seconds, the MSPT of the overworld region holding the workload (Folia reports no percentiles). The game time before and after the window gave the ticks advanced; on the official server and Paper, `/execute if block` on up to 64 positions checked that the build was in place (Folia's `/execute` fails over RCON).
+- **Measurement.** After the fixture settled, the runner targeted a 30-second window (600 ticks at 20 TPS) with no players connected. It waited five seconds before each of six RCON queries. The official server and Paper reported the average and P50, P95 and P99 over the last 100 ticks via `/tick query`. Folia reported the workload region's MSPT via `/tps`, without percentiles.
+- **Observations.** Game time queries bracketed the sampling window. The wall clock included the six sample requests and excluded the two game time queries. On the official server and Paper, `/execute if block` checked block IDs at 64 positions per run (65 for the water flood). Folia's `/execute` failed over RCON.
 - **Repetitions:** three fresh servers per server, version and workload, on 2026-11-26.
 
 ## Results
@@ -50,10 +51,10 @@ Times in milliseconds per tick. "Mean" is the median over the three repetitions 
 
 ## Reading them
 
-- **Every run kept 20 ticks per second.** The ticks advanced are the window's 600 (Folia's 607 include its sampling overhead), and every checked block was in place.
-- **The dust clocks are bursty.** Their median tick is under 1 ms on every server, but the clocks' periodic updates give P95 values of 30 to 50 ms, and on the official 1.21.4 server 255 ms, with a mean of 26.7 ms and a spread of 83 % across the repetitions. Means alone hide this; comparisons use the percentiles.
-- **Small values spread widely.** The water flood and hopper lines take well under 1 ms a tick; their relative spread (up to 136 %) is noise around small numbers, and differences between servers under about 0.3 ms are not meaningful at this sample size.
-- **Folia's numbers are its region's MSPT,** a different report from the official server's tick query; they are comparable with each other, and with the others only in their mean.
+- **Tick counts.** The 90 runs advanced 600–607 ticks with sampling windows of 30.00–31.15 seconds. These measurements cannot establish sustained 20 TPS for every run. All checked block IDs matched. Block presence alone cannot establish how much work the machines performed.
+- **Dust clocks.** The official server and Paper reported median ticks below 1 ms on both versions. The official 1.21.4 server reached a P95 of 255 ms under the aggregation above, with a mean of 26.7 ms and a spread of 83% across repetitions.
+- **Variation across runs.** The water flood ranged from 0.175 to 0.550 ms per tick in the table, with a spread of 135.7% on the official 1.21.4 server. Three repetitions give little evidence for ranking servers on small differences.
+- **Folia.** Its mean covers one region. The other servers report whole-server tick times. The table alone cannot establish a performance ranking across those measurement boundaries.
 - **The first generation's engine** measured 0.12 to 2.49 ms on the same workloads at one worker (the simulation guide's workload baseline), inside a test harness without networking or chunk sending; those numbers are not comparable with whole servers either.
 
 ## Reproducing
