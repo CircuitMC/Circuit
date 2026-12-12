@@ -61,6 +61,14 @@ target("circuit_protocol")
     add_syslinks("z", {public = true})
 target_end()
 
+-- Single-reactor TCP listener and per-connection protocol handling.
+target("circuit_net")
+    set_kind("static")
+    add_files("src/net/*.cpp")
+    add_deps("circuit_protocol")
+    add_packages("pace", {public = true})
+target_end()
+
 -- Login cryptography, offline identities and the JSON reader. Session
 -- verification returns with the network work on PACE.
 target("circuit_auth")
@@ -221,7 +229,6 @@ target("net_tests")
     set_kind("binary")
     set_default(false)
     add_files("tests/net/*.cpp")
-    add_deps("circuit_protocol")
-    add_packages("pace")
+    add_deps("circuit_net")
     add_syslinks("ssl", "crypto")
 target_end()
