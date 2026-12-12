@@ -63,6 +63,7 @@ public:
         if (!l) return std::nullopt;
         const auto it = std::ranges::lower_bound(l->entities, id, {}, &gameplay::Entity::id);
         if (it == l->entities.end() || it->id != id || it->returns != 0) return std::nullopt;
+        if (!loaded(*l, contracts::chunk_of(contracts::block_of(it->position)))) return std::nullopt;
         return *it;
     }
     // From the blocks at the end of the tick before the last, from scratch

@@ -563,10 +563,14 @@ void Oracle::apply_levels(DimensionId level) {
             ctx_->record(TraceKind::chunk_loaded, origin, generation.value, static_cast<std::uint64_t>(want), 0);
         } else if (want == ChunkLevel::unloaded) {
             ctx_->record(TraceKind::chunk_unloaded, origin, lv.chunks[c].generation.value, 0, 0);
-            for (const auto& [id, e] : lv.entities)
-                if (e.returns == 0 && contracts::chunk_of(contracts::block_of(e.position)) == c)
-                    ctx_->record(TraceKind::entity_removed, contracts::block_of(e.position), id.value,
-                                 static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
+            for (auto& [id, e] : lv.entities) {
+                const auto cell = contracts::block_of(e.position);
+                if (contracts::chunk_of(cell) != c) continue;
+                // A pending return belongs to this load. The entity is still
+                // saved, so cancel its return without removing it a second time.
+                if (e.returns != 0) e.returns = 0;
+                else ctx_->record(TraceKind::entity_removed, cell, id.value, static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
+            }
             lv.chunks[c].level = ChunkLevel::unloaded;
             lv.chunks[c].saved_at = time_ + 1;
             lv.chunks[c].resumes = 0;
