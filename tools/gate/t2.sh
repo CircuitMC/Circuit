@@ -84,16 +84,27 @@ echo "== T2 merge gate: $label; trees: $trees; work directory $work"
 
 # The steps every tree must report; one that is missing afterwards did not run.
 expected_steps() {
-    local kind=$1 program
+    local kind=$1 program shards index
     echo "$kind/copy"
     echo "$kind/build"
     if [[ $kind == debug ]]; then echo "$kind/warnings"; fi
     echo "$kind/program-list"
-    for program in "${GATE_PROGRAMS[@]}"; do echo "$kind/$program"; done
+    for program in "${GATE_PROGRAMS[@]}"; do
+        echo "$kind/$program/list"
+        shards=$(gate_shards_of "$program")
+        if ((shards == 1)); then
+            echo "$kind/$program"
+        else
+            for ((index = 0; index < shards; index++)); do
+                echo "$kind/$program[$index/$shards]"
+            done
+        fi
+    done
     if [[ $kind == debug ]]; then
         echo "$kind/ledger"
         echo "$kind/ledger-tools"
         echo "$kind/gate-tools"
+        echo "$kind/case-coverage"
     fi
 }
 
@@ -101,7 +112,6 @@ run_tree() {
     local kind=$1 copy=$work/$1/tree logs=$work/$1/logs difference start clean=0 zero_warnings=0
     gate_steps=()
     mkdir -p "$copy" "$logs"
-    rm -f "$logs"/*.rc "$work/$kind/steps"
     start=$(gate_now)
     if ! rsync -rlpc --delete "${excludes[@]}" "$source_directory/" "$copy/" >"$logs/copy.log" 2>&1; then
         gate_record FAIL "$kind/copy" $(($(gate_now) - start)) "rsync failed, see $logs/copy.log"
@@ -129,14 +139,17 @@ run_tree() {
 gate_require_jars ""
 jar_steps=("${gate_steps[@]}")
 
+# Clear all previous reports before launching any workers.
+for kind in $trees; do
+    mkdir -p "$work/$kind" && rm -f "$work/$kind/steps" || exit 1
+done
+
 running=0
 for kind in $trees; do
     while ((running >= side_by_side)); do
         wait -n
         running=$((running - 1))
     done
-    mkdir -p "$work/$kind"
-    rm -f "$work/$kind/steps"
     (run_tree "$kind") &
     running=$((running + 1))
 done
@@ -154,7 +167,7 @@ for kind in $trees; do
         found=0
         for line in "${reported[@]}"; do
             IFS='|' read -r _ name _ <<<"$line"
-            if [[ $name == "$expected" || $name == "$expected["* ]]; then
+            if [[ $name == "$expected" ]]; then
                 found=1
                 break
             fi

@@ -101,6 +101,8 @@ bash tools/check.sh --full   # the same plus the ledger checks
 
 Both require the official server jars (`CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4`), so the cases that read them fail instead of being skipped. `--jobs` and `--test-jobs` set the compile jobs and the number of test programs run at a time (6 each by default); `--rebuild` compiles every file again so that every file can warn. `evidence_tests`, `simulation_tests` and `storage_tests`, which take minutes, run as several shards each (`CIRCUIT_TEST_SHARD`).
 
+The gates ignore inherited `CIRCUIT_TEST_FILTER`, `CIRCUIT_TEST_SHARD` and `CIRCUIT_TEST_LIST`. Each program's `/list` step records all registered cases. The gate checks the names reported after successful execution against that list, including the assignment of each case to its shard. Use `xmake run` for a filtered local run.
+
 The tiers built on this are in `tools/gate/` and described in [its guide](../tools/gate/README.md):
 
 | Tier | When | Command |

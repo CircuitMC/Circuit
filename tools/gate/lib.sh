@@ -9,7 +9,7 @@
 #   CIRCUIT_GATE_BUILD_TIMEOUT    seconds for configure plus build (default 3600)
 #   CIRCUIT_GATE_TEST_TIMEOUT     seconds per test program (default 7200)
 #   CIRCUIT_GATE_SHARDS           "program=n ..." runs a program as n shards (CIRCUIT_TEST_SHARD=i/n)
-#                                 when the program supports sharding; otherwise it runs whole.
+#                                 using the common test runner's sorted case names.
 #                                 Unset: GATE_DEFAULT_SHARDS. Empty: no shards
 
 # Every test program of the build: every xmake target whose name ends in `_tests`.
@@ -21,6 +21,8 @@ GATE_PROGRAMS=(evidence_tests simulation_tests storage_tests rules_tests anvil_t
 
 # The programs that take minutes, split so that no shard bounds the side-by-side run.
 GATE_DEFAULT_SHARDS="evidence_tests=4 simulation_tests=4 storage_tests=3"
+
+GATE_CASE_CHECK=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cases.py
 
 GATE_JAR_VARIABLES=(CIRCUIT_VANILLA_JAR_1_21_8 CIRCUIT_VANILLA_JAR_1_21_4)
 
@@ -155,10 +157,11 @@ gate_shards_of() {
 }
 
 # Runs one program with its log and writes "<exit status> <seconds>" next to the log.
-# gate_launch <tree> <mode> <binary directory> <program> <log> <require jars: 0|1> <shard or empty>
+# gate_launch <tree> <mode> <binary directory> <program> <log> <require jars: 0|1> <list, shard or empty>
 gate_launch() {
     local tree=$1 mode=$2 bin=$3 program=$4 log=$5 jars=$6 shard=$7
-    local command=() environment=() arguments=() start rc child
+    local command=() arguments=() start rc child
+    local environment=(-u CIRCUIT_TEST_FILTER -u CIRCUIT_TEST_SHARD -u CIRCUIT_TEST_LIST -u CIRCUIT_TEST_TIMES)
     case $program in
         evidence_tests) arguments=("$tree/tests/fixtures") ;;
     esac
@@ -172,8 +175,12 @@ gate_launch() {
         ubsan) environment+=("UBSAN_OPTIONS=${UBSAN_OPTIONS:-print_stacktrace=1}") ;;
     esac
     if ((jars)); then environment+=(CIRCUIT_REQUIRE_JARS=1); fi
-    if [[ -n $shard ]]; then environment+=("CIRCUIT_TEST_SHARD=$shard"); fi
-    rm -f "$log.rc"
+    if [[ $shard == list ]]; then
+        environment+=(CIRCUIT_TEST_LIST=1)
+    else
+        environment+=(CIRCUIT_TEST_TIMES=1)
+        if [[ -n $shard ]]; then environment+=("CIRCUIT_TEST_SHARD=$shard"); fi
+    fi
     start=$(gate_now)
     cd "$tree" || return 1
     env "${environment[@]}" timeout "${CIRCUIT_GATE_TEST_TIMEOUT:-7200}" \
@@ -185,17 +192,18 @@ gate_launch() {
     echo "$rc $(($(gate_now) - start))" >"$log.rc"
 }
 
-# Decides one finished program from its exit status and its log, and leaves the number of
-# cases it counted as passed in gate_judged_cases.
-# gate_judge <step> <log> <allow no cases: 0|1>
+# Discovery and execution must both finish without a sanitizer report.
+# gate_judge <step> <log> <program> <unfiltered list> <list, shard or empty>
 gate_judge() {
-    local step=$1 log=$2 allow_empty=$3 rc seconds totals passed failed line
-    gate_judged_cases=0
+    local step=$1 log=$2 program=$3 inventory=$4 shard=$5 rc seconds result
     if [[ ! -s $log.rc ]]; then
         gate_record NOT-RUN "$step" 0 "did not finish, see $log"
         return 1
     fi
-    read -r rc seconds <"$log.rc"
+    if ! read -r rc seconds <"$log.rc" || [[ ! $rc =~ ^[0-9]+$ || ! $seconds =~ ^[0-9]+$ ]]; then
+        gate_record FAIL "$step" 0 "invalid exit status, see $log.rc"
+        return 1
+    fi
     if ((rc == 124)); then
         gate_record FAIL "$step" "$seconds" "timed out, see $log"
         return 1
@@ -224,35 +232,11 @@ gate_judge() {
         gate_record FAIL "$step" "$seconds" "cases left out the checks that need an official jar, see $log"
         return 1
     fi
-    # A program that ran its cases says so: "<suite>: N passed, M failed" for the suites with
-    # cases, a line with "passed" for the others. Exit 0 without it means no test ran.
-    totals=$(grep -E '[0-9]+ passed, [0-9]+ failed' "$log")
-    if [[ -n $totals ]]; then
-        passed=0
-        failed=0
-        while read -r line; do
-            [[ $line =~ ([0-9]+)\ passed,\ ([0-9]+)\ failed ]] || continue
-            passed=$((passed + BASH_REMATCH[1]))
-            failed=$((failed + BASH_REMATCH[2]))
-        done <<<"$totals"
-        if ((failed != 0)); then
-            gate_record FAIL "$step" "$seconds" "$failed cases failed, see $log"
-            return 1
-        fi
-        if ((passed == 0 && !allow_empty)); then
-            gate_record FAIL "$step" "$seconds" "no case ran, see $log"
-            return 1
-        fi
-        gate_judged_cases=$passed
-        gate_record PASS "$step" "$seconds" "$passed passed, 0 failed"
-        return 0
-    fi
-    line=$(grep -E 'passed' "$log" | tail -1)
-    if [[ -z $line ]]; then
-        gate_record FAIL "$step" "$seconds" "exit 0 without a completion line, see $log"
+    if ! result=$(python3 "$GATE_CASE_CHECK" "$program" "$inventory" "$log" "$shard" 2>&1); then
+        gate_record FAIL "$step" "$seconds" "${result##*$'\n'}, see $log"
         return 1
     fi
-    gate_record PASS "$step" "$seconds" "${line:0:70}"
+    gate_record PASS "$step" "$seconds" "$result"
 }
 
 # gate_program_list <prefix> <tree> [mode]: check the active *_tests targets against
@@ -315,8 +299,7 @@ gate_run_programs() {
     local prefix=$1 tree=$2 mode=$3 jobs=$4 logs=$5 jars=$6
     shift 6
     local programs=("$@") program bin shards shard index running=0 start wall sum=0 failed=0
-    local queue=() item step log rc seconds sharded=
-    local -A shard_cases=()
+    local queue=() item step log rc seconds inventory
     if ((${#programs[@]} == 0)); then
         programs=("${GATE_PROGRAMS[@]}")
         gate_program_list "$prefix" "$tree" "$mode" || return 1
@@ -332,8 +315,20 @@ gate_run_programs() {
             queue+=("$program||missing")
             continue
         fi
+        inventory=$logs/$mode-$program.cases
+        # A failed launch must never inherit a successful status from an older run.
+        if ! rm -f -- "$inventory.rc" "$logs/$mode-$program.log.rc" "$logs/$mode-$program-shard-"*.log.rc; then
+            gate_record FAIL "${prefix}$program/list" 0 "cannot clear previous results in $logs"
+            failed=1
+            continue
+        fi
+        (gate_launch "$tree" "$mode" "$bin" "$program" "$inventory" "$jars" list)
+        if ! gate_judge "${prefix}$program/list" "$inventory" "$program" "$inventory" list; then
+            failed=1
+            continue
+        fi
         shards=$(gate_shards_of "$program")
-        if ((shards > 1)) && grep -q CIRCUIT_TEST_SHARD "$bin/$program"; then
+        if ((shards > 1)); then
             # Shard indices start at 0: CIRCUIT_TEST_SHARD=i/n with 0 <= i < n.
             for ((index = 0; index < shards; index++)); do
                 queue+=("$program|$index/$shards|")
@@ -367,20 +362,10 @@ gate_run_programs() {
             continue
         fi
         log=$logs/$mode-$program${shard:+-shard-${shard%%/*}}.log
-        gate_judge "$step" "$log" "$([[ -n $shard ]] && echo 1 || echo 0)" || failed=1
-        if [[ -n $shard ]]; then
-            shard_cases[$program]=$((${shard_cases[$program]:-0} + gate_judged_cases))
-        fi
+        gate_judge "$step" "$log" "$program" "$logs/$mode-$program.cases" "$shard" || failed=1
         if [[ -s $log.rc ]]; then
             read -r rc seconds <"$log.rc"
             sum=$((sum + seconds))
-        fi
-    done
-    # One shard may be empty, but a program whose shards ran no case at all did not run.
-    for sharded in "${!shard_cases[@]}"; do
-        if ((shard_cases[$sharded] == 0)); then
-            gate_record FAIL "${prefix}$sharded" 0 "no case ran in any shard"
-            failed=1
         fi
     done
     echo "${prefix}programs: $wall s side by side with $jobs at a time; $sum s one after another"
@@ -411,4 +396,5 @@ gate_tree_checks() {
     gate_command_in "$tree" "${prefix}ledger" "$logs/ledger.log" python3 tools/compat_ledger.py check
     gate_command_in "$tree" "${prefix}ledger-tools" "$logs/ledger-tools.log" python3 tests/tools/compat_ledger_tests.py
     gate_command_in "$tree" "${prefix}gate-tools" "$logs/gate-tools.log" bash tests/tools/gate_program_list_tests.sh
+    gate_command_in "$tree" "${prefix}case-coverage" "$logs/case-coverage.log" bash tests/tools/gate_case_coverage_tests.sh
 }

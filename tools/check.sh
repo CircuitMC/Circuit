@@ -38,6 +38,7 @@ while (($#)); do
 done
 
 if [[ -z $gate ]]; then
+    unset CIRCUIT_TEST_FILTER CIRCUIT_TEST_SHARD CIRCUIT_TEST_LIST
     export XMAKE_GLOBALDIR="${XMAKE_GLOBALDIR:-$PWD/.xmake-global}"
     xmake f -m debug -y
     xmake build -y --all
@@ -50,6 +51,7 @@ if [[ -z $gate ]]; then
     python3 tools/compat_ledger.py check
     python3 tests/tools/compat_ledger_tests.py
     bash tests/tools/gate_program_list_tests.sh
+    bash tests/tools/gate_case_coverage_tests.sh
     exit 0
 fi
 

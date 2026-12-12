@@ -66,8 +66,12 @@ the selection or the set of names is invalid.
 | `CIRCUIT_TEST_TIMES=1` | Print the duration of each passed case |
 | `CIRCUIT_REQUIRE_JARS=1` | Fail every case that needs an official server jar that was not given |
 
-Shard processes of one program can run side by side: the programs use
-ephemeral ports and their own temporary directories.
+Use selection variables when running a test binary directly or via `xmake run`.
+`tools/check.sh` clears inherited filters, shard selections and list mode.
+The gates select their own shards with `CIRCUIT_GATE_SHARDS` and verify the
+completed names against an unfiltered list from each binary. Keep case names
+nonempty and on one line. Shard processes use ephemeral ports and their own
+temporary directories.
 
 ## Official server jars
 
