@@ -22,6 +22,7 @@
 #include <map>
 #include <ranges>
 #include <set>
+#include <tuple>
 
 using namespace circuit::test;
 using circuit::oracle::Oracle;
@@ -58,6 +59,39 @@ Reference run_oracle(const Scenario& s, const Inputs& in, const VersionBundle& b
     return ref;
 }
 
+// Numeric equality accepts opposite signs of zero. The checkpoint bytes
+// retain them. Check signs independently of the engine's dirty set after
+// first_difference has established matching values, lengths and order.
+std::string exact_difference(const WorldDump& a, const WorldDump& b) {
+    if (auto diff = first_difference(a, b); !diff.empty()) return diff;
+    const auto signs = [](Vec3 v) {
+        return std::tuple{std::signbit(v.x), std::signbit(v.y), std::signbit(v.z)};
+    };
+    if (std::signbit(a.weather.rain_level) != std::signbit(b.weather.rain_level)
+        || std::signbit(a.weather.thunder_level) != std::signbit(b.weather.thunder_level))
+        return "weather level sign";
+    for (std::size_t i = 0; i < a.players.size(); ++i)
+        if (std::signbit(a.players[i].xp_progress) != std::signbit(b.players[i].xp_progress))
+            return std::format("player {} experience sign", i);
+    for (std::size_t i = 0; i < a.levels.size(); ++i) {
+        const auto& l = a.levels[i];
+        const auto& r = b.levels[i];
+        for (std::size_t j = 0; j < l.presences.size(); ++j)
+            if (signs(l.presences[j].position) != signs(r.presences[j].position))
+                return std::format("{} presence {} position sign", dimension_name(l.dimension), j);
+        for (std::size_t j = 0; j < l.entities.size(); ++j) {
+            const auto& x = l.entities[j];
+            const auto& y = r.entities[j];
+            if (signs(x.position) != signs(y.position) || signs(x.velocity) != signs(y.velocity)
+                || signs(x.piston_push) != signs(y.piston_push) || std::signbit(x.yaw) != std::signbit(y.yaw)
+                || std::signbit(x.last_dy) != std::signbit(y.last_dy)
+                || std::signbit(x.fall_distance) != std::signbit(y.fall_distance))
+                return std::format("{} entity {} floating-point sign", dimension_name(l.dimension), x.id.value);
+        }
+    }
+    return {};
+}
+
 // Keep only two oracle dumps. Restored engines join the comparison after
 // their split, so no tick (including the first after restore) goes unchecked.
 std::string compare(const Scenario& s, const Inputs& in, const VersionBundle& b,
@@ -80,7 +114,7 @@ std::string compare(const Scenario& s, const Inputs& in, const VersionBundle& b,
                 return std::format("{} {} split {} tick {} trace record {}: engine {} | oracle {}", b.id, s.name, split, t,
                                    *at, show(engine->trace()), show(oracle.trace()));
             }
-            const auto diff = first_difference(engine->dump(), after);
+            const auto diff = exact_difference(engine->dump(), after);
             if (!diff.empty()) return std::format("{} {} split {} tick {} state: {}", b.id, s.name, split, t, diff);
             if (engine->changes() != feed)
                 return std::format("{} {} split {} tick {}: the change feed differs", b.id, s.name, split, t);
@@ -92,7 +126,8 @@ std::string compare(const Scenario& s, const Inputs& in, const VersionBundle& b,
         if (restore && (t == 1 || t == s.ticks / 3 || t == 2 * s.ticks / 3 || t == s.ticks - 1)) {
             const auto saved = engines.front().second->dump();
             auto restored = factory(b, s.seed, {}, &saved);
-            if (restored->dump() != saved) return std::format("{} {}: restored state at {}", b.id, s.name, t);
+            if (auto diff = exact_difference(restored->dump(), saved); !diff.empty())
+                return std::format("{} {}: restored state at {}: {}", b.id, s.name, t, diff);
             engines.emplace_back(t, std::move(restored));
         }
         before = std::move(after);
@@ -148,32 +183,40 @@ std::vector<std::tuple<TraceKind, BlockPos, std::uint64_t, std::uint64_t, std::u
     return out;
 }
 
-// Drop a command or just one output on a chosen tick. The comparison
-// must catch an incorrect projection even if the trace and dump match.
-enum class Drop { command, changes, events, persistence };
-class DroppingEngine final : public Engine {
+// Alter one result on a chosen tick. A bad projection can still have
+// the right trace and dump. A bad dump can have the right projections.
+enum class Fault { command, changes, events, persistence, zero_sign };
+class FaultyEngine final : public Engine {
 public:
-    DroppingEngine(std::unique_ptr<Engine> inner, Tick drop_at, Drop fault = Drop::command)
+    FaultyEngine(std::unique_ptr<Engine> inner, Tick drop_at, Fault fault = Fault::command)
         : inner_(std::move(inner)), drop_at_(drop_at), fault_(fault) {}
     void advance(const std::vector<Command>& commands) override {
         auto kept = commands;
-        if (fault_ == Drop::command && inner_->time() + 1 == drop_at_ && !kept.empty()) kept.pop_back();
+        if (fault_ == Fault::command && inner_->time() + 1 == drop_at_ && !kept.empty()) kept.pop_back();
         inner_->advance(kept);
     }
     Tick time() const override { return inner_->time(); }
     const std::vector<TraceRecord>& trace() const override { return inner_->trace(); }
-    WorldDump dump() const override { return inner_->dump(); }
+    WorldDump dump() const override {
+        auto state = inner_->dump();
+        if (fault_ == Fault::zero_sign && time() == drop_at_) {
+            auto& x = state.levels.at(0).presences.at(0).position.x;
+            require(x == 0.0, "the test needs a zero coordinate");
+            x = -x;
+        }
+        return state;
+    }
     const ChangeFeed& changes() const override {
         static const ChangeFeed empty;
-        return fault_ == Drop::changes && time() == drop_at_ ? empty : inner_->changes();
+        return fault_ == Fault::changes && time() == drop_at_ ? empty : inner_->changes();
     }
     const std::vector<TraceRecord>& events() const override {
         static const std::vector<TraceRecord> empty;
-        return fault_ == Drop::events && time() == drop_at_ ? empty : inner_->events();
+        return fault_ == Fault::events && time() == drop_at_ ? empty : inner_->events();
     }
     const circuit::runtime::PersistenceChanges& persistence() const override {
         static const circuit::runtime::PersistenceChanges empty;
-        return fault_ == Drop::persistence && time() == drop_at_ ? empty : inner_->persistence();
+        return fault_ == Fault::persistence && time() == drop_at_ ? empty : inner_->persistence();
     }
     const std::vector<ChunkKey>& light_candidates() const override { return inner_->light_candidates(); }
     std::optional<circuit::runtime::ColumnSnapshot> column(ChunkKey key) const override { return inner_->column(key); }
@@ -187,7 +230,7 @@ public:
 private:
     std::unique_ptr<Engine> inner_;
     Tick drop_at_;
-    Drop fault_;
+    Fault fault_;
 };
 
 // The 41 fixed scenarios of the first generation's simulation_tests
@@ -251,27 +294,36 @@ int main() {
         const auto inner = engine_under_test();
         const circuit::runtime::EngineFactory dropping = [&](const VersionBundle& b, std::uint64_t seed, const circuit::runtime::EngineOptions& o,
                                                             const WorldDump* state) -> std::unique_ptr<Engine> {
-            return std::make_unique<DroppingEngine>(inner(b, seed, o, state), with_commands);
+            return std::make_unique<FaultyEngine>(inner(b, seed, o, state), with_commands);
         };
         const auto diff = compare(s, inputs[0], bundle(), dropping);
         require(!diff.empty(), "a dropped command went unnoticed");
         std::cout << "  caught: " << diff.substr(0, 120) << "\n";
     });
 
-    suite.run("missing ordered events or persistence between checkpoints are caught", [&] {
-        const auto inner = engine_under_test();
-        const Scenario s{"output_check", 7, 2, [](Tick t) -> std::vector<CommandBody> {
-            if (t == 1) return {ticket(1, {0, 0}, 0)};
-            return {place({2, 1, 2}, blocks::stone()), place({2, 1, 2}, blocks::air())};
+    suite.run("incorrect state bits or missing outputs between checkpoints are caught", [&] {
+        constexpr Tick tick = 2;
+        const Scenario s{"output_check", 7, 3, [](Tick t) -> std::vector<CommandBody> {
+            if (t == 1) return {ticket(1, {0, 0}, 0), PlayerPresence{{7, 1}, {0.0, 5, 3}}};
+            if (t == 2) return {place({2, 1, 2}, blocks::stone()), place({2, 1, 2}, blocks::air())};
+            return {};
         }};
-        for (const auto fault : {Drop::events, Drop::persistence}) {
+        require(tick < s.ticks && tick % s.dump_every != 0, "fault must be between checkpoints");
+        const auto inner = engine_under_test();
+        const auto check_fault = [&](Fault fault, std::string_view expected) {
             const circuit::runtime::EngineFactory broken = [&](const auto& b, auto seed, const auto& options, const auto* state) {
-                return std::make_unique<DroppingEngine>(inner(b, seed, options, state), 2, fault);
+                return std::make_unique<FaultyEngine>(inner(b, seed, options, state), tick, fault);
             };
-            const auto diff = compare(s, materialize(s), bundle(), broken);
-            require(diff.contains("tick 2") && diff.contains(fault == Drop::events ? "ordered events" : "persistence"),
-                    "missing output went unnoticed: " + diff);
-        }
+            for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+                const auto& version = **BundleRegistry::select_for_simulation(id);
+                const auto diff = compare(s, materialize(s), version, broken);
+                require(diff.contains("tick 2") && diff.contains(expected),
+                        std::format("{} missed {} at tick 2: {}", id, expected, diff));
+            }
+        };
+        check_fault(Fault::events, "ordered events");
+        check_fault(Fault::persistence, "persistence");
+        check_fault(Fault::zero_sign, "presence");
     });
 
     suite.run("a missing change feed between checkpoints is caught", [&] {
@@ -280,7 +332,7 @@ int main() {
         require(tick < s.ticks && tick % s.dump_every != 0, "fault must be between checkpoints");
         const auto inner = engine_under_test();
         const circuit::runtime::EngineFactory broken = [&](const auto& b, auto seed, const auto& options, const auto* state) {
-            return std::make_unique<DroppingEngine>(inner(b, seed, options, state), tick, Drop::changes);
+            return std::make_unique<FaultyEngine>(inner(b, seed, options, state), tick, Fault::changes);
         };
         const auto diff = compare(s, inputs.front(), bundle(), broken);
         require(diff.contains("tick 2") && diff.contains("change feed"), "missing feed went unnoticed: " + diff);
@@ -378,7 +430,7 @@ int main() {
         require(replay_bundle.has_value() && check_replay_rules(*decoded, **replay_bundle).has_value(), "bundle and rules from record");
         auto engine = make_engine(**replay_bundle, decoded->seed);
         for (const auto& t : decoded->ticks) engine->advance(t.commands);
-        require(engine->dump() == reference_of(2).dumps.at(s.ticks), "replayed final state");
+        require(exact_difference(engine->dump(), reference_of(2).dumps.at(s.ticks)).empty(), "replayed final state");
     });
 
     suite.run("transient heads consume block-entity creation order", [&] {
@@ -400,7 +452,7 @@ int main() {
                 engine->advance(commands);
                 oracle.advance(commands);
                 const auto dump = engine->dump();
-                require(!first_divergence(engine->trace(), oracle.trace()) && first_difference(dump, oracle.dump()).empty(),
+                require(!first_divergence(engine->trace(), oracle.trace()) && exact_difference(dump, oracle.dump()).empty(),
                         std::format("tick {} matches the oracle", t));
                 if (t == 2)
                     require(dump.overworld().next_block_entity_order == 4 && dump.overworld().block_entities.size() == 3,
@@ -463,7 +515,7 @@ int main() {
                         std::format("seed {} tick {} ordered events", seed, t));
                 require(engine->persistence() == circuit::runtime::persistence_between(before, after),
                         std::format("seed {} tick {} persistence", seed, t));
-                const auto diff = first_difference(engine->dump(), after);
+                const auto diff = exact_difference(engine->dump(), after);
                 before = std::move(after);
                 require(!at && diff.empty(),
                         std::format("seed {} tick {}: {}{}", seed, t, diff,
@@ -500,7 +552,7 @@ int main() {
                 require(r.b == static_cast<std::uint64_t>(ErrorCode::out_of_bounds), "rejected as out of bounds");
         }
         const auto dump = engine->dump();
-        require(dump.overworld().entities.empty() && dump.tickets.size() == 1 && dump == oracle.dump(), "no effect on either executor");
+        require(dump.overworld().entities.empty() && dump.tickets.size() == 1 && exact_difference(dump, oracle.dump()).empty(), "no effect on either executor");
     });
 
     suite.run("query views and failure handling", [&] {
@@ -1093,7 +1145,7 @@ int main() {
                 oracle.advance(commands);
                 require(engine->trace() == oracle.trace(), std::format("{} tick {}: both executors agree", version, t));
             }
-            require(engine->dump() == oracle.dump() && oracle.dump().overworld().blocks.size() == 512, "both executors end alike");
+            require(exact_difference(engine->dump(), oracle.dump()).empty() && oracle.dump().overworld().blocks.size() == 512, "both executors end alike");
             unsigned ages = 0;
             for (int x = 0; x < 16; ++x)
                 for (int z = 0; z < 16; ++z) ages += state_at(oracle.dump(), {x, 0, z}).level();
@@ -1252,7 +1304,7 @@ int main() {
                     const auto commands = admit(ticks[t]);
                     engine->advance(commands);
                     oracle.advance(commands);
-                    require(!first_divergence(engine->trace(), oracle.trace()) && first_difference(engine->dump(), oracle.dump()).empty(),
+                    require(!first_divergence(engine->trace(), oracle.trace()) && exact_difference(engine->dump(), oracle.dump()).empty(),
                             std::format("{}: tick {} matches the oracle", v.name, t + 1));
                 }
                 const auto d = engine->dump();
@@ -1320,7 +1372,7 @@ int main() {
                     const auto commands = admit(ticks[t]);
                     engine->advance(commands);
                     oracle.advance(commands);
-                    require(!first_divergence(engine->trace(), oracle.trace()) && first_difference(engine->dump(), oracle.dump()).empty(),
+                    require(!first_divergence(engine->trace(), oracle.trace()) && exact_difference(engine->dump(), oracle.dump()).empty(),
                             std::format("{}: tick {} matches the oracle", v.name, t + 1));
                 }
                 const auto d = engine->dump();
@@ -1341,7 +1393,7 @@ int main() {
                                             {2, AddTicket{2, {0, 0}, 0}, DimensionId::the_end}};
         engine->advance(commands);
         oracle.advance(commands);
-        require(engine->trace() == oracle.trace() && engine->dump() == oracle.dump(), "both executors agree");
+        require(engine->trace() == oracle.trace() && exact_difference(engine->dump(), oracle.dump()).empty(), "both executors agree");
         require(engine->trace()[0].kind == TraceKind::command_rejected && engine->trace()[1].kind == TraceKind::command_applied,
                 "an unknown level is refused");
         require(engine->dump().levels.size() == 1 && engine->dump().levels[0].dimension == DimensionId::the_end, "only the End loaded");
