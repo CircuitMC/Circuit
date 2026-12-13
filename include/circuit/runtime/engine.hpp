@@ -6,10 +6,12 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -32,8 +34,9 @@ struct EngineOptions {
     std::optional<std::int64_t> sequence_seed;
 };
 
-// What the last tick changed, for the player view and for storage. Every list
-// is in ascending (level, position or id) order and names each thing once.
+// Net differences in final state, independent of ordered effects and
+// checkpoint bookkeeping. Each list is in ascending (level, position or
+// id) order and names each thing once.
 struct ChangeFeed {
     struct Block {
         contracts::DimensionId level{};
@@ -51,6 +54,46 @@ struct ChangeFeed {
     bool operator==(const ChangeFeed&) const = default;
 };
 
+// Parts of a checkpoint that differ from the previous tick, including
+// deletions and unloaded data. Keys are sorted and unique. Persist an empty
+// list when the last entry disappears. A column change alone does not mark
+// the level header. Moving an entity marks both of its columns.
+struct PersistenceChanges {
+    bool world{}; // everything outside WorldDump::levels, including the clock and next entity ID
+    // Level membership, counters, activity, random state, presences and block event FIFO.
+    std::vector<contracts::DimensionId> levels;
+    // Chunk records, blocks, block entities, entities, both tick lists and torch turn-offs.
+    std::vector<contracts::ChunkKey> columns;
+    bool operator==(const PersistenceChanges&) const = default;
+};
+
+struct SectionLight {
+    // section_local_index order, even index in the low nibble.
+    std::array<std::uint8_t, 2048> block{}, sky{};
+    bool operator==(const SectionLight&) const = default;
+};
+
+// An owned view of one loaded column. Reads of other columns, advance()
+// and destruction of the engine leave the snapshot intact.
+struct ColumnSnapshot {
+    using Blocks = std::array<gameplay::BlockState, 4096>;
+    contracts::ChunkKey key;
+    std::uint32_t generation{};
+    contracts::Tick tick{};
+    std::int32_t min_y{};
+    // One entry per section, from min_y upwards, in section_local_index
+    // order within a section. A null entry means all ordinary air.
+    std::vector<std::shared_ptr<const Blocks>> sections;
+    std::vector<std::pair<contracts::BlockPos, gameplay::BlockEntity>> block_entities; // by position
+    std::vector<gameplay::Entity> entities; // by ID, omitting entities awaiting return
+    // Light uses the start of the tick, as in light(). A restored world
+    // starts with its own light baseline. On first load or reload the
+    // column has no sample yet (nullopt and an empty vector). Otherwise
+    // there is one entry per section, including fully dark sections.
+    std::optional<contracts::Tick> light_tick;
+    std::vector<SectionLight> light;
+};
+
 class Engine {
 public:
     virtual ~Engine() = default;
@@ -64,13 +107,30 @@ public:
     virtual void advance(const std::vector<contracts::Command>& commands) = 0;
     // The last tick run (0 before the first).
     [[nodiscard]] virtual contracts::Tick time() const = 0;
+    // Read between ticks on the simulation thread. All returned references
+    // remain valid up to the next advance() or destruction. Reading them
+    // never consumes a result. At construction (including restore) there
+    // is no previous tick to publish, and all change and event lists are empty.
+
     // The trace of the last tick.
     [[nodiscard]] virtual const std::vector<contracts::TraceRecord>& trace() const = 0;
     // The canonical state at the end of the last tick; an engine restored
     // from it continues exactly as this one would.
     [[nodiscard]] virtual gameplay::WorldDump dump() const = 0;
-    // What the last tick changed.
     [[nodiscard]] virtual const ChangeFeed& changes() const = 0;
+    // Ordered inputs to the player view, even when changes() is empty.
+    // Preserve order and multiplicity, including command boundaries,
+    // entity payloads and sound exclusions. See visible_events().
+    [[nodiscard]] virtual const std::vector<contracts::TraceRecord>& events() const = 0;
+    [[nodiscard]] virtual const PersistenceChanges& persistence() const = 0;
+    // Sorted, unique loaded columns whose light may have changed since
+    // the previous observation, including newly available samples and
+    // affected neighbours. Extra candidates are allowed. On restore build
+    // a new baseline with column(), without replaying old notifications.
+    [[nodiscard]] virtual const std::vector<contracts::ChunkKey>& light_candidates() const = 0;
+    // Final state plus the light sample described above. Missing or saved
+    // columns have no snapshot.
+    [[nodiscard]] virtual std::optional<ColumnSnapshot> column(contracts::ChunkKey key) const = 0;
 
     // Reads of the state at the end of the last tick, in a level.
     // out_of_bounds outside the world height, unloaded_chunk where no column
@@ -81,9 +141,9 @@ public:
                                                                                                contracts::BlockPos pos) const = 0;
     // An entity of the level; nullopt when it is in no level or another one.
     [[nodiscard]] virtual std::optional<gameplay::Entity> entity(contracts::DimensionId level, contracts::EntityId id) const = 0;
-    // Block light and sky light at a position as the next tick sees them:
-    // computed from the blocks at the end of the tick before the last one,
-    // as the rules read light during a tick. 0 and 0 where no column is loaded.
+    // Block and sky light as read by the rules during the last tick, from
+    // its starting state (the restored state before the first advance).
+    // 0 and 0 where no column was loaded at that point.
     [[nodiscard]] virtual std::pair<std::uint8_t, std::uint8_t> light(contracts::DimensionId level, contracts::BlockPos pos) const = 0;
 };
 
@@ -97,5 +157,10 @@ using EngineFactory = std::function<std::unique_ptr<Engine>(const contracts::Ver
 // implementation's changes() must equal. Implementations keep their own
 // bookkeeping; this is the definition they are tested against.
 ChangeFeed changes_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after);
+
+// Reference projections for checking implementations against canonical
+// dumps and a complete trace. The view may filter recipients separately.
+PersistenceChanges persistence_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after);
+std::vector<contracts::TraceRecord> visible_events(std::span<const contracts::TraceRecord> trace);
 
 } // namespace circuit::runtime

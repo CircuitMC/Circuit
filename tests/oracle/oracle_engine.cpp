@@ -9,6 +9,7 @@
 namespace circuit::oracle {
 namespace {
 using contracts::BlockPos;
+using contracts::ChunkKey;
 using contracts::ChunkPos;
 using contracts::DimensionId;
 using contracts::ErrorCode;
@@ -32,13 +33,94 @@ public:
         oracle_->advance(commands);
         before_ = std::move(after_);
         after_ = oracle_->dump();
+        // The light observed this tick comes from the preceding tick's
+        // final blocks. Retain that change set even if nobody read it.
+        previous_ = std::move(feed_);
         feed_ = runtime::changes_between(before_, after_);
+        candidates_.reset();
+        events_.reset();
+        dirty_.reset();
         light_.clear();
     }
     contracts::Tick time() const override { return oracle_->time(); }
     const std::vector<contracts::TraceRecord>& trace() const override { return oracle_->trace(); }
     gameplay::WorldDump dump() const override { return after_; }
     const runtime::ChangeFeed& changes() const override { return feed_; }
+
+    const std::vector<contracts::TraceRecord>& events() const override {
+        if (!events_) events_ = runtime::visible_events(trace());
+        return *events_;
+    }
+    const runtime::PersistenceChanges& persistence() const override {
+        if (!dirty_) dirty_ = runtime::persistence_between(before_, after_);
+        return *dirty_;
+    }
+    const std::vector<ChunkKey>& light_candidates() const override {
+        if (!candidates_) {
+            std::set<ChunkKey> sources;
+            for (const auto& b : previous_.blocks) sources.insert({b.level, chunk_of(b.pos)});
+            for (const auto& [level, pos] : previous_.chunks) sources.insert({level, pos});
+            std::set<ChunkKey> affected;
+            // Light travels fewer than 16 cells horizontally. A load or
+            // unload can alter a neighbour even without a block write.
+            for (const auto& [level, pos] : sources) {
+                const auto& current = after_.level(level);
+                for (int dx = -1; dx <= 1; ++dx)
+                    for (int dz = -1; dz <= 1; ++dz) {
+                        const ChunkPos target{pos.x + dx, pos.z + dz};
+                        if (loaded(current, target)) affected.insert({level, target});
+                    }
+            }
+            candidates_.emplace(affected.begin(), affected.end());
+        }
+        return *candidates_;
+    }
+    std::optional<runtime::ColumnSnapshot> column(ChunkKey key) const override {
+        const auto& level = after_.level(key.dimension);
+        const auto* chunk = loaded(level, key.pos);
+        if (!chunk) return std::nullopt;
+        runtime::ColumnSnapshot result;
+        result.key = key;
+        result.generation = chunk->generation;
+        result.tick = after_.time;
+        const auto& shape = bundle_.shape(key.dimension);
+        result.min_y = shape.min_y;
+        using Blocks = runtime::ColumnSnapshot::Blocks;
+        std::vector<std::shared_ptr<Blocks>> sections(static_cast<std::size_t>(shape.sections()));
+        for (const auto& [pos, raw] : level.blocks) {
+            if (chunk_of(pos) != key.pos) continue;
+            auto& section = sections[static_cast<std::size_t>((pos.y - shape.min_y) / 16)];
+            if (!section) section = std::make_shared<Blocks>();
+            (*section)[section_local_index(pos)] = *gameplay::BlockState::decode(raw);
+        }
+        result.sections.assign(sections.begin(), sections.end());
+        for (const auto& entry : level.block_entities)
+            if (chunk_of(entry.first) == key.pos) result.block_entities.push_back(entry);
+        for (const auto& e : level.entities)
+            if (!e.returns && chunk_of(contracts::block_of({e.position.x, 0, e.position.z})) == key.pos)
+                result.entities.push_back(e);
+
+        const auto* prior = loaded(before_.level(key.dimension), key.pos);
+        if (prior && prior->generation == result.generation) {
+            result.light_tick = before_.time;
+            result.light.resize(sections.size());
+            for (std::size_t i = 0; i < sections.size(); ++i) {
+                const auto origin = chunk_origin(key.pos, shape.min_y + static_cast<int>(i) * 16);
+                auto& section = result.light[i];
+                for (int y = 0; y < 16; ++y)
+                    for (int z = 0; z < 16; ++z)
+                        for (int x = 0; x < 16; ++x) {
+                            const BlockPos pos{origin.x + x, origin.y + y, origin.z + z};
+                            const auto [block, sky] = light(key.dimension, pos);
+                            const auto index = section_local_index(pos);
+                            const auto shift = (index & 1) * 4;
+                            section.block[index / 2] |= static_cast<std::uint8_t>(block << shift);
+                            section.sky[index / 2] |= static_cast<std::uint8_t>(sky << shift);
+                        }
+            }
+        }
+        return result;
+    }
 
     contracts::Result<gameplay::BlockState> block(DimensionId level, BlockPos pos) const override {
         const auto& shape = bundle_.shape(level);
@@ -91,9 +173,9 @@ public:
     }
 
 private:
-    static bool loaded(const gameplay::LevelDump& l, ChunkPos chunk) {
+    static const gameplay::LevelDump::Chunk* loaded(const gameplay::LevelDump& l, ChunkPos chunk) {
         const auto it = std::ranges::lower_bound(l.chunks, chunk, {}, &gameplay::LevelDump::Chunk::pos);
-        return it != l.chunks.end() && it->pos == chunk && it->level != gameplay::ChunkLevel::unloaded;
+        return it != l.chunks.end() && it->pos == chunk && it->level != gameplay::ChunkLevel::unloaded ? &*it : nullptr;
     }
     struct LightCache {
         std::optional<test::DumpLightWorld> world;
@@ -104,7 +186,10 @@ private:
     const contracts::VersionBundle& bundle_;
     std::unique_ptr<Oracle> oracle_;
     gameplay::WorldDump after_, before_;
-    runtime::ChangeFeed feed_;
+    runtime::ChangeFeed feed_, previous_;
+    mutable std::optional<std::vector<contracts::TraceRecord>> events_;
+    mutable std::optional<runtime::PersistenceChanges> dirty_;
+    mutable std::optional<std::vector<ChunkKey>> candidates_;
     mutable std::map<DimensionId, LightCache> light_;
 };
 } // namespace

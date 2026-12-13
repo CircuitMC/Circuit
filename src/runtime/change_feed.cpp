@@ -1,60 +1,159 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/runtime/engine.hpp>
-#include <map>
+#include <algorithm>
+#include <bit>
+#include <set>
+#include <tuple>
 
 namespace circuit::runtime {
 namespace {
 using contracts::BlockPos;
+using contracts::ChunkPos;
 using contracts::DimensionId;
+using gameplay::LevelDump;
 
-// Walks two sequences sorted by `key` and calls `differs(key)` for every key
-// present in only one of them or with unequal values.
-template <class T, class Key, class Out>
-void diff_sorted(const std::vector<T>& a, const std::vector<T>& b, Key key, Out out) {
+// Visit each difference in canonical key order. Either endpoint may
+// be absent. Keep both when an entity moves from one column to another.
+template <class T, class Key, class Out, class Equal = std::equal_to<>>
+void diff_sorted(const std::vector<T>& a, const std::vector<T>& b, Key key, Out out, Equal equal = {}) {
     std::size_t i = 0, j = 0;
     while (i < a.size() || j < b.size()) {
-        if (j == b.size() || (i < a.size() && key(a[i]) < key(b[j]))) out(key(a[i++]));
-        else if (i == a.size() || key(b[j]) < key(a[i])) out(key(b[j++]));
+        if (j == b.size() || (i < a.size() && key(a[i]) < key(b[j]))) out(&a[i++], nullptr);
+        else if (i == a.size() || key(b[j]) < key(a[i])) out(nullptr, &b[j++]);
         else {
-            if (!(a[i] == b[j])) out(key(a[i]));
+            if (!equal(a[i], b[j])) out(&a[i], &b[j]);
             ++i;
             ++j;
         }
     }
 }
 
-const gameplay::LevelDump& level_or_empty(const gameplay::WorldDump& d, DimensionId level) {
-    static const gameplay::LevelDump empty{};
-    for (const auto& l : d.levels)
-        if (l.dimension == level) return l;
-    return empty;
+bool world_changed(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
+    return before.day_time != after.day_time || before.weather != after.weather || before.difficulty != after.difficulty
+        || before.game_rules != after.game_rules || before.tickets != after.tickets || before.players != after.players
+        || before.maps != after.maps || before.last_map_id != after.last_map_id;
+}
+
+// Checkpoints preserve floating-point bits, including the sign of zero.
+// Keep the ordinary numeric equality of the final-state change feed.
+auto float_bits(float value) { return std::bit_cast<std::uint32_t>(value); }
+
+auto vector_bits(contracts::Vec3 v) {
+    return std::tuple{contracts::double_bits(v.x), contracts::double_bits(v.y), contracts::double_bits(v.z)};
+}
+
+bool same_entity(const gameplay::Entity& a, const gameplay::Entity& b) {
+    const auto bits = [](const gameplay::Entity& e) {
+        return std::tuple{vector_bits(e.position), vector_bits(e.velocity), vector_bits(e.piston_push),
+                          contracts::double_bits(e.fall_distance), contracts::double_bits(e.last_dy), float_bits(e.yaw)};
+    };
+    return a == b && bits(a) == bits(b);
+}
+
+bool world_header_changed(const gameplay::WorldDump& a, const gameplay::WorldDump& b) {
+    const auto progress = [](const gameplay::PlayerInventory& p) { return float_bits(p.xp_progress); };
+    return a.time != b.time || a.next_entity_id != b.next_entity_id || a.started != b.started
+        || a.sequence_settings != b.sequence_settings || world_changed(a, b)
+        || float_bits(a.weather.rain_level) != float_bits(b.weather.rain_level)
+        || float_bits(a.weather.thunder_level) != float_bits(b.weather.thunder_level)
+        || !std::ranges::equal(a.players, b.players, {}, progress, progress);
+}
+
+bool level_changed(const LevelDump& a, const LevelDump& b) {
+    const auto position = [](const gameplay::Presence& p) { return vector_bits(p.position); };
+    return a.next_suborder != b.next_suborder || a.next_block_entity_order != b.next_block_entity_order
+        || a.block_events != b.block_events || a.presences != b.presences || a.last_active != b.last_active
+        || !std::ranges::equal(a.presences, b.presences, {}, position, position)
+        || a.random != b.random || a.random_tick != b.random_tick || a.sequences != b.sequences;
+}
+
+constexpr auto by_pos = [](const auto& entry) { return entry.first; };
+constexpr auto by_id = [](const gameplay::Entity& e) { return e.id; };
+constexpr auto by_chunk = [](const LevelDump::Chunk& c) { return c.pos; };
+
+bool visible(contracts::TraceKind kind) {
+    using enum contracts::TraceKind;
+    switch (kind) {
+    case command_applied: case command_rejected:
+    case block_changed: case block_event_queued: case block_event_executed:
+    case inventory_changed: case player_slot_changed: case container_opened:
+    case entity_spawned: case entity_loaded: case entity_spawn_position: case entity_spawn_velocity:
+    case entity_changed_chunk: case entity_removed: case entity_stack_changed:
+    case chunk_loaded: case chunk_unloaded: case chunk_level_changed:
+    case explosion: case player_experience_changed: case level_event:
+    case recipe_used: case recipe_ghost: case sound_played: case beacon_effects: case player_level_reached:
+        return true;
+    case tick_scheduled: case tick_executed: case chain_truncated:
+    case piston_blocked: case signal_changed: case level_random_draw:
+        return false;
+    }
+    return false;
 }
 } // namespace
 
 ChangeFeed changes_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
     ChangeFeed feed;
     for (const auto level : contracts::level_order) {
-        const auto& a = level_or_empty(before, level);
-        const auto& b = level_or_empty(after, level);
-        // Blocks: absent means air. A block that disappears from the list
-        // became air.
-        std::map<BlockPos, gameplay::BlockState> now;
-        for (const auto& [pos, raw] : b.blocks) now.emplace(pos, *gameplay::BlockState::decode(raw));
-        diff_sorted(a.blocks, b.blocks, [](const auto& e) { return e.first; }, [&](BlockPos pos) {
-            const auto it = now.find(pos);
-            feed.blocks.push_back({level, pos, it == now.end() ? gameplay::blocks::air() : it->second});
+        const auto& a = before.level(level);
+        const auto& b = after.level(level);
+        using Block = decltype(a.blocks)::value_type;
+        diff_sorted(a.blocks, b.blocks, by_pos, [&](const Block* old, const Block* now) {
+            if (now) feed.blocks.push_back({level, now->first, *gameplay::BlockState::decode(now->second)});
+            else feed.blocks.push_back({level, old->first, gameplay::blocks::air()});
         });
-        diff_sorted(a.block_entities, b.block_entities, [](const auto& e) { return e.first; },
-                    [&](BlockPos pos) { feed.block_entities.emplace_back(level, pos); });
-        diff_sorted(a.entities, b.entities, [](const gameplay::Entity& e) { return e.id; },
-                    [&](contracts::EntityId id) { feed.entities.emplace_back(level, id); });
-        diff_sorted(a.chunks, b.chunks, [](const gameplay::LevelDump::Chunk& c) { return c.pos; },
-                    [&](contracts::ChunkPos pos) { feed.chunks.emplace_back(level, pos); });
+        const auto collect = [level]<class T>(const std::vector<T>& left, const std::vector<T>& right, auto key, auto& output) {
+            diff_sorted(left, right, key, [&](const T* old, const T* now) {
+                output.emplace_back(level, key(now ? *now : *old));
+            });
+        };
+        collect(a.block_entities, b.block_entities, by_pos, feed.block_entities);
+        collect(a.entities, b.entities, by_id, feed.entities);
+        collect(a.chunks, b.chunks, by_chunk, feed.chunks);
     }
-    feed.world = before.day_time != after.day_time || !(before.weather == after.weather) || before.difficulty != after.difficulty
-        || before.game_rules != after.game_rules || before.tickets != after.tickets || before.players != after.players
-        || before.maps != after.maps || before.last_map_id != after.last_map_id;
+    feed.world = world_changed(before, after);
     return feed;
+}
+
+PersistenceChanges persistence_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
+    PersistenceChanges dirty;
+    dirty.world = world_header_changed(before, after);
+    for (const auto level : contracts::level_order) {
+        const auto& a = before.level(level);
+        const auto& b = after.level(level);
+        const auto present = [level](const gameplay::WorldDump& state) {
+            return std::ranges::find(state.levels, level, &LevelDump::dimension) != state.levels.end();
+        };
+        if (present(before) != present(after) || level_changed(a, b)) dirty.levels.push_back(level);
+
+        std::set<ChunkPos> changed;
+        const auto mark = [&]<class T, class Equal = std::equal_to<>>(const std::vector<T>& left, const std::vector<T>& right,
+                                                                     auto key, auto owner, Equal equal = {}) {
+            diff_sorted(left, right, key, [&](const T* old, const T* now) {
+                if (old) changed.insert(owner(*old));
+                if (now) changed.insert(owner(*now));
+            }, equal);
+        };
+        const auto column = [](const auto& entry) { return chunk_of(entry.first); };
+        mark(a.chunks, b.chunks, by_chunk, by_chunk);
+        mark(a.blocks, b.blocks, by_pos, column);
+        mark(a.block_entities, b.block_entities, by_pos, column);
+        mark(a.entities, b.entities, by_id, [](const gameplay::Entity& e) {
+            return chunk_of(contracts::block_of({e.position.x, 0, e.position.z}));
+        }, same_entity);
+        mark(a.ticks, b.ticks, [](const LevelDump::PendingTick& p) {
+            return std::tuple{p.list, p.tick.due, p.tick.priority, p.tick.suborder};
+        }, [](const LevelDump::PendingTick& p) { return chunk_of(p.tick.pos); });
+        mark(a.turn_offs, b.turn_offs, std::identity{}, column);
+        for (const auto pos : changed) dirty.columns.push_back({level, pos});
+    }
+    return dirty;
+}
+
+std::vector<contracts::TraceRecord> visible_events(std::span<const contracts::TraceRecord> trace) {
+    std::vector<contracts::TraceRecord> events;
+    for (const auto& record : trace)
+        if (visible(record.kind)) events.push_back(record);
+    return events;
 }
 
 } // namespace circuit::runtime

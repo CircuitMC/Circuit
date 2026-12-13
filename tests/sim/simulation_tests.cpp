@@ -3,7 +3,7 @@
 // behind runtime::Engine) against the oracle, the specification of strict
 // mode, on the 41 fixed scenarios of tests/support/scenarios.hpp, 64 seeded
 // random machines, restores and replays: traces, states and change feeds
-// after every tick. The first generation's cases about its
+// plus ordered events and persistence after every tick. The first generation's cases about its
 // region-parallel engine (worker counts, region layouts, seeded schedules,
 // injected aborts, region merging, its statistics) went with that engine.
 #include "../oracle/oracle.hpp"
@@ -71,6 +71,8 @@ std::string compare(const Scenario& s, const Inputs& in, const VersionBundle& b,
         oracle.advance(commands);
         auto after = oracle.dump();
         const auto feed = changes_between(before, after);
+        const auto events = circuit::runtime::visible_events(oracle.trace());
+        const auto dirty = circuit::runtime::persistence_between(before, after);
         for (auto& [split, engine] : engines) {
             engine->advance(commands);
             if (const auto at = first_divergence(engine->trace(), oracle.trace())) {
@@ -82,6 +84,10 @@ std::string compare(const Scenario& s, const Inputs& in, const VersionBundle& b,
             if (!diff.empty()) return std::format("{} {} split {} tick {} state: {}", b.id, s.name, split, t, diff);
             if (engine->changes() != feed)
                 return std::format("{} {} split {} tick {}: the change feed differs", b.id, s.name, split, t);
+            if (engine->events() != events)
+                return std::format("{} {} split {} tick {}: ordered events differ", b.id, s.name, split, t);
+            if (engine->persistence() != dirty)
+                return std::format("{} {} split {} tick {}: persistence differs", b.id, s.name, split, t);
         }
         if (restore && (t == 1 || t == s.ticks / 3 || t == 2 * s.ticks / 3 || t == s.ticks - 1)) {
             const auto saved = engines.front().second->dump();
@@ -142,15 +148,16 @@ std::vector<std::tuple<TraceKind, BlockPos, std::uint64_t, std::uint64_t, std::u
     return out;
 }
 
-// An engine that leaves out the last command of one tick: a stand-in for a
-// wrong implementation, which the comparison must catch.
+// Drop a command or just one output on a chosen tick. The comparison
+// must catch an incorrect projection even if the trace and dump match.
+enum class Drop { command, changes, events, persistence };
 class DroppingEngine final : public Engine {
 public:
-    DroppingEngine(std::unique_ptr<Engine> inner, Tick drop_at, bool feed_only = false)
-        : inner_(std::move(inner)), drop_at_(drop_at), feed_only_(feed_only) {}
+    DroppingEngine(std::unique_ptr<Engine> inner, Tick drop_at, Drop fault = Drop::command)
+        : inner_(std::move(inner)), drop_at_(drop_at), fault_(fault) {}
     void advance(const std::vector<Command>& commands) override {
         auto kept = commands;
-        if (!feed_only_ && inner_->time() + 1 == drop_at_ && !kept.empty()) kept.pop_back();
+        if (fault_ == Drop::command && inner_->time() + 1 == drop_at_ && !kept.empty()) kept.pop_back();
         inner_->advance(kept);
     }
     Tick time() const override { return inner_->time(); }
@@ -158,8 +165,18 @@ public:
     WorldDump dump() const override { return inner_->dump(); }
     const ChangeFeed& changes() const override {
         static const ChangeFeed empty;
-        return feed_only_ && time() == drop_at_ ? empty : inner_->changes();
+        return fault_ == Drop::changes && time() == drop_at_ ? empty : inner_->changes();
     }
+    const std::vector<TraceRecord>& events() const override {
+        static const std::vector<TraceRecord> empty;
+        return fault_ == Drop::events && time() == drop_at_ ? empty : inner_->events();
+    }
+    const circuit::runtime::PersistenceChanges& persistence() const override {
+        static const circuit::runtime::PersistenceChanges empty;
+        return fault_ == Drop::persistence && time() == drop_at_ ? empty : inner_->persistence();
+    }
+    const std::vector<ChunkKey>& light_candidates() const override { return inner_->light_candidates(); }
+    std::optional<circuit::runtime::ColumnSnapshot> column(ChunkKey key) const override { return inner_->column(key); }
     circuit::contracts::Result<BlockState> block(DimensionId level, BlockPos pos) const override { return inner_->block(level, pos); }
     circuit::contracts::Result<std::optional<circuit::gameplay::BlockEntity>> block_entity(DimensionId level, BlockPos pos) const override {
         return inner_->block_entity(level, pos);
@@ -170,7 +187,7 @@ public:
 private:
     std::unique_ptr<Engine> inner_;
     Tick drop_at_;
-    bool feed_only_;
+    Drop fault_;
 };
 
 // The 41 fixed scenarios of the first generation's simulation_tests
@@ -241,13 +258,29 @@ int main() {
         std::cout << "  caught: " << diff.substr(0, 120) << "\n";
     });
 
+    suite.run("missing ordered events or persistence between checkpoints are caught", [&] {
+        const auto inner = engine_under_test();
+        const Scenario s{"output_check", 7, 2, [](Tick t) -> std::vector<CommandBody> {
+            if (t == 1) return {ticket(1, {0, 0}, 0)};
+            return {place({2, 1, 2}, blocks::stone()), place({2, 1, 2}, blocks::air())};
+        }};
+        for (const auto fault : {Drop::events, Drop::persistence}) {
+            const circuit::runtime::EngineFactory broken = [&](const auto& b, auto seed, const auto& options, const auto* state) {
+                return std::make_unique<DroppingEngine>(inner(b, seed, options, state), 2, fault);
+            };
+            const auto diff = compare(s, materialize(s), bundle(), broken);
+            require(diff.contains("tick 2") && diff.contains(fault == Drop::events ? "ordered events" : "persistence"),
+                    "missing output went unnoticed: " + diff);
+        }
+    });
+
     suite.run("a missing change feed between checkpoints is caught", [&] {
         const auto& s = scenarios.front();
         const Tick tick = 2;
         require(tick < s.ticks && tick % s.dump_every != 0, "fault must be between checkpoints");
         const auto inner = engine_under_test();
         const circuit::runtime::EngineFactory broken = [&](const auto& b, auto seed, const auto& options, const auto* state) {
-            return std::make_unique<DroppingEngine>(inner(b, seed, options, state), tick, true);
+            return std::make_unique<DroppingEngine>(inner(b, seed, options, state), tick, Drop::changes);
         };
         const auto diff = compare(s, inputs.front(), bundle(), broken);
         require(diff.contains("tick 2") && diff.contains("change feed"), "missing feed went unnoticed: " + diff);
@@ -426,6 +459,10 @@ int main() {
                 const auto at = first_divergence(engine->trace(), oracle.trace());
                 auto after = oracle.dump();
                 require(engine->changes() == changes_between(before, after), std::format("seed {} tick {} change feed", seed, t));
+                require(engine->events() == circuit::runtime::visible_events(oracle.trace()),
+                        std::format("seed {} tick {} ordered events", seed, t));
+                require(engine->persistence() == circuit::runtime::persistence_between(before, after),
+                        std::format("seed {} tick {} persistence", seed, t));
                 const auto diff = first_difference(engine->dump(), after);
                 before = std::move(after);
                 require(!at && diff.empty(),
