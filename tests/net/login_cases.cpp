@@ -11,6 +11,8 @@
 #include <exception>
 #include <initializer_list>
 #include <memory>
+#include <optional>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -79,9 +81,10 @@ struct Client {
     pace::tcp::stream socket;
     int threshold;
     protocol::FrameDecoder decoder{};
+    std::optional<auth::Cfb8> in{}, out{};
 
     pace::task<Bytes> next() {
-        auto data = co_await net::read_packet(socket, decoder);
+        auto data = co_await net::read_packet(socket, decoder, in ? &*in : nullptr);
         require(data.has_value(), "complete server packet");
         co_return std::move(*data);
     }
@@ -105,6 +108,10 @@ struct Client {
                                     0x44, 0x18, 0x36, 0x41, 5, 'S', 't', 'e', 'v', 'e', 0});
         require(co_await next() == success, "offline Login Success with no properties");
         if (!pipeline) co_await socket.write_all(acknowledge);
+        co_await offer(version);
+    }
+
+    pace::task<void> offer(int version) {
         const auto brand = Writer().u8(1).string("minecraft:brand").string("circuit").take();
         const auto features = Writer().u8(12).u8(1).string("minecraft:vanilla").take();
         const auto packs = Writer().u8(14).u8(1).string("minecraft").string("core").string(version == 769 ? "1.21.4" : "1.21.8").take();
@@ -319,7 +326,7 @@ CIRCUIT_TEST("a finish already read with the pack selection cannot acknowledge t
     // Pre-feed this transcript to avoid assumptions about TCP read boundaries.
     pace::run(pace::with_deadline(pace::deadline::after(5s), [](pace::io_context& io) -> pace::task<void> {
         const auto* bundle = contracts::BundleRegistry::find("java-1.21.8").value();
-        net::OfflineLogin login(*bundle, -1);
+        net::Login login(*bundle, -1, {});
         auto listener = pace::tcp::listen(io, {"127.0.0.1", 0});
         auto client = co_await pace::tcp::connect(io, listener.local_endpoint());
         auto socket = co_await listener.accept();
@@ -333,4 +340,268 @@ CIRCUIT_TEST("a finish already read with the pack selection cannot acknowledge t
         const auto request = co_await login.run(socket, handshake, 772);
         require(!request, "the client never received our finish");
     }));
+}
+
+CIRCUIT_TEST("encrypted reads preserve the ciphertext tail of the final plaintext packet") {
+    pace::run(pace::with_deadline(pace::deadline::after(5s), [](pace::io_context& io) -> pace::task<void> {
+        auto listener = pace::tcp::listen(io, {"127.0.0.1", 0});
+        auto client = co_await pace::tcp::connect(io, listener.local_endpoint());
+        auto socket = co_await listener.accept();
+        const auto secret = auth::random_bytes(16);
+        const auto ack = bytes({3});
+        const auto information = settings(1);
+        const auto plain = Writer().raw(protocol::encode_frame(ack, 0)).raw(protocol::encode_frame(information, 0)).take();
+        const auto key = bytes({1, 1});
+        for (const std::size_t split : std::array<std::size_t, 4>{0, 1, plain.size() - 1, plain.size()}) {
+            net::LoginStream stream(socket);
+            auto encrypted = plain;
+            auth::Cfb8(secret, auth::Cfb8::Direction::encrypt).apply(encrypted);
+            // Pre-feed a known boundary independently of TCP segmentation.
+            const auto batch = Writer().raw(key).raw(std::span(encrypted).first(split)).take();
+            require(stream.decoder.feed(batch).has_value(), "buffered transmission");
+            const auto last = co_await stream.read();
+            require(last && last->size() == 1 && last->front() == std::byte{1}, "plaintext frame");
+            stream.enable_encryption(secret);
+            stream.decoder.set_compression(0);
+            if (split < encrypted.size()) co_await client.write_all(std::span(encrypted).subspan(split));
+            require(co_await stream.read() == ack, "encrypted acknowledgement");
+            require(co_await stream.read() == information, "following encrypted settings");
+        }
+    }));
+}
+
+namespace {
+using Verification = std::expected<net::Identity, auth::error>;
+
+net::Identity verified_profile() {
+    return {"01234567-89ab-cdef-0123-456789abcdef", "Verified", true,
+            {{"textures", "dGV4dHVyZXM=", "c2ln"}, {"other", "value", std::nullopt}}};
+}
+
+enum class KeyFault { none, wrong_token, short_secret, trailing_data, wrong_packet };
+
+struct Exchange {
+    Bytes der;
+    std::string digest;
+};
+
+pace::task<Exchange> exchange(Client& client, int version, bool pipeline = false, KeyFault fault = KeyFault::none) {
+    const auto start = hello(version, "claimed");
+    co_await client.socket.write_all(start);
+    const auto challenge = co_await client.next();
+    protocol::Reader r(challenge);
+    require(r.varint() == 1 && r.string(20) == "", "empty server id in encryption request");
+    auto der = r.prefixed_bytes(1024).value();
+    auto token = r.prefixed_bytes(64).value();
+    require(token.size() == 4 && r.boolean().value() && !r.remaining(), "online authentication requested");
+
+    const auto secret = auth::random_bytes(fault == KeyFault::short_secret ? 15 : 16);
+    if (fault == KeyFault::wrong_token) token.front() ^= std::byte{1};
+    Writer reply;
+    reply.varint(fault == KeyFault::wrong_packet ? 3 : 1).prefixed_bytes(auth::rsa_encrypt(der, secret).value())
+         .prefixed_bytes(auth::rsa_encrypt(der, token).value());
+    if (fault == KeyFault::trailing_data) reply.u8(0);
+    auto response = protocol::encode_frame(reply.bytes());
+    if (fault == KeyFault::none) {
+        client.in.emplace(secret, auth::Cfb8::Direction::decrypt);
+        client.out.emplace(secret, auth::Cfb8::Direction::encrypt);
+        if (pipeline) {
+            auto ack = client.frame(Writer().varint(3));
+            client.out->apply(ack);
+            response.insert(response.end(), ack.begin(), ack.end());
+        }
+    }
+    co_await client.socket.write_all(response);
+    const auto digest = auth::login_hash("", secret, der);
+    co_return Exchange{std::move(der), digest};
+}
+
+pace::task<void> send_encrypted(Client& client, Bytes frames) {
+    client.out->apply(frames);
+    co_await client.socket.write_all(frames);
+}
+
+pace::task<void> accepted(Client& client, int version, bool pipeline = false) {
+    if (client.threshold >= 0) {
+        const auto compression = co_await client.next();
+        protocol::Reader r(compression);
+        require(r.varint() == 3 && r.varint() == client.threshold && !r.remaining(), "encrypted Set Compression");
+        client.decoder.set_compression(client.threshold);
+    }
+    const auto success = co_await client.next();
+    protocol::Reader r(success);
+    const auto expected = verified_profile();
+    require(r.varint() == 2 && r.uuid().value().text() == expected.uuid && r.string() == expected.name,
+            "authenticated identity on the wire");
+    require(r.varint() == 2 && r.string() == "textures" && r.string() == "dGV4dHVyZXM=" && r.boolean().value() &&
+            r.string() == "c2ln" && r.string() == "other" && r.string() == "value" && !r.boolean().value() && !r.remaining(),
+            "signed and unsigned properties in order");
+    if (!pipeline) co_await send_encrypted(client, client.frame(Writer().varint(3)));
+    co_await client.offer(version);
+}
+
+pace::task<void> disconnected(Client& client, std::string_view reason) {
+    const auto packet = co_await client.next();
+    protocol::Reader r(packet);
+    require(r.varint() == 0 && r.string().value().contains(reason) && !r.remaining(), "login disconnect in the correct phase");
+    co_await client.closed();
+}
+} // namespace
+
+CIRCUIT_TEST("encrypted login authenticates the server digest and preserves profile properties across compression") {
+    for (const int version : {769, 772}) {
+        for (const int threshold : {-1, 0, 1, 256}) {
+            const auto release = version == 769 ? "1.21.4" : "1.21.8";
+            std::vector<Exchange> observed;
+            net::ListenerConfig config{.version = std::string("java-") + release, .compression_threshold = threshold};
+            config.verify_session = [&](const auth::login_request& request) -> pace::task<Verification> {
+                co_await pace::this_context().yield();
+                require(request.claimed_name == "claimed", "verification uses the client's name");
+                observed.push_back({Bytes(request.transport_public_key.begin(), request.transport_public_key.end()), request.server_digest});
+                co_return verified_profile();
+            };
+            probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+                // Reuse the same listener to check that encrypting the first
+                // connection didn't change its precomputed registry frames.
+                for (const bool pipeline : {false, true}) {
+                    const auto previous = host.joins.size();
+                    Client client{co_await pace::tcp::connect(io, endpoint), threshold};
+                    const auto expected = co_await exchange(client, version, pipeline);
+                    co_await accepted(client, version, pipeline);
+                    require(observed.size() == host.joins.size() + 1 && observed.back().der == expected.der &&
+                            observed.back().digest == expected.digest, "one verification of this exchange");
+                    const bool core = threshold == 1 || threshold == -1;
+                    Writer selection;
+                    selection.varint(7).varint(core ? 1 : 0);
+                    if (core) selection.string("minecraft").string("core").string(release);
+                    const auto request = Writer().raw(protocol::encode_frame(settings(0), threshold)).raw(client.frame(selection)).take();
+                    co_await send_encrypted(client, request);
+                    co_await client.registries(version, core);
+                    require(host.joins.size() == previous, "waiting for the encrypted finish");
+                    co_await send_encrypted(client, client.frame(Writer().varint(3)));
+                    co_await client.closed();
+                    require(host.joins.size() == observed.size() && host.leaves.size() == observed.size(), "one handoff and leave");
+                    const auto& join = host.joins.back();
+                    const auto profile = verified_profile();
+                    require(join.peer->protocol() == version && join.identity.name == profile.name && join.identity.verified &&
+                            join.identity.uuid == profile.uuid && join.identity.properties == profile.properties,
+                            "verified profile replaces the claimed identity");
+                    require(join.locale == "fr_fr" && join.main_hand == 0 && join.skin_parts == 0x42 && join.view_distance == 12,
+                            "initial settings survive encryption");
+                }
+            });
+        }
+    }
+}
+
+CIRCUIT_TEST("invalid encryption responses close before verification or the cipher switch") {
+    unsigned calls{};
+    net::ListenerConfig config;
+    config.verify_session = [&](const auth::login_request&) -> pace::task<Verification> {
+        ++calls;
+        co_return verified_profile();
+    };
+    probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+        for (const auto fault : {KeyFault::wrong_token, KeyFault::short_secret, KeyFault::trailing_data, KeyFault::wrong_packet}) {
+            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+            co_await exchange(client, 772, false, fault);
+            co_await disconnected(client, "Invalid encryption");
+        }
+        require(!calls && host.joins.empty(), "invalid exchange never reaches the verifier or the host");
+    });
+}
+
+CIRCUIT_TEST("failed verification and invalid profiles disconnect under encryption without offline fallback") {
+    unsigned calls{};
+    net::ListenerConfig config;
+    config.verify_session = [&](const auth::login_request&) -> pace::task<Verification> {
+        auto profile = verified_profile();
+        switch (++calls) {
+        case 1: co_return std::unexpected(auth::error::rejected);
+        case 2: co_return std::unexpected(auth::error::unavailable);
+        case 3: profile.verified = false; break;
+        case 4: profile.uuid = "not-a-uuid"; break;
+        case 5: profile.name = "bad name"; break;
+        case 6: profile.properties[0].signature = std::string(1025, 'a'); break;
+        }
+        co_return profile;
+    };
+    probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+        for (const auto reason : {"Failed to verify", "unavailable", "Failed to verify", "invalid profile",
+                                  "invalid profile", "invalid profile"}) {
+            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+            co_await exchange(client, 772);
+            co_await disconnected(client, reason);
+        }
+        require(calls == 6 && host.joins.empty(), "no failed identity published");
+    });
+    config.offline_login = true;
+    bool rejected = false;
+    try {
+        Host host;
+        pace::io_context io;
+        net::Listener server(io, {"127.0.0.1", 0}, host, config);
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    require(rejected, "cannot enable both online and offline modes");
+}
+
+CIRCUIT_TEST("verification inherits the connection deadline and never publishes a late identity") {
+    bool entered = false;
+    bool completed = false;
+    net::ListenerConfig config{.timeout = 500ms};
+    config.verify_session = [&](const auth::login_request&) -> pace::task<Verification> {
+        entered = true;
+        co_await pace::this_context().sleep_for(3s);
+        completed = true;
+        co_return verified_profile();
+    };
+    probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+        Client client{co_await pace::tcp::connect(io, endpoint), -1};
+        co_await exchange(client, 772);
+        co_await client.closed();
+        require(entered && !completed && host.joins.empty(), "the verifier was cancelled");
+    });
+}
+
+CIRCUIT_TEST("an encrypted peer that leaves during configuration is never admitted") {
+    net::ListenerConfig config{.version = "java-1.21.4", .compression_threshold = 1};
+    config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
+    probe(config, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+        Client client{co_await pace::tcp::connect(io, endpoint), 1};
+        co_await exchange(client, 769);
+        co_await accepted(client, 769);
+        co_await send_encrypted(client, client.frame(Writer().varint(7).varint(0)));
+        co_await client.registries(769, false);
+        co_await client.socket.close_gracefully();
+        require(host.joins.empty(), "configuration was never confirmed");
+    });
+}
+
+CIRCUIT_TEST("interleaved encrypted connections send errors in their own protocol state") {
+    net::ListenerConfig config{.compression_threshold = 1};
+    config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
+    probe(config, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+        Client first{co_await pace::tcp::connect(io, endpoint), 1};
+        co_await exchange(first, 772);
+        co_await accepted(first, 772);
+        Client second{co_await pace::tcp::connect(io, endpoint), 1};
+        co_await exchange(second, 772);
+        const auto compression = co_await second.next();
+        require(compression == bytes({3, 1}), "second compression threshold");
+        second.decoder.set_compression(1);
+        const auto success = co_await second.next();
+        require(!success.empty() && success.front() == std::byte{2}, "second login success");
+        co_await send_encrypted(second, second.frame(Writer().varint(3).u8(1)));
+        co_await disconnected(second, "Unexpected login packet");
+
+        co_await send_encrypted(first, protocol::encode_frame(settings(2), 1));
+        const auto error = co_await first.next();
+        protocol::Reader reader(error);
+        require(reader.u8() == 2 && protocol::nbt::read_network(reader).has_value() && !reader.remaining(),
+                "the original cipher still carries configuration disconnect");
+        co_await first.closed();
+        require(host.joins.empty(), "neither connection completed configuration");
+    });
 }
