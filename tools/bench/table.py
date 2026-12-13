@@ -26,7 +26,26 @@ PHASE_TITLES = ["commands", "block ticks", "fluid ticks", "chunk stage", "random
 
 # The legacy driver has no version or engine fields. If a run supplies
 # them, every repetition of that workload must supply the same values.
-CONDITIONS = ("wl", "ticks", "loaded", "version", "engine", "mode", "trace", "seed", "rules", "packs", "input", "task_times")
+CONDITIONS = ("wl", "ticks", "loaded", "version", "engine", "mode", "trace", "seed", "rules", "packs", "input", "task_times",
+              "settle", "peak", "start", "tickets", "presences", "initial_blocks", "random", "random_tick", "commands",
+              "events", "blocks", "block_entities", "entities", "scheduled", "draws", "end_random", "end_random_tick",
+              "build", "cpu", "repeats")
+
+
+def check_samples(name, row):
+    try:
+        samples = sorted(int(n) for n in row["samples_ns"].split(","))
+        if len(samples) != int(row["ticks"]) or samples[0] < 0:
+            raise ValueError
+        expected = {"mean": statistics.mean(samples) / 1e6}
+        for p in (50, 95, 99):
+            expected[f"p{p}"] = samples[(p * len(samples) + 99) // 100 - 1] / 1e6
+        if "max" in row:
+            expected["max"] = samples[-1] / 1e6
+        if any(not math.isclose(float(row[key]), value, abs_tol=1e-9) for key, value in expected.items()):
+            raise ValueError
+    except (ValueError, KeyError, OverflowError):
+        raise ValueError(f"{name}: inconsistent samples_ns or summary") from None
 
 
 def read(path, *, diagnostic):
@@ -70,10 +89,18 @@ def check_metrics(runs, mode):
         "phases": ["mean", "runner", "commit", *PHASES],
     }
     for (name, _), rows in runs.items():
+        if any("repeat" in row or "repeats" in row for row in rows):
+            if any(row.get("repeats") != str(len(rows)) for row in rows) or (
+                    {row.get("repeat") for row in rows} != {str(i + 1) for i in range(len(rows))}):
+                raise ValueError(f"{name}: missing or duplicate repetition")
         metrics = required[mode]
+        if mode == "digests" and rows[0].get("engine") == "oracle":
+            metrics = ["loaded"]
         if mode == "phases" and all(row.get("task_times") == "1" for row in rows):
             metrics = metrics + ["work", "critical"]
         for row in rows:
+            if "samples_ns" in row or "repeats" in row:
+                check_samples(name, row)
             for field in metrics:
                 try:
                     value = float(row[field])
@@ -143,9 +170,12 @@ def main():
             digests = sorted({r["digest"] for r in rows})
             same = len(digests) == 1
             status |= 0 if same else 1
-            attempts = median(rows, "attempts")
-            tasks = median(rows, "tasks") / attempts if attempts else 0.0
-            print(f"| {name} | {rows[0]['ticks']} | {rows[0]['loaded']} | {rows[0]['regions']} | {tasks:.1f} | "
+            scheduler = "— | —"
+            if rows[0].get("engine") != "oracle":
+                attempts = median(rows, "attempts")
+                tasks = median(rows, "tasks") / attempts if attempts else 0.0
+                scheduler = f"{median(rows, 'regions'):.0f} | {tasks:.1f}"
+            print(f"| {name} | {rows[0]['ticks']} | {rows[0]['loaded']} | {scheduler} | "
                   f"`{' '.join(digests)}` | {'yes' if same else 'NO'} |")
     elif mode == "phases":
         # Microseconds per tick, at the smallest worker count that was run.

@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 TABLE = Path(__file__).resolve().parents[2] / "tools/bench/table.py"
@@ -75,6 +76,52 @@ class BenchTableTest(unittest.TestCase):
                     self.rejected("summary", RUN + f" {key}=0", RUN + suffix, reason=key)
         for old, new in (("ticks=600", "ticks=10"), ("loaded=16", "loaded=8"), ("wl=sample.wl", "wl=sample.ctrace")):
             self.rejected("summary", RUN, RUN.replace(old, new), reason=old.split("=")[0])
+
+    def test_reference_work_and_samples(self):
+        # The sequential reference adapter has no region or task scheduler.
+        row = ("RUN wl=observer.wl workers=1 ticks=2 digest=abc loaded=25 engine=oracle mean=1.5 p50=1 p95=2 p99=2 "
+               "samples_ns=1000000,2000000 settle=60 start=def block_entities=7")
+        for mode in ("summary", "scaling", "digests"):
+            result = report(mode, row)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("| observer |", result.stdout)
+        for key, value in (("block_entities=7", "block_entities=8"), ("start=def", "start=fff"), ("settle=60", "settle=40")):
+            self.rejected("summary", row, row.replace(key, value), reason=key.split("=")[0])
+        first = row + " repeats=2 repeat=1"
+        self.rejected("summary", first, reason="repetition")
+        self.rejected("summary", first, first, reason="repetition")
+        self.assertEqual(report("summary", first, row + " repeats=2 repeat=2").returncode, 0)
+        self.rejected("summary", row + " max=5", reason="samples_ns")
+        for bad in ("1", "1,2,3", "-1,2", "1,nan", "1000000,1500000"):
+            self.rejected("summary", row.replace("1000000,2000000", bad), reason="samples_ns")
+
+    def test_reference_runner_checks_inventory_and_work(self):
+        sys.path.insert(0, str(TABLE.parent))
+        try:
+            import run as benchmark
+        finally:
+            sys.path.pop(0)
+        binary, path = Path("engine_bench"), Path("sample.wl")
+        check = ("wl=sample.wl version=java-1.21.8 engine=oracle mode=release workers=1 trace=full seed=0 rules=ref "
+                 "packs=none input=abc settle=2 ticks=2 peak=4 start=def loaded=25 tickets=1 presences=0 initial_blocks=0 "
+                 "random=123 random_tick=45 commands=0 events=3 blocks=0 block_entities=0 entities=0 scheduled=0 draws=0 "
+                 "end_random=123 end_random_tick=45 digest=789")
+        row = f"RUN {check} mean=1.5 p50=1 p95=2 p99=2 max=2 samples_ns=1000000,2000000"
+
+        def invoke(lines, reference=None):
+            with patch.object(benchmark.subprocess, "check_output", return_value=lines):
+                return benchmark.invoke(binary, "java-1.21.8", path, 2, "abc", reference)
+
+        baseline = invoke("CHECK " + check)
+        self.assertEqual(invoke(row, baseline), row)
+        for bad in ("", "CHECK " + check.replace("draws=0 ", ""), "CHECK " + check.replace("input=abc", "input=fff")):
+            with self.assertRaises(ValueError):
+                invoke(bad)
+        for bad in (row + "\n" + row, row.replace("events=3", "events=4"), row.replace("digest=789", "digest=012")):
+            with self.assertRaises(ValueError):
+                invoke(bad, baseline)
+        with self.assertRaisesRegex(ValueError, "duplicate workload"):
+            benchmark.run(binary, "java-1.21.8", [path, path], 2, 1, 0)
 
     def test_invalid_run_counts(self):
         for old, new in (("ticks=600", "ticks=0"), ("workers=1", "workers=-1")):

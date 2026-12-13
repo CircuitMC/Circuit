@@ -1,34 +1,73 @@
-# Benchmarks
+# Engine benchmarks
 
-The first generation's benchmark programs measured its region-parallel engine
-and were removed with it (tag `pre-refactor`, `tools/bench/`). The driver
-returns with the new runtime and measures it, the official server, Paper and
-Folia on the same workloads.
+`engine_bench` runs the single-threaded reference engine with its full
+trace and no data packs. It checks the simulation specification and
+measures the cost of the oracle adapter, including its per-tick dumps
+and change feed. It cannot measure a server or select the strict engine.
 
-| File | Purpose |
-| --- | --- |
-| `workloads.py` | Writes the constructed workloads as `.wl` files into `build/bench/workloads/` |
-| `table.py` | Turns benchmark output lines into Markdown tables |
+## Checking and measuring
+
+From the repository root, with the [build environment](../../docs/DEVELOPMENT.md)
+configured, build the benchmark and generate the inputs.
+
+```bash
+xmake f -m release -y
+xmake build engine_bench
+python3 tools/bench/workloads.py
+bin=build/linux/x86_64/release/engine_bench
+"$bin" --check java-1.21.4 tests/fixtures/workloads/water_flood.ctrace 32
+"$bin" --check java-1.21.8 build/bench/workloads/idle_16_stone.wl 32
+```
+
+For either target version, `--check` compares uninterrupted execution
+with a second engine restarted from the end of setup. It checks the
+initial state and then each tick's state, digest, trace, ordered events,
+final changes and persistence keys. A rejected command fails the run.
+Lengths are in ticks, from 1 through 10,000.
+
+For a series, use an available CPU number and keep other work off that
+CPU. This example uses CPU 8. Record the host, compiler, commit and load
+alongside the output. Use a separate output file for each version.
+
+```bash
+python3 tools/bench/run.py --cpu 8 --ticks 32 --repetitions 3 \
+    "$bin" java-1.21.8 tests/fixtures/workloads/*.ctrace > build/bench/runs.txt
+python3 tools/bench/table.py build/bench/runs.txt digests
+python3 tools/bench/table.py build/bench/runs.txt scaling
+```
+
+The file list defines the series. The runner pins itself and its children
+to the selected CPU. It checks every file before timing any of them, runs
+one process at a time in file order per repetition, and prints the series
+only if each measurement matches its check. Each process starts from a new
+world with seed zero. Setup provides the warmup. Each `--time` sample
+covers one `Engine::advance` with already prepared commands. The driver
+counts work and validates commands outside the clock. It reports individual
+nanoseconds and the mean, nearest-rank percentiles and maximum in
+milliseconds. Only a release build can produce timing records.
 
 ## Comparing runs
 
-Run `python3 tools/bench/table.py runs.txt digests` first. A workload with
-different world digests across repetitions or worker counts is marked
-`NO` and the command exits with status 1. The `scaling`, `summary` and
-`phases` reports check the same condition before printing any timings.
+Run `python3 tools/bench/table.py runs.txt digests` before using a timing
+table. The reference has no region or task scheduler. Those columns are
+marked with a dash. The phase report applies only to legacy runs.
 
-Use a separate input file per configuration. For the same workload, keep
-the full filename, tick count and loaded column count fixed. When present,
-`version`, `engine`, `mode`, `trace`, `seed`, `rules`, `packs`, `input` and
-`task_times` must also agree. Legacy runs lack some of these fields. The
-report cannot establish equivalence for metadata the driver never recorded.
+The table tool checks setup, execution parameters, binary and input hashes,
+work counts, initial and final random state, repetition numbers and sample
+statistics when supplied. Different final digests for a workload are
+marked `NO` in the digest report and stop all timing reports. The table
+alone cannot detect removal of a complete workload or reconstruct
+metadata that a legacy tool never recorded.
 
 ## Workloads
 
 **Recorded** workloads are the five `.ctrace` files of
 `tests/fixtures/workloads/` (`tools/generate_workloads.py`): setup, the
-fixture's settle time, then the timed ticks. A fixture's area is at most 128
-blocks wide.
+fixture's settle time, then the timed ticks. Tick 1 loads the columns and tick 2 is fixture
+tick 0. The window starts on tick 6 for the flood and 43 for the other
+four files. The driver resolves actions against the selected release,
+using zero for the level and random sequence seeds. Using the 1.21.8
+recordings as input on 1.21.4 does not verify that version's behavior.
 
 **Constructed** workloads are written by `workloads.py` and are not committed
 (about 4 MB). They use a small line format without the area limit:
@@ -36,10 +75,10 @@ blocks wide.
 | Line | Meaning |
 | --- | --- |
 | `# text` | Comment |
-| `settle N` | Ticks to run before the timed ones (40) |
+| `settle N` | Total setup ticks including loading, 2 through 10,000 (generated files use 60) |
 | `ticket ID CX CZ RADIUS [forced\|player]` | A chunk ticket added at tick 1. `player` adds the two tickets a server gives a player: a loading ticket of that radius and a simulation ticket of the smaller of the radius and 10 |
 | `presence ID X Y Z` | A player's position, from tick 1 |
-| `floor Y [BLOCK]` | Every new column gets one layer of the block at that height (stone) |
+| `floor Y [BLOCK]` | Seed one layer in all loaded columns before tick 2 (default stone, no block entities, requires fixture rules) |
 | `rule NAME VALUE` | A game rule, set at tick 2 |
 | `norules` | Do not apply the fixture runner's rules |
 | `at T set X Y Z BLOCK` | Place a block at setup tick T |
@@ -47,13 +86,27 @@ blocks wide.
 | `at T insert X Y Z SLOT ITEM COUNT` | Put items into a container at setup tick T |
 | `every PERIOD PHASE <set\|use\|insert> ...` | The same actions at every tick t with t % PERIOD == PHASE |
 
+The constructed inputs derive level random state from the world seed.
+At tick 1 all tickets and presences apply before the fixture rules.
+The driver seeds terrain directly into that empty state while random
+ticks are disabled. At tick 2 setup actions precede rule overrides.
+An `at T` line runs at engine tick T + 2. Periodic actions start at
+engine tick 3 and use the absolute engine tick. They follow fixed actions.
+Within each group file order is preserved. Admission numbers are assigned
+in execution order. Each run round-trips the complete command log before
+advancing. Setup accepts up to 18,944 commands in one tick for the largest
+hopper input. The window keeps the normal 4,096 limit. A run accepts up to
+65,536 commands and 40,000 columns summed over loading tickets before
+overlap. The driver requires a ticket and a settle line.
+
 Unless a file says `norules`, the fixture runner's game rules apply as they do
 to recorded workloads: `randomTickSpeed 0`, no daylight cycle and no weather
-cycle. The server-like workloads (`idle_16_*`, `*_grass`, `players_*`) set the
+cycle. The server-like workloads (`idle_16_stone`, `*_grass`, `players_*`) set the
 server's values with `rule` lines.
 
 | Family | Contents |
 | --- | --- |
 | `iso_<kind>_<size>` | A square of chunks with one group of machines per chunk, every block at chunk-local 3 to 12 so that no rule touches a neighbouring column. `observer`, `dust` and `hopper` draw no random numbers; `piston`, `dropper` and `items` do |
 | `idle_16_stone`, `idle_16_grass` | 441 loaded columns with a floor, the server's game rules and one player, and no machine |
+| `idle_16_fixture_rules` | 441 loaded columns without a floor or a player, using the fixture rules |
 | `players_N` | N idle players 640 blocks apart on a stone floor, each loading a view distance of 10 (625 loaded columns per player) |
