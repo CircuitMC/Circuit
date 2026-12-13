@@ -14,30 +14,60 @@ namespace {
 using protocol::State;
 using protocol::Writer;
 
-// offline_authenticator returns a canonical UUID, independent of the UUID
-// in the client's Hello.
-protocol::Uuid wire_uuid(std::string text) {
-    std::erase(text, '-');
+constexpr unsigned key_bits = 1024;
+
+std::optional<protocol::Uuid> wire_uuid(const std::string& text) {
+    if (text.size() != 36) return std::nullopt;
+    std::string compact = text;
+    std::erase(compact, '-');
+    if (compact.size() != 32) return std::nullopt;
     protocol::Uuid uuid;
-    if (text.size() != 32) throw std::logic_error("invalid offline UUID");
-    const char* p = text.data();
+    const char* p = compact.data();
     const auto high = std::from_chars(p, p + 16, uuid.high, 16);
     const auto low = std::from_chars(p + 16, p + 32, uuid.low, 16);
-    if (high.ec != std::errc{} || low.ec != std::errc{} || high.ptr != p + 16 || low.ptr != p + 32) throw std::logic_error("invalid offline UUID");
+    if (high.ec != std::errc{} || low.ec != std::errc{} || high.ptr != p + 16 || low.ptr != p + 32 ||
+        uuid == protocol::Uuid{} || uuid.text() != text) return std::nullopt;
     return uuid;
 }
 
-std::expected<auth::authenticated_identity, std::string> authenticate(const server::Wire& wire, const Bytes& hello,
-                                                                    std::int32_t client_protocol, std::string_view release) {
+std::expected<std::string, std::string> claimed_name(const server::Wire& wire, const Bytes& hello,
+                                                     std::int32_t client_protocol, std::string_view release) {
     auto view = protocol::open_packet(hello);
     if (!view || view->id != wire.serverbound(State::login, "hello")) return std::unexpected("Unexpected login packet");
-    const auto name = view->fields.string(16);
+    auto name = view->fields.string(16);
     if (!name || !view->fields.uuid() || view->fields.remaining()) return std::unexpected("Malformed login");
     if (client_protocol != wire.protocol())
         return std::unexpected(std::format("This server runs Java Edition {} (protocol {})", release, wire.protocol()));
-    auto identity = auth::offline_authenticator{}.authenticate({*name, {}, {}}, std::chrono::steady_clock::now());
-    if (!identity) return std::unexpected("Invalid player name");
-    return std::move(*identity);
+    if (!auth::valid_player_name(*name)) return std::unexpected("Invalid player name");
+    return std::move(*name);
+}
+
+std::optional<Bytes> shared_secret(const server::Wire& wire, const auth::RsaKeyPair& keys, const Bytes& challenge,
+                                   const Bytes& packet) {
+    auto view = protocol::open_packet(packet);
+    if (!view || view->id != wire.serverbound(State::login, "key")) return std::nullopt;
+    constexpr auto size = key_bits / 8;
+    const auto secret = view->fields.prefixed_bytes(size);
+    const auto token = view->fields.prefixed_bytes(size);
+    if (!secret || !token || secret->size() != size || token->size() != size || view->fields.remaining())
+        return std::nullopt;
+    auto key = keys.decrypt(*secret);
+    const auto echo = keys.decrypt(*token);
+    if (!key || key->size() != 16 || !echo || *echo != challenge) return std::nullopt;
+    return std::move(*key);
+}
+
+std::optional<Bytes> success_frame(const server::Wire& wire, const Identity& identity, std::int32_t threshold) {
+    const auto uuid = wire_uuid(identity.uuid);
+    if (!uuid || !auth::valid_player_name(identity.name)) return std::nullopt;
+    std::vector<server::ProfileProperty> properties;
+    for (const auto& p : identity.properties) properties.push_back({p.name, p.value, p.signature});
+    try {
+        return protocol::encode_frame(wire.login_success(*uuid, identity.name, properties), threshold);
+    } catch (const std::length_error&) {
+        // A provider's profile may contain strings outside the wire limits.
+        return std::nullopt;
+    }
 }
 
 std::optional<bool> shares_core(protocol::Reader& r, std::string_view release) {
@@ -72,8 +102,26 @@ bool client_information(protocol::Reader& r, JoinRequest& join) {
 }
 } // namespace
 
-OfflineLogin::OfflineLogin(const contracts::VersionBundle& bundle, std::int32_t threshold)
-    : wire_(bundle.protocol), release_(bundle.game_version), threshold_(threshold) {
+void LoginStream::enable_encryption(std::span<const std::byte> secret) {
+    in_.emplace(secret, auth::Cfb8::Direction::decrypt);
+    out_.emplace(secret, auth::Cfb8::Direction::encrypt);
+    decoder.transform_unread([this](auto tail) { in_->apply(tail); });
+}
+
+pace::task<void> LoginStream::write(const Bytes& frames) {
+    if (!out_) {
+        co_await socket_.write_all(frames);
+    } else {
+        // Precomputed frames are shared by every connection.
+        auto encrypted = frames;
+        out_->apply(encrypted);
+        co_await socket_.write_all(encrypted);
+    }
+}
+
+Login::Login(const contracts::VersionBundle& bundle, std::int32_t threshold, VerifySession verify)
+    : verify_(std::move(verify)), wire_(bundle.protocol), release_(bundle.game_version), threshold_(threshold) {
+    if (verify_) keys_.emplace(auth::RsaKeyPair::generate(key_bits));
     const auto tables = server::load_server_data(bundle, {});
     if (!tables) throw std::invalid_argument(tables.error());
     const auto* fallback = server::registries_with_data(bundle.schema.registries);
@@ -95,41 +143,83 @@ OfflineLogin::OfflineLogin(const contracts::VersionBundle& bundle, std::int32_t 
     with_data_ = data.take();
 }
 
-pace::task<std::optional<JoinRequest>> OfflineLogin::run(pace::tcp::stream& socket, protocol::FrameDecoder& handshake,
-                                                         std::int32_t client_protocol) const {
+pace::task<std::optional<Identity>> Login::verify_online(LoginStream& stream, const std::string& name) const {
+    const auto challenge = auth::random_bytes(4);
+    const auto& der = keys_->public_der();
+    const auto request = protocol::encode_frame(wire_.encryption_request(der, challenge, true));
+    co_await stream.write(request);
+    const auto response = co_await stream.read();
+    if (!response) co_return std::nullopt;
+    const auto secret = shared_secret(wire_, *keys_, challenge, *response);
+    if (!secret) {
+        const auto failure = protocol::encode_frame(wire_.login_disconnect("Invalid encryption response"));
+        co_await stream.write(failure);
+        co_return std::nullopt;
+    }
+
+    // Even a verification failure after a valid key exchange is encrypted.
+    stream.enable_encryption(*secret);
+    const auth::login_request login{name, auth::login_hash("", *secret, der), der};
+    auto profile = co_await verify_(login);
+    if (!profile || !profile->verified) {
+        const bool unavailable = !profile && profile.error() != auth::error::rejected;
+        const auto reason = unavailable ? "Authentication servers are unavailable" : "Failed to verify username";
+        const auto failure = protocol::encode_frame(wire_.login_disconnect(reason));
+        co_await stream.write(failure);
+        co_return std::nullopt;
+    }
+    co_return std::move(*profile);
+}
+
+pace::task<std::optional<JoinRequest>> Login::run(pace::tcp::stream& socket, protocol::FrameDecoder& handshake,
+                                                std::int32_t client_protocol) const {
     // Lift the handshake-specific size limit without losing pipelined input.
-    protocol::FrameDecoder decoder;
+    LoginStream stream(socket);
     bool copied = false;
-    handshake.transform_unread([&](auto tail) { copied = decoder.feed(tail).has_value(); });
+    handshake.transform_unread([&](auto tail) { copied = stream.decoder.feed(tail).has_value(); });
     if (!copied) co_return std::nullopt;
-    const auto hello = co_await read_packet(socket, decoder);
+    const auto hello = co_await stream.read();
     if (!hello) co_return std::nullopt;
-    auto identity = authenticate(wire_, *hello, client_protocol, release_);
-    if (!identity) {
-        const auto disconnect = protocol::encode_frame(wire_.login_disconnect(identity.error()));
-        co_await socket.write_all(disconnect);
+    const auto name = claimed_name(wire_, *hello, client_protocol, release_);
+    if (!name) {
+        const auto disconnect = protocol::encode_frame(wire_.login_disconnect(name.error()));
+        co_await stream.write(disconnect);
+        co_return std::nullopt;
+    }
+
+    JoinRequest join;
+    if (verify_) {
+        auto identity = co_await verify_online(stream, *name);
+        if (!identity) co_return std::nullopt;
+        join.identity = std::move(*identity);
+    } else {
+        auto offline = auth::offline_authenticator{}.authenticate({*name, {}, {}}, std::chrono::steady_clock::now());
+        if (!offline) co_return std::nullopt;
+        join.identity = {std::move(offline->uuid), std::move(offline->name), false, {}};
+    }
+
+    const auto frame = success_frame(wire_, join.identity, threshold_);
+    if (!frame) {
+        const auto disconnect = protocol::encode_frame(wire_.login_disconnect("Authentication returned an invalid profile"));
+        co_await stream.write(disconnect);
         co_return std::nullopt;
     }
     if (!compression_.empty()) {
-        co_await socket.write_all(compression_);
-        decoder.set_compression(threshold_);
+        co_await stream.write(compression_);
+        stream.decoder.set_compression(threshold_);
     }
-    const auto success = wire_.login_success(wire_uuid(identity->uuid), identity->name, {});
-    const auto frame = protocol::encode_frame(success, threshold_);
-    co_await socket.write_all(frame);
-    const auto ack = co_await read_packet(socket, decoder);
+    co_await stream.write(*frame);
+    const auto ack = co_await stream.read();
     if (!ack) co_return std::nullopt;
     const auto acknowledged = protocol::open_packet(*ack);
     if (!acknowledged || acknowledged->id != wire_.serverbound(State::login, "login_acknowledged") ||
         acknowledged->fields.remaining()) {
         const auto disconnect = protocol::encode_frame(wire_.login_disconnect("Unexpected login packet"), threshold_);
-        co_await socket.write_all(disconnect);
+        co_await stream.write(disconnect);
         co_return std::nullopt;
     }
-    co_await socket.write_all(offer_);
+    co_await stream.write(offer_);
 
-    JoinRequest join;
-    join.identity = {std::move(identity->uuid), std::move(identity->name), false, {}};
     const Bytes* pending = nullptr;
     bool finish_sent = false;
     // Bound unrelated configuration traffic as well as synchronous completions.
@@ -140,16 +230,16 @@ pace::task<std::optional<JoinRequest>> OfflineLogin::run(pace::tcp::stream& sock
             // Process complete frames already read alongside the selection.
             // Settings and plugin messages are legal here. A Finish here
             // cannot be a reply to a packet we have not yet sent.
-            auto ready = decoder.next();
+            auto ready = stream.decoder.next();
             if (!ready) break;
             packet = std::move(*ready);
             if (!packet) {
-                co_await socket.write_all(*pending);
+                co_await stream.write(*pending);
                 pending = nullptr;
                 finish_sent = true;
             }
         }
-        if (!packet) packet = co_await read_packet(socket, decoder);
+        if (!packet) packet = co_await stream.read();
         if (!packet) co_return std::nullopt;
         auto message = protocol::open_packet(*packet);
         if (!message) break;
@@ -169,7 +259,7 @@ pace::task<std::optional<JoinRequest>> OfflineLogin::run(pace::tcp::stream& sock
         }
     }
     const auto error = protocol::encode_frame(wire_.config_disconnect("Invalid configuration"), threshold_);
-    co_await socket.write_all(error);
+    co_await stream.write(error);
     co_return std::nullopt;
 }
 

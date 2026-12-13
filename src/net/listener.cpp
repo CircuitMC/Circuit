@@ -40,7 +40,9 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
     if (timeout_.count() <= 0) throw std::invalid_argument("connection timeout must be positive");
-    if (config.offline_login) login_ = std::make_unique<OfflineLogin>(**bundle, config.compression_threshold);
+    if (config.offline_login && config.verify_session) throw std::invalid_argument("conflicting login modes");
+    if (config.offline_login || config.verify_session)
+        login_ = std::make_unique<Login>(**bundle, config.compression_threshold, config.verify_session);
     intention_ = ids->id(State::handshaking, Bound::serverbound, "intention");
     request_ = ids->id(State::status, Bound::serverbound, "status_request");
     ping_ = ids->id(State::status, Bound::serverbound, "ping_request");
@@ -99,7 +101,7 @@ pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline d
     host_.leave(peer->id());
 }
 
-pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol::FrameDecoder& decoder) {
+pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol::FrameDecoder& decoder, auth::Cfb8* decrypt) {
     std::array<std::byte, 1024> buffer;
     // Every successful read advances by at least one byte. No legal frame
     // needs more reads than its body plus a three-byte length prefix.
@@ -108,7 +110,10 @@ pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol
     for (std::size_t reads = 0; next && !*next && reads < max_reads; ++reads) {
         if (reads && reads % 16 == 0) co_await socket.context().yield();
         const auto count = co_await socket.read_some(buffer);
-        if (count == 0 || !decoder.feed(std::span(buffer).first(count))) co_return std::nullopt;
+        if (count == 0) co_return std::nullopt;
+        const auto input = std::span(buffer).first(count);
+        if (decrypt) decrypt->apply(input);
+        if (!decoder.feed(input)) co_return std::nullopt;
         next = decoder.next();
     }
     if (!next) co_return std::nullopt;

@@ -1,25 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/auth.hpp>
+#include <circuit/auth/crypto.hpp>
 #include <circuit/net/link.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <pace/tcp.hpp>
 #include <chrono>
 #include <cstdint>
+#include <expected>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 
 namespace circuit::net {
 
-class OfflineLogin;
+class Login;
+
+// The provider is awaited under the connection's existing deadline and
+// cancellation token. The request is valid until that operation completes.
+using VerifySession = std::function<pace::task<std::expected<Identity, auth::error>>(const auth::login_request&)>;
 
 struct ListenerConfig {
     std::string version{"java-1.21.8"};
     std::string motd{"A Circuit server"};
     std::uint32_t max_players{20};
     std::chrono::milliseconds timeout{30'000}; // absolute time from accept
-    bool offline_login{}; // explicit opt-in, otherwise serve status only
+    bool offline_login{}; // explicit opt-in, incompatible with online verification
     std::int32_t compression_threshold{256}; // negative disables compression
+    VerifySession verify_session{}; // enables online login, otherwise status only unless offline_login
 };
 
 // Start and stop on the owning reactor. Both calls are idempotent and
@@ -43,7 +52,7 @@ private:
     pace::cancellation_source stopping_;
     bool started_{};
     PlayHost& host_;
-    std::unique_ptr<OfflineLogin> login_;
+    std::unique_ptr<Login> login_;
     std::uint32_t next_slot_{1};
     std::chrono::milliseconds timeout_;
     std::int32_t intention_, request_, ping_, pong_;
@@ -52,6 +61,7 @@ private:
 
 // Keeps unread input in the decoder across packet and compression boundaries.
 // EOF and malformed or oversized frames both end the connection.
-pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol::FrameDecoder& decoder);
+pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol::FrameDecoder& decoder,
+                                             auth::Cfb8* decrypt = nullptr);
 
 } // namespace circuit::net
