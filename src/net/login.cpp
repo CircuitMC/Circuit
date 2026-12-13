@@ -102,13 +102,13 @@ bool client_information(protocol::Reader& r, JoinRequest& join) {
 }
 } // namespace
 
-void LoginStream::enable_encryption(std::span<const std::byte> secret) {
+void PacketStream::enable_encryption(std::span<const std::byte> secret) {
     in_.emplace(secret, auth::Cfb8::Direction::decrypt);
     out_.emplace(secret, auth::Cfb8::Direction::encrypt);
     decoder.transform_unread([this](auto tail) { in_->apply(tail); });
 }
 
-pace::task<void> LoginStream::write(const Bytes& frames) {
+pace::task<void> PacketStream::write(const Bytes& frames) {
     if (!out_) {
         co_await socket_.write_all(frames);
     } else {
@@ -143,7 +143,7 @@ Login::Login(const contracts::VersionBundle& bundle, std::int32_t threshold, Ver
     with_data_ = data.take();
 }
 
-pace::task<std::optional<Identity>> Login::verify_online(LoginStream& stream, const std::string& name) const {
+pace::task<std::optional<Identity>> Login::verify_online(PacketStream& stream, const std::string& name) const {
     const auto challenge = auth::random_bytes(4);
     const auto& der = keys_->public_der();
     const auto request = protocol::encode_frame(wire_.encryption_request(der, challenge, true));
@@ -171,10 +171,9 @@ pace::task<std::optional<Identity>> Login::verify_online(LoginStream& stream, co
     co_return std::move(*profile);
 }
 
-pace::task<std::optional<JoinRequest>> Login::run(pace::tcp::stream& socket, protocol::FrameDecoder& handshake,
+pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol::FrameDecoder& handshake,
                                                 std::int32_t client_protocol) const {
     // Lift the handshake-specific size limit without losing pipelined input.
-    LoginStream stream(socket);
     bool copied = false;
     handshake.transform_unread([&](auto tail) { copied = stream.decoder.feed(tail).has_value(); });
     if (!copied) co_return std::nullopt;
@@ -224,7 +223,7 @@ pace::task<std::optional<JoinRequest>> Login::run(pace::tcp::stream& socket, pro
     bool finish_sent = false;
     // Bound unrelated configuration traffic as well as synchronous completions.
     for (unsigned count = 0; count < 64; ++count) {
-        if (count && count % 8 == 0) co_await socket.context().yield();
+        if (count && count % 8 == 0) co_await stream.socket().context().yield();
         std::optional<Bytes> packet;
         if (pending) {
             // Process complete frames already read alongside the selection.

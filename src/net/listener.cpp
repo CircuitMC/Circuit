@@ -7,6 +7,7 @@
 #include <array>
 #include <atomic>
 #include <format>
+#include <limits>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -17,8 +18,16 @@ using protocol::Bound;
 using protocol::State;
 using protocol::Writer;
 
-// No slot reuse or outgoing play queue until play transport is attached.
-class ConnectionPeer final : public Peer {
+// Retire a slot permanently before a stale handle could become current.
+constexpr std::optional<ConnId> successor(ConnId id) {
+    if (id.generation == std::numeric_limits<std::uint32_t>::max()) return std::nullopt;
+    ++id.generation;
+    return id;
+}
+static_assert(!successor({0, 1, std::numeric_limits<std::uint32_t>::max()}));
+} // namespace
+
+class Listener::ConnectionPeer final : public Peer {
 public:
     ConnectionPeer(ConnId id, std::int32_t protocol) : id_(id), protocol_(protocol) {}
     ConnId id() const override { return id_; }
@@ -32,10 +41,9 @@ private:
     std::int32_t protocol_;
     std::atomic<bool> closed_{};
 };
-} // namespace
 
 Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost& host, const ListenerConfig& config)
-    : listener_(io, std::move(endpoint)), host_(host), timeout_(config.timeout) {
+    : listener_(io, std::move(endpoint)), host_(host), play_input_(config.play_input), timeout_(config.timeout) {
     const auto bundle = contracts::BundleRegistry::find(config.version);
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
@@ -83,22 +91,65 @@ pace::task<void> Listener::accept() {
 }
 
 pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline deadline) {
+    PacketStream stream(std::move(socket));
     std::optional<JoinRequest> request;
     try {
-        request = co_await pace::with_options(negotiate(socket), {.cancellation = stopping_.token(), .deadline = deadline});
+        request = co_await pace::with_options(negotiate(stream), {.cancellation = stopping_.token(), .deadline = deadline});
     } catch (const std::system_error&) {
         // Read/write failure, deadline or shutdown affects only this client.
         co_return;
     }
-    if (!request || !next_slot_) co_return;
-    const auto peer = std::make_shared<ConnectionPeer>(ConnId{0, next_slot_++, 1}, login_->protocol_number());
+    if (!request || stopping_.token().stop_requested()) co_return;
+    ConnId id;
+    if (!free_slots_.empty()) {
+        id = free_slots_.back();
+        free_slots_.pop_back();
+    } else {
+        if (!next_slot_) co_return;
+        id = {0, next_slot_++, 1};
+    }
+    auto peer = std::make_shared<ConnectionPeer>(id, login_->protocol_number());
     request->peer = peer;
     host_.admit(std::move(*request));
-    // This listener currently ends at the handoff. No play packets are
-    // fabricated while the play transport and outbox are absent.
-    socket.close();
+    co_await play(std::move(stream), std::move(peer));
+}
+
+pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id) {
+    // Bound each reactor turn by both packet count and decoded bytes.
+    // A single legal packet may exceed the turn budget and is delivered whole.
+    std::size_t bytes = 0;
+    for (unsigned i = 0; i < 32 && bytes < 64 * 1024; ++i) {
+        if (stopping_.token().stop_requested()) co_return false;
+        auto packet = co_await stream.read();
+        if (!packet || !protocol::open_packet(*packet) || stopping_.token().stop_requested()) co_return false;
+        bytes += packet->size();
+        // The host receives the original packet id and fields synchronously.
+        // Only the view interprets the version-specific play payload.
+        host_.receive(id, std::move(*packet));
+    }
+    co_return true;
+}
+
+pace::task<void> Listener::play(PacketStream stream, std::shared_ptr<ConnectionPeer> peer) {
+    if (play_input_) {
+        // The login deadline ended at admission. Listener stop still cancels
+        // an idle read. Each full batch hands the same stream to a new root.
+        bool more = false;
+        try {
+            more = co_await pace::with_cancellation(stopping_.token(), read_batch(stream, peer->id()));
+        } catch (const std::system_error&) {
+            // A cancelled or failed read ends only this connection.
+        }
+        auto& io = stream.socket().context();
+        if (more && !io.stopped()) {
+            io.spawn(play(std::move(stream), std::move(peer)));
+            co_return;
+        }
+    }
+    stream.socket().close();
     peer->close();
     host_.leave(peer->id());
+    if (auto next = successor(peer->id())) free_slots_.push_back(*next);
 }
 
 pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol::FrameDecoder& decoder, auth::Cfb8* decrypt) {
@@ -120,7 +171,8 @@ pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol
     co_return std::move(*next);
 }
 
-pace::task<std::optional<JoinRequest>> Listener::negotiate(pace::tcp::stream& socket) {
+pace::task<std::optional<JoinRequest>> Listener::negotiate(PacketStream& stream) {
+    auto& socket = stream.socket();
     // A 255-unit address takes at most 765 bytes. Leave room for the packet
     // id, protocol number, length, port and intention, even if overencoded.
     protocol::FrameDecoder decoder({.max_frame = 1024, .max_buffered = 4096});
@@ -134,7 +186,7 @@ pace::task<std::optional<JoinRequest>> Listener::negotiate(pace::tcp::stream& so
     if (!version || !fields.string(255) || !fields.u16()) co_return std::nullopt;
     const auto intent = fields.varint();
     if (!intent || fields.remaining()) co_return std::nullopt;
-    if (login_ && (*intent == 2 || *intent == 3)) co_return co_await login_->run(socket, decoder, *version);
+    if (login_ && (*intent == 2 || *intent == 3)) co_return co_await login_->run(stream, decoder, *version);
     if (*intent != 1) co_return std::nullopt;
 
     // One optional status request, then a ping. A ping can also arrive

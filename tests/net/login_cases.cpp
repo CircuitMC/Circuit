@@ -5,6 +5,7 @@
 #include "../support/check.hpp"
 #include <pace/operation.hpp>
 #include <pace/run.hpp>
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -28,13 +29,24 @@ using protocol::Writer;
 struct Host final : net::PlayHost {
     std::vector<net::JoinRequest> joins;
     std::vector<net::ConnId> leaves;
+    std::vector<std::pair<net::ConnId, Bytes>> packets;
+    net::Listener* server{};
+    bool stop_on_input{};
     void admit(net::JoinRequest join) override {
         require(join.peer && !join.peer->closed(), "live transport at the handoff");
         joins.push_back(std::move(join));
     }
-    void receive(net::ConnId, Bytes) override { require(false, "no play input during configuration"); }
+    void receive(net::ConnId from, Bytes packet) override {
+        require(server && std::ranges::any_of(joins, [from](const auto& join) {
+                    return join.peer->id() == from && !join.peer->closed();
+                }), "input for an admitted and still open peer");
+        packets.emplace_back(from, std::move(packet));
+        if (stop_on_input) server->stop();
+    }
     void leave(net::ConnId id) override {
-        require(joins.size() == leaves.size() + 1 && joins.back().peer->id() == id && joins.back().peer->closed(),
+        require(std::ranges::find(leaves, id) == leaves.end() && std::ranges::any_of(joins, [id](const auto& join) {
+                    return join.peer->id() == id && join.peer->closed();
+                }),
                 "the admitted transport closed exactly once");
         leaves.push_back(id);
     }
@@ -45,6 +57,7 @@ void probe(net::ListenerConfig config, Test client) {
     Host host;
     pace::io_context io;
     net::Listener server(io, {"127.0.0.1", 0}, host, config);
+    if (config.play_input) host.server = &server;
     bool timed_out = false;
     std::exception_ptr failure;
     auto watchdog = io.call_after(5s, [&] { timed_out = true; io.stop(); });
@@ -337,7 +350,8 @@ CIRCUIT_TEST("a finish already read with the pack selection cannot acknowledge t
             .raw(protocol::encode_frame(settings(0)))
             .raw(protocol::encode_frame(Writer().varint(3).bytes())).take();
         require(handshake.feed(transcript).has_value() && handshake.next().value().has_value(), "consumed only the handshake");
-        const auto request = co_await login.run(socket, handshake, 772);
+        net::PacketStream stream(std::move(socket));
+        const auto request = co_await login.run(stream, handshake, 772);
         require(!request, "the client never received our finish");
     }));
 }
@@ -353,7 +367,7 @@ CIRCUIT_TEST("encrypted reads preserve the ciphertext tail of the final plaintex
         const auto plain = Writer().raw(protocol::encode_frame(ack, 0)).raw(protocol::encode_frame(information, 0)).take();
         const auto key = bytes({1, 1});
         for (const std::size_t split : std::array<std::size_t, 4>{0, 1, plain.size() - 1, plain.size()}) {
-            net::LoginStream stream(socket);
+            net::PacketStream stream(std::move(socket));
             auto encrypted = plain;
             auth::Cfb8(secret, auth::Cfb8::Direction::encrypt).apply(encrypted);
             // Pre-feed a known boundary independently of TCP segmentation.
@@ -366,6 +380,7 @@ CIRCUIT_TEST("encrypted reads preserve the ciphertext tail of the final plaintex
             if (split < encrypted.size()) co_await client.write_all(std::span(encrypted).subspan(split));
             require(co_await stream.read() == ack, "encrypted acknowledgement");
             require(co_await stream.read() == information, "following encrypted settings");
+            socket = std::move(stream.socket());
         }
     }));
 }
@@ -604,4 +619,164 @@ CIRCUIT_TEST("interleaved encrypted connections send errors in their own protoco
         co_await first.closed();
         require(host.joins.empty(), "neither connection completed configuration");
     });
+}
+
+namespace {
+pace::task<void> configure(Client& client, int version, bool encrypted) {
+    if (encrypted) {
+        co_await exchange(client, version);
+        co_await accepted(client, version);
+    } else {
+        co_await client.login(version);
+    }
+    auto packs = client.frame(Writer().varint(7).varint(0));
+    if (client.out) client.out->apply(packs);
+    co_await client.socket.write_all(packs);
+    co_await client.registries(version, false);
+}
+
+// The settings packet observed after play begins has a different ID on
+// the two releases. The view receives that ID and the original fields.
+Bytes play_settings(int version, int hand) {
+    auto packet = settings(hand);
+    packet.front() = static_cast<std::byte>(version == 769 ? 0x0c : 0x0d);
+    return packet;
+}
+
+pace::task<void> wait_for_count(const auto& events, std::size_t count) {
+    for (unsigned i = 0; i < 500 && events.size() < count; ++i)
+        co_await pace::this_context().sleep_for(2ms);
+    require(events.size() == count, "expected number of play events");
+}
+} // namespace
+
+CIRCUIT_TEST("play input retains frames arriving with the configuration acknowledgement on both protocols") {
+    for (const int version : {769, 772}) {
+        for (const bool encrypted : {false, true}) {
+            const int threshold = encrypted ? 1 : -1;
+            net::ListenerConfig config{.version = version == 769 ? "java-1.21.4" : "java-1.21.8",
+                                       .offline_login = !encrypted, .compression_threshold = threshold, .play_input = true};
+            if (encrypted)
+                config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
+            probe(config, [=](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+                Client client{co_await pace::tcp::connect(io, endpoint), threshold};
+                co_await configure(client, version, encrypted);
+                const auto first = play_settings(version, 1);
+                const auto second = play_settings(version, 0);
+                const auto next = protocol::encode_frame(second, threshold);
+                auto batch = Writer().raw(client.frame(Writer().varint(3))).raw(protocol::encode_frame(first, threshold))
+                                     .raw(std::span(next).first(1)).take();
+                if (client.out) client.out->apply(batch);
+                co_await client.socket.write_all(batch);
+                co_await wait_for_count(host.packets, 1);
+                require(host.joins.size() == 1 && host.leaves.empty(), "play is still active");
+                const auto& peer = host.joins.front().peer;
+                require(!peer->closed() && host.packets.front() == std::pair{peer->id(), first}, "first frame after handoff");
+                Bytes rest(next.begin() + 1, next.end());
+                if (client.out) client.out->apply(rest);
+                co_await client.socket.write_all(rest);
+                co_await wait_for_count(host.packets, 2);
+                require(host.packets.back() == std::pair{peer->id(), second}, "partial frame continued after handoff");
+                co_await client.socket.close_gracefully();
+                co_await wait_for_count(host.leaves, 1);
+                require(peer->closed() && host.leaves.front() == peer->id(), "EOF publishes leave after all input");
+            });
+        }
+    }
+}
+
+CIRCUIT_TEST("play input preserves an encrypted burst across reactor turns and the login deadline") {
+    net::ListenerConfig config{.timeout = 500ms, .compression_threshold = 0, .play_input = true};
+    config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
+    probe(config, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+        Client client{co_await pace::tcp::connect(io, endpoint), 0};
+        co_await configure(client, 772, true);
+        co_await send_encrypted(client, client.frame(Writer().varint(3)));
+        co_await wait_for_count(host.joins, 1);
+        co_await io.sleep_for(550ms);
+        require(!host.joins.front().peer->closed(), "the login deadline ended on admission");
+
+        std::vector<Bytes> expected;
+        Writer burst;
+        for (int i = 0; i < 137; ++i) {
+            const auto bytes = i >= 70 && i < 74 ? 20'000 : 0;
+            expected.push_back(Writer().varint(0x15).string("test:burst").i32(i).raw(Bytes(bytes, std::byte{42})).take());
+            burst.raw(protocol::encode_frame(expected.back(), 0));
+        }
+        co_await send_encrypted(client, burst.take());
+        co_await wait_for_count(host.packets, expected.size());
+        const auto id = host.joins.front().peer->id();
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            require(host.packets[i].first == id && host.packets[i].second == expected[i], "opaque packets in order");
+        host.server->stop();
+        host.server->stop();
+        co_await client.closed();
+        require(host.leaves.size() == 1 && host.leaves.front() == id, "stop cancels an idle play read once");
+    });
+}
+
+CIRCUIT_TEST("play input isolates simultaneous peers and reuses a slot only after leaving") {
+    probe({.offline_login = true, .compression_threshold = 256, .play_input = true},
+          [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+        const auto start = [&]() -> pace::task<Client> {
+            Client client{co_await pace::tcp::connect(io, endpoint), 256};
+            co_await configure(client, 772, false);
+            const auto count = host.joins.size();
+            const auto finish = client.frame(Writer().varint(3));
+            co_await client.socket.write_all(finish);
+            co_await wait_for_count(host.joins, count + 1);
+            co_return client;
+        };
+        auto a = co_await start();
+        auto b = co_await start();
+        const auto old = host.joins[0].peer;
+        const auto live = host.joins[1].peer;
+        require(old->id().slot != live->id().slot, "simultaneous connections use different slots");
+
+        const auto send = [&](Client& client, int hand) -> pace::task<void> {
+            const auto count = host.packets.size();
+            const auto frame = protocol::encode_frame(play_settings(772, hand), 256);
+            co_await client.socket.write_all(frame);
+            co_await wait_for_count(host.packets, count + 1);
+        };
+        co_await send(a, 0);
+        co_await send(b, 1);
+        co_await a.socket.close_gracefully();
+        co_await wait_for_count(host.leaves, 1);
+        auto replacement = co_await start();
+        const auto current = host.joins[2].peer;
+        require(old->closed() && !current->closed() && !live->closed(), "only the old peer closed");
+        require(old->id().slot == current->id().slot && old->id().generation + 1 == current->id().generation,
+                "next generation of the released slot");
+        co_await send(replacement, 1);
+        co_await send(b, 0);
+        const std::vector<std::pair<net::ConnId, Bytes>> expected{
+            {old->id(), play_settings(772, 0)}, {live->id(), play_settings(772, 1)},
+            {current->id(), play_settings(772, 1)}, {live->id(), play_settings(772, 0)}};
+        require(host.packets == expected, "each delivery names the full connection id");
+        host.server->stop();
+        co_await b.closed();
+        co_await replacement.closed();
+        require(host.leaves.size() == 3 && host.leaves.front() == old->id(), "one leave per generation");
+    });
+}
+
+CIRCUIT_TEST("play input stops at malformed frames and cancelled buffered reads") {
+    for (const bool stop : {false, true}) {
+        probe({.offline_login = true, .compression_threshold = -1, .play_input = true},
+              [stop](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+            co_await configure(client, 772, false);
+            host.stop_on_input = stop;
+            const auto play = play_settings(772, 1);
+            Writer batch;
+            batch.raw(client.frame(Writer().varint(3))).raw(protocol::encode_frame(play));
+            if (!stop) batch.raw(bytes({1, 0x80})); // incomplete packet id inside a complete frame
+            batch.raw(protocol::encode_frame(play));
+            co_await client.socket.write_all(batch.bytes());
+            co_await client.closed();
+            require(host.packets.size() == 1 && host.packets.front().second == play, "no publication past the boundary");
+            require(host.leaves.size() == 1 && host.leaves.front() == host.packets.front().first, "leave after first packet");
+        });
+    }
 }
