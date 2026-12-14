@@ -112,7 +112,7 @@ private:
     };
     Status write_manifest(const Manifest& m);
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
-    std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha) const;
+    std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported) const;
     // Reads the records of one segment that follow `tick`, advancing it. Returns
     // false when the segment is missing or a damaged tail was discarded.
     std::expected<bool, std::string> read_segment(const std::string& name, std::uint64_t& tick,

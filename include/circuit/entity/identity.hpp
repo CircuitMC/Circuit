@@ -2,7 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/time.hpp>
-#include <compare>
+#include <circuit/entity/uuid.hpp>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -17,13 +17,6 @@ struct WorldDump;
 }
 
 namespace circuit::entity {
-
-// Persistent identity, independent of the logical id used by the rules and
-// of any connection's tracking ids. Preserve both halves on a logical rekey.
-struct Uuid {
-    std::uint64_t high{}, low{};
-    auto operator<=>(const Uuid&) const = default;
-};
 
 struct Identity {
     contracts::EntityId id;
@@ -57,6 +50,10 @@ struct Identity {
 [[nodiscard]] std::expected<std::set<Uuid>, std::string> restore_occupied_uuids(
     const gameplay::WorldDump&, Uuid world_namespace, std::span<const Identity>,
     std::span<const contracts::PlayerKey> reserved_players = {});
+
+// A format 54 snapshot carries its assignments directly in the headers.
+[[nodiscard]] std::expected<std::set<Uuid>, std::string> restore_occupied_uuids(
+    const gameplay::WorldDump&, std::span<const contracts::PlayerKey> reserved_players = {});
 
 // Lowercase SHA-256 of the original manifest file and of the actual base
 // checkpoint file selected for replay (possibly the fallback), respectively.

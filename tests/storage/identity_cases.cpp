@@ -5,6 +5,7 @@
 #include "memory_fs.hpp"
 #include <circuit/entity/identity.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/runtime/engine.hpp>
 #include <circuit/storage/world_directory.hpp>
 #include <algorithm>
 #include <array>
@@ -62,6 +63,126 @@ void check_birth_and_return(const VersionBundle& bundle, const WorldDump& world,
     require(ids.front().rekey(next).value().uuid == candidates[2], "external UUID preserved even when all candidates are taken");
 }
 
+template <class F>
+bool invalid_state(F&& check) {
+    try {
+        check();
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
+}
+
+void check_upgrade(const VersionBundle& bundle, const WorldDump& world, const IdentityPlan& plan, const CommittedTail& tail) {
+    const auto& source = plan.source;
+    const storage::Checkpoint old{source.bundle_id, source.rules_id, 7, world, {{"players", {std::byte{42}}}}};
+    const auto bytes = storage::encode_checkpoint(old);
+    const auto hash = storage::sha256_hex(bytes);
+    const storage::CheckpointLimits expected{.expected_entity_namespace = world_namespace};
+    require(storage::encode_checkpoint(storage::decode_checkpoint(bytes).value()) == bytes, "legacy bytes unchanged");
+    require(!storage::decode_checkpoint(bytes, expected), "an old checkpoint cannot replace an upgraded one");
+    require(!storage::upgrade_format_53(bytes, source.checkpoint_sha256, source, tail, world_namespace),
+            "replay base hash does not certify tail bytes");
+    auto other = old;
+    ++other.seed;
+    require(!storage::upgrade_format_53(storage::encode_checkpoint(other), hash, source, tail, world_namespace),
+            "same tick and ids in another world");
+    other = old;
+    other.bundle_id = old.bundle_id == "java-1.21.4" ? "java-1.21.8" : "java-1.21.4";
+    const auto wrong = storage::encode_checkpoint(other);
+    require(!storage::upgrade_format_53(wrong, storage::sha256_hex(wrong), source, tail, world_namespace),
+            "tail and source bundles differ");
+    const std::array reserved{PlayerKey{prefix, 2}};
+    require(!storage::upgrade_format_53(bytes, hash, source, tail, world_namespace, reserved), "reserved player outside dump");
+    require(!storage::upgrade_format_53(bytes, hash, source, std::nullopt, world_namespace), "no tail commitment");
+    const auto upgraded = storage::upgrade_format_53(bytes, hash, source, tail, world_namespace).value();
+    auto wanted = old;
+    wanted.state.entity_namespace = world_namespace;
+    for (auto& level : wanted.state.levels)
+        for (auto& e : level.entities) e.uuid = {prefix, e.id.value};
+    require(upgraded == wanted && restore_occupied_uuids(upgraded.state).value().size() == 3,
+            "saved, returning and live entities upgraded without altering seed or extras");
+    const auto file = storage::encode_checkpoint(upgraded);
+    require(file.at(11) == std::byte{54} && storage::decode_checkpoint(file, expected) == upgraded, "identity round trip");
+    require(!storage::decode_checkpoint(file, {.expected_entity_namespace = Uuid{1, 2}}), "wrong world namespace");
+    require(!storage::upgrade_format_53(file, storage::sha256_hex(file), source, tail, world_namespace) &&
+            !plan_format_53(upgraded.state, source, tail, world_namespace), "no second upgrade");
+    require(invalid_state([&] { circuit::oracle::Oracle oracle(bundle, upgraded.seed, upgraded.state); }),
+            "legacy rules cannot run an identity snapshot");
+    std::vector<std::vector<storage::ColumnSections>> sections;
+    for (const auto& level : world.levels) sections.emplace_back(level.chunks.size());
+    storage::SectionCache cache;
+    require(storage::encode_checkpoint(upgraded, sections, bundle, &cache) == file, "section cache preserves identities");
+
+    auto changed = upgraded;
+    auto& state = changed.state;
+    state.entity_namespace = Uuid{1, 2};
+    require(digest(state) != digest(upgraded.state) && first_difference(state, upgraded.state).contains("entity_namespace") &&
+            circuit::runtime::persistence_between(upgraded.state, state) == circuit::runtime::PersistenceChanges{true, {}, {}},
+            "namespace changes the world header alone");
+    state.entity_namespace = world_namespace;
+    auto& returning = state.level(DimensionId::overworld).entities.at(0);
+    returning.uuid = {5, 6};
+    require(digest(state) != digest(upgraded.state) && first_difference(state, upgraded.state).contains("uuid=") &&
+            circuit::runtime::persistence_between(upgraded.state, state) ==
+                circuit::runtime::PersistenceChanges{false, {}, {{DimensionId::overworld, {}}}},
+            "UUID changes the owning column");
+    require(!restore_occupied_uuids(state, world_namespace, plan.identities), "stored UUIDs override stale plans");
+    returning.id = {state.next_entity_id++};
+    returning.returns = 0;
+    const auto rekeyed = storage::decode_checkpoint(storage::encode_checkpoint(changed), expected).value();
+    require(rekeyed == changed && restore_occupied_uuids(rekeyed.state).value().contains({5, 6}),
+            "return under a new logical id preserves the external UUID");
+
+    returning.uuid = {prefix, 1};
+    require(invalid_state([&] { storage::encode_checkpoint(changed); }), "duplicate UUID across levels");
+    returning.uuid = {};
+    require(invalid_state([&] { storage::encode_checkpoint(changed, sections, bundle, &cache); }), "missing UUID");
+    state.entity_namespace.reset();
+    require(invalid_state([&] { storage::encode_checkpoint(changed); }), "no downgrade by clearing only the namespace");
+}
+
+CIRCUIT_TEST("entity identity: an empty upgraded checkpoint cannot enter a legacy directory") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        const storage::Checkpoint old{version, std::string(bundle.rules->id), 7, circuit::oracle::Oracle(bundle, 7).dump(), {}};
+        auto upgraded = old;
+        upgraded.state.entity_namespace = Uuid{};
+        require(invalid_state([&] { storage::encode_checkpoint(upgraded); }), "empty namespace");
+        upgraded.state.entity_namespace = world_namespace;
+        const auto file = storage::encode_checkpoint(upgraded);
+        require(storage::decode_checkpoint(file) == upgraded, "empty world keeps its namespace");
+        MemoryFilesystem fs;
+        const Path root = "/world";
+        {
+            storage::WorldDirectory dir(fs, root, version, old.rules_id);
+            require(!dir.checkpoint(upgraded) && !dir.logging(), "cannot create a legacy world with UUIDs");
+            dir.checkpoint(old).value();
+            dir.checkpoint(old).value();
+            const auto pending = dir.begin_checkpoint(0).value();
+            require(!dir.finish_checkpoint(pending, file), "encoded snapshot cannot bypass the directory check");
+        }
+        const auto current = root / storage::checkpoint_name(0, 2);
+        auto damaged = fs.crashed();
+        damaged.bytes(current)->at(11) = std::byte{55};
+        const auto fallback = storage::WorldDirectory(damaged, root, version, old.rules_id).recover().value().value();
+        require(fallback.checkpoint == old && !fallback.notes.empty(), "a damaged legacy version byte still allows fallback");
+
+        // Bind the current entry to a complete format 54 file, retaining
+        // the previous format 53 checkpoint as a tempting fallback.
+        auto& manifest = *fs.bytes(root / "manifest");
+        const auto old_hash = storage::sha256_hex(*fs.bytes(current));
+        const auto at = std::ranges::search(manifest, std::as_bytes(std::span(old_hash)));
+        require(!at.empty(), "old manifest entry");
+        const auto new_hash = storage::sha256_hex(file);
+        std::ranges::copy(std::as_bytes(std::span(new_hash)), at.begin());
+        *fs.bytes(current) = file;
+        storage::WorldDirectory dir(fs, root, version, old.rules_id);
+        const auto result = dir.recover();
+        require(!result && result.error().contains("newer checkpoint"), "no fallback across an upgrade boundary");
+    }
+}
+
 CIRCUIT_TEST("entity identity: require the committed tail even after a clean format 53 recovery") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(version);
@@ -110,6 +231,7 @@ CIRCUIT_TEST("entity identity: require the committed tail even after a clean for
         const std::vector<Identity> expected{{{1}, {prefix, 1}}, {{2}, {prefix, 2}}, {{3}, {prefix, 3}}};
         require(plan == IdentityPlan{source, 4, world_namespace, expected}, "all levels in logical order");
         check_birth_and_return(bundle, world, plan);
+        check_upgrade(bundle, world, plan, tail);
         const std::array reserved{PlayerKey{prefix, 1}};
         require(!plan_format_53(world, source, tail, world_namespace, reserved), "saved entity conflicts with player");
         std::ranges::reverse(world.levels);

@@ -48,7 +48,12 @@ std::expected<std::set<Uuid>, std::string> collect_occupied(
     const gameplay::WorldDump& world, std::span<const Identity> identities,
     std::span<const contracts::PlayerKey> reserved_players) {
     if (!world.next_entity_id) return std::unexpected("invalid next entity id");
-    std::map<contracts::EntityId, contracts::DimensionId> pending;
+    if (world.entity_namespace == Uuid{}) return std::unexpected("missing world namespace");
+    struct Saved {
+        contracts::DimensionId dimension;
+        Uuid uuid;
+    };
+    std::map<contracts::EntityId, Saved> pending;
     std::set<Uuid> players;
     const auto reserve = [&](contracts::PlayerKey key) { players.insert({key.hi, key.lo}); };
     for (auto player : reserved_players) reserve(player);
@@ -63,16 +68,20 @@ std::expected<std::set<Uuid>, std::string> collect_occupied(
             const auto id = entity.id;
             if (!id.value || id.value >= world.next_entity_id)
                 return std::unexpected(std::format("invalid entity id {}", id.value));
-            const auto [it, added] = pending.emplace(id, level.dimension);
+            if (!world.entity_namespace && entity.uuid != Uuid{}) return std::unexpected("UUID without a world namespace");
+            const auto [it, added] = pending.emplace(id, Saved{level.dimension, entity.uuid});
             if (!added)
                 return std::unexpected(std::format("duplicate entity {} in {} and {}", id.value,
-                                                   dimension_name(it->second), dimension_name(level.dimension)));
+                                                   dimension_name(it->second.dimension), dimension_name(level.dimension)));
         }
     }
 
     std::set<Uuid> entities;
     for (const auto& [id, uuid] : identities) {
-        if (!pending.erase(id)) return std::unexpected(std::format("unknown or repeated entity {}", id.value));
+        const auto saved = pending.extract(id);
+        if (!saved) return std::unexpected(std::format("unknown or repeated entity {}", id.value));
+        if (world.entity_namespace && saved.mapped().uuid != uuid)
+            return std::unexpected(std::format("UUID differs from stored entity {}", id.value));
         if (uuid == Uuid{}) return std::unexpected(std::format("zero UUID for entity {}", id.value));
         if (players.contains(uuid))
             return std::unexpected(std::format("entity {} conflicts with player {:016x}{:016x}", id.value, uuid.high, uuid.low));
@@ -117,6 +126,18 @@ std::expected<std::set<Uuid>, std::string> restore_occupied_uuids(
     const gameplay::WorldDump& world, Uuid world_namespace, std::span<const Identity> identities,
     std::span<const contracts::PlayerKey> reserved_players) {
     if (world_namespace == Uuid{}) return std::unexpected("missing world namespace");
+    if (world.entity_namespace && *world.entity_namespace != world_namespace)
+        return std::unexpected("world namespace mismatch");
+    return collect_occupied(world, identities, reserved_players);
+}
+
+std::expected<std::set<Uuid>, std::string> restore_occupied_uuids(
+    const gameplay::WorldDump& world, std::span<const contracts::PlayerKey> reserved_players) {
+    if (!world.entity_namespace) return std::unexpected("missing world namespace");
+    std::vector<Identity> identities;
+    for (const auto& level : world.levels)
+        for (const auto& entity : level.entities)
+            identities.push_back({entity.id, entity.uuid});
     return collect_occupied(world, identities, reserved_players);
 }
 
@@ -139,6 +160,7 @@ std::expected<IdentityPlan, std::string> plan_format_53(const gameplay::WorldDum
         return std::unexpected(std::format("replayed tick {} differs from committed tick {}", world.time, tail->tick));
     if (world_namespace == Uuid{}) return std::unexpected("missing world namespace");
 
+    if (world.has_entity_identity()) return std::unexpected("format 53 cannot contain persistent entity identities");
     IdentityPlan plan{source, world.time, world_namespace, {}};
     for (const auto& level : world.levels)
         for (const auto& entity : level.entities)

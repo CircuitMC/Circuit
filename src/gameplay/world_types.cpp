@@ -211,10 +211,10 @@ std::string text(const std::pair<BlockPos, BlockEntity>& b) {
                        b.second.primary, b.second.secondary, b.second.beam, slots);
 }
 std::string text(const Entity& e) {
-    return std::format("entity {} {} pos=({},{},{}) vel=({},{},{}) ticks={} stack={}x{}/{} age={} last_tick={} ground={} pickup_delay={} "
+    return std::format("entity {} {} uuid={:016x}{:016x} pos=({},{},{}) vel=({},{},{}) ticks={} stack={}x{}/{} age={} last_tick={} ground={} pickup_delay={} "
                        "returns={} carried={:#x} fall_time={} fuse={} health={} in_ground={} life={} fire={} variant={} status={} last_dy={} in_water={} piston_tick={} piston_push=({},{},{}) yaw={} flipped={} fall_distance={} "
                        "experience={}x{} own_random={}:{:#x}",
-                       e.id.value, entity_kind_name(e.kind), e.position.x, e.position.y, e.position.z, e.velocity.x, e.velocity.y,
+                       e.id.value, entity_kind_name(e.kind), e.uuid.high, e.uuid.low, e.position.x, e.position.y, e.position.z, e.velocity.x, e.velocity.y,
                        e.velocity.z, e.tick_count, e.stack.item, e.stack.count, e.stack.damage, e.age, e.last_tick, e.on_ground,
                        e.pickup_delay, e.returns, e.carried.raw(), e.fall_time, e.fuse, e.health, e.in_ground, e.life, e.fire, e.variant, e.status, e.last_dy, e.in_water, e.piston_tick,
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, e.yaw, e.flipped, e.fall_distance, e.experience, e.orbs,
@@ -283,9 +283,21 @@ std::string compare(std::string_view name, const std::vector<T>& a, const std::v
 }
 } // namespace
 
+bool WorldDump::has_entity_identity() const {
+    if (entity_namespace) return true;
+    for (const auto& level : levels)
+        for (const auto& e : level.entities)
+            if (e.uuid != entity::Uuid{}) return true;
+    return false;
+}
+
 std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.time != b.time) return std::format("time {} != {}", a.time, b.time);
     if (a.next_entity_id != b.next_entity_id) return std::format("next_entity_id {} != {}", a.next_entity_id, b.next_entity_id);
+    if (a.entity_namespace != b.entity_namespace) {
+        const auto ns = [](const auto& id) { return id ? std::format("{:016x}{:016x}", id->high, id->low) : "unset"; };
+        return std::format("entity_namespace {} != {}", ns(a.entity_namespace), ns(b.entity_namespace));
+    }
     if (a.started != b.started) return std::format("started {} != {}", a.started, b.started);
     if (a.game_rules != b.game_rules) {
         for (const auto& [name, value] : a.game_rules)
@@ -358,6 +370,8 @@ std::uint64_t digest(const WorldDump& d) {
     Hasher h;
     h.add(d.time);
     h.add(d.next_entity_id);
+    // Preserve the digest of the legacy rules and all frozen replays.
+    if (d.entity_namespace) { h.add(d.entity_namespace->high); h.add(d.entity_namespace->low); }
     h.add(d.started);
     h.add(d.game_rules.size());
     for (const auto& [name, value] : d.game_rules) {
@@ -416,7 +430,9 @@ std::uint64_t digest(const WorldDump& d) {
         }
         h.add(l.entities.size());
         for (const auto& e : l.entities) {
-            h.add(e.id.value); h.add(static_cast<std::uint64_t>(e.kind)); h.add(e.position); h.add(e.velocity); h.add(contracts::pack_stack(e.stack));
+            h.add(e.id.value);
+            if (d.entity_namespace) { h.add(e.uuid.high); h.add(e.uuid.low); }
+            h.add(static_cast<std::uint64_t>(e.kind)); h.add(e.position); h.add(e.velocity); h.add(contracts::pack_stack(e.stack));
             h.add(e.stack.components.hash());
             h.add(e.tick_count); h.add(static_cast<std::uint32_t>(e.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(e.pickup_delay);
             h.add(e.returns); h.add(e.carried.raw()); h.add(e.fall_time); h.add(static_cast<std::uint32_t>(e.fuse)); h.add(static_cast<std::uint32_t>(e.health));

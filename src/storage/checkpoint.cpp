@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "checkpoint_format.hpp"
 #include <algorithm>
 #include <bit>
 #include <cstdlib>
@@ -23,6 +24,8 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
+// 54: explicit identity snapshots store the namespace after the world
+// entity counter and each persistent UUID after its current logical id;
 // 53: beacons have rules of their own: their block entities keep their
 // levels, powers and beam, and player inventories an open beacon's payment
 // slot;
@@ -96,7 +99,6 @@ constexpr std::string_view magic{"CIRCKPT\0", 8};
 // overworld's state: versions before 5 predate the block registry and hold
 // only states that circuit-blocks-1 keeps; versions before 6 have stacks
 // without components.
-constexpr std::uint32_t version = 53;
 constexpr std::string_view version_4_registry = "circuit-blocks-1";
 constexpr std::int32_t max_chunk = 1 << 26;       // block coordinates within ±2^30
 constexpr std::int32_t max_section_y = 1 << 26;
@@ -168,7 +170,7 @@ void stack(Writer& w, const contracts::ItemStack& s) {
 // scheduled ticks and block events. `blocks(i)` gives column i's non-empty
 // sections as (section y, encoding) in ascending y.
 template <class Blocks>
-void encode_level(Writer& w, const gameplay::LevelDump& l, Blocks blocks) {
+void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Blocks blocks) {
     w.u8(static_cast<std::uint8_t>(l.dimension));
     w.varlong(static_cast<std::int64_t>(l.next_suborder)).varlong(static_cast<std::int64_t>(l.next_block_entity_order));
     w.varlong(static_cast<std::int64_t>(l.last_active)).varlong(static_cast<std::int64_t>(l.random));
@@ -209,7 +211,10 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, Blocks blocks) {
     }
     w.varint(static_cast<std::int32_t>(l.entities.size()));
     for (const auto& e : l.entities) {
-        w.varlong(static_cast<std::int64_t>(e.id.value)).u8(static_cast<std::uint8_t>(e.kind)).varlong(static_cast<std::int64_t>(e.tick_count));
+        w.varlong(static_cast<std::int64_t>(e.id.value));
+        if (persistent) w.uuid({e.uuid.high, e.uuid.low});
+        else if (e.uuid != entity::Uuid{}) throw std::invalid_argument("UUID without a world namespace");
+        w.u8(static_cast<std::uint8_t>(e.kind)).varlong(static_cast<std::int64_t>(e.tick_count));
         w.f64(e.position.x).f64(e.position.y).f64(e.position.z).f64(e.velocity.x).f64(e.velocity.y).f64(e.velocity.z);
         stack(w, e.stack);
         w.varint(e.age).varlong(static_cast<std::int64_t>(e.last_tick));
@@ -251,6 +256,10 @@ template <class Blocks>
 void encode_body(Writer& w, const Checkpoint& c, Blocks blocks) {
     const auto& s = c.state;
     w.varlong(static_cast<std::int64_t>(s.time)).varlong(static_cast<std::int64_t>(s.next_entity_id));
+    if (s.entity_namespace) {
+        if (const auto ids = entity::restore_occupied_uuids(s); !ids) throw std::invalid_argument(ids.error());
+        w.uuid({s.entity_namespace->high, s.entity_namespace->low});
+    }
     w.varlong(static_cast<std::int64_t>(s.started));
     w.varint(static_cast<std::int32_t>(s.game_rules.size()));
     for (const auto& [name, value] : s.game_rules) w.string(name, 64).i32(value);
@@ -264,7 +273,7 @@ void encode_body(Writer& w, const Checkpoint& c, Blocks blocks) {
     w.u8(s.difficulty);
     w.varint(static_cast<std::int32_t>(s.levels.size()));
     for (std::size_t k = 0; k < s.levels.size(); ++k)
-        encode_level(w, s.levels[k], [&](std::size_t i) { return blocks(k, i); });
+        encode_level(w, s.levels[k], s.entity_namespace.has_value(), [&](std::size_t i) { return blocks(k, i); });
     w.varint(static_cast<std::int32_t>(s.tickets.size()));
     for (const auto& t : s.tickets)
         w.i32(static_cast<std::int32_t>(t.id)).i32(t.center.x).i32(t.center.z).u8(t.radius).u8(static_cast<std::uint8_t>(t.dimension))
@@ -338,6 +347,12 @@ struct BodyReader {
             return false;
         }
         out = *v;
+        return true;
+    }
+    bool uuid(entity::Uuid& out) {
+        protocol::Uuid u;
+        if (!get(r.uuid(), u)) return false;
+        out = {u.high, u.low};
         return true;
     }
     bool u64(std::uint64_t& out) {
@@ -587,6 +602,7 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
         gameplay::Entity e;
         std::int32_t age{};
         if (!b.u64(e.id.value)) return false;
+        if (b.version >= detail::identity_format && !b.uuid(e.uuid)) return false;
         std::uint64_t ticks{};
         if (b.version >= 13) {
             std::uint8_t kind{};
@@ -680,7 +696,9 @@ bool decode_body(BodyReader& b, Checkpoint& c) {
     auto& s = c.state;
     if (b.version >= 7) {
         std::size_t levels = 0;
-        if (!b.u64(s.time) || !b.u64(s.next_entity_id) || (b.version >= 8 && !b.u64(s.started))) return false;
+        if (!b.u64(s.time) || !b.u64(s.next_entity_id)) return false;
+        if (b.version >= detail::identity_format && !b.uuid(s.entity_namespace.emplace())) return false;
+        if (b.version >= 8 && !b.u64(s.started)) return false;
         if (b.version >= 10) {
             std::size_t rules = 0;
             if (!b.count(rules, 5)) return false;
@@ -981,7 +999,7 @@ std::vector<std::byte> dump_body(const Checkpoint& checkpoint) {
 std::vector<std::byte> seal(const Checkpoint& checkpoint, const std::vector<std::byte>& body, const CheckpointOptions& options) {
     const auto compressed = protocol::deflate_bytes(body, options.compression_level);
     Writer w;
-    w.raw(protocol::as_bytes(magic)).i32(static_cast<std::int32_t>(version));
+    w.raw(protocol::as_bytes(magic)).i32(checkpoint.state.entity_namespace ? detail::identity_format : detail::legacy_format);
     w.string(checkpoint.bundle_id, 64).string(checkpoint.rules_id, 128).string(gameplay::registry::id(), 64);
     w.i64(static_cast<std::int64_t>(checkpoint.seed));
     w.i64(static_cast<std::int64_t>(checkpoint.state.time));
@@ -992,6 +1010,13 @@ std::vector<std::byte> seal(const Checkpoint& checkpoint, const std::vector<std:
     return w.take();
 }
 } // namespace
+
+std::int32_t detail::checkpoint_format(std::span<const std::byte> bytes) {
+    Reader r(bytes);
+    const auto m = r.raw(magic.size());
+    if (!m || !std::ranges::equal(*m, protocol::as_bytes(magic))) return 0;
+    return r.i32().value_or(0);
+}
 
 std::vector<std::byte> checkpoint_body(const Checkpoint& checkpoint) { return dump_body(checkpoint); }
 
@@ -1060,7 +1085,7 @@ std::expected<Checkpoint, std::string> decode_checkpoint(std::span<const std::by
     const auto m = r.raw(magic.size());
     if (!m || !std::equal(m->begin(), m->end(), protocol::as_bytes(magic).begin())) return std::unexpected("not a checkpoint");
     const auto v = r.i32();
-    if (!v || *v < 1 || *v > static_cast<std::int32_t>(version)) return std::unexpected("unsupported checkpoint version");
+    if (!v || *v < 1 || *v > detail::identity_format) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
     const auto bundle = r.string(64), rules = r.string(128);
     std::string registry(version_4_registry);
@@ -1087,6 +1112,36 @@ std::expected<Checkpoint, std::string> decode_checkpoint(std::span<const std::by
     if (*v < 13) // no level random saved: each level's starts as in a new world
         for (auto& l : c.state.levels) l.random = gameplay::initial_level_random(c.seed, l.dimension, {}).state();
     if (c.state.time != static_cast<std::uint64_t>(*tick)) return std::unexpected("checkpoint tick mismatch");
+    if (limits.expected_entity_namespace && limits.expected_entity_namespace != c.state.entity_namespace)
+        return std::unexpected("checkpoint entity namespace mismatch");
+    if (c.state.entity_namespace) {
+        if (const auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
+    }
+    return c;
+}
+
+std::expected<Checkpoint, std::string> upgrade_format_53(
+    std::span<const std::byte> tail_file, std::string_view expected_tail_sha256, const entity::LegacySource& source,
+    const std::optional<entity::CommittedTail>& tail, entity::Uuid world_namespace,
+    std::span<const contracts::PlayerKey> reserved_players, const CheckpointLimits& limits) {
+    if (tail_file.size() > limits.max_bytes) return std::unexpected("checkpoint too large");
+    if (detail::checkpoint_format(tail_file) != detail::legacy_format) return std::unexpected("expected format 53");
+    if (sha256_hex(tail_file) != expected_tail_sha256) return std::unexpected("tail checkpoint SHA-256 mismatch");
+    auto c = decode_checkpoint(tail_file, limits);
+    if (!c) return c;
+    if (c->bundle_id != source.bundle_id || c->rules_id != source.rules_id)
+        return std::unexpected("tail checkpoint from other bundle or rules");
+    const auto plan = entity::plan_format_53(c->state, source, tail, world_namespace, reserved_players);
+    if (!plan) return std::unexpected(plan.error());
+
+    // The plan covers every entity in this exact decoded snapshot once.
+    c->state.entity_namespace = plan->world_namespace;
+    for (auto& level : c->state.levels)
+        for (auto& e : level.entities) {
+            const auto entry = std::ranges::lower_bound(plan->identities, e.id, {}, &entity::Identity::id);
+            if (entry == plan->identities.end() || entry->id != e.id) return std::unexpected("incomplete identity plan");
+            e.uuid = entry->uuid;
+        }
     return c;
 }
 

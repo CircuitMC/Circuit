@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/entity/identity.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <cstddef>
 #include <expected>
@@ -9,11 +10,12 @@
 #include <span>
 #include <unordered_map>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // Checkpoint files: the canonical state of an engine between ticks, with the
-// identity needed to continue it. Format version 6 (versions 1 to 5 are read;
-// see checkpoint.cpp for their differences):
+// identity needed to continue it. Read formats 1 to 54. Write 53 for
+// legacy worlds and 54 for explicit persistent identity snapshots only:
 //   "CIRCKPT\0", u32 version, bundle id, rule-set id, block registry id,
 //   u64 seed, u64 tick, u64 raw length, u64 compressed length, zlib(body),
 //   SHA-256 of all before.
@@ -37,6 +39,9 @@ struct Checkpoint {
 struct CheckpointLimits {
     std::size_t max_bytes{std::size_t{1} << 31};
     std::size_t max_raw_bytes{std::size_t{1} << 33};
+    // On reopen, require this independently recorded namespace, including
+    // when the file claims to be a legacy checkpoint.
+    std::optional<entity::Uuid> expected_entity_namespace{};
 };
 
 struct CheckpointOptions {
@@ -85,6 +90,16 @@ std::vector<std::byte> encode_checkpoint(const Checkpoint& checkpoint, std::span
                                          const contracts::VersionBundle& bundle, SectionCache* cache,
                                          const CheckpointOptions& options = {});
 std::expected<Checkpoint, std::string> decode_checkpoint(std::span<const std::byte> bytes, const CheckpointLimits& limits = {});
+
+// Explicitly upgrade one verified format 53 tail snapshot. The caller
+// verifies the original manifest and replay base in source, replays the WAL
+// under the original rules, and independently commits the tail tick and the
+// SHA-256 of the entire resulting file (distinct from the base file hash).
+// Supply any players held outside WorldDump. No directory or WAL is changed.
+[[nodiscard]] std::expected<Checkpoint, std::string> upgrade_format_53(
+    std::span<const std::byte> tail_file, std::string_view expected_tail_sha256, const entity::LegacySource& source,
+    const std::optional<entity::CommittedTail>& tail, entity::Uuid world_namespace,
+    std::span<const contracts::PlayerKey> reserved_players = {}, const CheckpointLimits& limits = {});
 
 // Lowercase hexadecimal SHA-256.
 std::string sha256_hex(std::span<const std::byte> bytes);

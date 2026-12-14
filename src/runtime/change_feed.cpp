@@ -53,7 +53,7 @@ bool same_entity(const gameplay::Entity& a, const gameplay::Entity& b) {
 bool world_header_changed(const gameplay::WorldDump& a, const gameplay::WorldDump& b) {
     const auto progress = [](const gameplay::PlayerInventory& p) { return float_bits(p.xp_progress); };
     return a.time != b.time || a.next_entity_id != b.next_entity_id || a.started != b.started
-        || a.sequence_settings != b.sequence_settings || world_changed(a, b)
+        || a.entity_namespace != b.entity_namespace || a.sequence_settings != b.sequence_settings || world_changed(a, b)
         || float_bits(a.weather.rain_level) != float_bits(b.weather.rain_level)
         || float_bits(a.weather.thunder_level) != float_bits(b.weather.thunder_level)
         || !std::ranges::equal(a.players, b.players, {}, progress, progress);

@@ -96,7 +96,7 @@ target_end()
 target("circuit_storage")
     set_kind("static")
     add_files("src/storage/*.cpp")
-    add_deps("circuit_protocol", "circuit_gameplay")
+    add_deps("circuit_protocol", "circuit_gameplay", "circuit_entity")
     add_syslinks("crypto", {public = true})
 target_end()
 

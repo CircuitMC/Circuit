@@ -1930,6 +1930,7 @@ std::expected<ImportResult, std::string> import_world(const fs::path& source, co
 std::expected<ExportReport, std::string> export_world(const gameplay::WorldDump& state, const contracts::VersionBundle& bundle,
                                                       const fs::path& target, const ExportOptions& options) {
     try {
+        if (state.has_entity_identity()) return std::unexpected("Anvil export cannot preserve persistent entity identities");
         return Exporter(state, bundle, options).run(target);
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());

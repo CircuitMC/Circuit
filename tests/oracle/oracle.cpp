@@ -253,6 +253,7 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
+    if (state.has_entity_identity()) bad("persistent entity identities require newer rules");
     time_ = state.time;
     next_entity_id_ = state.next_entity_id;
     started_ = state.started;

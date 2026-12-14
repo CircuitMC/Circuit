@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "checkpoint_format.hpp"
 #include <algorithm>
 #include <circuit/storage/world_directory.hpp>
 #include <cstring>
@@ -161,10 +162,14 @@ std::expected<std::optional<WorldDirectory::Manifest>, std::string> WorldDirecto
     return std::optional<Manifest>{std::move(m)};
 }
 
-std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& name, const std::string& sha) const {
+std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& name, const std::string& sha, bool& unsupported) const {
     const auto data = fs_.read_file(root_ / name);
     if (!data) return std::unexpected(data.error());
     if (sha256_hex(*data) != sha) return std::unexpected(std::format("{} does not match the manifest", name));
+    if (detail::checkpoint_format(*data) > detail::legacy_format) {
+        unsupported = true;
+        return std::unexpected("world directory cannot use newer checkpoint formats");
+    }
     auto c = decode_checkpoint(*data);
     if (!c) return std::unexpected(std::format("{}: {}", name, c.error()));
     if (c->bundle_id != bundle_id_ || c->rules_id != rules_id_) return std::unexpected(std::format("{}: other bundle or rules", name));
@@ -233,13 +238,16 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover() {
     const auto& m = **manifest;
     Recovery r;
     std::set<std::string> damaged;
-    auto base = load(m.checkpoint, m.checkpoint_sha);
+    // Never roll an explicitly upgraded world back to a legacy checkpoint.
+    bool unsupported = false;
+    auto base = load(m.checkpoint, m.checkpoint_sha, unsupported);
+    if (unsupported) return std::unexpected(base.error());
     bool fallback = false;
     if (!base) {
         r.notes.push_back(std::format("current checkpoint unusable: {}", base.error()));
         damaged.insert(m.checkpoint);
         if (m.previous.empty()) return std::unexpected(std::format("no usable checkpoint: {}", base.error()));
-        base = load(m.previous, m.previous_sha);
+        base = load(m.previous, m.previous_sha, unsupported);
         if (!base) return std::unexpected(std::format("no usable checkpoint: {}", base.error()));
         r.notes.push_back(std::format("continuing from the previous checkpoint {}", m.previous));
         fallback = true;
@@ -333,6 +341,8 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
         std::lock_guard lock(mutex_);
         pending_ = false;
     };
+    if (detail::checkpoint_format(encoded) > detail::legacy_format)
+        return clear(), std::unexpected("world directory cannot use newer checkpoint formats");
     // The data is written without the lock: logging continues meanwhile.
     if (auto ok = fs_.write_file(root_ / (pending.name + ".tmp"), encoded); !ok) return clear(), ok;
     if (auto ok = fs_.rename(root_ / (pending.name + ".tmp"), root_ / pending.name); !ok) return clear(), ok;
@@ -369,6 +379,7 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
 
 Status WorldDirectory::checkpoint(const Checkpoint& c) {
     if (c.bundle_id != bundle_id_ || c.rules_id != rules_id_) return std::unexpected("checkpoint from other bundle or rules");
+    if (c.state.has_entity_identity()) return std::unexpected("world directory cannot store persistent entity identities");
     auto pending = begin_checkpoint(c.state.time);
     if (!pending) return std::unexpected(pending.error());
     return finish_checkpoint(*pending, encode_checkpoint(c));

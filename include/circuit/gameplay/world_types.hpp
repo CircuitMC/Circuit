@@ -9,6 +9,7 @@
 #include <circuit/contracts/time.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/entity/uuid.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <circuit/gameplay/maps.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
@@ -120,6 +121,7 @@ inline constexpr std::int32_t orb_despawn_age = 6000;
 // are checked until then. Rules read the fields of both through Entity.
 struct EntityHeader {
     EntityId id;
+    entity::Uuid uuid{}; // zero only in worlds without persistent identities
     EntityKind kind{EntityKind::item};
     Vec3 position;
     Vec3 velocity;
@@ -556,6 +558,7 @@ struct WorldDump {
     using PendingTick = LevelDump::PendingTick;
     Tick time{};
     std::uint64_t next_entity_id{};
+    std::optional<entity::Uuid> entity_namespace{}; // persists even when the last entity is gone
     Tick started{}; // the last LevelsStarted command's tick, less one: levels count as active then
     // Game rules away from the bundle's defaults (contracts::SetGameRule).
     std::map<std::string, std::int32_t> game_rules;
@@ -577,6 +580,8 @@ struct WorldDump {
     std::int32_t last_map_id{-1};
     std::vector<MapData> maps; // ascending id
     bool operator==(const WorldDump&) const = default;
+    // Also detect incomplete snapshots at boundaries that cannot keep UUIDs.
+    [[nodiscard]] bool has_entity_identity() const;
     // A level's state; an empty one when the level has no column.
     [[nodiscard]] const LevelDump& level(contracts::DimensionId dimension) const;
     // The level's entry, added in order when absent.
