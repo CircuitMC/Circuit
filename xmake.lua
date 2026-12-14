@@ -45,6 +45,12 @@ target("circuit_gameplay")
     add_deps("circuit_contracts")
 target_end()
 
+target("circuit_entity")
+    set_kind("static")
+    add_files("src/entity/*.cpp")
+    add_deps("circuit_gameplay")
+target_end()
+
 -- The engine facade (include/circuit/runtime/engine.hpp) and, as it grows,
 -- the strict single-threaded runtime behind it.
 target("circuit_runtime")
@@ -218,7 +224,7 @@ target("storage_tests")
     set_kind("binary")
     set_default(false)
     add_files("tests/storage/*.cpp")
-    add_deps("circuit_storage", "circuit_oracle")
+    add_deps("circuit_storage", "circuit_oracle", "circuit_entity")
     on_config(function (target)
         target:add("defines", format('CIRCUIT_SOURCE_DIR="%s"', os.projectdir()))
     end)
