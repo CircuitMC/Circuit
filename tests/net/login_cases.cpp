@@ -17,6 +17,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <sys/socket.h>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -941,4 +942,310 @@ CIRCUIT_TEST("bounded inbox stop wins over a simultaneous drain during TCP back 
                     "no additional packet after stop, including a decoded packet waiting for space");
         });
     }
+}
+
+namespace {
+struct Joined {
+    Client client;
+    std::shared_ptr<net::Peer> peer;
+};
+
+pace::task<Joined> join_play(pace::io_context& io, pace::tcp::endpoint endpoint, net::BoundedInbox& inbox,
+                             int threshold, int version = 772, bool encrypted = false) {
+    Client client{co_await pace::tcp::connect(io, endpoint), threshold};
+    co_await configure(client, version, encrypted);
+    auto finish = client.frame(Writer().varint(3));
+    if (client.out) client.out->apply(finish);
+    co_await client.socket.write_all(finish);
+    co_await wait_pending(inbox, 1);
+    auto batch = inbox.take_batch();
+    auto peer = std::get<net::JoinRequest>(batch.events.at(0).payload).peer;
+    require(!peer->closed() && !peer->queued_bytes(), "new connection has no pending writes");
+    co_return Joined{std::move(client), std::move(peer)};
+}
+
+Bytes keep_alive(int version, std::int64_t n) {
+    return Writer().u8(version == 769 ? 0x27 : 0x26).i64(n).take();
+}
+
+Bytes kick_packet(int version, std::string reason) {
+    Writer packet;
+    packet.u8(version == 769 ? 0x1d : 0x1c);
+    protocol::nbt::write_network(packet, protocol::nbt::text(std::move(reason)));
+    return packet.take();
+}
+
+pace::task<void> left(net::BoundedInbox& inbox, const std::shared_ptr<net::Peer>& peer) {
+    co_await wait_pending(inbox, 1);
+    auto batch = inbox.take_batch();
+    require(peer->closed() && !peer->queued_bytes() && batch.events.at(0).from == peer->id() &&
+            std::holds_alternative<net::Leave>(batch.events.at(0).payload), "closed once with zero queued bytes");
+}
+} // namespace
+
+CIRCUIT_TEST("play outbox flushes immutable shared frames in order with each negotiated codec") {
+    for (const int version : {769, 772}) {
+        for (const bool encrypted : {false, true}) {
+            const int threshold = encrypted ? (version == 769 ? 1 : 0) : (version == 769 ? -1 : 256);
+            net::ListenerConfig config{.version = version == 769 ? "java-1.21.4" : "java-1.21.8",
+                                       .offline_login = !encrypted, .compression_threshold = threshold, .play_input = true};
+            if (encrypted)
+                config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
+            net::BoundedInbox inbox;
+            with_listener(config, inbox, [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+                auto a = co_await join_play(io, endpoint, inbox, threshold, version, encrypted);
+                auto b = co_await join_play(io, endpoint, inbox, threshold, version, encrypted);
+                const std::array ids{a.peer->id(), b.peer->id()};
+                auto first = server.outbox();
+                auto second = server.outbox();
+                const auto payload = Writer().u8(version == 769 ? 0x19 : 0x18).string("test:play")
+                                             .raw(Bytes(4096, std::byte{42})).take();
+                const auto shared = first->share(payload);
+                const auto expected = protocol::encode_frame(payload, threshold);
+                require(*shared == expected, "shared once at the negotiated compression threshold");
+                const auto pair = std::make_shared<const Bytes>(
+                    Writer().raw(protocol::encode_frame(keep_alive(version, 2), threshold))
+                            .raw(protocol::encode_frame(keep_alive(version, 3), threshold)).take());
+
+                first->send(ids[0], pair);
+                first->kick(ids[0], "Goodbye");
+                first->send(ids[0], shared);
+                second->send(ids[0], keep_alive(version, 1));
+                second->send(ids, shared);
+                require(!a.peer->queued_bytes() && !b.peer->queued_bytes(), "staging is local to each producer");
+                second->flush();
+                first->flush();
+                const auto amount = expected.size() + protocol::encode_frame(keep_alive(version, 1), threshold).size() +
+                                    pair->size() + protocol::encode_frame(kick_packet(version, "Goodbye"), threshold).size();
+                require(a.peer->queued_bytes() == amount && b.peer->queued_bytes() == expected.size(), "wire bytes at flush");
+                second->send(ids, shared);
+                second->kick(ids[0], "Ignored");
+                second->flush();
+                second->flush();
+                require(a.peer->queued_bytes() == amount && b.peer->queued_bytes() == 2 * expected.size(), "kick is terminal");
+
+                require(co_await a.client.next() == keep_alive(version, 1), "the second producer flushed first");
+                require(co_await a.client.next() == payload, "first recipient");
+                require(co_await a.client.next() == keep_alive(version, 2), "first preframed packet");
+                require(co_await a.client.next() == keep_alive(version, 3), "second preframed packet");
+                require(co_await a.client.next() == kick_packet(version, "Goodbye"), "play disconnect with network NBT");
+                co_await a.client.closed();
+                co_await left(inbox, a.peer);
+                require(co_await b.client.next() == payload, "independent cipher stream");
+                require(co_await b.client.next() == payload, "other recipient still active after kick");
+                require(*shared == expected && !b.peer->closed() && !b.peer->queued_bytes(), "unchanged shared frame");
+                server.stop();
+                co_await left(inbox, b.peer);
+            });
+        }
+    }
+}
+
+CIRCUIT_TEST("play outbox discards delayed sends and kicks for a reused slot") {
+    net::BoundedInbox inbox;
+    with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true}, inbox,
+                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        auto a = co_await join_play(io, endpoint, inbox, -1);
+        auto b = co_await join_play(io, endpoint, inbox, -1);
+        auto delayed = server.outbox();
+        auto out = server.outbox();
+        const std::array old{a.peer->id(), b.peer->id()};
+        delayed->send(old, out->share(keep_alive(772, 42)));
+        delayed->kick(old[0], "Too late");
+        co_await a.client.socket.close_gracefully();
+        co_await left(inbox, a.peer);
+        auto c = co_await join_play(io, endpoint, inbox, -1);
+        const auto current = c.peer->id();
+        require(old[0].slot == current.slot && old[0].generation + 1 == current.generation, "slot reused");
+        delayed->flush();
+        out->send(old[0], keep_alive(772, 99));
+        out->kick(old[0], "Stale");
+        out->send(current, keep_alive(772, 7));
+        out->flush();
+        require(!a.peer->queued_bytes() && c.peer->queued_bytes() == 10, "queued only for the live generation");
+        require(co_await b.client.next() == keep_alive(772, 42), "still-live multicast target");
+        require(co_await c.client.next() == keep_alive(772, 7), "only the new generation's input");
+        co_await c.client.socket.close_gracefully();
+        co_await left(inbox, c.peer);
+        server.stop();
+        co_await left(inbox, b.peer);
+    });
+}
+
+CIRCUIT_TEST("play outbox bounds producer staging separately from pending socket writes") {
+    for (const bool split : {false, true}) {
+        net::BoundedInbox inbox;
+        with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true,
+                       .max_queued_bytes = 20, .max_staged_bytes = 20}, inbox,
+                      [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+            auto a = co_await join_play(io, endpoint, inbox, -1);
+            auto b = co_await join_play(io, endpoint, inbox, -1);
+            auto out = server.outbox();
+            const auto frame = out->share(keep_alive(772, 1));
+            out->send(a.peer->id(), frame);
+            out->send(b.peer->id(), frame);
+            bool rejected = false;
+            try { out->send(b.peer->id(), frame); }
+            catch (const std::length_error&) { rejected = true; }
+            require(rejected && !a.peer->queued_bytes() && !b.peer->queued_bytes(), "aggregate producer limit");
+            out->flush();
+            require(co_await a.client.next() == keep_alive(772, 1), "valid staged prefix for A");
+            require(co_await b.client.next() == keep_alive(772, 1), "valid staged prefix for B");
+            out->send(a.peer->id(), frame);
+            out->send(a.peer->id(), frame);
+            if (split) {
+                out->flush();
+                require(a.peer->queued_bytes() == 20, "the hard limit is inclusive");
+            }
+            out->send(a.peer->id(), frame);
+            out->flush();
+            require(a.peer->queued_bytes() <= 20, "neither one nor two flushes can exceed the queue limit");
+            co_await left(inbox, a.peer);
+            out->send(b.peer->id(), keep_alive(772, 2));
+            out->flush();
+            require(co_await b.client.next() == keep_alive(772, 2), "overflow isolated to one peer");
+            server.stop();
+            co_await left(inbox, b.peer);
+        });
+    }
+}
+
+CIRCUIT_TEST("play outbox flushes two producer threads without interleaving their batches") {
+    net::BoundedInbox inbox;
+    with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true}, inbox,
+                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        auto conn = co_await join_play(io, endpoint, inbox, -1);
+        constexpr int count = 80;
+        std::barrier ready(2);
+        const auto produce = [&](int base) {
+            auto out = server.outbox();
+            for (int i = 0; i < count; ++i) out->send(conn.peer->id(), keep_alive(772, base + i));
+            ready.arrive_and_wait();
+            out->flush();
+        };
+        std::jthread a(produce, 0);
+        std::jthread b(produce, count);
+        a.join();
+        b.join();
+        require(conn.peer->queued_bytes() == 20 * count, "all producers charged before the reactor resumes");
+        int base = 0;
+        for (int i = 0; i < 2 * count; ++i) {
+            if (i % 8 == 0) co_await io.yield();
+            const auto packet = co_await conn.client.next();
+            if (!i && packet == keep_alive(772, count)) base = count;
+            if (i == count) base = count - base;
+            require(packet == keep_alive(772, base + i % count), "each flush stays contiguous across write turns");
+        }
+        require(!conn.peer->queued_bytes(), "all merged writes completed");
+        server.stop();
+        co_await left(inbox, conn.peer);
+    });
+}
+
+CIRCUIT_TEST("play outbox drains a kick before closing even with unread input and a paused reader") {
+    net::BoundedInbox inbox({.packets = 1});
+    with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true}, inbox,
+                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        auto conn = co_await join_play(io, endpoint, inbox, -1);
+        const auto frame = protocol::encode_frame(play_settings(772, 0));
+        Writer burst;
+        for (int i = 0; i < 1024; ++i) burst.raw(frame);
+        co_await conn.client.socket.write_all(burst.bytes());
+        co_await wait_pending(inbox, 1);
+        auto out = server.outbox();
+        out->kick(conn.peer->id(), "Bye");
+        out->flush();
+        require(co_await conn.client.next() == kick_packet(772, "Bye"), "reason arrives despite unread input");
+        co_await conn.client.closed();
+        conn.client.socket.close();
+        co_await wait_pending(inbox, 2);
+        const auto batch = inbox.take_batch();
+        require(conn.peer->closed() && !conn.peer->queued_bytes() && std::holds_alternative<Bytes>(batch.events.at(0).payload) &&
+                std::holds_alternative<net::Leave>(batch.events.at(1).payload), "only the published prefix and one leave");
+    });
+}
+
+CIRCUIT_TEST("play outbox releases a blocked write on timeout or stop") {
+    for (const bool stop : {false, true}) {
+        net::BoundedInbox inbox;
+        std::unique_ptr<net::Outbox> delayed;
+        with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true,
+                       .write_timeout = stop ? 5s : 500ms}, inbox,
+                      [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+            auto conn = co_await join_play(io, endpoint, inbox, -1);
+            const int receive_buffer = 4096;
+            require(setsockopt(conn.client.socket.native_handle(), SOL_SOCKET, SO_RCVBUF, &receive_buffer, sizeof(receive_buffer)) == 0,
+                    "bound the nonreading loopback receiver");
+            auto out = server.outbox();
+            auto payload = out->share(Writer().u8(0x18).string("test:slow").raw(Bytes(512 * 1024)).bytes());
+            const auto total = 16 * payload->size();
+            for (unsigned i = 0; i < 16; ++i) out->send(conn.peer->id(), payload);
+            out->flush();
+            require(conn.peer->queued_bytes() == total, "charge shared payload on every delivery");
+            std::weak_ptr<const Bytes> retained = payload;
+            payload.reset();
+            co_await io.sleep_for(20ms);
+            require(!retained.expired() && conn.peer->queued_bytes() && conn.peer->queued_bytes() <= total,
+                    "a slow reader retains the bytes being written");
+            delayed = server.outbox();
+            delayed->send(conn.peer->id(), keep_alive(772, 7));
+            if (stop) server.stop();
+            co_await left(inbox, conn.peer);
+            for (int i = 0; i < 20 && !retained.expired(); ++i) co_await io.sleep_for(2ms);
+            require(retained.expired(), "all queued and in-flight references released");
+        });
+        delayed->flush(); // the listener and its reactor no longer exist
+    }
+}
+
+CIRCUIT_TEST("play outbox requires a play transport and positive output limits") {
+    Host host;
+    pace::io_context io;
+    for (const auto& config : {net::ListenerConfig{}, net::ListenerConfig{.offline_login = true},
+                              net::ListenerConfig{.play_input = true}}) {
+        net::Listener listener(io, {"127.0.0.1", 0}, host, config);
+        bool rejected = false;
+        try { (void)listener.outbox(); }
+        catch (const std::logic_error&) { rejected = true; }
+        require(rejected, "status or handoff alone has no play output");
+    }
+    for (int i = 0; i < 3; ++i) {
+        net::ListenerConfig config{.offline_login = true, .play_input = true};
+        if (i == 0) config.max_staged_bytes = 0;
+        if (i == 1) config.max_queued_bytes = 0;
+        if (i == 2) config.write_timeout = 0ms;
+        bool rejected = false;
+        try { net::Listener invalid(io, {"127.0.0.1", 0}, host, config); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "invalid output limit rejected");
+    }
+}
+
+CIRCUIT_TEST("play outbox drops stale staging after another producer kicks and bounds retained frame capacity") {
+    net::BoundedInbox inbox;
+    with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true, .max_staged_bytes = 10}, inbox,
+                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        auto a = co_await join_play(io, endpoint, inbox, -1);
+        auto b = co_await join_play(io, endpoint, inbox, -1);
+        auto delayed = server.outbox();
+        auto active = server.outbox();
+        auto frame = protocol::encode_frame(keep_alive(772, 1));
+        frame.reserve(1024 * 1024);
+        auto external = std::make_shared<const Bytes>(std::move(frame));
+        std::weak_ptr<const Bytes> reserved = external;
+        delayed->send(a.peer->id(), external);
+        external.reset();
+        require(reserved.expired(), "ten bytes do not pin a megabyte of external capacity");
+        active->kick(a.peer->id(), "X");
+        active->flush();
+        delayed->send(a.peer->id(), keep_alive(772, 2)); // dropped, even though this producer already staged a frame
+        delayed->send(b.peer->id(), keep_alive(772, 3)); // stale input cannot exhaust B's producer budget
+        delayed->flush();
+        require(co_await b.client.next() == keep_alive(772, 3), "live target still receives the next flush");
+        require(co_await a.client.next() == kick_packet(772, "X"), "only the other producer's kick");
+        co_await a.client.closed();
+        co_await left(inbox, a.peer);
+        server.stop();
+        co_await left(inbox, b.peer);
+    });
 }
