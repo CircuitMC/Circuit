@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "world_store.hpp"
 
+#ifdef CIRCUIT_BENCH_RESOURCES
+#include "../../tools/bench/resources.hpp"
+#endif
+
 namespace circuit::runtime::detail {
 namespace {
 // Same low-bit-first layout as SectionView. Padding at the end of a word
@@ -109,11 +113,28 @@ Section* ColumnStore::Column::find_or_create(std::int32_t y, bool create) {
     return &it->section;
 }
 
-ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial) : shape_(shape) {
+inline void ColumnStore::visit([[maybe_unused]] ChunkPos pos) const {
+#ifdef CIRCUIT_BENCH_RESOURCES
+    if (auto* r = bench::Resources::active) r->visit({dimension_, pos});
+#endif
+}
+
+ColumnStore::Entities& ColumnStore::entities(ChunkPos pos) {
+    visit(pos);
+    const auto it = columns_.find(pos);
+    return it == columns_.end() ? awaiting_[pos] : it->second.data().entities;
+}
+
+ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, Import mode)
+    : shape_(shape), dimension_(initial.dimension) {
     if (shape.min_y % 16 || shape.height <= 0 || shape.height % 16 || shape.min_y > INT32_MAX - shape.height)
         throw std::invalid_argument("invalid section range");
     columns_.reserve(initial.chunks.size());
     for (const auto& record : initial.chunks) {
+        visit(record.pos);
+        constexpr auto bound = contracts::world_border / 16;
+        if (record.pos.x < -bound || record.pos.x >= bound || record.pos.z < -bound || record.pos.z >= bound)
+            throw std::invalid_argument("column outside world border");
         if (record.level != gameplay::status_of(record.load)) throw std::invalid_argument("inconsistent load level");
         auto [it, inserted] = columns_.try_emplace(record.pos);
         if (!inserted) throw std::invalid_argument("duplicate column");
@@ -127,23 +148,29 @@ ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial) 
         if (*state == gameplay::blocks::air()) continue;
         owner(pos).find_or_create(pos.y >> 4, true)->restore_cell(contracts::section_local_index(pos), *state);
     }
-    for (const auto& entry : initial.block_entities) owner(entry.first).data().block_entities.push_back(entry);
+    if (mode == Import::light_blocks) return;
+    for (const auto& entry : initial.block_entities)
+        owner(entry.first).data().block_entities.emplace_back(entry.first, std::make_unique<gameplay::BlockEntity>(entry.second));
     for (const auto& entity : initial.entities) {
         // Entities can fall below the build height. Only X and Z choose
         // the column, using floor division even for negative fractions.
         if (!contracts::within_border(entity.position)) throw std::invalid_argument("invalid entity position");
         const auto cell = contracts::block_of({entity.position.x, 0, entity.position.z});
-        const auto it = columns_.find(contracts::chunk_of(cell));
-        if (it == columns_.end()) throw std::invalid_argument("entity in unknown column");
-        if (entity.returns && it->second.record.level == ChunkLevel::unloaded)
-            throw std::invalid_argument("return in saved column");
-        it->second.data().entities.push_back(entity);
+        const auto pos = contracts::chunk_of(cell);
+        const auto* column = record(pos);
+        if (!column && (entity.tick_count || !std::ranges::any_of(contracts::horizontal_directions, [&](auto d) {
+                return record(contracts::chunk_of(cell.relative(d))) != nullptr;
+            }))) throw std::invalid_argument("entity in unknown column");
+        if (entity.returns && (!column || column->level == ChunkLevel::unloaded))
+            throw std::invalid_argument("return outside loaded column");
+        entities(pos).push_back(std::make_unique<gameplay::Entity>(entity));
     }
     for (const auto& pending : initial.ticks) owner(pending.tick.pos).data().ticks.push_back(pending);
     for (const auto& entry : initial.turn_offs) owner(entry.first).data().turn_offs.push_back(entry);
 }
 
 ColumnStore::Column& ColumnStore::owner(BlockPos pos) {
+    visit(contracts::chunk_of(pos));
     if (!shape_.contains_y(pos.y) || !contracts::within_border(pos)) throw std::out_of_range("position outside world");
     const auto it = columns_.find(contracts::chunk_of(pos));
     if (it == columns_.end()) throw std::invalid_argument("unknown column");
@@ -151,9 +178,29 @@ ColumnStore::Column& ColumnStore::owner(BlockPos pos) {
 }
 
 const ColumnStore::Column* ColumnStore::loaded(ChunkPos pos) const {
+    visit(pos);
     const auto it = columns_.find(pos);
     if (it == columns_.end() || it->second.record.level == ChunkLevel::unloaded) return nullptr;
     return &it->second;
+}
+
+const LevelDump::Chunk* ColumnStore::record(ChunkPos pos) const {
+    visit(pos);
+    const auto it = columns_.find(pos);
+    return it == columns_.end() ? nullptr : &it->second.record;
+}
+
+ColumnStore::Payload* ColumnStore::payload(ChunkPos pos) {
+    visit(pos);
+    const auto it = columns_.find(pos);
+    return it == columns_.end() ? nullptr : it->second.payload.get();
+}
+
+ColumnStore::Payload& ColumnStore::ensure_payload(ChunkPos pos) {
+    visit(pos);
+    auto& column = columns_.at(pos);
+    if (column.record.level == ChunkLevel::unloaded) throw std::logic_error("write to saved column");
+    return column.data();
 }
 
 const Section* ColumnStore::readable(BlockPos pos) const {
@@ -178,12 +225,14 @@ std::optional<contracts::Generation> ColumnStore::generation(ChunkPos pos) const
 }
 
 void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick now, const std::function<void()>& drop_cursor) {
+    visit(pos);
     const auto next = gameplay::status_of(levels.load);
     auto it = columns_.find(pos);
     if (it == columns_.end()) {
         if (next == ChunkLevel::unloaded) return;
         auto& column = columns_.try_emplace(pos).first->second;
         column.record = {pos, 0, next, levels.load, levels.simulation};
+        if (auto waiting = awaiting_.extract(pos)) column.data().entities = std::move(waiting.mapped());
         return;
     }
 
@@ -196,7 +245,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         if (column.payload) {
             for (auto& pending : column.payload->ticks)
                 pending.tick.due = gameplay::reload_shift(pending.tick.due, record.saved_at, now);
-            for (auto& entity : column.payload->entities) entity.returns = now + gameplay::entity_return;
+            for (auto& entity : column.payload->entities) entity->returns = now + gameplay::entity_return;
         }
         record = {pos, generation->value, next, levels.load, levels.simulation, 0, now + gameplay::reload_resume};
         return;
@@ -205,7 +254,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
     drop_cursor();
     if (next == ChunkLevel::unloaded) {
         if (column.payload)
-            for (auto& entity : column.payload->entities) entity.returns = 0;
+            for (auto& entity : column.payload->entities) entity->returns = 0;
         record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, now + 1, 0};
     } else {
         record.level = next;
@@ -218,9 +267,10 @@ void ColumnStore::return_entities(Tick now, std::uint64_t& next_id,
                                   const std::function<void(contracts::EntityId, const gameplay::Entity&)>& observe) {
     std::vector<std::pair<ChunkPos, gameplay::Entity*>> due;
     for (auto& [pos, column] : columns_) {
+        visit(pos);
         if (!column.payload || column.record.level == ChunkLevel::unloaded) continue;
         for (auto& entity : column.payload->entities)
-            if (entity.returns && entity.returns <= now) due.emplace_back(pos, &entity);
+            if (entity->returns && entity->returns <= now) due.emplace_back(pos, entity.get());
     }
     if (due.size() > UINT64_MAX - next_id) throw std::overflow_error("entity IDs exhausted");
     std::ranges::sort(due, {}, [](const auto& entry) { return std::pair{entry.first, entry.second->id}; });
@@ -235,16 +285,21 @@ void ColumnStore::return_entities(Tick now, std::uint64_t& next_id,
 }
 
 void ColumnStore::append_to(LevelDump& level, Tick now) const {
+    for (const auto& [pos, entries] : awaiting_) {
+        visit(pos);
+        for (const auto& e : entries) level.entities.push_back(*e);
+    }
     level.chunks.reserve(level.chunks.size() + columns_.size());
     for (const auto& [pos, column] : columns_) {
+        visit(pos);
         auto record = column.record;
         if (record.resumes <= now) record.resumes = 0;
         level.chunks.push_back(record);
         for (const auto& entry : column.sections) entry.section.append_blocks(contracts::chunk_origin(pos, entry.y * 16), level);
         if (!column.payload) continue;
         const auto& data = *column.payload;
-        level.block_entities.insert(level.block_entities.end(), data.block_entities.begin(), data.block_entities.end());
-        level.entities.insert(level.entities.end(), data.entities.begin(), data.entities.end());
+        for (const auto& [pos, be] : data.block_entities) level.block_entities.emplace_back(pos, *be);
+        for (const auto& entity : data.entities) level.entities.push_back(*entity);
         level.ticks.insert(level.ticks.end(), data.ticks.begin(), data.ticks.end());
         level.turn_offs.insert(level.turn_offs.end(), data.turn_offs.begin(), data.turn_offs.end());
     }

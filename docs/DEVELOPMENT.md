@@ -13,7 +13,7 @@ Circuit/
   src/evidence/             circuit-trace fixture format, content mapping, recording and evaluation
   src/protocol/             Wire codec: data types, NBT, framing, packet and content tables
   include/circuit/net/      The boundary between the network layer and the game side: Peer, Outbox, joins
-  src/runtime/              The engine facade's change feed; the strict runtime as it is built
+  src/runtime/              Single-threaded strict engine, world store and change feed
   src/auth/                 Login cryptography, offline identities, the JSON reader
   src/data/                 Data packs: the official jar's built-in pack, directories and archives
   src/storage/              Checkpoints, the input log and world directories
@@ -76,7 +76,7 @@ xmake run storage_tests     # checkpoints, the input log, crash and I/O-error in
 xmake run anvil_tests       # Anvil import and export, unsupported-content policies
 ```
 
-`CIRCUIT_ENGINE` selects the engine under test for simulation, evidence, data-pack replay, storage and Anvil round trips through [one factory](../tests/support/engine_under_test.hpp). Only `oracle` is available and it is the default. An unknown name fails. Reference runs and recordings use the oracle independently. For both versions, `simulation_tests` checks traces, states and change feeds every tick across 41 fixed scenarios with four restores each, plus 64 random seeds. The storage and Anvil scenario matrix covers 1.21.8.
+`CIRCUIT_ENGINE` selects the engine under test for simulation, evidence, data-pack replay, storage and Anvil round trips through [one factory](../tests/support/engine_under_test.hpp). `strict` is the default and is required by the full gate. Individual programs can use `oracle` for diagnosis. An unknown name fails. Reference runs and recordings use the oracle independently. For both versions, `simulation_tests` checks traces, states and change feeds every tick across 41 fixed scenarios with four restores each, plus 64 random seeds. The storage and Anvil scenario matrix covers 1.21.8.
 
 Set `CIRCUIT_ENGINE_RUNS=1` to inspect the selected engine's inputs in a focused run. Full gates reconcile these rows with the [reviewed matrix](../tools/gate/README.md#engine-matrix). Cases that read the official jars skip without them, unless `CIRCUIT_REQUIRE_JARS=1` makes them fail.
 

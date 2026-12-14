@@ -33,7 +33,7 @@ and restores. The test observes these inputs at the factory. Missing,
 duplicate and unexpected runs fail even if the case counts match. Only
 logs from the current run are used. A failed shard invalidates the matrix.
 
-The current matrix requires `oracle`. Both versions replay all 457 official
+The full gate requires `strict` and rejects runs labelled `oracle`. Both versions replay all 457 official
 traces in total with their own data packs. Without packs, 64 of those
 traces and 32 reference recordings must report missing loot data. Eight
 open traces must reproduce their recorded first mismatch. The report

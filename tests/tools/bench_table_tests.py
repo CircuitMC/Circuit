@@ -141,10 +141,21 @@ class BenchTableTest(unittest.TestCase):
         check = "\n".join([*ticks, "CHECK " + header])
         measured = "\n".join([*(line + extra for line in ticks), f"RESOURCE {header} peak_rss_kib=2048"])
 
-        def invoke(reference, result):
+        def invoke(reference, result, engine="oracle"):
             with patch.object(resources.subprocess, "check_output", side_effect=[reference, result]):
-                return resources.report("bench", "collector", "java-1.21.8", path, 3, "abc", 2)
+                return resources.report("bench", "collector", "java-1.21.8", path, 3, "abc", 2, engine)
 
+        strict = check.replace("engine=oracle", "engine=strict")
+        collector = measured.replace("engine=oracle", "engine=strict").replace("reads=", "storage_columns=4 section_lookups=")
+        report = invoke(strict, collector, "strict")
+        self.assertEqual(report["windows"][0]["storage_columns"], 8)
+        self.assertEqual(report["windows"][0]["section_lookups"], 6)
+        for reference, data in [(check, measured), (strict, measured), (check, collector),
+                                (strict, collector.replace("storage_columns=4 ", ""))]:
+            with self.assertRaises(ValueError):
+                invoke(reference, data, "strict")
+        with self.assertRaises(ValueError):
+            invoke(strict, collector)
         result = invoke(check, measured)
         self.assertEqual(result["peak_rss_kib"], 2048)
         self.assertEqual([(w["first"], w["last"], w["draws"], w["requested_columns"], w["allocated_bytes"])
@@ -216,7 +227,7 @@ class BenchTableTest(unittest.TestCase):
                               digest="b"*16, commands=0, events=8, blocks=0, block_entities=0, entities=0,
                               scheduled=0, draws=256)
                 headers.append(" ".join(f"{k}={v}" for k, v in header.items()))
-                counts = dict.fromkeys(baseline.WORK + baseline.RESOURCES, 0)
+                counts = dict.fromkeys(baseline.WORK + baseline.resource_fields("oracle"), 0)
                 counts.update(events=1, draws=32)
                 windows = [dict(first=i + 1, last=i + 32, **counts) for i in range(0, 256, 32)]
                 references.append(json.dumps(dict(header, check_build=baseline.sha256(TABLE),

@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "strict_world.hpp"
+
+namespace circuit::runtime::detail {
+using contracts::ChunkKey;
+using contracts::ErrorCode;
+using gameplay::LightKind;
+
+StartLight::StartLight(contracts::WorldShape shape, const LevelDump& level)
+    : shape_(shape), blocks_(shape, level, ColumnStore::Import::light_blocks), field_(shape.min_y, shape.height) {}
+
+BlockState StartLight::block(BlockPos pos) const {
+    const auto section = blocks_.section(pos);
+    return section ? section->at(contracts::section_local_index(pos)) : BlockState::unloaded_sentinel();
+}
+
+bool StartLight::loaded(ChunkPos pos) const { return blocks_.generation(pos).has_value(); }
+
+bool StartLight::empty(ChunkPos pos, std::int32_t index) const {
+    const auto view = blocks_.section(chunk_origin(pos, shape_.min_y + index * 16));
+    return view && !view->bits && view->palette[0] == gameplay::blocks::air();
+}
+
+const gameplay::LightField& StartLight::around(ChunkPos pos) {
+    if (last_ == pos) return field_;
+    last_ = pos;
+    if (loaded(pos)) {
+        for (int dx = -1; dx <= 1; ++dx)
+            for (int dz = -1; dz <= 1; ++dz) {
+                const ChunkPos c{pos.x + dx, pos.z + dz};
+                if (!field_.has(c) && loaded(c)) field_.load(c, *this);
+            }
+    }
+    return field_;
+}
+
+const gameplay::LightField& StrictWorld::field(DimensionId id, ChunkPos pos) const {
+    auto& cache = lights.at(static_cast<std::size_t>(id));
+    if (!cache) cache = std::make_unique<StartLight>(bundle().shape(id), previous.level(id));
+    return cache->around(pos);
+}
+
+std::pair<std::uint8_t, std::uint8_t> StrictWorld::sample(DimensionId id, BlockPos pos) const {
+    const auto& source = field(id, chunk_of(pos));
+    const auto& shape = bundle().shape(id);
+    if (pos.y >= shape.min_y + shape.height && source.has(chunk_of(pos))) return {0, 15};
+    return {source.get(LightKind::block, pos), source.get(LightKind::sky, pos)};
+}
+
+class StrictEngine final : public Engine {
+public:
+    StrictEngine(const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options, const WorldDump* state)
+        : bundle_(bundle), world_(bundle_, seed, options, state) {}
+
+    void advance(const std::vector<contracts::Command>& commands) override {
+        world_.advance(commands);
+        // The sample now visible was affected by the preceding tick's
+        // changes, including those that nobody queried at the time.
+        light_sources_ = std::move(changes_);
+        changes_ = changes_between(world_.previous, world_.current);
+        events_.reset();
+        persistence_.reset();
+        candidates_.reset();
+    }
+
+    Tick time() const override { return world_.current.time; }
+    WorldDump dump() const override { return world_.current; }
+    const std::vector<contracts::TraceRecord>& trace() const override { return world_.records; }
+    const ChangeFeed& changes() const override { return changes_; }
+    const std::vector<contracts::TraceRecord>& events() const override {
+        if (!events_) events_ = visible_events(trace());
+        return *events_;
+    }
+    const PersistenceChanges& persistence() const override {
+        if (!persistence_) persistence_ = persistence_between(world_.previous, world_.current);
+        return *persistence_;
+    }
+    const std::vector<ChunkKey>& light_candidates() const override {
+        if (!candidates_) {
+            std::set<ChunkKey> sources, affected;
+            for (const auto& b : light_sources_.blocks) sources.insert({b.level, chunk_of(b.pos)});
+            for (const auto& [id, pos] : light_sources_.chunks) sources.insert({id, pos});
+            for (const auto& [id, c] : sources) {
+                const auto& store = world_.level(id).store;
+                for (int x = c.x - 1; x <= c.x + 1; ++x)
+                    for (int z = c.z - 1; z <= c.z + 1; ++z)
+                        if (store.generation({x, z})) affected.insert({id, {x, z}});
+            }
+            candidates_.emplace(affected.begin(), affected.end());
+        }
+        return *candidates_;
+    }
+
+    contracts::Result<BlockState> block(DimensionId id, BlockPos pos) const override {
+        if (!bundle_.shape(id).contains_y(pos.y)) return std::unexpected(ErrorCode::out_of_bounds);
+        const auto view = world_.level(id).store.section(pos);
+        if (!view) return std::unexpected(ErrorCode::unloaded_chunk);
+        return view->at(contracts::section_local_index(pos));
+    }
+    contracts::Result<std::optional<BlockEntity>> block_entity(DimensionId id, BlockPos pos) const override {
+        if (const auto result = block(id, pos); !result) return std::unexpected(result.error());
+        if (auto* be = world_.level(id).find(pos)) return std::optional(*be);
+        return std::optional<BlockEntity>{};
+    }
+    std::optional<Entity> entity(DimensionId id, EntityId key) const override {
+        if (auto* e = world_.level(id).find(key)) return *e;
+        return std::nullopt;
+    }
+    std::pair<std::uint8_t, std::uint8_t> light(DimensionId id, BlockPos pos) const override { return world_.sample(id, pos); }
+
+    std::optional<ColumnSnapshot> column(ChunkKey key) const override {
+        const auto [id, c] = key;
+        auto& store = world_.level(id).store;
+        const auto generation = store.generation(c);
+        if (!generation) return std::nullopt;
+
+        ColumnSnapshot out;
+        out.key = key;
+        out.generation = generation->value;
+        out.tick = time();
+        const auto& shape = bundle_.shape(id);
+        out.min_y = shape.min_y;
+        out.sections.resize(shape.sections());
+        for (int i = 0; i < shape.sections(); ++i) {
+            const auto view = store.section(chunk_origin(c, out.min_y + i * 16));
+            if (!view || !view->bits) continue;
+            auto cells = std::make_shared<ColumnSnapshot::Blocks>();
+            bool present = false;
+            for (std::uint32_t j = 0; j < cells->size(); ++j) {
+                (*cells)[j] = view->at(j);
+                present |= (*cells)[j] != gameplay::blocks::air();
+            }
+            if (present) out.sections[i] = std::move(cells);
+        }
+        if (auto* data = store.payload(c)) {
+            for (const auto& [pos, be] : data->block_entities) out.block_entities.emplace_back(pos, *be);
+            for (const auto& e : data->entities)
+                if (!e->returns) out.entities.push_back(*e);
+            std::ranges::sort(out.block_entities, {}, [](const auto& e) { return e.first; });
+            std::ranges::sort(out.entities, {}, &Entity::id);
+        }
+        const auto& columns = world_.previous.level(id).chunks;
+        const auto old = std::ranges::lower_bound(columns, c, {}, &LevelDump::Chunk::pos);
+        if (old != columns.end() && old->pos == c && old->level != gameplay::ChunkLevel::unloaded &&
+            old->generation == out.generation) {
+            const auto& field = world_.field(id, c);
+            out.light_tick = world_.previous.time;
+            out.light.resize(shape.sections());
+            for (int i = 0; i < shape.sections(); ++i) {
+                if (!field.section(LightKind::sky, c, i, out.light[i].sky) ||
+                    !field.section(LightKind::block, c, i, out.light[i].block))
+                    throw std::logic_error("strict: missing light column");
+            }
+        }
+        return out;
+    }
+
+private:
+    contracts::VersionBundle bundle_;
+    StrictWorld world_;
+    ChangeFeed changes_, light_sources_;
+    mutable std::optional<std::vector<contracts::TraceRecord>> events_;
+    mutable std::optional<PersistenceChanges> persistence_;
+    mutable std::optional<std::vector<ChunkKey>> candidates_;
+};
+
+} // namespace circuit::runtime::detail
+
+namespace circuit::runtime {
+
+EngineFactory strict_engine_factory() {
+    return [](const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options, const gameplay::WorldDump* state) {
+        return std::make_unique<detail::StrictEngine>(bundle, seed, options, state);
+    };
+}
+
+} // namespace circuit::runtime

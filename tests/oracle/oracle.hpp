@@ -32,7 +32,7 @@ public:
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data = {},
            std::optional<std::int64_t> level_random_seed = {}, std::optional<std::int64_t> sequence_seed = {});
     // Continues from a state as dump() gives it. A state the rules never
-    // produce (out-of-range values, duplicates, positions in unknown columns)
+    // produce (out-of-range values, duplicates, blocks in unknown columns)
     // throws std::invalid_argument naming what is wrong.
     // The level randoms come from the state; `sequence_seed` starts the
     // random sequences first used after it, as in the first constructor.

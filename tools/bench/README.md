@@ -1,9 +1,12 @@
 # Engine benchmarks
 
-`engine_bench` runs the single-threaded reference engine with its full
-trace and no data packs. It checks the simulation specification and
-measures the cost of the oracle adapter, including its per-tick dumps
-and change feed. It cannot measure a server or select the strict engine.
+`engine_bench` measures one simulation thread with a full trace and no
+data packs. The Python runners default to `--engine oracle`. Pass
+`--engine strict` to all three runners for a strict series. Direct binary
+invocations take a trailing `--strict` after the tick count. Strict checks
+compare the prepared engine and every measured tick against a separate
+oracle as well as checking restart. Timings run the selected engine alone
+and include its change feed and internal dumps.
 
 ## Checking and measuring
 
@@ -70,11 +73,15 @@ Each window sums the counters from `first` through `last` inclusive,
 starting at 1 after setup. The final window can be shorter. `draws`
 includes every raw level random draw, including rejected samples.
 
-- `reads` and `writes` count rule requests, including reads of unloaded
-  positions and reads made by writes. `random_columns` counts dispatches.
-  `requested_columns` counts distinct dimension and chunk pairs across
-  those three operations **per tick**. One column requested in ten ticks
-  contributes ten. Executor storage accesses are outside this measure.
+- The oracle counts `reads` including reads of unloaded positions and
+  reads made by writes. Strict records `section_lookups` on cursor misses.
+  These counters have different meanings. Both engines report `writes`
+  and random-tick dispatches (`random_columns`). `requested_columns` counts
+  distinct dimension and chunk pairs across those three operations per
+  tick. One column requested in ten ticks contributes ten.
+- Strict also reports `storage_columns`, the distinct dimension and chunk
+  pairs visited per tick by the column store, including misses, light
+  imports and iteration over saved columns for snapshots.
 - `allocations` and `allocated_bytes` cover successful scalar, array and
   scalar nothrow C++ allocation calls wrapped at link time during
   `advance`. The totals exclude the observer's own set allocations, aligned

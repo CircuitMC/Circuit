@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "strict_world.hpp"
+#include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/sky.hpp>
+#include <cmath>
+#include <format>
+
+namespace circuit::runtime::detail {
+namespace {
+
+[[noreturn]] void invalid(std::string_view field) {
+    throw std::invalid_argument(std::format("strict: invalid state: {}", field));
+}
+
+bool valid_inventory(const PlayerInventory& p) {
+    using namespace gameplay;
+    const auto stack = [](const contracts::ItemStack& item) {
+        if (!item.item) return !item.count && !item.damage && item.components.empty();
+        return items::valid(item.item) && item.count && item.count <= items::max_stack(item) && item.damage <= items::max_damage(item);
+    };
+    const auto slots = [&](const auto& list) { return std::ranges::all_of(list, stack); };
+    return stack(p.cursor) && slots(p.slots) && slots(p.table) && slots(p.cutter) && slots(p.smith) &&
+           slots(p.grind) && slots(p.loom) && slots(p.anvil) && slots(p.enchant) &&
+           p.table_recipe >= -1 && p.cutter_recipe >= -1 && p.loom_pattern >= -1 &&
+           p.xp_level >= 0 && p.xp_total >= 0 && p.xp_progress >= 0 && p.xp_progress <= 1 &&
+           p.anvil_name.size() <= 4 * contracts::max_item_name && p.anvil_cost >= 0 &&
+           std::ranges::all_of(p.enchant_costs, [](auto n) { return n >= 0; }) &&
+           std::ranges::all_of(p.enchant_clues, [](auto n) { return n >= -1; }) &&
+           std::ranges::all_of(p.enchant_clue_levels, [](auto n) { return n >= -1; }) &&
+           p.drag_stage <= 1 && p.drag_type <= 2 && p.drag_slots.size() <= 256 &&
+           std::ranges::all_of(p.drag_slots, [](auto slot) { return slot >= 0 && slot < 256; });
+}
+
+void validate_entity(const Entity& e, const contracts::WorldShape& shape, const WorldDump& state) {
+    const auto floor = static_cast<double>(shape.min_y) - 131072;
+    const auto ceiling = static_cast<double>(shape.min_y) + shape.height + 4096;
+    const auto kind = static_cast<std::uint8_t>(e.kind);
+    if (!kind || kind >= gameplay::entity_kind_count) invalid("entity kind");
+    if (!e.id.value || e.id.value >= state.next_entity_id) invalid("entity id");
+    if (e.returns && e.returns <= state.time) invalid("entity return");
+    if (!contracts::within_border(e.position)) invalid("entity position");
+    if (e.position.y < floor || e.position.y >= ceiling) invalid("entity height");
+    if (!gameplay::valid_velocity(e.velocity)) invalid("entity velocity");
+    if (e.piston_tick > state.time || !contracts::finite(e.piston_push) ||
+        std::max({std::abs(e.piston_push.x), std::abs(e.piston_push.y), std::abs(e.piston_push.z)}) > 0.51)
+        invalid("entity piston push");
+    if (!(e.fall_distance >= 0 && e.fall_distance <= ceiling - floor)) invalid("entity fall distance");
+    if (const auto fault = gameplay::entity_payload_fault(e)) invalid(*fault);
+}
+
+} // namespace
+
+StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
+    : store(shape, state), events(state.block_events.begin(), state.block_events.end()), queued(events.begin(), events.end()),
+      next_tick(state.next_suborder), next_block_entity(state.next_block_entity_order), last_active(state.last_active) {
+    std::set<std::uint64_t> suborders;
+    for (const auto& c : state.chunks) {
+        if (c.level != gameplay::ChunkLevel::unloaded) {
+            if (c.saved_at) invalid("save tick on loaded column");
+            loaded.push_back(c.pos);
+        } else if (c.resumes) invalid("resume tick on saved column");
+        if (auto* data = store.payload(c.pos)) {
+            for (auto& e : data->entities) by_id.emplace(e->id, e.get());
+            for (const auto& pending : data->ticks) {
+                const auto& t = pending.tick;
+                if (t.suborder >= next_tick || !suborders.insert(t.suborder).second) invalid("scheduled tick order");
+                if ((pending.list != TickList::block && pending.list != TickList::fluid) ||
+                    !scheduled.emplace(pending.list, t.pos, t.block).second) invalid("scheduled tick");
+            }
+        }
+    }
+    for (const auto& [pos, entries] : store.awaiting_first_load())
+        for (const auto& e : entries) by_id.emplace(e->id, e.get());
+    std::ranges::sort(loaded);
+    for (const auto& event : events)
+        if (!gameplay::in_world(shape, event.pos) || !store.record(chunk_of(event.pos))) invalid("event position");
+    for (const auto& [name, s] : state.sequences)
+        if (name.empty() || !sequences.emplace(name, s).second) invalid("random sequence");
+    for (const auto& p : state.presences) players.emplace(p.player, p);
+}
+
+StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t world_seed,
+                         const EngineOptions& options, const WorldDump* initial)
+    : RuleContext(bundle, options.data.get()), seed(world_seed),
+      sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
+    if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
+    header.next_entity_id = 1;
+    if (initial) restore(*initial);
+    for (auto id : contracts::level_order) {
+        auto& slot = levels[static_cast<std::size_t>(id)];
+        if (slot) continue;
+        LevelDump empty;
+        empty.dimension = id;
+        slot = std::make_unique<StrictLevel>(bundle.shape(id), empty);
+        slot->random = gameplay::initial_level_random(seed, id, options.level_random_seed);
+        slot->random_tick = gameplay::initial_random_tick(seed, id, options.level_random_seed);
+    }
+    current = snapshot();
+    previous = current;
+}
+
+void StrictWorld::restore(const WorldDump& state) {
+    if (state.has_entity_identity()) invalid("persistent entity identities require newer rules");
+    for (const auto& [key, value] : state.game_rules)
+        if (!gameplay::check_game_rule(bundle(), {key, value})) invalid("game rule");
+    if (state.day_time < 0 || state.difficulty > contracts::max_difficulty || !gameplay::valid_weather(state.weather))
+        invalid("world settings");
+    header.time = state.time;
+    header.started = state.started;
+    header.next_entity_id = state.next_entity_id;
+    header.game_rules = state.game_rules;
+    header.day_time = state.day_time;
+    header.difficulty = state.difficulty;
+    header.weather = state.weather;
+    header.sequence_settings = state.sequence_settings;
+    header.last_map_id = state.last_map_id;
+    darken = gameplay::sky_darken(header.weather, header.day_time - (game_rule("doDaylightCycle") != 0));
+
+    std::set<EntityId> ids;
+    std::set<PlayerKey> present;
+    std::optional<DimensionId> last;
+    for (const auto& l : state.levels) {
+        const auto id = l.dimension;
+        if (!contracts::valid_dimension(static_cast<std::uint8_t>(id)) || (last && id <= *last)) invalid("level order");
+        last = id;
+        const auto& shape = bundle().shape(id);
+        if (l.random > gameplay::LevelRandom::mask) invalid("level random");
+        for (const auto& p : l.presences)
+            if (!present.insert(p.player).second) invalid("duplicate presence");
+        for (const auto& e : l.entities) {
+            validate_entity(e, shape, state);
+            if (!ids.insert(e.id).second) invalid("duplicate entity id");
+        }
+        std::set<BlockPos> positions;
+        for (const auto& entry : l.block_entities)
+            if (!positions.insert(entry.first).second) invalid("duplicate block entity");
+        for (const auto& entry : l.turn_offs)
+            if (entry.second > state.time) invalid("torch turn-off");
+        try {
+            auto entry = std::make_unique<StrictLevel>(shape, l);
+            entry->random = gameplay::LevelRandom::from_state(l.random);
+            entry->random_tick = l.random_tick;
+            levels[static_cast<std::size_t>(id)] = std::move(entry);
+        } catch (const std::out_of_range&) {
+            invalid("position outside the world");
+        }
+    }
+    for (const auto& t : state.tickets)
+        if (!contracts::valid_dimension(static_cast<std::uint8_t>(t.dimension)) || !tickets.restore(t, bundle().limits))
+            invalid("ticket");
+    for (const auto& p : state.players)
+        if (!valid_inventory(p) || !inventories.emplace(p.player, p).second) invalid("player inventory");
+    if (state.last_map_id < -1) invalid("last map id");
+    for (const auto& m : state.maps)
+        if (m.id < 0 || m.id > state.last_map_id || m.scale > gameplay::max_map_scale ||
+            !contracts::valid_dimension(static_cast<std::uint8_t>(m.dimension)) || m.colors.size() != gameplay::map_pixels ||
+            !maps.emplace(m.id, m).second) invalid("map");
+}
+
+WorldDump StrictWorld::snapshot() const {
+    auto out = header;
+    out.tickets = tickets.list();
+    for (const auto& [key, p] : inventories) out.players.push_back(p);
+    for (const auto& [key, m] : maps) out.maps.push_back(m);
+    for (auto id : contracts::level_order) {
+        const auto& src = level(id);
+        auto& dst = out.level(id);
+        src.store.append_to(dst, header.time);
+        dst.last_active = src.last_active;
+        dst.random = src.random.state();
+        dst.random_tick = src.random_tick;
+        dst.next_suborder = src.next_tick;
+        dst.next_block_entity_order = src.next_block_entity;
+        dst.block_events.assign(src.events.begin(), src.events.end());
+        dst.sequences.assign(src.sequences.begin(), src.sequences.end());
+        for (const auto& [key, p] : src.players) dst.presences.push_back(p);
+    }
+    gameplay::canonicalize(out);
+    return out;
+}
+
+} // namespace circuit::runtime::detail

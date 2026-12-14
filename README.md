@@ -11,6 +11,7 @@ What the tree contains now:
 - **Contracts** (`src/contracts`): identities, logical time, version bundles, normalized commands, traces and replay records.
 - **Reference rules** (`src/gameplay`): redstone, pistons and moving blocks, containers, hoppers, dispensers and droppers, crafters, furnaces, brewing, fluids, fire, plants and random ticks, light, falling blocks, TNT and explosions, items, experience orbs, arrows, minecarts and boats, chunk tickets, player inventories and menus. The rules are plain functions over `RuleContext` and know nothing about threads or storage.
 - **The oracle** (`tests/oracle`): a sequential executor that applies the rules in the vanilla order. It is the specification of the single-threaded runtime.
+- **Strict runtime** (`src/runtime`) advances the world on one thread using paletted sections and a column index. The tests compare its trace, state and output streams with the oracle every tick.
 - **Evidence** (`src/evidence`, `tests/fixtures`) includes the circuit-trace format and runner. The oracle matches 231 official traces on 1.21.8 and 226 on 1.21.4. On each version, 32 of these require official data packs and four additional traces have known differences.
 - **Protocol** (`src/protocol`): codec, NBT, framing with limits, item components and packet tables for protocols 772 (1.21.8) and 769 (1.21.4).
 - **Content data** (`src/data`, `src/server`): data packs from the official jar, loot tables, recipes, the recipe book, synchronized registries, packet layouts and the block palette.

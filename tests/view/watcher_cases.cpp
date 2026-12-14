@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/view/watchers.hpp"
+#include "../support/check.hpp"
+#include "../support/engine_under_test.hpp"
+#include "../support/net_fakes.hpp"
+#include "../support/scenario.hpp"
+#include <cstdlib>
+
+namespace {
+using namespace circuit;
+using namespace circuit::test;
+using net::ConnId;
+using net::Frame;
+using Ids = std::vector<ConnId>;
+constexpr auto level = DimensionId::overworld;
+constexpr ChunkKey origin{level, {}}, east{level, {1, 0}};
+constexpr ConnId a{0, 7, 1}, b{1, 7, 1};
+
+struct Recording final : net::Outbox {
+    std::map<ConnId, std::vector<Frame>> sent;
+    std::size_t shares{};
+
+    void send(ConnId to, std::span<const std::byte> packet) override {
+        send(to, std::make_shared<const net::Bytes>(protocol::encode_frame(packet, 256)));
+    }
+    void send(ConnId to, const Frame& frame) override { sent[to].push_back(frame); }
+    void send(std::span<const ConnId> to, const Frame& frame) override {
+        for (auto id : to) send(id, frame);
+    }
+    Frame share(std::span<const std::byte> packet) override {
+        ++shares;
+        return std::make_shared<const net::Bytes>(protocol::encode_frame(packet, 256));
+    }
+    void kick(ConnId, std::string_view) override { throw std::logic_error("unexpected kick"); }
+    void flush() override { throw std::logic_error("only the service loop flushes"); }
+
+    net::Bytes packet(ConnId id, std::size_t i) const {
+        protocol::FrameDecoder decoder;
+        decoder.set_compression(256);
+        decoder.feed(*sent.at(id).at(i)).value();
+        auto bytes = decoder.next().value().value();
+        require(!decoder.buffered(), "one complete frame per packet");
+        return bytes;
+    }
+};
+
+class SlowPeer final : public net::Peer {
+public:
+    explicit SlowPeer(int protocol) : protocol_(protocol) {}
+    ConnId id() const override { return a; }
+    int protocol() const override { return protocol_; }
+    bool closed() const override { return false; }
+    std::size_t queued_bytes() const override { return queued; }
+    std::size_t queued{};
+
+private:
+    int protocol_;
+};
+
+ChunkPos read_chunk(const net::Bytes& bytes, int protocol) {
+    protocol::Reader in(bytes);
+    require(in.varint() == (protocol == 769 ? 0x28 : 0x27), "chunk packet");
+    return {in.i32().value(), in.i32().value()};
+}
+} // namespace
+
+CIRCUIT_TEST("chunk watchers share frames while preserving each recipient's nearest batches") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 4)}));
+        view::ChunkWatchers view(bundle);
+        server::Wire wire(bundle.protocol);
+        require(view.join(std::make_shared<MemoryPeer>(b, bundle.protocol), east, 3) &&
+                view.join(std::make_shared<MemoryPeer>(a, bundle.protocol), origin, 3), "same slot on two reactors");
+
+        std::map<ConnId, std::set<ChunkPos>> seen;
+        for (int n : {32, 17}) {
+            Recording out;
+            view.publish(*engine, out);
+            std::map<ChunkPos, Frame> frames;
+            for (auto id : {a, b}) {
+                const auto center = (id == a ? origin : east).pos;
+                std::size_t i = 0;
+                if (n == 32) require(out.packet(id, i++) == wire.chunk_center(center.x, center.z), "center before first batch");
+                require(out.packet(id, i++) == wire.chunk_batch_start(), "begin batch");
+                std::pair<int, int> prior{};
+                for (int j = 0; j < n; ++j, ++i) {
+                    const auto pos = read_chunk(out.packet(id, i), bundle.protocol);
+                    const auto rank = std::pair{chebyshev_distance(pos, center), std::abs(pos.x - center.x) + std::abs(pos.z - center.z)};
+                    require(rank.first <= 3 && prior <= rank && seen[id].insert(pos).second, "ordered distinct visible chunks");
+                    if (!j && n == 32) require(pos == center, "each recipient starts at its own center");
+                    prior = rank;
+                    auto [it, fresh] = frames.emplace(pos, out.sent.at(id)[i]);
+                    require(fresh || it->second == out.sent.at(id)[i], "one immutable frame per shared column");
+                }
+                require(out.packet(id, i++) == wire.chunk_batch_finished(n) && i == out.sent.at(id).size(), "actual count");
+            }
+            require(out.shares == frames.size() && (n == 17 || out.shares < 64), "encode once per column in each round");
+        }
+        Recording out;
+        view.publish(*engine, out);
+        require(out.sent.empty(), "frozen service loops continue batches without duplicating them");
+        const auto generation = engine->column(origin).value().generation;
+        require(view.watchers(origin, generation) == Ids{a, b}, "both viewers indexed in connection order");
+        view.leave(b);
+        require(view.watchers(origin, generation) == Ids{a}, "one viewer remains");
+    }
+}
+
+CIRCUIT_TEST("chunk watchers retain one ring and isolate dimensions under back pressure") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 1), ticket(2, {}, 0)}, [](auto i) { return level_order[i]; }));
+        constexpr ChunkKey nether{DimensionId::the_nether, {}};
+        const auto generation = engine->column(origin).value().generation;
+        const auto other = engine->column(nether).value().generation;
+        auto slow = std::make_shared<SlowPeer>(bundle.protocol);
+        slow->queued = 11;
+        server::Wire wire(bundle.protocol);
+        view::ChunkWatchers view(bundle, 10);
+        view.join(slow, origin, 0);
+        view.join(std::make_shared<MemoryPeer>(b, bundle.protocol), nether, 0);
+        Recording out;
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 1 && out.packet(a, 0) == wire.chunk_center(0, 0) &&
+                view.watchers(origin, generation).empty() && view.watchers(nether, other) == Ids{b}, "defer only the slow peer");
+        slow->queued = 10;
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 4 && view.watchers(origin, generation) == Ids{a}, "resume without a second center");
+        view.move(a, east, 0);
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 8 && view.watchers(origin, generation) == Ids{a}, "retain adjacent sent column");
+        slow->queued = 11;
+        view.move(a, {level, {2, 0}}, 0);
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 10 && out.packet(a, 8) == wire.chunk_center(2, 0) &&
+                out.packet(a, 9) == wire.forget_chunk(0, 0) && view.watchers(origin, generation).empty(), "forget even under pressure");
+        slow->queued = 0;
+        view.move(a, nether, 0);
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 14 && out.packet(a, 10) == wire.chunk_center(0, 0) &&
+                view.watchers(east, engine->column(east).value().generation).empty() && view.watchers(nether, other) == Ids{a, b},
+                "respawn resets the old view without old-world forgets");
+    }
+}
+
+CIRCUIT_TEST("chunk watchers route delayed light only to existing watchers and restart on reload") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        constexpr ChunkKey neighbor{level, {-1, -1}};
+        constexpr BlockPos emitter{-17, 0, -8};
+        view::ChunkWatchers view(bundle);
+        server::Wire wire(bundle.protocol);
+        Recording out;
+        view.join(std::make_shared<MemoryPeer>(a, bundle.protocol), neighbor, 0);
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 1 && !out.shares, "no batch for absent columns");
+        engine->advance(admit({ticket(1, chunk_of(emitter), 0)}));
+        view.publish(*engine, out);
+        const auto first = engine->column(neighbor).value().generation;
+        require(view.watchers(neighbor, first) == Ids{a}, "load wakes a waiting observer");
+        const auto plain = out.packet(a, 2);
+        engine->advance(admit({place(emitter, registry_block("glowstone"))}));
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 4, "no light before propagation");
+        engine->advance({});
+        view.join(std::make_shared<MemoryPeer>(b, bundle.protocol), neighbor, 0);
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 5 && protocol::open_packet(out.packet(a, 4)).value().id == (bundle.protocol == 769 ? 0x2b : 0x2a),
+                "the old observer gets a light delta");
+        require(out.sent.at(b).size() == 4 && out.packet(b, 2) != plain && read_chunk(out.packet(b, 2), bundle.protocol) == neighbor.pos,
+                "the newcomer gets current light in its chunk only");
+        engine->advance(admit({RemoveTicket{1}}));
+        view.publish(*engine, out);
+        require(view.watchers(neighbor, first).empty() && out.packet(a, 5) == wire.forget_chunk(-1, -1) &&
+                out.packet(b, 4) == wire.forget_chunk(-1, -1), "unload detaches both observers");
+        engine->advance(admit({ticket(2, chunk_of(emitter), 0)}));
+        view.publish(*engine, out);
+        require(view.watchers(neighbor, first).empty() && view.watchers(neighbor, first + 1) == Ids{a, b} &&
+                out.packet(a, 7) == plain && out.sent.at(a)[7] == out.sent.at(b)[6], "share a fresh initial chunk after reload");
+        engine->advance({});
+        view.publish(*engine, out);
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 10 && out.sent.at(b).size() == 9 && out.packet(a, 9) == out.packet(a, 4) &&
+                out.sent.at(a)[9] == out.sent.at(b)[8], "share the propagated light once even on a paused clock");
+        view.leave(a);
+        engine->advance(admit({place(emitter, blocks::air())}));
+        view.publish(*engine, out);
+        engine->advance({});
+        view.publish(*engine, out);
+        require(out.sent.at(a).size() == 10 && out.sent.at(b).size() == 10 && out.packet(b, 9) != out.packet(b, 8),
+                "detaching one observer preserves the remaining light baseline");
+    }
+}
+
+CIRCUIT_TEST("chunk watchers reject stale subscriptions and late delivery on a reused slot") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 0)}));
+        MemoryNetwork network;
+        MemoryOutbox out(network);
+        auto connect = [&] {
+            auto peer = network.connect(bundle.protocol);
+            net::JoinRequest login;
+            login.peer = peer;
+            network.admit(std::move(login));
+            return peer;
+        };
+        view::ChunkWatchers view(bundle);
+        require(!view.join(std::make_shared<MemoryPeer>(a, 0), origin, 0), "protocol mismatch");
+        auto old = connect();
+        const auto first = old->id();
+        require(view.join(old, origin, 0), "first join");
+        view.publish(*engine, out);
+        network.leave(first);
+        auto peer = connect();
+        const auto next = peer->id();
+        require(next.slot == first.slot && next.generation > first.generation && view.join(peer, east, 0), "reuse before old leave");
+        view.move(first, origin, 1);
+        view.leave(first);
+        require(!view.join(old, origin, 0) && !view.join(peer, origin, 0), "old and duplicate joins ignored");
+        view.publish(*engine, out);
+        require(out.pending() == 8 && view.watchers(origin, engine->column(origin).value().generation).empty() &&
+                view.watchers(east, engine->column(east).value().generation) == Ids{next}, "only the replacement is indexed");
+        out.flush();
+        require(network.delivered(first).frames.empty() && network.delivered(next).frames.size() == 4 &&
+                network.delivered(next).frames.front() == protocol::encode_frame(server::Wire(bundle.protocol).chunk_center(1, 0), 256),
+                "delayed frames for the old generation never reach the replacement");
+        view.leave(next);
+        require(!view.join(peer, east, 0) && view.watchers(east, engine->column(east).value().generation).empty(), "retired ID stays retired");
+    }
+}
+
+CIRCUIT_TEST("chunk watchers drop abandoned waits and preserve unchanged generations on ticket changes") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        view::ChunkWatchers view(bundle);
+        Recording out;
+        view.join(std::make_shared<MemoryPeer>(a, bundle.protocol), origin, 0);
+        view.join(std::make_shared<MemoryPeer>(b, bundle.protocol), origin, 0);
+        view.publish(*engine, out);
+        view.leave(a);
+        view.move(b, east, 0);
+        view.publish(*engine, out);
+        engine->advance(admit({ticket(1, {}, 0)}));
+        view.publish(*engine, out);
+        const auto generation = engine->column(east).value().generation;
+        require(out.sent.at(a).size() == 1 && out.sent.at(b).size() == 5 && view.watchers(east, generation) == Ids{b} &&
+                view.watchers(origin, engine->column(origin).value().generation).empty(), "only the current wait wakes up");
+        engine->advance(admit({ticket(2, east.pos, 0)}));
+        require(std::ranges::find(engine->changes().chunks, std::pair{level, east.pos}) != engine->changes().chunks.end() &&
+                engine->column(east).value().generation == generation, "the level changed without unloading");
+        view.publish(*engine, out);
+        require(out.sent.at(b).size() == 5 && view.watchers(east, generation) == Ids{b}, "no duplicate chunk or forget");
+        view.move(b, east, 1);
+        view.publish(*engine, out);
+        server::Wire wire(bundle.protocol);
+        require(out.packet(b, 5) == wire.chunk_batch_start() && out.packet(b, 14) == wire.chunk_batch_finished(8),
+                "expanding at the same center sends only missing chunks");
+    }
+}

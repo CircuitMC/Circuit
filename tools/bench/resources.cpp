@@ -18,6 +18,12 @@ void Resources::request(contracts::ChunkKey key, std::size_t& counter) {
     active = this;
 }
 
+void Resources::visit(contracts::ChunkKey key) {
+    active = nullptr;
+    storage.insert(key);
+    active = this;
+}
+
 std::size_t peak_rss_kib() {
     // ru_maxrss can include the launcher footprint from before exec.
     std::ifstream status("/proc/self/status");

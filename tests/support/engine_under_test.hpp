@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 // The engine the test programs run their worlds on, behind runtime::Engine.
-// CIRCUIT_ENGINE names it; the oracle is the default and, until the strict
-// runtime exists, the only one. Tests that compare an engine with the oracle
-// (simulation_tests) take the engine from here and the oracle directly.
+// Direct runs can select the independent reference for diagnosis. Full
+// gates require strict. Differential tests construct the reference directly.
 #include "../oracle/oracle_engine.hpp"
-#include <circuit/runtime/engine.hpp>
+#include <circuit/runtime/strict.hpp>
 #include <cstdlib>
 #include <memory>
 #include <stdexcept>
@@ -22,8 +21,9 @@ struct SelectedEngine {
 // The factory and its report identity come from the same selection.
 inline SelectedEngine selected_engine() {
     const char* name = std::getenv("CIRCUIT_ENGINE");
-    if (!name || !*name || std::string_view(name) == "oracle") return {"oracle", oracle::oracle_engine_factory()};
-    throw std::invalid_argument("CIRCUIT_ENGINE: unknown engine " + std::string(name) + " (known: oracle)");
+    if (!name || !*name || std::string_view(name) == "strict") return {"strict", runtime::strict_engine_factory()};
+    if (std::string_view(name) == "oracle") return {"oracle", oracle::oracle_engine_factory()};
+    throw std::invalid_argument("CIRCUIT_ENGINE: unknown engine " + std::string(name) + " (known: strict, oracle)");
 }
 
 inline runtime::EngineFactory engine_under_test() { return selected_engine().make; }

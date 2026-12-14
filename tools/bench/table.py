@@ -94,7 +94,7 @@ def check_metrics(runs, mode):
                     {row.get("repeat") for row in rows} != {str(i + 1) for i in range(len(rows))}):
                 raise ValueError(f"{name}: missing or duplicate repetition")
         metrics = required[mode]
-        if mode == "digests" and rows[0].get("engine") == "oracle":
+        if mode == "digests" and rows[0].get("engine") in ("oracle", "strict"):
             metrics = ["loaded"]
         if mode == "phases" and all(row.get("task_times") == "1" for row in rows):
             metrics = metrics + ["work", "critical"]
@@ -171,7 +171,7 @@ def main():
             same = len(digests) == 1
             status |= 0 if same else 1
             scheduler = "— | —"
-            if rows[0].get("engine") != "oracle":
+            if rows[0].get("engine") not in ("oracle", "strict"):
                 attempts = median(rows, "attempts")
                 tasks = median(rows, "tasks") / attempts if attempts else 0.0
                 scheduler = f"{median(rows, 'regions'):.0f} | {tasks:.1f}"

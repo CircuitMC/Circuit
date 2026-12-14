@@ -1,0 +1,159 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "world_store.hpp"
+#include <circuit/gameplay/light.hpp>
+#include <circuit/runtime/strict.hpp>
+#include <deque>
+#include <map>
+#include <set>
+#include <tuple>
+
+namespace circuit::runtime::detail {
+
+using contracts::BlockPos;
+using contracts::ChunkPos;
+using contracts::DimensionId;
+using contracts::EntityId;
+using contracts::Phase;
+using contracts::PlayerKey;
+using contracts::Tick;
+using contracts::TickList;
+using gameplay::BlockEntity;
+using gameplay::BlockEvent;
+using gameplay::BlockState;
+using gameplay::BlockType;
+using gameplay::Entity;
+using gameplay::LevelDump;
+using gameplay::MapData;
+using gameplay::PlayerInventory;
+using gameplay::Presence;
+using gameplay::WorldDump;
+
+// The column owns the data. Only indices, FIFO order and counters span
+// columns. No iteration over a hash table determines a rule's turn.
+struct StrictLevel {
+    StrictLevel(contracts::WorldShape shape, const LevelDump& state);
+    ColumnStore store;
+    std::vector<ChunkPos> loaded;
+    std::unordered_map<EntityId, Entity*> by_id;
+    std::map<PlayerKey, Presence> players;
+    std::deque<BlockEvent> events;
+    std::set<BlockEvent> queued;
+    std::set<std::tuple<TickList, BlockPos, BlockType>> scheduled;
+    bool light_changed{};
+    std::set<std::pair<BlockPos, BlockType>> drained;
+    std::uint64_t next_tick{}, next_block_entity{};
+    Tick last_active{};
+    gameplay::LevelRandom random;
+    std::uint32_t random_tick{};
+    std::map<std::string, gameplay::RandomSequence> sequences;
+
+    [[nodiscard]] Entity* find(EntityId id) const;
+    [[nodiscard]] BlockEntity* find(BlockPos pos);
+    [[nodiscard]] bool runs(ChunkPos column, Tick now, bool entities = false) const;
+};
+
+// A lazy, immutable view of the previous tick's blocks. The light solver
+// needs at most a one-column halo around a queried column.
+class StartLight final : public gameplay::LightWorld {
+public:
+    StartLight(contracts::WorldShape shape, const LevelDump& level);
+    BlockState block(BlockPos pos) const override;
+    bool loaded(ChunkPos chunk) const override;
+    bool empty(ChunkPos chunk, std::int32_t section) const override;
+    const gameplay::LightField& around(ChunkPos chunk);
+private:
+    contracts::WorldShape shape_;
+    ColumnStore blocks_;
+    gameplay::LightField field_;
+    std::optional<ChunkPos> last_;
+};
+
+class StrictWorld final : public gameplay::RuleContext {
+public:
+    StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options,
+                const WorldDump* initial);
+    void advance(const std::vector<contracts::Command>& commands);
+    [[nodiscard]] WorldDump snapshot() const;
+    [[nodiscard]] StrictLevel& level(DimensionId id) const { return *levels.at(static_cast<std::size_t>(id)); }
+    [[nodiscard]] const gameplay::LightField& field(DimensionId id, ChunkPos chunk) const;
+    [[nodiscard]] std::pair<std::uint8_t, std::uint8_t> sample(DimensionId id, BlockPos pos) const;
+
+    std::vector<contracts::TraceRecord> records;
+    WorldDump previous;
+    WorldDump current;
+
+private:
+    StrictLevel& active() const { return level(dimension()); }
+    void restore(const WorldDump& initial);
+    void root(Phase phase, std::uint64_t index);
+    void commands(const std::vector<contracts::Command>& inputs);
+    void scheduled(TickList list);
+    void chunks();
+    void random_ticks();
+    void block_events();
+    void tick_entities();
+    void tick_block_entities();
+
+    Tick now() const override;
+    BlockState load_block(BlockPos pos) override;
+    void write_block(BlockPos pos, BlockState state) override;
+    std::int32_t game_rule(std::string_view name) override;
+    std::uint8_t light(BlockPos pos) override;
+    std::uint8_t sky_light(BlockPos pos) override;
+    std::uint8_t block_light(BlockPos pos) override;
+    bool player_near(ChunkPos chunk) override;
+    std::optional<Presence> nearest_player(contracts::Vec3 pos, double range) override;
+    std::optional<Presence> presence_of(PlayerKey player) override;
+    bool final_ids() const noexcept override { return true; }
+    bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) override;
+    std::uint8_t difficulty() override { return header.difficulty; }
+    Sky sky() override { return {header.day_time, darken}; }
+    std::optional<contracts::Generation> chunk_generation(ChunkPos chunk) override;
+    bool has_tick(TickList list, BlockPos pos, BlockType block) override;
+    void add_tick(TickList list, BlockPos pos, BlockType block, Tick due, std::int8_t priority, std::uint32_t) override;
+    bool has_block_event(const BlockEvent& e) override { return active().queued.contains(e); }
+    std::size_t torch_turn_offs(BlockPos pos, Tick since, bool add) override;
+    void add_block_event(const BlockEvent& event, std::uint32_t) override;
+    const BlockEntity* peek_block_entity(BlockPos pos) override { return active().find(pos); }
+    BlockEntity* block_entity(BlockPos pos) override { return active().find(pos); }
+    void create_block_entity(BlockPos pos, BlockType kind) override;
+    void remove_block_entity(BlockPos pos) override;
+    std::vector<EntityId> entities_in_cell(BlockPos cell) override;
+    std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override;
+    const Entity* peek_entity(EntityId id) override { return active().find(id); }
+    Entity* entity(EntityId id) override { return active().find(id); }
+    EntityId spawn_entity(const Entity& prototype) override;
+    void relocate_entity(EntityId id, contracts::Vec3 position) override;
+    void remove_entity(EntityId id) override;
+    const PlayerInventory* peek_player(PlayerKey player) override;
+    PlayerInventory& player(PlayerKey player) override;
+    const MapData* peek_map(std::int32_t id) override;
+    MapData* map(std::int32_t id) override;
+    std::vector<std::int32_t> map_ids() override;
+    std::int32_t add_map(MapData data) override;
+    std::int32_t last_map_id() override { return header.last_map_id; }
+    std::vector<Presence> presences() override;
+    std::optional<std::int32_t> column_top(std::int32_t x, std::int32_t z) override;
+    std::uint32_t record(contracts::TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) override;
+    gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override;
+    gameplay::LevelRandom& level_random() override { return active().random; }
+    std::uint32_t& random_tick_state() override { return active().random_tick; }
+
+    const std::uint64_t seed;
+    const std::int64_t sequence_seed;
+    const std::shared_ptr<const gameplay::GameData> packs;
+    WorldDump header; // Scalar fields and game rules only.
+    std::uint8_t darken{};
+    std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
+    mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;
+    gameplay::TicketSet tickets;
+    std::map<PlayerKey, PlayerInventory> inventories;
+    std::map<std::int32_t, MapData> maps;
+    Phase phase{};
+    std::uint64_t root_index{};
+    std::uint32_t sequence{};
+    bool failed{};
+};
+
+} // namespace circuit::runtime::detail
