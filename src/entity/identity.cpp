@@ -2,10 +2,11 @@
 #include <circuit/entity/identity.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include <openssl/sha.h>
 #include <algorithm>
+#include <array>
 #include <format>
 #include <map>
-#include <set>
 #include <string_view>
 
 namespace circuit::entity {
@@ -13,19 +14,51 @@ namespace {
 bool valid_hash(std::string_view hash) {
     return hash.size() == 64 && hash.find_first_not_of("0123456789abcdef") == hash.npos;
 }
-} // namespace
 
-std::expected<void, std::string> validate_identities(const gameplay::WorldDump& world, std::span<const Identity> identities,
-                                                      std::span<const contracts::PlayerKey> reserved_players) {
+bool allocatable(contracts::EntityId id) {
+    return id.value != 0 && id.value != UINT64_MAX;
+}
+
+std::expected<Uuid, std::string> candidate(Uuid world_namespace, contracts::EntityId first, std::uint32_t attempt) {
+    constexpr std::string_view domain = "Circuit/entity/v1";
+    std::array<unsigned char, domain.size() + 8 * 3 + 4> input{};
+    auto out = std::ranges::copy(domain, input.begin()).out;
+    const auto append = [&](auto value) {
+        for (auto i = sizeof(value); i > 0; --i)
+            *out++ = static_cast<unsigned char>(value >> (8 * (i - 1)));
+    };
+    append(world_namespace.high);
+    append(world_namespace.low);
+    append(first.value);
+    append(attempt);
+
+    std::array<unsigned char, SHA256_DIGEST_LENGTH> hash{};
+    if (!SHA256(input.data(), input.size(), hash.data())) return std::unexpected("entity UUID digest failed");
+    hash[6] = (hash[6] & 0x0f) | 0x80;
+    hash[8] = (hash[8] & 0x3f) | 0x80;
+    Uuid uuid;
+    for (int i = 0; i < 8; ++i) {
+        uuid.high = (uuid.high << 8) | hash[i];
+        uuid.low = (uuid.low << 8) | hash[i + 8];
+    }
+    return uuid;
+}
+
+std::expected<std::set<Uuid>, std::string> collect_occupied(
+    const gameplay::WorldDump& world, std::span<const Identity> identities,
+    std::span<const contracts::PlayerKey> reserved_players) {
     if (!world.next_entity_id) return std::unexpected("invalid next entity id");
     std::map<contracts::EntityId, contracts::DimensionId> pending;
-    std::set<contracts::PlayerKey> players(reserved_players.begin(), reserved_players.end());
-    for (const auto& inventory : world.players) players.insert(inventory.player);
+    std::set<Uuid> players;
+    const auto reserve = [&](contracts::PlayerKey key) { players.insert({key.hi, key.lo}); };
+    for (auto player : reserved_players) reserve(player);
+    for (const auto& inventory : world.players) reserve(inventory.player);
     for (const auto& map : world.maps)
-        for (const auto& holder : map.holders) players.insert(holder.player);
+        for (const auto& holder : map.holders) reserve(holder.player);
     for (const auto& level : world.levels) {
-        for (const auto& presence : level.presences) players.insert(presence.player);
-        for (const auto& block : level.block_entities) players.insert(block.second.viewers.begin(), block.second.viewers.end());
+        for (const auto& presence : level.presences) reserve(presence.player);
+        for (const auto& block : level.block_entities)
+            for (auto viewer : block.second.viewers) reserve(viewer);
         for (const auto& entity : level.entities) {
             const auto id = entity.id;
             if (!id.value || id.value >= world.next_entity_id)
@@ -37,18 +70,54 @@ std::expected<void, std::string> validate_identities(const gameplay::WorldDump& 
         }
     }
 
-    std::map<Uuid, contracts::EntityId> owners;
+    std::set<Uuid> entities;
     for (const auto& [id, uuid] : identities) {
         if (!pending.erase(id)) return std::unexpected(std::format("unknown or repeated entity {}", id.value));
         if (uuid == Uuid{}) return std::unexpected(std::format("zero UUID for entity {}", id.value));
-        if (players.contains({uuid.high, uuid.low}))
+        if (players.contains(uuid))
             return std::unexpected(std::format("entity {} conflicts with player {:016x}{:016x}", id.value, uuid.high, uuid.low));
-        const auto [it, added] = owners.emplace(uuid, id);
-        if (!added)
-            return std::unexpected(std::format("UUID shared by entities {} and {}", it->second.value, id.value));
+        if (!entities.insert(uuid).second) {
+            const auto owner = std::ranges::find(identities, uuid, &Identity::uuid);
+            return std::unexpected(std::format("UUID shared by entities {} and {}", owner->id.value, id.value));
+        }
     }
     if (!pending.empty()) return std::unexpected(std::format("missing UUID for entity {}", pending.begin()->first.value));
+    entities.merge(players);
+    return entities;
+}
+} // namespace
+
+std::expected<Identity, std::string> Identity::rekey(contracts::EntityId next) const {
+    if (!id.value || uuid == Uuid{}) return std::unexpected("invalid saved identity");
+    if (!allocatable(next) || next <= id) return std::unexpected("invalid return id");
+    return Identity{next, uuid};
+}
+
+std::expected<Identity, std::string> birth_identity(
+    Uuid world_namespace, contracts::EntityId first, const std::function<bool(Uuid)>& occupied) {
+    if (world_namespace == Uuid{}) return std::unexpected("missing world namespace");
+    if (!allocatable(first)) return std::unexpected("invalid or exhausted entity id");
+    if (!occupied) return std::unexpected("missing UUID occupancy query");
+    for (std::uint32_t attempt = 0; attempt < 4; ++attempt) {
+        const auto uuid = candidate(world_namespace, first, attempt);
+        if (!uuid) return std::unexpected(uuid.error());
+        if (!occupied(*uuid)) return Identity{first, *uuid};
+    }
+    return std::unexpected("entity UUID candidates exhausted");
+}
+
+std::expected<void, std::string> validate_identities(const gameplay::WorldDump& world, std::span<const Identity> identities,
+                                                      std::span<const contracts::PlayerKey> reserved_players) {
+    if (auto occupied = collect_occupied(world, identities, reserved_players); !occupied)
+        return std::unexpected(occupied.error());
     return {};
+}
+
+std::expected<std::set<Uuid>, std::string> restore_occupied_uuids(
+    const gameplay::WorldDump& world, Uuid world_namespace, std::span<const Identity> identities,
+    std::span<const contracts::PlayerKey> reserved_players) {
+    if (world_namespace == Uuid{}) return std::unexpected("missing world namespace");
+    return collect_occupied(world, identities, reserved_players);
 }
 
 std::expected<IdentityPlan, std::string> plan_format_53(const gameplay::WorldDump& world, const LegacySource& source,

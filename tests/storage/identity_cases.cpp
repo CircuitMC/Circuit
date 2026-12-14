@@ -16,6 +16,52 @@ namespace storage = circuit::storage;
 constexpr Uuid world_namespace{11, 29};
 constexpr std::uint64_t prefix = 0x0043697263756974ULL;
 
+// The old dump at tick four has one saved, one returning and one live
+// entity. Use external assignments to exercise real collisions on birth.
+void check_birth_and_return(const VersionBundle& bundle, const WorldDump& world, const IdentityPlan& plan) {
+    constexpr std::array candidates{
+        Uuid{0xd7247cc049c18669ULL, 0xb7746374940f7bd2ULL}, Uuid{0x92644c8b0cf68e1bULL, 0xb2f9e735b669b31fULL},
+        Uuid{0xd9fc97270fd2858dULL, 0xb4b4db84dd12a91cULL}, Uuid{0x2898fa0188ed80b2ULL, 0x82d0f5c9f57d9ffdULL}};
+    const auto ns = plan.world_namespace;
+    const EntityId next{world.next_entity_id};
+    auto ids = plan.identities;
+    auto occupied = restore_occupied_uuids(world, ns, ids).value();
+    const auto birth = [&] { return birth_identity(ns, next, [&](Uuid u) { return occupied.contains(u); }); };
+    const auto newborn = birth().value();
+    require(newborn == Identity{next, candidates[0]}, "birth after migration");
+    const auto returning = ids.at(1);
+    require(returning.id == EntityId{2}, "saved identity before return");
+
+    // A command spawns an item before the return phase takes the next id.
+    circuit::oracle::Oracle restored(bundle, 7, world);
+    restored.advance({{11, SpawnItem{{2.5, 30, 2.5}, {}, {items::stone, 1}}}});
+    const auto after = restored.dump();
+    const auto* returned = entity_in(after, {5});
+    require(after.next_entity_id == 6 && entity_in(after, next) && returned && !returned->returns &&
+            !entity_in(after, returning.id), "birth and return share the global counter");
+    ids.at(1) = returning.rekey({5}).value();
+    require(ids.at(1).uuid == returning.uuid, "return preserves the migration UUID");
+    ids.push_back(newborn);
+    occupied.insert(newborn.uuid);
+    require(restore_occupied_uuids(after, ns, ids) == occupied, "only birth adds a reservation");
+    require(!restore_occupied_uuids(after, ns, plan.identities), "old logical ids cannot be restored");
+    require(!restore_occupied_uuids(after, {}, ids), "missing namespace");
+
+    ids = plan.identities;
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        ids[i].uuid = candidates[i];
+        occupied = restore_occupied_uuids(world, ns, ids).value();
+        require(birth() == Identity{next, candidates[i + 1]}, "first free candidate in order");
+    }
+    std::ranges::reverse(ids);
+    require(restore_occupied_uuids(world, ns, ids) == occupied, "reservation order independent");
+    const std::array players{PlayerKey{candidates.back().high, candidates.back().low}};
+    occupied = restore_occupied_uuids(world, ns, ids, players).value();
+    const auto before = occupied;
+    require(!birth() && !birth() && occupied == before, "four collisions have no side effects");
+    require(ids.front().rekey(next).value().uuid == candidates[2], "external UUID preserved even when all candidates are taken");
+}
+
 CIRCUIT_TEST("entity identity: require the committed tail even after a clean format 53 recovery") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(version);
@@ -63,6 +109,7 @@ CIRCUIT_TEST("entity identity: require the committed tail even after a clean for
         const auto plan = plan_format_53(world, source, tail, world_namespace).value();
         const std::vector<Identity> expected{{{1}, {prefix, 1}}, {{2}, {prefix, 2}}, {{3}, {prefix, 3}}};
         require(plan == IdentityPlan{source, 4, world_namespace, expected}, "all levels in logical order");
+        check_birth_and_return(bundle, world, plan);
         const std::array reserved{PlayerKey{prefix, 1}};
         require(!plan_format_53(world, source, tail, world_namespace, reserved), "saved entity conflicts with player");
         std::ranges::reverse(world.levels);
@@ -147,5 +194,38 @@ CIRCUIT_TEST("entity identity: check full width ids, mapping coverage and global
     require(!valid(identities), "logical id not allocated");
     world.next_entity_id = 0;
     require(!valid(identities), "wrapped allocator");
+}
+CIRCUIT_TEST("entity identity: full width birth vectors and bounded retries") {
+    constexpr Uuid ns{0x8000000000000001ULL, 0xf23456789abcdef0ULL};
+    constexpr EntityId first{0xfedcba9876543210ULL};
+    const auto free = [](Uuid) { return false; };
+    const Identity expected{first, {0xfa1e81c54b758721ULL, 0xb2af954930788ba5ULL}};
+    require(birth_identity(ns, first, free) == expected, "big-endian namespace halves and first id");
+    require(birth_identity(world_namespace, first, free).value().uuid != expected.uuid, "world namespace separates births");
+    require(birth_identity(ns, {UINT64_MAX - 1}, free).value().uuid == Uuid{0x355222e5a50d876bULL, 0xb53a87995de69dd4ULL},
+            "last id with a representable successor");
+    std::vector<Uuid> attempts;
+    const auto full = [&](Uuid candidate) {
+        attempts.push_back(candidate);
+        return true;
+    };
+    require(!birth_identity({}, first, full) && !birth_identity(ns, {}, full) &&
+            !birth_identity(ns, {UINT64_MAX}, full) && !birth_identity(ns, first, {}), "invalid birth inputs");
+    require(attempts.empty(), "reject invalid inputs before querying occupancy");
+    require(!birth_identity(ns, first, full) && attempts.size() == 4 && attempts.front() == expected.uuid,
+            "stop after four attempts");
+    for (const auto uuid : attempts)
+        require((uuid.high & 0xf000) == 0x8000 && (uuid.low >> 62) == 2, "version 8 and RFC variant");
+}
+
+CIRCUIT_TEST("entity identity: returning a newborn preserves both halves and requires a fresh id") {
+    const Identity born = birth_identity(world_namespace, {22}, [](Uuid) { return false; }).value();
+    const auto reloaded = born.rekey({30}).value();
+    require(reloaded.id == EntityId{30} && reloaded.uuid == born.uuid, "first return");
+    require(reloaded.rekey({UINT64_MAX - 1}).value().uuid == born.uuid, "full-width return");
+    require(!reloaded.rekey({}) && !reloaded.rekey({22}) && !reloaded.rekey({30}) && !reloaded.rekey({UINT64_MAX}),
+            "no zero, backwards, repeated or exhausted id");
+    require(!Identity{{}, born.uuid}.rekey({1}) && !Identity{{1}, {}}.rekey({2}), "no invalid saved identity");
+    require(born == Identity{{22}, {0x68fe5d9627ab88caULL, 0xb20eea5b25e4914cULL}}, "original identity unchanged");
 }
 } // namespace

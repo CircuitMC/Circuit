@@ -49,6 +49,7 @@ target("circuit_entity")
     set_kind("static")
     add_files("src/entity/*.cpp")
     add_deps("circuit_gameplay")
+    add_syslinks("crypto", {public = true})
 target_end()
 
 -- The engine facade (include/circuit/runtime/engine.hpp) and, as it grows,
