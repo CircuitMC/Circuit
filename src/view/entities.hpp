@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "watchers.hpp"
+
+namespace circuit::view {
+
+// One simulation-thread view of a world, recreated on restore. The caller
+// reserves the positive IDs below first_entity for players. Other network
+// IDs increase independently for each connection and never wrap.
+class EntityView {
+public:
+    using Target = std::pair<contracts::DimensionId, contracts::EntityId>;
+
+    EntityView(const contracts::VersionBundle& bundle, std::int32_t first_entity,
+               std::size_t soft_limit = std::numeric_limits<std::size_t>::max());
+
+    // The effective tracking distance is a horizontal radius in blocks.
+    // The containing column must also have been sent to this connection.
+    struct Camera {
+        contracts::DimensionId dimension;
+        contracts::Vec3 position;
+        std::uint8_t view_distance;
+        std::uint32_t tracking_distance;
+        bool operator==(const Camera&) const = default;
+    };
+    bool join(std::shared_ptr<net::Peer> peer, Camera camera);
+    void move(net::ConnId id, Camera camera);
+    void leave(net::ConnId id);
+
+    // Includes chunk publication. Call after every tick, also when paused
+    // for camera changes and unfinished batches. The caller owns the flush.
+    void publish(const runtime::Engine& engine, net::Outbox& out);
+
+    // Look up only currently visible non-player entities. A subsequent
+    // interaction still needs the game's reach and permission checks.
+    [[nodiscard]] std::optional<Target> resolve(net::ConnId id, std::int32_t network_id) const;
+    [[nodiscard]] std::optional<std::int32_t> network_id(net::ConnId id, Target target) const;
+
+private:
+    struct Candidate {
+        std::int32_t number{};
+        bool visible{};
+        contracts::Vec3 position{};
+        contracts::ItemStack stack{};
+        std::int32_t value{};
+        bool grounded{};
+    };
+    struct Observer {
+        net::ConnId id;
+        Camera camera;
+        std::uint32_t next;
+        bool moved{};
+        std::map<contracts::EntityId, Candidate> candidates{};
+        std::map<std::int32_t, contracts::EntityId> visible{};
+    };
+    using Slot = std::pair<std::uint16_t, std::uint32_t>;
+    static Slot slot(net::ConnId id) { return {id.reactor, id.slot}; }
+
+    void unsubscribe(net::ConnId id, Target target);
+    void clear(Observer& observer);
+    void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity, net::Outbox& out);
+
+    ChunkWatchers chunks_;
+    server::Wire wire_;
+    const protocol::ContentTables& tables_;
+    const evidence::ContentMapping& mapping_;
+    std::optional<server::BlockPalette> falling_blocks_;
+    std::uint32_t first_;
+    std::map<Slot, Observer> observers_;
+    // Also track out-of-range candidates in sent columns. A camera change
+    // can reveal them even with no engine changes and no new chunk data.
+    std::map<Target, std::set<net::ConnId>> subscribers_;
+    std::optional<contracts::Tick> published_;
+};
+
+} // namespace circuit::view

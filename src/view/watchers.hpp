@@ -20,9 +20,18 @@ public:
     void move(net::ConnId id, contracts::ChunkKey center, std::uint8_t radius);
     void leave(net::ConnId id);
 
+    // Initial entity candidates come from exactly the snapshots sent to
+    // each peer, including batches completed with a paused clock.
+    struct Changes {
+        std::map<net::ConnId, std::set<contracts::EntityId>> introduced;
+        std::set<net::ConnId> forgot;
+    };
+
     // Once after each advance, also while paused to continue pending batches.
     // Stages packets in order. The service loop owns the flush.
-    void publish(const runtime::Engine& engine, net::Outbox& out);
+    Changes publish(const runtime::Engine& engine, net::Outbox& out);
+    [[nodiscard]] bool watching(net::ConnId id, contracts::ChunkKey key) const;
+    [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key, std::uint32_t generation) const;
 
 private:
@@ -44,11 +53,15 @@ private:
 
     void validate(contracts::ChunkKey center, int radius) const;
     void detach(net::ConnId id, contracts::ChunkKey key);
-    void refresh(const runtime::Engine& engine, net::Outbox& out);
-    void prune(net::ConnId id, Observer& observer, net::Outbox& out);
+    void refresh(const runtime::Engine& engine, net::Outbox& out, Changes& changes);
+    void prune(net::ConnId id, Observer& observer, net::Outbox& out, Changes& changes);
 
-    using Frames = std::unordered_map<contracts::ChunkKey, net::Frame>;
-    void send_batch(Observer& observer, const runtime::Engine& engine, net::Outbox& out, Frames& frames);
+    struct Delivery {
+        net::Frame frame;
+        std::vector<contracts::EntityId> entities;
+    };
+    using Frames = std::unordered_map<contracts::ChunkKey, Delivery>;
+    void send_batch(Observer& observer, const runtime::Engine& engine, net::Outbox& out, Frames& frames, Changes& changes);
 
     ChunkView chunks_;
     server::Wire wire_;

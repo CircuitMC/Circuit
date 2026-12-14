@@ -1,0 +1,350 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/view/entities.hpp"
+#include "../support/check.hpp"
+#include "../support/engine_under_test.hpp"
+#include "../support/net_fakes.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
+
+namespace {
+using namespace circuit;
+using namespace circuit::test;
+using protocol::Bytes;
+using net::ConnId;
+using view::EntityView;
+constexpr ConnId a{0, 1, 1}, b{0, 2, 1};
+constexpr auto world = DimensionId::overworld;
+constexpr EntityId first{0x100000004ULL};
+constexpr entity::Uuid saved{0x1111222233334444ULL, 0x8555666677778888ULL};
+
+Entity item(EntityId id, double x) {
+    Entity e;
+    e.id = id;
+    e.uuid = {saved.high, saved.low + id.value - first.value};
+    e.position = {x, 4, 0.5};
+    e.stack = {items::stone, 3};
+    return e;
+}
+
+EntityView::Camera camera(double x, std::uint32_t distance = 64, std::uint8_t radius = 0) {
+    return {world, {x, 10, 0.5}, radius, distance};
+}
+
+// Drive the G12 boundary with explicit identities, including dormant
+// entities and logical IDs above 32 bits. No format change in the engine.
+struct Scene final : runtime::Engine {
+    explicit Scene(const VersionBundle& bundle) : bundle(bundle) {}
+    const VersionBundle& bundle;
+    std::vector<Entity> entities;
+    runtime::ChangeFeed feed;
+    Tick tick{};
+    mutable int reads{};
+
+    void changed(std::initializer_list<EntityId> ids) {
+        ++tick;
+        feed.entities.clear();
+        for (auto id : ids) feed.entities.emplace_back(world, id);
+        reads = 0;
+    }
+    Tick time() const override { return tick; }
+    const runtime::ChangeFeed& changes() const override { return feed; }
+    const std::vector<ChunkKey>& light_candidates() const override {
+        static const std::vector<ChunkKey> none;
+        return none;
+    }
+    std::optional<runtime::ColumnSnapshot> column(ChunkKey key) const override {
+        runtime::ColumnSnapshot column;
+        column.key = key;
+        column.generation = 1;
+        column.tick = tick;
+        const auto shape = bundle.shape(key.dimension);
+        column.min_y = shape.min_y;
+        column.sections.resize(shape.sections());
+        for (const auto& e : entities)
+            if (key.dimension == world && !e.returns && chunk_of(block_of(e.position)) == key.pos) column.entities.push_back(e);
+        return column;
+    }
+    std::optional<Entity> entity(DimensionId level, EntityId id) const override {
+        ++reads;
+        for (const auto& e : entities)
+            if (level == world && e.id == id && !e.returns) return e;
+        return std::nullopt;
+    }
+    // The view must stay on the published deltas and batch reads.
+    void advance(const std::vector<Command>&) override { throw std::logic_error("advance"); }
+    const std::vector<TraceRecord>& trace() const override { throw std::logic_error("trace"); }
+    const std::vector<TraceRecord>& events() const override { throw std::logic_error("events"); }
+    WorldDump dump() const override { throw std::logic_error("dump"); }
+    const runtime::PersistenceChanges& persistence() const override { throw std::logic_error("persistence"); }
+    Result<BlockState> block(DimensionId, BlockPos) const override { throw std::logic_error("block"); }
+    Result<std::optional<BlockEntity>> block_entity(DimensionId, BlockPos) const override { throw std::logic_error("block entity"); }
+    std::pair<std::uint8_t, std::uint8_t> light(DimensionId, BlockPos) const override { throw std::logic_error("light"); }
+};
+
+// Observe each recipient's decoded stream after the caller's flush.
+struct Client {
+    explicit Client(const VersionBundle& bundle) : wire(bundle.protocol) {}
+    server::Wire wire;
+    MemoryNetwork net;
+    MemoryOutbox out{net};
+    std::map<ConnId, std::size_t> read;
+
+    std::shared_ptr<MemoryPeer> connect() {
+        auto p = net.connect(wire.ids().protocol());
+        net::JoinRequest login;
+        login.peer = p;
+        net.admit(std::move(login));
+        return p;
+    }
+    std::vector<Bytes> take(ConnId id) {
+        out.flush();
+        const auto& packets = net.delivered(id).frames;
+        std::vector<Bytes> result;
+        auto& next = read[id];
+        while (next < packets.size()) {
+            protocol::FrameDecoder decoder;
+            decoder.set_compression(net.threshold());
+            decoder.feed(packets[next++]).value();
+            result.push_back(decoder.next().value().value());
+            require(!decoder.buffered(), "single packet frame");
+        }
+        return result;
+    }
+    std::int32_t packet(std::string_view name) const {
+        return wire.ids().id(protocol::State::play, protocol::Bound::clientbound, name);
+    }
+    void spawn(const Bytes& bytes, std::int32_t number, const Entity& e, protocol::Uuid uuid) const {
+        protocol::Reader reader(bytes);
+        const auto& tables = *protocol::ContentTables::for_protocol(wire.ids().protocol());
+        const auto type = tables.entity_type(entity_type_name(e.kind, entity_payload(e)));
+        require(reader.varint() == packet("add_entity") && reader.varint() == number && reader.uuid() == uuid &&
+                reader.varint() == type.value(), "connection-local ID, UUID and type");
+        require(reader.f64() == e.position.x && reader.f64() == e.position.y && reader.f64() == e.position.z, "current position");
+    }
+};
+} // namespace
+
+CIRCUIT_TEST("entity view keeps per-connection IDs across distance changes within a watched column") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        Scene scene(bundle);
+        constexpr EntityId second{first.value + 1};
+        scene.entities = {item(first, 1.5), item(second, 9.5)};
+        EntityView view(bundle, 50);
+        Client c(bundle);
+        view.join(c.connect(), camera(1.5, 0));
+        view.join(c.connect(), camera(9.5, 0));
+        view.publish(scene, c.out);
+        const auto left = c.take(a), right = c.take(b);
+        require(left.size() == 6 && right.size() == 6 && left[3] == c.wire.chunk_batch_finished(1), "chunk before spawn");
+        c.spawn(left[4], 50, scene.entities[0], {saved.high, saved.low});
+        c.spawn(right[4], 50, scene.entities[1], {saved.high, saved.low + 1});
+        require(scene.reads == 2 && view.resolve(a, 50) == EntityView::Target{world, first} &&
+                view.resolve(b, 50) == EntityView::Target{world, second}, "the same number can mean different logical IDs");
+        require(!view.resolve(a, 1) && !view.network_id(a, {world, second}), "reserved and invisible IDs do not resolve");
+        view.move(a, camera(5.5, 4));
+        view.publish(scene, c.out);
+        const auto more = c.take(a);
+        require(more.size() == 2 && c.take(b).empty() && view.network_id(a, {world, second}) == 51, "inclusive radius boundary");
+        view.move(a, camera(5.51, 4));
+        view.publish(scene, c.out);
+        require(c.take(a) == std::vector<Bytes>{c.wire.remove_entities({50})} && !view.resolve(a, 50), "hide beyond range");
+        view.move(a, camera(5.5, 4));
+        view.publish(scene, c.out);
+        const auto again = c.take(a);
+        require(again.size() == 2 && again[0] == left[4] && again[1] == left[5], "repeat full spawn and metadata on re-entry");
+        scene.entities[1].stack.count = 1;
+        scene.changed({second});
+        view.publish(scene, c.out);
+        const auto metadata = c.take(a), other = c.take(b);
+        const auto stone = protocol::ContentTables::for_protocol(bundle.protocol)->item_id("minecraft:stone").value();
+        require(metadata == std::vector<Bytes>{c.wire.item_metadata(51, {stone, 1, 0, {}})} &&
+                other == std::vector<Bytes>{c.wire.item_metadata(50, {stone, 1, 0, {}})} && scene.reads == 1, "one read, distinct metadata IDs");
+    }
+}
+
+CIRCUIT_TEST("entity view follows moves across disjoint and overlapping columns then retires a rekeyed ID") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        Scene scene(bundle);
+        scene.entities = {item(first, -0.25)};
+        EntityView view(bundle, 17);
+        Client c(bundle);
+        view.join(c.connect(), camera(-1));
+        view.join(c.connect(), camera(1));
+        const auto actor = c.connect();
+        const auto wide = actor->id();
+        view.join(actor, camera(1, 64, 1));
+        view.publish(scene, c.out);
+        require(c.take(a).size() == 6 && c.take(b).size() == 4 && c.take(wide).size() == 14, "first column membership");
+        auto& e = scene.entities[0];
+        e.position.x = 0.25;
+        scene.changed({first});
+        view.publish(scene, c.out);
+        const auto incoming = c.take(b);
+        require(incoming.size() == 2 && c.take(a) == std::vector<Bytes>{c.wire.remove_entities({17})} && !view.resolve(a, 17),
+                "a cross-column move drops the old audience");
+        c.spawn(incoming.front(), 17, e, {saved.high, saved.low});
+        require(c.take(wide) == std::vector<Bytes>{c.wire.entity_position(17, e.position, 0, 0, false)} && scene.reads == 1,
+                "a continuing viewer gets one movement and keeps the same number");
+        e.id.value += 1;
+        scene.changed({first, e.id});
+        view.publish(scene, c.out);
+        const auto rekeyed = c.take(b);
+        require(rekeyed.size() == 3 && rekeyed.front() == c.wire.remove_entities({17}) && c.take(wide) == rekeyed &&
+                c.take(a).empty() && !view.resolve(b, 17) && view.resolve(b, 18) == EntityView::Target{world, e.id},
+                "remove old reference before new spawn");
+        c.spawn(rekeyed[1], 18, e, {saved.high, saved.low});
+        view.publish(scene, c.out);
+        require(!c.out.pending() && scene.reads == 2, "a paused repeat skips all entity reads and updates");
+    }
+}
+
+CIRCUIT_TEST("entity view hides unloaded and pending items and rejects the previous network ID on return") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        auto engine = make_engine(bundle, 7);
+        Admissions admit;
+        EntityView view(bundle, 200);
+        Client c(bundle);
+        view.join(c.connect(), camera(4.5));
+        auto step = [&](std::vector<CommandBody> commands) {
+            engine->advance(admit(std::move(commands)));
+            view.publish(*engine, c.out);
+            return c.take(a);
+        };
+        require(step({ticket(1, {}, 0)}).size() == 4, "empty initial column");
+        const auto first_show = step({place({4, -1, 0}, blocks::stone()), SpawnItem{{4.5, 0, 0.5}, {}, {items::stone, 3}}});
+        require(first_show.size() == 2 && view.resolve(a, 200) == EntityView::Target{world, {1}}, "new item");
+        c.spawn(first_show.front(), 200, engine->entity(world, {1}).value(), {0x43697263756974ULL, 1});
+        const auto gone = step({RemoveTicket{1}});
+        require(gone.size() == 2 && gone.front() == c.wire.forget_chunk(0, 0) && gone.back() == c.wire.remove_entities({200}) &&
+                !view.resolve(a, 200), "unloading hides the old logical entity");
+        const auto pending = step({ticket(2, {}, 0)});
+        require(pending.size() == 3 && !view.resolve(a, 201) && !engine->entity(world, {1}), "no spawn while awaiting return");
+        const auto returned = step({});
+        require(returned.size() >= 2 && !view.resolve(a, 200) && view.resolve(a, 201) == EntityView::Target{world, {2}},
+                "new ID on the return tick");
+        c.spawn(returned[returned.size() - 2], 201, engine->entity(world, {2}).value(), {0x43697263756974ULL, 2});
+        require(step({RemoveEntity{{2}}}) == std::vector<Bytes>{c.wire.remove_entities({201})} && !view.resolve(a, 201), "true removal");
+    }
+}
+
+CIRCUIT_TEST("entity view isolates slot reuse and does not recycle IDs after dimension changes") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        Scene scene(bundle);
+        scene.entities = {item(first, 1), item({first.value + 1}, 10)};
+        EntityView view(bundle, 4);
+        Client c(bundle);
+        auto old = c.connect();
+        view.join(old, camera(1, 1));
+        view.publish(scene, c.out);
+        c.net.leave(a); // leave still waiting in the inbox, old frames still staged
+        auto peer = c.connect();
+        const auto next = peer->id();
+        require(next.slot == a.slot && next.generation == 2 && view.join(peer, camera(10, 1)), "same-slot replacement");
+        view.move(a, camera(1));
+        view.leave(a);
+        require(!view.join(old, camera(1)) && !view.resolve(a, 4), "old callbacks stay retired");
+        view.publish(scene, c.out);
+        require(c.take(a).empty() && c.take(next).size() == 6 && !view.network_id(a, {world, first}) &&
+                view.resolve(next, 4) == EntityView::Target{world, scene.entities[1].id}, "no stale output or input");
+        auto different = camera(10, 1);
+        different.dimension = DimensionId::the_nether;
+        view.move(next, different);
+        view.publish(scene, c.out);
+        require(c.take(next).size() == 4 && !view.resolve(next, 4), "no cross-dimension subscription");
+        view.move(next, camera(10, 1));
+        view.publish(scene, c.out);
+        require(c.take(next).size() == 6 && !view.resolve(next, 4) && view.network_id(next, {world, scene.entities[1].id}) == 5,
+                "respawn keeps the connection's counter");
+        view.leave(next);
+        scene.changed({first});
+        view.publish(scene, c.out);
+        require(!c.out.pending() && !scene.reads && !view.resolve(next, 5), "no recipients or reads after leave");
+    }
+}
+
+CIRCUIT_TEST("entity view waits for the actual chunk batch and emits both protocols' entity payloads") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        Scene scene(bundle);
+        for (auto kind : {EntityKind::item, EntityKind::falling_block, EntityKind::primed_tnt, EntityKind::arrow,
+                          EntityKind::snowball, EntityKind::minecart, EntityKind::boat, EntityKind::experience_orb}) {
+            Entity e;
+            e.id.value = first.value + scene.entities.size();
+            e.uuid = {saved.high, saved.low + scene.entities.size()};
+            e.kind = kind;
+            e.position = {48.5, 3.25, 48.5};
+            if (kind == EntityKind::item) e.stack = {items::stone, 3};
+            if (kind == EntityKind::falling_block) e.carried = blocks::stone();
+            if (kind == EntityKind::primed_tnt) e.fuse = 42;
+            if (kind == EntityKind::boat) e.variant = 2;
+            if (kind == EntityKind::experience_orb) e.experience = 13;
+            scene.entities.push_back(e);
+        }
+        EntityView view(bundle, 20);
+        Client c(bundle);
+        view.join(c.connect(), camera(0.5, 80, 3));
+        view.publish(scene, c.out);
+        require(c.take(a).size() == 35 && !view.resolve(a, 20) && !scene.reads, "nothing before the far corner is sent");
+        view.publish(scene, c.out);
+        const auto packets = c.take(a);
+        require(packets.at(18) == c.wire.chunk_batch_finished(17), "frozen second batch");
+        std::size_t index = 19;
+        const auto& tables = *protocol::ContentTables::for_protocol(bundle.protocol);
+        for (const auto& e : scene.entities) {
+            const auto id = 20 + static_cast<int>(e.id.value - first.value);
+            require(view.resolve(a, id) == EntityView::Target{world, e.id}, "logical order");
+            const auto& bytes = packets.at(index++);
+            if (e.kind == EntityKind::experience_orb && bundle.protocol == 769) {
+                protocol::Reader orb(bytes);
+                require(orb.varint() == c.packet("add_experience_orb") && orb.varint() == id &&
+                        orb.f64() == 48.5 && orb.f64() == 3.25 && orb.f64() == 48.5 && orb.i16() == 13 && !orb.remaining(),
+                        "legacy orb has a short value and no UUID");
+                continue;
+            }
+            c.spawn(bytes, id, e, {e.uuid.high, e.uuid.low});
+            if (e.kind == EntityKind::item)
+                require(packets.at(index++) == c.wire.item_metadata(id, {tables.item_id("minecraft:stone").value(), 3, 0, {}}),
+                        "item stack follows spawn");
+            if (e.kind == EntityKind::falling_block)
+                require(bytes == c.wire.spawn_entity(id, {e.uuid.high, e.uuid.low}, tables.entity_type("minecraft:falling_block").value(),
+                                                     e.position, 0, 0, 0, tables.state_id("minecraft:stone").value(), {}),
+                        "carried block in spawn data");
+            if (e.kind == EntityKind::primed_tnt) require(packets.at(index++) == c.wire.tnt_metadata(id, 42), "initial fuse");
+            if (e.kind == EntityKind::experience_orb)
+                require(packets.at(index++) == c.wire.orb_metadata(id, 13), "modern orb has a separate value");
+        }
+        require(index == packets.size(), "no extra packets");
+        scene.entities[2].fuse = 41;
+        scene.changed({scene.entities[2].id});
+        view.publish(scene, c.out);
+        require(c.take(a) == std::vector<Bytes>{c.wire.tnt_metadata(22, 41)}, "only the fuse changed");
+    }
+}
+
+CIRCUIT_TEST("entity view fails explicitly before network IDs wrap into the reserved range") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        Scene scene(bundle);
+        scene.entities = {item(first, 0.5)};
+        EntityView view(bundle, INT32_MAX);
+        Client c(bundle);
+        view.join(c.connect(), camera(0));
+        view.publish(scene, c.out);
+        require(view.resolve(a, INT32_MAX) == EntityView::Target{world, first}, "last legal number is usable");
+        c.take(a);
+        scene.entities.push_back(item({first.value + 1}, 3));
+        scene.changed({scene.entities.back().id});
+        bool refused = false;
+        try {
+            view.publish(scene, c.out);
+        } catch (const std::overflow_error&) {
+            refused = true;
+        }
+        require(refused && !c.out.pending() && !view.network_id(a, {world, scene.entities.back().id}) &&
+                view.resolve(a, INT32_MAX) == EntityView::Target{world, first}, "no wrapped alias or partial spawn");
+    }
+}

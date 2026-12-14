@@ -71,6 +71,17 @@ void ChunkWatchers::move(ConnId id, ChunkKey center, std::uint8_t radius) {
     observer.pending = true;
 }
 
+bool ChunkWatchers::watching(ConnId id, ChunkKey key) const {
+    const auto it = columns_.find(key);
+    return it != columns_.end() && it->second.generation && it->second.subscribers.contains(id);
+}
+
+std::vector<ConnId> ChunkWatchers::watchers(ChunkKey key) const {
+    const auto it = columns_.find(key);
+    if (it == columns_.end() || !it->second.generation) return {};
+    return watchers(key, *it->second.generation);
+}
+
 std::vector<ConnId> ChunkWatchers::watchers(ChunkKey key, std::uint32_t generation) const {
     const auto it = columns_.find(key);
     if (it == columns_.end() || it->second.generation != generation) return {};
@@ -78,7 +89,7 @@ std::vector<ConnId> ChunkWatchers::watchers(ChunkKey key, std::uint32_t generati
     return {ids.begin(), ids.end()};
 }
 
-void ChunkWatchers::refresh(const runtime::Engine& engine, net::Outbox& out) {
+void ChunkWatchers::refresh(const runtime::Engine& engine, net::Outbox& out, Changes& changes) {
     for (const auto& update : chunks_.light_updates(engine)) {
         const auto ids = watchers(update.key, update.generation);
         if (!ids.empty()) out.send(ids, out.share(update.bytes));
@@ -97,25 +108,32 @@ void ChunkWatchers::refresh(const runtime::Engine& engine, net::Outbox& out) {
             auto& observer = observers_.at(id);
             observer.known.erase(key);
             observer.pending = true;
-            if (column.generation) out.send(id, wire_.forget_chunk(pos.x, pos.z));
+            if (column.generation) {
+                out.send(id, wire_.forget_chunk(pos.x, pos.z));
+                changes.forgot.insert(id);
+            }
         }
         chunks_.forget(key);
         columns_.erase(it);
     }
 }
 
-void ChunkWatchers::prune(ConnId id, Observer& observer, net::Outbox& out) {
+void ChunkWatchers::prune(ConnId id, Observer& observer, net::Outbox& out, Changes& changes) {
     std::erase_if(observer.known, [&](ChunkKey key) {
         // Keep one extra ring of already sent chunks across small movements.
         const bool sent = columns_.at(key).generation.has_value();
         if (chebyshev_distance(key.pos, observer.center.pos) <= observer.radius + (sent ? 1 : 0)) return false;
-        if (sent) out.send(id, wire_.forget_chunk(key.pos.x, key.pos.z));
+        if (sent) {
+            out.send(id, wire_.forget_chunk(key.pos.x, key.pos.z));
+            changes.forgot.insert(id);
+        }
         detach(id, key);
         return true;
     });
 }
 
-void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine, net::Outbox& out, Frames& frames) {
+void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine, net::Outbox& out, Frames& frames,
+                                Changes& changes) {
     if (observer.peer->queued_bytes() > soft_limit_) return;
     const auto id = observer.peer->id();
     const auto [dimension, center] = observer.center;
@@ -140,17 +158,19 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
         auto [it, fresh] = columns_.try_emplace(key);
         auto& column = it->second;
         if (fresh || column.generation) {
-            auto& frame = frames[key];
+            auto& [frame, entities] = frames[key];
             if (!frame) {
                 auto packet = chunks_.chunk(engine, key);
                 if (packet) {
                     frame = out.share(packet->bytes);
+                    entities = std::move(packet->entities);
                     column.generation = packet->generation;
                 }
             }
             if (frame) {
                 if (!count) out.send(id, wire_.chunk_batch_start());
                 out.send(id, frame);
+                if (!entities.empty()) changes.introduced[id].insert(entities.begin(), entities.end());
                 ++count;
             }
         }
@@ -160,7 +180,8 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
     if (count) out.send(id, wire_.chunk_batch_finished(count));
 }
 
-void ChunkWatchers::publish(const runtime::Engine& engine, net::Outbox& out) {
+ChunkWatchers::Changes ChunkWatchers::publish(const runtime::Engine& engine, net::Outbox& out) {
+    Changes changes;
     for (auto& [id, observer] : observers_) {
         if (!observer.recenter) continue;
         const auto pos = observer.center.pos;
@@ -168,16 +189,17 @@ void ChunkWatchers::publish(const runtime::Engine& engine, net::Outbox& out) {
         observer.recenter = false;
     }
     if (published_ != engine.time()) {
-        refresh(engine, out);
+        refresh(engine, out, changes);
         published_ = engine.time();
     }
     for (auto& [id, observer] : observers_)
-        if (observer.pending) prune(id, observer, out);
+        if (observer.pending) prune(id, observer, out, changes);
     // Finish all detachments first. Each frame then belongs to exactly
     // one column generation throughout this round, even while paused.
     Frames frames;
     for (auto& [id, observer] : observers_)
-        if (observer.pending) send_batch(observer, engine, out, frames);
+        if (observer.pending) send_batch(observer, engine, out, frames, changes);
+    return changes;
 }
 
 } // namespace circuit::view
