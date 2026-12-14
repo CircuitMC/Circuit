@@ -57,7 +57,9 @@ def invoke(binary, version, path, ticks, fingerprint, reference=None):
     return fields
 
 
-def run(binary, version, paths, ticks, repetitions, cpu):
+def run(binary, version, paths, ticks, repetitions, cpu, order="fixed"):
+    if order not in ("fixed", "alternating"):
+        raise ValueError("unknown workload order")
     if ticks <= 0 or repetitions <= 0:
         raise ValueError("ticks and repetitions must be positive")
     if len({path.stem for path in paths}) != len(paths):
@@ -70,11 +72,14 @@ def run(binary, version, paths, ticks, repetitions, cpu):
     checks = {p: invoke(binary, version, p, ticks, inputs[p]) for p in paths}
     rows = []
     for repetition in range(1, repetitions + 1):
-        for path in paths:
+        reverse = order == "alternating" and repetition % 2 == 0
+        for path in reversed(paths) if reverse else paths:
             row = invoke(binary, version, path, ticks, inputs[path], checks[path])
-            rows.append(f"{row} build={build} cpu={cpu} repeat={repetition} repeats={repetitions}")
+            rows.append(f"{row} build={build} cpu={cpu} repeat={repetition} repeats={repetitions} order={order}")
     if sha256(binary) != build:
         raise ValueError("benchmark binary changed during the run")
+    if any(sha256(p) != digest for p, digest in inputs.items()):
+        raise ValueError("workload changed during the run")
     return rows
 
 
@@ -86,6 +91,7 @@ if __name__ == "__main__":
     parser.add_argument("--ticks", type=int, required=True)
     parser.add_argument("--repetitions", type=int, required=True)
     parser.add_argument("--cpu", type=int, required=True)
+    parser.add_argument("--order", choices=("fixed", "alternating"), default="fixed")
     args = parser.parse_args()
     try:
         for row in run(**vars(args)):

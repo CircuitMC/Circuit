@@ -96,16 +96,20 @@ void encode_section(protocol::Writer& w, const std::array<std::int32_t, 4096>& s
     if (length_prefixed) w.varint(0);
 }
 
+const SectionLight& uncomputed_light() {
+    static const SectionLight full = [] {
+        SectionLight sample;
+        sample.sky.fill(0xff);
+        return sample;
+    }();
+    return full;
+}
+
 void write_light(protocol::Writer& w, const ColumnLight* light, WorldShape shape, std::span<const std::int32_t> sections) {
     const auto count = shape.height / 16;
     const auto words = static_cast<std::size_t>((count + 2 + 63) / 64);
     std::vector<std::uint64_t> sky_mask(words), block_mask(words), sky_empty(words), block_empty(words);
     std::vector<const std::array<std::uint8_t, 2048>*> sky_arrays, block_arrays;
-    static const std::array<std::uint8_t, 2048> full = [] {
-        std::array<std::uint8_t, 2048> a;
-        a.fill(0xFF);
-        return a;
-    }();
     const auto bit = [](std::vector<std::uint64_t>& mask, std::int32_t index) {
         mask[static_cast<std::size_t>(index / 64)] |= std::uint64_t{1} << (index % 64);
     };
@@ -119,7 +123,7 @@ void write_light(protocol::Writer& w, const ColumnLight* light, WorldShape shape
             bit(block_empty, index);
         } else if (s >= count || !light) {
             bit(sky_mask, index);
-            sky_arrays.push_back(&full);
+            sky_arrays.push_back(&uncomputed_light().sky);
             bit(block_empty, index);
         } else {
             const auto& l = (*light)[static_cast<std::size_t>(s)];

@@ -4,8 +4,10 @@
 #include "../../src/net/login.hpp"
 #include "../../src/server/registries.hpp"
 #include "../support/check.hpp"
+#include "session_fixture.hpp"
 #include <pace/operation.hpp>
 #include <pace/run.hpp>
+#include <pace/task_group.hpp>
 #include <algorithm>
 #include <array>
 #include <barrier>
@@ -447,7 +449,7 @@ pace::task<void> send_encrypted(Client& client, Bytes frames) {
     co_await client.socket.write_all(frames);
 }
 
-pace::task<void> accepted(Client& client, int version, bool pipeline = false) {
+pace::task<void> accepted(Client& client, int version, bool pipeline = false, std::string_view expected_name = "Verified") {
     if (client.threshold >= 0) {
         const auto compression = co_await client.next();
         protocol::Reader r(compression);
@@ -457,7 +459,7 @@ pace::task<void> accepted(Client& client, int version, bool pipeline = false) {
     const auto success = co_await client.next();
     protocol::Reader r(success);
     const auto expected = verified_profile();
-    require(r.varint() == 2 && r.uuid().value().text() == expected.uuid && r.string() == expected.name,
+    require(r.varint() == 2 && r.uuid().value().text() == expected.uuid && r.string() == expected_name,
             "authenticated identity on the wire");
     require(r.varint() == 2 && r.string() == "textures" && r.string() == "dGV4dHVyZXM=" && r.boolean().value() &&
             r.string() == "c2ln" && r.string() == "other" && r.string() == "value" && !r.boolean().value() && !r.remaining(),
@@ -517,6 +519,58 @@ CIRCUIT_TEST("encrypted login authenticates the server digest and preserves prof
                 }
             });
         }
+    }
+}
+
+CIRCUIT_TEST("HTTPS session binds encrypted login to the digest and admits only confirmed profiles on both protocols") {
+    for (int version : {769, 772}) {
+        net::VerifySession provider;
+        net::ListenerConfig config{.version = version == 769 ? "java-1.21.4" : "java-1.21.8", .compression_threshold = 1};
+        config.verify_session = [&](const auth::login_request& request) { return provider(request); };
+        probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+            test::SessionServer server(io);
+            provider = net::session_verifier(server.options());
+            co_await pace::with_task_group([&](pace::task_group& group) -> pace::task<void> {
+                const std::array<std::string, 3> responses{
+                    "HTTP/1.1 204 No Content\r\n\r\n",
+                    server.ok(R"({"id":"0123456789abcdef0123456789abcdef","name":"Other"})"),
+                    server.ok(server.profile)};
+                for (std::size_t i = 0; i < responses.size(); ++i) {
+                    auto reply = group.spawn(server.reply(responses[i]));
+                    Client client{co_await pace::tcp::connect(io, endpoint), config.compression_threshold};
+                    const auto key = co_await exchange(client, version);
+                    const auto get = co_await reply;
+                    require(get.starts_with("GET /session/minecraft/hasJoined?username=claimed&serverId=" + key.digest +
+                                            " HTTP/1.1\r\n"), "hasJoined uses this connection's digest");
+                    if (i < 2) {
+                        co_await disconnected(client, i == 0 ? "Failed to verify" : "unavailable");
+                        require(host.joins.empty(), "no admission after rejection or a mismatched name");
+                        continue;
+                    }
+                    co_await accepted(client, version, false, "Claimed");
+                    co_await send_encrypted(client, client.frame(Writer().varint(7).varint(0)));
+                    co_await client.registries(version, false);
+                    require(host.joins.empty(), "a confirmed profile still needs the finish acknowledgement");
+                    co_await send_encrypted(client, client.frame(Writer().varint(3)));
+                    co_await client.closed();
+                    require(host.joins.size() == 1, "one admission");
+                    const auto& identity = host.joins.front().identity;
+                    const auto expected = verified_profile();
+                    require(identity.verified && identity.uuid == expected.uuid && identity.name == "Claimed" &&
+                            identity.properties == expected.properties, "HTTPS identity at the play boundary");
+                }
+
+                auto options = server.options();
+                options.timeout = 150ms;
+                provider = net::session_verifier(options);
+                Client stalled{co_await pace::tcp::connect(io, endpoint), config.compression_threshold};
+                (void)co_await exchange(stalled, version);
+                auto session = co_await server.accept();
+                (void)co_await test::SessionServer::request(session);
+                co_await disconnected(stalled, "unavailable");
+                require(host.joins.size() == 1, "a stalled session service cannot add another player");
+            });
+        });
     }
 }
 

@@ -29,7 +29,7 @@ PHASE_TITLES = ["commands", "block ticks", "fluid ticks", "chunk stage", "random
 CONDITIONS = ("wl", "ticks", "loaded", "version", "engine", "mode", "trace", "seed", "rules", "packs", "input", "task_times",
               "settle", "peak", "start", "tickets", "presences", "initial_blocks", "random", "random_tick", "commands",
               "events", "blocks", "block_entities", "entities", "scheduled", "draws", "end_random", "end_random_tick",
-              "build", "cpu", "repeats")
+              "build", "cpu", "repeats", "order")
 
 
 def check_samples(name, row):

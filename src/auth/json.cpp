@@ -164,11 +164,18 @@ struct JsonParser {
         if (literal("null")) return j;
         // Numbers: JSON syntax, parsed as double.
         const auto start = at;
-        if (at < text.size() && text[at] == '-') ++at;
-        while (at < text.size() && (std::isdigit(static_cast<unsigned char>(text[at])) || text[at] == '.' || text[at] == 'e'
-                                    || text[at] == 'E' || text[at] == '+' || text[at] == '-'))
-            ++at;
-        if (at == start) return error("unexpected character");
+        const auto digits = [&] {
+            const auto first = at;
+            while (at < text.size() && std::isdigit(static_cast<unsigned char>(text[at]))) ++at;
+            return at != first;
+        };
+        literal("-");
+        if (!literal("0") && !digits()) return error("bad number");
+        if (literal(".") && !digits()) return error("bad fraction");
+        if (literal("e") || literal("E")) {
+            if (!literal("+")) literal("-");
+            if (!digits()) return error("bad exponent");
+        }
         double v{};
         const auto [end, ec] = std::from_chars(text.data() + start, text.data() + at, v);
         if (ec != std::errc{} || end != text.data() + at || !std::isfinite(v)) return error("bad number");
