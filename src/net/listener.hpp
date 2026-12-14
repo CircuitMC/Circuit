@@ -19,6 +19,7 @@ namespace circuit::net {
 class BoundedInbox;
 class Login;
 class PacketStream;
+class Output;
 
 // The provider is awaited under the connection's existing deadline and
 // cancellation token. The request is valid until that operation completes.
@@ -32,7 +33,10 @@ struct ListenerConfig {
     bool offline_login{}; // explicit opt-in, incompatible with online verification
     std::int32_t compression_threshold{256}; // negative disables compression
     VerifySession verify_session{}; // enables online login, otherwise status only unless offline_login
-    bool play_input{}; // keep admitted connections open and forward raw play packets
+    bool play_input{}; // keep admitted connections open for play input and output
+    std::size_t max_queued_bytes{16 * 1024 * 1024}; // per peer, including an outstanding write
+    std::size_t max_staged_bytes{64 * 1024 * 1024}; // per producer, before flush
+    std::chrono::milliseconds write_timeout{5'000}; // each write and the final drain after kick
 };
 
 // Start and stop on the owning reactor. Both calls are idempotent and
@@ -44,6 +48,10 @@ public:
     Listener(const Listener&) = delete;
     Listener& operator=(const Listener&) = delete;
     [[nodiscard]] pace::tcp::endpoint local_endpoint() const { return listener_.local_endpoint(); }
+    // One producer per calling thread. Flush orders all producers for
+    // this listener. A full staging area throws length_error. Exceeding a
+    // peer's queue limit closes that connection on flush.
+    [[nodiscard]] std::unique_ptr<Outbox> outbox() const;
     void start();
     void stop();
 
@@ -51,8 +59,10 @@ private:
     pace::task<void> accept();
     pace::task<void> connection(pace::tcp::stream socket, pace::deadline deadline);
     pace::task<std::optional<JoinRequest>> negotiate(PacketStream& stream);
-    class ConnectionPeer;
-    pace::task<void> play(PacketStream stream, std::shared_ptr<ConnectionPeer> peer);
+    struct Session;
+    pace::task<void> play(std::shared_ptr<Session> session);
+    pace::task<void> write(std::shared_ptr<Session> session);
+    void finish(Session& session);
     pace::task<bool> read_batch(PacketStream& stream, ConnId id);
 
     pace::tcp::listener listener_;
@@ -61,7 +71,7 @@ private:
     PlayHost& host_;
     BoundedInbox* inbox_;
     std::unique_ptr<Login> login_;
-    bool play_input_;
+    std::shared_ptr<Output> output_;
     std::uint32_t next_slot_{1};
     std::vector<ConnId> free_slots_;
     std::chrono::milliseconds timeout_;

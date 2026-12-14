@@ -2,11 +2,11 @@
 #include "listener.hpp"
 #include "inbox.hpp"
 #include "login.hpp"
+#include "outbox.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/protocol/packets.hpp>
 #include <pace/operation.hpp>
 #include <array>
-#include <atomic>
 #include <format>
 #include <limits>
 #include <stdexcept>
@@ -43,31 +43,29 @@ pace::task<void> pause_reader(pace::cancellation_token drained) {
 }
 } // namespace
 
-class Listener::ConnectionPeer final : public Peer {
-public:
-    ConnectionPeer(ConnId id, std::int32_t protocol) : id_(id), protocol_(protocol) {}
-    ConnId id() const override { return id_; }
-    std::int32_t protocol() const override { return protocol_; }
-    bool closed() const override { return closed_.load(); }
-    std::size_t queued_bytes() const override { return 0; }
-    void close() { closed_.store(true); }
+struct Listener::Session {
+    Session(PacketStream stream, std::shared_ptr<ConnectionPeer> peer, pace::cancellation_token stop)
+        : stream(std::move(stream)), peer(std::move(peer)) { closing.link(stop); }
 
-private:
-    ConnId id_;
-    std::int32_t protocol_;
-    std::atomic<bool> closed_{};
+    PacketStream stream;
+    std::shared_ptr<ConnectionPeer> peer;
+    pace::cancellation_source closing;
+    bool kicked{};
 };
 
 Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost& host, const ListenerConfig& config)
     : listener_(io, std::move(endpoint)), host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)),
-      play_input_(config.play_input), timeout_(config.timeout) {
+      timeout_(config.timeout) {
     const auto bundle = contracts::BundleRegistry::find(config.version);
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
     if (timeout_.count() <= 0) throw std::invalid_argument("connection timeout must be positive");
+    if (!config.max_queued_bytes || !config.max_staged_bytes || config.write_timeout.count() <= 0)
+        throw std::invalid_argument("play output limits must be positive");
     if (config.offline_login && config.verify_session) throw std::invalid_argument("conflicting login modes");
     if (config.offline_login || config.verify_session)
         login_ = std::make_unique<Login>(**bundle, config.compression_threshold, config.verify_session);
+    if (login_ && config.play_input) output_ = std::make_shared<Output>(io, ids->protocol(), config);
     intention_ = ids->id(State::handshaking, Bound::serverbound, "intention");
     request_ = ids->id(State::status, Bound::serverbound, "status_request");
     ping_ = ids->id(State::status, Bound::serverbound, "ping_request");
@@ -80,7 +78,14 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     response_ = protocol::encode_frame(Writer().varint(response).string(json).bytes());
 }
 
-Listener::~Listener() = default;
+Listener::~Listener() {
+    if (output_) output_->stop();
+}
+
+std::unique_ptr<Outbox> Listener::outbox() const {
+    if (!output_) throw std::logic_error("play transport is disabled");
+    return Output::producer(output_);
+}
 
 void Listener::start() {
     if (started_ || stopping_.token().stop_requested()) return;
@@ -89,6 +94,7 @@ void Listener::start() {
 }
 
 void Listener::stop() {
+    if (output_) output_->stop();
     if (stopping_.request_cancellation()) listener_.close();
 }
 
@@ -127,8 +133,20 @@ pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline d
     }
     auto peer = std::make_shared<ConnectionPeer>(id, login_->protocol_number());
     request->peer = peer;
+    auto session = std::make_shared<Session>(std::move(stream), peer, stopping_.token());
+    if (output_) {
+        // Register before publishing the join. A consumer can respond
+        // immediately, even before admit() returns to the reactor.
+        output_->attach(peer, [this, weak = std::weak_ptr(session)](bool overflow) {
+            if (auto live = weak.lock(); live && !live->peer->closed()) {
+                if (overflow) finish(*live);
+                else live->stream.socket().context().spawn(write(std::move(live)));
+            }
+        });
+    }
     if (inbox_) {
         if (inbox_->try_admit(std::move(*request)) != BoundedInbox::Admission::accepted) {
+            if (output_) output_->detach(id);
             // No publication took place, so this ID is still unused.
             free_slots_.push_back(id);
             co_return;
@@ -136,7 +154,8 @@ pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline d
     } else {
         host_.admit(std::move(*request));
     }
-    co_await play(std::move(stream), std::move(peer));
+    if (output_) co_await play(std::move(session));
+    else finish(*session);
 }
 
 pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id) {
@@ -173,26 +192,78 @@ pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id) {
     co_return true;
 }
 
-pace::task<void> Listener::play(PacketStream stream, std::shared_ptr<ConnectionPeer> peer) {
-    if (play_input_) {
-        // The login deadline ended at admission. Listener stop still cancels
-        // an idle read. Each full batch hands the same stream to a new root.
-        bool more = false;
+pace::task<void> Listener::play(std::shared_ptr<Session> session) {
+    // Never move the socket while a write is outstanding. Each direction
+    // schedules a fresh root after a bounded amount of synchronous work.
+    bool more = false;
+    try {
+        more = co_await pace::with_cancellation(session->closing.token(),
+                                                read_batch(session->stream, session->peer->id()));
+    } catch (const std::system_error&) {
+        // A cancelled or failed read ends only this connection.
+    }
+    if (session->peer->closed()) co_return;
+    auto& io = session->stream.socket().context();
+    if (session->kicked && !io.stopped()) {
+        // Both socket operations have now ended. Half-close and discard a
+        // bounded tail so unread input cannot reset the final disconnect.
         try {
-            more = co_await pace::with_cancellation(stopping_.token(), read_batch(stream, peer->id()));
+            co_await pace::with_cancellation(stopping_.token(), session->stream.socket().close_gracefully());
         } catch (const std::system_error&) {
-            // A cancelled or failed read ends only this connection.
+            // Shutdown or peer failure still retires this connection once.
         }
-        auto& io = stream.socket().context();
-        if (more && !io.stopped()) {
-            io.spawn(play(std::move(stream), std::move(peer)));
-            co_return;
+    } else if (more && !io.stopped()) {
+        io.spawn(play(std::move(session)));
+        co_return;
+    }
+    finish(*session);
+}
+
+pace::task<void> Listener::write(std::shared_ptr<Session> session) {
+    if (session->peer->closed()) co_return;
+    const auto id = session->peer->id();
+    auto batch = output_->next(id);
+    if (batch.count == 0) {
+        finish(*session);
+        co_return;
+    }
+    Bytes joined;
+    if (batch.count > 1) {
+        joined.reserve(batch.bytes);
+        for (std::size_t i = 0; i < batch.count; ++i) {
+            const auto& frame = *batch.frames[i];
+            joined.insert(joined.end(), frame.begin(), frame.end());
         }
     }
-    stream.socket().close();
-    peer->close();
-    host_.leave(peer->id());
-    if (auto next = successor(peer->id())) free_slots_.push_back(*next);
+    try {
+        const auto& frames = batch.count == 1 ? *batch.frames.front() : joined;
+        co_await pace::with_options(session->stream.write(frames),
+                                    {.cancellation = session->closing.token(), .deadline = batch.deadline});
+    } catch (const std::system_error&) {
+        finish(*session);
+        co_return;
+    }
+    if (session->peer->closed()) co_return;
+    const bool more = output_->complete(id, batch);
+    auto& io = session->stream.socket().context();
+    if (batch.last) {
+        // The read task owns graceful close, including when it is paused
+        // for inbox capacity. No further write can follow a kick.
+        session->kicked = true;
+        session->closing.request_cancellation();
+    } else if (io.stopped()) finish(*session);
+    else if (more) io.spawn(write(std::move(session)));
+}
+
+void Listener::finish(Session& session) {
+    if (session.peer->closed()) return;
+    const auto id = session.peer->id();
+    session.closing.request_cancellation();
+    session.stream.socket().close();
+    if (output_) output_->detach(id);
+    session.peer->close();
+    host_.leave(id);
+    if (auto next = successor(id)) free_slots_.push_back(*next);
 }
 
 pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol::FrameDecoder& decoder, auth::Cfb8* decrypt) {
