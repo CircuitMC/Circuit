@@ -57,7 +57,7 @@ public:
         // The sample now visible was affected by the preceding tick's
         // changes, including those that nobody queried at the time.
         light_sources_ = std::move(changes_);
-        changes_ = changes_between(world_.previous, world_.current);
+        changes_ = project_changes(world_.previous, world_.current, world_.unchanged);
         events_.reset();
         persistence_.reset();
         candidates_.reset();
@@ -72,7 +72,7 @@ public:
         return *events_;
     }
     const PersistenceChanges& persistence() const override {
-        if (!persistence_) persistence_ = persistence_between(world_.previous, world_.current);
+        if (!persistence_) persistence_ = project_persistence(world_.previous, world_.current, world_.unchanged);
         return *persistence_;
     }
     const std::vector<ChunkKey>& light_candidates() const override {

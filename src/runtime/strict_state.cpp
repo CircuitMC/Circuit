@@ -57,21 +57,21 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
     for (const auto& c : state.chunks) {
         if (c.level != gameplay::ChunkLevel::unloaded) {
             if (c.saved_at) invalid("save tick on loaded column");
-            loaded.push_back(c.pos);
+            loaded.push_back({c.pos, {c.load, c.simulation}});
+            update_activity(c.pos);
         } else if (c.resumes) invalid("resume tick on saved column");
         if (auto* data = store.payload(c.pos)) {
             for (auto& e : data->entities) by_id.emplace(e->id, e.get());
-            for (const auto& pending : data->ticks) {
-                const auto& t = pending.tick;
-                if (t.suborder >= next_tick || !suborders.insert(t.suborder).second) invalid("scheduled tick order");
-                if ((pending.list != TickList::block && pending.list != TickList::fluid) ||
-                    !scheduled.emplace(pending.list, t.pos, t.block).second) invalid("scheduled tick");
-            }
         }
+    }
+    for (const auto& pending : state.ticks) {
+        const auto& t = pending.tick;
+        if (t.suborder >= next_tick || !suborders.insert(t.suborder).second) invalid("scheduled tick order");
+        if (!scheduled.emplace(pending.list, t.pos, t.block).second) invalid("scheduled tick");
     }
     for (const auto& [pos, entries] : store.awaiting_first_load())
         for (const auto& e : entries) by_id.emplace(e->id, e.get());
-    std::ranges::sort(loaded);
+    std::ranges::sort(loaded, {}, &Loaded::pos);
     for (const auto& event : events)
         if (!gameplay::in_world(shape, event.pos) || !store.record(chunk_of(event.pos))) invalid("event position");
     for (const auto& [name, s] : state.sequences)
@@ -95,7 +95,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
         slot->random = gameplay::initial_level_random(seed, id, options.level_random_seed);
         slot->random_tick = gameplay::initial_random_tick(seed, id, options.level_random_seed);
     }
-    current = snapshot();
+    current = snapshot(true);
     previous = current;
 }
 
@@ -157,15 +157,30 @@ void StrictWorld::restore(const WorldDump& state) {
             !maps.emplace(m.id, m).second) invalid("map");
 }
 
-WorldDump StrictWorld::snapshot() const {
+WorldDump StrictWorld::snapshot(bool initial) {
     auto out = header;
     out.tickets = tickets.list();
     for (const auto& [key, p] : inventories) out.players.push_back(p);
     for (const auto& [key, m] : maps) out.maps.push_back(m);
     for (auto id : contracts::level_order) {
-        const auto& src = level(id);
+        auto& src = level(id);
+        if (initial) src.store.append_to(out.level(id), header.time);
+        else if (src.store.modified())
+            src.store.refresh(out.level(id), std::as_const(previous).level(id), header.time);
+    }
+    gameplay::canonicalize(out);
+    for (auto id : contracts::level_order) {
+        auto& src = level(id);
+        const auto was_unchanged = std::exchange(unchanged[static_cast<std::size_t>(id)], initial || !src.store.modified());
+        if (src.store.empty() && src.players.empty() && !src.last_active) continue;
         auto& dst = out.level(id);
-        src.store.append_to(dst, header.time);
+        // The two dumps rotate at tick start. After two consecutive
+        // unchanged ticks the older buffer already has the right columns.
+        if (!initial && !src.store.modified() && !src.store.empty()) {
+            if (was_unchanged) dst = std::move(current.level(id));
+            else dst = std::as_const(previous).level(id);
+        }
+        src.store.published();
         dst.last_active = src.last_active;
         dst.random = src.random.state();
         dst.random_tick = src.random_tick;
@@ -173,9 +188,9 @@ WorldDump StrictWorld::snapshot() const {
         dst.next_block_entity_order = src.next_block_entity;
         dst.block_events.assign(src.events.begin(), src.events.end());
         dst.sequences.assign(src.sequences.begin(), src.sequences.end());
+        dst.presences.clear();
         for (const auto& [key, p] : src.players) dst.presences.push_back(p);
     }
-    gameplay::canonicalize(out);
     return out;
 }
 

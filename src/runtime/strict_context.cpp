@@ -109,7 +109,7 @@ bool StrictWorld::has_tick(TickList list, BlockPos pos, BlockType type) {
 void StrictWorld::add_tick(TickList list, BlockPos pos, BlockType type, Tick due, std::int8_t priority, std::uint32_t) {
     auto& lv = active();
     if (lv.next_tick == UINT64_MAX) throw std::overflow_error("strict: sub-order exhausted");
-    lv.store.ensure_payload(chunk_of(pos)).ticks.push_back({list, {pos, type, due, priority, lv.next_tick++}});
+    lv.store.schedule(list, {pos, type, due, priority, lv.next_tick++});
     lv.scheduled.emplace(list, pos, type);
 }
 
@@ -124,6 +124,18 @@ void StrictWorld::add_block_event(const BlockEvent& event, std::uint32_t) {
     lv.queued.insert(event);
 }
 
+BlockEntity* StrictWorld::block_entity(BlockPos pos) {
+    auto* result = active().find(pos);
+    if (result) active().store.touch(chunk_of(pos));
+    return result;
+}
+
+Entity* StrictWorld::entity(EntityId id) {
+    auto* result = active().find(id);
+    if (result) active().store.touch(owner(*result));
+    return result;
+}
+
 void StrictWorld::create_block_entity(BlockPos pos, BlockType kind) {
     auto& lv = active();
     if (lv.next_block_entity == UINT64_MAX) throw std::overflow_error("strict: block entity order exhausted");
@@ -131,11 +143,18 @@ void StrictWorld::create_block_entity(BlockPos pos, BlockType kind) {
     auto& entries = lv.store.ensure_payload(chunk_of(pos)).block_entities;
     BlockEntity be{kind, lv.next_block_entity++, std::vector<contracts::ItemStack>(gameplay::container_size(kind)), 0};
     entries.emplace_back(pos, std::make_unique<BlockEntity>(std::move(be)));
+    lv.update_activity(chunk_of(pos));
 }
 
 void StrictWorld::remove_block_entity(BlockPos pos) {
-    if (auto* data = active().store.payload(chunk_of(pos)))
-        std::erase_if(data->block_entities, [&](const auto& entry) { return entry.first == pos; });
+    auto& lv = active();
+    const auto c = chunk_of(pos);
+    if (auto* data = lv.store.payload(c)) {
+        if (std::erase_if(data->block_entities, [&](const auto& entry) { return entry.first == pos; })) {
+            lv.store.touch(c);
+            lv.update_activity(c);
+        }
+    }
 }
 
 std::vector<EntityId> StrictWorld::entities_in_cell(BlockPos cell) {
@@ -169,6 +188,7 @@ EntityId StrictWorld::spawn_entity(const Entity& prototype) {
     auto& e = *entries.emplace_back(std::make_unique<Entity>(prototype));
     e.id = {header.next_entity_id++};
     lv.by_id.emplace(e.id, &e);
+    lv.update_activity(c);
     return e.id;
 }
 
@@ -185,7 +205,10 @@ void StrictWorld::relocate_entity(EntityId id, contracts::Vec3 position) {
         if (it == src.end()) throw std::logic_error("strict: inconsistent entity index");
         dst.push_back(std::move(*it));
         src.erase(it);
+        lv.update_activity(from);
+        lv.update_activity(to);
     }
+    lv.store.touch(to);
     e->position = position;
 }
 
@@ -196,6 +219,7 @@ void StrictWorld::remove_entity(EntityId id) {
     const auto c = owner(*node.mapped());
     auto& entries = lv.store.entities(c);
     std::erase_if(entries, [id](const auto& e) { return e->id == id; });
+    lv.update_activity(c);
 }
 
 const PlayerInventory* StrictWorld::peek_player(PlayerKey key) { return lookup(inventories, key); }

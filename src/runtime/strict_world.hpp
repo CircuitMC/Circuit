@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "projection.hpp"
 #include "world_store.hpp"
 #include <circuit/gameplay/light.hpp>
 #include <circuit/runtime/strict.hpp>
@@ -34,7 +35,15 @@ using gameplay::WorldDump;
 struct StrictLevel {
     StrictLevel(contracts::WorldShape shape, const LevelDump& state);
     ColumnStore store;
-    std::vector<ChunkPos> loaded;
+    struct Loaded {
+        ChunkPos pos;
+        gameplay::ChunkLevels levels;
+    };
+    std::vector<Loaded> loaded;
+    bool tickets_changed{true};
+    std::optional<std::vector<ChunkPos>> random_order;
+    std::set<ChunkPos> entity_columns, block_entity_columns;
+    void update_activity(ChunkPos pos);
     std::unordered_map<EntityId, Entity*> by_id;
     std::map<PlayerKey, Presence> players;
     std::deque<BlockEvent> events;
@@ -74,7 +83,6 @@ public:
     StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options,
                 const WorldDump* initial);
     void advance(const std::vector<contracts::Command>& commands);
-    [[nodiscard]] WorldDump snapshot() const;
     [[nodiscard]] StrictLevel& level(DimensionId id) const { return *levels.at(static_cast<std::size_t>(id)); }
     [[nodiscard]] const gameplay::LightField& field(DimensionId id, ChunkPos chunk) const;
     [[nodiscard]] std::pair<std::uint8_t, std::uint8_t> sample(DimensionId id, BlockPos pos) const;
@@ -82,13 +90,16 @@ public:
     std::vector<contracts::TraceRecord> records;
     WorldDump previous;
     WorldDump current;
+    UnchangedColumns unchanged{};
 
 private:
     StrictLevel& active() const { return level(dimension()); }
     void restore(const WorldDump& initial);
+    [[nodiscard]] WorldDump snapshot(bool initial = false);
     void root(Phase phase, std::uint64_t index);
     void commands(const std::vector<contracts::Command>& inputs);
     void scheduled(TickList list);
+    void update_levels();
     void chunks();
     void random_ticks();
     void block_events();
@@ -116,13 +127,13 @@ private:
     std::size_t torch_turn_offs(BlockPos pos, Tick since, bool add) override;
     void add_block_event(const BlockEvent& event, std::uint32_t) override;
     const BlockEntity* peek_block_entity(BlockPos pos) override { return active().find(pos); }
-    BlockEntity* block_entity(BlockPos pos) override { return active().find(pos); }
+    BlockEntity* block_entity(BlockPos pos) override;
     void create_block_entity(BlockPos pos, BlockType kind) override;
     void remove_block_entity(BlockPos pos) override;
     std::vector<EntityId> entities_in_cell(BlockPos cell) override;
     std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override;
     const Entity* peek_entity(EntityId id) override { return active().find(id); }
-    Entity* entity(EntityId id) override { return active().find(id); }
+    Entity* entity(EntityId id) override;
     EntityId spawn_entity(const Entity& prototype) override;
     void relocate_entity(EntityId id, contracts::Vec3 position) override;
     void remove_entity(EntityId id) override;

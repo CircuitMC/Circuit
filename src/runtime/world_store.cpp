@@ -90,6 +90,12 @@ void Section::append_blocks(contracts::BlockPos origin, gameplay::LevelDump& lev
 using contracts::BlockPos;
 using contracts::ChunkPos;
 using contracts::Tick;
+using contracts::TickList;
+using gameplay::ScheduledTick;
+
+namespace {
+bool later(const ScheduledTick& a, const ScheduledTick& b) { return gameplay::tick_before(b, a); }
+} // namespace
 using gameplay::ChunkLevel;
 using gameplay::LevelDump;
 
@@ -120,6 +126,7 @@ inline void ColumnStore::visit([[maybe_unused]] ChunkPos pos) const {
 }
 
 ColumnStore::Entities& ColumnStore::entities(ChunkPos pos) {
+    touch(pos);
     visit(pos);
     const auto it = columns_.find(pos);
     return it == columns_.end() ? awaiting_[pos] : it->second.data().entities;
@@ -163,9 +170,16 @@ ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, 
             }))) throw std::invalid_argument("entity in unknown column");
         if (entity.returns && (!column || column->level == ChunkLevel::unloaded))
             throw std::invalid_argument("return outside loaded column");
+        if (entity.returns) returning_.insert(pos);
         entities(pos).push_back(std::make_unique<gameplay::Entity>(entity));
     }
-    for (const auto& pending : initial.ticks) owner(pending.tick.pos).data().ticks.push_back(pending);
+    for (const auto& [pos, column] : columns_)
+        if (column.record.resumes) resumes_.emplace(column.record.resumes, pos);
+    for (const auto& pending : initial.ticks) {
+        if (pending.list != TickList::block && pending.list != TickList::fluid)
+            throw std::invalid_argument("invalid tick list");
+        schedule(pending.list, pending.tick);
+    }
     for (const auto& entry : initial.turn_offs) owner(entry.first).data().turn_offs.push_back(entry);
 }
 
@@ -197,6 +211,7 @@ ColumnStore::Payload* ColumnStore::payload(ChunkPos pos) {
 }
 
 ColumnStore::Payload& ColumnStore::ensure_payload(ChunkPos pos) {
+    touch(pos);
     visit(pos);
     auto& column = columns_.at(pos);
     if (column.record.level == ChunkLevel::unloaded) throw std::logic_error("write to saved column");
@@ -224,12 +239,67 @@ std::optional<contracts::Generation> ColumnStore::generation(ChunkPos pos) const
     return std::nullopt;
 }
 
+void ColumnStore::index(const Column& column, bool add) {
+    if (!column.payload || column.record.resumes || !gameplay::block_ticking(column.record.simulation)) return;
+    for (std::size_t i = 0; i < ready_.size(); ++i) {
+        const auto& heap = column.payload->ticks[i];
+        if (heap.empty()) continue;
+        if (add) ready_[i].insert(heap.front());
+        else ready_[i].erase(heap.front());
+    }
+}
+
+void ColumnStore::resume(Tick now) {
+    while (!resumes_.empty() && resumes_.begin()->first <= now) {
+        const auto pos = resumes_.begin()->second;
+        resumes_.erase(resumes_.begin());
+        visit(pos);
+        auto& column = columns_.at(pos);
+        touch(pos);
+        column.record.resumes = 0;
+        index(column, true);
+    }
+}
+
+void ColumnStore::schedule(TickList list, ScheduledTick tick) {
+    auto& column = owner(tick.pos);
+    touch(contracts::chunk_of(tick.pos));
+    const auto i = static_cast<std::size_t>(list);
+    auto& heap = column.data().ticks.at(i);
+    const bool replace = !column.record.resumes && gameplay::block_ticking(column.record.simulation)
+                      && (heap.empty() || gameplay::tick_before(tick, heap.front()));
+    if (replace && !heap.empty()) ready_[i].erase(heap.front());
+    heap.push_back(tick);
+    std::ranges::push_heap(heap, later);
+    if (replace) ready_[i].insert(heap.front());
+}
+
+std::vector<ScheduledTick> ColumnStore::drain(TickList list, Tick now, std::size_t limit) {
+    const auto i = static_cast<std::size_t>(list);
+    auto& heads = ready_.at(i);
+    std::vector<ScheduledTick> due;
+    while (due.size() < limit && !heads.empty() && heads.begin()->due <= now) {
+        auto head = heads.extract(heads.begin());
+        due.push_back(head.value());
+        touch(contracts::chunk_of(head.value().pos));
+        auto& heap = owner(head.value().pos).payload->ticks[i];
+        std::ranges::pop_heap(heap, later);
+        heap.pop_back();
+        if (!heap.empty()) {
+            head.value() = heap.front();
+            heads.insert(std::move(head));
+        }
+    }
+    return due;
+}
+
 void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick now, const std::function<void()>& drop_cursor) {
     visit(pos);
     const auto next = gameplay::status_of(levels.load);
     auto it = columns_.find(pos);
     if (it == columns_.end()) {
         if (next == ChunkLevel::unloaded) return;
+        touch(pos);
         auto& column = columns_.try_emplace(pos).first->second;
         column.record = {pos, 0, next, levels.load, levels.simulation};
         if (auto waiting = awaiting_.extract(pos)) column.data().entities = std::move(waiting.mapped());
@@ -242,17 +312,27 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         if (next == ChunkLevel::unloaded) return;
         const auto generation = contracts::Generation{record.generation}.next();
         if (!generation) throw std::overflow_error("chunk generation exhausted");
+        touch(pos);
         if (column.payload) {
-            for (auto& pending : column.payload->ticks)
-                pending.tick.due = gameplay::reload_shift(pending.tick.due, record.saved_at, now);
+            for (auto& heap : column.payload->ticks) {
+                for (auto& t : heap) t.due = gameplay::reload_shift(t.due, record.saved_at, now);
+                // Clamping overdue ticks can turn different due times into a tie.
+                std::ranges::make_heap(heap, later);
+            }
             for (auto& entity : column.payload->entities) entity->returns = now + gameplay::entity_return;
+            if (!column.payload->entities.empty()) returning_.insert(pos);
         }
         record = {pos, generation->value, next, levels.load, levels.simulation, 0, now + gameplay::reload_resume};
+        resumes_.emplace(record.resumes, pos);
         return;
     }
     if (record.load == levels.load && record.simulation == levels.simulation) return;
     drop_cursor();
+    touch(pos);
+    index(column, false);
     if (next == ChunkLevel::unloaded) {
+        if (record.resumes) resumes_.erase({record.resumes, pos});
+        returning_.erase(pos);
         if (column.payload)
             for (auto& entity : column.payload->entities) entity->returns = 0;
         record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, now + 1, 0};
@@ -260,21 +340,22 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         record.level = next;
         record.load = levels.load;
         record.simulation = levels.simulation;
+        index(column, true);
     }
 }
 
 void ColumnStore::return_entities(Tick now, std::uint64_t& next_id,
                                   const std::function<void(contracts::EntityId, const gameplay::Entity&)>& observe) {
     std::vector<std::pair<ChunkPos, gameplay::Entity*>> due;
-    for (auto& [pos, column] : columns_) {
+    for (auto pos : returning_) {
         visit(pos);
-        if (!column.payload || column.record.level == ChunkLevel::unloaded) continue;
-        for (auto& entity : column.payload->entities)
-            if (entity->returns && entity->returns <= now) due.emplace_back(pos, entity.get());
+        for (auto& e : columns_.at(pos).payload->entities)
+            if (e->returns && e->returns <= now) due.emplace_back(pos, e.get());
     }
     if (due.size() > UINT64_MAX - next_id) throw std::overflow_error("entity IDs exhausted");
     std::ranges::sort(due, {}, [](const auto& entry) { return std::pair{entry.first, entry.second->id}; });
     for (auto& entry : due) {
+        touch(entry.first);
         auto& entity = *entry.second;
         const auto old = entity.id;
         entity.id = {next_id++};
@@ -282,27 +363,57 @@ void ColumnStore::return_entities(Tick now, std::uint64_t& next_id,
         entity.tick_count = 0;
         observe(old, entity);
     }
+    if (!due.empty()) std::erase_if(returning_, [&](ChunkPos pos) {
+        return std::ranges::none_of(columns_.at(pos).payload->entities, [](const auto& e) { return e->returns; });
+    });
+}
+
+void ColumnStore::append_column(LevelDump& level, ChunkPos pos, Tick now) const {
+    visit(pos);
+    const auto it = columns_.find(pos);
+    if (it == columns_.end()) {
+        if (auto waiting = awaiting_.find(pos); waiting != awaiting_.end())
+            for (const auto& e : waiting->second) level.entities.push_back(*e);
+        return;
+    }
+    const auto& column = it->second;
+    auto record = column.record;
+    if (record.resumes <= now) record.resumes = 0;
+    level.chunks.push_back(record);
+    for (const auto& entry : column.sections) entry.section.append_blocks(contracts::chunk_origin(pos, entry.y * 16), level);
+    if (!column.payload) return;
+    const auto& data = *column.payload;
+    for (const auto& [at, be] : data.block_entities) level.block_entities.emplace_back(at, *be);
+    for (const auto& entity : data.entities) level.entities.push_back(*entity);
+    for (std::size_t i = 0; i < data.ticks.size(); ++i)
+        for (const auto& tick : data.ticks[i]) level.ticks.push_back({static_cast<TickList>(i), tick});
+    level.turn_offs.insert(level.turn_offs.end(), data.turn_offs.begin(), data.turn_offs.end());
 }
 
 void ColumnStore::append_to(LevelDump& level, Tick now) const {
-    for (const auto& [pos, entries] : awaiting_) {
-        visit(pos);
-        for (const auto& e : entries) level.entities.push_back(*e);
-    }
     level.chunks.reserve(level.chunks.size() + columns_.size());
-    for (const auto& [pos, column] : columns_) {
-        visit(pos);
-        auto record = column.record;
-        if (record.resumes <= now) record.resumes = 0;
-        level.chunks.push_back(record);
-        for (const auto& entry : column.sections) entry.section.append_blocks(contracts::chunk_origin(pos, entry.y * 16), level);
-        if (!column.payload) continue;
-        const auto& data = *column.payload;
-        for (const auto& [pos, be] : data.block_entities) level.block_entities.emplace_back(pos, *be);
-        for (const auto& entity : data.entities) level.entities.push_back(*entity);
-        level.ticks.insert(level.ticks.end(), data.ticks.begin(), data.ticks.end());
-        level.turn_offs.insert(level.turn_offs.end(), data.turn_offs.begin(), data.turn_offs.end());
-    }
+    for (const auto& [pos, entries] : awaiting_) append_column(level, pos, now);
+    for (const auto& [pos, column] : columns_) append_column(level, pos, now);
+}
+
+void ColumnStore::refresh(LevelDump& dst, const LevelDump& previous, Tick now) const {
+    // Both ends of a move are touched. Remove the old payload by its
+    // previous owner before reading the new payload, even across unloads.
+    const auto retain = [&](auto& target, const auto& source, auto column) {
+        target.reserve(source.size());
+        for (const auto& value : source)
+            if (!modified_.contains(column(value))) target.push_back(value);
+    };
+    const auto at = [](const auto& value) { return contracts::chunk_of(value.first); };
+    retain(dst.chunks, previous.chunks, [](const auto& c) { return c.pos; });
+    retain(dst.blocks, previous.blocks, at);
+    retain(dst.block_entities, previous.block_entities, at);
+    retain(dst.turn_offs, previous.turn_offs, at);
+    retain(dst.ticks, previous.ticks, [](const auto& p) { return contracts::chunk_of(p.tick.pos); });
+    retain(dst.entities, previous.entities, [](const auto& e) {
+        return contracts::chunk_of(contracts::block_of(e.position));
+    });
+    for (auto pos : modified_) append_column(dst, pos, now);
 }
 
 } // namespace circuit::runtime::detail

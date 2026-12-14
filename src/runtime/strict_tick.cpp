@@ -17,6 +17,17 @@ bool StrictLevel::runs(ChunkPos column, Tick now, bool entities) const {
     return entities ? gameplay::entity_ticking(c->simulation) : gameplay::block_ticking(c->simulation);
 }
 
+void StrictLevel::update_activity(ChunkPos pos) {
+    const auto* record = store.record(pos);
+    const auto* data = store.payload(pos);
+    const auto update = [pos](auto& columns, bool present) {
+        if (present) columns.insert(pos);
+        else columns.erase(pos);
+    };
+    update(entity_columns, data && gameplay::entity_ticking(record->simulation) && !data->entities.empty());
+    update(block_entity_columns, data && gameplay::block_ticking(record->simulation) && !data->block_entities.empty());
+}
+
 void StrictWorld::commands(const std::vector<contracts::Command>& inputs) {
     auto weather = gameplay::weather_stream(seed, header.time);
     std::uint64_t index = 0;
@@ -27,14 +38,30 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs) {
         const auto invalid = std::unexpected(contracts::ErrorCode::invalid_argument);
         const auto& body = input.body;
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(input.dimension))) result = invalid;
-        else if (auto* add = std::get_if<contracts::AddTicket>(&body))
+        else if (auto* add = std::get_if<contracts::AddTicket>(&body)) {
             result = tickets.add(*add, dimension(), header.time, bundle().limits);
-        else if (auto* remove = std::get_if<contracts::RemoveTicket>(&body)) result = tickets.remove(remove->ticket);
-        else if (auto* p = std::get_if<contracts::PlayerPresence>(&body)) {
+            if (result) active().tickets_changed = true;
+        } else if (auto* remove = std::get_if<contracts::RemoveTicket>(&body)) {
+            // IDs are global. The command can remove a different level's ticket.
+            result = tickets.remove(remove->ticket);
+            if (result)
+                for (auto& lv : levels) lv->tickets_changed = true;
+        } else if (auto* p = std::get_if<contracts::PlayerPresence>(&body)) {
             if (p->held > 8) result = invalid;
             else {
-                for (const auto& l : levels) l->players.erase(p->player);
-                if (p->present) active().players[p->player] = {p->player, p->position, p->spectator, p->held};
+                const bool nearby = bundle().rules->random_ticks == contracts::RandomTickRange::block_ticking_near_player;
+                for (auto& lv : levels) {
+                    if (p->present && lv.get() == &active()) {
+                        const auto [at, added] = lv->players.try_emplace(p->player);
+                        const auto& old = at->second;
+                        if (nearby && (added || old.spectator != p->spectator ||
+                            old.position.x != p->position.x || old.position.z != p->position.z))
+                            lv->random_order.reset();
+                        at->second = {p->player, p->position, p->spectator, p->held};
+                    } else if (lv->players.erase(p->player) && nearby) {
+                        lv->random_order.reset();
+                    }
+                }
             }
         } else if (std::holds_alternative<contracts::LevelsStarted>(body)) {
             header.started = now();
@@ -68,21 +95,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs) {
 
 void StrictWorld::scheduled(TickList list) {
     auto& lv = active();
-    std::vector<gameplay::ScheduledTick> due;
-    for (auto c : lv.loaded) {
-        auto* data = lv.store.payload(c);
-        if (!data || data->ticks.empty() || !lv.runs(c, header.time)) continue;
-        std::erase_if(data->ticks, [&](const auto& entry) {
-            if (entry.list != list || entry.tick.due > header.time) return false;
-            due.push_back(entry.tick);
-            return true;
-        });
-    }
-    std::ranges::sort(due, gameplay::tick_before);
-    const auto count = std::min<std::size_t>(due.size(), bundle().limits.max_scheduled_ticks_per_list);
-    for (auto i = count; i < due.size(); ++i)
-        lv.store.ensure_payload(chunk_of(due[i].pos)).ticks.push_back({list, due[i]});
-    due.resize(count);
+    const auto due = lv.store.drain(list, header.time, bundle().limits.max_scheduled_ticks_per_list);
 
     // Drain all roots before running the first. Only waiting block roots
     // with rules remain visible. A new pending tick has its own lifetime.
@@ -98,20 +111,19 @@ void StrictWorld::scheduled(TickList list) {
     }
 }
 
-void StrictWorld::chunks() {
-    root(Phase::chunks, 0);
+void StrictWorld::update_levels() {
     auto& lv = active();
-    tickets.expire(header.time, dimension());
+    lv.random_order.reset();
     const auto desired = tickets.levels(dimension());
     // Merge the two sorted streams. Changes, removals and arrivals must
     // interleave in coordinate order even when a ticket moves in one tick.
-    std::vector<ChunkPos> next;
+    std::vector<StrictLevel::Loaded> next;
     next.reserve(desired.size());
     auto old = lv.loaded.begin();
     auto target = desired.begin();
     while (old != lv.loaded.end() || target != desired.end()) {
-        if (target == desired.end() || (old != lv.loaded.end() && *old < target->first.pos)) {
-            const auto pos = *old++;
+        if (target == desired.end() || (old != lv.loaded.end() && old->pos < target->first.pos)) {
+            const auto pos = old++->pos;
             record(TraceKind::chunk_unloaded, chunk_origin(pos), lv.store.record(pos)->generation, 0, 0);
             if (const auto* data = lv.store.payload(pos)) {
                 std::vector<const Entity*> leaving;
@@ -123,27 +135,38 @@ void StrictWorld::chunks() {
                            static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
             }
             lv.store.set_levels(pos, {}, header.time, [this] { drop_cursor(); });
+            lv.update_activity(pos);
             lv.light_changed = true;
             continue;
         }
         const auto pos = target->first.pos;
         const auto levels = target->second;
         const auto status = gameplay::status_of(levels.load);
-        const bool known = old != lv.loaded.end() && *old == pos;
-        const auto before = known ? lv.store.record(pos)->level : ChunkLevel::unloaded;
-        lv.store.set_levels(pos, levels, header.time, [this] { drop_cursor(); });
+        const bool known = old != lv.loaded.end() && old->pos == pos;
+        if (!known || old->levels != levels) {
+            lv.store.set_levels(pos, levels, header.time, [this] { drop_cursor(); });
+            lv.update_activity(pos);
+        }
         if (!known) {
             lv.light_changed = true;
             record(TraceKind::chunk_loaded, chunk_origin(pos), lv.store.record(pos)->generation, static_cast<unsigned>(status), 0);
         } else {
+            const auto before = gameplay::status_of(old->levels.load);
             ++old;
             if (before != status)
                 record(TraceKind::chunk_level_changed, chunk_origin(pos), static_cast<unsigned>(before), static_cast<unsigned>(status), 0);
         }
-        next.push_back(pos);
+        next.push_back({pos, levels});
         ++target;
     }
     lv.loaded = std::move(next);
+}
+
+void StrictWorld::chunks() {
+    root(Phase::chunks, 0);
+    auto& lv = active();
+    if (!tickets.expire(header.time, dimension()).empty()) lv.tickets_changed = true;
+    if (std::exchange(lv.tickets_changed, false)) update_levels();
     lv.store.return_entities(header.time, header.next_entity_id, [&](EntityId prior, const Entity& e) {
         auto node = lv.by_id.extract(prior);
         node.key() = e.id;
@@ -161,13 +184,17 @@ void StrictWorld::chunks() {
 void StrictWorld::random_ticks() {
     if (game_rule("randomTickSpeed") <= 0) return;
     auto& lv = active();
-    std::vector<ChunkPos> selected;
-    for (auto pos : lv.loaded) {
-        const auto sim = lv.store.record(pos)->simulation;
-        if (gameplay::random_ticks_run(bundle().rules->random_ticks, sim, pos, lv.players)) selected.push_back(pos);
+    // Selection depends on simulation levels and presences, never on
+    // section contents. Even a stone column consumes precipitation draws.
+    if (!lv.random_order) {
+        std::vector<ChunkPos> selected;
+        for (const auto& [pos, levels] : lv.loaded)
+            if (gameplay::random_ticks_run(bundle().rules->random_ticks, levels.simulation, pos, lv.players))
+                selected.push_back(pos);
+        lv.random_order = gameplay::random_tick_order(std::move(selected));
     }
     std::uint64_t index = 0;
-    for (const auto pos : gameplay::random_tick_order(std::move(selected))) {
+    for (const auto pos : *lv.random_order) {
 #ifdef CIRCUIT_BENCH_RESOURCES
         if (auto* r = bench::Resources::active) r->request({dimension(), pos}, r->random_columns);
 #endif
@@ -178,6 +205,7 @@ void StrictWorld::random_ticks() {
 
 void StrictWorld::block_events() {
     auto& lv = active();
+    if (lv.events.empty()) return;
     std::deque<BlockEvent> waiting;
     std::uint64_t index = 0;
     while (!lv.events.empty()) {
@@ -199,8 +227,11 @@ void StrictWorld::block_events() {
 void StrictWorld::tick_entities() {
     auto& lv = active();
     std::vector<EntityId> order;
-    for (const auto& [id, e] : lv.by_id)
-        if (!e->returns && lv.runs(chunk_of(block_of(e->position)), header.time, true)) order.push_back(id);
+    for (auto pos : lv.entity_columns) {
+        if (!lv.runs(pos, header.time, true)) continue;
+        for (const auto& e : lv.store.payload(pos)->entities)
+            if (!e->returns) order.push_back(e->id);
+    }
     std::ranges::sort(order);
     for (const auto id : order) {
         root(Phase::entities, id.value);
@@ -211,7 +242,7 @@ void StrictWorld::tick_entities() {
 void StrictWorld::tick_block_entities() {
     auto& lv = active();
     std::vector<std::pair<std::uint64_t, BlockPos>> order;
-    for (auto c : lv.loaded) {
+    for (auto c : lv.block_entity_columns) {
         auto* data = lv.store.payload(c);
         if (!data || !lv.runs(c, header.time)) continue;
         for (const auto& [pos, be] : data->block_entities) order.emplace_back(be->order, pos);
@@ -228,9 +259,10 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs) {
     failed = true;
     if (header.time == UINT64_MAX) throw std::overflow_error("strict: time exhausted");
     ++header.time;
-    previous = std::move(current);
+    std::swap(previous, current);
     for (std::size_t i = 0; i < levels.size(); ++i)
         if (std::exchange(levels[i]->light_changed, false)) lights[i].reset();
+    for (auto& lv : levels) lv->store.resume(header.time);
     records.clear();
     commands(inputs);
     for (auto id : contracts::level_order) {

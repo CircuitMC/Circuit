@@ -2,12 +2,15 @@
 #pragma once
 #include <circuit/gameplay/context.hpp>
 #include <algorithm>
+#include <array>
+#include <set>
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <optional>
 #include <stdexcept>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -104,6 +107,7 @@ public:
         auto& column = owner(pos);
         if (column.record.level == gameplay::ChunkLevel::unloaded) throw std::logic_error("write to saved column");
         if (state.is_unloaded()) throw std::invalid_argument("cannot store an unloaded block");
+        touch(contracts::chunk_of(pos));
         if (auto* section = column.find_or_create(pos.y >> 4, !state.is_air()))
             section->write(contracts::section_local_index(pos), state, drop_cursor);
     }
@@ -112,6 +116,13 @@ public:
     // The caller handles unload notifications before changing access.
     void set_levels(contracts::ChunkPos pos, gameplay::ChunkLevels levels, contracts::Tick now,
                     const std::function<void()>& drop_cursor);
+
+    // Each list merges the heads of runnable column heaps. A suspended
+    // column keeps its remaining ticks locally until it can run again.
+    void resume(contracts::Tick now);
+    void schedule(contracts::TickList list, gameplay::ScheduledTick tick);
+    [[nodiscard]] std::vector<gameplay::ScheduledTick> drain(contracts::TickList list, contracts::Tick now,
+                                                            std::size_t limit);
 
     // After the level transitions, assign IDs from the world's counter in
     // (column, old ID) order. The observer may record but not mutate the store.
@@ -122,13 +133,21 @@ public:
     // canonicalizes the whole dump before publishing it.
     void append_to(gameplay::LevelDump& level, contracts::Tick now) const;
 
+    // Refresh only columns that could have changed. The candidate set
+    // also includes mutable borrows, so it is not a persistence delta.
+    void touch(contracts::ChunkPos pos) { modified_.insert(pos); }
+    [[nodiscard]] bool modified() const { return !modified_.empty(); }
+    [[nodiscard]] bool empty() const { return columns_.empty(); }
+    void published() { modified_.clear(); }
+    void refresh(gameplay::LevelDump& dst, const gameplay::LevelDump& previous, contracts::Tick now) const;
+
     // Rules may retain pointers across other insertions and removals in
     // the same root. Keep the per-column lists dense and the pointees fixed.
     using Entities = std::vector<std::unique_ptr<gameplay::Entity>>;
     struct Payload {
         std::vector<std::pair<contracts::BlockPos, std::unique_ptr<gameplay::BlockEntity>>> block_entities;
         Entities entities;
-        std::vector<gameplay::LevelDump::PendingTick> ticks;
+        std::array<std::vector<gameplay::ScheduledTick>, 2> ticks;
         gameplay::TurnOffs turn_offs;
     };
     [[nodiscard]] const gameplay::LevelDump::Chunk* record(contracts::ChunkPos pos) const;
@@ -157,11 +176,23 @@ private:
         Section* find_or_create(std::int32_t y, bool create);
     };
 
+    struct Earlier {
+        bool operator()(const gameplay::ScheduledTick& a, const gameplay::ScheduledTick& b) const {
+            return gameplay::tick_before(a, b);
+        }
+    };
+    std::array<std::set<gameplay::ScheduledTick, Earlier>, 2> ready_;
+    std::set<std::pair<contracts::Tick, contracts::ChunkPos>> resumes_;
+    std::set<contracts::ChunkPos> returning_;
+    void index(const Column& column, bool add);
+
     contracts::WorldShape shape_;
     [[maybe_unused]] contracts::DimensionId dimension_;
     void visit(contracts::ChunkPos pos) const;
     std::unordered_map<contracts::ChunkPos, Entities> awaiting_;
     std::unordered_map<contracts::ChunkPos, Column> columns_;
+    std::unordered_set<contracts::ChunkPos> modified_;
+    void append_column(gameplay::LevelDump& level, contracts::ChunkPos pos, contracts::Tick now) const;
     Column& owner(contracts::BlockPos pos);
     [[nodiscard]] const Column* loaded(contracts::ChunkPos pos) const;
     [[nodiscard]] const Section* readable(contracts::BlockPos pos) const;
