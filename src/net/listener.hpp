@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "connection_ids.hpp"
 #include <circuit/auth.hpp>
 #include <circuit/auth/crypto.hpp>
 #include <circuit/net/link.hpp>
@@ -12,7 +13,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <vector>
 
 namespace circuit::net {
 
@@ -37,6 +37,8 @@ struct ListenerConfig {
     std::size_t max_queued_bytes{16 * 1024 * 1024}; // per peer, including an outstanding write
     std::size_t max_staged_bytes{64 * 1024 * 1024}; // per producer, before flush
     std::chrono::milliseconds write_timeout{5'000}; // each write and the final drain after kick
+    // Request an exclusive process-wide number or take the first available.
+    std::optional<std::uint16_t> reactor{};
 };
 
 // Start and stop on the owning reactor. Both calls are idempotent and
@@ -47,6 +49,7 @@ public:
     ~Listener();
     Listener(const Listener&) = delete;
     Listener& operator=(const Listener&) = delete;
+    [[nodiscard]] std::uint16_t reactor() const { return ids_.reactor(); }
     [[nodiscard]] pace::tcp::endpoint local_endpoint() const { return listener_.local_endpoint(); }
     // One producer per calling thread. Flush orders all producers for
     // this listener. A full staging area throws length_error. Exceeding a
@@ -65,6 +68,7 @@ private:
     void finish(Session& session);
     pace::task<bool> read_batch(PacketStream& stream, ConnId id);
 
+    ConnectionIds ids_;
     pace::tcp::listener listener_;
     pace::cancellation_source stopping_;
     bool started_{};
@@ -72,8 +76,6 @@ private:
     BoundedInbox* inbox_;
     std::unique_ptr<Login> login_;
     std::shared_ptr<Output> output_;
-    std::uint32_t next_slot_{1};
-    std::vector<ConnId> free_slots_;
     std::chrono::milliseconds timeout_;
     std::int32_t intention_, request_, ping_, pong_;
     Bytes response_;
