@@ -130,7 +130,10 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
     auto [it, fresh] = sent_.try_emplace(key);
     if (fresh || it->second.generation != column->generation)
         it->second = {column->generation, column->tick, retain(std::move(column->light))};
-    return ChunkPacket{key, column->generation, std::move(bytes)};
+    ChunkPacket packet{key, column->generation, std::move(bytes)};
+    packet.entities.reserve(column->entities.size());
+    for (const auto& entity : column->entities) packet.entities.push_back(entity.id);
+    return packet;
 }
 
 std::vector<ChunkPacket> ChunkView::light_updates(const runtime::Engine& engine) {

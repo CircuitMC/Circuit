@@ -4,15 +4,21 @@
 #include <pace/operation.hpp>
 #include <pace/run.hpp>
 #include <array>
+#include <barrier>
 #include <chrono>
 #include <cstdint>
 #include <exception>
 #include <format>
+#include <memory>
+#include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <thread>
+#include <vector>
 
 namespace {
 using namespace circuit;
@@ -71,6 +77,99 @@ void loopback(net::ListenerConfig config, Test test_client) {
     require(host.calls == 0, "no status or malformed connection enters play");
 }
 } // namespace
+
+CIRCUIT_TEST("reactor numbers are exclusive under concurrent allocation and reusable after destruction") {
+    constexpr std::size_t count = 8;
+    for (const bool automatic : {false, true}) {
+        std::array<std::optional<std::uint16_t>, count> owners;
+        std::array<std::exception_ptr, count> failures;
+        std::barrier together(count);
+        std::vector<std::jthread> workers;
+        for (std::size_t i = 0; i < count; ++i) {
+            workers.emplace_back([&, i] {
+                std::optional<net::ConnectionIds> ids;
+                together.arrive_and_wait();
+                try {
+                    ids.emplace(automatic ? std::nullopt : std::optional<std::uint16_t>{65535});
+                    owners[i] = ids->reactor();
+                } catch (const std::invalid_argument&) {
+                    if (automatic) failures[i] = std::current_exception();
+                } catch (...) {
+                    failures[i] = std::current_exception();
+                }
+                together.arrive_and_wait(); // retain all winners through the race
+            });
+        }
+        workers.clear();
+        std::set<std::uint16_t> unique;
+        for (std::size_t i = 0; i < count; ++i) {
+            if (failures[i]) std::rethrow_exception(failures[i]);
+            if (owners[i]) require(unique.insert(*owners[i]).second, "exclusive reactor number");
+        }
+        if (automatic) require(unique.size() == count && *unique.begin() == 0 && *unique.rbegin() == count - 1,
+                               "automatic numbers fill the lowest available range");
+        else require(unique.size() == 1 && *unique.begin() == 65535, "one explicit owner");
+    }
+}
+
+CIRCUIT_TEST("reactor number exhaustion cannot wrap onto a live owner") {
+    std::vector<std::unique_ptr<net::ConnectionIds>> all;
+    for (unsigned i = 0; i <= 65535; ++i)
+        all.push_back(std::make_unique<net::ConnectionIds>(static_cast<std::uint16_t>(i)));
+    bool exhausted = false;
+    try { net::ConnectionIds extra(std::nullopt); }
+    catch (const std::length_error&) { exhausted = true; }
+    require(exhausted, "all numbers held");
+    all.back().reset();
+    require(net::ConnectionIds(std::nullopt).reactor() == 65535, "final free number found");
+}
+
+CIRCUIT_TEST("reactor ownership survives stop and rolls back failed listener construction") {
+    pace::io_context io;
+    FakeHost host;
+    const net::ListenerConfig config{.reactor = 0};
+    {
+        net::Listener first(io, {}, host, config);
+        net::Listener other(io, {}, host, {});
+        require(first.reactor() == 0 && other.reactor() == 1, "automatic number skips explicit owner");
+        for (const bool stopping : {false, true}) {
+            if (stopping) first.stop();
+            bool rejected = false;
+            try { net::Listener duplicate(io, {}, host, config); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected, "stop retains the number until draining is complete");
+        }
+    }
+    bool rejected = false;
+    try { net::Listener invalid(io, {}, host, {.timeout = 0ms, .reactor = 0}); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "invalid config");
+    net::Listener reused(io, {}, host, config);
+    require(reused.reactor() == 0, "number released on destruction and construction failure");
+}
+
+CIRCUIT_TEST("reactor listeners exclusively bind their endpoints and recover from a busy port") {
+    loopback({.reactor = 17}, [](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        FakeHost host;
+        const net::ListenerConfig config{.reactor = 18};
+        const auto busy = [](auto bind) {
+            try { bind(); }
+            catch (const std::system_error& error) { return error.code() == std::errc::address_in_use; }
+            return false;
+        };
+        require(busy([&] { net::Listener duplicate(io, endpoint, host, config); }), "second listener refused");
+        require(busy([&] { pace::tcp::listener other(io, endpoint, {.reuse_port = true}); }),
+                "a foreign reuse-port listener cannot share the endpoint");
+        auto socket = co_await pace::tcp::connect(io, endpoint);
+        const auto probe = Writer().raw(handshake(772)).raw(ping(72)).take();
+        co_await socket.write_all(probe);
+        co_await expect_reply(socket, ping(72));
+        co_await expect_closed(socket);
+        server.stop();
+        net::Listener replacement(io, endpoint, host, config);
+        require(replacement.local_endpoint().port == endpoint.port, "released port and rolled-back number");
+    });
+}
 
 CIRCUIT_TEST("status advertises the configured release and echoes a signed ping on both versions") {
     for (const auto version : {769, 772}) {

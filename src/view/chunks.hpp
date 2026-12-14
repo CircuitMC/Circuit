@@ -14,6 +14,8 @@ struct ChunkPacket {
     contracts::ChunkKey key;
     std::uint32_t generation;
     protocol::Bytes bytes;
+    // Snapshot order for the first visibility check. Empty for light.
+    std::vector<contracts::EntityId> entities{};
 };
 
 // One per world, on the simulation thread. On restore start a new view.

@@ -8,7 +8,6 @@
 #include <pace/operation.hpp>
 #include <array>
 #include <format>
-#include <limits>
 #include <stdexcept>
 #include <system_error>
 #include <utility>
@@ -18,14 +17,6 @@ namespace {
 using protocol::Bound;
 using protocol::State;
 using protocol::Writer;
-
-// Retire a slot permanently before a stale handle could become current.
-constexpr std::optional<ConnId> successor(ConnId id) {
-    if (id.generation == std::numeric_limits<std::uint32_t>::max()) return std::nullopt;
-    ++id.generation;
-    return id;
-}
-static_assert(!successor({0, 1, std::numeric_limits<std::uint32_t>::max()}));
 
 pace::task<void> wait_for_drain() {
     co_await pace::this_context().sleep_for(std::chrono::steady_clock::duration::max());
@@ -54,8 +45,9 @@ struct Listener::Session {
 };
 
 Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost& host, const ListenerConfig& config)
-    : listener_(io, std::move(endpoint)), host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)),
-      timeout_(config.timeout) {
+    // One exclusive kernel listener per endpoint, even across processes.
+    : ids_(config.reactor), listener_(io, std::move(endpoint), {.reuse_port = false}),
+      host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)), timeout_(config.timeout) {
     const auto bundle = contracts::BundleRegistry::find(config.version);
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
@@ -123,15 +115,9 @@ pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline d
         co_return;
     }
     if (!request || stopping_.token().stop_requested()) co_return;
-    ConnId id;
-    if (!free_slots_.empty()) {
-        id = free_slots_.back();
-        free_slots_.pop_back();
-    } else {
-        if (!next_slot_) co_return;
-        id = {0, next_slot_++, 1};
-    }
-    auto peer = std::make_shared<ConnectionPeer>(id, login_->protocol_number());
+    const auto id = ids_.acquire();
+    if (!id) co_return;
+    auto peer = std::make_shared<ConnectionPeer>(*id, login_->protocol_number());
     request->peer = peer;
     auto session = std::make_shared<Session>(std::move(stream), peer, stopping_.token());
     if (output_) {
@@ -146,9 +132,8 @@ pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline d
     }
     if (inbox_) {
         if (inbox_->try_admit(std::move(*request)) != BoundedInbox::Admission::accepted) {
-            if (output_) output_->detach(id);
-            // No publication took place, so this ID is still unused.
-            free_slots_.push_back(id);
+            if (output_) output_->detach(*id);
+            ids_.unpublished(*id);
             co_return;
         }
     } else {
@@ -263,7 +248,7 @@ void Listener::finish(Session& session) {
     if (output_) output_->detach(id);
     session.peer->close();
     host_.leave(id);
-    if (auto next = successor(id)) free_slots_.push_back(*next);
+    ids_.release(id);
 }
 
 pace::task<std::optional<Bytes>> read_packet(pace::tcp::stream& socket, protocol::FrameDecoder& decoder, auth::Cfb8* decrypt) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include <circuit/runtime/engine.hpp>
+#include "projection.hpp"
 #include <algorithm>
 #include <bit>
 #include <set>
@@ -92,10 +92,16 @@ bool visible(contracts::TraceKind kind) {
 } // namespace
 
 ChangeFeed changes_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
+    return detail::project_changes(before, after, {});
+}
+
+ChangeFeed detail::project_changes(const gameplay::WorldDump& before, const gameplay::WorldDump& after,
+                                   const UnchangedColumns& unchanged) {
     ChangeFeed feed;
     for (const auto level : contracts::level_order) {
         const auto& a = before.level(level);
         const auto& b = after.level(level);
+        if (unchanged[static_cast<std::size_t>(level)]) continue;
         using Block = decltype(a.blocks)::value_type;
         diff_sorted(a.blocks, b.blocks, by_pos, [&](const Block* old, const Block* now) {
             if (now) feed.blocks.push_back({level, now->first, *gameplay::BlockState::decode(now->second)});
@@ -115,6 +121,11 @@ ChangeFeed changes_between(const gameplay::WorldDump& before, const gameplay::Wo
 }
 
 PersistenceChanges persistence_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
+    return detail::project_persistence(before, after, {});
+}
+
+PersistenceChanges detail::project_persistence(const gameplay::WorldDump& before, const gameplay::WorldDump& after,
+                                               const UnchangedColumns& unchanged) {
     PersistenceChanges dirty;
     dirty.world = world_header_changed(before, after);
     for (const auto level : contracts::level_order) {
@@ -125,6 +136,7 @@ PersistenceChanges persistence_between(const gameplay::WorldDump& before, const 
         };
         if (present(before) != present(after) || level_changed(a, b)) dirty.levels.push_back(level);
 
+        if (unchanged[static_cast<std::size_t>(level)]) continue;
         std::set<ChunkPos> changed;
         const auto mark = [&]<class T, class Equal = std::equal_to<>>(const std::vector<T>& left, const std::vector<T>& right,
                                                                      auto key, auto owner, Equal equal = {}) {

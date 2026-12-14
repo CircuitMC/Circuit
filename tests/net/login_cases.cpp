@@ -18,6 +18,7 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
+#include <stop_token>
 #include <string>
 #include <sys/socket.h>
 #include <thread>
@@ -1036,6 +1037,108 @@ pace::task<void> left(net::BoundedInbox& inbox, const std::shared_ptr<net::Peer>
             std::holds_alternative<net::Leave>(batch.events.at(0).payload), "closed once with zero queued bytes");
 }
 } // namespace
+
+CIRCUIT_TEST("reactor listeners share one inbox while reusing identical slots on different threads") {
+    net::BoundedInbox inbox({.packets = 1});
+    pace::io_context other_io;
+    net::Listener other(other_io, {}, inbox, {.version = "java-1.21.4", .offline_login = true,
+                                             .compression_threshold = 1, .play_input = true, .reactor = 64});
+    const auto remote = other.local_endpoint();
+    auto out_b = other.outbox();
+    std::exception_ptr failure;
+    other.start();
+    std::jthread worker([&](std::stop_token token) {
+        std::stop_callback stop(token, [&] { other_io.stop(); });
+        try { other_io.run(); }
+        catch (...) { failure = std::current_exception(); }
+    });
+    with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true, .reactor = 63}, inbox,
+                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        auto out_a = server.outbox();
+        std::array<net::ConnId, 2> old{};
+        for (unsigned round = 0; round < 2; ++round) {
+            auto a = co_await join_play(io, endpoint, inbox, -1);
+            auto b = co_await join_play(io, remote, inbox, 1, 769);
+            const std::array ids{a.peer->id(), b.peer->id()};
+            require(ids[0].reactor == 63 && ids[1].reactor == 64 && ids[0].slot == 1 && ids[1].slot == 1 &&
+                    ids[0].generation == ids[1].generation, "only reactor distinguishes the two active clients");
+            if (round) {
+                require(ids[0].generation == old[0].generation + 1, "both slots recycled");
+                out_a->kick(old[0], "stale");
+                out_b->kick(old[1], "stale");
+            }
+            old = ids;
+            out_a->kick(ids[1], "wrong reactor");
+            out_b->kick(ids[0], "wrong reactor");
+            out_a->send(ids, out_a->share(keep_alive(772, round)));
+            out_b->send(ids, out_b->share(keep_alive(769, round + 10)));
+            out_a->flush();
+            out_b->flush();
+            require(co_await a.client.next() == keep_alive(772, round), "first reactor only");
+            require(co_await b.client.next() == keep_alive(769, round + 10), "second reactor only");
+
+            const auto pa = play_settings(772, 0), pb = play_settings(769, 1);
+            const auto fa = protocol::encode_frame(pa), fb = protocol::encode_frame(pb, 1);
+            co_await b.client.socket.write_all(fb);
+            co_await wait_pending(inbox, 1);
+            co_await a.client.socket.write_all(fa);
+            co_await wait_pending(inbox, 2);
+            const auto batch = inbox.take_batch();
+            const auto& first = batch.events.at(0);
+            const auto& second = batch.events.at(1);
+            require(batch.cutoff == 6 * round + 4 && first.arrival == batch.cutoff - 1 && second.arrival == batch.cutoff &&
+                    first.from == ids[1] && std::get<Bytes>(first.payload) == pb &&
+                    second.from == ids[0] && std::get<Bytes>(second.payload) == pa,
+                    "one publication order across both saturated readers");
+            co_await a.client.socket.close_gracefully();
+            co_await left(inbox, a.peer);
+            co_await b.client.socket.close_gracefully();
+            co_await left(inbox, b.peer);
+        }
+    });
+    other_io.post([&] { other.stop(); other_io.stop(); });
+    worker.join();
+    if (failure) std::rethrow_exception(failure);
+    require(inbox.take_batch().cutoff == 12, "balanced lifecycle on both reactors");
+}
+
+CIRCUIT_TEST("reactor restart advances beyond all old generations with a leave still pending") {
+    const net::ListenerConfig config{.offline_login = true, .compression_threshold = -1, .play_input = true, .reactor = 91};
+    net::BoundedInbox inbox;
+    net::ConnId old;
+    with_listener(config, inbox, [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        auto first = co_await join_play(io, endpoint, inbox, -1);
+        co_await first.client.socket.close_gracefully();
+        co_await left(inbox, first.peer);
+        auto second = co_await join_play(io, endpoint, inbox, -1);
+        old = second.peer->id();
+        server.stop();
+        co_await wait_pending(inbox, 1);
+        require(second.peer->closed(), "retired peer before restart");
+    });
+    with_listener(config, inbox, [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        Client client{co_await pace::tcp::connect(io, endpoint), -1};
+        co_await configure(client, 772, false);
+        const auto finish = client.frame(Writer().varint(3));
+        co_await client.socket.write_all(finish);
+        co_await wait_pending(inbox, 2);
+        const auto batch = inbox.take_batch();
+        const auto peer = std::get<net::JoinRequest>(batch.events.at(1).payload).peer;
+        const auto id = peer->id();
+        require(batch.cutoff == 5 && batch.events.at(0).from == old && std::holds_alternative<net::Leave>(batch.events[0].payload) &&
+                id.reactor == old.reactor && id.slot == old.slot && id.generation == old.generation + 1,
+                "a new generation succeeds the old listener's pending leave");
+        inbox.receive(old, Bytes(1));
+        inbox.leave(old);
+        auto out = server.outbox();
+        out->kick(old, "before restart");
+        out->send(id, keep_alive(772, 13));
+        out->flush();
+        require(co_await client.next() == keep_alive(772, 13) && !inbox.pending(), "old input and kick ignored");
+        server.stop();
+        co_await left(inbox, peer);
+    });
+}
 
 CIRCUIT_TEST("play outbox flushes immutable shared frames in order with each negotiated codec") {
     for (const int version : {769, 772}) {
