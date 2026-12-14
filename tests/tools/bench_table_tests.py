@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the benchmark reports through their command line."""
+import json
 import subprocess
 import sys
 import tempfile
@@ -70,7 +71,7 @@ class BenchTableTest(unittest.TestCase):
             self.rejected("scaling", row, reason="digest")
 
     def test_mixed_inputs_do_not_become_repetitions(self):
-        for key in ("version", "engine", "mode", "trace", "seed", "rules", "packs", "input", "task_times"):
+        for key in ("version", "engine", "mode", "trace", "seed", "rules", "packs", "input", "task_times", "order"):
             for suffix in ("", f" {key}=1"):
                 with self.subTest(key=key, suffix=suffix):
                     self.rejected("summary", RUN + f" {key}=0", RUN + suffix, reason=key)
@@ -170,6 +171,96 @@ class BenchTableTest(unittest.TestCase):
             with patch.object(resources, "sha256", side_effect=["a", "b", "abc", "a", "c"]), \
                     patch.object(resources.subprocess, "check_output", side_effect=[check, measured]):
                 resources.run("bench", "collector", "java-1.21.8", [path], 3, 2)
+
+    def test_alternating_runner_uses_the_complete_input_list(self):
+        sys.path.insert(0, str(TABLE.parent))
+        try:
+            import run as bench
+        finally:
+            sys.path.pop(0)
+        with tempfile.TemporaryDirectory() as tmp:
+            paths = [Path(tmp) / f"{name}.wl" for name in "abc"]
+            for path in paths:
+                path.write_text(path.name)
+
+            def run(order):
+                with patch.object(bench.os, "sched_setaffinity"), patch.object(bench, "invoke", return_value="RUN") as invoke:
+                    rows = bench.run(TABLE, "java-1.21.8", paths, 256, 3, min(bench.os.sched_getaffinity(0)), order)
+                self.assertEqual(len(rows), 9)
+                self.assertTrue(all(f"order={order}" in row for row in rows))
+                return "".join(call.args[2].stem for call in invoke.call_args_list)
+
+            # One independent check of each input precedes all timing.
+            self.assertEqual(run("fixed"), "abcabcabcabc")
+            self.assertEqual(run("alternating"), "abcabccbaabc")
+
+    def test_baseline_verifies_inventory_order_and_unrounded_spread(self):
+        sys.path.insert(0, str(TABLE.parent))
+        try:
+            import baseline
+        finally:
+            sys.path.pop(0)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            inputs = [root / "a.wl", root / "b.ctrace"]
+            resources, runs = root / "resources", root / "timings"
+            for path in inputs:
+                path.write_text(path.name)
+            runner = TABLE.with_name("run.py")
+            headers, references = [], []
+            for path in inputs:
+                header = dict(wl=path.name, version="java-1.21.8", engine="oracle", mode="release", workers=1,
+                              trace="full", seed=0, rules="ref", packs="none", input=baseline.sha256(path),
+                              settle=2, ticks=256, peak=1, start="a"*16, loaded=25, tickets=1, presences=0,
+                              initial_blocks=0, random=123, random_tick=4, end_random=456, end_random_tick=5,
+                              digest="b"*16, commands=0, events=8, blocks=0, block_entities=0, entities=0,
+                              scheduled=0, draws=256)
+                headers.append(" ".join(f"{k}={v}" for k, v in header.items()))
+                counts = dict.fromkeys(baseline.WORK + baseline.RESOURCES, 0)
+                counts.update(events=1, draws=32)
+                windows = [dict(first=i + 1, last=i + 32, **counts) for i in range(0, 256, 32)]
+                references.append(json.dumps(dict(header, check_build=baseline.sha256(TABLE),
+                                                   resource_build=baseline.sha256(runner),
+                                                   windows=windows, peak_rss_kib=1024)))
+            rows = []
+            for r in range(1, 7):
+                for i in ((0, 1) if r % 2 else (1, 0)):
+                    ns = 1_100_000 + i if r == 6 else 1_000_000
+                    ms = ns / 1e6
+                    samples = ",".join([str(ns)] * 256)
+                    rows.append(f"RUN {headers[i]} mean={ms} p50={ms} p95={ms} p99={ms} max={ms} samples_ns={samples} "
+                                f"build={baseline.sha256(TABLE)} cpu=8 repeat={r} repeats=6 order=alternating")
+
+            def report(timing, reference):
+                runs.write_text("\n".join(timing))
+                resources.write_text("\n".join(reference))
+                return baseline.report(TABLE, runner, "java-1.21.8", inputs, 8, runs, resources)
+
+            a, b = report(rows, references)
+            self.assertTrue(a["stable"])
+            self.assertEqual(a["spread_percent"], 10)
+            self.assertFalse(b["stable"])
+            self.assertEqual(a["windows"][-1]["median_mean_ms"], 1)
+            for invalid in (rows[:-1], rows + [rows[0]], [rows[1], rows[0], *rows[2:]],
+                            [row for row in rows if "a.wl" in row]):
+                with self.assertRaises(ValueError):
+                    report(invalid, references)
+            for old, new in (("repeat=6", "repeat=5"), ("cpu=8", "cpu=0"), ("draws=256", "draws=255"),
+                             ("order=alternating", "order=fixed"), ("samples_ns=", "samples_ns=1,")):
+                with self.assertRaises(ValueError):
+                    report([*rows[:-1], rows[-1].replace(old, new)], references)
+            for old, new in (('"events": 1', '"events": 2'), ('"first": 1,', '"first": 2,'),
+                             ('"reads": 0', '"reads": false'), ('"reads": 0', '"reads": 0, "reads": 0'),
+                             (baseline.sha256(runner), "0"*64), ('"windows": [', '"windows": [null,')):
+                with self.assertRaises(ValueError):
+                    report(rows, [references[0], references[1].replace(old, new)])
+            report(rows, references)
+            inputs[1].write_text("changed")
+            bad = subprocess.run([sys.executable, TABLE.with_name("baseline.py"), TABLE, runner, "java-1.21.8", *inputs,
+                                  "--cpu", "8", "--runs", runs, "--resources", resources], text=True, capture_output=True)
+            self.assertEqual(bad.returncode, 1)
+            self.assertEqual(bad.stdout, "")
+            self.assertIn("wrong check result", bad.stderr)
 
     def test_invalid_run_counts(self):
         for old, new in (("ticks=600", "ticks=0"), ("workers=1", "workers=-1")):

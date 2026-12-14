@@ -38,7 +38,7 @@ python3 tools/bench/table.py build/bench/runs.txt scaling
 
 The file list defines the series. The runner pins itself and its children
 to the selected CPU. It checks every file before timing any of them, runs
-one process at a time in file order per repetition, and prints the series
+one process at a time in fixed file order by default, and prints the series
 only if each measurement matches its check. Each process starts from a new
 world with seed zero. Setup provides the warmup. Each `--time` sample
 covers one `Engine::advance` with already prepared commands. The driver
@@ -82,6 +82,39 @@ includes every raw level random draw, including rejected samples.
 - `peak_rss_kib` is the collector process's Linux `VmHWM` sampled after
   the final dump. It includes setup and instrumentation. No per-window
   memory peak is inferred.
+
+## Checking a complete series
+
+Use the same explicit, ordered file list for all three commands. Keep
+one set of results per release. The example uses two recorded inputs.
+Run the timings on an otherwise idle CPU after builds and tests finish.
+
+```bash
+dir=build/linux/x86_64/release
+inputs=(tests/fixtures/workloads/{piston_engines,water_flood}.ctrace)
+args=("$dir/engine_bench" "$dir/engine_resources" java-1.21.4 "${inputs[@]}")
+python3 tools/bench/resources.py --ticks 256 --slice 32 "${args[@]}" > resources.jsonl
+python3 tools/bench/run.py --cpu 8 --ticks 256 --repetitions 6 --order alternating \
+    "$dir/engine_bench" java-1.21.4 "${inputs[@]}" > timings.txt
+python3 tools/bench/baseline.py --cpu 8 --resources resources.jsonl --runs timings.txt \
+    "${args[@]}" > baseline.jsonl
+```
+
+The reference protocol uses six repetitions of 256 ticks. Odd repetitions
+use file order and even ones reverse it. This gives each input the same
+number of early and late positions. Keep every sample. `baseline.py`
+checks the expected input list, binary hashes, CPU, row order, repetition
+numbers, tick samples, execution settings, work and results. It fails
+before printing any rows if even one complete input is missing.
+
+Each JSON line includes the median of the six run means in milliseconds
+and separate medians of their p50, p95, p99 and maximum. The spread is the
+range of run means divided by their median. A spread over 10% sets
+`stable` to false, using unrounded totals. Retain unstable rows for
+diagnosis and exclude them from performance comparisons. For inputs
+whose work changes with time, compare the same 32-tick windows using
+their work counts and `median_mean_ms`. The opening window alone cannot
+stand in for the whole run.
 
 ## Comparing runs
 
