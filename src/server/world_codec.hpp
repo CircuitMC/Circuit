@@ -3,6 +3,7 @@
 #include <circuit/evidence/content.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/content.hpp>
+#include <circuit/runtime/engine.hpp>
 #include <array>
 #include <span>
 #include <vector>
@@ -39,17 +40,12 @@ using NeighborLookup = std::function<BlockState(contracts::BlockPos)>;
 // Wire id of the block at `pos`.
 std::int32_t display_state(const BlockPalette& palette, const NeighborLookup& at, contracts::BlockPos pos, BlockState s);
 
-struct WorldShape {
-    std::int32_t min_y;
-    std::int32_t height;
-};
-
-// The light of one section as the protocol packs it (gameplay::LightField::section).
-struct SectionLight {
-    std::array<std::uint8_t, 2048> block{}, sky{};
-};
-// A column's light, per section from the lowest.
+using WorldShape = contracts::WorldShape;
+using SectionLight = runtime::SectionLight;
 using ColumnLight = std::vector<SectionLight>;
+
+// The initial sample used until the engine publishes light for a new column.
+const SectionLight& uncomputed_light();
 
 // Light data as chunk packets and light updates carry it, for the sections
 // `sections` (from the lowest; -1 and the count are the ones below and above
