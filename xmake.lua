@@ -147,15 +147,26 @@ target("circuit_bench")
     add_deps("circuit_evidence")
 target_end()
 
-target("engine_bench")
-    set_kind("binary")
-    set_default(false)
-    add_files("tools/bench/engine_bench.cpp")
-    add_deps("circuit_bench", "circuit_oracle", "circuit_storage")
-    on_config(function (target)
-        target:add("defines", format('CIRCUIT_BENCH_MODE="%s"', get_config("mode")))
-    end)
-target_end()
+-- Keep the timing executable free of instrumentation, including in the
+-- oracle. Only the independent resource pass wraps allocation calls.
+for _, name in ipairs({"engine_bench", "engine_resources"}) do
+    target(name)
+        set_kind("binary")
+        set_default(false)
+        add_files("tools/bench/engine_bench.cpp")
+        add_deps("circuit_bench", "circuit_storage")
+        if name == "engine_resources" then
+            add_files("tools/bench/resources.cpp", "tests/oracle/*.cpp")
+            add_defines("CIRCUIT_BENCH_RESOURCES")
+            add_ldflags("-Wl,--wrap=_Znwm,--wrap=_Znam,--wrap=_ZnwmRKSt9nothrow_t", {force = true})
+        else
+            add_deps("circuit_oracle")
+        end
+        on_config(function (target)
+            target:add("defines", format('CIRCUIT_BENCH_MODE="%s"', get_config("mode")))
+        end)
+    target_end()
+end
 
 -- The engine under test against the oracle (tests/support/engine_under_test.hpp).
 target("simulation_tests")

@@ -19,19 +19,32 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def parse_fields(line, prefix, path):
+    if not line.startswith(prefix + " "):
+        raise ValueError(f"{path}: expected {prefix}")
+    fields = {}
+    for token in line[len(prefix):].split():
+        key, _, value = token.partition("=")
+        if not key or not value or "=" in value or key in fields:
+            raise ValueError(f"{path}: malformed result")
+        fields[key] = value
+    return fields
+
+
+def validate_check(fields, version, path, ticks, fingerprint):
+    required = dict(wl=path.name, version=version, mode="release", engine="oracle", workers="1",
+                    input=fingerprint, ticks=str(ticks), trace="full", packs="none", seed="0")
+    if not required.items() <= fields.items() or fields.keys() != CHECK_FIELDS:
+        raise ValueError(f"{path}: wrong check result")
+
+
 def invoke(binary, version, path, ticks, fingerprint, reference=None):
     timed = reference is not None
     command = [binary, "--time" if timed else "--check", version, path, str(ticks)]
     lines = subprocess.check_output(command, text=True).splitlines()
-    prefix = "RUN " if timed else "CHECK "
-    if len(lines) != 1 or not lines[0].startswith(prefix):
+    if len(lines) != 1:
         raise ValueError(f"{path}: missing or duplicate result")
-    fields = {}
-    for token in lines[0][len(prefix):].split():
-        key, _, value = token.partition("=")
-        if not key or not value or key in fields:
-            raise ValueError(f"{path}: malformed result")
-        fields[key] = value
+    fields = parse_fields(lines[0], "RUN" if timed else "CHECK", path)
     if timed:
         check_samples(path.name, fields)
         for key in ("mean", "p50", "p95", "p99", "max", "samples_ns"):
@@ -40,10 +53,7 @@ def invoke(binary, version, path, ticks, fingerprint, reference=None):
         if fields != reference:
             raise ValueError(f"{path}: timed run disagrees with check")
         return lines[0]
-    required = dict(wl=path.name, version=version, mode="release", engine="oracle", workers="1",
-                    input=fingerprint, ticks=str(ticks), trace="full", packs="none", seed="0")
-    if not required.items() <= fields.items() or fields.keys() != CHECK_FIELDS:
-        raise ValueError(f"{path}: wrong check result")
+    validate_check(fields, version, path, ticks, fingerprint)
     return fields
 
 

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "oracle.hpp"
+#ifdef CIRCUIT_BENCH_RESOURCES
+#include "../../tools/bench/resources.hpp"
+#endif
 #include "../support/light_reference.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/sky.hpp>
@@ -36,12 +39,18 @@ public:
 
     // The oracle never points the cursor: every read comes here.
     BlockState load_block(BlockPos pos) override {
+#ifdef CIRCUIT_BENCH_RESOURCES
+        if (auto* r = bench::Resources::active) r->request({dimension(), contracts::chunk_of(pos)}, r->reads);
+#endif
         if (!in_world(world(), pos) || lv().level(contracts::chunk_of(pos)) == ChunkLevel::unloaded)
             return BlockState::unloaded_sentinel();
         const auto it = lv().blocks.find(pos);
         return it == lv().blocks.end() ? blocks::air() : it->second;
     }
     void write_block(BlockPos pos, BlockState state) override {
+#ifdef CIRCUIT_BENCH_RESOURCES
+        if (auto* r = bench::Resources::active) r->request({dimension(), contracts::chunk_of(pos)}, r->writes);
+#endif
         const auto before = block(pos);
         if (before.is_unloaded()) throw std::logic_error("oracle: write to unloaded position");
         if (!(gameplay::light_info(before) == gameplay::light_info(state))) ++lv().light_version;
@@ -652,6 +661,9 @@ void Oracle::run_random_ticks(DimensionId level) {
     std::uint64_t index = 0;
     for (const auto chunk : gameplay::random_tick_order(std::move(ticking))) {
         ctx_->begin_root(Phase::random_ticks, index++);
+#ifdef CIRCUIT_BENCH_RESOURCES
+        if (auto* r = bench::Resources::active) r->request({level, chunk}, r->random_columns);
+#endif
         gameplay::run_random_ticks(*ctx_, chunk, shape.sections());
     }
 }

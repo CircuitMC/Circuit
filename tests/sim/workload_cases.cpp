@@ -116,3 +116,29 @@ CIRCUIT_TEST("recorded benchmark uses the target bundle and the fixture's settle
         require(w.replay.ticks[1].commands.size() == 4096 && w.replay.ticks[2].commands.size() == 16, "two setup batches");
     }
 }
+
+CIRCUIT_TEST("benchmark work counts rejection sampling even on a column with no block changes") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto w = bench::constructed(release(version), R"(settle 2
+ticket 1 0 0 0 forced
+presence 1 8 1 8
+rule randomTickSpeed 3
+)", 1);
+        const auto factory = oracle::oracle_engine_factory();
+        auto state = bench::prepare(w, factory)->dump();
+        // The first 31-bit draw is 2^31 - 1, outside the largest multiple
+        // of 48. The radius-zero forced ticket runs precipitation checks
+        // in nine block-ticking columns near the player in 1.21.4 and
+        // one entity-ticking column in 1.21.8. Each needs three successes.
+        state.level(DimensionId::overworld).random = 142368275371844ULL;
+        auto engine = factory(w.bundle, w.replay.seed, w.options, &state);
+        const auto& input = w.replay.ticks.back();
+        engine->advance(input.commands);
+        const auto tick = bench::tick_work(*engine, input);
+        require(!tick.blocks && !tick.events && !tick.commands, "no visible changes");
+        const bool near_player = std::string_view(version) == "java-1.21.4";
+        require(tick.draws == (near_player ? 28 : 4), "include the rejected draw");
+        require(engine->dump().overworld().random == (near_player ? 104021874664800ULL : 59440590197896ULL),
+                "raw draws agree with the saved level random");
+    }
+}

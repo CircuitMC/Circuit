@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/replay.hpp>
 #include <circuit/runtime/engine.hpp>
+#include <string>
 #include <string_view>
 
 namespace circuit::bench {
@@ -34,5 +35,15 @@ Workload recorded(const contracts::VersionBundle& bundle, std::string_view text,
 // The workload must outlive the engine. No measured command has run yet.
 std::unique_ptr<runtime::Engine> prepare(const Workload& workload, const runtime::EngineFactory& factory);
 void check_tick(const runtime::Engine& engine, const contracts::TickInput& input);
+
+struct Work {
+    std::size_t commands{}, events{}, blocks{}, block_entities{}, entities{}, scheduled{}, draws{};
+
+    void add(const Work& tick);
+    [[nodiscard]] std::string fields() const;
+};
+
+// Count the raw draws in the trace, including rejected bounded samples.
+Work tick_work(const runtime::Engine& engine, const contracts::TickInput& input);
 
 } // namespace circuit::bench

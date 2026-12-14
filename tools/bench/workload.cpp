@@ -252,4 +252,30 @@ std::unique_ptr<runtime::Engine> prepare(const Workload& workload, const runtime
     return engine;
 }
 
+void Work::add(const Work& tick) {
+    commands += tick.commands;
+    events += tick.events;
+    blocks += tick.blocks;
+    block_entities += tick.block_entities;
+    entities += tick.entities;
+    scheduled += tick.scheduled;
+    draws += tick.draws;
+}
+
+std::string Work::fields() const {
+    return std::format("commands={} events={} blocks={} block_entities={} entities={} scheduled={} draws={}",
+                       commands, events, blocks, block_entities, entities, scheduled, draws);
+}
+
+Work tick_work(const runtime::Engine& engine, const TickInput& input) {
+    check_tick(engine, input);
+    Work tick{input.commands.size(), engine.events().size(), engine.changes().blocks.size(),
+              engine.changes().block_entities.size(), engine.changes().entities.size()};
+    for (const auto& r : engine.trace()) {
+        if (r.kind == TraceKind::tick_executed) ++tick.scheduled;
+        if (r.kind == TraceKind::level_random_draw) tick.draws += r.a;
+    }
+    return tick;
+}
+
 } // namespace circuit::bench

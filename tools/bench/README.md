@@ -46,6 +46,43 @@ counts work and validates commands outside the clock. It reports individual
 nanoseconds and the mean, nearest-rank percentiles and maximum in
 milliseconds. Only a release build can produce timing records.
 
+## Resource reports
+
+On Linux x86-64 with the GNU linker, build a separate collector. Use
+release builds of both programs from the same checkout.
+
+```bash
+xmake build engine_resources
+dir=build/linux/x86_64/release
+python3 tools/bench/resources.py --ticks 256 --slice 32 \
+    "$dir/engine_bench" "$dir/engine_resources" java-1.21.8 \
+    build/bench/workloads/idle_16_stone.wl tests/fixtures/workloads/water_flood.ctrace
+```
+
+For each input, `engine_bench --work` runs the restart check and reports
+work per tick. Then `engine_resources --collect` runs one instrumented
+engine. The runner compares every tick's work, the run totals, settings,
+initial and final digests and random states. It checks the binary and input
+hashes again before printing one JSON line per input. Neither pass measures
+time. Keep these results separate from timing rows.
+
+Each window sums the counters from `first` through `last` inclusive,
+starting at 1 after setup. The final window can be shorter. `draws`
+includes every raw level random draw, including rejected samples.
+
+- `reads` and `writes` count rule requests, including reads of unloaded
+  positions and reads made by writes. `random_columns` counts dispatches.
+  `requested_columns` counts distinct dimension and chunk pairs across
+  those three operations **per tick**. One column requested in ten ticks
+  contributes ten. Executor storage accesses are outside this measure.
+- `allocations` and `allocated_bytes` cover successful scalar, array and
+  scalar nothrow C++ allocation calls wrapped at link time during
+  `advance`. The totals exclude the observer's own set allocations, aligned
+  allocation, direct C allocation and calls internal to shared libraries.
+- `peak_rss_kib` is the collector process's Linux `VmHWM` sampled after
+  the final dump. It includes setup and instrumentation. No per-window
+  memory peak is inferred.
+
 ## Comparing runs
 
 Run `python3 tools/bench/table.py runs.txt digests` before using a timing

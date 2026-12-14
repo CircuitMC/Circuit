@@ -123,6 +123,54 @@ class BenchTableTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicate workload"):
             benchmark.run(binary, "java-1.21.8", [path, path], 2, 1, 0)
 
+    def test_resource_windows_and_failed_checks(self):
+        sys.path.insert(0, str(TABLE.parent))
+        try:
+            import resources
+        finally:
+            sys.path.pop(0)
+        path = Path("sample.wl")
+        header = ("wl=sample.wl version=java-1.21.8 engine=oracle mode=release workers=1 trace=full seed=0 rules=ref "
+                  "packs=none input=abc settle=2 ticks=3 peak=4 start=000000000000000f loaded=25 tickets=1 presences=0 "
+                  "initial_blocks=0 random=123 random_tick=45 commands=0 events=3 blocks=0 block_entities=0 entities=0 "
+                  "scheduled=0 draws=10 end_random=30 end_random_tick=45 digest=00000000000000af")
+        ticks = [f"TICK index={i} commands=0 events=1 blocks=0 block_entities=0 entities=0 scheduled=0 draws={draws}"
+                 for i, draws in enumerate((3, 4, 3), 1)]
+        extra = " reads=3 writes=0 random_columns=1 requested_columns=2 allocations=5 allocated_bytes=200"
+        check = "\n".join([*ticks, "CHECK " + header])
+        measured = "\n".join([*(line + extra for line in ticks), f"RESOURCE {header} peak_rss_kib=2048"])
+
+        def invoke(reference, result):
+            with patch.object(resources.subprocess, "check_output", side_effect=[reference, result]):
+                return resources.report("bench", "collector", "java-1.21.8", path, 3, "abc", 2)
+
+        result = invoke(check, measured)
+        self.assertEqual(result["peak_rss_kib"], 2048)
+        self.assertEqual([(w["first"], w["last"], w["draws"], w["requested_columns"], w["allocated_bytes"])
+                          for w in result["windows"]], [(1, 2, 7, 4, 400), (3, 3, 3, 2, 200)])
+        for bad in (measured.replace("peak_rss_kib=2048", ""), measured.replace("kib=2048", "kib=0"),
+                    measured.replace("reads=3", "reads=-3"), measured.replace("writes=0", "writes=0 writes=0"),
+                    measured.replace("allocated_bytes=200", ""), measured.replace("index=2", "index=3"),
+                    measured.replace("draws=10", "draws=9"), measured.replace("af", "bf"),
+                    measured.replace("rules=ref", "rules=changed"), measured + " mean=1", measured + "\n" + measured):
+            with self.assertRaises(ValueError):
+                invoke(check, bad)
+        # A different distribution of rejections has the same total and digest.
+        swapped = measured.replace("draws=4 ", "draws=3 ").replace("draws=3 ", "draws=4 ", 1)
+        with self.assertRaisesRegex(ValueError, "work differs at tick 1"):
+            invoke(check, swapped)
+        for missing in ("scheduled=0 ", "events=1 ", "random_tick=45 "):
+            with self.assertRaises(ValueError):
+                invoke(check.replace(missing, ""), measured.replace(missing, ""))
+        with self.assertRaisesRegex(ValueError, "wrong check"):
+            invoke(check.replace("workers=1", "workers=2"), measured.replace("workers=1", "workers=2"))
+        with self.assertRaisesRegex(ValueError, "duplicate workload"):
+            resources.run("bench", "collector", "java-1.21.8", [path, path], 3, 2)
+        with self.assertRaisesRegex(ValueError, "changed during"):
+            with patch.object(resources, "sha256", side_effect=["a", "b", "abc", "a", "c"]), \
+                    patch.object(resources.subprocess, "check_output", side_effect=[check, measured]):
+                resources.run("bench", "collector", "java-1.21.8", [path], 3, 2)
+
     def test_invalid_run_counts(self):
         for old, new in (("ticks=600", "ticks=0"), ("workers=1", "workers=-1")):
             self.rejected("summary", RUN.replace(old, new), reason=old.split("=")[0])
