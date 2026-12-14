@@ -16,6 +16,7 @@
 
 namespace circuit::net {
 
+class BoundedInbox;
 class Login;
 class PacketStream;
 
@@ -58,6 +59,7 @@ private:
     pace::cancellation_source stopping_;
     bool started_{};
     PlayHost& host_;
+    BoundedInbox* inbox_;
     std::unique_ptr<Login> login_;
     bool play_input_;
     std::uint32_t next_slot_{1};

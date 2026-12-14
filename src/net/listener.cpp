@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "listener.hpp"
+#include "inbox.hpp"
 #include "login.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/protocol/packets.hpp>
@@ -25,6 +26,21 @@ constexpr std::optional<ConnId> successor(ConnId id) {
     return id;
 }
 static_assert(!successor({0, 1, std::numeric_limits<std::uint32_t>::max()}));
+
+pace::task<void> wait_for_drain() {
+    co_await pace::this_context().sleep_for(std::chrono::steady_clock::duration::max());
+}
+
+// The drain notification interrupts only this sleep. Stop and errors
+// still unwind the enclosing read, including an already cancelled wait.
+pace::task<void> pause_reader(pace::cancellation_token drained) {
+    try {
+        co_await pace::with_cancellation(drained, wait_for_drain());
+    } catch (const std::system_error& error) {
+        if (error.code() != std::errc::operation_canceled || !drained.stop_requested()) throw;
+    }
+    (co_await pace::this_task::cancellation()).throw_if_cancelled();
+}
 } // namespace
 
 class Listener::ConnectionPeer final : public Peer {
@@ -43,7 +59,8 @@ private:
 };
 
 Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost& host, const ListenerConfig& config)
-    : listener_(io, std::move(endpoint)), host_(host), play_input_(config.play_input), timeout_(config.timeout) {
+    : listener_(io, std::move(endpoint)), host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)),
+      play_input_(config.play_input), timeout_(config.timeout) {
     const auto bundle = contracts::BundleRegistry::find(config.version);
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
@@ -110,18 +127,44 @@ pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline d
     }
     auto peer = std::make_shared<ConnectionPeer>(id, login_->protocol_number());
     request->peer = peer;
-    host_.admit(std::move(*request));
+    if (inbox_) {
+        if (inbox_->try_admit(std::move(*request)) != BoundedInbox::Admission::accepted) {
+            // No publication took place, so this ID is still unused.
+            free_slots_.push_back(id);
+            co_return;
+        }
+    } else {
+        host_.admit(std::move(*request));
+    }
     co_await play(std::move(stream), std::move(peer));
 }
 
 pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id) {
     // Bound each reactor turn by both packet count and decoded bytes.
     // A single legal packet may exceed the turn budget and is delivered whole.
+    BoundedInbox::Room room;
     std::size_t bytes = 0;
     for (unsigned i = 0; i < 32 && bytes < 64 * 1024; ++i) {
         if (stopping_.token().stop_requested()) co_return false;
+        if (inbox_ && (!room.packets || !room.bytes)) {
+            // Once either quota is full, stop before decoding or reading
+            // another frame. TCP can then apply back pressure to this peer.
+            room = inbox_->room_for(id, 1);
+            if (room.drained.stop_possible()) co_await pause_reader(room.drained);
+        }
         auto packet = co_await stream.read();
         if (!packet || !protocol::open_packet(*packet) || stopping_.token().stop_requested()) co_return false;
+        if (inbox_) {
+            // A packet may fit the limit but exceed the remaining room.
+            // Keep only this decoded packet until the current prefix is taken.
+            if (packet->size() > room.bytes) {
+                if (packet->size() > inbox_->limits_.bytes) co_return false;
+                room = inbox_->room_for(id, packet->size());
+                if (room.drained.stop_possible()) co_await pause_reader(room.drained);
+            }
+            --room.packets;
+            room.bytes -= packet->size();
+        }
         bytes += packet->size();
         // The host receives the original packet id and fields synchronously.
         // Only the view interprets the version-specific play payload.

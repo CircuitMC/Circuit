@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/net/inbox.hpp"
 #include "../../src/net/listener.hpp"
 #include "../../src/net/login.hpp"
 #include "../../src/server/registries.hpp"
@@ -7,6 +8,7 @@
 #include <pace/run.hpp>
 #include <algorithm>
 #include <array>
+#include <barrier>
 #include <chrono>
 #include <cstdint>
 #include <exception>
@@ -15,6 +17,7 @@
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -53,17 +56,15 @@ struct Host final : net::PlayHost {
 };
 
 template<class Test>
-void probe(net::ListenerConfig config, Test client) {
-    Host host;
+void with_listener(net::ListenerConfig config, net::PlayHost& host, Test client) {
     pace::io_context io;
     net::Listener server(io, {"127.0.0.1", 0}, host, config);
-    if (config.play_input) host.server = &server;
     bool timed_out = false;
     std::exception_ptr failure;
     auto watchdog = io.call_after(5s, [&] { timed_out = true; io.stop(); });
     auto run = [&]() -> pace::task<void> {
         try {
-            co_await client(io, server.local_endpoint(), host);
+            co_await client(io, server.local_endpoint(), server);
         } catch (...) {
             failure = std::current_exception();
         }
@@ -75,6 +76,15 @@ void probe(net::ListenerConfig config, Test client) {
     io.run();
     require(!timed_out, "login completed before the watchdog");
     if (failure) std::rethrow_exception(failure);
+}
+
+template<class Test>
+void probe(net::ListenerConfig config, Test client) {
+    Host host;
+    with_listener(config, host, [&](pace::io_context& io, auto endpoint, net::Listener& server) {
+        if (config.play_input) host.server = &server;
+        return client(io, endpoint, host);
+    });
     require(host.joins.size() == host.leaves.size(), "balanced lifecycle");
 }
 
@@ -777,6 +787,158 @@ CIRCUIT_TEST("play input stops at malformed frames and cancelled buffered reads"
             co_await client.closed();
             require(host.packets.size() == 1 && host.packets.front().second == play, "no publication past the boundary");
             require(host.leaves.size() == 1 && host.leaves.front() == host.packets.front().first, "leave after first packet");
+        });
+    }
+}
+
+namespace {
+pace::task<void> wait_pending(const net::BoundedInbox& inbox, std::size_t count) {
+    for (unsigned i = 0; i < 500 && inbox.pending() < count; ++i)
+        co_await pace::this_context().sleep_for(2ms);
+    require(inbox.pending() == count, "expected pending event count");
+}
+} // namespace
+
+CIRCUIT_TEST("bounded inbox pauses and resumes TCP input across both play protocols") {
+    for (const int version : {769, 772}) {
+        const bool encrypted = version == 772;
+        const auto a = play_settings(version, 0), b = play_settings(version, 1);
+        // Exhaust the packet count, exhaust bytes exactly, then leave one
+        // byte free so the next packet is decoded but must await a take.
+        for (const auto limits : {net::InboxLimits{1, 1, 64}, {1, 2, a.size()}, {1, 2, a.size() + 1}}) {
+            net::BoundedInbox inbox(limits);
+            net::ListenerConfig config{.version = version == 769 ? "java-1.21.4" : "java-1.21.8",
+                                       .offline_login = !encrypted, .compression_threshold = 1, .play_input = true};
+            if (encrypted)
+                config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
+            with_listener(config, inbox, [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+                Client client{co_await pace::tcp::connect(io, endpoint), 1};
+                co_await configure(client, version, encrypted);
+                Writer burst;
+                burst.raw(client.frame(Writer().varint(3))).raw(protocol::encode_frame(a, 1)).raw(protocol::encode_frame(b, 1));
+                const bool full = limits.packets == 1 || limits.bytes == a.size();
+                // An invalid next ID would immediately close an eager reader.
+                if (full) burst.raw(protocol::encode_frame(bytes({0x80}), 1));
+                auto data = burst.take();
+                if (client.out) client.out->apply(data);
+                co_await client.socket.write_all(data);
+                co_await wait_pending(inbox, 2);
+                net::InboundBatch first;
+                std::jthread([&] { first = inbox.take_batch(); }).join();
+                const auto& peer = std::get<net::JoinRequest>(first.events.at(0).payload).peer;
+                require(first.cutoff == 2 && first.events.at(1).from == peer->id() &&
+                        std::get<Bytes>(first.events.at(1).payload) == a, "first packet before blocking");
+
+                co_await wait_pending(inbox, 1);
+                auto second = inbox.take_batch();
+                require(!peer->closed() && second.cutoff == 3 && second.events.at(0).from == peer->id() &&
+                        std::get<Bytes>(second.events.at(0).payload) == b, "same stream resumes after a cross-thread take");
+                if (!full) server.stop();
+                co_await client.closed();
+                auto last = inbox.take_batch();
+                require(peer->closed() && last.cutoff == 4 && last.events.at(0).from == peer->id() &&
+                        std::holds_alternative<net::Leave>(last.events.at(0).payload), "close after the last permitted read");
+            });
+        }
+    }
+}
+
+CIRCUIT_TEST("bounded inbox isolates paused TCP peers and cancels both waits on stop") {
+    net::BoundedInbox inbox({.sessions = 2, .packets = 1});
+    with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true}, inbox,
+                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        const auto start = [&](int hand) -> pace::task<Client> {
+            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+            co_await configure(client, 772, false);
+            const auto burst = Writer().raw(client.frame(Writer().varint(3)))
+                                       .raw(protocol::encode_frame(play_settings(772, hand)))
+                                       .raw(protocol::encode_frame(play_settings(772, 1 - hand))).take();
+            co_await client.socket.write_all(burst);
+            co_return client;
+        };
+        auto a = co_await start(0);
+        co_await wait_pending(inbox, 2);
+        auto b = co_await start(1);
+        co_await wait_pending(inbox, 4);
+        server.stop();
+        co_await wait_pending(inbox, 6);
+        auto batch = inbox.take_batch();
+        const auto& e = batch.events;
+        require(batch.cutoff == 6 && e[0].from != e[2].from, "two independent admissions");
+        for (int i = 0; i < 2; ++i) {
+            const auto& peer = std::get<net::JoinRequest>(e[2 * i].payload).peer;
+            const auto& packet = e[2 * i + 1];
+            require(peer->closed() && packet.from == peer->id() && std::get<Bytes>(packet.payload) == play_settings(772, i),
+                    "one retained packet from each connection");
+            const auto& end = e[e[4].from == peer->id() ? 4 : 5];
+            require(end.from == peer->id() && std::holds_alternative<net::Leave>(end.payload), "one corresponding leave");
+        }
+    });
+}
+
+CIRCUIT_TEST("bounded inbox rejects impossible TCP input and limits unconsumed reconnects") {
+    net::BoundedInbox inbox({.sessions = 1, .bytes = 4});
+    with_listener({.offline_login = true, .compression_threshold = 0, .play_input = true}, inbox,
+                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        const auto start = [&](bool oversize) -> pace::task<Client> {
+            Client client{co_await pace::tcp::connect(io, endpoint), 0};
+            co_await configure(client, 772, false);
+            Writer burst;
+            burst.raw(client.frame(Writer().varint(3)));
+            if (oversize) burst.raw(protocol::encode_frame(play_settings(772, 0), 0));
+            co_await client.socket.write_all(burst.bytes());
+            co_return client;
+        };
+        auto a = co_await start(true);
+        co_await a.closed();
+        auto rejected = co_await start(false);
+        co_await rejected.closed();
+        const auto first = inbox.take_batch();
+        require(first.cutoff == 2 && first.events.size() == 2 && std::holds_alternative<net::Leave>(first.events[1].payload),
+                "oversized packet closed only its sender and full lifecycle quota rejected readmission");
+        auto b = co_await start(false);
+        co_await wait_pending(inbox, 1);
+        const auto old = first.events[0].from;
+        inbox.receive(old, Bytes(2));
+        inbox.leave(old);
+        server.stop();
+        co_await b.closed();
+        const auto second = inbox.take_batch();
+        const auto id = second.events.at(0).from;
+        require(second.cutoff == 4 && second.events.size() == 2 && id.slot == old.slot && id.generation == old.generation + 1 &&
+                second.events[1].from == id && std::holds_alternative<net::Leave>(second.events[1].payload),
+                "reused slot after a take, stale traffic ignored");
+    });
+}
+
+CIRCUIT_TEST("bounded inbox stop wins over a simultaneous drain during TCP back pressure") {
+    for (const std::size_t limit : {1, 2}) {
+        const auto packet = play_settings(772, 0);
+        net::BoundedInbox inbox({.sessions = 1, .packets = limit, .bytes = packet.size() + 1});
+        with_listener({.offline_login = true, .compression_threshold = 1, .play_input = true}, inbox,
+                      [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(io, endpoint), 1};
+            co_await configure(client, 772, false);
+            const auto frame = protocol::encode_frame(packet, 1);
+            const auto burst = Writer().raw(client.frame(Writer().varint(3))).raw(frame).raw(frame).take();
+            co_await client.socket.write_all(burst);
+            co_await wait_pending(inbox, 2);
+
+            // Race notifications while the reactor is still in this callback.
+            // Resuming the blocked read is only possible after stop returns.
+            std::barrier ready(2);
+            net::InboundBatch first;
+            std::jthread consumer([&] {
+                ready.arrive_and_wait();
+                first = inbox.take_batch();
+            });
+            ready.arrive_and_wait();
+            server.stop();
+            consumer.join();
+            co_await wait_pending(inbox, 1);
+            const auto last = inbox.take_batch();
+            require(first.cutoff == 2 && last.cutoff == 3 && std::holds_alternative<net::Leave>(last.events.at(0).payload),
+                    "no additional packet after stop, including a decoded packet waiting for space");
         });
     }
 }
