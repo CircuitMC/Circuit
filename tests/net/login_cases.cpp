@@ -1219,6 +1219,55 @@ CIRCUIT_TEST("play outbox drains a kick before closing even with unread input an
     });
 }
 
+CIRCUIT_TEST("play outbox isolates a blocked multicast recipient at its exact in-flight byte limit") {
+    net::BoundedInbox inbox;
+    const auto body = Writer().u8(0x18).string("test:slow").raw(Bytes(512 * 1024)).take();
+    const auto limit = protocol::encode_frame(body).size() + protocol::encode_frame(keep_alive(772, 1)).size();
+    with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true, .max_queued_bytes = limit}, inbox,
+                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+        auto slow = co_await join_play(io, endpoint, inbox, -1);
+        auto fast = co_await join_play(io, endpoint, inbox, -1);
+        const int buffer = 4096;
+        require(setsockopt(slow.client.socket.native_handle(), SOL_SOCKET, SO_RCVBUF, &buffer, sizeof(buffer)) == 0,
+                "bound the nonreading receiver");
+        const std::array recipients{slow.peer->id(), fast.peer->id()};
+        auto out = server.outbox();
+        auto large = out->share(body);
+        // Never queue a second large frame. A pending charge after the
+        // reactor has run belongs to the single outstanding socket write.
+        for (int i = 0; i < 32 && !slow.peer->queued_bytes(); ++i) {
+            out->send(slow.peer->id(), large);
+            out->flush();
+            co_await io.sleep_for(2ms);
+            if (slow.peer->queued_bytes()) co_await io.sleep_for(100ms);
+        }
+        require(!slow.peer->closed() && slow.peer->queued_bytes() == large->size(), "one blocked write");
+        std::weak_ptr<const Bytes> writing = large;
+        large.reset();
+
+        auto edge = out->share(keep_alive(772, 1));
+        std::weak_ptr<const Bytes> held = edge;
+        out->send(recipients, edge);
+        out->flush();
+        edge.reset();
+        require(co_await fast.client.next() == keep_alive(772, 1), "healthy recipient drains the shared frame");
+        require(!slow.peer->closed() && slow.peer->queued_bytes() == limit && !writing.expired() && !held.expired(),
+                "the blocked peer holds both frames at the inclusive limit");
+
+        out->send(recipients, out->share(keep_alive(772, 2)));
+        out->flush();
+        co_await left(inbox, slow.peer);
+        for (int i = 0; i < 20 && !writing.expired(); ++i) co_await io.sleep_for(2ms);
+        require(writing.expired() && held.expired(), "overflow cancels the writer and releases both frames");
+        out->send(recipients, out->share(keep_alive(772, 3)));
+        out->flush();
+        require(co_await fast.client.next() == keep_alive(772, 2), "the other half of the overflowing multicast");
+        require(co_await fast.client.next() == keep_alive(772, 3), "multicast still reaches the live peer in order");
+        server.stop();
+        co_await left(inbox, fast.peer);
+    });
+}
+
 CIRCUIT_TEST("play outbox releases a blocked write on timeout or stop") {
     for (const bool stop : {false, true}) {
         net::BoundedInbox inbox;
