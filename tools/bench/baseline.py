@@ -7,7 +7,7 @@ import re
 from statistics import median
 import sys
 
-from resources import COUNTS, RESOURCES, WORK, number
+from resources import COUNTS, WORK, number, resource_fields
 from run import CHECK_FIELDS, parse_fields, sha256, validate_check
 from table import check_samples
 
@@ -28,7 +28,7 @@ def count(value):
     return type(value) is int and 0 <= value < 1 << 64
 
 
-def reference(line, path, version, fingerprint, build, resource_build):
+def reference(line, path, version, fingerprint, build, resource_build, engine="oracle"):
     data = json.loads(line, object_pairs_hook=unique_fields)
     if not isinstance(data, dict) or data.keys() != CHECK_FIELDS | {"check_build", "resource_build", "peak_rss_kib", "windows"}:
         raise ValueError(f"{path}: incomplete or unexpected resource fields")
@@ -39,13 +39,13 @@ def reference(line, path, version, fingerprint, build, resource_build):
     if not all(count(data[k]) for k in COUNTS) or not all(isinstance(data[k], str) for k in CHECK_FIELDS - COUNTS):
         raise ValueError(f"{path}: invalid resource header")
     header = {k: str(data[k]) for k in CHECK_FIELDS}
-    validate_check(header, version, path, TICKS, fingerprint)
+    validate_check(header, version, path, TICKS, fingerprint, engine)
     if not all(re.fullmatch("[0-9a-f]{16}", data[k]) for k in ("start", "digest")):
         raise ValueError(f"{path}: invalid digest")
     windows = data["windows"]
     if not isinstance(windows, list) or len(windows) != TICKS // WIDTH:
         raise ValueError(f"{path}: missing or extra windows")
-    keys = set(WORK + RESOURCES) | {"first", "last"}
+    keys = set(WORK + resource_fields(engine)) | {"first", "last"}
     for offset, window in zip(range(0, TICKS, WIDTH), windows, strict=True):
         if (not isinstance(window, dict) or window.keys() != keys or not all(map(count, window.values()))
                 or window["first"] != offset + 1 or window["last"] != offset + WIDTH):
@@ -71,7 +71,7 @@ def summarize(data, runs):
                 median_ms=values, spread_percent=200 * span / middle, stable=20 * span <= middle)
 
 
-def report(binary, collector, version, paths, cpu, runs, resources):
+def report(binary, collector, version, paths, cpu, runs, resources, engine="oracle"):
     if not paths or len({p.stem for p in paths}) != len(paths):
         raise ValueError("missing or duplicate workload name")
     if cpu < 0:
@@ -81,7 +81,7 @@ def report(binary, collector, version, paths, cpu, runs, resources):
     lines = runs.read_text().splitlines()
     if len(source) != len(paths) or len(lines) != REPEATS * len(paths):
         raise ValueError("incomplete or extra rows for the requested workload list")
-    checks = {p: reference(line, p, version, sha256(p), build, resource_build)
+    checks = {p: reference(line, p, version, sha256(p), build, resource_build, engine)
               for p, line in zip(paths, source, strict=True)}
     grouped = {p: [] for p in paths}
     for index, line in enumerate(lines):
@@ -102,6 +102,7 @@ def report(binary, collector, version, paths, cpu, runs, resources):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", choices=("oracle", "strict"), default="oracle")
     parser.add_argument("binary", type=Path)
     parser.add_argument("collector", type=Path)
     parser.add_argument("version", choices=("java-1.21.4", "java-1.21.8"))

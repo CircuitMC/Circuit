@@ -90,7 +90,8 @@ public:
     // The executor validates game state before import. Order within each
     // column-owned list is immaterial. The level-wide event FIFO stays with
     // the executor, as do all counters and random state.
-    explicit ColumnStore(contracts::WorldShape shape, const gameplay::LevelDump& initial = {});
+    enum class Import { all, light_blocks };
+    explicit ColumnStore(contracts::WorldShape shape, const gameplay::LevelDump& initial = {}, Import mode = Import::all);
 
     // A view borrows the palette and words until the next cursor drop.
     // Missing and saved columns and positions outside the height have no view.
@@ -121,13 +122,25 @@ public:
     // canonicalizes the whole dump before publishing it.
     void append_to(gameplay::LevelDump& level, contracts::Tick now) const;
 
-private:
+    // Rules may retain pointers across other insertions and removals in
+    // the same root. Keep the per-column lists dense and the pointees fixed.
+    using Entities = std::vector<std::unique_ptr<gameplay::Entity>>;
     struct Payload {
-        std::vector<std::pair<contracts::BlockPos, gameplay::BlockEntity>> block_entities;
-        std::vector<gameplay::Entity> entities;
+        std::vector<std::pair<contracts::BlockPos, std::unique_ptr<gameplay::BlockEntity>>> block_entities;
+        Entities entities;
         std::vector<gameplay::LevelDump::PendingTick> ticks;
         gameplay::TurnOffs turn_offs;
     };
+    [[nodiscard]] const gameplay::LevelDump::Chunk* record(contracts::ChunkPos pos) const;
+    [[nodiscard]] Payload* payload(contracts::ChunkPos pos);
+    [[nodiscard]] Payload& ensure_payload(contracts::ChunkPos pos);
+
+    // A rule may spawn across the boundary before the adjacent column
+    // loads. Keep its ID without inventing a column or a reload.
+    [[nodiscard]] Entities& entities(contracts::ChunkPos pos);
+    [[nodiscard]] const auto& awaiting_first_load() const { return awaiting_; }
+
+private:
     struct Entry {
         std::int32_t y;
         Section section;
@@ -145,6 +158,9 @@ private:
     };
 
     contracts::WorldShape shape_;
+    [[maybe_unused]] contracts::DimensionId dimension_;
+    void visit(contracts::ChunkPos pos) const;
+    std::unordered_map<contracts::ChunkPos, Entities> awaiting_;
     std::unordered_map<contracts::ChunkPos, Column> columns_;
     Column& owner(contracts::BlockPos pos);
     [[nodiscard]] const Column* loaded(contracts::ChunkPos pos) const;

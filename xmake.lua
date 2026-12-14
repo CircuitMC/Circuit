@@ -156,7 +156,7 @@ for _, name in ipairs({"engine_bench", "engine_resources"}) do
         add_files("tools/bench/engine_bench.cpp")
         add_deps("circuit_bench", "circuit_storage")
         if name == "engine_resources" then
-            add_files("tools/bench/resources.cpp", "tests/oracle/*.cpp")
+            add_files("tools/bench/resources.cpp", "tests/oracle/*.cpp", "src/runtime/*.cpp")
             add_defines("CIRCUIT_BENCH_RESOURCES")
             add_ldflags("-Wl,--wrap=_Znwm,--wrap=_Znam,--wrap=_ZnwmRKSt9nothrow_t", {force = true})
         else

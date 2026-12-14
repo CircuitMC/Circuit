@@ -14,9 +14,9 @@ Circuit targets Minecraft Java Edition 1.21.4 and 1.21.8, one version per server
 
 The runtime, networking, entities and player view can be developed together. Only the simulation thread advances the world. Network I/O, compression and background save writes can run separately.
 
-- [ ] Verify that the complete test suite runs and exercises the selected engine. Compare strict mode with the oracle every tick, including recovery, random state and ordered events.
+- [x] Verify that the complete test suite runs and exercises the selected engine. Compare strict mode with the oracle every tick, including recovery, random state and ordered events.
 - [ ] Build a C++23 world store with a hashed column index, paletted sections and compact storage for entities and scheduled ticks. Measure active sets, time-ordered queues and incremental chunk and light updates separately.
-- [ ] Verify storage recovery and existing Anvil interchange on the strict runtime.
+- [x] Verify storage recovery and existing Anvil interchange on the strict runtime.
 - [ ] Implement login, authentication, compression and encryption on PACE. Test batched writes, shared frames, multiple reactors, connection limits and failure handling.
 - [ ] Move players into the rule tick. Share health, effects, attributes and equipment with mobs, with versioned data for each entity kind.
 - [ ] Track viewers by chunk and publish light, entities, state changes and ordered events to each player.

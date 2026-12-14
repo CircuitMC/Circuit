@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "strict_world.hpp"
+#include <circuit/gameplay/rules.hpp>
+
+#ifdef CIRCUIT_BENCH_RESOURCES
+#include "../../tools/bench/resources.hpp"
+#endif
+
+namespace circuit::runtime::detail {
+namespace {
+
+template<class Map>
+auto lookup(Map& map, const typename Map::key_type& key) {
+    const auto it = map.find(key);
+    return it == map.end() ? nullptr : &it->second;
+}
+
+ChunkPos owner(const Entity& entity) { return chunk_of(block_of(entity.position)); }
+
+} // namespace
+
+Entity* StrictLevel::find(EntityId id) const {
+    const auto it = by_id.find(id);
+    if (it == by_id.end() || it->second->returns || !store.generation(owner(*it->second))) return nullptr;
+    return it->second;
+}
+
+BlockEntity* StrictLevel::find(BlockPos pos) {
+    if (!store.generation(chunk_of(pos))) return nullptr;
+    if (auto* data = store.payload(chunk_of(pos)))
+        for (const auto& [at, be] : data->block_entities)
+            if (at == pos) return be.get();
+    return nullptr;
+}
+
+void StrictWorld::root(Phase next, std::uint64_t index) {
+    phase = next;
+    root_index = index;
+    sequence = 0;
+    updater().reset();
+}
+
+Tick StrictWorld::now() const {
+    // A command issued between ticks still sees the preceding clock.
+    return header.time - (phase == Phase::commands);
+}
+
+std::uint32_t StrictWorld::record(contracts::TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) {
+    const auto rank = phase == Phase::commands ? std::uint8_t{} : static_cast<std::uint8_t>(dimension());
+    records.push_back({{header.time, phase, root_index, sequence, rank}, kind, pos, a, b, c, dimension()});
+    return sequence++;
+}
+
+BlockState StrictWorld::load_block(BlockPos pos) {
+#ifdef CIRCUIT_BENCH_RESOURCES
+    if (auto* r = bench::Resources::active) r->request({dimension(), contracts::chunk_of(pos)}, r->reads);
+#endif
+    const auto view = active().store.section(pos);
+    if (!view) return BlockState::unloaded_sentinel();
+    point_cursor(pos, *view);
+    return view->at(contracts::section_local_index(pos));
+}
+
+void StrictWorld::write_block(BlockPos pos, BlockState state) {
+#ifdef CIRCUIT_BENCH_RESOURCES
+    if (auto* r = bench::Resources::active) r->request({dimension(), contracts::chunk_of(pos)}, r->writes);
+#endif
+    const auto before = block(pos);
+    if (before.is_unloaded()) throw std::logic_error("strict: write to unloaded block");
+    if (gameplay::light_info(before) != gameplay::light_info(state)) active().light_changed = true;
+    active().store.write(pos, state, [this] { drop_cursor(); });
+}
+
+std::int32_t StrictWorld::game_rule(std::string_view name) {
+    return gameplay::game_rule_value(bundle(), header.game_rules, name);
+}
+
+std::uint8_t StrictWorld::light(BlockPos pos) {
+    const auto [block, sky] = sample(dimension(), pos);
+    return std::max(block, sky);
+}
+std::uint8_t StrictWorld::sky_light(BlockPos pos) { return sample(dimension(), pos).second; }
+std::uint8_t StrictWorld::block_light(BlockPos pos) { return sample(dimension(), pos).first; }
+
+bool StrictWorld::player_near(ChunkPos chunk) { return gameplay::player_near(active().players, chunk); }
+
+std::optional<Presence> StrictWorld::nearest_player(contracts::Vec3 pos, double range) {
+    return gameplay::nearest_player(active().players, pos, range);
+}
+
+std::optional<Presence> StrictWorld::presence_of(PlayerKey key) {
+    if (const auto* p = lookup(active().players, key)) return *p;
+    return std::nullopt;
+}
+
+bool StrictWorld::section_ticks_randomly(ChunkPos chunk, std::int32_t section) {
+    return active().store.ticks_randomly(chunk_origin(chunk, world().min_y + section * 16));
+}
+
+std::optional<contracts::Generation> StrictWorld::chunk_generation(ChunkPos chunk) {
+    return active().store.generation(chunk);
+}
+
+bool StrictWorld::has_tick(TickList list, BlockPos pos, BlockType type) {
+    return active().scheduled.contains({list, pos, type}) ||
+           (list == TickList::block && active().drained.contains({pos, type}));
+}
+
+void StrictWorld::add_tick(TickList list, BlockPos pos, BlockType type, Tick due, std::int8_t priority, std::uint32_t) {
+    auto& lv = active();
+    if (lv.next_tick == UINT64_MAX) throw std::overflow_error("strict: sub-order exhausted");
+    lv.store.ensure_payload(chunk_of(pos)).ticks.push_back({list, {pos, type, due, priority, lv.next_tick++}});
+    lv.scheduled.emplace(list, pos, type);
+}
+
+std::size_t StrictWorld::torch_turn_offs(BlockPos pos, Tick since, bool add) {
+    auto& history = active().store.ensure_payload(chunk_of(pos)).turn_offs;
+    return gameplay::count_turn_offs(history, pos, since, add, now());
+}
+
+void StrictWorld::add_block_event(const BlockEvent& event, std::uint32_t) {
+    auto& lv = active();
+    lv.events.push_back(event);
+    lv.queued.insert(event);
+}
+
+void StrictWorld::create_block_entity(BlockPos pos, BlockType kind) {
+    auto& lv = active();
+    if (lv.next_block_entity == UINT64_MAX) throw std::overflow_error("strict: block entity order exhausted");
+    remove_block_entity(pos);
+    auto& entries = lv.store.ensure_payload(chunk_of(pos)).block_entities;
+    BlockEntity be{kind, lv.next_block_entity++, std::vector<contracts::ItemStack>(gameplay::container_size(kind)), 0};
+    entries.emplace_back(pos, std::make_unique<BlockEntity>(std::move(be)));
+}
+
+void StrictWorld::remove_block_entity(BlockPos pos) {
+    if (auto* data = active().store.payload(chunk_of(pos)))
+        std::erase_if(data->block_entities, [&](const auto& entry) { return entry.first == pos; });
+}
+
+std::vector<EntityId> StrictWorld::entities_in_cell(BlockPos cell) {
+    std::vector<EntityId> result;
+    auto& store = active().store;
+    if (store.generation(chunk_of(cell)))
+        if (auto* data = store.payload(chunk_of(cell)))
+            for (const auto& e : data->entities)
+                if (!e->returns && block_of(e->position) == cell) result.push_back(e->id);
+    std::ranges::sort(result);
+    return result;
+}
+
+std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high) {
+    if (low == high) return entities_in_cell(low);
+    std::vector<EntityId> result;
+    for (const auto& [id, e] : active().by_id) {
+        const auto p = block_of(e->position);
+        if (p.x < low.x || p.x > high.x || p.y < low.y || p.y > high.y || p.z < low.z || p.z > high.z) continue;
+        if (!e->returns && active().store.generation(chunk_of(p))) result.push_back(id);
+    }
+    std::ranges::sort(result);
+    return result;
+}
+
+EntityId StrictWorld::spawn_entity(const Entity& prototype) {
+    if (header.next_entity_id == UINT64_MAX) throw std::overflow_error("strict: entity ids exhausted");
+    auto& lv = active();
+    const auto c = owner(prototype);
+    auto& entries = lv.store.entities(c);
+    auto& e = *entries.emplace_back(std::make_unique<Entity>(prototype));
+    e.id = {header.next_entity_id++};
+    lv.by_id.emplace(e.id, &e);
+    return e.id;
+}
+
+void StrictWorld::relocate_entity(EntityId id, contracts::Vec3 position) {
+    auto& lv = active();
+    auto* e = lv.by_id.at(id);
+    const auto from = owner(*e);
+    const auto to = chunk_of(block_of(position));
+    if (!lv.store.generation(to)) throw std::logic_error("strict: relocation into unloaded column");
+    if (from != to) {
+        auto& src = lv.store.ensure_payload(from).entities;
+        auto& dst = lv.store.ensure_payload(to).entities;
+        const auto it = std::ranges::find(src, e, [](const auto& entry) { return entry.get(); });
+        if (it == src.end()) throw std::logic_error("strict: inconsistent entity index");
+        dst.push_back(std::move(*it));
+        src.erase(it);
+    }
+    e->position = position;
+}
+
+void StrictWorld::remove_entity(EntityId id) {
+    auto& lv = active();
+    auto node = lv.by_id.extract(id);
+    if (!node) return;
+    const auto c = owner(*node.mapped());
+    auto& entries = lv.store.entities(c);
+    std::erase_if(entries, [id](const auto& e) { return e->id == id; });
+}
+
+const PlayerInventory* StrictWorld::peek_player(PlayerKey key) { return lookup(inventories, key); }
+
+PlayerInventory& StrictWorld::player(PlayerKey key) {
+    auto [it, fresh] = inventories.try_emplace(key);
+    if (fresh) it->second.player = key;
+    return it->second;
+}
+
+const MapData* StrictWorld::peek_map(std::int32_t id) { return lookup(maps, id); }
+
+MapData* StrictWorld::map(std::int32_t id) {
+    if (phase != Phase::commands) throw std::logic_error("strict: map edit outside commands");
+    return lookup(maps, id);
+}
+
+std::vector<std::int32_t> StrictWorld::map_ids() {
+    if (phase != Phase::commands) throw std::logic_error("strict: map enumeration outside commands");
+    std::vector<std::int32_t> ids;
+    for (const auto& [id, data] : maps) ids.push_back(id);
+    return ids;
+}
+
+std::int32_t StrictWorld::add_map(MapData data) {
+    if (header.last_map_id == INT32_MAX) throw std::overflow_error("strict: map ids exhausted");
+    data.id = ++header.last_map_id;
+    maps.emplace(data.id, std::move(data));
+    return header.last_map_id;
+}
+
+std::vector<Presence> StrictWorld::presences() {
+    std::vector<Presence> players;
+    for (const auto& [key, p] : active().players) players.push_back(p);
+    return players;
+}
+
+std::optional<std::int32_t> StrictWorld::column_top(std::int32_t x, std::int32_t z) {
+    const BlockPos base{x, world().min_y, z};
+    if (!gameplay::in_world(world(), base) || !chunk_generation(chunk_of(base))) return std::nullopt;
+    for (int y = base.y + world().height - 1; y >= base.y; --y)
+        if (!block({x, y, z}).is_air()) return y;
+    return base.y - 1;
+}
+
+gameplay::RandomSequence& StrictWorld::random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) {
+    auto& streams = active().sequences;
+    auto it = streams.find(id);
+    if (it == streams.end())
+        it = streams.emplace(id, gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings)).first;
+    return it->second;
+}
+
+} // namespace circuit::runtime::detail

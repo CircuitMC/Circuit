@@ -291,6 +291,9 @@ void Oracle::restore(const WorldDump& state) {
             if (elsewhere || !lv.presences.emplace(p.player, p).second) bad("a player in two levels");
         }
         for (const auto& c : l.chunks) {
+            // Check the column before converting its origin to block coordinates.
+            constexpr auto bound = contracts::world_border / 16;
+            if (c.pos.x < -bound || c.pos.x >= bound || c.pos.z < -bound || c.pos.z >= bound) bad("column outside world border");
             if ((c.level == ChunkLevel::unloaded && c.resumes != 0) || (c.level != ChunkLevel::unloaded && c.saved_at != 0))
                 bad("chunk reload ticks");
             if (c.level != status_of(c.load)) bad("chunk status and load level disagree");
@@ -333,14 +336,25 @@ void Oracle::restore(const WorldDump& state) {
             if (!std::isfinite(e.fall_distance) || e.fall_distance < 0.0 || e.fall_distance > highest - lowest) bad("entity fall distance");
             if (const auto fault = entity_payload_fault(e)) bad(*fault);
             const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
-            if (owner == lv.chunks.end()) bad("entity in an unknown column");
+            // A freshly spawned drop can land one cell across the edge
+            // before its destination has ever been loaded.
+            if (owner == lv.chunks.end()) {
+                const auto cell = contracts::block_of(e.position);
+                bool adjacent = false;
+                for (auto d : contracts::horizontal_directions)
+                    adjacent |= lv.chunks.contains(contracts::chunk_of(cell.relative(d)));
+                if (!adjacent || e.tick_count || e.returns) bad("entity in an unknown column");
+            }
             if (!entity_ids.insert(e.id).second) bad("duplicate entity id");
             // Only a reloaded column can have an entity waiting to return.
             if (e.returns != 0 && (e.returns <= state.time || owner->second.level == ChunkLevel::unloaded)) bad("entity return");
             lv.entities.emplace(e.id, e);
         }
+        std::set<std::uint64_t> suborders;
         for (const auto& t : l.ticks) {
             column(t.tick.pos);
+            if (t.list != TickList::block && t.list != TickList::fluid) bad("tick list");
+            if (t.tick.suborder >= l.next_suborder || !suborders.insert(t.tick.suborder).second) bad("scheduled tick order");
             const int list = static_cast<int>(t.list);
             if (!lv.tick_index[list].insert({t.tick.pos, t.tick.block}).second) bad("duplicate scheduled tick");
             lv.ticks[list].push_back(t.tick);
@@ -496,7 +510,10 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     }
     advance_weather(weather_, game_rule_value(bundle_, game_rules_, "doWeatherCycle") != 0, weather_rng);
     sky_darken_ = sky_darken(weather_, day_time_);
-    if (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0) ++day_time_;
+    if (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0) {
+        if (day_time_ == INT64_MAX) throw std::overflow_error("oracle: day time exhausted");
+        ++day_time_;
+    }
     // Each level runs its phases, in level order: the scheduled ticks of its
     // loaded chunks, then its chunk stage (tickets expire and chunk levels
     // change), then the rest where chunks are loaded.

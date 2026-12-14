@@ -91,7 +91,7 @@ An L0 claim rests on the scenarios its fixtures exercise. It is not a proof for 
 | --- | --- |
 | `include/circuit/contracts/` | Coordinates and identities, generations, logical time and order keys, stable error codes, commands, trace records, version bundles and the compatibility table, replay records |
 | `include/circuit/gameplay/`, `src/gameplay/` | Block registry, `RuleContext`, the update queue, and the reference rules |
-| `include/circuit/runtime/`, `src/runtime/` | The engine facade and its change feed; the strict runtime as it is built |
+| `include/circuit/runtime/`, `src/runtime/` | Single-threaded strict engine, column store and change feed |
 | `include/circuit/evidence/`, `src/evidence/` | circuit-trace fixtures, content mapping, recording and evaluation |
 | `tests/oracle/` | Sequential executor in the vanilla order using the shared rules; the specification of the runtime |
 | `tests/rules/` | Rule fixtures with hand-derived expectations |

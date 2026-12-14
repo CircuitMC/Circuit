@@ -4,6 +4,7 @@
 #include "resources.hpp"
 #endif
 #include "../../tests/oracle/oracle_engine.hpp"
+#include <circuit/runtime/strict.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
 #include <charconv>
@@ -24,12 +25,12 @@ using Clock = std::chrono::steady_clock;
 enum class Mode { check, time, work, resources };
 
 #ifndef CIRCUIT_BENCH_RESOURCES
-void compare(const runtime::Engine& live, const runtime::Engine& restored) {
+void compare(const runtime::Engine& live, const runtime::Engine& restored, std::string_view source) {
     const auto a = live.dump(), b = restored.dump();
     if (live.time() != restored.time() || a != b || digest(a) != digest(b) || live.trace() != restored.trace()
         || live.events() != restored.events() || live.changes() != restored.changes()
         || live.persistence() != restored.persistence())
-        throw std::runtime_error(std::format("restart differs at tick {}", live.time()));
+        throw std::runtime_error(std::format("{} differs at tick {}", source, live.time()));
 }
 #endif
 
@@ -46,12 +47,19 @@ std::string timings(std::vector<std::int64_t>& ns) {
                        mean, percentile(50), percentile(95), percentile(99), ns.back() / 1e6, raw);
 }
 
-void run(const bench::Workload& w, Mode mode, const std::string& filename, const std::string& fingerprint) {
+void run(const bench::Workload& w, Mode mode, const std::string& filename, const std::string& fingerprint, bool strict) {
     const bool measure = mode == Mode::time;
     const bool check = mode == Mode::check || mode == Mode::work;
-    const auto factory = oracle::oracle_engine_factory();
+    const auto factory = strict ? runtime::strict_engine_factory() : oracle::oracle_engine_factory();
     auto engine = bench::prepare(w, factory);
     std::unique_ptr<runtime::Engine> restart;
+#ifndef CIRCUIT_BENCH_RESOURCES
+    std::unique_ptr<runtime::Engine> reference;
+    if (strict && check) {
+        reference = bench::prepare(w, oracle::oracle_engine_factory());
+        compare(*engine, *reference, "oracle after setup");
+    }
+#endif
     std::string baseline;
     {
         const auto state = engine->dump();
@@ -87,7 +95,11 @@ void run(const bench::Workload& w, Mode mode, const std::string& filename, const
         } else {
             engine->advance(input.commands);
             restart->advance(input.commands);
-            compare(*engine, *restart);
+            compare(*engine, *restart, "restart");
+            if (reference) {
+                reference->advance(input.commands);
+                compare(*engine, *reference, "oracle");
+            }
         }
 #endif
         const auto tick = bench::tick_work(*engine, input);
@@ -95,9 +107,11 @@ void run(const bench::Workload& w, Mode mode, const std::string& filename, const
         if (mode == Mode::work || mode == Mode::resources) {
             std::cout << std::format("TICK index={} {}", engine->time() - w.settle, tick.fields());
 #ifdef CIRCUIT_BENCH_RESOURCES
-            std::cout << std::format(" reads={} writes={} random_columns={} requested_columns={} allocations={} allocated_bytes={}",
+            std::cout << std::format(" {}={} writes={} random_columns={} requested_columns={} allocations={} allocated_bytes={}",
+                                     strict ? "section_lookups" : "reads",
                                      resources.reads, resources.writes, resources.random_columns, resources.columns.size(),
                                      resources.allocations, resources.allocated_bytes);
+            if (strict) std::cout << " storage_columns=" << resources.storage.size();
 #endif
             std::cout << '\n';
         }
@@ -107,9 +121,10 @@ void run(const bench::Workload& w, Mode mode, const std::string& filename, const
 #ifdef CIRCUIT_BENCH_RESOURCES
     const auto rss = bench::peak_rss_kib();
 #endif
-    std::cout << std::format("{} wl={} version={} engine=oracle mode={} workers=1 trace=full seed={} rules={} packs=none input={}"
+    std::cout << std::format("{} wl={} version={} engine={} mode={} workers=1 trace=full seed={} rules={} packs=none input={}"
                              " settle={} ticks={} peak={} {} {} end_random={} end_random_tick={} digest={:016x}",
-                             measure ? "RUN" : check ? "CHECK" : "RESOURCE", filename, w.bundle.id, CIRCUIT_BENCH_MODE,
+                             measure ? "RUN" : check ? "CHECK" : "RESOURCE", filename, w.bundle.id, strict ? "strict" : "oracle",
+                             CIRCUIT_BENCH_MODE,
                              w.replay.seed, w.replay.rules_id, fingerprint, w.settle, window.size(), w.peak, baseline, work.fields(),
                              final.overworld().random, final.overworld().random_tick, digest(final));
     if (measure) std::cout << timings(ns);
@@ -121,14 +136,15 @@ void run(const bench::Workload& w, Mode mode, const std::string& filename, const
 } // namespace
 
 int main(int argc, char** argv) try {
-    const std::string_view option = argc == 5 ? argv[1] : "";
+    const bool strict = argc == 6 && std::string_view(argv[5]) == "--strict";
+    const std::string_view option = argc == 5 || strict ? argv[1] : "";
 #ifdef CIRCUIT_BENCH_RESOURCES
     if (option != "--collect")
-        throw std::invalid_argument("usage: engine_resources --collect version workload ticks");
+        throw std::invalid_argument("usage: engine_resources --collect version workload ticks [--strict]");
     constexpr Mode mode = Mode::resources;
 #else
     if (option != "--check" && option != "--time" && option != "--work")
-        throw std::invalid_argument("usage: engine_bench --check|--time|--work version workload ticks");
+        throw std::invalid_argument("usage: engine_bench --check|--time|--work version workload ticks [--strict]");
     const auto mode = option == "--time" ? Mode::time : option == "--work" ? Mode::work : Mode::check;
 #endif
     if ((mode == Mode::time || mode == Mode::resources) && std::string_view(CIRCUIT_BENCH_MODE) != "release")
@@ -152,7 +168,7 @@ int main(int argc, char** argv) try {
     std::string source(static_cast<std::size_t>(size), '\0');
     if (!file.seekg(0).read(source.data(), size)) throw std::runtime_error("incomplete workload");
     const auto prepare = path.extension() == ".wl" ? bench::constructed : bench::recorded;
-    run(prepare(**bundle, source, ticks), mode, name, storage::sha256_hex(std::as_bytes(std::span(source))));
+    run(prepare(**bundle, source, ticks), mode, name, storage::sha256_hex(std::as_bytes(std::span(source))), strict);
     return 0;
 } catch (const std::exception& error) {
     std::cerr << argv[0] << ": " << error.what() << '\n';

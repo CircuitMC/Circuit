@@ -377,7 +377,7 @@ gate_run_programs() {
             gate_record NOT-RUN "${prefix}engine-matrix" 0 "a test process did not pass"
         else
             gate_command "${prefix}engine-matrix" "$logs/engine-matrix.log" python3 "$tree/tools/gate/engine_runs.py" \
-                "$tree/tools/gate/engine_inputs.txt" oracle "${run_logs[@]}" || failed=1
+                "$tree/tools/gate/engine_inputs.txt" strict "${run_logs[@]}" || failed=1
         fi
     fi
     return $failed

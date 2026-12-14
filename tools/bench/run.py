@@ -31,16 +31,22 @@ def parse_fields(line, prefix, path):
     return fields
 
 
-def validate_check(fields, version, path, ticks, fingerprint):
-    required = dict(wl=path.name, version=version, mode="release", engine="oracle", workers="1",
+def engine_flags(engine):
+    if engine not in ("oracle", "strict"):
+        raise ValueError("unknown engine")
+    return ["--strict"] if engine == "strict" else []
+
+
+def validate_check(fields, version, path, ticks, fingerprint, engine="oracle"):
+    required = dict(wl=path.name, version=version, mode="release", engine=engine, workers="1",
                     input=fingerprint, ticks=str(ticks), trace="full", packs="none", seed="0")
-    if not required.items() <= fields.items() or fields.keys() != CHECK_FIELDS:
+    if engine not in ("oracle", "strict") or not required.items() <= fields.items() or fields.keys() != CHECK_FIELDS:
         raise ValueError(f"{path}: wrong check result")
 
 
-def invoke(binary, version, path, ticks, fingerprint, reference=None):
+def invoke(binary, version, path, ticks, fingerprint, reference=None, engine="oracle"):
     timed = reference is not None
-    command = [binary, "--time" if timed else "--check", version, path, str(ticks)]
+    command = [binary, "--time" if timed else "--check", version, path, str(ticks)] + engine_flags(engine)
     lines = subprocess.check_output(command, text=True).splitlines()
     if len(lines) != 1:
         raise ValueError(f"{path}: missing or duplicate result")
@@ -53,11 +59,11 @@ def invoke(binary, version, path, ticks, fingerprint, reference=None):
         if fields != reference:
             raise ValueError(f"{path}: timed run disagrees with check")
         return lines[0]
-    validate_check(fields, version, path, ticks, fingerprint)
+    validate_check(fields, version, path, ticks, fingerprint, engine)
     return fields
 
 
-def run(binary, version, paths, ticks, repetitions, cpu, order="fixed"):
+def run(binary, version, paths, ticks, repetitions, cpu, order="fixed", engine="oracle"):
     if order not in ("fixed", "alternating"):
         raise ValueError("unknown workload order")
     if ticks <= 0 or repetitions <= 0:
@@ -69,12 +75,12 @@ def run(binary, version, paths, ticks, repetitions, cpu, order="fixed"):
     os.sched_setaffinity(0, {cpu})
     build = sha256(binary)
     inputs = {p: sha256(p) for p in paths}
-    checks = {p: invoke(binary, version, p, ticks, inputs[p]) for p in paths}
+    checks = {p: invoke(binary, version, p, ticks, inputs[p], engine=engine) for p in paths}
     rows = []
     for repetition in range(1, repetitions + 1):
         reverse = order == "alternating" and repetition % 2 == 0
         for path in reversed(paths) if reverse else paths:
-            row = invoke(binary, version, path, ticks, inputs[path], checks[path])
+            row = invoke(binary, version, path, ticks, inputs[path], checks[path], engine)
             rows.append(f"{row} build={build} cpu={cpu} repeat={repetition} repeats={repetitions} order={order}")
     if sha256(binary) != build:
         raise ValueError("benchmark binary changed during the run")
@@ -85,6 +91,7 @@ def run(binary, version, paths, ticks, repetitions, cpu, order="fixed"):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--engine", choices=("oracle", "strict"), default="oracle")
     parser.add_argument("binary", type=Path)
     parser.add_argument("version", choices=("java-1.21.4", "java-1.21.8"))
     parser.add_argument("paths", type=Path, nargs="+")
