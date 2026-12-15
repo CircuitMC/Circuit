@@ -224,6 +224,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     view_.publish(engine, out, [&](const auto& batch) {
         blocks(engine, out, batch);
         participants(batch, out);
+    }, [&] {
         if (published_ == engine.time()) return;
         ordered(engine, out, observe);
         // The arm animation follows the interaction it accompanies, and

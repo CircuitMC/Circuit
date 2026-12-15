@@ -31,10 +31,11 @@ public:
 
     // Includes chunk publication. Call after every tick, also when paused
     // for camera changes and unfinished batches. The caller owns the flush.
-    // The event pass runs after all chunk batches, before reconciling final
-    // entity state. This also covers entities that live less than one tick.
-    using Events = std::function<void(const ChunkWatchers::Changes&)>;
-    void publish(const runtime::Engine& engine, net::Outbox& out, const Events& events = {});
+    // Blocks follow the chunk batches. The next tick's orb values precede
+    // pickup events, including when the orb disappears in that tick.
+    using Blocks = std::function<void(const ChunkWatchers::Changes&)>;
+    void publish(const runtime::Engine& engine, net::Outbox& out, const Blocks& blocks = {},
+                 const std::function<void()>& events = {});
     [[nodiscard]] const ChunkWatchers& columns() const { return chunks_; }
     [[nodiscard]] std::vector<contracts::EntityId> visible(net::ConnId id) const;
     std::int32_t allocate(net::ConnId id);
@@ -84,6 +85,7 @@ private:
     // Also track out-of-range candidates in sent columns. A camera change
     // can reveal them even with no engine changes and no new chunk data.
     std::map<Target, std::set<net::ConnId>> subscribers_;
+    std::map<Target, std::int32_t> pending_orb_values_;
     std::optional<contracts::Tick> published_;
 };
 

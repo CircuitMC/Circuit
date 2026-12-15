@@ -323,7 +323,45 @@ CIRCUIT_TEST("entity view waits for the actual chunk batch and emits both protoc
         scene.entities[2].tnt().fuse = 41;
         scene.changed({scene.entities[2].id});
         view.publish(scene, c.out);
-        require(c.take(a) == std::vector<Bytes>{c.wire.tnt_metadata(22, 41)}, "only the fuse changed");
+        std::vector<Bytes> expected;
+        if (c.wire.orbs_are_entities()) expected.push_back(c.wire.orb_metadata(27, 13));
+        expected.push_back(c.wire.tnt_metadata(22, 41));
+        require(c.take(a) == expected, "the queued orb value precedes the changed fuse");
+        scene.changed({});
+        view.publish(scene, c.out);
+        require(c.take(a).empty(), "no further metadata");
+    }
+}
+
+CIRCUIT_TEST("modern orbs repeat nonzero values only for the original tracking interval") {
+    const auto& bundle = **BundleRegistry::select_for_simulation("java-1.21.8");
+    for (bool shared : {false, true}) {
+        Scene scene(bundle);
+        for (int value : {0, -5}) {
+            auto orb = item({first.value + scene.entities.size()}, 1.5);
+            orb.set_kind(EntityKind::experience_orb);
+            orb.orb().experience = value;
+            scene.entities.push_back(orb);
+        }
+        EntityView view(bundle, 2);
+        if (shared) view.allocate_shared();
+        Client c(bundle);
+        view.join(c.connect(), camera(0.5));
+        view.publish(scene, c.out);
+        const auto initial = c.take(a);
+        require(!initial.empty() && initial.back() == c.wire.orb_metadata(3, -5), "initial negative value");
+        view.publish(scene, c.out);
+        require(c.take(a).empty(), "a paused world retains the update");
+        scene.changed({});
+        view.publish(scene, c.out);
+        require(c.take(a) == std::vector<Bytes>{c.wire.orb_metadata(3, -5)}, "repeat a negative value and omit zero");
+        view.join(c.connect(), camera(0.5));
+        view.publish(scene, c.out);
+        const auto late = c.take(b);
+        require(!late.empty() && late.back() == c.wire.orb_metadata(3, -5), "a new observer sees the original value");
+        scene.changed({});
+        view.publish(scene, c.out);
+        require(c.take(a).empty() && c.take(b).empty(), "late visibility does not restart the update");
     }
 }
 
