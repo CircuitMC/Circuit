@@ -14,6 +14,23 @@ These are the formats written by the current build. Keep the namespace and start
 
 The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
 
+## Column generations
+
+The storage library can open the original `circuit-world 1` directory and publish a `circuit-world 2` manifest in place. Keep a copy of the complete stopped directory for use with earlier builds. A successful switch keeps the game version, rule set, entity namespace and WAL format. It is one-way for that directory.
+
+| File | Contents |
+| --- | --- |
+| `manifest` | Bundle, rules, hashes of the current and previous checkpoints, and their ordered WAL segments |
+| `gen-<tick>-<generation>.bin` | Generation number, a world header in the checkpoint format above, and a sorted index from dimension and column coordinates to SHA-256 |
+| `col-<sha256>.bin` | One immutable column, shared across generations when its contents are unchanged |
+| `wal-<tick>-<generation>.log` | Closed input windows after the indicated tick, each checked with CRC-32 |
+
+Each column record starts with `CIRCCOL`, version 1, the checkpoint format and the dimension. Its length-delimited fields are named `sections`, `block_entities`, `entities`, `ticks` and `torch_turn_offs`. The sections field includes the column coordinates, generation and load state. Missing, duplicate and unknown fields cause a read error. Unloaded columns keep their saved entities, pending ticks and return times. A removed column drops out of the index.
+
+The header holds world and level data, including the entity allocator, random states, player records, tickets and the ordered block-event queue. A tick with no visible changes can still consume a scheduled tick or advance the allocator. The writer accumulates the engine's persistence changes between checkpoints. It encodes only dirty and new columns when it has every tick's changes. After recovery or a gap in tracking, it compares all columns by content. Only new content needs a write.
+
+At a tick boundary the writer syncs the old WAL, stages immutable columns, the new index and a fresh WAL, then syncs the directory. It replaces and syncs the manifest before removing files unused by either generation. Recovery selects a complete generation and replays its WAL in order. If the current checkpoint is damaged it can fall back to the previous checkpoint and the retained logs. Damage to a column needed by both prevents opening the directory. An incomplete WAL tail is reported and discarded. A new checkpoint starts a fresh segment before further appends.
+
 ## Historical behavior
 
 The rest of this guide documents the first generation (`pre-refactor`). Use the [current command reference](SERVER.md) for supported options and player state. In particular, the old `--migrate-world` command and first-generation player session saves are unavailable in this executable.

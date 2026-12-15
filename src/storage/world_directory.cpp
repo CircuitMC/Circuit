@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "checkpoint_format.hpp"
+#include "columns.hpp"
 #include <algorithm>
 #include <circuit/storage/world_directory.hpp>
 #include <cstring>
@@ -7,6 +8,7 @@
 #include <limits>
 #include <set>
 #include <sstream>
+#include <utility>
 #include <zlib.h>
 
 namespace circuit::storage {
@@ -82,7 +84,7 @@ std::optional<FileName> parse_name(std::string_view name, std::string_view prefi
     }
     return f;
 }
-std::optional<FileName> parse_checkpoint(std::string_view name) { return parse_name(name, "ckpt-", ".bin"); }
+std::optional<FileName> parse_checkpoint(std::string_view name) { return parse_name(name, name.starts_with("gen-") ? "gen-" : "ckpt-", ".bin"); }
 std::optional<FileName> parse_segment(std::string_view name) { return parse_name(name, "wal-", ".log"); }
 bool valid_sha(std::string_view s) {
     return s.size() == 64 && std::ranges::all_of(s, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
@@ -113,8 +115,8 @@ Status WorldDirectory::acquire() {
 }
 
 Status WorldDirectory::write_manifest(const Manifest& m) {
-    std::string text = std::format("circuit-world 1\nbundle {}\nrules {}\ncheckpoint {} {}\n", bundle_id_, rules_id_, m.checkpoint,
-                                   m.checkpoint_sha);
+    std::string text = std::format("circuit-world {}\nbundle {}\nrules {}\ncheckpoint {} {}\n",
+                                   m.checkpoint.starts_with("gen-") ? 2 : 1, bundle_id_, rules_id_, m.checkpoint, m.checkpoint_sha);
     if (!m.previous.empty()) text += std::format("previous {} {}\n", m.previous, m.previous_sha);
     for (const auto& s : m.segments) text += std::format("wal {}\n", s);
     const auto tmp = root_ / "manifest.tmp";
@@ -148,21 +150,26 @@ std::expected<std::optional<WorldDirectory::Manifest>, std::string> WorldDirecto
     std::istringstream in(std::string(reinterpret_cast<const char*>(data->data()), data->size()));
     std::string line;
     Manifest m;
-    bool header = false;
+    bool header = false, columns = false, bundle = false, rules = false;
     while (std::getline(in, line)) {
         std::istringstream words(line);
         std::string key, a, b;
         words >> key >> a >> b;
         if (key == "circuit-world") {
-            if (a != "1") return std::unexpected("unsupported manifest version");
+            if (header || (a != "1" && a != "2")) return std::unexpected("unsupported manifest version");
+            columns = a == "2";
             header = true;
         } else if (key == "bundle") {
+            if (std::exchange(bundle, true)) return std::unexpected("duplicate bundle");
             if (a != bundle_id_) return std::unexpected(std::format("the world belongs to bundle {}, not {}", a, bundle_id_));
         } else if (key == "rules") {
+            if (std::exchange(rules, true)) return std::unexpected("duplicate rules");
             if (a != rules_id_) return std::unexpected(std::format("the world was saved under {}, not {}", a, rules_id_));
         } else if (key == "checkpoint" || key == "previous") {
-            if (!parse_checkpoint(a) || !valid_sha(b)) return std::unexpected(std::format("invalid manifest line `{}`", line));
-            (key == "checkpoint" ? m.checkpoint : m.previous) = a;
+            auto& slot = key == "checkpoint" ? m.checkpoint : m.previous;
+            if (!slot.empty() || !parse_checkpoint(a) || !valid_sha(b))
+                return std::unexpected(std::format("invalid manifest line `{}`", line));
+            slot = a;
             (key == "checkpoint" ? m.checkpoint_sha : m.previous_sha) = b;
         } else if (key == "wal") {
             if (!parse_segment(a)) return std::unexpected(std::format("invalid manifest line `{}`", line));
@@ -171,27 +178,54 @@ std::expected<std::optional<WorldDirectory::Manifest>, std::string> WorldDirecto
             return std::unexpected(std::format("unknown manifest line `{}`", line));
         }
     }
-    if (!header || m.checkpoint.empty()) return std::unexpected("incomplete manifest");
+    if (!header || !bundle || !rules || m.checkpoint.empty() || columns != m.checkpoint.starts_with("gen-") ||
+        (!columns && m.previous.starts_with("gen-"))) return std::unexpected("incomplete manifest");
+    if (columns) {
+        const auto current = *parse_checkpoint(m.checkpoint);
+        if (m.segments.empty() || m.segments.back() != segment_name(current.tick, current.generation))
+            return std::unexpected("generation does not own its log");
+        if (m.previous.empty()) {
+            if (m.segments.size() != 1) return std::unexpected("extra log without a fallback");
+        } else {
+            const auto previous = *parse_checkpoint(m.previous);
+            if (previous.tick > current.tick || previous.generation >= current.generation ||
+                m.segments.front() != segment_name(previous.tick, previous.generation))
+                return std::unexpected("invalid fallback order");
+            auto last = previous;
+            for (std::size_t i = 1; i < m.segments.size(); ++i) {
+                const auto log = *parse_segment(m.segments[i]);
+                if (log.generation <= last.generation) return std::unexpected("invalid log order");
+                last = log;
+            }
+        }
+    }
     return std::optional<Manifest>{std::move(m)};
 }
 
-std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& name, const std::string& sha, bool& unsupported) const {
+std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& name, const std::string& sha, bool& unsupported,
+                                                           detail::ColumnIndex& columns, std::set<std::string>& damaged) const {
+    columns.clear();
     const auto data = fs_.read_file(root_ / name);
     if (!data) return std::unexpected(data.error());
     if (sha256_hex(*data) != sha) return std::unexpected(std::format("{} does not match the manifest", name));
+    const bool indexed = name.starts_with("gen-");
     const auto format = detail::checkpoint_format(*data);
     const auto expected = rules_id_ == contracts::player_rules ? detail::player_format : detail::identity_format;
-    if (expected_namespace_ ? format != expected : format > detail::legacy_format) {
+    if (!indexed && (expected_namespace_ ? format != expected : format > detail::legacy_format)) {
         unsupported = true;
         return std::unexpected(expected_namespace_ ? "checkpoint identity format does not match this world" :
                                                   "world directory cannot use newer checkpoint formats");
     }
-    auto c = decode_checkpoint(*data);
+    const auto file = *parse_checkpoint(name);
+    auto c = indexed ? detail::load_columns(fs_, root_, file.generation, *data, expected_namespace_ ? expected : detail::legacy_format,
+                                             columns, unsupported, damaged)
+                     : decode_checkpoint(*data);
     if (c && c->state.entity_namespace != expected_namespace_) {
         unsupported = true;
         return std::unexpected("checkpoint namespace does not match this world");
     }
     if (!c) return std::unexpected(std::format("{}: {}", name, c.error()));
+    if (c->state.time != file.tick) return std::unexpected("checkpoint tick does not match its name");
     if (c->bundle_id != bundle_id_ || c->rules_id != rules_id_) return std::unexpected(std::format("{}: other bundle or rules", name));
     return c;
 }
@@ -251,11 +285,15 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover() {
 std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked() {
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
     pending_ = false;
+    tracked_through_.reset();
+    dirty_.clear();
     auto manifest = read_manifest();
     if (!manifest) return std::unexpected(manifest.error());
     if (!*manifest) {
         broken_ = false;
         generation_ = 0;
+        columns_.clear();
+        column_layout_ = false;
         manifest_.reset();
         segment_.clear();
         last_tick_ = 0;
@@ -266,14 +304,15 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     std::set<std::string> damaged;
     // Never roll an explicitly upgraded world back to a legacy checkpoint.
     bool unsupported = false;
-    auto base = load(m.checkpoint, m.checkpoint_sha, unsupported);
+    detail::ColumnIndex columns;
+    auto base = load(m.checkpoint, m.checkpoint_sha, unsupported, columns, damaged);
     if (unsupported) return std::unexpected(base.error());
     bool fallback = false;
     if (!base) {
         r.notes.push_back(std::format("current checkpoint unusable: {}", base.error()));
         damaged.insert(m.checkpoint);
         if (m.previous.empty()) return std::unexpected(std::format("no usable checkpoint: {}", base.error()));
-        base = load(m.previous, m.previous_sha, unsupported);
+        base = load(m.previous, m.previous_sha, unsupported, columns, damaged);
         if (!base) return std::unexpected(std::format("no usable checkpoint: {}", base.error()));
         r.notes.push_back(std::format("continuing from the previous checkpoint {}", m.previous));
         fallback = true;
@@ -285,8 +324,13 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     // segment whose tail was discarded can be followed by one that a
     // checkpoint at its last complete record started.
     bool reading = false;
+    const auto cut = *parse_checkpoint(fallback ? m.previous : m.checkpoint);
     for (const auto& seg : m.segments) {
-        const auto start = parse_segment(seg)->tick;
+        const auto log = *parse_segment(seg);
+        // A torn first record may leave two consecutive generations at
+        // the same tick. The old segment belongs only to the fallback.
+        if (m.checkpoint.starts_with("gen-") && log.generation < cut.generation) continue;
+        const auto start = log.tick;
         if (!reading && start < tick) continue;
         if (start != tick) {
             r.notes.push_back(std::format("{} does not continue tick {}", seg, tick));
@@ -299,6 +343,8 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     broken_ = false;
     damaged_ = std::move(damaged);
     manifest_ = m;
+    columns_ = std::move(columns);
+    column_layout_ = m.checkpoint.starts_with("gen-");
     generation_ = parse_checkpoint(m.checkpoint)->generation;
     if (!m.previous.empty()) generation_ = std::max(generation_, parse_checkpoint(m.previous)->generation);
     for (const auto& seg : m.segments) generation_ = std::max(generation_, parse_segment(seg)->generation);
@@ -327,6 +373,7 @@ std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(s
         if (!prior) return std::unexpected(prior.error());
         if (!*prior || last_tick_ != tick) return std::unexpected("recover an existing world before checkpointing");
     }
+    if (column_layout_) return std::unexpected("cannot write a single-file checkpoint over a column generation");
     if (manifest_ && tick != last_tick_) {
         // Before logging resumes, a checkpoint may end the history earlier,
         // abandoning logged inputs that the caller could not apply.
@@ -420,7 +467,7 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
 Status WorldDirectory::publish_identity(const Upgrade& proof, std::span<const std::byte> replayed,
                                         std::span<const contracts::PlayerKey> reserved_players) {
     std::lock_guard lock(mutex_);
-    if (!lock_ || !manifest_ || pending_ || broken_ || !segment_.empty() || expected_namespace_)
+    if (!lock_ || !manifest_ || pending_ || broken_ || !segment_.empty() || expected_namespace_ || column_layout_)
         return std::unexpected("recover and stop the legacy writer before migration");
     const auto& source = proof.source;
     if (source.bundle_id != bundle_id_ || source.rules_id != rules_id_ || source.checkpoint_sha256 != manifest_->checkpoint_sha ||
@@ -472,8 +519,80 @@ Status WorldDirectory::checkpoint(const Checkpoint& c) {
     return finish_checkpoint(*pending, encode_checkpoint(c));
 }
 
-void WorldDirectory::remove_unreferenced(const Manifest& m) {
-    std::set<std::string> keep{std::string(manifest_file), m.checkpoint};
+void WorldDirectory::mark_dirty(std::uint64_t tick, std::span<const contracts::ChunkKey> columns) {
+    std::lock_guard lock(mutex_);
+    if (!tracked_through_) return;
+    if (segment_.empty() || tick != last_tick_ || tick != *tracked_through_ + 1) {
+        tracked_through_.reset();
+        dirty_.clear();
+        return;
+    }
+    dirty_.insert(columns.begin(), columns.end());
+    tracked_through_ = tick;
+}
+
+Status WorldDirectory::checkpoint_columns(Checkpoint c) {
+    std::lock_guard lock(mutex_);
+    if (c.bundle_id != bundle_id_ || c.rules_id != rules_id_) return std::unexpected("checkpoint from other bundle or rules");
+    if (c.state.entity_namespace != expected_namespace_ || (!expected_namespace_ && c.state.has_entity_identity()))
+        return std::unexpected("checkpoint identity does not match this world");
+    if (auto ok = acquire(); !ok) return ok;
+    if (pending_ || broken_) return std::unexpected("checkpoint pending or failed manifest switch");
+    if (!manifest_ && fs_.exists(root_ / manifest_file)) return std::unexpected("recover before saving an existing world");
+    const auto tick = c.state.time;
+    if (manifest_ && tick != last_tick_) return std::unexpected("column checkpoint does not match history");
+    if (generation_ >= 9999999999ULL) return std::unexpected("storage generation exhausted");
+    const auto serial = generation_ + 1;
+    Manifest next;
+    next.checkpoint = std::format("gen-{:020}-{:010}.bin", tick, serial);
+    if (manifest_) {
+        next.previous = manifest_->checkpoint;
+        next.previous_sha = manifest_->checkpoint_sha;
+        const auto base = *parse_checkpoint(next.previous);
+        for (const auto& s : manifest_->segments)
+            if (parse_segment(s)->generation >= base.generation) next.segments.push_back(s);
+    }
+    // A single cut with the log. A failure before the manifest switch
+    // leaves the original segment as the only writable history.
+    if (!segment_.empty())
+        if (auto ok = fs_.append(root_ / segment_, {}, true); !ok) return ok;
+    const bool tracked = tracked_through_ == tick && manifest_ && tick > parse_checkpoint(next.previous)->tick;
+    auto staged = detail::stage_columns(fs_, root_, serial, std::move(c), columns_, tracked ? &dirty_ : nullptr, damaged_);
+    if (!staged) return std::unexpected(staged.error());
+    next.checkpoint_sha = sha256_hex(staged->bytes);
+    const auto tmp = root_ / (next.checkpoint + ".tmp");
+    if (auto ok = fs_.write_file(tmp, staged->bytes); !ok) return ok;
+    if (auto ok = fs_.rename(tmp, root_ / next.checkpoint); !ok) return ok;
+    const auto segment = segment_name(tick, serial);
+    next.segments.push_back(segment);
+    if (auto ok = fs_.write_file(root_ / segment, segment_header(tick, rules_id_ == contracts::player_rules)); !ok) return ok;
+    if (auto ok = fs_.sync_directory(root_); !ok) return ok;
+    if (auto ok = write_manifest(next); !ok) {
+        broken_ = true;
+        segment_.clear();
+        return ok;
+    }
+
+    manifest_ = next;
+    column_layout_ = true;
+    generation_ = serial;
+    segment_ = segment;
+    last_tick_ = tick;
+    tracked_through_ = tick;
+    dirty_.clear();
+    // The previous generation is still a complete recovery point. A
+    // column may be shared by both indices, even after many checkpoints.
+    std::set<std::string> keep;
+    for (const auto& [_, hash] : columns_) keep.insert(detail::column_name(hash));
+    columns_ = std::move(staged->columns);
+    for (const auto& [_, hash] : columns_) keep.insert(detail::column_name(hash));
+    remove_unreferenced(next, std::move(keep));
+    return {};
+}
+
+void WorldDirectory::remove_unreferenced(const Manifest& m, std::set<std::string> keep) {
+    keep.insert(std::string(manifest_file));
+    keep.insert(m.checkpoint);
     if (!m.previous.empty()) keep.insert(m.previous);
     keep.insert(m.segments.begin(), m.segments.end());
     const auto names = fs_.list(root_);
@@ -482,7 +601,9 @@ void WorldDirectory::remove_unreferenced(const Manifest& m) {
         if (keep.contains(n)) continue;
         std::string_view base = n;
         if (base.ends_with(".tmp")) base.remove_suffix(4);
-        if (n != "manifest.tmp" && !parse_checkpoint(base) && !parse_segment(base)) continue;
+        const bool column = column_layout_ && base.starts_with("col-") && base.ends_with(".bin") &&
+                            base.size() == 72 && valid_sha(base.substr(4, 64));
+        if (!column && n != "manifest.tmp" && !parse_checkpoint(base) && !parse_segment(base)) continue;
         // Files recovery found damaged stay for diagnosis under another name.
         if (damaged_.erase(n) > 0) (void)fs_.rename(root_ / n, root_ / ("damaged-" + n));
         else (void)fs_.remove(root_ / n);
