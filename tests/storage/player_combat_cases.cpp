@@ -341,6 +341,30 @@ CIRCUIT_TEST("player combat reports non-melee cause and distinguishes fresh impa
     }
 }
 
+CIRCUIT_TEST("player mining charges only successful survival breaks and preserves the cost on restore") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        constexpr BlockPos at{1, 1, 3};
+        const auto block = [&] { return f.server->block(DimensionId::overworld, at).value(); };
+        const auto cost = [&] { return f.inv(alice).avatar->exhaustion; };
+        f.step({place(at, blocks::stone()), PlayerBreak{alice, at, true, 37}});
+        require(block() == blocks::stone() && cost() == 0, "a stale hand cannot mine or spend exhaustion");
+        f.step({PlayerBreak{alice, at, true}, PlayerBreak{alice, at, true}});
+        require(block().is_air() && cost() == 0.005f, "one bare-handed break, then air");
+        const auto pick = item("minecraft:iron_pickaxe");
+        f.step({SetPlayerSlot{alice, 36, pick}, place(at, blocks::stone()), PlayerBreak{alice, at, true, 36, true}});
+        require(block().is_air() && cost() == 0.010f && f.inv(alice).slots[36] == pick,
+                "mining still costs exhaustion when unbreaking spares the tool");
+        f.step({PlayerMode{alice, 1}, place(at, blocks::stone()), PlayerBreak{alice, at, true}});
+        require(block() == blocks::stone() && cost() == 0.010f, "stale survival action rejected");
+        f.step({PlayerBreak{alice, at, false}});
+        require(block().is_air() && cost() == 0.010f && f.inv(bob).avatar->exhaustion == 0,
+                "creative mining is free and another player is unaffected");
+        f.step({});
+        require(cost() == 0.010f, "the next tick retains the fractional cost");
+    }
+}
+
 CIRCUIT_TEST("player combat old visible effects and extended flags preserve replay and restore semantics") {
     for (const std::uint8_t flags : {0, 1, 2, 3}) {
         const PlayerEffect effect{alice, 1, 2, 500, bool(flags & 1), bool(flags & 2)};

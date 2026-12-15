@@ -242,7 +242,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
         }
         detail::record_slot(ctx, inv, c.slot);
     };
-    const auto fire_item = held.empty() ? std::nullopt : detail::fire_item(held.item);
+    std::optional<bool> fire_item;
+    if (!held.empty()) fire_item = detail::fire_item(held.item);
     // Blocks are used with the main hand only, and not while sneaking with an item.
     if (!off_hand && !(c.sneaking && holding)) {
         // Shears carve a pumpkin, and take a full hive's honeycomb, wearing
@@ -464,8 +465,9 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         // after the block changes (shulker_boxes), also for a creative player
         // when it holds something (client/shulker; where it appears is not
         // compared).
-        const auto box = s.is(BlockType::shulker_box) && detail::shulker_keeps_contents(ctx)
-                             ? std::optional(detail::shulker_box_item(ctx, c.pos, s)) : std::nullopt;
+        std::optional<ItemStack> box;
+        if (s.is(BlockType::shulker_box) && detail::shulker_keeps_contents(ctx))
+            box = detail::shulker_box_item(ctx, c.pos, s);
         const auto* held_contents = box ? ctx.peek_block_entity(c.pos) : nullptr;
         const bool filled = held_contents && std::ranges::any_of(held_contents->slots, [](const ItemStack& st) { return !st.empty(); });
         // Tripwire broken with shears is disarmed first (shears_break).
@@ -491,6 +493,12 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
             detail::ice_broken(ctx, c.pos, s, tool);
         }
         if (head_with_base && c.survival && is_piston(ctx.block(base_pos).type())) detail::destroy_block(ctx, base_pos);
+        // The mining cost applies once per survival break, even when
+        // unbreaking spares the tool (client/ench-unbreaking).
+        if (c.survival && ctx.bundle().rules->id == contracts::player_rules) {
+            auto& avatar = *ctx.player(c.player).avatar;
+            avatar.exhaustion = std::min(40.0f, avatar.exhaustion + 0.005f);
+        }
     };
 }
 
