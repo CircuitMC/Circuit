@@ -9,6 +9,8 @@ class RuleContext;
 struct PlayerInventory;
 
 namespace player {
+[[nodiscard]] std::string_view damage_type(Harm) noexcept;
+
 // Indexed by attributes::Attribute, before filtering with attributes::synced.
 // Modifier names from enchantments borrow the supplied game data.
 using Attributes = std::array<attributes::Instance, attributes::count>;

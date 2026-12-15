@@ -13,6 +13,18 @@
 #include <utility>
 
 namespace circuit::gameplay::player {
+
+std::string_view damage_type(Harm harm) noexcept {
+    constexpr std::string_view names[]{
+        "minecraft:fall", "minecraft:out_of_world", "minecraft:starve", "minecraft:generic_kill",
+        "minecraft:magic", "minecraft:wither", "minecraft:in_fire", "minecraft:in_fire", "minecraft:on_fire",
+        "minecraft:lava", "minecraft:hot_floor", "minecraft:drown", "minecraft:in_wall", "minecraft:cactus",
+        "minecraft:freeze", "minecraft:sweet_berry_bush", "minecraft:player_attack", "minecraft:thorns"};
+    static_assert(std::size(names) == harm_count);
+    const auto index = static_cast<unsigned>(harm);
+    return index < harm_count ? names[index] : std::string_view{};
+}
+
 namespace {
 using attributes::Attribute;
 using contracts::ErrorCode;
@@ -181,17 +193,11 @@ double bonus(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p
 }
 
 living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm, bool direct = false) {
-    constexpr std::string_view names[]{
-        "minecraft:fall", "minecraft:out_of_world", "minecraft:starve", "minecraft:generic_kill",
-        "minecraft:magic", "minecraft:wither", "minecraft:in_fire", "minecraft:in_fire", "minecraft:on_fire",
-        "minecraft:lava", "minecraft:hot_floor", "minecraft:drown", "minecraft:in_wall", "minecraft:cactus",
-        "minecraft:freeze", "minecraft:sweet_berry_bush", "minecraft:player_attack", "minecraft:thorns"};
-    static_assert(std::size(names) == harm_count);
     const auto rule = living::damage_rule(harm);
     living::Defense out{p.game_mode, rule.empty() || ctx.game_rule(rule) != 0};
     const auto* data = ctx.data();
     if (!out.enabled || !data) return out;
-    const auto type = names[static_cast<unsigned>(harm)];
+    const auto type = damage_type(harm);
     enchantments::DamageContext source{type};
     if (direct) source = {type, true, "minecraft:player", "minecraft:player", "minecraft:player"};
     const bool bypass = std::ranges::binary_search(data->damage_bypassing_enchantments, type);
@@ -239,10 +245,26 @@ std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount)
     return amount;
 }
 
-living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount, bool direct) {
+static void record_hurt(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm,
+                        bool fresh, bool lethal, double distance = 0, float amount = 0) {
+    if ((!fresh && !lethal) || ctx.bundle().rules->id != contracts::player_rules) return;
+    auto flags = static_cast<std::uint64_t>(harm);
+    if (fresh) flags |= contracts::hurt_event::fresh;
+    if (lethal) flags |= contracts::hurt_event::killed;
+    if (harm == Harm::fall) {
+        if (distance > 5) flags |= contracts::hurt_event::long_fall;
+        if (amount > 4) flags |= contracts::hurt_event::big_fall;
+    }
+    ctx.record(contracts::TraceKind::player_hurt, contracts::block_of(p.position), inv.player.hi, inv.player.lo, flags);
+}
+
+living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount, bool direct,
+                double fall_distance) {
     if (p.living.dead) return {};
     const auto protection = defense(ctx, inv, p, harm, direct);
     const auto result = living::hurt(p.living, harm, amount, living::equipped(inv.slots, p.held), protection);
+    // Direct attacks carry both identities in their own strike records.
+    if (!direct) record_hurt(ctx, inv, p, harm, result.fresh, result.lethal, fall_distance, amount);
     exhaust(p, result.exhaustion);
     if (!result.armor_wear) return result;
     for (std::uint8_t slot = 5; slot <= 8; ++slot) {
@@ -397,7 +419,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
         const auto beyond = distance - living::attribute(p.living, Attribute::safe_fall_distance);
         const auto amount = newer(ctx) ? std::floor(beyond) : std::ceil(beyond);
         if (amount > 0) hit(ctx, inv, p, Harm::fall,
-                            static_cast<float>(std::min<double>(amount, std::numeric_limits<float>::max())));
+                            static_cast<float>(std::min<double>(amount, std::numeric_limits<float>::max())), false, distance);
     }
     return {};
 }
@@ -458,6 +480,8 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
         if (living::amplifier(s, decay)) wither = defense(ctx, inv, p, Harm::wither);
     }
     const auto result = living::tick_effects(s, magic, wither);
+    if (result.fresh) record_hurt(ctx, inv, p, *result.fresh, true, result.death == result.fresh);
+    if (result.death && result.death != result.fresh) record_hurt(ctx, inv, p, *result.death, false, true);
     exhaust(p, result.exhaustion);
     if (result.nutrition > 0) {
         p.food = std::min(20, p.food + result.nutrition);

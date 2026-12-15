@@ -83,7 +83,7 @@ bool detail::visible(contracts::TraceKind kind) {
     using enum contracts::TraceKind;
     switch (kind) {
     case command_applied: case command_rejected:
-    case player_attack: case player_strike: case player_impulse:
+    case player_attack: case player_strike: case player_impulse: case player_hurt:
     case block_changed: case block_event_queued: case block_event_executed:
     case inventory_changed: case player_slot_changed: case container_opened:
     case entity_spawned: case entity_loaded: case entity_spawn_position: case entity_spawn_velocity:
