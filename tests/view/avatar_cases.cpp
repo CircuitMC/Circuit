@@ -594,6 +594,93 @@ CIRCUIT_TEST("avatar presentation drinks component potions and only teleports fo
     }
 }
 
+void finish_chorus_fruit(Host& h) {
+    h.join();
+    h.tick({SetPlayerSlot{player, 45, item("minecraft:chorus_fruit")}});
+    h.selected({});
+    h.input(h.play("use_item").varint(1).varint(5).f32(0).f32(0).take());
+    for (int i = 0; i < 32; ++i) h.tick();
+    require(h.queue.size() == 1 && h.engine->player(player)->avatar->position == spawn &&
+            h.selected({h.packet("player_position"), h.packet("cooldown")}).empty(),
+            "finished eating, destination queued for the next tick");
+}
+
+CIRCUIT_TEST("chorus fruit keeps its destination across movement, rotation and ground reports") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (std::string_view name : {"move_player_pos", "move_player_rot", "move_player_pos_rot", "move_player_status_only"}) {
+            Host h(version, player_rules);
+            finish_chorus_fruit(h);
+            h.confirm(1);
+            auto report = h.play(name);
+            if (name == "move_player_pos" || name == "move_player_pos_rot")
+                report.f64(spawn.x).f64(spawn.y).f64(spawn.z);
+            if (name == "move_player_rot" || name == "move_player_pos_rot") report.f32(90).f32(20);
+            h.input(report.u8(1).take());
+            h.tick();
+            const auto moved = h.engine->player(player)->avatar->position;
+            const auto packets = h.selected({h.packet("player_position"), h.packet("entity_event"), h.packet("cooldown")});
+            require(moved != spawn && h.sessions.find(h.id)->position == moved &&
+                    packets == std::vector<Bytes>{h.wire.player_position(2, moved, 0, 0), h.wire.entity_event(1, 46),
+                                                 h.wire.cooldown("minecraft:chorus_fruit", 20)},
+                    "old input cannot overwrite the teleport or suppress event 46");
+            h.confirm(1);
+            h.move(spawn.x);
+            h.tick();
+            require(h.engine->player(player)->avatar->position == moved, "old confirmation does not unlock movement");
+            h.confirm(2);
+            h.input(h.play("move_player_pos").f64(moved.x + 1).f64(moved.y).f64(moved.z).u8(1).take());
+            h.tick();
+            require(h.sessions.find(h.id)->position == Vec3{moved.x + 1, moved.y, moved.z},
+                    "confirmed destination accepts subsequent movement");
+        }
+    }
+}
+
+CIRCUIT_TEST("a rejected chorus fruit destination needs no teleport confirmation") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        finish_chorus_fruit(h);
+        h.sessions.prepare_tick(*h.engine);
+        auto pending = h.queue.drain();
+        // Force a real rejection of the queued presence with an invalid hotbar slot.
+        std::get<PlayerPresence>(pending.front().body).held = 9;
+        h.engine->advance(pending);
+        h.sessions.publish(*h.engine, h.out);
+        h.out.flush();
+        require(std::ranges::any_of(h.engine->events(), [&](const TraceRecord& e) {
+                    return e.kind == TraceKind::command_rejected && e.a == pending.front().admission;
+                }) && h.selected({h.packet("player_position"), h.packet("entity_event"), h.packet("cooldown")}) ==
+                          std::vector<Bytes>{h.wire.cooldown("minecraft:chorus_fruit", 20)},
+                "rejected destination reports only cooldown");
+        h.move(1.5);
+        h.tick();
+        require(h.sessions.find(h.id)->position.x == 1.5, "a rejected teleport cannot leave movement locked");
+    }
+}
+
+CIRCUIT_TEST("chorus fruit settles across a disconnect and same-batch rejoin") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        finish_chorus_fruit(h);
+        const auto old = h.id;
+        h.network.leave(old);
+        h.join();
+        h.read = 0;
+        h.move(spawn.x);
+        h.tick();
+        const auto moved = h.engine->player(player)->avatar->position;
+        require(!h.sessions.find(old) && moved != spawn && h.sessions.find(h.id)->position == moved &&
+                h.selected({h.packet("player_position"), h.packet("cooldown")}) ==
+                    std::vector<Bytes>{h.wire.player_position(1, spawn, 0, 0), h.wire.player_position(2, moved, 0, 0)},
+                "replacement confirms the settled position, without the prior connection's cooldown");
+        h.confirm(2);
+        h.input(h.play("move_player_rot").f32(30).f32(15).u8(1).take());
+        h.tick();
+        require(h.sessions.find(h.id)->yaw == 30 && h.sessions.find(h.id)->position == moved,
+                "replacement can turn after confirming");
+    }
+}
+
 CIRCUIT_TEST("avatar presentation agrees on player and item numbers for late viewers and replacement sessions") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules);

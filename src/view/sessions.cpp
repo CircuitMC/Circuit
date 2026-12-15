@@ -101,7 +101,8 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     if (avatars()) {
         const auto& client = clients_.at(id);
         if (client.avatar && !client.avatar->known.empty()) known_attributes_[uuid] = client.avatar->known;
-        departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), client.motion.has_value() || client.awaiting_resume};
+        const bool moving = client.motion || client.awaiting_resume || (client.avatar && client.avatar->fruit);
+        departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), moving};
     }
     online_.erase(uuid);
     view_.leave(id);
@@ -295,6 +296,10 @@ bool Sessions::relocate_camera(Player& p, Vec3 accepted) {
 
 void Sessions::request_move(Player& p, const server::intent::Move& move) {
     auto& c = clients_.at(p.id);
+    // Even a rotation or ground report would submit the old position after
+    // the queued teleport. Its verdict either starts confirmation or frees
+    // movement without sending a position.
+    if (c.avatar && c.avatar->fruit) return;
     auto request = c.motion.value_or(PlayerMove{p.key(), p.position, p.yaw, p.pitch});
     if (move.position) request.position = *move.position;
     if (move.rotation) {
