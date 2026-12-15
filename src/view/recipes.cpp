@@ -118,13 +118,29 @@ void Sessions::recipe_command(const Player& p, const std::vector<std::string_vie
         ids.push_back(it->second);
     }
     auto& state = books_.at(target->profile.uuid);
+    bool changed{};
     if (words[1] == "give") {
-        unlocks(*target, server::award(book, state, ids), out);
+        const auto added = server::award(book, state, ids);
+        changed = !added.empty();
+        unlocks(*target, added, out);
     } else if (const auto removed = server::forget(state, ids); !removed.empty()) {
         const std::vector<std::int32_t> numbers(removed.begin(), removed.end());
         out.send(target->id, wire_.recipe_book_remove(numbers));
         known(*target, removed, false);
+        changed = true;
     }
+    namespace nbt = protocol::nbt;
+    auto message = nbt::Tag::compound();
+    message.set("translate", nbt::Tag::string("commands.recipe." + std::string(words[1]) +
+                                              (changed ? ".success.single" : ".failed")));
+    if (changed) {
+        // This is the number requested, including special recipes for *.
+        auto with = nbt::Tag::list(nbt::TagType::string);
+        with.push(nbt::Tag::string(std::to_string(words[3] == "*" ? book.all : 1)));
+        with.push(nbt::Tag::string(target->profile.name));
+        message.set("with", std::move(with));
+    }
+    out.send(p.id, wire_.system_chat(message));
 }
 
 void Sessions::learn_from_book(const Player& p, const ItemStack& used, net::Outbox& out) {
