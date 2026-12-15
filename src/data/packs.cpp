@@ -6,6 +6,7 @@
 #include <array>
 #include <format>
 #include <fstream>
+#include <limits>
 #include <openssl/evp.h>
 #include <set>
 
@@ -63,17 +64,38 @@ std::string digest(const std::map<std::string, std::string>& files) {
     return hex_digest(all, EVP_sha256());
 }
 
-// pack.mcmeta must declare the bundle's data pack format, or a supported
-// range that includes it; filters and overlays are not supported yet.
-std::expected<void, std::string> check_meta(std::string_view text, const contracts::VersionBundle& bundle,
-                                             const std::string& origin, std::string_view experiment = {}) {
+std::optional<int> format_number(const Json* value) {
+    if (!value || value->kind() != Json::Kind::number) return std::nullopt;
+    const auto n = value->as_number();
+    if (!(n >= 0 && n <= std::numeric_limits<int>::max()) || n != static_cast<int>(n)) return std::nullopt;
+    return static_cast<int>(n);
+}
+
+std::optional<bool> includes_format(const Json* formats, int want) {
+    if (!formats) return std::nullopt;
+    if (auto one = format_number(formats)) return *one == want;
+    std::optional<int> lo, hi;
+    if (formats->kind() == Json::Kind::array && formats->items().size() == 2) {
+        lo = format_number(&formats->items()[0]);
+        hi = format_number(&formats->items()[1]);
+    } else if (formats->kind() == Json::Kind::object) {
+        lo = format_number(formats->find("min_inclusive"));
+        hi = format_number(formats->find("max_inclusive"));
+    }
+    if (!lo || !hi || *lo > *hi) return std::nullopt;
+    return *lo <= want && want <= *hi;
+}
+
+// Resolve a pack's layers from highest to lowest priority. Within a pack
+// each path contributes just one file, even when the file is a tag.
+std::expected<std::vector<std::string>, std::string> check_meta(std::string_view text, const contracts::VersionBundle& bundle,
+                                                                 const std::string& origin, std::string_view experiment = {}) {
     const auto meta = Json::parse(text);
     if (!meta || meta->kind() != Json::Kind::object) return std::unexpected(std::format("{}: invalid pack.mcmeta", origin));
     const auto* pack = meta->find("pack");
-    const auto* format = pack ? pack->find("pack_format") : nullptr;
-    if (!format || format->kind() != Json::Kind::number) return std::unexpected(std::format("{}: pack.mcmeta has no pack_format", origin));
-    for (const auto* field : {"filter", "overlays"})
-        if (meta->find(field)) return std::unexpected(std::format("{}: pack {} are not supported yet", origin, field == std::string_view("filter") ? "filters" : "overlays"));
+    const auto format = format_number(pack ? pack->find("pack_format") : nullptr);
+    if (!format) return std::unexpected(std::format("{}: pack.mcmeta has no valid pack_format", origin));
+    if (meta->find("filter")) return std::unexpected(std::format("{}: pack filters are not supported yet", origin));
     if (!experiment.empty()) {
         const auto* features = meta->find("features");
         const auto* enabled = features ? features->find("enabled") : nullptr;
@@ -83,27 +105,28 @@ std::expected<void, std::string> check_meta(std::string_view text, const contrac
             return std::unexpected(std::format("{}: pack.mcmeta does not enable minecraft:{}", origin, experiment));
     }
     const int want = bundle.schema.data_pack_format;
-    bool ok = static_cast<int>(format->as_number()) == want;
-    if (const auto* range = pack->find("supported_formats")) {
-        int lo = 0, hi = -1;
-        if (range->kind() == Json::Kind::number) lo = hi = static_cast<int>(range->as_number());
-        else if (range->kind() == Json::Kind::array && range->items().size() == 2) {
-            lo = static_cast<int>(range->items()[0].as_number());
-            hi = static_cast<int>(range->items()[1].as_number());
-        } else if (range->kind() == Json::Kind::object) {
-            const auto* a = range->find("min_inclusive");
-            const auto* b = range->find("max_inclusive");
-            if (a && b) {
-                lo = static_cast<int>(a->as_number());
-                hi = static_cast<int>(b->as_number());
-            }
+    if (*format != want && !includes_format(pack->find("supported_formats"), want).value_or(false))
+        return std::unexpected(std::format("{}: data pack format {} does not include {}'s format {}", origin, *format, bundle.game_version, want));
+
+    std::vector<std::string> layers;
+    if (const auto* overlays = meta->find("overlays")) {
+        if (!experiment.empty()) return std::unexpected(std::format("{}: unexpected built-in overlays", origin));
+        const auto* entries = overlays->find("entries");
+        if (!entries || entries->kind() != Json::Kind::array)
+            return std::unexpected(std::format("{}: overlays.entries must be an array", origin));
+        std::set<std::string_view> seen;
+        for (auto it = entries->items().rbegin(); it != entries->items().rend(); ++it) {
+            const auto* name = it->string("directory");
+            constexpr auto allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-";
+            if (!name || name->empty() || *name == "." || *name == ".." || name->find_first_not_of(allowed) != std::string::npos)
+                return std::unexpected(std::format("{}: invalid overlay directory", origin));
+            const auto active = includes_format(it->find("formats"), want);
+            if (!active.has_value()) return std::unexpected(std::format("{}: invalid formats for overlay {}", origin, *name));
+            if (*active && seen.insert(*name).second) layers.push_back(*name);
         }
-        ok = ok || (want >= lo && want <= hi);
     }
-    if (!ok)
-        return std::unexpected(std::format("{}: data pack format {} does not include {}'s format {}", origin,
-                                           static_cast<int>(format->as_number()), bundle.game_version, want));
-    return {};
+    layers.emplace_back(); // Base data/ is the fallback for every path.
+    return layers;
 }
 
 constexpr std::string_view experiments = "data/minecraft/datapacks/";
@@ -187,14 +210,28 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
     if (!meta) return std::unexpected(std::format("{}: no pack.mcmeta", path.string()));
     const auto meta_text = zip->read(*meta);
     if (!meta_text) return std::unexpected(meta_text.error());
-    if (auto ok = check_meta(text_of(*meta_text), bundle, path.string()); !ok) return std::unexpected(ok.error());
+    const auto layers = check_meta(text_of(*meta_text), bundle, path.string());
+    if (!layers) return std::unexpected(layers.error());
     PackFiles out;
     out.info = {path.filename().string(), path.string(), hex_digest(*bytes, EVP_sha256()), 0};
+    // Index the central directory once, independent of the number of overlays.
+    std::map<std::string_view, std::vector<const ZipEntry*>> entries;
     for (const auto& e : zip->entries()) {
-        if (!e.name.starts_with("data/") || !e.name.ends_with(".json")) continue;
-        auto content = zip->read(e, std::size_t{16} << 20);
-        if (!content) return std::unexpected(content.error());
-        out.files.emplace(e.name, text_of(*content));
+        const std::string_view name = e.name;
+        if (!name.ends_with(".json")) continue;
+        if (name.starts_with("data/")) entries[{}].push_back(&e);
+        const auto slash = name.find('/');
+        if (slash != std::string_view::npos && slash > 0 && name.substr(slash + 1).starts_with("data/"))
+            entries[name.substr(0, slash)].push_back(&e);
+    }
+    for (const auto& layer : *layers) {
+        for (const auto* e : entries[layer]) {
+            auto key = e->name.substr(layer.empty() ? 0 : layer.size() + 1);
+            if (out.files.contains(key)) continue;
+            auto content = zip->read(*e, std::size_t{16} << 20);
+            if (!content) return std::unexpected(content.error());
+            out.files.emplace(std::move(key), text_of(*content));
+        }
     }
     out.info.files = out.files.size();
     return out;
@@ -203,17 +240,30 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
 std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const contracts::VersionBundle& bundle) {
     const auto meta = read_file(root / "pack.mcmeta", 1 << 20);
     if (!meta) return std::unexpected(std::format("{}: no pack.mcmeta", root.string()));
-    if (auto ok = check_meta(text_of(*meta), bundle, root.string()); !ok) return std::unexpected(ok.error());
+    const auto layers = check_meta(text_of(*meta), bundle, root.string());
+    if (!layers) return std::unexpected(layers.error());
     PackFiles out;
-    std::error_code ec;
-    if (fs::is_directory(root / "data", ec))
-        for (auto it = fs::recursive_directory_iterator(root / "data", ec); !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
-            if (!it->is_regular_file() || it->path().extension() != ".json") continue;
-            auto content = read_file(it->path(), std::size_t{16} << 20);
-            if (!content) return std::unexpected(content.error());
-            out.files.emplace(fs::relative(it->path(), root).generic_string(), text_of(*content));
+    try {
+        for (const auto& layer : *layers) {
+            const auto folder = root / layer;
+            const auto data = folder / "data";
+            if (!layer.empty() && (fs::is_symlink(folder) || fs::is_symlink(data)))
+                return std::unexpected(std::format("{}: symlink in overlay {}", root.string(), layer));
+            if (!fs::exists(data)) continue;
+            for (const auto& entry : fs::recursive_directory_iterator(data)) {
+                if (!layer.empty() && entry.is_symlink())
+                    return std::unexpected(std::format("{}: symlink in overlay {}", root.string(), layer));
+                if (!entry.is_regular_file() || entry.path().extension() != ".json") continue;
+                auto key = fs::relative(entry.path(), folder).generic_string();
+                if (out.files.contains(key)) continue;
+                auto content = read_file(entry.path(), std::size_t{16} << 20);
+                if (!content) return std::unexpected(content.error());
+                out.files.emplace(std::move(key), text_of(*content));
+            }
         }
-    if (ec) return std::unexpected(std::format("{}: {}", root.string(), ec.message()));
+    } catch (const fs::filesystem_error& e) {
+        return std::unexpected(e.what());
+    }
     out.info = {root.filename().string(), root.string(), digest(out.files), out.files.size()};
     return out;
 }

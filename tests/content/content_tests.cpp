@@ -201,6 +201,38 @@ int main() {
         std::filesystem::remove_all(dir);
     });
 
+    suite.run("format overlays drive both tool checks and synchronized block tags", [&] {
+        const auto root = temporary_directory();
+        make_pack(root, "");
+        std::ofstream(root / "pack.mcmeta") << R"({"pack":{"pack_format":61,"supported_formats":[61,81]},
+            "overlays":{"entries":[{"formats":81,"directory":"newer"}]}})";
+        const auto tags = std::filesystem::path("data/minecraft/tags/block");
+        std::ofstream(root / tags / "mineable/pickaxe.json") << R"({"values":["dirt","sand"]})";
+        std::filesystem::create_directories(root / "newer" / tags);
+        std::ofstream(root / "newer" / tags / "needs_iron_tool.json") << R"({"values":["sand"]})";
+        for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& bundle = **contracts::BundleRegistry::find(id);
+            const auto data = server::load_server_data(bundle, {{}, {root}});
+            require(data.has_value(), data ? "" : data.error());
+            const auto& content = *protocol::ContentTables::for_protocol(bundle.protocol);
+            const auto* mapping = evidence::ContentMapping::for_game_version(bundle.game_version);
+            const std::string_view needs_iron = bundle.game_version == "1.21.4" ? "minecraft:dirt" : "minecraft:sand";
+            std::vector<std::int32_t> synced;
+            for (const auto& r : data->tags)
+                if (r.registry == "minecraft:block")
+                    for (const auto& [tag, ids] : r.tags)
+                        if (tag == "minecraft:needs_iron_tool") synced = ids;
+            require(synced == std::vector{*content.block_id(needs_iron)}, "only the selected layer's block ID is synchronized");
+            for (auto name : {"minecraft:dirt", "minecraft:sand"}) {
+                const auto state = *mapping->block(name);
+                require(gameplay::harvests(state, {gameplay::items::iron_pickaxe, 1}, data->game.get()), "iron harvests both");
+                require(gameplay::harvests(state, {gameplay::items::stone_pickaxe, 1}, data->game.get()) == (name != needs_iron),
+                        "the selected tag controls the tool tier");
+            }
+        }
+        std::filesystem::remove_all(root);
+    });
+
     suite.run("recipes of several namespaces in the official order: by path, then namespace", [&] {
         const auto dir = temporary_directory();
         make_pack(dir / "pack", "");

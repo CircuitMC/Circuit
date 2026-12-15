@@ -156,6 +156,96 @@ int main() {
         require(data::DataPacks::load(bundle(), {}, lookup)->fingerprint() == "none", "no packs");
     });
 
+    suite.run("format overlays select one file per path before merging directory and ZIP packs", [] {
+        // The two releases pick different top layers. Multiple matching layers,
+        // partial layers and pack order are observable through loot and block tags.
+        TempDir dir;
+        const auto before = dir.path / "before", middle = dir.path / "middle", after = dir.path / "after";
+        const auto archive = dir.path / "middle.zip";
+        const auto base = meta(61, R"(, "supported_formats": [61, 81])");
+        const auto manifest = R"({"pack":{"pack_format":61,"description":"test","supported_formats":[61,81]},
+            "overlays":{"entries":[
+                {"formats":{"min_inclusive":61,"max_inclusive":81},"directory":"common"},
+                {"formats":[61,81],"directory":"ordered"},
+                {"formats":61,"directory":"four"},
+                {"formats":81,"directory":"eight"},
+                {"formats":[61,81],"directory":"absent"}
+            ]}})";
+        write(before / "pack.mcmeta", base);
+        write(after / "pack.mcmeta", base);
+        for (auto tag : {"stack", "reset"}) {
+            const auto path = std::format("data/probe/tags/block/{}.json", tag);
+            write(before / path, R"({"values":["copper_block"]})");
+            write(after / path, R"({"values":["clay"]})");
+        }
+        write(after / "data/probe/loot_table/tail_wins.json", R"({"marker":"clay"})");
+        std::vector<std::pair<std::string, std::string>> files{{"pack.mcmeta", manifest}};
+        // ZIP order deliberately differs from priority.
+        const auto layer = [&](std::string prefix, std::string marker, bool versioned) {
+            const auto path = prefix + "data/probe/";
+            const auto loot = std::format(R"({{"marker":"{}"}})", marker);
+            const auto tag = std::format(R"({{"values":["{}"]}})", marker);
+            files.emplace_back(path + "loot_table/stack.json", loot);
+            files.emplace_back(path + "loot_table/tail_wins.json", loot);
+            files.emplace_back(path + "tags/block/stack.json", tag);
+            files.emplace_back(path + "tags/block/reset.json", std::format(R"({{"replace":{},"values":["{}"]}})", versioned, marker));
+            if (versioned) files.emplace_back(path + "tags/block/layer_only.json", tag);
+            else files.emplace_back(path + "tags/block/ordered.json", tag);
+            if (prefix.empty() || prefix == "common/") files.emplace_back(path + "tags/block/fallback.json", tag);
+            if (prefix.empty()) files.emplace_back(path + "tags/block/root_only.json", tag);
+        };
+        layer("eight/", "iron_block", true);
+        layer("four/", "gold_block", true);
+        layer("ordered/", "diamond_block", false);
+        layer("common/", "dirt", false);
+        layer("", "stone", false);
+        for (const auto& [path, text] : files) write(middle / path, text);
+        const auto zip = make_zip(files, true);
+        std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(zip.data()), static_cast<std::streamsize>(zip.size()));
+        const auto all = [](std::string_view, std::string_view) -> std::optional<bool> { return true; };
+        for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **circuit::contracts::BundleRegistry::find(version);
+            const std::string top = b.game_version == "1.21.4" ? "gold_block" : "iron_block";
+            for (const auto& path : {middle, archive}) {
+                const auto packs = data::DataPacks::load(b, {{}, {before, path, after}}, all);
+                require(packs.has_value(), packs ? "" : packs.error());
+                require(packs->packs().size() == 3 && packs->packs()[1].files == 8, "effective files count once");
+                const auto check = [&](std::string name, std::vector<std::string> expected) {
+                    const auto* values = packs->ordered_tag("block", "probe:" + name);
+                    require(values && *values == expected, std::format("{} {} {}", version, path.string(), name));
+                };
+                check("stack", {"minecraft:copper_block", "minecraft:" + top, "minecraft:clay"});
+                check("reset", {"minecraft:" + top, "minecraft:clay"});
+                check("ordered", {"minecraft:diamond_block"});
+                check("fallback", {"minecraft:dirt"});
+                check("root_only", {"minecraft:stone"});
+                check("layer_only", {"minecraft:" + top});
+                const auto* loot = packs->resources("loot_table");
+                require(loot && loot->at("probe:stack") == std::format(R"({{"marker":"{}"}})", top), "versioned resource wins");
+                require(loot->at("probe:tail_wins") == R"({"marker":"clay"})", "later packs keep precedence");
+            }
+        }
+    });
+
+    suite.run("overlay-only packs skip inactive files and fingerprint the effective directory", [] {
+        TempDir dir;
+        write(dir.path / "pack.mcmeta", R"({"pack":{"pack_format":81},"overlays":{"entries":[
+            {"formats":61,"directory":"old"},{"formats":81,"directory":"current"}]}})");
+        const auto load = [&] { return data::DataPacks::load(bundle(), {{}, {dir.path}}, lookup); };
+        const auto path = "data/minecraft/tags/block/one.json";
+        write(dir.path / "old" / path, "invalid");
+        write(dir.path / "current" / path, R"({"values":["stone"]})");
+        const auto first = load().value();
+        require(first.packs()[0].files == 1 && first.tag("block", "one"), "no base data directory required");
+        write(dir.path / path, "invalid");
+        require(load().value().fingerprint() == first.fingerprint(), "a shadowed file is not parsed or hashed");
+        write(dir.path / "current" / path, R"({"values":["sand"]})");
+        require(load().value().fingerprint() != first.fingerprint(), "selected data affects the directory digest");
+        fs::create_directory_symlink(dir.path / "old", dir.path / "current/data/loop");
+        const auto linked = load();
+        require(!linked && linked.error().contains("symlink in overlay"), "refuse symlinks in overlays");
+    });
+
     suite.run("invalid packs are refused", [] {
         TempDir dir;
         const auto refused = [&](std::string_view what, const std::vector<std::pair<std::string, std::string>>& files) {
@@ -167,7 +257,13 @@ int main() {
         refused("no pack.mcmeta", {{"data/minecraft/tags/block/x.json", R"({"values": []})"}});
         refused("does not include 1.21.8's format 81", {{"pack.mcmeta", meta(61)}});
         refused("filters are not supported", {{"pack.mcmeta", R"({"pack": {"pack_format": 81}, "filter": {"block": []}})"}});
-        refused("overlays are not supported", {{"pack.mcmeta", R"({"pack": {"pack_format": 81}, "overlays": {"entries": []}})"}});
+        refused("overlays.entries must be an array", {{"pack.mcmeta", R"({"pack":{"pack_format":81},"overlays":{}})"}});
+        for (auto name : {"", ".", "..", "../x", "/absolute", "sub/path"})
+            refused("invalid overlay directory", {{"pack.mcmeta", std::format(
+                R"({{"pack":{{"pack_format":81}},"overlays":{{"entries":[{{"formats":81,"directory":"{}"}}]}}}})", name)}});
+        for (auto range : {"[81,61]", "[81]", "[61,true]", "{}", "81.2", "1e25", "null"})
+            refused("invalid formats for overlay", {{"pack.mcmeta", std::format(
+                R"({{"pack":{{"pack_format":81}},"overlays":{{"entries":[{{"formats":{},"directory":"other"}}]}}}})", range)}});
         refused("lists minecraft:bedrock", {{"pack.mcmeta", meta(81)}, {"data/minecraft/tags/block/x.json", R"({"values": ["minecraft:bedrock"]})"}});
         refused("refers to itself", {{"pack.mcmeta", meta(81)},
                                      {"data/minecraft/tags/block/x.json", R"({"values": ["#minecraft:y"]})"},

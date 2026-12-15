@@ -43,7 +43,23 @@ This option is for inspection only. It does not enable experimental game rules, 
 
 Circuit reads the bundled game jar under `META-INF/versions/` in memory. The default pack includes its `data/` JSON resources, excluding the nested experimental packs. Circuit also reads `assets/minecraft/lang/en_us.json` for item names used in anvil comparisons.
 
-Other packs need a `pack.mcmeta` whose `pack_format`, or `supported_formats` range, includes the version's data pack format: 81 for 1.21.8, 61 for 1.21.4. Packs with `filter` or `overlays` are refused; they are not supported yet.
+Other packs need a `pack.mcmeta` whose `pack_format` or `supported_formats` range includes the target data pack format (81 for 1.21.8 and 61 for 1.21.4). Circuit rejects packs with a `filter` section.
+
+For directories and ZIP archives, `overlays.entries` in `pack.mcmeta` can supply version-specific files.
+
+```json
+{
+  "pack": {"pack_format": 61, "supported_formats": [61, 81], "description": "Two versions"},
+  "overlays": {"entries": [
+    {"formats": [61, 81], "directory": "common"},
+    {"formats": 81, "directory": "newer"}
+  ]}
+}
+```
+
+A layer's `formats` may be one number, a pair of inclusive bounds or an object with `min_inclusive` and `max_inclusive`. Each `directory` names a single folder inside the pack. Use letters, digits, underscores, periods and hyphens. Circuit refuses path traversal and symlinks in active overlay directories.
+
+For each path on 1.21.8 the example searches `newer/data/`, then `common/data/`, then `data/`. On 1.21.4 it skips `newer/`. Only the first file found contributes to the pack, even for tags. Tag merging and `replace` then apply across packs. The file count and directory digest reflect the selected JSON files. A ZIP digest covers the whole archive.
 
 Precedence follows the target version:
 - a later pack's file replaces an earlier one with the same path;
