@@ -17,6 +17,18 @@ namespace {
 using protocol::Bound;
 using protocol::State;
 using protocol::Writer;
+using namespace std::chrono_literals;
+
+// Linux may report a queued client's network error at accept. Resource
+// pressure can also be temporary. Bad listener state still ends the loop.
+bool transient_accept(const std::error_code& code) {
+    using enum std::errc;
+    return code == interrupted || code == connection_aborted || code == connection_reset ||
+           code == network_down || code == network_unreachable || code == host_unreachable ||
+           code == network_reset || code == protocol_error || code == no_protocol_option ||
+           code == no_buffer_space || code == not_enough_memory || code == too_many_files_open ||
+           code == too_many_files_open_in_system || code == resource_unavailable_try_again;
+}
 
 pace::task<void> wait_for_drain() {
     co_await pace::this_context().sleep_for(std::chrono::steady_clock::duration::max());
@@ -61,7 +73,8 @@ struct Listener::Session {
 Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost& host, const ListenerConfig& config)
     // One exclusive kernel listener per endpoint, even across processes.
     : ids_(config.reactor), listener_(io, std::move(endpoint), {.reuse_port = false}),
-      host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)), available_(config.max_connections), timeout_(config.timeout) {
+      host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)), capacity_(config.max_connections),
+      available_(capacity_), timeout_(config.timeout) {
     const auto bundle = contracts::BundleRegistry::find(config.version);
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
@@ -95,42 +108,65 @@ std::unique_ptr<Outbox> Listener::outbox() const {
 }
 
 void Listener::start() {
-    if (started_ || stopping_.token().stop_requested()) return;
+    if (started_ || accepting_.token().stop_requested()) return;
     listener_.context().spawn(accept());
     started_ = true;
 }
 
+void Listener::end_accept() {
+    retry_.cancel();
+    if (accepting_.request_cancellation()) listener_.close();
+}
+
 void Listener::stop() {
+    end_accept();
     if (output_) output_->stop();
-    if (stopping_.request_cancellation()) listener_.close();
+    stopping_.request_cancellation();
+}
+
+pace::task<void> Listener::shutdown() {
+    end_accept();
+    if (output_) output_->disconnect("The server is stopping");
+    // Bound the final writes even if a client has stopped reading.
+    const auto until = std::chrono::steady_clock::now() + 2s;
+    while (available_ != capacity_ && std::chrono::steady_clock::now() < until)
+        co_await listener_.context().sleep_for(10ms);
+    stop();
 }
 
 pace::task<void> Listener::accept() {
     auto& io = listener_.context();
-    try {
-        // Bound synchronous completions on a busy listener. A fresh root
-        // gives other ready tasks a turn and bounds stack use on GCC 13.
-        for (unsigned i = 0; i < 32 && !stopping_.token().stop_requested(); ++i) {
-            auto socket = co_await listener_.accept();
-            if (!available_) continue; // refuse without reading or allocating a connection task
-            io.spawn(connection(Permit(available_), std::move(socket), pace::deadline::after(timeout_)));
+    // Bound synchronous completions on a busy listener. A fresh root
+    // gives other ready tasks a turn and bounds stack use on GCC 13.
+    for (unsigned i = 0; i < 32 && !accepting_.token().stop_requested(); ++i) {
+        std::optional<pace::tcp::stream> socket;
+        try {
+            socket.emplace(co_await listener_.accept());
+        } catch (const std::system_error& e) {
+            if (accepting_.token().stop_requested() || io.stopped()) co_return;
+            if (!transient_accept(e.code())) throw;
+            ++retries_;
+            retry_ = io.call_after(25ms, [this] {
+                if (!accepting_.token().stop_requested()) listener_.context().spawn(accept());
+            });
+            co_return;
         }
-        if (!stopping_.token().stop_requested()) io.spawn(accept());
-    } catch (const std::system_error&) {
-        if (!stopping_.token().stop_requested() && !io.stopped()) throw;
+        if (!available_) continue; // refuse without reading or allocating a connection task
+        io.spawn(connection(Permit(available_), std::move(*socket), pace::deadline::after(timeout_)));
     }
+    if (!accepting_.token().stop_requested()) io.spawn(accept());
 }
 
 pace::task<void> Listener::connection(Permit permit, pace::tcp::stream socket, pace::deadline deadline) {
     PacketStream stream(std::move(socket));
     std::optional<JoinRequest> request;
     try {
-        request = co_await pace::with_options(negotiate(stream), {.cancellation = stopping_.token(), .deadline = deadline});
+        request = co_await pace::with_options(negotiate(stream), {.cancellation = accepting_.token(), .deadline = deadline});
     } catch (const std::system_error&) {
         // Read/write failure, deadline or shutdown affects only this client.
         co_return;
     }
-    if (!request || stopping_.token().stop_requested()) co_return;
+    if (!request || accepting_.token().stop_requested()) co_return;
     const auto id = ids_.acquire();
     if (!id) co_return;
     auto peer = std::make_shared<ConnectionPeer>(*id, login_->protocol_number());

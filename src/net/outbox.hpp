@@ -40,6 +40,7 @@ public:
 
     void attach(std::shared_ptr<ConnectionPeer> peer, std::function<void(bool)> start);
     void detach(ConnId id);
+    void disconnect(std::string_view reason);
     void stop();
 
     struct Write {
@@ -60,6 +61,8 @@ private:
         bool terminal{}, overflow{};
         pace::deadline closing;
     };
+
+    void enqueue(Queue& q, std::span<const Frame> frames, std::size_t bytes, bool kick, bool overflow);
 
     pace::io_context& io_;
     const server::Wire wire_;

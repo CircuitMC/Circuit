@@ -57,25 +57,7 @@ public:
                 for (auto& [id, pending] : staged_) {
                     auto it = out.queues_.find(id);
                     if (it == out.queues_.end() || it->second.terminal) continue;
-                    auto& q = it->second;
-                    const auto bytes = q.peer->queued_bytes();
-                    if (pending.overflow || pending.bytes > out.max_queued_ - bytes ||
-                        pending.frames.size() > max_queued_items - q.frames.size()) {
-                        // Interrupt a blocked writer, even when the inbox is full.
-                        q.terminal = q.overflow = true;
-                        out.io_.post([start = q.start] { start(true); });
-                        continue;
-                    }
-                    const bool idle = q.frames.empty();
-                    q.frames.insert(q.frames.end(), pending.frames.begin(), pending.frames.end());
-                    q.peer->queued_.store(bytes + pending.bytes);
-                    if (pending.kick) {
-                        q.terminal = true;
-                        q.closing = pace::deadline::after(out.timeout_);
-                    }
-                    // In-flight frames remain at the front until complete().
-                    // The empty-to-nonempty transition owns the only wakeup.
-                    if (idle) out.io_.post([start = q.start] { start(false); });
+                    out.enqueue(it->second, pending.frames, pending.bytes, pending.kick, pending.overflow);
                 }
             }
         }
@@ -165,6 +147,34 @@ void Output::detach(ConnId id) {
         it->second.peer->queued_.store(0);
         queues_.erase(it);
     }
+}
+
+void Output::enqueue(Queue& q, std::span<const Frame> frames, std::size_t bytes, bool kick, bool overflow) {
+    const auto queued = q.peer->queued_bytes();
+    if (overflow || bytes > max_queued_ - queued || frames.size() > max_queued_items - q.frames.size()) {
+        // Interrupt a blocked writer, even when the inbox is full.
+        q.terminal = q.overflow = true;
+        io_.post([start = q.start] { start(true); });
+        return;
+    }
+    const bool idle = q.frames.empty();
+    q.frames.insert(q.frames.end(), frames.begin(), frames.end());
+    q.peer->queued_.store(queued + bytes);
+    if (kick) {
+        q.terminal = true;
+        q.closing = pace::deadline::after(timeout_);
+    }
+    // In-flight frames remain at the front until complete().
+    // The empty-to-nonempty transition owns the only wakeup.
+    if (idle) io_.post([start = q.start] { start(false); });
+}
+
+void Output::disconnect(std::string_view reason) {
+    const std::array frames{std::make_shared<const Bytes>(protocol::encode_frame(wire_.play_disconnect(reason), threshold_))};
+    std::lock_guard lock(mutex_);
+    if (stopped_) return;
+    for (auto& [_, q] : queues_)
+        if (!q.terminal) enqueue(q, frames, frames.front()->size(), true, false);
 }
 
 void Output::stop() {

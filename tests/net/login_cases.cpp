@@ -2,6 +2,7 @@
 #include "../../src/net/inbox.hpp"
 #include "../../src/net/listener.hpp"
 #include "../../src/net/login.hpp"
+#include "../../src/net/server.hpp"
 #include "../../src/server/registries.hpp"
 #include "../support/check.hpp"
 #include "session_fixture.hpp"
@@ -12,6 +13,7 @@
 #include <array>
 #include <barrier>
 #include <chrono>
+#include <csignal>
 #include <cstdint>
 #include <exception>
 #include <initializer_list>
@@ -1037,6 +1039,123 @@ pace::task<void> left(net::BoundedInbox& inbox, const std::shared_ptr<net::Peer>
             std::holds_alternative<net::Leave>(batch.events.at(0).payload), "closed once with zero queued bytes");
 }
 } // namespace
+
+CIRCUIT_TEST("network server routes shared frames and finishes play on interrupt or termination") {
+    for (const int version : {769, 772}) {
+        for (const unsigned count : {1u, 2u}) {
+            const bool encrypted = version == 772;
+            const int threshold = encrypted ? 1 : -1;
+            net::ListenerConfig config{.version = encrypted ? "java-1.21.8" : "java-1.21.4",
+                                       .offline_login = !encrypted, .compression_threshold = threshold,
+                                       .play_input = true, .reactor = 120};
+            if (encrypted)
+                config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
+            net::BoundedInbox inbox({.packets = 1});
+            std::unique_ptr<net::Outbox> delayed;
+            {
+                net::Server server(std::vector<pace::tcp::endpoint>(count), inbox, config, true);
+                server.start();
+                delayed = server.outbox();
+                pace::run(pace::with_deadline(pace::deadline::after(8s), [&](pace::io_context& io) -> pace::task<void> {
+                    std::vector<Joined> live;
+                    std::vector<Client> idle;
+                    std::vector<net::ConnId> targets;
+                    auto out = server.outbox();
+                    for (const auto& endpoint : server.endpoints()) {
+                        Client pending{co_await pace::tcp::connect(io, endpoint), threshold};
+                        const auto prefix = bytes({0x80});
+                        co_await pending.socket.write_all(prefix);
+                        idle.push_back(std::move(pending));
+                        auto joined = co_await join_play(io, endpoint, inbox, threshold, version, encrypted);
+                        const auto id = joined.peer->id();
+                        require(id.reactor == 120 + targets.size() && id.slot == 1, "same slot, distinct reactor");
+                        live.push_back(std::move(joined));
+                        targets.push_back(id);
+                    }
+                    const auto common = keep_alive(version, 42);
+                    const auto shared = out->share(common);
+                    for (unsigned i = 0; i < count; ++i) {
+                        auto input = protocol::encode_frame(play_settings(version, i), threshold);
+                        if (live[i].client.out) live[i].client.out->apply(input);
+                        co_await live[i].client.socket.write_all(input);
+                        co_await wait_pending(inbox, i + 1);
+                        auto stale = targets[i];
+                        ++stale.generation;
+                        out->kick(stale, "wrong generation");
+                        out->send(targets[i], keep_alive(version, i));
+                    }
+                    out->kick({119, 1, 1}, "unknown reactor");
+                    out->send(targets, shared);
+                    out->flush();
+                    delayed->send(targets, shared);
+                    for (unsigned i = 0; i < count; ++i) {
+                        require(co_await live[i].client.next() == keep_alive(version, i), "directed packet");
+                        require(co_await live[i].client.next() == common, "multicast under each recipient's cipher");
+                        out->send(targets[i], keep_alive(version, 99));
+                    }
+                    out->flush();
+                    require(!server.stop_requested(), "running under inbox pressure");
+                    require(std::raise(count == 1 ? SIGINT : SIGTERM) == 0 && server.stop_requested(), "process stop signal");
+                    server.stop();
+                    auto batch = inbox.take_batch();
+                    require(batch.cutoff == 3 * count && batch.events.size() == 2 * count, "all leaves visible on return");
+                    for (unsigned i = 0; i < count; ++i) {
+                        require(batch.events[i].from == targets[i] &&
+                                std::get<Bytes>(batch.events[i].payload) == play_settings(version, i), "retained input");
+                        require(std::ranges::count_if(batch.events, [&](const auto& event) {
+                                    return event.from == targets[i] && std::holds_alternative<net::Leave>(event.payload);
+                                }) == 1 && live[i].peer->closed() && !live[i].peer->queued_bytes(), "one complete leave");
+                        co_await idle[i].closed();
+                        require(co_await live[i].client.next() == keep_alive(version, 99), "preserve flushed prefix");
+                        require(co_await live[i].client.next() == kick_packet(version, "The server is stopping"),
+                                "terminal reason delivered before EOF");
+                        co_await live[i].client.closed();
+                    }
+                }));
+            }
+            delayed->flush();
+            require(!inbox.pending(), "stale producer safe after all loops have gone");
+        }
+    }
+}
+
+CIRCUIT_TEST("network server bounds the final drain across reactors with blocked writers") {
+    for (const unsigned count : {1u, 2u}) {
+        net::BoundedInbox inbox;
+        net::Server server(std::vector<pace::tcp::endpoint>(count), inbox,
+                           {.offline_login = true, .compression_threshold = -1, .play_input = true, .write_timeout = 30s});
+        server.start();
+        pace::run(pace::with_deadline(pace::deadline::after(8s), [&](pace::io_context& io) -> pace::task<void> {
+            std::vector<Joined> slow;
+            auto out = server.outbox();
+            auto frame = out->share(Writer().u8(0x18).string("test:slow").raw(Bytes(512 * 1024)).bytes());
+            for (const auto& endpoint : server.endpoints()) {
+                auto joined = co_await join_play(io, endpoint, inbox, -1);
+                const int buffer = 4096;
+                require(setsockopt(joined.client.socket.native_handle(), SOL_SOCKET, SO_RCVBUF, &buffer, sizeof(buffer)) == 0,
+                        "bound the nonreading client's receive window");
+                for (int i = 0; i < 16; ++i) out->send(joined.peer->id(), frame);
+                slow.push_back(std::move(joined));
+            }
+            out->flush();
+            std::weak_ptr<const Bytes> retained = frame;
+            frame.reset();
+            co_await io.sleep_for(30ms);
+            for (const auto& joined : slow) require(joined.peer->queued_bytes() > 0, "pending output before stop");
+            const auto begin = std::chrono::steady_clock::now();
+            server.stop();
+            require(std::chrono::steady_clock::now() - begin < 3500ms, "parallel shutdown within a single grace period");
+            const auto final = inbox.take_batch();
+            require(retained.expired() && final.events.size() == count && final.cutoff == 2 * count,
+                    "no retained buffers and no missing leaves");
+            for (const auto& joined : slow)
+                require(joined.peer->closed() && !joined.peer->queued_bytes() &&
+                        std::ranges::count_if(final.events, [&](const auto& event) {
+                            return event.from == joined.peer->id() && std::holds_alternative<net::Leave>(event.payload);
+                        }) == 1, "forced close also reports exactly one leave");
+        }));
+    }
+}
 
 CIRCUIT_TEST("connection limit permits login and coordinated stop under half-open load on one or two reactors") {
     constexpr unsigned stalled = 40; // beyond one accept turn

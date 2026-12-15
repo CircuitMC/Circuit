@@ -6,6 +6,7 @@
 #include <circuit/net/link.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <pace/tcp.hpp>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <expected>
@@ -59,8 +60,12 @@ public:
     [[nodiscard]] std::unique_ptr<Outbox> outbox() const;
     void start();
     void stop();
+    // On the owning loop, give already-admitted clients a final disconnect.
+    pace::task<void> shutdown();
+    [[nodiscard]] std::size_t accept_retries() const { return retries_.load(); }
 
 private:
+    void end_accept();
     pace::task<void> accept();
     struct Permit;
     pace::task<void> connection(Permit permit, pace::tcp::stream socket, pace::deadline deadline);
@@ -73,12 +78,15 @@ private:
 
     ConnectionIds ids_;
     pace::tcp::listener listener_;
-    pace::cancellation_source stopping_;
+    pace::cancellation_source accepting_, stopping_;
+    pace::io_context::timer_handle retry_;
+    std::atomic<std::size_t> retries_{};
     bool started_{};
     PlayHost& host_;
     BoundedInbox* inbox_;
     std::unique_ptr<Login> login_;
     std::shared_ptr<Output> output_;
+    const std::size_t capacity_;
     std::size_t available_;
     std::chrono::milliseconds timeout_;
     std::int32_t intention_, request_, ping_, pong_;
