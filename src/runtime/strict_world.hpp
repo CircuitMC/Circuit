@@ -47,7 +47,6 @@ struct StrictLevel {
     std::deque<BlockEvent> events;
     std::set<BlockEvent> queued;
     std::set<std::tuple<TickList, BlockPos, BlockType>> scheduled;
-    bool light_changed{};
     std::set<std::pair<BlockPos, BlockType>> drained;
     std::uint64_t next_tick{}, next_block_entity{};
     Tick last_active{};
@@ -60,7 +59,7 @@ struct StrictLevel {
     [[nodiscard]] bool runs(ChunkPos column, Tick now, bool entities = false) const;
 };
 
-// A lazy, immutable view of the previous tick's blocks. The light solver
+// A lazy view of the blocks, immutable throughout a tick. The light solver
 // needs at most a one-column halo around a queried column.
 class StartLight final : public gameplay::LightWorld {
 public:
@@ -68,21 +67,25 @@ public:
     BlockState block(BlockPos pos) const override;
     bool loaded(ChunkPos chunk) const override;
     bool empty(ChunkPos chunk, std::int32_t section) const override;
+    void refresh(DimensionId id, const ChangeFeed& changes, const ColumnStore& live, Tick now);
     const gameplay::LightField& around(ChunkPos chunk);
+    void copy(ChunkPos chunk, std::vector<SectionLight>& out);
 private:
     contracts::WorldShape shape_;
     ColumnStore blocks_;
     gameplay::LightField field_;
     std::optional<ChunkPos> last_;
+    std::map<ChunkPos, std::vector<std::shared_ptr<const SectionLight>>> packed_;
+    void invalidate();
 };
 
 class StrictWorld final : public gameplay::RuleContext {
 public:
     StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options,
                 const WorldDump* initial);
-    void advance(const std::vector<contracts::Command>& commands);
+    void advance(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
     [[nodiscard]] StrictLevel& level(DimensionId id) const { return *levels.at(static_cast<std::size_t>(id)); }
-    [[nodiscard]] const gameplay::LightField& field(DimensionId id, ChunkPos chunk) const;
+    [[nodiscard]] StartLight& light_source(DimensionId id) const;
     [[nodiscard]] std::pair<std::uint8_t, std::uint8_t> sample(DimensionId id, BlockPos pos) const;
 
     bool full_trace{true};
