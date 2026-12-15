@@ -2,7 +2,7 @@
 
 Circuit states compatibility separately for four layers. Passing one layer says nothing about another: a client can connect (protocol) to a world whose blocks it shows correctly (content) while a machine in it behaves differently from the official server (behavior).
 
-The [offline server](SERVER.md) runs the strict engine and supports a subset of the first generation’s protocol and gameplay. The current command reference describes the available player actions. First-generation observations below refer to `pre-refactor`. The [vanilla completion roadmap](VANILLA_COMPLETION.md) describes the full 1.21.4 and 1.21.8 target.
+The [offline server](SERVER.md) runs the strict engine on one thread. On both releases, client tests cover joining, building, redstone, lighting, crafting, survival interactions and reopening a saved world. Protocol tests cover inventory corrections, workstations, effects, combat and respawn. Persistent players require a [new world with player rules](SERVER.md#persistent-player-trial). The detailed first-generation observations below refer to `pre-refactor`. The [vanilla completion roadmap](VANILLA_COMPLETION.md) describes the remaining scope.
 
 | Layer | Question it answers | Evidence |
 | --- | --- | --- |
@@ -15,8 +15,8 @@ The [offline server](SERVER.md) runs the strict engine and supports a subset of 
 
 | Version | Protocol | Status |
 | --- | --- | --- |
-| Java Edition 1.21.8 | 772 | Status, offline login, configuration and limited play verified with local protocol clients |
-| Java Edition 1.21.4 | 769 | Status, offline login, configuration and limited play verified with local protocol clients |
+| Java Edition 1.21.8 | 772 | Status, offline login, configuration and selected play scenarios with protocol probes and the game client |
+| Java Edition 1.21.4 | 769 | Status, offline login, configuration and selected play scenarios with protocol probes and the game client |
 | Java Edition 1.20.4 | — | Listed candidate without rules; refused |
 
 One server runs one version. A client of another protocol is refused at login with a message naming the server's version.

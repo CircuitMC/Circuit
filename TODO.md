@@ -25,10 +25,10 @@ Only the simulation thread advances the world. PACE handles network I/O on separ
 
 ## Phase 2 — Playable server on both versions
 
-- [ ] Verify login, first chunk delivery, a redstone interaction and reconnect after a save and restart with unmodified clients.
-- [ ] Restore the first generation's player interactions, inventories, crafting, survival and combat. Compare client behavior and recorded packet streams.
-- [ ] Save dirty columns consistently and test recovery at every interrupted write.
-- [ ] Trial whole-server benchmarks with reproducible inputs and checks for equivalent work.
+- [x] Verify login, first chunk delivery, a redstone interaction and reconnect after a save and restart with real game clients.
+- [x] Restore the first generation’s tested inventory, crafting, survival and combat scenarios on both versions. Compare client behavior and recorded packet streams.
+- [x] Save dirty columns consistently and test recovery at every interrupted write.
+- [x] Trial whole-server benchmarks with reproducible inputs and checks for equivalent work.
 
 ## Phase 3 — Full vanilla behavior and single-thread performance
 

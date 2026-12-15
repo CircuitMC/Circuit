@@ -14,6 +14,8 @@ These are the formats written by the current build. Keep the namespace and start
 
 The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
 
+Before changing builds, stop the old server cleanly and back up the complete directory. If it crashed, recover a copy on the original build first. Two builds can read the same format and still resolve an outstanding input differently. For example, the current v14 rules apply exhaustion to successful survival mining and account for rain when a player is burning. Use the same build, data packs and rules when testing exact replay.
+
 ## Column generations
 
 Opening a world for play reads the original `circuit-world 1` directory, replays its log and publishes a `circuit-world 2` manifest in place. Export reads either layout without changing the manifest. Anvil import starts a new column generation. Keep a copy of the complete stopped directory for use with earlier builds. A successful switch keeps the game version, rule set, entity namespace and WAL format. It is one-way for that directory.
@@ -30,6 +32,8 @@ Each column record starts with `CIRCCOL`, version 1, the checkpoint format and t
 The header holds world and level data, including the entity allocator, random states, player records, tickets and the ordered block-event queue. A tick with no visible changes can still consume a scheduled tick or advance the allocator. The writer accumulates the engine's persistence changes between checkpoints. It encodes only dirty and new columns when it has every tick's changes. After recovery or a gap in tracking, it compares all columns by content. Only new content needs a write.
 
 At a tick boundary the writer syncs the old WAL, stages immutable columns, the new index and a fresh WAL, then syncs the directory. It replaces and syncs the manifest before removing files unused by either generation. Recovery selects a complete generation and replays its WAL in order. If the current checkpoint is damaged it can fall back to the previous checkpoint and the retained logs. Damage to a column needed by both prevents opening the directory. An incomplete WAL tail is reported and discarded. A new checkpoint starts a fresh segment before further appends.
+
+Each WAL record holds at most 1,048,576 commands and 64 MiB of encoded input. The writer rejects larger inputs before appending and leaves the tick available for retry. Recovery stops with an error if a required segment is missing or unreadable, if the next segment starts at the wrong tick, or if a complete record with a valid checksum cannot be decoded or skips a tick. Keep the original files for diagnosis. A short write or a failed checksum still ends the readable prefix of a segment.
 
 ## Historical behavior
 

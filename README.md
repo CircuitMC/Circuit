@@ -4,9 +4,9 @@ Circuit is an experimental Minecraft Java Edition server written in C++23 and bu
 
 ## Experimental offline server
 
-Circuit runs one version per process. The strict runtime advances the world on a single thread. PACE handles network connections. The server publishes visible chunks, light changes, entities and ordered events to each player. It has a flat overworld, basic inventory and block interactions, world checkpoints and input replay. Java Edition 1.21.8 also has partial Anvil import and export.
+Circuit runs one version per process. PACE handles network connections and the strict runtime advances the world on one thread. Players share a flat overworld with redstone, lighting, crafting and workstations. The server saves changed columns and replays logged inputs on recovery. Java Edition 1.21.8 also has partial Anvil import and export.
 
-Local protocol tests cover two players joining, placing a block and reading it back after a restart on both versions. New test worlds can opt into [persistent player rules](docs/SERVER.md#persistent-player-trial) for saved positions, movement checks and health. Respawn, full survival play and complete container interactions remain under development. The executable accepts **offline identities only**. Keep it on a trusted local machine.
+On both versions, real clients can join, light a redstone lamp with a lever, craft items and reconnect after the server restarts. New worlds can opt into [persistent player rules](docs/SERVER.md#persistent-player-trial) for saved positions, health, hunger, combat, death and respawn. Survival progression and world generation remain incomplete. The server accepts **offline identities only**. Keep it on a trusted local machine.
 
 The [server guide](docs/SERVER.md) explains the supported commands, settings and save formats. See the [roadmap](TODO.md) for the remaining work.
 
@@ -16,7 +16,7 @@ The [reference rules](docs/SIMULATION.md) cover mechanisms including redstone, p
 
 ## Direction
 
-1. **One simulation thread.** Complete the transition of player behavior into the rule tick. Complete and verify [all vanilla server gameplay](docs/VANILLA_COMPLETION.md) on both versions. Preserve vanilla order and improve performance through compact data layouts and incremental updates. The same full-feature build must beat Paper on equivalent workloads before work on islands begins.
+1. **One simulation thread.** Complete and verify [all vanilla server gameplay](docs/VANILLA_COMPLETION.md) on both versions. Preserve vanilla order and improve performance through compact data layouts and incremental updates. The same full-feature build must beat Paper on equivalent workloads before work on islands begins.
 2. **Independent islands.** Run independent groups of chunks on their own clocks without a global tick barrier. Each island advances on one thread at a time. Verify transfers and recovery, then measure performance against Folia.
 3. **Threads inside an island.** Once independent islands pass their checks, divide work within an overloaded island. Verify causal order, replay and speedup as workers are added.
 
