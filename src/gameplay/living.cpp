@@ -128,7 +128,7 @@ bool valid(const LivingState& s) {
 
 bool valid(const PlayerAvatar& p) {
     return valid(p.living) && static_cast<unsigned>(p.dimension) < contracts::dimension_count && contracts::within_border(p.position) &&
-           std::isfinite(p.yaw) && p.pitch >= -90 && p.pitch <= 90 && mode(p.game_mode) && p.held < 9 &&
+           std::abs(p.position.y) <= 4096 && std::isfinite(p.yaw) && p.pitch >= -90 && p.pitch <= 90 && mode(p.game_mode) && p.held < 9 &&
            std::isfinite(p.fall_distance) && p.fall_distance >= 0 && p.food >= 0 && p.food <= 20 &&
            p.saturation >= 0 && p.saturation <= static_cast<float>(p.food) && p.exhaustion >= 0 && p.exhaustion <= 40 &&
            p.food_timer >= 0 && p.food_timer < 80;
@@ -199,6 +199,10 @@ void begin_tick(LivingState& s) {
 }
 
 EffectTick tick_effects(LivingState& s, Defense defense) {
+    return tick_effects(s, defense, defense);
+}
+
+EffectTick tick_effects(LivingState& s, Defense magic, Defense wither) {
     EffectTick out;
     static const auto absorption = effects::id("absorption").value();
     for (auto it = s.effects.begin(); it != s.effects.end();) {
@@ -214,7 +218,7 @@ EffectTick tick_effects(LivingState& s, Defense defense) {
                 return std::min(std::numeric_limits<float>::max(), std::ldexp(value, level));
             };
             const auto harm = [&](Harm cause, float amount) {
-                if (hurt(s, cause, amount, {}, defense).lethal) out.death = cause;
+                if (hurt(s, cause, amount, {}, cause == Harm::wither ? wither : magic).lethal) out.death = cause;
             };
             // Stable effect ids across both versions (effects::names).
             switch (it->id) {

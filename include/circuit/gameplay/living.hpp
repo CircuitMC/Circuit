@@ -56,7 +56,7 @@ using Equipment = std::array<contracts::ItemStack, equipment::slot_count>;
                                bool creative = false, bool sprinting = false);
 [[nodiscard]] std::optional<std::int32_t> amplifier(const LivingState&, std::uint8_t id);
 [[nodiscard]] bool valid(const LivingState&);
-[[nodiscard]] bool valid(const PlayerAvatar&); // the owner also checks the world's height limits
+[[nodiscard]] bool valid(const PlayerAvatar&); // player movement and recovery admit heights from -4096 to 4096
 
 // The return value describes a change to the shown level. A weaker level
 // can be saved underneath it even when the shown level did not change.
@@ -91,6 +91,8 @@ struct EffectTick {
     std::optional<Harm> death;
 };
 [[nodiscard]] EffectTick tick_effects(LivingState&, Defense = {});
+// An owner with damage-type-specific protection can supply each cause.
+[[nodiscard]] EffectTick tick_effects(LivingState&, Defense magic, Defense wither);
 void finish_tick(LivingState&);
 
 } // namespace living

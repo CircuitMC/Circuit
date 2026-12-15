@@ -1,0 +1,468 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/player.hpp>
+#include "internal.hpp"
+#include <circuit/gameplay/food.hpp>
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/survival.hpp>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <utility>
+
+namespace circuit::gameplay::player {
+namespace {
+using attributes::Attribute;
+using contracts::ErrorCode;
+using contracts::Result;
+using physics::Aabb;
+constexpr std::uint8_t survival = 0, spectator = 3;
+constexpr double eye_height = 1.62;
+
+Aabb body(Vec3 feet) { return physics::box_at(feet, 0.6, 1.8); }
+double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
+bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
+void exhaust(PlayerAvatar& p, float amount) {
+    // Include the final hit or the exhaustion applied earlier in a lethal tick.
+    if (p.game_mode == survival) p.exhaustion = std::min(40.0f, p.exhaustion + amount);
+}
+
+// A player can fall below the build height. Never ask the executor to
+// resolve a block outside its level, even at the edge of the player box.
+BlockState read(RuleContext& ctx, BlockPos cell) {
+    if (!contracts::within_border(cell) || !ctx.world().contains_y(cell.y)) return blocks::air();
+    return ctx.block(cell);
+}
+
+std::string_view name_of(BlockState s) {
+    const auto state = physics::registry_state_of(s);
+    const auto block = state ? registry::block_of(*state) : std::nullopt;
+    return block ? registry::game_name(*block) : std::string_view{};
+}
+
+template <class F>
+void cells(const Aabb& area, F f) {
+    const auto first = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
+    const BlockPos min{first(area.min_x), first(area.min_y), first(area.min_z)};
+    const BlockPos max{first(area.max_x), first(area.max_y), first(area.max_z)};
+    for (auto x = min.x; x <= max.x; ++x)
+        for (auto y = min.y; y <= max.y; ++y)
+            for (auto z = min.z; z <= max.z; ++z) f(BlockPos{x, y, z});
+}
+
+// Test the first step up (at most 0.6 blocks) that makes more progress
+// horizontally than ordinary collision resolution. A fall can land before
+// the step. The step heights are floats, including the height to skip.
+Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, const physics::ShapeAt& shapes) {
+    const auto moved = physics::collide(from, delta, shapes);
+    const bool landed = moved.y != delta.y && delta.y < 0;
+    if ((!landed && !grounded) || (moved.x == delta.x && moved.z == delta.z)) return moved;
+    const auto base = landed ? from.move(0, moved.y, 0) : from;
+    auto area = base.expand_towards(delta.x, 0.6, delta.z);
+    if (!landed) area = area.expand_towards(0, -1e-5, 0);
+    const auto boxes = physics::flatten(physics::colliders(area, shapes));
+    std::vector<float> heights;
+    for (const auto& box : boxes)
+        for (const auto y : {box.min_y, box.max_y}) {
+            const auto h = static_cast<float>(y - base.min_y);
+            if (h >= 0 && h <= 0.6f && h != static_cast<float>(moved.y)) heights.push_back(h);
+        }
+    std::ranges::sort(heights);
+    for (const auto h : heights) {
+        const auto step = physics::collide_with({delta.x, h, delta.z}, base, boxes);
+        if (horizontal(step) > horizontal(moved)) return step;
+    }
+    return moved;
+}
+
+// Do not trap a player already inside a block. Reject new collisions in
+// creative too, and a horizontal discrepancy over 1/4 block in survival.
+bool blocked(RuleContext& ctx, const PlayerAvatar& p, Vec3 to, Vec3 delta) {
+    if (p.game_mode == spectator) return false;
+    const physics::ShapeAt shapes = [&](BlockPos b) {
+        return physics::collision_boxes(read(ctx, b), ctx.bundle().schema.content_release);
+    };
+    const auto from = body(p.position);
+    if (p.game_mode == survival) {
+        const auto moved = resolve(from, delta, p.on_ground, shapes);
+        const auto dx = to.x - (p.position.x + moved.x), dz = to.z - (p.position.z + moved.z);
+        if (dx * dx + dz * dz > 0.0625 && physics::colliders(from, shapes).empty()) return true;
+    }
+    const auto old = from.deflate(1e-5);
+    for (const auto& c : physics::colliders(body(to).deflate(1e-5), shapes))
+        if (std::ranges::none_of(c.boxes, [&](const Aabb& b) { return b.intersects(old); })) return true;
+    return false;
+}
+
+struct Contact {
+    bool water{}, submerged{}, lava{}, cactus{}, bush{}, grown{}, snow{};
+    int fire{};
+};
+
+Contact contact(RuleContext& ctx, Vec3 feet) {
+    Contact out;
+    cells(body(feet).deflate(1e-5), [&](BlockPos cell) {
+        const auto s = read(ctx, cell);
+        if (s.is_air()) return;
+        const auto name = name_of(s);
+        if (name == "fire") out.fire = std::max(out.fire, 1);
+        if (name == "soul_fire") out.fire = 2;
+        if (name == "powder_snow") out.snow = true;
+        if (name == "cactus") out.cactus = true;
+        if (name == "sweet_berry_bush") {
+            out.bush = true;
+            for (const auto& [key, value] : registry::properties(*physics::registry_state_of(s)))
+                if (key == "age" && value != "0") out.grown = true;
+        }
+    });
+    // The fluid test uses a larger inset than fire and cactus contacts.
+    const auto box = body(feet).deflate(0.001);
+    cells(box, [&](BlockPos cell) {
+        const auto s = read(ctx, cell);
+        if (s.is_air()) return;
+        const auto above = read(ctx, cell.relative(contracts::Direction::up));
+        const auto reaches = [&](float height) { return height > 0 && cell.y + static_cast<double>(height) >= box.min_y; };
+        if (reaches(fluid_height(s, above))) out.water = true;
+        if (reaches(lava_height(s, above))) out.lava = true;
+    });
+    const auto y = feet.y + eye_height - 1.0 / 9.0;
+    const auto eye = contracts::block_of({feet.x, y, feet.z});
+    const auto height = fluid_height(read(ctx, eye), read(ctx, eye.relative(contracts::Direction::up)));
+    out.submerged = height > 0 && eye.y + static_cast<double>(height) > y;
+    return out;
+}
+
+bool suffocates(RuleContext& ctx, Vec3 pos) {
+    const Vec3 eye{pos.x, pos.y + eye_height, pos.z};
+    const auto cell = contracts::block_of(eye);
+    const auto state = read(ctx, cell);
+    if (state.is_air() || !redstone_conductor(state)) return false;
+    for (const auto& b : physics::collision_boxes(state, ctx.bundle().schema.content_release))
+        if (eye.x > cell.x + b.min_x && eye.x < cell.x + b.max_x && eye.y > cell.y + b.min_y &&
+            eye.y < cell.y + b.max_y && eye.z > cell.z + b.min_z && eye.z < cell.z + b.max_z) return true;
+    return false;
+}
+
+BlockPos below(Vec3 pos) { return contracts::block_of({pos.x, pos.y - 0.2, pos.z}); }
+
+// Prefer the support under the center of the player, then the nearest
+// under the edges of the box (a magma block can hurt at its edge).
+BlockState support(RuleContext& ctx, Vec3 pos) {
+    const auto middle = below(pos);
+    BlockState best = read(ctx, middle);
+    const auto bears = [&](BlockState s) {
+        return !physics::collision_boxes(s, ctx.bundle().schema.content_release).empty();
+    };
+    if (bears(best)) return best;
+    double distance = 2;
+    auto box = body(pos).deflate(1e-5);
+    box.min_y = box.max_y = middle.y;
+    cells(box, [&](BlockPos cell) {
+        const auto s = read(ctx, cell);
+        const auto d = horizontal({cell.x + 0.5 - pos.x, 0, cell.z + 0.5 - pos.z});
+        if (d < distance && bears(s)) {
+            best = s;
+            distance = d;
+        }
+    });
+    return best;
+}
+
+template <class F>
+void enchanted(const GameData* data, const PlayerInventory& inv, const PlayerAvatar& p, F f) {
+    if (!data || !data->enchantments_of) return;
+    for (std::size_t i = 0; i < equipment::slot_count; ++i) {
+        const auto slot = static_cast<equipment::Slot>(i);
+        const auto& stack = inv.slots[equipment::inventory_slot(slot, p.held)];
+        if (stack.empty()) continue;
+        for (const auto& [id, level] : data->enchantments_of(stack.components, false)) {
+            const auto it = data->enchantment_effects.find(id);
+            if (it != data->enchantment_effects.end() && (it->second.slots & enchantments::slot_bit(slot)))
+                f(i, it->second, level);
+        }
+    }
+}
+
+// Burning time and oxygen bonus have no modifiers from the living state.
+double bonus(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Attribute a) {
+    attributes::Instance result{a, {}};
+    enchanted(ctx.data(), inv, p, [&](std::size_t i, const enchantments::Effects& e, std::int32_t level) {
+        for (const auto& mod : e.attributes)
+            if (mod.attribute == a) result.modifiers.push_back({mod.ids[i], mod.amount.at(level), mod.operation});
+    });
+    return attributes::value(result);
+}
+
+living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm) {
+    constexpr std::string_view names[]{
+        "minecraft:fall", "minecraft:out_of_world", "minecraft:starve", "minecraft:generic_kill",
+        "minecraft:magic", "minecraft:wither", "minecraft:in_fire", "minecraft:in_fire", "minecraft:on_fire",
+        "minecraft:lava", "minecraft:hot_floor", "minecraft:drown", "minecraft:in_wall", "minecraft:cactus",
+        "minecraft:freeze", "minecraft:sweet_berry_bush", "minecraft:player_attack", "minecraft:thorns"};
+    static_assert(std::size(names) == harm_count);
+    const auto rule = living::damage_rule(harm);
+    living::Defense out{p.game_mode, rule.empty() || ctx.game_rule(rule) != 0};
+    const auto* data = ctx.data();
+    if (!out.enabled || !data) return out;
+    const auto type = names[static_cast<unsigned>(harm)];
+    const bool bypass = std::ranges::binary_search(data->damage_bypassing_enchantments, type);
+    enchanted(data, inv, p, [&](std::size_t, const enchantments::Effects& e, std::int32_t level) {
+        for (const auto& req : e.immunity)
+            if (!req || req->matches(type)) out.immune = true;
+        if (bypass) return;
+        for (const auto& v : e.protection)
+            if (!v.requirement || v.requirement->matches(type)) out.protection += v.value.at(level);
+    });
+    return out;
+}
+
+// Unbreaking spares individual points. Keep a single traced random use
+// per effect even for very large hits.
+std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount) {
+    const auto* data = ctx.data();
+    const auto* info = items::info(stack.item);
+    if (!data || !data->enchantments_of || !info) return amount;
+    for (const auto& [id, level] : data->enchantments_of(stack.components, false)) {
+        const auto it = data->enchantment_effects.find(id);
+        if (it == data->enchantment_effects.end()) continue;
+        for (const auto& d : it->second.item_damage) {
+            if (!amount || (d.requirement && !d.requirement->matches(info->name))) continue;
+            const auto chance = d.chance.at(level);
+            amount -= ctx.random_draws([&](LevelRandom& random) {
+                std::int32_t spared = 0;
+                for (int i = 0; i < amount; ++i)
+                    if (random.next_float() < chance) ++spared;
+                return spared;
+            });
+        }
+    }
+    return amount;
+}
+
+void hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount) {
+    if (p.living.dead) return;
+    const auto protection = defense(ctx, inv, p, harm);
+    const auto result = living::hurt(p.living, harm, amount, living::equipped(inv.slots, p.held), protection);
+    exhaust(p, result.exhaustion);
+    if (!result.armor_wear) return;
+    for (std::uint8_t slot = 5; slot <= 8; ++slot) {
+        auto& piece = inv.slots[slot];
+        if (!equipment::worn_down(piece, 1, result.fire)) continue;
+        const auto after = equipment::worn_down(piece, wear(ctx, piece, result.armor_wear), result.fire);
+        if (!after) continue;
+        piece = *after;
+        detail::record_slot(ctx, inv, slot);
+    }
+}
+
+void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
+    auto& s = p.living;
+    const auto difficulty = ctx.difficulty();
+    if (p.exhaustion > 4) {
+        p.exhaustion -= 4;
+        if (p.saturation > 0) p.saturation = std::max(p.saturation - 1, 0.0f);
+        else if (difficulty != 0) p.food = std::max(p.food - 1, 0);
+    }
+    const bool regenerate = ctx.game_rule("naturalRegeneration") && s.health < living::attribute(s, Attribute::max_health);
+    if (regenerate && p.food >= 18) {
+        const bool fast = p.food == 20 && p.saturation > 0;
+        if (++p.food_timer >= (fast ? 10 : 80)) {
+            const auto cost = fast ? std::min(p.saturation, 6.0f) : 6.0f;
+            living::heal(s, cost / 6);
+            p.exhaustion = std::min(p.exhaustion + cost, 40.0f);
+            p.food_timer = 0;
+        }
+    } else if (!p.food) {
+        if (++p.food_timer >= 80) {
+            if (s.health > 10 || difficulty == 3 || (difficulty == 2 && s.health > 1)) hit(ctx, inv, p, Harm::starve, 1);
+            p.food_timer = 0;
+        }
+    } else p.food_timer = 0;
+    if (!difficulty && !s.dead) {
+        if (regenerate && s.ticks_alive % 20 == 0) living::heal(s, 1);
+        if (p.food < 20 && s.ticks_alive % 10 == 0) ++p.food;
+    }
+}
+
+void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
+    auto& s = p.living;
+    const auto c = contact(ctx, p.position);
+    const auto burn = [&] {
+        const auto b = damage::burn(s.fire_ticks);
+        s.fire_ticks = b.ticks;
+        if (b.hurts && !c.lava) hit(ctx, inv, p, Harm::on_fire, 1);
+    };
+    const auto blocks = [&] {
+        if (s.dead) return;
+        if (c.fire) {
+            const auto time = bonus(ctx, inv, p, Attribute::burning_time);
+            s.fire_ticks = std::min(32767, damage::touch_fire(s.fire_ticks, ctx.random_float() < 0.5f, time));
+            hit(ctx, inv, p, c.fire == 2 ? Harm::soul_fire : Harm::in_fire, static_cast<float>(c.fire));
+        } else s.fire_ticks = damage::out_of_fire(s.fire_ticks);
+        if (c.cactus) hit(ctx, inv, p, Harm::cactus, 1);
+        if (p.on_ground && name_of(support(ctx, p.position)) == "magma_block") hit(ctx, inv, p, Harm::hot_floor, 1);
+    };
+    const auto lava = [&] {
+        if (!c.lava || s.dead) return;
+        hit(ctx, inv, p, Harm::lava, 4);
+        if (!s.dead) s.fire_ticks = std::min(32767, damage::touch_lava(s.fire_ticks, bonus(ctx, inv, p, Attribute::burning_time)));
+    };
+    const auto water = [&] {
+        if (c.water && !s.dead && s.fire_ticks > 0) s.fire_ticks = damage::not_burning;
+    };
+    // client/fire: entering water cancels a due burn on 1.21.4 only.
+    if (newer(ctx)) {
+        burn();
+        blocks();
+        lava();
+        water();
+    } else {
+        water();
+        burn();
+        lava();
+        blocks();
+    }
+    if (s.dead) return;
+    if (c.lava) p.fall_distance *= 0.5;
+    if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
+    if (suffocates(ctx, p.position)) hit(ctx, inv, p, Harm::in_wall, 1);
+    if (s.dead) return;
+
+    static const auto breathing = effects::id("water_breathing").value(), conduit = effects::id("conduit_power").value();
+    const bool losing = c.submerged && !living::amplifier(s, breathing) && !living::amplifier(s, conduit);
+    const auto oxygen = losing ? bonus(ctx, inv, p, Attribute::oxygen_bonus) : 0.0;
+    if (oxygen <= 0 || ctx.random_float() < 1.0 / (1.0 + oxygen)) {
+        const auto b = damage::breathe(s.air, losing);
+        s.air = b.air;
+        if (b.drowns) hit(ctx, inv, p, Harm::drown, 2);
+    }
+    if (s.dead) return;
+    static const auto helmet = items::by_name("minecraft:turtle_helmet").value();
+    if (!c.submerged && !inv.slots[5].empty() && inv.slots[5].item == helmet)
+        living::give(s, breathing, {0, 200, false, false, true});
+    bool leather = false;
+    for (std::uint8_t i = 5; c.snow && i <= 8; ++i) {
+        const auto& stack = inv.slots[i];
+        const auto* piece = stack.empty() ? nullptr : equipment::wearable(stack.item);
+        if (piece && equipment::inventory_slot(piece->slot, p.held) == i && piece->sound == equipment::EquipSound::leather)
+            leather = true;
+    }
+    s.frozen_ticks = damage::frost(s.frozen_ticks, c.snow && !leather);
+    if (s.frozen_ticks == damage::frozen_max && s.ticks_alive % 40 == 0) hit(ctx, inv, p, Harm::freeze, 1);
+}
+} // namespace
+
+Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 to, float yaw, float pitch,
+                  bool on_ground, bool sprinting) {
+    if (p.living.dead || ctx.dimension() != p.dimension) return std::unexpected(ErrorCode::not_usable);
+    if (!contracts::within_border(to) || std::abs(to.y) > 4096)
+        return std::unexpected(ErrorCode::out_of_bounds);
+    if (!std::isfinite(yaw) || !std::isfinite(pitch)) return std::unexpected(ErrorCode::invalid_argument);
+    const Vec3 delta{to.x - p.position.x, to.y - p.position.y, to.z - p.position.z};
+    const auto squared = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
+    if (squared > 100) return std::unexpected(ErrorCode::out_of_reach);
+    if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) return std::unexpected(ErrorCode::unloaded_chunk);
+    if (blocked(ctx, p, to, delta)) return std::unexpected(ErrorCode::occupied);
+
+    if (p.on_ground && !on_ground && delta.y > 0) exhaust(p, sprinting ? 0.2f : 0.05f);
+    p.position = to;
+    p.yaw = yaw;
+    p.pitch = std::clamp(pitch, -90.0f, 90.0f);
+    p.on_ground = on_ground;
+    p.sprinting = sprinting;
+    if (p.game_mode != survival) {
+        p.fall_distance = 0;
+        return {};
+    }
+    const auto c = contact(ctx, to);
+    const auto cm = [](double d) { return static_cast<float>(std::lround(std::sqrt(d) * 100.0)); };
+    if (c.submerged) exhaust(p, 0.01f * cm(squared) * 0.01f);
+    else if (c.water) exhaust(p, 0.01f * cm(horizontal(delta)) * 0.01f);
+    else if (on_ground && sprinting) exhaust(p, 0.1f * cm(horizontal(delta)) * 0.01f);
+
+    static const auto slow = effects::id("slow_falling").value();
+    if (c.grown && (delta.x != 0 || delta.z != 0)) hit(ctx, inv, p, Harm::sweet_berry_bush, 1);
+    if (c.water || c.bush || (delta.y < 0 && living::amplifier(p.living, slow))) {
+        p.fall_distance = 0;
+        return {};
+    }
+    // client/falls and client/attribute_rules: 1.21.8 includes the move
+    // that lands and rounds down, 1.21.4 excludes it and rounds up.
+    if (delta.y < 0 && (!on_ground || newer(ctx))) p.fall_distance -= delta.y;
+    if (on_ground) {
+        const auto distance = std::exchange(p.fall_distance, 0.0);
+        if (distance <= 0 || read(ctx, below(to)).is(BlockType::slime_block)) return {};
+        const auto beyond = distance - living::attribute(p.living, Attribute::safe_fall_distance);
+        const auto amount = newer(ctx) ? std::floor(beyond) : std::ceil(beyond);
+        if (amount > 0) hit(ctx, inv, p, Harm::fall,
+                            static_cast<float>(std::min<double>(amount, std::numeric_limits<float>::max())));
+    }
+    return {};
+}
+
+Result<void> hurt(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount) {
+    if (p.living.dead || ctx.dimension() != p.dimension) return std::unexpected(ErrorCode::not_usable);
+    if (static_cast<unsigned>(harm) >= harm_count || !std::isfinite(amount) || amount <= 0)
+        return std::unexpected(ErrorCode::invalid_argument);
+    hit(ctx, inv, p, harm, amount);
+    return {};
+}
+
+Result<void> effect(RuleContext& ctx, PlayerInventory&, PlayerAvatar& p, std::uint8_t id,
+                    std::int32_t amplifier, std::int32_t duration) {
+    if (p.living.dead || ctx.dimension() != p.dimension) return std::unexpected(ErrorCode::not_usable);
+    if (id >= effects::count || amplifier < 0 || amplifier > 255 || duration < effects::infinite)
+        return std::unexpected(ErrorCode::invalid_argument);
+    if (!duration) living::clear(p.living, id);
+    else living::give(p.living, id, {amplifier, duration});
+    living::finish_tick(p.living);
+    return {};
+}
+
+void consume(RuleContext& ctx, PlayerAvatar& p, std::uint16_t item) {
+    const auto* c = food::of(item);
+    if (!c || p.living.dead) return;
+    if (c->special == food::Special::clear_effects) living::clear(p.living);
+    if (c->special == food::Special::remove_poison) living::clear(p.living, effects::id("poison"));
+    for (const auto& e : c->effects) {
+        if (e.probability < 1 && ctx.random_float() >= e.probability) continue;
+        if (const auto id = effects::id(e.effect)) living::give(p.living, *id, {e.amplifier, e.duration});
+    }
+    if (c->food()) {
+        p.food = std::min(p.food + c->nutrition, 20);
+        p.saturation = std::min(p.saturation + c->saturation(), static_cast<float>(p.food));
+    }
+    living::finish_tick(p.living);
+}
+
+void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
+    auto& s = p.living;
+    if (s.dead) return;
+    living::begin_tick(s);
+    if (p.game_mode == survival) environment(ctx, inv, p);
+    else {
+        s.fire_ticks = damage::not_burning;
+        s.air = damage::breathe(s.air, false).air;
+        s.frozen_ticks = damage::frost(s.frozen_ticks, false);
+        if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
+    }
+
+    // client/eat: a final hunger effect can take food before it disappears.
+    living::Defense magic{p.game_mode}, wither{p.game_mode};
+    if (!s.effects.empty() && ctx.data()) {
+        static const auto harm = effects::id("instant_damage").value(), poison = effects::id("poison").value();
+        static const auto decay = effects::id("wither").value();
+        if (living::amplifier(s, harm) || living::amplifier(s, poison)) magic = defense(ctx, inv, p, Harm::magic);
+        if (living::amplifier(s, decay)) wither = defense(ctx, inv, p, Harm::wither);
+    }
+    const auto result = living::tick_effects(s, magic, wither);
+    exhaust(p, result.exhaustion);
+    if (result.nutrition > 0) {
+        p.food = std::min(20, p.food + result.nutrition);
+        p.saturation = std::min(static_cast<float>(p.food), p.saturation + 2.0f * static_cast<float>(result.nutrition));
+    }
+    hunger(ctx, inv, p);
+    living::finish_tick(s);
+}
+} // namespace circuit::gameplay::player
