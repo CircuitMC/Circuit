@@ -36,8 +36,8 @@ EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, s
     if (first_entity < 2) throw std::invalid_argument("reserve a network ID for the player");
 }
 
-bool EntityView::join(std::shared_ptr<net::Peer> peer, Camera camera) {
-    if (!chunks_.join(peer, center(camera), camera.view_distance)) return false;
+bool EntityView::join(std::shared_ptr<net::Peer> peer, Camera camera, net::Outbox* initial) {
+    if (!chunks_.join(peer, center(camera), camera.view_distance, initial)) return false;
     const auto id = peer->id();
     const auto it = observers_.find(slot(id));
     if (it != observers_.end()) clear(it->second);

@@ -16,7 +16,8 @@ public:
     explicit ChunkWatchers(const contracts::VersionBundle& bundle,
                            std::size_t soft_limit = std::numeric_limits<std::size_t>::max());
 
-    bool join(std::shared_ptr<net::Peer> peer, contracts::ChunkKey center, std::uint8_t radius);
+    bool join(std::shared_ptr<net::Peer> peer, contracts::ChunkKey center, std::uint8_t radius,
+              net::Outbox* initial = nullptr);
     void move(net::ConnId id, contracts::ChunkKey center, std::uint8_t radius);
     void leave(net::ConnId id);
 
