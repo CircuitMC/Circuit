@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The network layer's test program. Its first cases check the PACE package
-// itself as Circuit consumes it (an exact release, TLS on, the system
+// itself as Circuit consumes it (an exact release, TLS on, pinned
 // OpenSSL); the net lane adds its own cases with CIRCUIT_TEST in further files.
 #include "../../src/net/server.hpp"
 #include "../support/check.hpp"

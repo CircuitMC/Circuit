@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "serve.hpp"
+#include "tick_clock.hpp"
 #include "world.hpp"
 #include "../src/net/server.hpp"
 #include "../src/view/sessions.hpp"
@@ -63,6 +64,7 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
     auto next = Sessions::Clock::now();
     auto active = next;
     while (!server.stop_requested()) {
+        next = next_tick(next, Sessions::Clock::now());
         take();
         const auto now = Sessions::Clock::now();
         if (sessions.size()) active = now;
@@ -72,7 +74,6 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
         }
         sessions.publish(engine, *out);
         out->flush();
-        next = std::max(next + 50ms, Sessions::Clock::now());
         std::this_thread::sleep_until(next);
     }
     // stop() joins every producer. Only then does one last prefix contain

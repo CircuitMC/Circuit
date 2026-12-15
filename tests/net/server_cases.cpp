@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../app/tick_clock.hpp"
 #include "../../src/net/server.hpp"
 #include "../support/check.hpp"
 #include <arpa/inet.h>
@@ -136,6 +137,25 @@ auto disposition(int signal) {
     return current.sa_handler;
 }
 } // namespace
+
+CIRCUIT_TEST("server ticks preserve cadence through short stalls and reset after a long pause") {
+    const std::chrono::steady_clock::time_point start{};
+    auto next = app::next_tick(start, start);
+    require(next == start + 50ms, "initial deadline");
+    next = app::next_tick(next, start + 78ms);
+    require(next == start + 100ms, "a delayed wakeup does not move later deadlines");
+
+    const auto resumed = start + 1100ms;
+    int ticks = 0;
+    while (next <= resumed && ticks < 22) {
+        next = app::next_tick(next, resumed);
+        ++ticks;
+    }
+    require(ticks == 21 && next == start + 1150ms, "each due input batch runs once");
+    require(app::next_tick(next, next + 2049ms) == next + 50ms, "40 whole ticks still catch up");
+    const auto late = next + 2050ms;
+    require(app::next_tick(next, late) == late + 50ms, "a longer stall starts a fresh schedule");
+}
 
 CIRCUIT_TEST("network server retries resource-limited accepts and can stop during backoff") {
     for (unsigned count : {1, 2}) {
