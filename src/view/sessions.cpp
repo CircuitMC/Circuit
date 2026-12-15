@@ -403,7 +403,6 @@ std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch
 std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now,
                                 const runtime::Engine* engine) {
     now_ = now;
-    for (auto& [_, client] : clients_) client.hit.reset();
     auto batch = inbox.take_batch();
     auto expected = cutoff_;
     for (const auto& event : batch.events) {

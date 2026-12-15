@@ -217,6 +217,52 @@ CIRCUIT_TEST("persistent view snapshots the complete transient stack at birth an
     }
 }
 
+CIRCUIT_TEST("bucket use pairs across one inbox cutoff only for the same uninterrupted hand") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.give(36, items::water_bucket);
+        h.give(45, items::water_bucket);
+        h.tick();
+        h.command("gamemode survival");
+        h.tick();
+        int sequence{};
+        const auto click = [&] {
+            h.input(h.play("use_item_on").varint(0).position({0, -1, 2}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                         .boolean(false).boolean(false).varint(++sequence).take());
+            h.tick();
+        };
+        const auto use = [&](int hand) {
+            h.input(h.play("use_item").varint(hand).varint(++sequence).f32(0).f32(0).take());
+            h.tick();
+        };
+        click();
+        h.tick();
+        use(0);
+        require(h.engine->block(level, {0, 0, 2}) == blocks::air(), "an old hit cannot pour water");
+        click();
+        use(1);
+        require(h.engine->block(level, {0, 0, 2}) == blocks::air(), "the other hand cannot reuse the hit");
+        click();
+        h.input(h.play("set_carried_item").i16(1).take());
+        h.input(h.play("set_carried_item").i16(0).take());
+        use(0);
+        require(h.engine->block(level, {0, 0, 2}) == blocks::air(), "intervening selection cancels the hit");
+        click();
+        h.move(0.5);
+        use(0);
+        require(h.engine->block(level, {0, 0, 2}) == blocks::air(), "turning away cancels the hit");
+        click();
+        h.input(h.play("move_player_pos").f64(0.5).f64(0).f64(0.5).u8(1).take());
+        use(0);
+        const auto inv = h.engine->player(player);
+        require(h.engine->block(level, {0, 0, 2})->is(BlockType::water) &&
+                inv->slots[36].item == items::bucket && inv->slots[45].item == items::water_bucket,
+                "a paired use still pours when it arrives in the following tick");
+    }
+}
+
 CIRCUIT_TEST("persistent view waits for the movement verdict before reach checks and confirms corrections by number") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules, nullptr, 1);
