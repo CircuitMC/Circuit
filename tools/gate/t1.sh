@@ -2,7 +2,7 @@
 # T1, the lane step gate: tools/check.sh --lane, then the client scenarios named on the
 # command line, run against a copy of the server this tree just built.
 #
-#   tools/gate/t1.sh [check options] [--tag TAG]... [scenario...]
+#   tools/gate/t1.sh [check options] [--case GROUP/NAME]... [--tag TAG]... [scenario...]
 #
 #   check options: --jobs N, --test-jobs N, --logs DIR, --rebuild (see tools/check.sh)
 #
@@ -35,10 +35,12 @@ source "$gate_directory/lib.sh"
 
 check_options=()
 selection=()
+clients=()
 while (($#)); do
     case $1 in
         --jobs | --test-jobs | --logs) check_options+=("$1" "${2:?$1 needs a value}"); shift ;;
         --rebuild) check_options+=("$1") ;;
+        --case) clients+=(--case "${2:?--case needs a suite}"); shift ;;
         --tag) selection+=(--tag "${2:?--tag needs a name}"); shift ;;
         -h | --help) usage; exit 0 ;;
         -*) usage >&2; exit 2 ;;
@@ -114,8 +116,21 @@ run_scenarios() {
 
 if ((${#selection[@]})); then
     run_scenarios
-else
+elif ((${#clients[@]} == 0)); then
     echo "no client scenario named: the gate is the lane check alone"
+fi
+
+if ((${#clients[@]})); then
+    start=$(gate_now)
+    if ((lane != 0)) || [[ -z ${CIRCUIT_WORK:-} || -z ${CIRCUIT_PORT_BASE:-} ]]; then
+        gate_record NOT-RUN clients 0 "require a passing lane, CIRCUIT_WORK and CIRCUIT_PORT_BASE"
+    elif mkdir -p "$CIRCUIT_WORK/t1" && results=$(mktemp -d "$CIRCUIT_WORK/t1/run.XXXXXXXX") &&
+        python3 -B "$gate_directory/clients.py" --tree "$tree" --out "$results/clients" \
+            --port "$((CIRCUIT_PORT_BASE + 2))" "${clients[@]}"; then
+        gate_record PASS clients $(($(gate_now) - start)) "results in $results"
+    else
+        gate_record FAIL clients $(($(gate_now) - start)) "client verification failed"
+    fi
 fi
 
 gate_summary "T1 lane step gate in $tree: $(($(gate_now) - started)) s"

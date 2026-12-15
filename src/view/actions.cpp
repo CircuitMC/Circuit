@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "avatar.hpp"
+#include "../server/server_data.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -95,6 +97,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         local_command(p, command->text, out, engine);
         return;
     }
+    if (avatars() && avatar_action(p, intent, out, engine)) return;
     if (const auto* m = std::get_if<input::Move>(&intent)) {
         if (avatars()) {
             request_move(p, *m);
@@ -182,8 +185,24 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         }
         if (creative && dig->status != 0) return;
         if (!creative) {
+            bool ground = true, submerged = false;
+            const auto* data = config_.data ? config_.data->game.get() : nullptr;
+            gameplay::DigEffects effects;
+            if (avatars()) {
+                auto current = engine.player(p.key());
+                if (!current || !current->avatar) return;
+                ground = current->avatar->on_ground;
+                current->avatar->held = p.held;
+                effects = gameplay::player::dig_effects(*current, data);
+                auto point = eye(p);
+                point.y -= 1.0 / 9.0;
+                const auto cell = block_of(point);
+                const auto height = gameplay::fluid_height(engine.block(level, cell).value_or(gameplay::blocks::air()),
+                    engine.block(level, cell.relative(Direction::up)).value_or(gameplay::blocks::air()));
+                submerged = height > 0 && cell.y + static_cast<double>(height) > point.y;
+            }
             const auto progress = gameplay::destroy_progress(engine.block(level, at).value_or(gameplay::blocks::air()),
-                                                             client.items[hand], true);
+                                                             client.items[hand], ground, submerged, data, effects);
             if (dig->status == 0) {
                 client.digging = std::pair{at, engine.time()};
                 if (progress < 1) return;
@@ -255,7 +274,12 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
 
 void Sessions::prepare_tick(const runtime::Engine& engine) {
     std::set<EntityId> taken;
-    for (const auto& [id, _] : players_) {
+    for (auto& [id, p] : players_) {
+        if (avatars()) {
+            avatar_prepare(p, engine);
+            const auto& a = *clients_.at(id).avatar;
+            if (p.profile.game_mode == 3 || (a.previous && a.previous->living.dead)) continue;
+        }
         for (auto entity : view_.visible(id)) {
             if (taken.contains(entity)) continue;
             if (auto value = engine.entity(level, entity); value && pickup(id, *value)) taken.insert(entity);

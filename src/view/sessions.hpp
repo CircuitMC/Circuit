@@ -48,6 +48,7 @@ public:
         std::uint8_t held{};
         bool sneaking{};
         float yaw{}, pitch{};
+        std::int32_t number{1};
         [[nodiscard]] contracts::PlayerKey key() const { return {profile.uuid.high, profile.uuid.low}; }
     };
 

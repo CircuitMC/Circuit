@@ -37,6 +37,14 @@ struct EngineOptions {
     std::optional<std::int32_t> overworld_floor_y{};
 };
 
+// Small, owned projection of the last completed tick for client updates.
+struct Globals {
+    gameplay::Weather weather{};
+    std::int64_t day_time{};
+    bool daylight_cycle{};
+    bool operator==(const Globals&) const = default;
+};
+
 // Net differences in final state, independent of ordered effects and
 // checkpoint bookkeeping. Each list is in ascending (level, position or
 // id) order and names each thing once.
@@ -121,6 +129,10 @@ public:
     // The canonical state at the end of the last tick; an engine restored
     // from it continues exactly as this one would.
     [[nodiscard]] virtual gameplay::WorldDump dump() const = 0;
+    [[nodiscard]] virtual Globals globals() const = 0;
+    // A missing map returns nullptr. The pointer is valid until the next
+    // advance or the destruction of this engine.
+    [[nodiscard]] virtual const gameplay::MapData* map(std::int32_t id) const = 0;
     [[nodiscard]] virtual const ChangeFeed& changes() const = 0;
     // Ordered inputs to the player view, even when changes() is empty.
     // Preserve order and multiplicity, including command boundaries,

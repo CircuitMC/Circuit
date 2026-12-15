@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "strict_world.hpp"
+#include <algorithm>
 
 namespace circuit::runtime::detail {
 using contracts::ChunkKey;
@@ -129,6 +130,15 @@ public:
 
     Tick time() const override { return world_.current.time; }
     WorldDump dump() const override { return world_.current; }
+    Globals globals() const override {
+        const auto& state = world_.current;
+        return {state.weather, state.day_time, gameplay::game_rule_value(bundle_, state.game_rules, "doDaylightCycle") != 0};
+    }
+    const gameplay::MapData* map(std::int32_t id) const override {
+        const auto& maps = world_.current.maps;
+        const auto it = std::ranges::lower_bound(maps, id, {}, &gameplay::MapData::id);
+        return it != maps.end() && it->id == id ? &*it : nullptr;
+    }
     const std::vector<contracts::TraceRecord>& trace() const override {
         static const std::vector<contracts::TraceRecord> empty;
         return world_.full_trace ? world_.records : empty;

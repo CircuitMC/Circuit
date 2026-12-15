@@ -47,6 +47,8 @@ struct Scene final : runtime::Engine {
         reads = 0;
     }
     Tick time() const override { return tick; }
+    runtime::Globals globals() const override { return {}; }
+    const circuit::gameplay::MapData* map(std::int32_t) const override { return nullptr; }
     const runtime::ChangeFeed& changes() const override { return feed; }
     const std::vector<ChunkKey>& light_candidates() const override {
         static const std::vector<ChunkKey> none;

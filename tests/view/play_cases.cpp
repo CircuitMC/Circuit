@@ -277,6 +277,8 @@ struct Effects final : runtime::Engine {
     runtime::ChangeFeed feed;
     std::vector<TraceRecord> records;
     Tick time() const override { return 3; }
+    runtime::Globals globals() const override { return {}; }
+    const circuit::gameplay::MapData* map(std::int32_t) const override { return nullptr; }
     const runtime::ChangeFeed& changes() const override { return feed; }
     const std::vector<TraceRecord>& events() const override { return records; }
     const std::vector<ChunkKey>& light_candidates() const override {
