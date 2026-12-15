@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "config.hpp"
+#include "../src/server/server_data.hpp"
+#include <circuit/runtime/engine.hpp>
+#include <circuit/server/anvil.hpp>
+#include <circuit/storage/world_directory.hpp>
+#include <set>
+
+namespace circuit::app {
+
+// The simulation thread owns the directory lock, engine and command queue.
+// Startup and shutdown take full checkpoints. Each tick logs its input before
+// advancing, including empty ticks. Exports replay the log without saving.
+class World {
+public:
+    enum class Open { play, existing };
+    World(const Config& config, const server::ServerData& data, Open mode);
+    runtime::Engine& engine() { return *engine_; }
+    contracts::CommandQueue& commands() { return commands_; }
+    [[nodiscard]] std::uint32_t next_ticket() const { return ticket_; }
+    [[nodiscard]] contracts::Vec3 spawn() const { return {spawn_.x + 0.5, spawn_.y + 1.0, spawn_.z + 0.5}; }
+    [[nodiscard]] bool entity_occupied(protocol::Uuid uuid);
+    void advance();
+    void save(std::uint64_t next_ticket);
+    server::anvil::ExportReport export_to(const std::filesystem::path& target) const;
+
+private:
+    void restore(storage::Recovery& recovery);
+    void initialize();
+    runtime::EngineOptions options() const;
+
+    Config config_;
+    const contracts::VersionBundle& bundle_;
+    const server::ServerData& data_;
+    storage::PosixFilesystem fs_;
+    std::unique_ptr<storage::WorldDirectory> directory_;
+    std::unique_ptr<runtime::Engine> engine_;
+    std::map<std::string, std::vector<std::byte>> extras_;
+    contracts::CommandQueue commands_;
+    contracts::BlockPos spawn_;
+    std::uint32_t ticket_{1000};
+    bool typed_{true};
+    std::optional<contracts::Tick> checked_{};
+    std::set<protocol::Uuid> occupied_;
+};
+
+void check_export_paths(const std::filesystem::path& world, const std::filesystem::path& target);
+server::anvil::ImportReport import_from(const Config& config, const server::ServerData& data,
+                                        const std::filesystem::path& source, bool substitute);
+} // namespace circuit::app

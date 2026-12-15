@@ -160,6 +160,7 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
 }
 
 void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
+    if (avatars() && published_ != engine.time()) update_avatars(engine, out);
     view_.publish(engine, out, [&](const auto& batch) {
         blocks(engine, out, batch);
         participants(batch, out);

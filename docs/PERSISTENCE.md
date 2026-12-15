@@ -2,7 +2,21 @@
 
 ## Status
 
-The storage code is kept through the restructuring; the server that drove it was removed (tag `pre-refactor`). This guide describes the formats, the world directory and the durability protocol as the first generation's server used them. The command lines below belong to that server and return with the new one. Until the new runtime can restore and continue a world, `storage_tests` and `anvil_tests` run their worlds on the oracle. The chunk-granular store that replaces the single-file checkpoint is planned with the runtime work.
+The current [offline server](SERVER.md) writes full checkpoints and a write-ahead log (WAL) of subsequent inputs. Each rule set has its own format requirements. Choose the rules when you create the world and use the same options every time you open it.
+
+| Rules | Selection | Checkpoint | WAL | Replay |
+| --- | --- | --- | --- | --- |
+| v12 | Default | 53 | 17 | 24 |
+| v13 | `--entity-namespace <uuid>` | 54 | 17 | 24 |
+| v14 | `--entity-namespace <uuid> --player-rules` | 55 | 18 | 25 |
+
+These are the formats written by the current build. Keep the namespace and startup options with your backup. A namespace must be nonzero and specific to the world. The server refuses a mismatched namespace or rule set. Changing the flags does not upgrade an existing world.
+
+The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
+
+## Historical behavior
+
+The rest of this guide documents the first generation (`pre-refactor`). Use the [current command reference](SERVER.md) for supported options and player state. In particular, the old `--migrate-world` command and first-generation player session saves are unavailable in this executable.
 
 The first generation's server saved its world in a world directory: checkpoints of the engine state plus a write-ahead log of the inputs admitted after them. After a crash, the server restarts from the latest durable checkpoint and replays the logged inputs, so it continues exactly where the durable history ends.
 
@@ -41,7 +55,7 @@ Each checkpoint has a new generation number, so no file that the durable manifes
 
 One process at a time owns a world directory. The owner holds an exclusive `flock` on `session.lock` before it reads or writes any world file, and keeps it until it stops; the kernel releases it when the process exits for any reason, so a crash never leaves the world locked. Any other owner is refused before it touches a file, with an error that names the holder:
 - **Servers:** a second server on the same directory, in the same or another process, does not start.
-- **Tools:** import, export and migration take ownership of every directory they use, so they refuse a world that a running server owns. Stop the server first, or export a copy (see [backups](RELEASE.md#upgrades-migration-and-recovery)).
+- **Tools:** import, export and migration take ownership of every directory they use, so they refuse a world that a running server owns. Stop the server first, or export a copy (see the backup section in `docs/RELEASE.md` at `pre-refactor`).
 
 A server binds its port before it opens its world, so a server that cannot listen fails without changing the world.
 
@@ -76,7 +90,7 @@ Each manifest replacement writes a temporary file, syncs it, renames it over `ma
 - **Crash between the phases:** recovery continues from the current checkpoint through the new segment.
 - **Crash after step 6:** recovery starts from the new checkpoint.
 
-The server writes a checkpoint at startup, every `autosave-ticks` ticks and when it stops; the first and the last are written synchronously. One checkpoint is written at a time. If the previous one is still being written when the next is due, that autosave is skipped and the log keeps every input meanwhile. [The storage evaluation](STORAGE_EVALUATION.md) has the measurements behind this design and the choice of compression.
+The server writes a checkpoint at startup, every `autosave-ticks` ticks and when it stops; the first and the last are written synchronously. One checkpoint is written at a time. If the previous one is still being written when the next is due, that autosave is skipped and the log keeps every input meanwhile. The evaluation in `docs/STORAGE_EVALUATION.md` at `pre-refactor` has the measurements behind this design and the choice of compression.
 
 ## Recovery
 

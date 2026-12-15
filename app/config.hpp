@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/contracts/version.hpp>
+#include <circuit/data/packs.hpp>
+#include <circuit/entity/uuid.hpp>
+#include <filesystem>
+#include <optional>
+#include <map>
+#include <string>
+
+namespace circuit::app {
+
+struct Config {
+    std::string address{"127.0.0.1"}, version{"java-1.21.8"}, motd{"A Circuit server"};
+    std::uint16_t port{25565};
+    bool offline{}, player_rules{};
+    std::uint8_t view{6}, simulation{4}, game_mode{}, difficulty{1};
+    std::int32_t players{20}, compression{256}, pause_seconds{60};
+    std::size_t connections{256}, queued_bytes{16 << 20};
+    std::uint32_t login_timeout{30}, keep_alive_timeout{30}, autosave{6000}, sync{20};
+    std::uint64_t seed{1};
+    std::int32_t floor_y{-61};
+    std::filesystem::path world{};
+    data::PackOptions packs{};
+    std::optional<entity::Uuid> entity_namespace{};
+    std::map<std::string, std::int32_t> rules{};
+
+    void set(std::string_view key, const std::string& value);
+    [[nodiscard]] const contracts::VersionBundle& bundle() const;
+};
+
+Config parse_config(std::string_view text);
+Config load_config(const std::filesystem::path& path);
+
+} // namespace circuit::app

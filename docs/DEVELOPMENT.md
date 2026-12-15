@@ -7,13 +7,16 @@ Run commands from the Circuit repository root. Source, tests, build files, and p
 ```text
 Circuit/
   xmake.lua                 Build entry point
+  app/                      Offline server, world lifecycle, configuration and shared fixture commands
   include/circuit/          Module interfaces and contracts
   src/contracts/            Version bundles, compatibility table, trace and replay records
-  src/gameplay/             Reference rules (circuit-reference-rules-v12) behind RuleContext
+  src/gameplay/             Shared rules for blocks, entities, living state and players behind RuleContext
   src/evidence/             circuit-trace fixture format, content mapping, recording and evaluation
   src/protocol/             Wire codec: data types, NBT, framing, packet and content tables
   include/circuit/net/      The boundary between the network layer and the game side: Peer, Outbox, joins
   src/runtime/              Single-threaded strict engine, world store and change feed
+  src/net/                  PACE listeners, connection handling, inbound and outbound queues
+  src/view/                 Play sessions, chunk and entity tracking and packet builders
   src/auth/                 Login cryptography, offline identities, the JSON reader
   src/data/                 Data packs: the official jar's built-in pack, directories and archives
   src/storage/              Checkpoints, the input log and world directories
@@ -31,7 +34,7 @@ Circuit/
   .local/                   Local archives and publication hook
 ```
 
-The first generation's runtime, network server, player code and extensions were removed in the restructuring of November 2026; they remain reachable at the tag `pre-refactor`. The rules and the oracle are described in [the simulation guide](SIMULATION.md), persistence in [its guide](PERSISTENCE.md).
+The first generation is available at the tag `pre-refactor`. The current [offline server](SERVER.md) uses the strict runtime and PACE. The rules and the oracle are described in [the simulation guide](SIMULATION.md), persistence in [its guide](PERSISTENCE.md).
 
 ## Requirements
 
@@ -49,7 +52,7 @@ xmake f -m debug -y
 xmake build -y --all
 ```
 
-There is no server binary in this state. `circuit-fixture` records, checks and compares trace fixtures on the oracle:
+Run `build/linux/x86_64/debug/circuit-server --help` to see the [server commands](SERVER.md). The fixture commands below use the oracle. Substitute `circuit-server` for `circuit-fixture` to run the same commands on the strict runtime.
 
 ```bash
 xmake run circuit-fixture --check-fixture "$PWD/tests/fixtures/harness/hopper_chain.ctrace"
@@ -79,6 +82,8 @@ xmake run anvil_tests       # Anvil import and export, unsupported-content polic
 `CIRCUIT_ENGINE` selects the engine under test for simulation, evidence, data-pack replay, storage and Anvil round trips through [one factory](../tests/support/engine_under_test.hpp). `strict` is the default and is required by the full gate. Individual programs can use `oracle` for diagnosis. An unknown name fails. Reference runs and recordings use the oracle independently. For both versions, `simulation_tests` checks traces, states and change feeds every tick across 41 fixed scenarios with four restores each, plus 64 random seeds. The storage and Anvil scenario matrix covers 1.21.8.
 
 Set `CIRCUIT_ENGINE_RUNS=1` to inspect the selected engine's inputs in a focused run. Full gates reconcile these rows with the [reviewed matrix](../tools/gate/README.md#engine-matrix). Cases that read the official jars skip without them, unless `CIRCUIT_REQUIRE_JARS=1` makes them fail.
+
+The default bundle uses v12. For a persistent history, call `BundleRegistry::select_for_replay` with the recorded rule set and restore a checkpoint with the expected namespace. See [persistence formats](PERSISTENCE.md#status). The engine matrix exercises four persistent histories on each version. Their initial states are explicit checkpoints, so each history reports zero fresh starts and counts the initial restore. Player movement, game mode, damage and effects use replay tags 49 through 52 only in v14.
 
 `evidence_tests` re-records every skeleton in `tests/fixtures/skeletons/` and compares the result with `tests/fixtures/reference/`. When a rule change is intended, re-record with `circuit-fixture --record-fixture`, review the diff, and commit both. See [the trace fixture format](TRACE_FORMAT.md).
 
@@ -179,7 +184,7 @@ Change a claimed tier only with the evidence that `contract_tests` requires: an 
 
 ## Client testing
 
-The first generation's server was checked with two clients that live outside this repository, and the new server will be checked with them again once it exists. Neither is a build dependency.
+Two external clients checked the first generation and are used for client-level integration tests. Neither is a build dependency. A successful protocol test alone cannot establish support for unmodified clients.
 
 **Protocol library.** Mineflayer scripts (Node.js) cover:
 - creative placement and breaking, dust powering a lamp, a piston push and a piston destroying dust into an item entity, player visibility and chat (`suite.js`, two bots);

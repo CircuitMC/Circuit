@@ -2,6 +2,7 @@
 
 | Document | Purpose |
 | --- | --- |
+| [Offline server](SERVER.md) | Start and stop a local server, choose a version, configure saves and run the command-line tools |
 | [Development guide](DEVELOPMENT.md) | Build, validation, gates, worktrees, behavior sources and contribution boundaries |
 | [Reference rules and oracle](SIMULATION.md) | Contracts, reference rules, the sequential oracle, verification and limitations |
 | [Compatibility](COMPATIBILITY.md) | Protocol, content and behavior compatibility, stated separately |

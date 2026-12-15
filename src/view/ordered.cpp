@@ -27,6 +27,9 @@ ItemStack payload(std::uint64_t value, ItemStack stack = {}) {
 }
 
 std::optional<Entity> appearance(const runtime::Engine& engine, const TraceRecord& e, Vec3 pos, Vec3 velocity) {
+    // A transient appearance can carry a UUID and components that are in
+    // neither the trace nor the final world. Read the instant of appearance.
+    if (auto at_birth = engine.appearance(e.dimension, {e.a})) return at_birth;
     auto live = engine.entity(e.dimension, {e.a});
     // A load records the old number instead of the kind, which comes from
     // the live entity. The payload is the state at the instant of return.

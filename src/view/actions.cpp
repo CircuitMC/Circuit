@@ -65,13 +65,14 @@ void Sessions::admit(CommandBody body, Action action) {
 
 std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runtime::Engine& engine,
                                 const Dispatch& fallback, Clock::time_point now) {
-    const auto cutoff = take(inbox, out, [&](std::uint64_t arrival, const Player& p, const server::Intent& intent) {
+    const auto cutoff = consume(inbox, out, [&](std::uint64_t arrival, const Player& p, const server::Intent& intent) {
         handle(arrival, players_.at(p.id), intent, out, engine, fallback);
-    }, now);
+    }, now, &engine);
     for (auto& [_, c] : clients_) {
         if (c.initialized) continue;
         c.initialized = true;
         c.resync = true;
+        c.experience = avatars();
     }
     return cutoff;
 }
@@ -81,12 +82,21 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     const auto id = p.id;
     auto& client = clients_.at(id);
     const bool creative = p.profile.game_mode == 1;
-    const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
+    const auto slot_in_hand = client.deferred_slot.value_or(p.held);
+    const auto hand = static_cast<std::uint8_t>(hotbar_first + slot_in_hand);
+    // Never use a proposed position for a reach check. If the move changes
+    // the player's origin, leave the prediction to the correction path until
+    // the rules have committed a position.
+    const bool pending = client.correction || client.moving;
     const auto allowed = [&](BlockPos pos) {
-        return !p.awaiting_position && gameplay::in_world(bundle_, pos) && reachable(p, pos) &&
+        return !pending && !p.awaiting_position && gameplay::in_world(bundle_, pos) && reachable(p, pos) &&
                view_.columns().watching(id, {level, chunk_of(pos)});
     };
     if (const auto* m = std::get_if<input::Move>(&intent)) {
+        if (avatars()) {
+            request_move(p, *m);
+            return;
+        }
         if (m->rotation) {
             const auto [yaw, pitch] = *m->rotation;
             if (std::isfinite(yaw) && std::isfinite(pitch)) {
@@ -95,15 +105,20 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                 p.pitch = std::clamp(pitch, -90.0f, 90.0f);
             }
         }
+    } else if (const auto* sprint = std::get_if<input::Sprint>(&intent); sprint && avatars()) {
+        client.sprinting = sprint->sprinting;
+        return;
     } else if (const auto* sneak = std::get_if<input::Sneak>(&intent)) {
         moved_.insert(id);
         p.sneaking = sneak->sneaking;
         return;
     } else if (const auto* held = std::get_if<input::HeldSlot>(&intent)) {
-        if (held->slot < 0 || held->slot >= 9) out.send(id, wire_.set_held_slot(p.held));
+        if (held->slot < 0 || held->slot >= 9) out.send(id, wire_.set_held_slot(slot_in_hand));
+        else if (avatars() && client.moving) client.deferred_slot = static_cast<std::uint8_t>(held->slot);
         else if (held->slot != p.held) {
             p.held = static_cast<std::uint8_t>(held->slot);
-            p.presence_dirty = true;
+            if (avatars()) admit(PlayerPresence{p.key(), p.position, false, true, p.held}, {id});
+            else p.presence_dirty = true;
         }
         return;
     } else if (const auto* set = std::get_if<input::CreativeSlot>(&intent)) {
@@ -127,7 +142,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, {id});
         return;
     } else if (const auto* click = std::get_if<input::ContainerClick>(&intent); click && click->window == 0) {
-        if (click->mode < 0 || click->mode > 6 || (click->slot != -999 && (click->slot < 0 || click->slot >= player_slots))) {
+        if (pending || click->mode < 0 || click->mode > 6 || (click->slot != -999 && (click->slot < 0 || click->slot >= player_slots))) {
             client.resync = true;
             return;
         }
@@ -137,6 +152,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                              static_cast<std::uint8_t>(click->mode), creative, eye(p), {}}, std::move(action));
         return;
     } else if (const auto* close = std::get_if<input::ContainerClose>(&intent); close && close->window == 0) {
+        if (pending) return;
         admit(CloseContainer{p.key(), eye(p), {}, false}, {id});
         return;
     } else if (const auto* dig = std::get_if<input::Dig>(&intent)) {
@@ -145,6 +161,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
         if (dig->status == 3 || dig->status == 4) {
+            if (pending) {
+                client.resync = true;
+                return;
+            }
             admit(DropItem{p.key(), hand, dig->status == 3, eye(p), {}}, {id});
             return;
         }
@@ -205,7 +225,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     } else if (const auto* use = std::get_if<input::Use>(&intent)) {
         client.acknowledgements.push_back(use->sequence);
         const auto hit = std::exchange(client.hit, std::nullopt);
-        if (p.awaiting_position || (use->hand != 0 && use->hand != 1)) return;
+        if (pending || p.awaiting_position || (use->hand != 0 && use->hand != 1)) return;
         admit(PlayerUseItem{p.key(), use->hand ? offhand_slot : hand, eye(p), p.yaw, p.pitch, reach(p), !creative,
                             hit && hit->first == use->hand ? std::optional{hit->second} : std::nullopt}, {id});
         return;
@@ -216,6 +236,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
 bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
     const auto* p = find(id);
     if (!p || p->awaiting_position || !view_.network_id(id, {level, entity.id})) return false;
+    const auto& c = clients_.at(id);
+    if (c.correction || c.moving) return false;
     const bool orb = entity.kind == gameplay::EntityKind::experience_orb;
     if (!orb && (entity.kind != gameplay::EntityKind::item || entity.item().pickup_delay > 0)) return false;
     const auto pos = entity.position;

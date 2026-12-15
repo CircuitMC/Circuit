@@ -5,6 +5,9 @@
 #include <chrono>
 #include <deque>
 #include <functional>
+#include <tuple>
+
+namespace circuit::server { struct ServerData; }
 
 namespace circuit::view {
 
@@ -24,6 +27,8 @@ public:
         std::size_t soft_limit{std::numeric_limits<std::size_t>::max()};
         std::chrono::milliseconds keep_alive_interval{10000};
         std::chrono::milliseconds keep_alive_timeout{30000};
+        std::shared_ptr<const server::ServerData> data{};
+        std::function<bool(protocol::Uuid)> entity_occupied{};
     };
 
     struct Player {
@@ -46,16 +51,18 @@ public:
 
     // Take exactly one global prefix, including during a freeze. Dispatch
     // decoded gameplay intents synchronously at their place in that prefix.
+    // Persistent player sessions require process() and its engine snapshot.
     // References passed to the callback are valid only during the call.
     // An exception (including command exhaustion) is fatal to the loop:
     // the prefix is detached and earlier events may already be applied.
     using Dispatch = std::function<void(std::uint64_t arrival, const Player&, const server::Intent&)>;
     std::uint64_t take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now = Clock::now());
     // Run the built-in intent handlers in admission order. Delegate other
-    // gameplay (including accepting or rejecting movement) to the caller.
+    // gameplay to the caller, including movement under the legacy rules.
     std::uint64_t process(net::Inbox& inbox, net::Outbox& out, const runtime::Engine& engine,
                           const Dispatch& fallback = {}, Clock::time_point now = Clock::now());
     [[nodiscard]] std::size_t size() const { return players_.size(); }
+    [[nodiscard]] std::uint64_t next_ticket() const { return next_ticket_; }
     [[nodiscard]] const Player* find(net::ConnId id) const;
 
     // Only pass positions accepted by the movement rules. Raw client
@@ -74,7 +81,11 @@ public:
     bool pickup(net::ConnId id, const gameplay::Entity& entity);
 
 private:
-    void join(net::ConnId id, net::JoinRequest request, net::Outbox& out);
+    std::uint64_t consume(net::Inbox&, net::Outbox&, const Dispatch&, Clock::time_point, const runtime::Engine*);
+    void join(net::ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine);
+    [[nodiscard]] bool avatars() const { return bundle_.rules->id == contracts::player_rules; }
+    void update_avatars(const runtime::Engine& engine, net::Outbox& out);
+    void request_move(Player& player, const server::intent::Move& move);
     void leave(net::ConnId id, net::Outbox& out);
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
@@ -82,6 +93,11 @@ private:
     struct Client {
         Clock::time_point sent;
         std::optional<std::int64_t> challenge{};
+        std::int32_t teleport{1};
+        bool sprinting{}, moving{}, correction{};
+        std::optional<contracts::PlayerMove> motion{};
+        std::optional<std::uint8_t> deferred_slot{};
+        std::optional<std::tuple<float, std::int32_t, float>> health{};
         std::vector<std::int32_t> acknowledgements{};
         std::optional<std::pair<int, contracts::BlockHit>> hit{};
         std::int32_t state{};

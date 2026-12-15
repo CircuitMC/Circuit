@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../server/server_data.hpp"
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
 #include <charconv>
+#include <cmath>
 #include <stdexcept>
 
 namespace circuit::view {
@@ -57,8 +59,10 @@ void submit(CommandQueue& queue, std::initializer_list<CommandBody> group) {
 Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& commands)
     : bundle_(bundle), tables_(*protocol::ContentTables::for_protocol(bundle.protocol)),
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
-      config_(std::move(config)), commands_(commands), wire_(bundle.protocol), view_(bundle, self + 1, config_.soft_limit),
-      dimension_type_(server::registry_index(*server::synced_registries(bundle.protocol),
+      config_(std::move(config)), commands_(commands),
+      wire_(config_.data ? server::Wire(bundle.protocol, config_.data->components) : server::Wire(bundle.protocol)),
+      view_(bundle, self + 1, config_.soft_limit),
+      dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
@@ -106,7 +110,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     for (const auto& [other, _] : players_) out.send(other, removed);
 }
 
-void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out) {
+void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine) {
     const auto slot = std::pair{id.reactor, id.slot};
     if (const auto it = latest_.find(slot); it != latest_.end()) {
         if (id.generation <= it->second) return;
@@ -119,12 +123,25 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out) {
         out.kick(id, "Invalid play session");
         return;
     }
+    if (config_.entity_occupied && config_.entity_occupied(*uuid)) {
+        out.kick(id, "Player UUID belongs to a world entity");
+        return;
+    }
     const auto duplicate = online_.find(*uuid);
     if (duplicate == online_.end() && players_.size() >= static_cast<std::size_t>(config_.max_players)) {
         out.kick(id, "The server is full");
         return;
     }
-    const auto spawn = config_.spawn(identity);
+    std::optional<gameplay::PlayerAvatar> saved;
+    if (avatars()) {
+        if (const auto inventory = engine->player({uuid->high, uuid->low})) saved = inventory->avatar;
+        if (saved && (saved->living.dead || saved->dimension != level || saved->game_mode > 1)) {
+            out.kick(id, "This saved player needs respawn, dimension transfer or spectator support");
+            return;
+        }
+    }
+    const auto spawn = saved ? saved->position : config_.spawn(identity);
+    const auto mode = saved ? saved->game_mode : config_.initial_game_mode;
     const auto radius = std::clamp<std::uint8_t>(request.view_distance, 2, config_.view_distance);
     if (!fits_tickets(spawn, radius, config_.simulation_distance)) {
         out.kick(id, "Invalid session spawn");
@@ -136,15 +153,25 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out) {
         out.kick(former, "You logged in from another location");
         leave(former, out);
     }
-    Player p{id, {*uuid, identity.name, {}, config_.initial_game_mode}, identity.verified, std::move(request.locale), radius,
+    Player p{id, {*uuid, identity.name, {}, mode}, identity.verified, std::move(request.locale), radius,
              request.skin_parts, request.main_hand, spawn, static_cast<std::uint32_t>(next_ticket_)};
     for (auto& property : request.identity.properties)
         p.profile.properties.push_back({std::move(property.name), std::move(property.value), std::move(property.signature)});
     tickets(p, chunk_of(block_of(spawn)), false);
     next_ticket_ += 2;
+    if (avatars()) {
+        if (saved) {
+            p.held = saved->held;
+            p.yaw = std::fmod(saved->yaw, 360.0f);
+            p.pitch = saved->pitch;
+        }
+        submit(commands_, {PlayerPresence{key(p), spawn, false, true, p.held}});
+        if (!saved) submit(commands_, {PlayerMode{key(p), mode}});
+        p.presence_dirty = false;
+    }
 
     out.send(id, wire_.join_game({self, config_.max_players, radius, config_.simulation_distance,
-                                  dimension_type_, config_.initial_game_mode}));
+                                  dimension_type_, mode}));
     std::vector<server::PlayerListEntry> entries;
     for (const auto& [_, other] : players_) entries.push_back(other.profile);
     entries.push_back(p.profile);
@@ -154,7 +181,11 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out) {
     out.send(id, wire_.game_event(13, 0));
     if (!view_.join(request.peer, {level, spawn, radius, config_.tracking_distance}, &out))
         throw std::logic_error("view rejected an admitted connection");
-    out.send(id, wire_.player_position(initial_position, spawn, 0, 0));
+    out.send(id, wire_.player_position(initial_position, spawn, p.yaw, p.pitch));
+    if (avatars()) {
+        out.send(id, wire_.set_held_slot(p.held));
+        out.send(id, wire_.player_abilities(mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
+    }
     online_.emplace(*uuid, id);
     cameras_[chunk_of(block_of(spawn))].insert(id);
     clients_.emplace(id, Client{now_});
@@ -176,6 +207,77 @@ bool Sessions::position(ConnId id, Vec3 accepted) {
     p.position = accepted;
     p.presence_dirty = true;
     return true;
+}
+
+void Sessions::request_move(Player& p, const server::intent::Move& move) {
+    auto& c = clients_.at(p.id);
+    auto request = c.motion.value_or(PlayerMove{p.key(), p.position, p.yaw, p.pitch});
+    if (move.position) request.position = *move.position;
+    if (move.rotation) {
+        request.yaw = std::fmod(move.rotation->first, 360.0f);
+        request.pitch = move.rotation->second;
+    }
+    request.on_ground = move.on_ground;
+    request.sprinting = c.sprinting;
+    if (!fits_tickets(request.position, p.view_distance, config_.simulation_distance) ||
+        !std::isfinite(request.yaw) || !std::isfinite(request.pitch)) {
+        c.correction = true;
+        return;
+    }
+    // A later request for the old position cannot undo the reach barrier.
+    // Any of the intervening movement commands might be rejected.
+    c.moving |= request.position != p.position;
+    submit(commands_, {request});
+    c.motion = request;
+}
+
+void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
+    std::vector<ConnId> lost;
+    for (auto& [id, p] : players_) {
+        const auto inventory = engine.player(p.key());
+        if (!inventory || !inventory->avatar) {
+            lost.push_back(id);
+            continue;
+        }
+        const auto& avatar = *inventory->avatar;
+        auto& c = clients_.at(id);
+        const auto status = std::tuple{avatar.living.health, avatar.food, avatar.saturation};
+        if (c.health != status) {
+            c.health = status;
+            out.send(id, wire_.set_health(avatar.living.health, avatar.food, avatar.saturation));
+        }
+        if (avatar.living.dead || avatar.dimension != level) {
+            lost.push_back(id);
+            continue;
+        }
+        if (c.motion) {
+            if (!position(id, avatar.position)) throw std::logic_error("accepted position outside session bounds");
+            p.presence_dirty = false;
+            if (avatar.yaw != p.yaw || avatar.pitch != p.pitch) moved_.insert(id);
+            p.yaw = std::fmod(avatar.yaw, 360.0f);
+            p.pitch = avatar.pitch;
+            c.correction |= c.motion->position != p.position;
+            c.motion.reset();
+            c.moving = false;
+        }
+        if (c.correction) {
+            c.correction = false;
+            if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
+            p.awaiting_position = true;
+            out.send(id, wire_.player_position(++c.teleport, p.position, p.yaw, p.pitch));
+        }
+        // An authoritative held-slot update includes the player's position.
+        // Submit it only once the preceding move has resolved.
+        if (c.deferred_slot) {
+            p.held = *c.deferred_slot;
+            c.deferred_slot.reset();
+            submit(commands_, {PlayerPresence{key(p), p.position, false, true, p.held}});
+        }
+    }
+    for (auto id : lost) {
+        out.kick(id, "Saved player unavailable in the overworld");
+        leave(id, out);
+    }
 }
 
 void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch) {
@@ -202,7 +304,7 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     const auto& intent = **decoded;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {
         if (fields.remaining()) return malformed();
-        if (confirmation->id == initial_position) p.awaiting_position = false;
+        if (confirmation->id == clients_.at(event.from).teleport) p.awaiting_position = false;
         return;
     }
     if (const auto* settings = std::get_if<server::intent::ClientInformation>(&intent)) {
@@ -228,6 +330,12 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
 }
 
 std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now) {
+    if (avatars()) throw std::logic_error("persistent player sessions require process()");
+    return consume(inbox, out, dispatch, now, nullptr);
+}
+
+std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now,
+                                const runtime::Engine* engine) {
     now_ = now;
     for (auto& [_, client] : clients_) client.hit.reset();
     auto batch = inbox.take_batch();
@@ -240,7 +348,7 @@ std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch
     }
     if (batch.cutoff != expected) throw std::logic_error("incorrect play cutoff");
     for (auto& event : batch.events) {
-        if (auto* request = std::get_if<net::JoinRequest>(&event.payload)) join(event.from, std::move(*request), out);
+        if (auto* request = std::get_if<net::JoinRequest>(&event.payload)) join(event.from, std::move(*request), out, engine);
         else if (std::holds_alternative<net::Leave>(event.payload)) leave(event.from, out);
         else packet(event, out, dispatch);
     }

@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "world.hpp"
+#include "../src/server/wire.hpp"
+#include <circuit/runtime/strict.hpp>
+#include <algorithm>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+
+namespace circuit::app {
+using namespace contracts;
+namespace {
+constexpr auto metadata = "circuit:server";
+constexpr auto overworld = DimensionId::overworld;
+constexpr std::uint32_t spawn_ticket = 1;
+
+void require(storage::Status status) {
+    if (!status) throw std::runtime_error(status.error());
+}
+
+namespace fs = std::filesystem;
+
+// WorldDirectory::acquire writes the lock file. Refuse unrelated directories
+// before even attempting to take ownership, including Anvil's session.lock.
+void check_directory(const fs::path& root, bool creating) {
+    if (!fs::exists(fs::symlink_status(root))) return;
+    if (!fs::is_directory(root)) throw std::invalid_argument("world path is not a directory");
+    if (fs::is_empty(root)) return;
+    if (creating) throw std::invalid_argument("import requires an empty or missing destination");
+    for (const auto& entry : fs::directory_iterator(root)) {
+        const auto name = entry.path().filename();
+        if (name == "level.dat" || name == "level.dat_old" || name == "region" || entry.is_symlink() ||
+            !entry.is_regular_file() || entry.hard_link_count() != 1)
+            throw std::invalid_argument("unsafe world entry: " + entry.path().string());
+    }
+    std::ifstream manifest(root / "manifest", std::ios::binary);
+    char header[16]{};
+    if (!manifest.read(header, sizeof header) || std::string_view(header, sizeof header) != "circuit-world 1\n")
+        throw std::invalid_argument("world directory must be empty or contain a Circuit manifest");
+}
+
+void disjoint(const fs::path& a, const fs::path& b) {
+    const auto first = fs::weakly_canonical(fs::absolute(a));
+    const auto second = fs::weakly_canonical(fs::absolute(b));
+    const auto [left, right] = std::mismatch(first.begin(), first.end(), second.begin(), second.end());
+    if (left == first.end() || right == second.end())
+        throw std::invalid_argument("source and destination must be separate directories");
+}
+
+// Version 3 uses typed tickets. In version 1 there were no data packs.
+std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t admission, std::uint64_t ticket,
+                              const std::string& fingerprint) {
+    if (admission > INT64_MAX || ticket > INT32_MAX) throw std::overflow_error("world counters exhausted");
+    protocol::Writer w;
+    w.varint(3).i32(floor).i32(spawn.x).i32(spawn.y).i32(spawn.z)
+        .i64(static_cast<std::int64_t>(admission)).i32(static_cast<std::int32_t>(ticket)).string(fingerprint, 64);
+    return w.take();
+}
+
+void check_items(const server::Wire& wire, const storage::Recovery& recovery) {
+    const auto check = [&](const ComponentPatch& patch) {
+        if (patch.empty()) return;
+        const auto components = wire.components().check(patch, wire.component_context());
+        if (!components) throw std::runtime_error("saved item components: " + components.error());
+        if (components->typed() != patch.typed()) throw std::runtime_error("saved item fields differ from components");
+    };
+    const auto& state = recovery.checkpoint.state;
+    for (const auto& level : state.levels) {
+        for (const auto& [_, be] : level.block_entities) {
+            check(be.components);
+            for (const auto& stack : be.slots) check(stack.components);
+        }
+        for (const auto& entity : level.entities) check(entity.saved_stack().components);
+    }
+    for (const auto& player : state.players) {
+        check(player.cursor.components);
+        for (const auto& stack : player.slots) check(stack.components);
+    }
+    for (const auto& input : recovery.inputs)
+        for (const auto& command : input.commands)
+            std::visit([&](const auto& body) {
+                if constexpr (requires { body.stack.components; }) check(body.stack.components);
+            }, command.body);
+}
+} // namespace
+
+runtime::EngineOptions World::options() const {
+    runtime::EngineOptions result;
+    result.data = data_.game;
+    result.overworld_floor_y = config_.floor_y;
+    return result;
+}
+
+World::World(const Config& config, const server::ServerData& data, Open mode)
+    : config_(config), bundle_(config_.bundle()), data_(data), spawn_{0, config_.floor_y, 0} {
+    if (mode == Open::existing && (config_.world.empty() || !fs_.exists(config_.world / "manifest")))
+        throw std::invalid_argument("a saved --world is required");
+    if (!config_.world.empty()) {
+        check_directory(config_.world, false);
+        directory_ = std::make_unique<storage::WorldDirectory>(fs_, config_.world, std::string(bundle_.id),
+                                                                std::string(bundle_.rules->id), config_.entity_namespace);
+        auto recovered = directory_->recover();
+        if (!recovered) throw std::runtime_error(recovered.error());
+        if (*recovered) restore(**recovered);
+    }
+    if (!engine_) {
+        if (mode == Open::existing) throw std::invalid_argument("no saved world");
+        gameplay::WorldDump state{};
+        state.next_entity_id = 1;
+        state.entity_namespace = config_.entity_namespace;
+        for (const auto& [name, value] : config_.rules)
+            gameplay::set_game_rule(bundle_, state.game_rules, {name, value});
+        engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+    }
+    if (mode == Open::play) initialize();
+}
+
+void World::restore(storage::Recovery& recovery) {
+    for (const auto& note : recovery.notes) std::cerr << "world recovery: " << note << '\n';
+    config_.seed = recovery.checkpoint.seed;
+    extras_ = std::move(recovery.checkpoint.extras);
+    std::uint64_t admission = 1;
+    std::string fingerprint = "none";
+    if (const auto it = extras_.find(metadata); it != extras_.end()) {
+        protocol::Reader r(it->second);
+        const auto v = r.varint(), floor = r.i32(), x = r.i32(), y = r.i32(), z = r.i32();
+        const auto counter = r.i64();
+        const auto ticket = r.i32();
+        if (!v || *v < 1 || *v > 3 || !floor || !bundle_.world.contains_y(*floor) || !x || !y || !z ||
+            !counter || *counter < 1 || !ticket || *ticket < 2)
+            throw std::runtime_error("invalid server metadata");
+        if (*v >= 2) {
+            auto saved = r.string(64);
+            if (!saved) throw std::runtime_error("invalid saved data fingerprint");
+            fingerprint = std::move(*saved);
+        }
+        if (r.remaining()) throw std::runtime_error("trailing server metadata");
+        typed_ = *v >= 3;
+        config_.floor_y = *floor;
+        spawn_ = {*x, *y, *z};
+        ticket_ = static_cast<std::uint32_t>(*ticket);
+        admission = static_cast<std::uint64_t>(*counter);
+    }
+    if (!recovery.inputs.empty() && fingerprint != data_.fingerprint())
+        throw std::runtime_error("replaying the world log requires the original data packs");
+    check_items(server::Wire(bundle_.protocol, data_.components), recovery);
+    engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &recovery.checkpoint.state);
+    for (const auto& input : recovery.inputs) {
+        engine_->advance(input.commands);
+        if (!input.commands.empty()) {
+            const auto last = input.commands.back().admission;
+            if (last >= INT64_MAX) throw std::overflow_error("admission exhausted");
+            admission = std::max(admission, last + 1);
+        }
+    }
+    commands_ = CommandQueue(65536, admission);
+}
+
+void World::initialize() {
+    const auto state = engine_->dump();
+    auto enqueue = [&](CommandBody body, DimensionId level = overworld) {
+        if (!commands_.admit(std::move(body), level)) throw std::runtime_error("cannot initialize server commands");
+    };
+    // Connections do not survive recovery. Keep durable tickets, including
+    // those created after the last checkpoint and only present in the log.
+    for (const auto& t : state.tickets) {
+        if (!typed_ || t.id == spawn_ticket || (t.type != TicketType::forced && t.type != TicketType::portal))
+            enqueue(RemoveTicket{t.id}, t.dimension);
+        else if (t.id >= ticket_) {
+            if (t.id >= INT32_MAX) throw std::overflow_error("ticket numbers exhausted");
+            ticket_ = t.id + 1;
+        }
+    }
+    for (const auto& level : state.levels)
+        for (const auto& p : level.presences) enqueue(PlayerPresence{p.player, {}, false, false}, level.dimension);
+    enqueue(LevelsStarted{});
+    if (state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
+    const auto radius = gameplay::game_rule_value(bundle_, state.game_rules, "spawnChunkRadius");
+    if (radius > 0)
+        enqueue(AddTicket{spawn_ticket, chunk_of(spawn_), 0, TicketType::start, static_cast<std::uint8_t>(32 - radius)});
+    save(ticket_);
+}
+
+void World::save(std::uint64_t next_ticket) {
+    if (!directory_) return;
+    extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket, data_.fingerprint());
+    require(directory_->checkpoint({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
+                                    engine_->dump(), extras_}));
+}
+
+// A persistent Anvil entity can have the UUID of an offline player. Check
+// before sending login or accepting either ticket. Only build this index
+// on a tick that actually has a join, and include unloaded entities.
+bool World::entity_occupied(protocol::Uuid uuid) {
+    if (!config_.entity_namespace) return false;
+    if (checked_ != engine_->time()) {
+        occupied_.clear();
+        const auto state = engine_->dump();
+        for (const auto& level : state.levels)
+            for (const auto& e : level.entities) occupied_.insert({e.uuid.high, e.uuid.low});
+        checked_ = engine_->time();
+    }
+    return occupied_.contains(uuid);
+}
+
+void World::advance() {
+    TickInput input{engine_->time() + 1, commands_.drain()};
+    if (directory_) require(directory_->append(input, input.tick % config_.sync == 0));
+    engine_->advance(input.commands);
+}
+
+void check_export_paths(const fs::path& world, const fs::path& target) {
+    if (world.empty()) throw std::invalid_argument("export requires --world");
+    disjoint(world, target);
+    if (fs::exists(fs::symlink_status(target)) || fs::exists(fs::symlink_status(target.string() + ".partial")))
+        throw std::invalid_argument("export destination or staging path already exists");
+}
+
+server::anvil::ExportReport World::export_to(const std::filesystem::path& target) const {
+    check_export_paths(config_.world, target);
+    server::anvil::ExportOptions out;
+    out.level_name = config_.world.filename().string();
+    out.seed = config_.seed;
+    out.floor_y = config_.floor_y;
+    out.spawn = spawn_;
+    out.components = data_.components;
+    out.expected_entity_namespace = config_.entity_namespace;
+    auto report = server::anvil::export_world(engine_->dump(), bundle_, target, out);
+    if (!report) throw std::runtime_error(report.error());
+    return std::move(*report);
+}
+
+server::anvil::ImportReport import_from(const Config& config, const server::ServerData& data,
+                                        const std::filesystem::path& source, bool substitute) {
+    if (config.world.empty()) throw std::invalid_argument("import requires --world");
+    const auto& bundle = config.bundle();
+    disjoint(source, config.world);
+    check_directory(config.world, true);
+    server::anvil::ImportOptions in;
+    in.components = data.components;
+    in.entity_namespace = config.entity_namespace;
+    if (substitute) in.unsupported = server::anvil::Unsupported::substitute;
+    auto imported = server::anvil::import_world(source, bundle, in);
+    if (!imported) throw std::runtime_error(imported.error());
+    runtime::EngineOptions options;
+    options.data = data.game;
+    options.overworld_floor_y = config.floor_y;
+    runtime::server_engine_factory()(bundle, imported->report.seed, options, &imported->state);
+    auto extra = encode(config.floor_y, imported->report.spawn, 1, 1000, data.fingerprint());
+    check_directory(config.world, true);
+    storage::PosixFilesystem files;
+    storage::WorldDirectory directory(files, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);
+    require(directory.acquire());
+    if (files.exists(config.world / "manifest")) throw std::invalid_argument("destination already holds a world");
+    require(directory.checkpoint({std::string(bundle.id), std::string(bundle.rules->id), imported->report.seed,
+                                  std::move(imported->state), {{metadata, std::move(extra)}}}));
+    return std::move(imported->report);
+}
+} // namespace circuit::app

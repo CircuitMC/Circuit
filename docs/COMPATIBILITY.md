@@ -2,7 +2,7 @@
 
 Circuit states compatibility separately for four layers. Passing one layer says nothing about another: a client can connect (protocol) to a world whose blocks it shows correctly (content) while a machine in it behaves differently from the official server (behavior).
 
-This guide describes current support. During the core restructuring there is no server: the protocol layer lists what the protocol code and the first generation's server (tag `pre-refactor`) supported, and what returns with the new server. The [vanilla completion roadmap](VANILLA_COMPLETION.md) defines the full 1.21.4/1.21.8 target, missing systems and future acceptance gates; planned features are not current capabilities.
+The [offline server](SERVER.md) runs the strict engine and supports a subset of the first generation’s protocol and gameplay. The current command reference describes the available player actions. First-generation observations below refer to `pre-refactor`. The [vanilla completion roadmap](VANILLA_COMPLETION.md) describes the full 1.21.4 and 1.21.8 target.
 
 | Layer | Question it answers | Evidence |
 | --- | --- | --- |
@@ -15,8 +15,8 @@ This guide describes current support. During the core restructuring there is no 
 
 | Version | Protocol | Status |
 | --- | --- | --- |
-| Java Edition 1.21.8 | 772 | Codec, packet tables and layouts kept; play, status, offline and online login return with the server |
-| Java Edition 1.21.4 | 769 | Codec, packet tables and layouts kept; play, status, offline and online login return with the server |
+| Java Edition 1.21.8 | 772 | Status, offline login, configuration and limited play verified with local protocol clients |
+| Java Edition 1.21.4 | 769 | Status, offline login, configuration and limited play verified with local protocol clients |
 | Java Edition 1.20.4 | — | Listed candidate without rules; refused |
 
 One server runs one version. A client of another protocol is refused at login with a message naming the server's version.

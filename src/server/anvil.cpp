@@ -452,7 +452,7 @@ public:
             if (auto ok = read_sequences(file); !ok) return std::unexpected(ok.error());
         if (auto ok = read_maps(source / "data"); !ok) return std::unexpected(ok.error());
         if (fs::exists(source / "data")) note("saved data other than random sequences and maps (raids, scoreboards, world border) is not imported");
-        note("light and heightmaps are not imported; Circuit has no lighting engine");
+        note("light and heightmaps are not imported");
         // Containers that lost their data to unsupported content still need a block entity.
         for (const auto& [pos, raw] : result_.state.level(contracts::DimensionId::overworld).blocks) {
             const auto s = BlockState::decode(raw).value();
@@ -1213,10 +1213,17 @@ public:
         std::error_code ec;
         if (fs::exists(target, ec)) return std::unexpected(std::format("{} already exists", target.string()));
         const auto partial = fs::path(target.string() + ".partial");
-        fs::remove_all(partial, ec);
-        if (!fs::create_directories(partial / "region", ec) || !fs::create_directories(partial / "entities", ec) ||
-            !fs::create_directories(partial / "data", ec))
+        if (partial.has_parent_path()) {
+            fs::create_directories(partial.parent_path(), ec);
+            if (ec) return std::unexpected(std::format("cannot create {}", partial.parent_path().string()));
+        }
+        if (!fs::create_directory(partial, ec))
+            return std::unexpected(std::format("cannot reserve {}", partial.string()));
+        if (!fs::create_directory(partial / "region", ec) || !fs::create_directory(partial / "entities", ec) ||
+            !fs::create_directory(partial / "data", ec)) {
+            fs::remove_all(partial, ec);
             return std::unexpected(std::format("cannot create {}", partial.string()));
+        }
         auto ok = write_all(partial);
         if (ok) {
             fs::rename(partial, target, ec);

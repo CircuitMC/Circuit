@@ -2,27 +2,21 @@
 
 Circuit is an experimental Minecraft Java Edition server written in C++23 and built with xmake. Its first goal is to match vanilla server behavior on 1.21.4 and 1.21.8 and outperform Paper with one simulation thread. The next goals are independent islands, as in Folia, followed by parallel work within a single island.
 
-## Status: core restructuring
+## Experimental offline server
 
-The project is being restructured around a new runtime. The first generation (tagged `pre-refactor`) reached a playable creative and survival server for 1.21.8 and 1.21.4, but its region-parallel engine did not scale with threads and its host-side player code could not grow into mobs, islands or large player counts. That runtime, the network server, the player code and the extension system have been removed; the parts below were kept because tests pin their behavior.
+Circuit runs one version per process. The strict runtime advances the world on a single thread. PACE handles network connections. The server publishes visible chunks, light changes, entities and ordered events to each player. It has a flat overworld, basic inventory and block interactions, world checkpoints and input replay. Java Edition 1.21.8 also has partial Anvil import and export.
 
-What the tree contains now:
+Local protocol tests cover two players joining, placing a block and reading it back after a restart on both versions. New test worlds can opt into [persistent player rules](docs/SERVER.md#persistent-player-trial) for saved positions, movement checks and health. Respawn, full survival play and complete container interactions remain under development. The executable accepts **offline identities only**. Keep it on a trusted local machine.
 
-- **Contracts** (`src/contracts`): identities, logical time, version bundles, normalized commands, traces and replay records.
-- **Reference rules** (`src/gameplay`): redstone, pistons and moving blocks, containers, hoppers, dispensers and droppers, crafters, furnaces, brewing, fluids, fire, plants and random ticks, light, falling blocks, TNT and explosions, items, experience orbs, arrows, minecarts and boats, chunk tickets, player inventories and menus. The rules are plain functions over `RuleContext` and know nothing about threads or storage.
-- **The oracle** (`tests/oracle`): a sequential executor that applies the rules in the vanilla order. It is the specification of the single-threaded runtime.
-- **Strict runtime** (`src/runtime`) advances the world on one thread using paletted sections and a column index. The tests compare its trace, state and output streams with the oracle every tick.
-- **Evidence** (`src/evidence`, `tests/fixtures`) includes the circuit-trace format and runner. The oracle matches 231 official traces on 1.21.8 and 226 on 1.21.4. On each version, 32 of these require official data packs and four additional traces have known differences.
-- **Protocol** (`src/protocol`): codec, NBT, framing with limits, item components and packet tables for protocols 772 (1.21.8) and 769 (1.21.4).
-- **Content data** (`src/data`, `src/server`): data packs from the official jar, loot tables, recipes, the recipe book, synchronized registries, packet layouts and the block palette.
-- **Storage** (`src/storage`, `src/server/anvil.cpp`): crash-safe world directories with checkpoints and a write-ahead log, and 1.21.8 Anvil import and export.
-- **Tooling**: the compatibility ledger, data generators, worktree slots and fail-closed gates.
+The [server guide](docs/SERVER.md) explains the supported commands, settings and save formats. See the [roadmap](TODO.md) for the remaining work.
 
-There is no runnable server in this state. See [the roadmap](TODO.md) for the order in which the runtime, networking and player view return.
+## How behavior is checked
+
+The [reference rules](docs/SIMULATION.md) cover mechanisms including redstone, pistons, fluids, inventories, machines and non-player entities. The strict engine and a separate sequential oracle execute the same rules. Tests compare their state, traces and ordered changes tick by tick. Recorded traces from both Java Edition versions provide an independent check on the rules. The [compatibility guide](docs/COMPATIBILITY.md) distinguishes protocol, content and gameplay coverage.
 
 ## Direction
 
-1. **One simulation thread.** Restore the playable server with PACE networking, players in the rule tick and a per-player view. Complete and verify [all vanilla server gameplay](docs/VANILLA_COMPLETION.md) on both versions. Preserve vanilla order and improve performance through compact data layouts and incremental updates. The same full-feature build must beat Paper on equivalent workloads before work on islands begins.
+1. **One simulation thread.** Complete the transition of player behavior into the rule tick. Complete and verify [all vanilla server gameplay](docs/VANILLA_COMPLETION.md) on both versions. Preserve vanilla order and improve performance through compact data layouts and incremental updates. The same full-feature build must beat Paper on equivalent workloads before work on islands begins.
 2. **Independent islands.** Run independent groups of chunks on their own clocks without a global tick barrier. Each island advances on one thread at a time. Verify transfers and recovery, then measure performance against Folia.
 3. **Threads inside an island.** Once independent islands pass their checks, divide work within an overloaded island. Verify causal order, replay and speedup as workers are added.
 
@@ -35,9 +29,10 @@ Requires Linux, xmake 3.0+ and a C++23 compiler with `std::expected` (GCC 13 ver
 ```bash
 xmake f -m debug -y
 xmake build -y --all
-xmake run rules_tests
-tools/check.sh --lane
+build/linux/x86_64/debug/circuit-server --serve --offline --game-version java-1.21.8
 ```
+
+This starts a temporary world on `127.0.0.1:25565`. Stop it with Ctrl+C. Add `--world /path/to/a/new/directory` to save the world.
 
 [The development guide](docs/DEVELOPMENT.md) lists the test programs, the gates and the official jars some cases need.
 
