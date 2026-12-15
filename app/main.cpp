@@ -14,7 +14,7 @@ constexpr auto usage =
     "  --serve --offline [--port N] [--world <dir>]\n"
     "  --import-anvil <source> --world <dir> [--substitute-unsupported]\n"
     "  --export-anvil <new-dir> --world <dir>\n"
-    "  --data-report\n"
+    "  --data-report [--builtin-pack <id>]\n"
     "  --check-fixture <file> [--check-fixture <file> ...]\n"
     "  --record-fixture <skeleton> --output <file>\n"
     "  --diff-fixtures <first> <second> [--tolerance <blocks>]\n"
@@ -26,7 +26,7 @@ constexpr auto usage =
     "Use --config <file> for server, Anvil and data commands. Anvil supports java-1.21.8 only.\n";
 
 int run(int argc, char** argv) {
-    std::string command, anvil, file;
+    std::string command, anvil, file, experiment;
     std::vector<std::pair<std::string, std::string>> settings;
     bool substitute = false, network = false;
     for (int i = 1; i < argc; ++i) {
@@ -64,7 +64,10 @@ int run(int argc, char** argv) {
             if (arg == "--offline") settings.emplace_back("online-mode", "false");
             else settings.emplace_back("port", value());
         } else if (arg == "--world") settings.emplace_back("world-directory", value());
-        else if (arg == "--vanilla-jar") settings.emplace_back("vanilla-server-jar", value());
+        else if (arg == "--builtin-pack") {
+            if (!experiment.empty()) throw std::invalid_argument("choose one built-in pack");
+            experiment = value();
+        } else if (arg == "--vanilla-jar") settings.emplace_back("vanilla-server-jar", value());
         else if (arg == "--data-pack" || arg == "--game-version" || arg == "--entity-namespace") settings.emplace_back(arg.substr(2), value());
         else throw std::invalid_argument("unknown option " + arg);
     }
@@ -72,6 +75,7 @@ int run(int argc, char** argv) {
         std::cerr << usage;
         return 2;
     }
+    if (!experiment.empty() && command != "--data-report") throw std::invalid_argument("--builtin-pack requires --data-report");
     if (substitute && command != "--import-anvil") throw std::invalid_argument("substitution requires --import-anvil");
     if (network && command != "--serve") throw std::invalid_argument("network options require --serve");
     auto config = file.empty() ? Config{} : load_config(file);
@@ -79,7 +83,7 @@ int run(int argc, char** argv) {
     const auto& bundle = config.bundle();
     if (!anvil.empty() && bundle.id != "java-1.21.8") throw std::invalid_argument("Anvil requires java-1.21.8");
     if (command == "--data-report") {
-        const auto report = server::data_report(bundle, config.packs);
+        const auto report = server::data_report(bundle, config.packs, experiment);
         if (!report) throw std::runtime_error(report.error());
         std::cout << *report;
         return 0;

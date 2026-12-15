@@ -25,13 +25,23 @@ circuit-server --data-report --game-version java-1.21.8 --vanilla-jar /path/to/s
 
 `--import-anvil` and `--export-anvil` use the packs of the `--config` file.
 
+## Inspecting a built-in experiment
+
+For either supported version, `--data-report` can inspect one of `minecart_improvements`, `redstone_experiments` or `trade_rebalance` from the matching official jar.
+
+```bash
+circuit-server --data-report --game-version java-1.21.4 --vanilla-jar /path/to/server.jar --builtin-pack trade_rebalance
+```
+
+The report loads vanilla first, then the named experiment, then any external packs in order. It checks the experiment's `pack.mcmeta` for the data pack format and the matching feature ID. An unknown name, a second selection or a missing or mismatched jar fails the command.
+
+The experiment's file count covers its JSON resources. Its SHA-256 also covers `pack.mcmeta`, so even the two experiments with only a feature declaration have distinct fingerprints. The trade experiment adds enchantment providers and tags and overrides loot tables.
+
+This option is for inspection only. It does not enable experimental game rules, change a save or advertise a feature to clients. It is unavailable in the server configuration, fixture commands and other modes.
+
 ## Loading
 
-The built-in pack is read from the jar in memory, as it is packed:
-- the bundled game jar under `META-INF/versions/`;
-- its `data/` directory;
-- not the experimental packs it contains;
-- and its English language file (`assets/minecraft/lang/en_us.json`), for the names items show (an anvil compares a typed name with them).
+Circuit reads the bundled game jar under `META-INF/versions/` in memory. The default pack includes its `data/` JSON resources, excluding the nested experimental packs. Circuit also reads `assets/minecraft/lang/en_us.json` for item names used in anvil comparisons.
 
 Other packs need a `pack.mcmeta` whose `pack_format`, or `supported_formats` range, includes the version's data pack format: 81 for 1.21.8, 61 for 1.21.4. Packs with `filter` or `overlays` are refused; they are not supported yet.
 
