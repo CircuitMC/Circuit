@@ -154,6 +154,7 @@ private:
     gameplay::LevelRandom& level_random() override { return active().random; }
     std::uint32_t& random_tick_state() override { return active().random_tick; }
 
+    const std::optional<std::int32_t> floor_y;
     const std::uint64_t seed;
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;

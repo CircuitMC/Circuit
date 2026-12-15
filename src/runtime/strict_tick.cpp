@@ -142,7 +142,15 @@ void StrictWorld::update_levels() {
         } else {
             lv.loaded.insert_or_assign(pos, target);
         }
+        const bool generate = floor_y && dimension() == DimensionId::overworld && !lv.store.record(pos);
         lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); });
+        if (generate && status != ChunkLevel::unloaded) {
+            // Initial terrain has no placement reactions or admission event.
+            const auto origin = chunk_origin(pos, *floor_y);
+            for (int z = 0; z < 16; ++z)
+                for (int x = 0; x < 16; ++x)
+                    lv.store.write({origin.x + x, origin.y, origin.z + z}, gameplay::blocks::stone(), [] {});
+        }
         lv.update_activity(pos);
         if (status == ChunkLevel::unloaded) continue;
         const auto before = gameplay::status_of(prior.load);

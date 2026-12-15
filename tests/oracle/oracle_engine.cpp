@@ -25,8 +25,10 @@ public:
     OracleEngine(const contracts::VersionBundle& bundle, std::uint64_t seed, const runtime::EngineOptions& options,
                  const gameplay::WorldDump* state)
         : bundle_(bundle),
-          oracle_(state ? std::make_unique<Oracle>(bundle, seed, *state, options.data, options.level_random_seed, options.sequence_seed)
-                        : std::make_unique<Oracle>(bundle, seed, options.data, options.level_random_seed, options.sequence_seed)),
+          oracle_(state ? std::make_unique<Oracle>(bundle, seed, *state, options.data, options.level_random_seed, options.sequence_seed,
+                                                  options.overworld_floor_y)
+                        : std::make_unique<Oracle>(bundle, seed, options.data, options.level_random_seed, options.sequence_seed,
+                                                  options.overworld_floor_y)),
           after_(oracle_->dump()), before_(after_) {}
 
     void advance(const std::vector<contracts::Command>& commands) override {

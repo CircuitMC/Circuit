@@ -240,15 +240,17 @@ private:
 };
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data,
-               std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed)
-    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed) {}
+               std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y)
+    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y) {}
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump* state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
-               std::optional<std::int64_t> sequence_seed)
-    : bundle_(bundle), seed_(seed), sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
+               std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y)
+    : floor_y_(floor_y), bundle_(bundle), seed_(seed), sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
       ctx_(std::make_unique<Context>(*this)) {
     if (!bundle.rules) throw std::invalid_argument("oracle: bundle has no executable rules");
+    if (floor_y_ && !bundle.shape(DimensionId::overworld).contains_y(*floor_y_))
+        throw std::invalid_argument("oracle: overworld floor height");
     for (const auto level : contracts::level_order) {
         at(level).random = gameplay::initial_level_random(seed, level, level_random_seed);
         at(level).random_tick = gameplay::initial_random_tick(seed, level, level_random_seed);
@@ -259,8 +261,8 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump& state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
-               std::optional<std::int64_t> sequence_seed)
-    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed) {}
+               std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y)
+    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y) {}
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
@@ -599,6 +601,9 @@ void Oracle::apply_levels(DimensionId level) {
                 // Its entities come back in the next tick.
                 for (auto& [id, e] : lv.entities)
                     if (contracts::chunk_of(contracts::block_of(e.position)) == c) e.returns = time_ + gameplay::entity_return;
+            } else if (floor_y_ && level == DimensionId::overworld) {
+                for (int i = 0; i < 256; ++i)
+                    lv.blocks[{origin.x + (i & 15), *floor_y_, origin.z + (i >> 4)}] = blocks::stone();
             }
             lv.chunks[c] = {generation, want, levels, 0, resumes};
             ++lv.light_version;
