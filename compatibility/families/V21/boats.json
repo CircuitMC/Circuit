@@ -10,11 +10,11 @@
     "trace/boat_land",
     "trace/boat_motion"
   ],
-  "note": "Empty boats and rafts (summoned): floating with buoyancy, sinking under water, sliding on land with the slipperiness under them, falling, landing on the surface from the air, currents, pushing each other and vertical impulses from submerged bubble columns in covered pools",
+  "note": "Empty boats and rafts (summoned): floating with buoyancy, sinking under water, sliding on land with the slipperiness under them, falling, landing on the surface from the air, currents, pushing each other and vertical impulses from submerged bubble columns in covered pools, including fast horizontal, vertical and diagonal crossings",
   "deviations": [
     "riders and paddling",
     "chest boats",
     "bubble column surface rocking, launches and downward pulls",
-    "contact with a bubble column crossed at speed before the move ends"
+    "bubble column contact during riding or a change of dimension"
   ]
 }
