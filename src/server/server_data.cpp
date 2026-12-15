@@ -582,15 +582,15 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
     }
     return out;
 }
-} // namespace
 
-std::expected<ServerData, std::string> load_server_data(const contracts::VersionBundle& bundle, const data::PackOptions& options) {
+std::expected<ServerData, std::string> compile_data(const contracts::VersionBundle& bundle, const data::PackOptions& options,
+                                                   std::string_view experiment) {
     ServerData out;
     const auto* base = synced_registries(bundle.schema.registries);
     const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
     if (!base || !tables) return std::unexpected(std::format("no registries for {}", bundle.id));
     out.registries = *base;
-    if (!options.vanilla_jar.empty() || !options.packs.empty()) {
+    if (!options.vanilla_jar.empty() || !options.packs.empty() || !experiment.empty()) {
         // Tags may list entries of these registries; others are not loaded.
         auto listed = out.registries;
         listed.push_back(enchantment_registry());
@@ -600,7 +600,7 @@ std::expected<ServerData, std::string> load_server_data(const contracts::Version
                 return entry.empty() || number(registry, entry, *tables, listed).has_value();
             return std::nullopt;
         };
-        auto packs = data::DataPacks::load(bundle, options, lookup);
+        auto packs = data::DataPacks::load(bundle, options, lookup, experiment);
         if (!packs) return std::unexpected(packs.error());
         // Enchantments are synchronized by name: the packs must define the
         // same ones the client's vanilla pack has.
@@ -1064,6 +1064,11 @@ std::expected<ServerData, std::string> load_server_data(const contracts::Version
     out.components = component_context(bundle, out.registries);
     return out;
 }
+} // namespace
+
+std::expected<ServerData, std::string> load_server_data(const contracts::VersionBundle& bundle, const data::PackOptions& options) {
+    return compile_data(bundle, options, {});
+}
 
 std::string describe(const ServerData& data) {
     std::string out;
@@ -1111,10 +1116,12 @@ std::expected<std::shared_ptr<const gameplay::GameData>, std::string> load_game_
     return loaded->game;
 }
 
-std::expected<std::string, std::string> data_report(const contracts::VersionBundle& bundle, const data::PackOptions& options) {
-    auto data = load_server_data(bundle, options);
+std::expected<std::string, std::string> data_report(const contracts::VersionBundle& bundle, const data::PackOptions& options,
+                                                    std::string_view experiment) {
+    auto data = compile_data(bundle, options, experiment);
     if (!data) return std::unexpected(data.error());
-    return describe(*data);
+    if (experiment.empty()) return describe(*data);
+    return std::format("experimental feature minecraft:{} (data inspection only)\n", experiment) + describe(*data);
 }
 
 } // namespace circuit::server

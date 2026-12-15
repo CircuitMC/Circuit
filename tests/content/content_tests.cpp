@@ -24,6 +24,7 @@
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/content.hpp>
+#include <circuit/server/data_report.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -341,6 +342,25 @@ int main() {
         const auto d4 = server::load_server_data(**contracts::BundleRegistry::find("java-1.21.4"), {{}, {old}});
         require(d4 && d4->game->crafting.size() == 1 && d4->recipes.invalid.contains("result is not an item id"), "1.21.4 transmute results");
         std::filesystem::remove_all(dir);
+    });
+
+    suite.run("built-in experiments are confined to data reports", [] {
+        for (const auto& [id, variable] : {std::pair{"java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8"}, std::pair{"java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4"}}) {
+            const auto& b = **contracts::BundleRegistry::find(id);
+            require(!server::data_report(b, {}, "trade_rebalance"), "inspection cannot silently use public tables only");
+            const char* jar = official_jar(variable);
+            if (!jar) continue;
+            const data::PackOptions options{jar, {}};
+            const auto trade = server::data_report(b, options, "trade_rebalance");
+            require(trade.has_value(), trade ? "" : trade.error());
+            require(trade->contains("experimental feature minecraft:trade_rebalance") && trade->contains("pack trade_rebalance:"),
+                    "report identifies the experiment and its data");
+            const auto game = server::load_server_data(b, options).value();
+            require(game.packs && game.packs->packs().size() == 1 && !game.packs->tag("enchantment", "trades/desert_common"),
+                    "a report does not opt a server into the experiment");
+            require(!trade->contains(game.fingerprint()) && server::data_report(b, options) == server::describe(game),
+                    "only the selected report receives a different data fingerprint");
+        }
     });
 
     // With the operator's jars (CIRCUIT_VANILLA_JAR_1_21_8, _1_21_4), the

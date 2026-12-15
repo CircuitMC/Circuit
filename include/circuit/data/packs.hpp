@@ -26,9 +26,9 @@ struct PackOptions {
 };
 
 struct PackInfo {
-    std::string name;   // "vanilla", or the file or directory name
+    std::string name;   // "vanilla", a built-in experiment or the file or directory name
     std::string origin; // the path it was read from
-    std::string sha256; // of the archive, or of a directory's files in path order
+    std::string sha256; // of the archive, or the files of a directory or experiment in path order
     std::size_t files{};
 };
 
@@ -39,8 +39,10 @@ using RegistryLookup = std::function<std::optional<bool>(std::string_view regist
 
 class DataPacks {
 public:
+    // For inspection, one experiment from the verified jar can be layered
+    // between vanilla and external packs. It is not a gameplay option.
     static std::expected<DataPacks, std::string> load(const contracts::VersionBundle& bundle, const PackOptions& options,
-                                                      const RegistryLookup& registries);
+                                                      const RegistryLookup& registries, std::string_view experiment = {});
 
     [[nodiscard]] const std::vector<PackInfo>& packs() const noexcept { return packs_; }
     [[nodiscard]] bool empty() const noexcept { return packs_.empty(); }

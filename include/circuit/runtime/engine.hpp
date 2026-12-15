@@ -22,6 +22,11 @@
 // feeds, tick for tick.
 namespace circuit::runtime {
 
+// Historical replays unload immediately and count down through the last
+// loaded tick. Live servers also model temporary border holds and preserve
+// the delay remaining at the actual unload tick.
+enum class ChunkLifecycle { legacy, live };
+
 struct EngineOptions {
     // The data packs' data the rules run with; none by default.
     std::shared_ptr<const gameplay::GameData> data;
@@ -35,6 +40,9 @@ struct EngineOptions {
     // Flat server worlds only. Persist this setting with the world and
     // supply it again on restore. Never generate in an existing column.
     std::optional<std::int32_t> overworld_floor_y{};
+    // Persist the lifecycle with the world. Replay a journal with the
+    // lifecycle of its checkpoint before changing this setting.
+    ChunkLifecycle chunk_lifecycle{ChunkLifecycle::legacy};
 };
 
 // Small, owned projection of the last completed tick for client updates.
