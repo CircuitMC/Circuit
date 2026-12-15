@@ -187,5 +187,103 @@ CIRCUIT_TEST("gamerule queries share admitted changes between players but replie
                 h.engine->dump().game_rules.at("spawnChunkRadius") == 32, "no leaked queries or replies");
     }
 }
+
+void local_refusal(const Tag& reply) {
+    require(!reply.find("translate") && field(reply, "color").text() == "red" &&
+            field(reply, "text").text().starts_with("Circuit"), "local rejection without a game success or syntax error");
+}
+
+CIRCUIT_TEST("gamerule checks the world spawn ticket when a saved player returns far from spawn") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto home : {Vec3{world_border - 255.5, 0, 0.5}, Vec3{0.5, 0, -world_border + 255.5}}) {
+            WorldDump initial{};
+            initial.next_entity_id = 1;
+            initial.entity_namespace = ns;
+            auto& saved = initial.players.emplace_back();
+            saved.player = player;
+            saved.avatar.emplace().position = spawn;
+            Host h(version, player_rules, &initial);
+            int calls = 0;
+            view::Sessions::Config config{2, 2, 1, 64, 1000, [&](const auto&) {
+                ++calls;
+                return home;
+            }};
+            config.allow_local_commands = true;
+            view::Sessions sessions(h.bundle, std::move(config), h.queue);
+            sessions.restore(initial);
+            const auto tick = [&] {
+                sessions.process(h.network, h.out, *h.engine);
+                sessions.prepare_tick(*h.engine);
+                h.engine->advance(h.queue.drain());
+                sessions.publish(*h.engine, h.out);
+                h.out.flush();
+            };
+            h.join();
+            tick();
+            require(sessions.find(h.id)->position == spawn, "return at the saved position");
+            h.selected({});
+            const auto first = h.queue.next_admission();
+            h.command("gamerule spawnChunkRadius 32");
+            h.command("gamerule spawnChunkRadius");
+            tick();
+            const auto refused = messages(h);
+            require(refused.size() == 2 && translation(refused.back()) == "commands.gamerule.query spawnChunkRadius 2" &&
+                    h.queue.next_admission() == first && h.engine->dump().game_rules.empty(), "no change beyond the border");
+            local_refusal(refused.front());
+
+            // The outer loaded column for radius 14 still fits. Radius 15 crosses the border.
+            h.command("gamerule spawnChunkRadius 14");
+            h.command("gamerule spawnChunkRadius 15");
+            h.command("gamerule spawnChunkRadius");
+            tick();
+            const auto edge = messages(h);
+            require(edge.size() == 3 && translation(edge[0]) == "commands.gamerule.set spawnChunkRadius 14" &&
+                    translation(edge[2]) == "commands.gamerule.query spawnChunkRadius 14" &&
+                    h.engine->dump().game_rules.at("spawnChunkRadius") == 14, "retain the last representable radius");
+            local_refusal(edge[1]);
+            h.command("gamerule spawnChunkRadius 0");
+            tick();
+            require(translation(messages(h).at(0)) == "commands.gamerule.set spawnChunkRadius 0" &&
+                    h.engine->dump().game_rules.at("spawnChunkRadius") == 0 && calls == 1,
+                    "disabling the ticket is allowed without resolving spawn again");
+        }
+    }
+}
+
+CIRCUIT_TEST("gamerule refuses a full command queue without changing the same-batch query") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.selected({});
+        h.queue = CommandQueue(1, h.queue.next_admission());
+        h.command("gamerule spawnChunkRadius 3");
+        h.command("gamerule spawnChunkRadius 4");
+        h.command("gamerule spawnChunkRadius");
+        h.command("gamerule doDaylightCycle false");
+        h.command("gamerule doDaylightCycle");
+        h.tick();
+        const auto replies = messages(h);
+        require(replies.size() == 5 && translation(replies[0]) == "commands.gamerule.set spawnChunkRadius 3" &&
+                translation(replies[2]) == "commands.gamerule.query spawnChunkRadius 3" &&
+                translation(replies[4]) == "commands.gamerule.query doDaylightCycle true" &&
+                h.engine->dump().game_rules == std::map<std::string, std::int32_t>{{"spawnChunkRadius", 3}},
+                "only the admitted change is visible");
+        local_refusal(replies[1]);
+        local_refusal(replies[3]);
+        h.command("gamerule doDaylightCycle false");
+        h.tick();
+        require(translation(messages(h).at(0)) == "commands.gamerule.set doDaylightCycle false" &&
+                !h.engine->globals().daylight_cycle, "normal updates resume after draining the queue");
+        h.queue = CommandQueue(1, UINT64_MAX);
+        h.command("gamerule doDaylightCycle true");
+        h.command("gamerule doDaylightCycle");
+        h.tick();
+        const auto exhausted = messages(h);
+        require(exhausted.size() == 2 && translation(exhausted.back()) == "commands.gamerule.query doDaylightCycle false" &&
+                !h.engine->globals().daylight_cycle, "exhaustion cannot publish a speculative value");
+        local_refusal(exhausted.front());
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

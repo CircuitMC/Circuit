@@ -14,6 +14,7 @@
   "note": "The local /gamerule command queries and sets the non-experimental rules of the selected version (52 in 1.21.4 and 55 in 1.21.8). Valid changes are logged as world state and are visible to later queries in the same batch. Replies include the version-specific suggestion and error context.",
   "deviations": [
     "Some values have no gameplay effect yet. For example, sendCommandFeedback does not control local command replies.",
+    "Circuit reports a local error if the spawn ticket would cross the world border or the command queue cannot accept a change.",
     "The command requires the local command opt-in. Operator permissions and the general command tree remain incomplete."
   ]
 }

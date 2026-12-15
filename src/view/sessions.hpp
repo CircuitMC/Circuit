@@ -132,6 +132,7 @@ private:
     struct Client {
         Clock::time_point sent;
         std::shared_ptr<AvatarView> avatar{};
+        std::optional<contracts::ChunkPos> world_spawn_column{};
         std::optional<std::int64_t> challenge{};
         std::int32_t teleport{1};
         bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{};

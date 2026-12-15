@@ -152,7 +152,19 @@ void Sessions::gamerule_command(const Player& sender, std::string_view input, ne
     }
     const contracts::SetGameRule set{std::string(name), *value};
     if (!gameplay::check_game_rule(bundle_, set)) return;
-    admit(set, {sender.id});
+    constexpr auto level = contracts::DimensionId::overworld;
+    if (name == "spawnChunkRadius" && *value > 0) {
+        // Test the full footprint before admitting the rule. Zero removes
+        // the start ticket and therefore needs no loadable columns.
+        const auto& center = clients_.at(sender.id).world_spawn_column;
+        const auto ticket_level = static_cast<std::uint8_t>(32 - *value);
+        if (!center || !gameplay::TicketSet{}.add({1, *center, 0, contracts::TicketType::start, ticket_level},
+                                                  level, 0, bundle_.limits))
+            return send(protocol::nbt::colored_text("Circuit cannot load spawn chunks beyond the world border.", "red"));
+    }
+    const auto admission = commands_.admit(set, level);
+    if (!admission) return send(protocol::nbt::colored_text("Circuit could not queue the game rule change.", "red"));
+    actions_.emplace(*admission, Action{sender.id});
     // Queries in the same input batch see earlier admitted changes. The
     // engine applies the persistent writes in that order on the next tick.
     gameplay::set_game_rule(bundle_, game_rules_, set);
