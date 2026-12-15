@@ -7,6 +7,7 @@ Run commands from the Circuit repository root. Source, tests, build files, and p
 ```text
 Circuit/
   xmake.lua                 Build entry point
+  app/                      Offline server, world lifecycle, configuration and shared fixture commands
   include/circuit/          Module interfaces and contracts
   src/contracts/            Version bundles, compatibility table, trace and replay records
   src/gameplay/             Reference rules (circuit-reference-rules-v12) behind RuleContext
@@ -14,6 +15,8 @@ Circuit/
   src/protocol/             Wire codec: data types, NBT, framing, packet and content tables
   include/circuit/net/      The boundary between the network layer and the game side: Peer, Outbox, joins
   src/runtime/              Single-threaded strict engine, world store and change feed
+  src/net/                  PACE listeners, connection handling, inbound and outbound queues
+  src/view/                 Play sessions, chunk and entity tracking and packet builders
   src/auth/                 Login cryptography, offline identities, the JSON reader
   src/data/                 Data packs: the official jar's built-in pack, directories and archives
   src/storage/              Checkpoints, the input log and world directories
@@ -31,7 +34,7 @@ Circuit/
   .local/                   Local archives and publication hook
 ```
 
-The first generation's runtime, network server, player code and extensions were removed in the restructuring of November 2026; they remain reachable at the tag `pre-refactor`. The rules and the oracle are described in [the simulation guide](SIMULATION.md), persistence in [its guide](PERSISTENCE.md).
+The first generation is available at the tag `pre-refactor`. The current [offline server](SERVER.md) uses the strict runtime and PACE. The rules and the oracle are described in [the simulation guide](SIMULATION.md), persistence in [its guide](PERSISTENCE.md).
 
 ## Requirements
 
@@ -49,7 +52,7 @@ xmake f -m debug -y
 xmake build -y --all
 ```
 
-There is no server binary in this state. `circuit-fixture` records, checks and compares trace fixtures on the oracle:
+Run `build/linux/x86_64/debug/circuit-server --help` to see the [server commands](SERVER.md). The fixture commands below use the oracle. Substitute `circuit-server` for `circuit-fixture` to run the same commands on the strict runtime.
 
 ```bash
 xmake run circuit-fixture --check-fixture "$PWD/tests/fixtures/harness/hopper_chain.ctrace"
@@ -179,7 +182,7 @@ Change a claimed tier only with the evidence that `contract_tests` requires: an 
 
 ## Client testing
 
-The first generation's server was checked with two clients that live outside this repository, and the new server will be checked with them again once it exists. Neither is a build dependency.
+Two external clients checked the first generation and are used for client-level integration tests. Neither is a build dependency. A successful protocol test alone cannot establish support for unmodified clients.
 
 **Protocol library.** Mineflayer scripts (Node.js) cover:
 - creative placement and breaking, dust powering a lamp, a piston push and a piston destroying dust into an item entity, player visibility and chat (`suite.js`, two bots);

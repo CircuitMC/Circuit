@@ -12,14 +12,15 @@ Circuit targets Minecraft Java Edition 1.21.4 and 1.21.8, one version per server
 
 ## Phase 1 — Single-threaded runtime and server components
 
-The runtime, networking, entities and player view can be developed together. Only the simulation thread advances the world. Network I/O, compression and background save writes can run separately.
+Only the simulation thread advances the world. PACE handles network I/O on separate threads. The sequential oracle checks the runtime against the same ordered inputs.
 
 - [x] Verify that the complete test suite runs and exercises the selected engine. Compare strict mode with the oracle every tick, including recovery, random state and ordered events.
 - [ ] Build a C++23 world store with a hashed column index, paletted sections and compact storage for entities and scheduled ticks. Measure active sets, time-ordered queues and incremental chunk and light updates separately.
 - [x] Verify storage recovery and existing Anvil interchange on the strict runtime.
-- [ ] Implement login, authentication, compression and encryption on PACE. Test batched writes, shared frames, multiple reactors, connection limits and failure handling.
+- [x] Implement PACE login, compression, encryption and session verification components. Test batched writes, shared frames, multiple reactors, connection limits and failure handling. The runnable server uses offline login.
 - [ ] Move players into the rule tick. Share health, effects, attributes and equipment with mobs, with versioned data for each entity kind.
-- [ ] Track viewers by chunk and publish light, entities, state changes and ordered events to each player.
+- [x] Track viewers by chunk and publish light, entities, state changes and ordered events to each player.
+- [x] Run an [offline strict server](docs/SERVER.md) for either version. Verify local protocol clients, restart and replay, fixture commands, data reports and the supported 1.21.8 Anvil conversions.
 
 ## Phase 2 — Playable server on both versions
 
@@ -60,4 +61,4 @@ Island development starts only when the same revision passes both the gameplay a
 
 ## First generation (`pre-refactor`)
 
-The first generation included a region-parallel engine, a playable creative and survival server for both versions, persistence with crash recovery and Anvil interchange, native and Java extensions and technical tools. The [current status](README.md) describes what remains available during the restructuring.
+The first generation included a region-parallel engine, a playable creative and survival server for both versions, persistence with crash recovery and Anvil interchange, native and Java extensions and technical tools. See the [current status](README.md) for capabilities available in the new server.
