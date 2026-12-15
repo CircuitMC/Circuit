@@ -2,6 +2,8 @@
 #include "world.hpp"
 #include "../src/server/wire.hpp"
 #include <circuit/runtime/strict.hpp>
+#include <algorithm>
+#include <fstream>
 #include <iostream>
 #include <stdexcept>
 
@@ -14,6 +16,35 @@ constexpr std::uint32_t spawn_ticket = 1;
 
 void require(storage::Status status) {
     if (!status) throw std::runtime_error(status.error());
+}
+
+namespace fs = std::filesystem;
+
+// WorldDirectory::acquire writes the lock file. Refuse unrelated directories
+// before even attempting to take ownership, including Anvil's session.lock.
+void check_directory(const fs::path& root, bool creating) {
+    if (!fs::exists(fs::symlink_status(root))) return;
+    if (!fs::is_directory(root)) throw std::invalid_argument("world path is not a directory");
+    if (fs::is_empty(root)) return;
+    if (creating) throw std::invalid_argument("import requires an empty or missing destination");
+    for (const auto& entry : fs::directory_iterator(root)) {
+        const auto name = entry.path().filename();
+        if (name == "level.dat" || name == "level.dat_old" || name == "region" || entry.is_symlink() ||
+            !entry.is_regular_file() || entry.hard_link_count() != 1)
+            throw std::invalid_argument("unsafe world entry: " + entry.path().string());
+    }
+    std::ifstream manifest(root / "manifest", std::ios::binary);
+    char header[16]{};
+    if (!manifest.read(header, sizeof header) || std::string_view(header, sizeof header) != "circuit-world 1\n")
+        throw std::invalid_argument("world directory must be empty or contain a Circuit manifest");
+}
+
+void disjoint(const fs::path& a, const fs::path& b) {
+    const auto first = fs::weakly_canonical(fs::absolute(a));
+    const auto second = fs::weakly_canonical(fs::absolute(b));
+    const auto [left, right] = std::mismatch(first.begin(), first.end(), second.begin(), second.end());
+    if (left == first.end() || right == second.end())
+        throw std::invalid_argument("source and destination must be separate directories");
 }
 
 // Version 3 uses typed tickets. In version 1 there were no data packs.
@@ -65,6 +96,7 @@ World::World(const Config& config, const server::ServerData& data, Open mode)
     if (mode == Open::existing && (config_.world.empty() || !fs_.exists(config_.world / "manifest")))
         throw std::invalid_argument("a saved --world is required");
     if (!config_.world.empty()) {
+        check_directory(config_.world, false);
         directory_ = std::make_unique<storage::WorldDirectory>(fs_, config_.world, std::string(bundle_.id),
                                                                 std::string(bundle_.rules->id), config_.entity_namespace);
         auto recovered = directory_->recover();
@@ -177,7 +209,15 @@ void World::advance() {
     engine_->advance(input.commands);
 }
 
+void check_export_paths(const fs::path& world, const fs::path& target) {
+    if (world.empty()) throw std::invalid_argument("export requires --world");
+    disjoint(world, target);
+    if (fs::exists(fs::symlink_status(target)) || fs::exists(fs::symlink_status(target.string() + ".partial")))
+        throw std::invalid_argument("export destination or staging path already exists");
+}
+
 server::anvil::ExportReport World::export_to(const std::filesystem::path& target) const {
+    check_export_paths(config_.world, target);
     server::anvil::ExportOptions out;
     out.level_name = config_.world.filename().string();
     out.seed = config_.seed;
@@ -194,10 +234,8 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
                                         const std::filesystem::path& source, bool substitute) {
     if (config.world.empty()) throw std::invalid_argument("import requires --world");
     const auto& bundle = config.bundle();
-    storage::PosixFilesystem fs;
-    storage::WorldDirectory directory(fs, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);
-    require(directory.acquire());
-    if (fs.exists(config.world / "manifest")) throw std::invalid_argument("destination already holds a world");
+    disjoint(source, config.world);
+    check_directory(config.world, true);
     server::anvil::ImportOptions in;
     in.components = data.components;
     in.entity_namespace = config.entity_namespace;
@@ -209,6 +247,11 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     options.overworld_floor_y = config.floor_y;
     runtime::server_engine_factory()(bundle, imported->report.seed, options, &imported->state);
     auto extra = encode(config.floor_y, imported->report.spawn, 1, 1000, data.fingerprint());
+    check_directory(config.world, true);
+    storage::PosixFilesystem files;
+    storage::WorldDirectory directory(files, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);
+    require(directory.acquire());
+    if (files.exists(config.world / "manifest")) throw std::invalid_argument("destination already holds a world");
     require(directory.checkpoint({std::string(bundle.id), std::string(bundle.rules->id), imported->report.seed,
                                   std::move(imported->state), {{metadata, std::move(extra)}}}));
     return std::move(imported->report);

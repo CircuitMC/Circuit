@@ -31,9 +31,11 @@ int run(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const auto value = [&]() -> std::string {
-            if (i + 1 >= argc || !*argv[i + 1]) throw std::invalid_argument(arg + " requires a value");
+            if (i + 1 >= argc || !*argv[i + 1] || std::string_view(argv[i + 1]).starts_with("--")) throw std::invalid_argument(arg + " requires a value");
             return argv[++i];
         };
+        if ((arg == "--help" || arg == "-h" || arg == "--version" || arg == "--list-versions") && argc != 2)
+            throw std::invalid_argument(arg + " must be used alone");
         if (arg == "--help" || arg == "-h") {
             std::cout << usage;
             return 0;
@@ -89,6 +91,7 @@ int run(int argc, char** argv) {
         for (const auto& [kind, count] : report.unsupported) std::cout << "Substituted " << count << " " << kind << '\n';
         for (const auto& note : report.notes) std::cout << note << '\n';
     } else {
+        check_export_paths(config.world, anvil);
         World world(config, *loaded, World::Open::existing);
         const auto report = world.export_to(anvil);
         std::cout << "Exported " << report.chunks << " chunks, " << report.entities << " entities\n";

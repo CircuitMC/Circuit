@@ -45,6 +45,7 @@ private:
     std::set<protocol::Uuid> occupied_;
 };
 
+void check_export_paths(const std::filesystem::path& world, const std::filesystem::path& target);
 server::anvil::ImportReport import_from(const Config& config, const server::ServerData& data,
                                         const std::filesystem::path& source, bool substitute);
 } // namespace circuit::app

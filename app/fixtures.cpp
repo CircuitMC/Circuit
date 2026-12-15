@@ -4,6 +4,8 @@
 #include <circuit/evidence/fixture_runner.hpp>
 #include <circuit/evidence/trace_format.hpp>
 #include <circuit/server/data_report.hpp>
+#include <charconv>
+#include <cmath>
 #include <exception>
 #include <format>
 #include <fstream>
@@ -11,6 +13,8 @@
 #include <iterator>
 #include <map>
 #include <memory>
+#include <optional>
+#include <string_view>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -120,39 +124,58 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
         data::PackOptions packs;
         std::vector<std::string> checks;
         std::string record, output, diff_first, diff_second, game_version = "java-1.21.8";
-        double tolerance = 0.0;
-        bool compatibility = false;
+        std::optional<double> tolerance;
+        std::string command;
         for (int i = 1; i < argc; ++i) {
             const std::string arg = argv[i];
             const auto value = [&]() -> std::string {
-                if (i + 1 >= argc) throw std::invalid_argument(arg + " needs a value");
+                if (i + 1 >= argc || !*argv[i + 1] || std::string_view(argv[i + 1]).starts_with("--"))
+                    throw std::invalid_argument(arg + " needs a value");
                 return argv[++i];
             };
+            if (arg == "--check-fixture" || arg == "--record-fixture" || arg == "--diff-fixtures" || arg == "--compatibility") {
+                if (!command.empty() && (command != arg || arg != "--check-fixture"))
+                    throw std::invalid_argument("choose one fixture command");
+                command = arg;
+            }
+            if (arg == "--compatibility") continue;
             if (arg == "--check-fixture") checks.push_back(value());
             else if (arg == "--record-fixture") record = value();
-            else if (arg == "--output") output = value();
-            else if (arg == "--diff-fixtures") {
+            else if (arg == "--output") {
+                if (!output.empty()) throw std::invalid_argument("duplicate --output");
+                output = value();
+            } else if (arg == "--diff-fixtures") {
                 diff_first = value();
                 diff_second = value();
-            } else if (arg == "--tolerance") tolerance = std::stod(value());
-            else if (arg == "--compatibility") compatibility = true;
-            else if (arg == "--game-version") game_version = value();
+            } else if (arg == "--tolerance") {
+                if (tolerance) throw std::invalid_argument("duplicate --tolerance");
+                const auto text = value();
+                const auto end = text.data() + text.size();
+                double d{};
+                const auto result = std::from_chars(text.data(), end, d);
+                if (result.ec != std::errc{} || result.ptr != end || !std::isfinite(d) || d < 0 || d > 1)
+                    throw std::invalid_argument("--tolerance must be a number between 0 and 1");
+                tolerance = d;
+            } else if (arg == "--game-version") game_version = value();
             else if (arg == "--vanilla-jar") packs.vanilla_jar = value();
             else if (arg == "--data-pack") packs.packs.emplace_back(value());
             else if (arg == "--workers") value();
             else if (arg == "--help" || arg == "-h") {
+                if (argc != 2) throw std::invalid_argument("use --help alone");
                 std::cout << usage;
                 return 0;
             } else throw std::invalid_argument("unknown argument " + arg);
         }
+        if (tolerance && diff_first.empty()) throw std::invalid_argument("--tolerance requires --diff-fixtures");
+        if (!output.empty() && record.empty()) throw std::invalid_argument("--output requires --record-fixture");
         const auto executor = evidence::engine_executor(engine, data_source(packs));
         if (!record.empty()) {
             if (output.empty()) throw std::invalid_argument("--record-fixture requires --output");
             return record_fixture_file(record, output, executor);
         }
-        if (!diff_first.empty()) return diff_fixtures(diff_first, diff_second, tolerance);
+        if (!diff_first.empty()) return diff_fixtures(diff_first, diff_second, tolerance.value_or(0));
         if (!checks.empty()) return check_fixtures(checks, executor);
-        if (compatibility) return print_compatibility(game_version);
+        if (command == "--compatibility") return print_compatibility(game_version);
         std::cerr << usage;
         return 2;
     } catch (const std::exception& e) {

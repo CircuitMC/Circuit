@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../app/fixtures.hpp"
 #include "../../app/world.hpp"
 #include "../../src/view/sessions.hpp"
 #include "../support/check.hpp"
 #include "../support/net_fakes.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/runtime/strict.hpp>
 #include <cstdlib>
+#include <fstream>
 
 namespace {
 using namespace circuit;
@@ -189,5 +192,76 @@ CIRCUIT_TEST("server world keeps opaque extras and rejects malformed metadata be
     }
     require(fails([&] { World invalid(c, data, World::Open::play); }), "reject trailing metadata");
     require(fails([&] { World invalid(c, data, World::Open::existing); }), "still rejected on export");
+}
+
+CIRCUIT_TEST("server world rejects unrelated directories and overlapping Anvil paths before locking") {
+    namespace fs = std::filesystem;
+    Temp temp;
+    app::Config c;
+    c.world = temp.path / "world";
+    const auto data = server::load_server_data(c.bundle(), {}).value();
+    fs::create_directory(c.world);
+    const auto lock = c.world / "session.lock";
+    const auto marker = c.world / "notes.tmp";
+    std::ofstream(marker) << "keep";
+    const auto reject = [&] {
+        require(fails([&] { World w(c, data, World::Open::play); }), "reject an unrelated destination");
+        require(fails([&] { app::import_from(c, data, temp.path / "missing", false); }), "do not adopt destination");
+        require(fs::file_size(marker) == 4, "unrelated files survive");
+    };
+    reject();
+    require(!fs::exists(lock), "do not acquire a lock");
+    std::ofstream(lock) << "other-owner";
+    std::ofstream(c.world / "level.dat") << "anvil";
+    reject();
+    std::ofstream(c.world / "manifest") << "circuit-world 1\n";
+    reject();
+    require(fails([&] { app::import_from(c, data, c.world, false); }), "no in-place import");
+    require(fs::file_size(lock) == 11, "Anvil lock unchanged");
+    fs::create_directory_symlink(c.world, temp.path / "alias");
+    const auto source = c.world;
+    c.world = temp.path / "alias" / "child";
+    require(fails([&] { app::import_from(c, data, source, false); }) && !fs::exists(c.world), "no nested import");
+    for (const auto& target : {source, c.world, temp.path})
+        require(fails([&] { app::check_export_paths(source, target); }), "no nested export");
+    c.world = temp.path / "empty";
+    require(fails([&] { app::import_from(c, data, source, false); }) && !fs::exists(c.world), "no invalid import debris");
+    fs::create_directory(c.world);
+    fs::create_symlink(lock, c.world / "session.lock");
+    std::ofstream(c.world / "manifest") << "circuit-world 1\n";
+    require(fails([&] { World w(c, data, World::Open::play); }) && fs::file_size(lock) == 11, "no linked lock");
+}
+
+CIRCUIT_TEST("server world never removes a preexisting Anvil staging directory") {
+    Temp temp;
+    const auto target = temp.path / "export";
+    const auto partial = temp.path / "export.partial";
+    std::filesystem::create_directory(partial);
+    std::ofstream(partial / "keep") << "mine";
+    app::Config c;
+    c.world = temp.path / "world";
+    const auto data = server::load_server_data(c.bundle(), {}).value();
+    World w(c, data, World::Open::play);
+    require(fails([&] { w.export_to(target); }), "reject staging path");
+    require(!server::anvil::export_world(w.engine().dump(), c.bundle(), target, {}), "library also protects staging");
+    require(!std::filesystem::exists(target) && std::filesystem::file_size(partial / "keep") == 4, "staging untouched");
+}
+
+CIRCUIT_TEST("server fixture commands reject ambiguous actions and invalid tolerances") {
+    const auto run = [](std::vector<std::string> options) {
+        std::vector<char*> args;
+        for (auto& option : options) args.push_back(option.data());
+        return app::fixtures(static_cast<int>(args.size()), args.data(), runtime::strict_engine_factory());
+    };
+    const auto path = std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/reference/lever_attachment.ctrace";
+    for (auto bad : {"nan", "inf", "1oops", "-1", "1.01", "1e309", "", "--output"})
+        require(run({"fixture", "--diff-fixtures", path, path, "--tolerance", bad}) == 2, bad);
+    for (auto ok : {"0", "1", "1e-4"})
+        require(run({"fixture", "--diff-fixtures", path, path, "--tolerance", ok}) == 0, ok);
+    require(run({"fixture", "--diff-fixtures", path, path, "--check-fixture", "missing"}) == 2, "mixed commands");
+    require(run({"fixture", "--diff-fixtures", path, path, "--diff-fixtures", path, path}) == 2, "repeated command");
+    require(run({"fixture", "--check-fixture", path, "--tolerance", "1"}) == 2, "unused tolerance");
+    require(run({"fixture", "--check-fixture", path, "--output", path}) == 2, "unused output");
+    require(run({"fixture", "--check-fixture", path, "--check-fixture", path}) == 0, "repeatable check");
 }
 } // namespace
