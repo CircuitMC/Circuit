@@ -36,6 +36,7 @@ class Writer {
 public:
     template <class T>
     void put(T value) {
+        if (remaining) return count(sizeof(T));
         using U = std::make_unsigned_t<T>;
         auto bits = static_cast<U>(value);
         for (std::size_t i = 0; i < sizeof(T); ++i) {
@@ -53,10 +54,30 @@ public:
         put(s.item);
         put(s.count);
         put(s.damage);
-        write_patch(out, s.components);
+        if (!remaining) return write_patch(out, s.components);
+        // Count write_patch's protocol, added and removed entries, and typed
+        // trailer without materializing repeated copies of shared values.
+        const auto& patch = s.components;
+        count(4);
+        if (!patch.empty()) {
+            if (patch.added().size() > UINT16_MAX || patch.removed().size() > UINT16_MAX || patch.value_bytes() > (1u << 20)) {
+                too_large = true;
+                return;
+            }
+            count(2 + 6 * patch.added().size() + 2 + 2 * patch.removed().size() + 6);
+            count(patch.value_bytes());
+        }
     }
     void player(PlayerKey k) { put(k.hi); put(k.lo); }
     std::vector<std::byte> out;
+    std::optional<std::size_t> remaining;
+    bool too_large{};
+
+private:
+    void count(std::size_t n) {
+        if (n > *remaining) too_large = true;
+        else *remaining -= n;
+    }
 };
 
 class Reader {
@@ -444,6 +465,15 @@ void encode_command(Writer& w, const Command& c) {
             if (body.held != 0) w.put(body.held);
         }
     }, c.body);
+}
+
+void write_tick(Writer& w, const TickInput& input) {
+    w.put(input.tick);
+    w.put(static_cast<std::uint32_t>(input.commands.size()));
+    for (const auto& c : input.commands) {
+        encode_command(w, c);
+        if (w.too_large) break;
+    }
 }
 
 bool decode_command(Reader& r, Command& c, bool player_commands) {
@@ -971,9 +1001,7 @@ Result<std::vector<std::byte>> encode_replay(const ReplayLog& log, const ReplayL
     w.put(log.seed);
     w.put(static_cast<std::uint32_t>(log.ticks.size()));
     for (const auto& t : log.ticks) {
-        w.put(t.tick);
-        w.put(static_cast<std::uint32_t>(t.commands.size()));
-        for (const auto& c : t.commands) encode_command(w, c);
+        write_tick(w, t);
         if (w.out.size() > limits.max_bytes) return std::unexpected(ErrorCode::record_too_large);
     }
     if (w.out.size() > limits.max_bytes) return std::unexpected(ErrorCode::record_too_large);
@@ -1022,14 +1050,28 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
 
 std::vector<std::byte> encode_tick_input(const TickInput& input) {
     Writer w;
-    w.put(input.tick);
-    w.put(static_cast<std::uint32_t>(input.commands.size()));
-    for (const auto& c : input.commands) encode_command(w, c);
+    write_tick(w, input);
+    return std::move(w.out);
+}
+
+Result<std::vector<std::byte>> encode_tick_input(const TickInput& input, const ReplayLimits& limits) {
+    if (input.commands.size() > limits.max_commands_per_tick || input.commands.size() > UINT32_MAX)
+        return std::unexpected(ErrorCode::record_too_large);
+    Writer counter;
+    counter.remaining = limits.max_bytes;
+    write_tick(counter, input);
+    if (counter.too_large) return std::unexpected(ErrorCode::record_too_large);
+
+    Writer w;
+    w.out.reserve(limits.max_bytes - *counter.remaining);
+    write_tick(w, input);
+    if (w.out.size() > limits.max_bytes) return std::unexpected(ErrorCode::record_too_large);
     return std::move(w.out);
 }
 
 Result<TickInput> decode_tick_input(std::span<const std::byte> bytes, const ReplayLimits& limits, bool components, bool levels,
                                     bool doubles, bool player_commands) {
+    if (bytes.size() > limits.max_bytes) return std::unexpected(ErrorCode::record_too_large);
     Reader r(bytes, components, levels);
     r.doubles(doubles);
     TickInput t;
