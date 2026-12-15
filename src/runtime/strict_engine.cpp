@@ -21,6 +21,42 @@ bool StartLight::empty(ChunkPos pos, std::int32_t index) const {
     return view && !view->bits && view->palette[0] == gameplay::blocks::air();
 }
 
+// The final changes from tick T become visible only at the start of T+1.
+// Bring new columns into the block store first. Keep departing ones readable
+// through their last edits, since commands precede unloading in the tick.
+void StartLight::refresh(DimensionId id, const ChangeFeed& changes, const ColumnStore& live, Tick now) {
+    blocks_.resume(now);
+    std::vector<ChunkPos> leaving;
+    for (const auto& [level, pos] : changes.chunks) {
+        if (level != id) continue;
+        const auto* record = live.record(pos);
+        const bool present = record && record->level != gameplay::ChunkLevel::unloaded;
+        if (present == loaded(pos)) continue;
+        last_.reset();
+        if (present) blocks_.set_levels(pos, {record->load, record->simulation}, now, [] {});
+        else leaving.push_back(pos);
+    }
+    for (const auto& edit : changes.blocks) {
+        if (edit.level != id) continue;
+        // The solver needs the world immediately after this one edit.
+        const auto before = block(edit.pos);
+        blocks_.write(edit.pos, edit.state, [] {});
+        if (field_.has(chunk_of(edit.pos))) field_.change(edit.pos, before, *this);
+    }
+    for (auto pos : leaving) {
+        blocks_.set_levels(pos, {contracts::unloaded_level, contracts::unloaded_level}, now, [] {});
+        field_.unload(pos, *this);
+        packed_.erase(pos);
+    }
+    blocks_.published();
+    invalidate();
+}
+
+void StartLight::invalidate() {
+    for (const auto& [pos, index] : field_.take_changed())
+        if (auto it = packed_.find(pos); it != packed_.end()) it->second[index].reset();
+}
+
 const gameplay::LightField& StartLight::around(ChunkPos pos) {
     if (last_ == pos) return field_;
     last_ = pos;
@@ -31,17 +67,42 @@ const gameplay::LightField& StartLight::around(ChunkPos pos) {
                 if (!field_.has(c) && loaded(c)) field_.load(c, *this);
             }
     }
+    invalidate();
     return field_;
 }
 
-const gameplay::LightField& StrictWorld::field(DimensionId id, ChunkPos pos) const {
+void StartLight::copy(ChunkPos pos, std::vector<SectionLight>& out) {
+    around(pos);
+    // Most empty sections are open to the sky. Share one immutable copy
+    // across the cache but give each consumer its own bytes.
+    static const auto open = [] {
+        auto value = std::make_shared<SectionLight>();
+        value->sky.fill(0xff);
+        return value;
+    }();
+    auto& sections = packed_[pos];
+    sections.resize(shape_.sections());
+    out.reserve(sections.size());
+    for (int i = 0; i < shape_.sections(); ++i) {
+        auto& saved = sections[i];
+        if (!saved) {
+            SectionLight bytes;
+            if (!field_.section(LightKind::sky, pos, i, bytes.sky) || !field_.section(LightKind::block, pos, i, bytes.block))
+                throw std::logic_error("strict: missing light column");
+            saved = bytes == *open ? open : std::make_shared<SectionLight>(bytes);
+        }
+        out.push_back(*saved);
+    }
+}
+
+StartLight& StrictWorld::light_source(DimensionId id) const {
     auto& cache = lights.at(static_cast<std::size_t>(id));
     if (!cache) cache = std::make_unique<StartLight>(bundle().shape(id), previous.level(id));
-    return cache->around(pos);
+    return *cache;
 }
 
 std::pair<std::uint8_t, std::uint8_t> StrictWorld::sample(DimensionId id, BlockPos pos) const {
-    const auto& source = field(id, chunk_of(pos));
+    const auto& source = light_source(id).around(chunk_of(pos));
     const auto& shape = bundle().shape(id);
     if (pos.y >= shape.min_y + shape.height && source.has(chunk_of(pos))) return {0, 15};
     return {source.get(LightKind::block, pos), source.get(LightKind::sky, pos)};
@@ -56,7 +117,7 @@ public:
     }
 
     void advance(const std::vector<contracts::Command>& commands) override {
-        world_.advance(commands);
+        world_.advance(commands, changes_);
         // The sample now visible was affected by the preceding tick's
         // changes, including those that nobody queried at the time.
         light_sources_ = std::move(changes_);
@@ -151,14 +212,8 @@ public:
         const auto old = std::ranges::lower_bound(columns, c, {}, &LevelDump::Chunk::pos);
         if (old != columns.end() && old->pos == c && old->level != gameplay::ChunkLevel::unloaded &&
             old->generation == out.generation) {
-            const auto& field = world_.field(id, c);
             out.light_tick = world_.previous.time;
-            out.light.resize(shape.sections());
-            for (int i = 0; i < shape.sections(); ++i) {
-                if (!field.section(LightKind::sky, c, i, out.light[i].sky) ||
-                    !field.section(LightKind::block, c, i, out.light[i].block))
-                    throw std::logic_error("strict: missing light column");
-            }
+            world_.light_source(id).copy(c, out.light);
         }
         return out;
     }

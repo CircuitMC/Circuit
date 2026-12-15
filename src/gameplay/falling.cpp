@@ -87,7 +87,7 @@ ItemStack item_of(BlockState s) {
 // Drops a falling block's item at its position, launched as every new item
 // is (from the level random), collectable after 10 ticks.
 void drop(RuleContext& ctx, const Entity& e) {
-    const auto stack = item_of(e.carried);
+    const auto stack = item_of(e.falling().carried);
     if (stack.empty()) return;
     const double vx = ctx.random_double() * 0.2 - 0.1;
     const double vz = ctx.random_double() * 0.2 - 0.1;
@@ -115,10 +115,9 @@ void tick_falling_block(RuleContext& ctx, BlockPos pos, BlockState s) {
 void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s) {
     // The entity exists before the block goes (its id comes first); the
     // official servers report the block change, then the new entity.
-    Entity e;
-    e.kind = EntityKind::falling_block;
+    Entity e{EntityKind::falling_block};
     e.position = {static_cast<double>(pos.x) + 0.5, static_cast<double>(pos.y), static_cast<double>(pos.z) + 0.5};
-    e.carried = s;
+    e.falling().carried = s;
     const auto id = ctx.spawn_entity(e);
     set_block(ctx, pos, blocks::air());
     record_spawn(ctx, id, e);
@@ -126,7 +125,7 @@ void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s) {
 
 void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     ++e.tick_count;
-    ++e.fall_time;
+    ++e.falling().fall_time;
     const auto start = e.position;
     auto v = e.velocity;
     auto p = e.position;
@@ -141,14 +140,14 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     bool gone = false;
     const bool with_landing = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
     const double fallen = with_landing && moved.y < 0.0 ? e.fall_distance - moved.y : e.fall_distance;
-    if (e.on_ground && fallen > 0.0 && gravity_of(e.carried) == Gravity::anvil) {
+    if (e.on_ground && fallen > 0.0 && gravity_of(e.falling().carried) == Gravity::anvil) {
         const auto beyond = static_cast<std::int32_t>(with_landing ? std::ceil(fallen - 1.0) : std::ceil(static_cast<float>(fallen) - 1.0f));
         if (beyond > 0) {
             auto r = own_random(e);
             const bool wears = r.next_float() < 0.05f + static_cast<float>(beyond) * 0.05f;
             keep_random(e, r);
             if (wears) {
-                if (const auto next = worn_anvil(e.carried)) e.carried = *next;
+                if (const auto next = worn_anvil(e.falling().carried)) e.falling().carried = *next;
                 else gone = true;
             }
         }
@@ -156,9 +155,9 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     entity_fell(ctx, e, p, moved, e.on_ground);
     const auto cell = contracts::block_of(p);
     const auto here = ctx.block(cell);
-    const bool in_water = gravity_of(e.carried) == Gravity::concrete_powder && here.is(BlockType::water);
-    const auto carried = e.carried;
-    const auto fall_time = e.fall_time;
+    const bool in_water = gravity_of(e.falling().carried) == Gravity::concrete_powder && here.is(BlockType::water);
+    const auto carried = e.falling().carried;
+    const auto fall_time = e.falling().fall_time;
     e.velocity = v;
     if (p != start) {
         const auto from = contracts::chunk_of(contracts::block_of(start));

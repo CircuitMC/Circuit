@@ -30,7 +30,7 @@ void run_block_event(RuleContext& ctx, const BlockEvent& event);
 void run_entity(RuleContext& ctx, EntityId id);
 // A new experience orb's first motion, drawn from its own random (seeded
 // with its id): what experience given outside the command phase waits for
-// until the commit gives the orb its id (Entity::launch).
+// until the commit gives the orb its id (OrbPayload::launch).
 void launch_orb(Entity& orb, contracts::OrbMotion motion);
 void run_block_entity(RuleContext& ctx, BlockPos pos);
 // The maps players hold (map_explore.cpp), after every level ran, as on both

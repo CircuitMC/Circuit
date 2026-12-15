@@ -2,6 +2,7 @@
 // The network layer's test program. Its first cases check the PACE package
 // itself as Circuit consumes it (an exact release, TLS on, the system
 // OpenSSL); the net lane adds its own cases with CIRCUIT_TEST in further files.
+#include "../../src/net/server.hpp"
 #include "../support/check.hpp"
 #include <openssl/crypto.h>
 #include <openssl/opensslv.h>
@@ -50,7 +51,21 @@ pace::task<void> client(pace::io_context& io, pace::tcp::endpoint endpoint, std:
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    // A fresh executable has independent process state and must contend for
+    // a real kernel port. Report only successful ownership or EADDRINUSE.
+    if (argc == 3 && std::string_view(argv[1]) == "--claim-loopback") {
+        const auto port = static_cast<std::uint16_t>(std::stoul(argv[2]));
+        circuit::net::BoundedInbox inbox;
+        try {
+            circuit::net::Server server({{"127.0.0.1", port}}, inbox, {});
+            server.start();
+            server.stop();
+            return 0;
+        } catch (const std::system_error& e) {
+            return e.code() == std::errc::address_in_use ? 3 : 4;
+        }
+    }
     Suite suite("net_tests");
 
     suite.run("a TCP echo round trip on the loopback interface", [] {

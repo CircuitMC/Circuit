@@ -49,6 +49,11 @@ struct ImportOptions {
     // What item components may refer to: the registries the server will send
     // (with data packs, enchantments too). Absent: the bundle's public set.
     std::optional<protocol::ComponentContext> components{};
+    // Opt in to persistent identities for the supported overworld. The
+    // namespace belongs to the destination world and is supplied separately
+    // from Anvil. Each source entry must have a unique nonzero UUID.
+    std::optional<entity::Uuid> entity_namespace{};
+    std::vector<contracts::PlayerKey> reserved_players{};
 };
 
 struct ImportReport {
@@ -81,6 +86,9 @@ struct ExportOptions {
     std::int32_t floor_y{-61};          // the flat generator layer for chunks the game creates later
     contracts::BlockPos spawn{0, -61, 0}; // the block players stand on
     std::optional<protocol::ComponentContext> components{}; // as for import
+    // Required for an identity-bearing dump. Anvil stores the UUID on the
+    // entity, but carries neither Circuit's namespace nor its logical ids.
+    std::optional<entity::Uuid> expected_entity_namespace{};
 };
 
 struct ExportReport {

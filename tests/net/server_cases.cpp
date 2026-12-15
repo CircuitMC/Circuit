@@ -1,0 +1,173 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/net/server.hpp"
+#include "../support/check.hpp"
+#include <arpa/inet.h>
+#include <array>
+#include <cerrno>
+#include <chrono>
+#include <csignal>
+#include <fcntl.h>
+#include <poll.h>
+#include <spawn.h>
+#include <sys/resource.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+#include <thread>
+#include <unistd.h>
+
+namespace {
+using namespace circuit;
+using test::require;
+using namespace std::chrono_literals;
+using Endpoint = pace::tcp::endpoint;
+
+// Already-open client sockets can connect while the process has no spare
+// descriptors for accept. Only this child test process's soft limit changes.
+struct Shortage {
+    struct rlimit prior{};
+    std::array<int, 128> held{};
+    unsigned used{};
+
+    Shortage() {
+        require(getrlimit(RLIMIT_NOFILE, &prior) == 0, "read descriptor limit");
+        auto limit = prior;
+        limit.rlim_cur = std::min<rlim_t>(limit.rlim_cur, held.size());
+        require(setrlimit(RLIMIT_NOFILE, &limit) == 0, "lower descriptor limit");
+        while (used < held.size()) {
+            const int fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
+            if (fd < 0) break;
+            held[used++] = fd;
+        }
+    }
+    ~Shortage() {
+        for (unsigned i = 0; i < used; ++i) close(held[i]);
+        if (setrlimit(RLIMIT_NOFILE, &prior) != 0) std::terminate();
+    }
+};
+
+struct Client {
+    int fd{socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0)};
+    ~Client() { if (fd >= 0) close(fd); }
+
+    void connect_under_pressure(net::Server& server, std::size_t index, bool stop) {
+        require(fd >= 0, "prepare loopback client");
+        sockaddr_in peer{};
+        peer.sin_family = AF_INET;
+        peer.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        peer.sin_port = htons(server.endpoints().at(index).port);
+        Shortage shortage;
+        require(::connect(fd, reinterpret_cast<const sockaddr*>(&peer), sizeof(peer)) == 0, "queue pending connection");
+        const auto start = std::chrono::steady_clock::now();
+        // Other listeners may hit the process descriptor limit too.
+        const auto before = server.accept_retries(index);
+        const auto until = start + 3s;
+        while (server.accept_retries(index) < before + 2 && !server.stop_requested() && std::chrono::steady_clock::now() < until)
+            std::this_thread::sleep_for(2ms);
+        require(server.accept_retries(index) >= before + 2 && !server.stop_requested(), "temporary accept error retried");
+        require(std::chrono::steady_clock::now() - start >= 20ms, "accept retries yield under resource pressure");
+        if (stop) server.stop();
+    }
+
+    void ping() const {
+        const auto handshake = protocol::encode_frame(protocol::Writer().varint(0).varint(772).string("localhost")
+                                                                       .u16(25565).varint(1).bytes());
+        const auto ping = protocol::encode_frame(protocol::Writer().varint(1).i64(4711).bytes());
+        const auto request = protocol::Writer().raw(handshake).raw(ping).take();
+        require(send(fd, request.data(), request.size(), MSG_NOSIGNAL) == static_cast<ssize_t>(request.size()),
+                "send after recovery");
+        protocol::Bytes reply(ping.size());
+        std::size_t read = 0;
+        while (read < reply.size()) {
+            pollfd check{fd, POLLIN, 0};
+            require(poll(&check, 1, 3000) == 1, "recovered listener replied");
+            const auto n = recv(fd, reply.data() + read, reply.size() - read, 0);
+            require(n > 0, "complete reply after recovery");
+            read += n;
+        }
+        require(reply == ping, "the original queued client was served");
+    }
+};
+
+int claim_port(std::uint16_t port) {
+    std::string exe = "/proc/self/exe", command = "--claim-loopback", argument = std::to_string(port);
+    char* argv[]{exe.data(), command.data(), argument.data(), nullptr};
+    pid_t child{};
+    require(posix_spawn(&child, exe.c_str(), nullptr, nullptr, argv, environ) == 0, "launch competing server");
+    int result{};
+    pid_t waited;
+    do { waited = waitpid(child, &result, 0); } while (waited < 0 && errno == EINTR);
+    require(waited == child && WIFEXITED(result), "competing server exited normally");
+    return WEXITSTATUS(result);
+}
+
+auto disposition(int signal) {
+    struct sigaction current{};
+    require(sigaction(signal, nullptr, &current) == 0, "read signal action");
+    return current.sa_handler;
+}
+} // namespace
+
+CIRCUIT_TEST("network server retries resource-limited accepts and can stop during backoff") {
+    for (unsigned count : {1, 2}) {
+        net::BoundedInbox inbox;
+        net::Server server(std::vector<Endpoint>(count), inbox, {});
+        server.start();
+        for (unsigned i = 0; i < count; ++i) {
+            Client client;
+            client.connect_under_pressure(server, i, false);
+            client.ping();
+        }
+        Client last;
+        last.connect_under_pressure(server, 0, true);
+        require(server.stop_requested() && !inbox.pending(), "backoff cancelled without any play traffic");
+    }
+}
+
+CIRCUIT_TEST("network server owns each port across processes and releases all endpoints on stop") {
+    for (unsigned count : {1, 2}) {
+        net::BoundedInbox inbox;
+        net::Server server(std::vector<Endpoint>(count), inbox, {});
+        server.start();
+        server.start();
+        for (const auto& endpoint : server.endpoints())
+            require(claim_port(endpoint.port) == 3, "a second server cannot take an active port");
+        server.stop();
+        server.start();
+        server.stop();
+        for (const auto& endpoint : server.endpoints())
+            require(claim_port(endpoint.port) == 0, "another process can claim the released port");
+    }
+}
+
+CIRCUIT_TEST("network server restores signal ownership after failed startup, stop and destruction") {
+    const auto old_int = disposition(SIGINT), old_term = disposition(SIGTERM);
+    net::BoundedInbox inbox;
+    net::Server occupied({{}}, inbox, {});
+    const auto address = occupied.endpoints().front();
+    bool busy = false;
+    try { net::Server partial({{}, address}, inbox, {}, true); }
+    catch (const std::system_error& e) { busy = e.code() == std::errc::address_in_use; }
+    require(busy && disposition(SIGINT) == old_int && disposition(SIGTERM) == old_term,
+            "late bind failure rolls back signal handlers");
+    {
+        net::Server first({{}}, inbox, {}, true);
+        bool rejected = false;
+        try { net::Server duplicate({{}}, inbox, {}, true); }
+        catch (const std::logic_error&) { rejected = true; }
+        require(rejected && !first.stop_requested(), "one process signal owner");
+        require(std::raise(SIGTERM) == 0 && first.stop_requested() && !occupied.stop_requested(),
+                "only the opted-in server receives termination");
+        first.stop();
+        require(disposition(SIGINT) == old_int && disposition(SIGTERM) == old_term, "restore on explicit stop");
+        net::Server second({{}, {}}, inbox, {}, true);
+        second.start();
+        require(!second.stop_requested(), "a previous signal does not stop the new owner");
+    }
+    require(disposition(SIGINT) == old_int && disposition(SIGTERM) == old_term, "restore on destruction");
+    for (auto endpoints : {std::vector<Endpoint>{}, std::vector<Endpoint>(2)}) {
+        bool rejected = false;
+        try { net::Server invalid(endpoints, inbox, {.reactor = 65535}); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "empty group or overflowing explicit reactor range");
+    }
+}

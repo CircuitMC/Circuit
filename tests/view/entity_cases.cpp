@@ -22,7 +22,7 @@ Entity item(EntityId id, double x) {
     e.id = id;
     e.uuid = {saved.high, saved.low + id.value - first.value};
     e.position = {x, 4, 0.5};
-    e.stack = {items::stone, 3};
+    e.item().stack = {items::stone, 3};
     return e;
 }
 
@@ -153,7 +153,7 @@ CIRCUIT_TEST("entity view keeps per-connection IDs across distance changes withi
         view.publish(scene, c.out);
         const auto again = c.take(a);
         require(again.size() == 2 && again[0] == left[4] && again[1] == left[5], "repeat full spawn and metadata on re-entry");
-        scene.entities[1].stack.count = 1;
+        scene.entities[1].item().stack.count = 1;
         scene.changed({second});
         view.publish(scene, c.out);
         const auto metadata = c.take(a), other = c.take(b);
@@ -275,13 +275,13 @@ CIRCUIT_TEST("entity view waits for the actual chunk batch and emits both protoc
             Entity e;
             e.id.value = first.value + scene.entities.size();
             e.uuid = {saved.high, saved.low + scene.entities.size()};
-            e.kind = kind;
+            e.set_kind(kind);
             e.position = {48.5, 3.25, 48.5};
-            if (kind == EntityKind::item) e.stack = {items::stone, 3};
-            if (kind == EntityKind::falling_block) e.carried = blocks::stone();
-            if (kind == EntityKind::primed_tnt) e.fuse = 42;
-            if (kind == EntityKind::boat) e.variant = 2;
-            if (kind == EntityKind::experience_orb) e.experience = 13;
+            if (kind == EntityKind::item) e.item().stack = {items::stone, 3};
+            if (kind == EntityKind::falling_block) e.falling().carried = blocks::stone();
+            if (kind == EntityKind::primed_tnt) e.tnt().fuse = 42;
+            if (kind == EntityKind::boat) e.boat().variant = 2;
+            if (kind == EntityKind::experience_orb) e.orb().experience = 13;
             scene.entities.push_back(e);
         }
         EntityView view(bundle, 20);
@@ -318,7 +318,7 @@ CIRCUIT_TEST("entity view waits for the actual chunk batch and emits both protoc
                 require(packets.at(index++) == c.wire.orb_metadata(id, 13), "modern orb has a separate value");
         }
         require(index == packets.size(), "no extra packets");
-        scene.entities[2].fuse = 41;
+        scene.entities[2].tnt().fuse = 41;
         scene.changed({scene.entities[2].id});
         view.publish(scene, c.out);
         require(c.take(a) == std::vector<Bytes>{c.wire.tnt_metadata(22, 41)}, "only the fuse changed");

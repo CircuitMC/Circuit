@@ -245,8 +245,7 @@ void set_minecart(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t 
     }
     const auto o = contracts::offset(facing);
     const auto c = center(pos);
-    Entity e;
-    e.kind = EntityKind::minecart;
+    Entity e{EntityKind::minecart};
     e.position = {c.x + o.dx * 1.125, std::floor(c.y) + o.dy + offset, c.z + o.dz * 1.125};
     record_spawn(ctx, ctx.spawn_entity(e), e);
     set_slot(ctx, pos, slot, less_one(stack));

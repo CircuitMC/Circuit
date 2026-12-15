@@ -42,8 +42,7 @@ bool tnt_explodes(RuleContext& ctx) {
 // Primed TNT at a cell's bottom center, launched 0.2 up and 0.02 sideways
 // in a direction from the level random.
 Entity primed_at(RuleContext& ctx, BlockPos pos) {
-    Entity e;
-    e.kind = EntityKind::primed_tnt;
+    Entity e{EntityKind::primed_tnt};
     e.position = {static_cast<double>(pos.x) + 0.5, static_cast<double>(pos.y), static_cast<double>(pos.z) + 0.5};
     const double angle = ctx.random_double() * static_cast<double>(static_cast<float>(2.0 * std::numbers::pi));
     e.velocity = {-std::sin(angle) * 0.02, static_cast<double>(0.2f), -std::cos(angle) * 0.02};
@@ -54,7 +53,7 @@ Entity primed_at(RuleContext& ctx, BlockPos pos) {
 // entity first, then the block goes.
 void prime(RuleContext& ctx, BlockPos pos) {
     auto e = primed_at(ctx, pos);
-    e.fuse = redstone_fuse;
+    e.tnt().fuse = redstone_fuse;
     const auto id = ctx.spawn_entity(e);
     record_spawn(ctx, id, e);
     set_block(ctx, pos, blocks::air());
@@ -90,14 +89,14 @@ bool prime_used(RuleContext& ctx, BlockPos pos) {
 void prime_burned(RuleContext& ctx, BlockPos pos) {
     if (!tnt_explodes(ctx)) return;
     auto e = primed_at(ctx, pos);
-    e.fuse = redstone_fuse;
+    e.tnt().fuse = redstone_fuse;
     record_spawn(ctx, ctx.spawn_entity(e), e);
 }
 
 bool prime_dispensed(RuleContext& ctx, BlockPos pos) {
     if (!tnt_explodes(ctx)) return false;
     auto e = primed_at(ctx, pos);
-    e.fuse = redstone_fuse;
+    e.tnt().fuse = redstone_fuse;
     record_spawn(ctx, ctx.spawn_entity(e), e);
     return true;
 }
@@ -105,7 +104,7 @@ bool prime_dispensed(RuleContext& ctx, BlockPos pos) {
 void prime_by_explosion(RuleContext& ctx, BlockPos pos) {
     if (!tnt_explodes(ctx)) return;
     auto e = primed_at(ctx, pos);
-    e.fuse = ctx.random_int(redstone_fuse / 4) + redstone_fuse / 8;
+    e.tnt().fuse = ctx.random_int(redstone_fuse / 4) + redstone_fuse / 8;
     record_spawn(ctx, ctx.spawn_entity(e), e);
 }
 
@@ -128,7 +127,7 @@ void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e) {
     if (landed) v = {v.x * 0.7, v.y * -0.5, v.z * 0.7};
     e.on_ground = landed;
     e.velocity = v;
-    const auto fuse = --e.fuse;
+    const auto fuse = --e.tnt().fuse;
     const auto cell = contracts::block_of(p);
     if (p != start) {
         const auto from = contracts::chunk_of(contracts::block_of(start));

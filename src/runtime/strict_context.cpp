@@ -70,7 +70,6 @@ void StrictWorld::write_block(BlockPos pos, BlockState state) {
 #endif
     const auto before = block(pos);
     if (before.is_unloaded()) throw std::logic_error("strict: write to unloaded block");
-    if (gameplay::light_info(before) != gameplay::light_info(state)) active().light_changed = true;
     active().store.write(pos, state, [this] { drop_cursor(); });
 }
 

@@ -138,7 +138,6 @@ void StrictWorld::update_levels() {
                            static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
             }
             lv.loaded.erase(old);
-            lv.light_changed = true;
         } else {
             lv.loaded.insert_or_assign(pos, target);
         }
@@ -147,7 +146,6 @@ void StrictWorld::update_levels() {
         if (status == ChunkLevel::unloaded) continue;
         const auto before = gameplay::status_of(prior.load);
         if (before == ChunkLevel::unloaded) {
-            lv.light_changed = true;
             record(TraceKind::chunk_loaded, chunk_origin(pos), lv.store.record(pos)->generation, static_cast<unsigned>(status), 0);
         } else if (before != status) {
             record(TraceKind::chunk_level_changed, chunk_origin(pos), static_cast<unsigned>(before), static_cast<unsigned>(status), 0);
@@ -247,14 +245,17 @@ void StrictWorld::tick_block_entities() {
     }
 }
 
-void StrictWorld::advance(const std::vector<contracts::Command>& inputs) {
+void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
     if (failed) throw std::logic_error("strict: previous tick failed");
     failed = true;
     if (header.time == UINT64_MAX) throw std::overflow_error("strict: time exhausted");
     ++header.time;
     std::swap(previous, current);
-    for (std::size_t i = 0; i < levels.size(); ++i)
-        if (std::exchange(levels[i]->light_changed, false)) lights[i].reset();
+    if (!changes.blocks.empty() || !changes.chunks.empty()) {
+        for (auto id : contracts::level_order)
+            if (auto& cache = lights[static_cast<std::size_t>(id)])
+                cache->refresh(id, changes, level(id).store, previous.time);
+    }
     for (auto& lv : levels) lv->store.resume(header.time);
     records.clear();
     commands(inputs);

@@ -83,8 +83,8 @@ std::string exact_difference(const WorldDump& a, const WorldDump& b) {
             const auto& x = l.entities[j];
             const auto& y = r.entities[j];
             if (signs(x.position) != signs(y.position) || signs(x.velocity) != signs(y.velocity)
-                || signs(x.piston_push) != signs(y.piston_push) || std::signbit(x.yaw) != std::signbit(y.yaw)
-                || std::signbit(x.last_dy) != std::signbit(y.last_dy)
+                || signs(x.piston_push) != signs(y.piston_push) || std::signbit(x.saved_yaw()) != std::signbit(y.saved_yaw())
+                || std::signbit(x.saved_last_dy()) != std::signbit(y.saved_last_dy())
                 || std::signbit(x.fall_distance) != std::signbit(y.fall_distance))
                 return std::format("{} entity {} floating-point sign", dimension_name(l.dimension), x.id.value);
         }
@@ -973,7 +973,7 @@ int main() {
         std::size_t carts = 0, items = 0;
         for (const auto& e : end.overworld().entities) {
             carts += e.kind == circuit::gameplay::EntityKind::minecart;
-            items += e.kind == circuit::gameplay::EntityKind::item ? e.stack.count : 0;
+            items += e.kind == circuit::gameplay::EntityKind::item ? e.item().stack.count : 0;
         }
         require(carts == 1 && items == 3, std::format("{} minecarts, {} items", carts, items));
         // Poured, taken back and poured again.
@@ -1073,7 +1073,7 @@ int main() {
         const auto count = [&](Tick t, std::int32_t x) {
             unsigned n = 0;
             for (const auto& e : at(t).overworld().entities)
-                if (e.position.x == x + 12.5) n += e.stack.count;
+                if (e.position.x == x + 12.5) n += e.saved_stack().count;
             return n;
         };
         require(!lit(70, 96) && head(70, 96) && stored(80, 96) > 0 && heights(80, 96) == std::vector<double>{1.0} && count(80, 96) == 2,
@@ -1111,7 +1111,7 @@ int main() {
         const auto items_at = [&](Tick t, double height) {
             unsigned n = 0;
             for (const auto& e : at(t).level(the_nether).entities)
-                if (e.position.x == 12.5 && e.position.y == height) n += e.stack.count;
+                if (e.position.x == 12.5 && e.position.y == height) n += e.saved_stack().count;
             return n;
         };
         require(items_at(390, 1.0) + items_at(390, 4.0) == 8 && items_at(390, 4.0) == 2, "and its entities");
@@ -1313,7 +1313,7 @@ int main() {
                 // Each new map's id and where it went (x / 64: 0 or 2), thrown out or in the chest above.
                 std::vector<std::int32_t> made;
                 for (const auto& e : d.overworld().entities)
-                    if (e.stack.item == items::filled_map) made.push_back(value(e.stack.components, 1).value_or(-1) * 1000 + static_cast<std::int32_t>(e.position.x) / 64);
+                    if (e.saved_stack().item == items::filled_map) made.push_back(value(e.saved_stack().components, 1).value_or(-1) * 1000 + static_cast<std::int32_t>(e.position.x) / 64);
                 if (v.chests)
                     for (const auto at : crafters)
                         if (const auto* chest = block_entity_at(d, {at.x, at.y + 1, at.z}); chest && !chest->slots[0].empty())
@@ -1380,7 +1380,7 @@ int main() {
                     const auto it = std::ranges::find(d.players, who, &PlayerInventory::player);
                     require(it != d.players.end() && it->slots[5] == ItemStack{items::iron_helmet, 1}, std::format("{}: a helmet on each player", v.name));
                 }
-                const auto ejected = std::ranges::count_if(d.overworld().entities, [](const auto& e) { return e.stack.item == items::iron_helmet; });
+                const auto ejected = std::ranges::count_if(d.overworld().entities, [](const auto& e) { return e.saved_stack().item == items::iron_helmet; });
                 require(ejected == 2, std::format("{}: the second helmets ejected", v.name));
             }
         }

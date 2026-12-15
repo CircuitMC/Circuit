@@ -28,8 +28,8 @@ void spawn(RuleContext& ctx, BlockPos pos, ItemStack stack, std::uint16_t pickup
     Entity e;
     e.position = {x, y, z};
     e.velocity = {vx, 0.2, vz};
-    e.stack = stack;
-    e.pickup_delay = pickup_delay;
+    e.item().stack = stack;
+    e.item().pickup_delay = pickup_delay;
     record_spawn(ctx, ctx.spawn_entity(e), e);
 }
 
@@ -219,8 +219,8 @@ void drop_contents(RuleContext& ctx, BlockPos pos, const std::vector<ItemStack>&
             const auto part = static_cast<std::uint8_t>(std::min<std::int32_t>(rest.count, ctx.random_int(21) + 10));
             Entity e;
             e.position = {x, y, z};
-            e.stack = rest;
-            e.stack.count = part;
+            e.item().stack = rest;
+            e.item().stack.count = part;
             rest.count = static_cast<std::uint8_t>(rest.count - part);
             (void)ctx.random_double(); // the new item's own velocity, replaced below
             (void)ctx.random_double();
@@ -239,8 +239,8 @@ void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, co
     Entity e;
     e.position = position;
     e.velocity = velocity;
-    e.stack = stack;
-    e.pickup_delay = pickup_delay;
+    e.item().stack = stack;
+    e.item().pickup_delay = pickup_delay;
     record_spawn(ctx, ctx.spawn_entity(e), e);
 }
 

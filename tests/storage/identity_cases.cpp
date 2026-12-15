@@ -142,6 +142,39 @@ void check_upgrade(const VersionBundle& bundle, const WorldDump& world, const Id
     require(invalid_state([&] { storage::encode_checkpoint(changed); }), "no downgrade by clearing only the namespace");
 }
 
+CIRCUIT_TEST("entity identity: legacy inactive zeros and empty stack metadata survive both checkpoint envelopes") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        circuit::oracle::Oracle oracle(bundle, 7);
+        Admissions admit;
+        oracle.advance(admit({ticket(1, {}, 0)}));
+        oracle.advance(admit({SummonEntity{"minecraft:snowball", {3.5, 12.0, 3.5}, {}}}));
+        storage::Checkpoint cp{version, std::string(bundle.rules->id), 7, oracle.dump(), {}};
+        auto& record = cp.state.level(DimensionId::overworld).entities.at(0);
+        EntityFields fields;
+        fields.stack = {items::stone, 0, 4};
+        fields.last_dy = -0.0;
+        fields.yaw = -0.0f;
+        require(record.restore_fields(record.kind, fields) && !entity_payload_fault(record), "old valid inactive fields");
+        require(entity_payload(record) == pack_stack(fields.stack), "legacy trace payload");
+        for (bool persistent : {false, true}) {
+            if (persistent) {
+                cp.state.entity_namespace = world_namespace;
+                record.uuid = {5, 7};
+            }
+            const auto bytes = storage::encode_checkpoint(cp);
+            const auto restored = storage::decode_checkpoint(bytes).value();
+            const auto saved = restored.state.overworld().entities.at(0).fields();
+            require(saved.stack == fields.stack && std::signbit(saved.last_dy) && std::signbit(saved.yaw),
+                    "preserved empty stack and sign bits");
+            require(cp == restored && digest(cp.state) == digest(restored.state) &&
+                    storage::encode_checkpoint(restored) == bytes, "re-encoding preserves the bytes");
+        }
+        fields.stack.count = 1;
+        require(!record.restore_fields(record.kind, fields), "nonempty foreign stack refused");
+    }
+}
+
 CIRCUIT_TEST("entity identity: an empty upgraded checkpoint cannot enter a legacy directory") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(version);

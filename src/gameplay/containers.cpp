@@ -183,26 +183,26 @@ bool take_bone_meal(RuleContext& ctx, const Inventory& to, BlockPos composter) {
 // Returns whether anything moved.
 bool take_entity(RuleContext& ctx, const Inventory& self, EntityId id) {
     auto* e = ctx.entity(id);
-    if (!e || e->stack.empty()) return false;
-    const auto before = e->stack;
+    if (!e || e->kind != EntityKind::item || e->item().stack.empty()) return false;
+    const auto before = e->item().stack;
     bool moved = false;
-    while (!e->stack.empty()) {
-        const auto target = self.insert_slot(e->stack);
+    while (!e->item().stack.empty()) {
+        const auto target = self.insert_slot(e->item().stack);
         if (!target) break;
         auto& slot = self.entities[target->first]->slots[target->second];
         const auto slot_before = slot;
-        add_one(slot, e->stack);
-        take_one(e->stack);
+        add_one(slot, e->item().stack);
+        take_one(e->item().stack);
         ctx.record(TraceKind::inventory_changed, self.parts[target->first], target->second, pack_stack(slot_before), pack_stack(slot));
         moved = true;
     }
     if (!moved) return false;
     const auto where = contracts::block_of(e->position);
-    if (e->stack.empty()) {
+    if (e->item().stack.empty()) {
         ctx.record(TraceKind::entity_removed, where, id.value, static_cast<std::uint64_t>(RemovalReason::picked_up));
         ctx.remove_entity(id);
     } else {
-        ctx.record(TraceKind::entity_stack_changed, where, id.value, pack_stack(before), pack_stack(e->stack));
+        ctx.record(TraceKind::entity_stack_changed, where, id.value, pack_stack(before), pack_stack(e->item().stack));
     }
     self.changed(ctx);
     return true;

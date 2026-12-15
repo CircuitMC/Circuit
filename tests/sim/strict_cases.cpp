@@ -40,7 +40,7 @@ CIRCUIT_TEST("strict attaches cross-border drops when the adjacent column first 
             if (!late) batch.push_back(right);
             step(std::move(batch));
             const auto state = strict->dump();
-            require(state.overworld().entities.size() == 1 && state.overworld().entities.front().stack.count == 4, "four seeds");
+            require(state.overworld().entities.size() == 1 && state.overworld().entities.front().item().stack.count == 4, "four seeds");
             if (late) {
                 require(!strict->entity(overworld, {1}), "hidden outside loaded columns");
                 if (!saved) {

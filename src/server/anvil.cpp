@@ -5,6 +5,7 @@
 #include <bit>
 #include <charconv>
 #include <circuit/evidence/content.hpp>
+#include <circuit/entity/identity.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -431,6 +432,9 @@ public:
         : bundle_(bundle), options_(options), content_(bundle, options.components) {}
 
     std::expected<ImportResult, std::string> run(const fs::path& source) {
+        if (options_.entity_namespace == entity::Uuid{} ||
+            (!options_.entity_namespace && !options_.reserved_players.empty()))
+            return std::unexpected("missing world namespace for persistent entity import");
         if (!fs::is_directory(source)) return std::unexpected(std::format("{} is not a world directory", source.string()));
         if (auto ok = read_level(source / "level.dat"); !ok) return std::unexpected(ok.error());
         if (auto ok = read_regions(source / "region", false); !ok) return std::unexpected(ok.error());
@@ -465,6 +469,11 @@ public:
                                    "Import with the substitution policy to replace or drop it:" + list);
         }
         finish();
+        if (options_.entity_namespace) {
+            result_.state.entity_namespace = options_.entity_namespace;
+            if (auto valid = entity::restore_occupied_uuids(result_.state, options_.reserved_players); !valid)
+                return std::unexpected(valid.error());
+        }
         return std::move(result_);
     }
 
@@ -1003,7 +1012,25 @@ private:
             unsupported(std::format("entity chunk of DataVersion {}", version ? std::to_string(*version) : "none"));
             return {};
         }
-        for (const auto& e : list->items()) {
+        for (std::size_t i = 0; i < list->items().size(); ++i) {
+            const auto& e = list->items()[i];
+            gameplay::Entity out;
+            if (options_.entity_namespace) {
+                // Resolve identity on the original NBT element, before
+                // filtering content or assigning fresh logical ids.
+                const auto origin = std::format("chunk ({},{}) entry {}", c.pos.x, c.pos.z, i);
+                const auto* uuid = e.type() == TagType::compound ? child(e, "UUID", TagType::int_array) : nullptr;
+                if (!uuid || uuid->array().size() != 4) return std::unexpected(origin + ": missing or malformed UUID");
+                const auto half = [&](std::size_t pos) {
+                    const auto hi = static_cast<std::uint32_t>(uuid->array()[pos]);
+                    const auto lo = static_cast<std::uint32_t>(uuid->array()[pos + 1]);
+                    return (static_cast<std::uint64_t>(hi) << 32) | lo;
+                };
+                out.uuid = {half(0), half(2)};
+                if (out.uuid == entity::Uuid{}) return std::unexpected(origin + ": zero UUID");
+                const auto [it, inserted] = origins_.emplace(out.uuid, origin);
+                if (!inserted) return std::unexpected("duplicate entity UUID in " + it->second + " and " + origin);
+            }
             if (e.type() != TagType::compound) continue;
             const auto id = text(e, "id").value_or("");
             const bool falling = id == "minecraft:falling_block";
@@ -1025,34 +1052,33 @@ private:
                 unsupported(falling ? "malformed falling block" : tnt ? "malformed primed TNT" : "malformed item entity");
                 continue;
             }
-            gameplay::Entity out;
             if (orb) {
                 // Its experience (a short), the orbs merged into it and its
                 // age (a short); its health as saved (1.21.4 saves 0).
-                out.kind = gameplay::EntityKind::experience_orb;
-                out.experience = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Value").value_or(0), -32768, 32767));
-                out.orbs = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Count").value_or(1), 1, INT32_MAX));
-                out.age = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Age").value_or(0), -32768, 32767));
-                out.health = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Health").value_or(gameplay::item_health), 0, 32767));
+                out.set_kind(gameplay::EntityKind::experience_orb);
+                out.orb().experience = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Value").value_or(0), -32768, 32767));
+                out.orb().orbs = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Count").value_or(1), 1, INT32_MAX));
+                out.orb().age = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Age").value_or(0), -32768, 32767));
+                out.orb().health = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Health").value_or(gameplay::item_health), 0, 32767));
             } else if (minecart || is_boat) {
                 // Their state before this tick is not saved: a loaded boat
                 // has no state before, a minecart no water.
-                out.kind = minecart ? gameplay::EntityKind::minecart : gameplay::EntityKind::boat;
-                if (is_boat) out.variant = static_cast<std::uint8_t>(boat - gameplay::boat_types.begin());
+                out.set_kind(minecart ? gameplay::EntityKind::minecart : gameplay::EntityKind::boat);
+                if (is_boat) out.boat().variant = static_cast<std::uint8_t>(boat - gameplay::boat_types.begin());
                 // A minecart's yaw decides what pushes it; whether it is turned
                 // against its motion is not saved.
                 if (minecart)
                     if (const auto rotation = numbers(e, "Rotation", 2); rotation && std::isfinite((*rotation)[0]))
-                        out.yaw = std::fmod(static_cast<float>((*rotation)[0]), 360.0f);
+                        out.minecart().yaw = std::fmod(static_cast<float>((*rotation)[0]), 360.0f);
             } else if (arrow || snowball) {
                 // An arrow's owner, damage, pickup rule and item, and a
                 // snowball's item, are not modeled.
-                out.kind = arrow ? gameplay::EntityKind::arrow : gameplay::EntityKind::snowball;
+                out.set_kind(arrow ? gameplay::EntityKind::arrow : gameplay::EntityKind::snowball);
                 if (arrow) {
-                    out.in_ground = integer(e, "inGround").value_or(0) != 0;
-                    out.life = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "life").value_or(0), 0, 32767));
-                    out.fire = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Fire").value_or(0), -32768, 32767));
-                    if (out.fire < 0) out.fire = 0;
+                    out.arrow().in_ground = integer(e, "inGround").value_or(0) != 0;
+                    out.arrow().life = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "life").value_or(0), 0, 32767));
+                    out.arrow().fire = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Fire").value_or(0), -32768, 32767));
+                    if (out.arrow().fire < 0) out.arrow().fire = 0;
                 }
             } else if (tnt) {
                 // Primed TNT that looks like another block, or explodes with
@@ -1067,35 +1093,35 @@ private:
                     unsupported(std::format("primed TNT of explosion power {}", *power));
                     continue;
                 }
-                out.kind = gameplay::EntityKind::primed_tnt;
+                out.set_kind(gameplay::EntityKind::primed_tnt);
                 // A short in the format, 80 when absent.
-                out.fuse = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "fuse").value_or(80), -32768, 32767));
+                out.tnt().fuse = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "fuse").value_or(80), -32768, 32767));
             } else if (falling) {
                 const auto carried = content_.block(notation_of(*state));
                 if (!carried || carried->is_air()) {
                     unsupported("falling block " + text(*state, "Name").value_or("?"));
                     continue;
                 }
-                out.kind = gameplay::EntityKind::falling_block;
-                out.carried = *carried;
-                out.fall_time = static_cast<std::uint32_t>(std::clamp<std::int64_t>(integer(e, "Time").value_or(0), 0, INT32_MAX));
+                out.set_kind(gameplay::EntityKind::falling_block);
+                out.falling().carried = *carried;
+                out.falling().fall_time = static_cast<std::uint32_t>(std::clamp<std::int64_t>(integer(e, "Time").value_or(0), 0, INT32_MAX));
             } else {
                 auto stack = content_.stack(*item);
                 if (!stack) {
                     unsupported(stack.error());
                     continue;
                 }
-                out.stack = std::move(*stack);
+                out.item().stack = std::move(*stack);
                 // A short in the format; -32768 never ages. The tick count is not
                 // saved: it starts again at 0, as when the target versions load it.
-                out.age = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Age").value_or(0), gameplay::item_age_never, 32767));
-                out.pickup_delay = static_cast<std::uint16_t>(std::clamp<std::int64_t>(integer(e, "PickupDelay").value_or(0), 0, 32767));
+                out.item().age = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Age").value_or(0), gameplay::item_age_never, 32767));
+                out.item().pickup_delay = static_cast<std::uint16_t>(std::clamp<std::int64_t>(integer(e, "PickupDelay").value_or(0), 0, 32767));
                 // A short; an item with none left is gone.
                 const auto health = integer(e, "Health").value_or(gameplay::item_health);
                 // A burning item's fire ticks (none: -1 or less).
-                out.fire = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Fire").value_or(0), 0, 32767));
+                out.item().fire = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Fire").value_or(0), 0, 32767));
                 if (health <= 0) continue;
-                out.health = static_cast<std::int32_t>(std::min<std::int64_t>(health, 32767));
+                out.item().health = static_cast<std::int32_t>(std::min<std::int64_t>(health, 32767));
             }
             if (e.find("Passengers")) unsupported("entity passengers");
             // Checked before conversion: inside the border, and no further below or
@@ -1161,6 +1187,7 @@ private:
     std::set<std::string> substituted_;
     std::map<BlockPos, BlockEntity> block_entities_;
     std::vector<gameplay::Entity> entities_;
+    std::map<entity::Uuid, std::string> origins_;
     std::set<std::tuple<int, BlockPos, BlockType>> tick_keys_;
     std::uint64_t next_suborder_{};
     std::size_t proto_chunks_{}, post_processing_{}, approximated_{}, created_block_entities_{};
@@ -1225,6 +1252,8 @@ private:
                 entity_regions[region].emplace_back(c.pos, entity_chunk_tag(c.pos, it->second));
             ++report_.chunks;
         }
+        if (world_.entity_namespace && report_.entities != state_.entities.size())
+            return std::unexpected("persistent entity outside the exported chunks");
         // Content the Anvil format of Circuit cannot write yet fails the export.
         if (!refused_.empty()) {
             std::string list;
@@ -1560,21 +1589,24 @@ private:
             t.set("Pos", doubles({e->position.x, e->position.y, e->position.z}));
             t.set("Motion", doubles({e->velocity.x, e->velocity.y, e->velocity.z}));
             auto rotation = Tag::list(TagType::float_);
-            rotation.push(Tag::float_(e->kind == gameplay::EntityKind::minecart ? e->yaw : 0.0f));
+            rotation.push(Tag::float_(e->kind == gameplay::EntityKind::minecart ? e->minecart().yaw : 0.0f));
             rotation.push(Tag::float_(0.0f));
             t.set("Rotation", std::move(rotation));
             t.set("OnGround", Tag::boolean(e->on_ground));
             t.set("fall_distance", Tag::double_(e->fall_distance));
-            const auto hi = std::uint64_t{0x43697263756974ULL}, lo = e->id.value;
+            const auto [hi, lo] = world_.entity_namespace ? e->uuid : entity::Uuid{0x43697263756974ULL, e->id.value};
+            const auto write_uuid = [&] {
+                t.set("UUID", Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi),
+                                              static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo)}));
+            };
             if (e->kind == gameplay::EntityKind::minecart || e->kind == gameplay::EntityKind::boat) {
                 // As the target versions save an empty minecart or boat.
-                if (e->kind == gameplay::EntityKind::boat) t.set("id", Tag::string(std::string(gameplay::boat_types.at(e->variant))));
+                if (e->kind == gameplay::EntityKind::boat) t.set("id", Tag::string(std::string(gameplay::boat_types.at(e->boat().variant))));
                 t.set("Air", Tag::short_(300));
                 t.set("Fire", Tag::short_(-1));
                 t.set("Invulnerable", Tag::boolean(false));
                 t.set("PortalCooldown", Tag::int_(0));
-                t.set("UUID", Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi & 0xFFFFFFFF),
-                                              static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo & 0xFFFFFFFF)}));
+                write_uuid();
                 list.push(std::move(t));
                 ++report_.entities;
                 continue;
@@ -1583,16 +1615,15 @@ private:
                 // As the target versions save a summoned orb: 1.21.4 writes
                 // its health as 0 and its fire as -1.
                 const bool older = bundle_.schema.content_release == "1.21.4";
-                t.set("Value", Tag::short_(static_cast<std::int16_t>(std::clamp(e->experience, -32768, 32767))));
-                t.set("Count", Tag::int_(e->orbs));
-                t.set("Age", Tag::short_(static_cast<std::int16_t>(e->age)));
-                t.set("Health", Tag::short_(static_cast<std::int16_t>(older ? 0 : e->health)));
+                t.set("Value", Tag::short_(static_cast<std::int16_t>(std::clamp(e->orb().experience, -32768, 32767))));
+                t.set("Count", Tag::int_(e->orb().orbs));
+                t.set("Age", Tag::short_(static_cast<std::int16_t>(e->orb().age)));
+                t.set("Health", Tag::short_(static_cast<std::int16_t>(older ? 0 : e->orb().health)));
                 t.set("Air", Tag::short_(300));
                 t.set("Fire", Tag::short_(static_cast<std::int16_t>(older ? -1 : 0)));
                 t.set("Invulnerable", Tag::boolean(false));
                 t.set("PortalCooldown", Tag::int_(0));
-                t.set("UUID", Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi & 0xFFFFFFFF),
-                                              static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo & 0xFFFFFFFF)}));
+                write_uuid();
                 list.push(std::move(t));
                 ++report_.entities;
                 continue;
@@ -1600,8 +1631,8 @@ private:
             if (e->kind == gameplay::EntityKind::arrow || e->kind == gameplay::EntityKind::snowball) {
                 // As the target versions save a summoned arrow or snowball.
                 if (e->kind == gameplay::EntityKind::arrow) {
-                    t.set("life", Tag::short_(static_cast<std::int16_t>(e->life)));
-                    t.set("inGround", Tag::boolean(e->in_ground));
+                    t.set("life", Tag::short_(static_cast<std::int16_t>(e->arrow().life)));
+                    t.set("inGround", Tag::boolean(e->arrow().in_ground));
                     t.set("shake", Tag::byte(0));
                     t.set("pickup", Tag::byte(0));
                     t.set("crit", Tag::boolean(false));
@@ -1613,31 +1644,29 @@ private:
                     t.set("item", std::move(item));
                 }
                 t.set("Air", Tag::short_(300));
-                t.set("Fire", Tag::short_(static_cast<std::int16_t>(e->kind == gameplay::EntityKind::arrow && e->fire > 0 ? e->fire : -1)));
-                t.set("UUID", Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi & 0xFFFFFFFF),
-                                              static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo & 0xFFFFFFFF)}));
+                t.set("Fire", Tag::short_(static_cast<std::int16_t>(e->kind == gameplay::EntityKind::arrow && e->arrow().fire > 0 ? e->arrow().fire : -1)));
+                write_uuid();
                 list.push(std::move(t));
                 ++report_.entities;
                 continue;
             }
             if (tnt) {
                 // As the target versions save TNT primed by redstone.
-                t.set("fuse", Tag::short_(static_cast<std::int16_t>(std::clamp(e->fuse, -32768, 32767))));
+                t.set("fuse", Tag::short_(static_cast<std::int16_t>(std::clamp(e->tnt().fuse, -32768, 32767))));
                 if (const auto block = gameplay::registry::find_block(bundle_.schema.content_release, "tnt"))
                     t.set("block_state", state_tag(content_.info(BlockState::registered(gameplay::registry::block(*block).default_state))));
                 t.set("explosion_power", Tag::float_(4.0f));
                 t.set("Air", Tag::short_(300));
                 t.set("Fire", Tag::short_(-1));
-                t.set("UUID", Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi & 0xFFFFFFFF),
-                                              static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo & 0xFFFFFFFF)}));
+                write_uuid();
                 list.push(std::move(t));
                 ++report_.entities;
                 continue;
             }
             if (falling) {
                 // As the target versions save a falling block of sand or gravel.
-                t.set("BlockState", state_tag(content_.info(e->carried)));
-                t.set("Time", Tag::int_(static_cast<std::int32_t>(std::min<std::uint32_t>(e->fall_time, INT32_MAX))));
+                t.set("BlockState", state_tag(content_.info(e->falling().carried)));
+                t.set("Time", Tag::int_(static_cast<std::int32_t>(std::min<std::uint32_t>(e->falling().fall_time, INT32_MAX))));
                 t.set("DropItem", Tag::boolean(true));
                 t.set("HurtEntities", Tag::boolean(false));
                 t.set("FallHurtMax", Tag::int_(40));
@@ -1645,24 +1674,21 @@ private:
                 t.set("CancelDrop", Tag::boolean(false));
                 t.set("Air", Tag::short_(300));
                 t.set("Fire", Tag::short_(-1));
-                t.set("UUID", Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi & 0xFFFFFFFF),
-                                              static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo & 0xFFFFFFFF)}));
+                write_uuid();
                 list.push(std::move(t));
                 ++report_.entities;
                 continue;
             }
-            t.set("Age", Tag::short_(static_cast<std::int16_t>(std::min(e->age, gameplay::item_despawn_age))));
-            t.set("Health", Tag::short_(static_cast<std::int16_t>(e->health)));
-            t.set("PickupDelay", Tag::short_(static_cast<std::int16_t>(e->pickup_delay)));
+            t.set("Age", Tag::short_(static_cast<std::int16_t>(std::min(e->item().age, gameplay::item_despawn_age))));
+            t.set("Health", Tag::short_(static_cast<std::int16_t>(e->item().health)));
+            t.set("PickupDelay", Tag::short_(static_cast<std::int16_t>(e->item().pickup_delay)));
             t.set("Air", Tag::short_(300));
-            t.set("Fire", Tag::short_(static_cast<std::int16_t>(e->fire > 0 ? e->fire : -1)));
-            // A UUID derived from the Circuit entity id ("Circuit" in the high bits).
-            t.set("UUID", Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi & 0xFFFFFFFF),
-                                          static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo & 0xFFFFFFFF)}));
+            t.set("Fire", Tag::short_(static_cast<std::int16_t>(e->item().fire > 0 ? e->item().fire : -1)));
+            write_uuid();
             auto item = Tag::compound();
-            item.set("id", Tag::string(content_.item_name(e->stack.item)));
-            item.set("count", Tag::int_(e->stack.count));
-            components(item, e->stack);
+            item.set("id", Tag::string(content_.item_name(e->item().stack.item)));
+            item.set("count", Tag::int_(e->item().stack.count));
+            components(item, e->item().stack);
             t.set("Item", std::move(item));
             list.push(std::move(t));
             ++report_.entities;
@@ -1930,7 +1956,14 @@ std::expected<ImportResult, std::string> import_world(const fs::path& source, co
 std::expected<ExportReport, std::string> export_world(const gameplay::WorldDump& state, const contracts::VersionBundle& bundle,
                                                       const fs::path& target, const ExportOptions& options) {
     try {
-        if (state.has_entity_identity()) return std::unexpected("Anvil export cannot preserve persistent entity identities");
+        if (state.has_entity_identity() || options.expected_entity_namespace) {
+            if (!state.entity_namespace || state.entity_namespace != options.expected_entity_namespace)
+                return std::unexpected("persistent entity export requires the matching world namespace");
+            if (auto valid = entity::restore_occupied_uuids(state); !valid) return std::unexpected(valid.error());
+            for (const auto& level : state.levels)
+                for (const auto& e : level.entities)
+                    if (auto fault = gameplay::entity_payload_fault(e)) return std::unexpected(std::string(*fault));
+        }
         return Exporter(state, bundle, options).run(target);
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
