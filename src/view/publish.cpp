@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "avatar.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <cmath>
@@ -174,6 +175,17 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         participants(batch, out);
         if (published_ == engine.time()) return;
         ordered(engine, out, observe);
+        // The arm animation follows the interaction it accompanies, and
+        // precedes the next velocity update regardless of client order.
+        if (avatars()) {
+            for (const auto& [id, client] : clients_) {
+                if (!client.avatar || !client.avatar->animation) continue;
+                const auto hand = std::exchange(client.avatar->animation, {});
+                if (const auto it = followers_.find(id); it != followers_.end())
+                    for (const auto viewer : it->second)
+                        out.send(viewer, wire_.animate(clients_.at(viewer).others.at(id), *hand));
+            }
+        }
         published_ = engine.time();
     });
     inventories(engine, out);

@@ -73,9 +73,14 @@ void Sessions::avatar_strike(const TraceRecord& attacker, const TraceRecord& tar
     if (fresh || blocked) sound(victim, has(strike::killed) ? Sound::death : thorns ? Sound::thorns_hit : Sound::hurt, false);
     if (impulse) {
         const Vec3 velocity{bits_double(impulse->a), bits_double(impulse->b), bits_double(impulse->c)};
-        audience([&](auto id, int n) {
-            if (!blocked || id != victim.id) out.send(id, wire_.entity_motion(n, velocity));
-        });
+        auto& a = AvatarView::of(clients_.at(victim.id).avatar);
+        if (primary && !blocked) {
+            out.send(victim.id, wire_.entity_motion(victim.number, velocity));
+            a.impulse = Vec3{0, -0.0784, 0};
+        } else {
+            a.impulse = velocity;
+            a.hurt_velocity = !blocked && fresh;
+        }
     }
     if (!actor || !primary) return;
     if (!has(strike::hit)) {

@@ -3,6 +3,7 @@
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/food.hpp>
+#include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/potions.hpp>
@@ -42,7 +43,8 @@ Data describe(const Sessions::Player& p, const PlayerAvatar& avatar, const Avata
     data.pose = p.sneaking && avatar.game_mode != 3 && !view.flying ? 5 : 0;
     data.skin_parts = p.skin_parts;
     data.main_hand = p.main_hand;
-    data.living = view.use ? (view.use->slot == offhand_slot ? 3 : 1) : 0;
+    // Releasing clears the use bit, preserving which hand was active.
+    data.living = view.use ? (view.use->slot == offhand_slot ? 3 : 1) : view.data.living.value_or(0) & 2;
     return data;
 }
 
@@ -58,7 +60,7 @@ Data initial() {
     return data;
 }
 
-std::optional<Data> difference(const Data& before, Data now) {
+std::optional<Data> difference(const Data& before, Data now, bool repeat_particles = false) {
     bool changed = false;
     const auto visit = [&](auto member) {
         if (before.*member == now.*member) (now.*member).reset();
@@ -71,7 +73,8 @@ std::optional<Data> difference(const Data& before, Data now) {
     visit(&Data::pose);
     visit(&Data::frozen);
     visit(&Data::air);
-    visit(&Data::particles);
+    if (repeat_particles && now.particles && !now.particles->empty()) changed = true;
+    else visit(&Data::particles);
     visit(&Data::ambient);
     visit(&Data::absorption);
     visit(&Data::health);
@@ -82,47 +85,65 @@ std::optional<Data> difference(const Data& before, Data now) {
 // A one-tick level may already be gone in the end-of-tick snapshot.
 // Replay the validated requests against the last presented levels, then
 // reconcile the result with the authoritative tick below.
-void commanded_effects(const Sessions::Player& p, AvatarView& view, const Wire& wire, net::Outbox& out, LivingState& visible) {
+using Changed = std::set<std::uint8_t>;
+std::uint8_t flags(const effects::Level& level, bool added) {
+    return static_cast<std::uint8_t>((level.ambient ? 1 : 0) | (level.particles ? 2 : 0) |
+                                     (level.icon ? 4 : 0) | (added ? 8 : 0));
+}
+
+void commanded_effects(const Sessions::Player& p, AvatarView& view, const Wire& wire, net::Outbox& out,
+                       LivingState& visible, Changed& changed) {
     for (const auto& effect : view.effect_commands) {
         if (effect.player != p.key() || effect.id >= effects::count || visible.dead) continue;
         if (!effect.duration) {
-            if (living::clear(visible, effect.id)) out.send(p.id, wire.remove_mob_effect(p.number, effect.id));
+            if (living::clear(visible, effect.id)) {
+                changed.insert(effect.id);
+                out.send(p.id, wire.remove_mob_effect(p.number, effect.id));
+            }
             continue;
         }
         const auto added = !living::amplifier(visible, effect.id);
         if (!living::give(visible, effect.id, {effect.amplifier, effect.duration, effect.ambient,
                                               !effect.hidden, !effect.hidden})) continue;
+        changed.insert(effect.id);
         const auto& level = std::ranges::find(visible.effects, effect.id, &effects::Effect::id)->levels.front();
-        const auto flags = static_cast<std::uint8_t>((level.ambient ? 1 : 0) | (level.particles ? 2 : 0) |
-                                                     (level.icon ? 4 : 0) | (added ? 8 : 0));
-        out.send(p.id, wire.update_mob_effect(p.number, effect.id, level.amplifier, level.duration, flags));
+        out.send(p.id, wire.update_mob_effect(p.number, effect.id, level.amplifier, level.duration, flags(level, added)));
     }
     view.effect_commands.clear();
 }
 
 void effects_changed(const Sessions::Player& p, const Wire& wire, net::Outbox& out,
-                     const std::vector<effects::Effect>& before, const std::vector<effects::Effect>& now) {
+                     const std::vector<effects::Effect>& before, const std::vector<effects::Effect>& now,
+                     Changed& changed, bool returning) {
     for (const auto& old : before) {
-        if (std::ranges::find(now, old.id, &effects::Effect::id) == now.end())
+        if (std::ranges::find(now, old.id, &effects::Effect::id) == now.end()) {
+            auto prior = old;
+            const auto expired = effects::tick(prior);
+            if (expired.ended && expired.next) {
+                const auto& level = prior.levels.front();
+                out.send(p.id, wire.update_mob_effect(p.number, old.id, level.amplifier, 0, flags(level, false)));
+            }
+            changed.insert(old.id);
             out.send(p.id, wire.remove_mob_effect(p.number, old.id));
+        }
     }
     for (const auto& e : now) {
         const auto it = std::ranges::find(before, e.id, &effects::Effect::id);
         const auto& level = e.levels.front();
         const bool added = it == before.end();
         auto duration = level.duration;
-        bool stepped = false;
+        bool stepped = false, refresh = true;
         if (!added) {
             auto expected = *it;
             const auto step = effects::tick(expected);
             if (!step.ended && !step.next && !step.again && expected.levels.front() == level) continue;
             stepped = !step.ended && expected.levels.front() == level;
+            refresh = !(stepped && step.again && !step.next);
         }
         // Presentation precedes countdown for an addition or refresh.
         if (!stepped && duration >= 0 && duration < INT32_MAX) ++duration;
-        const auto flags = static_cast<std::uint8_t>((level.ambient ? 1 : 0) | (level.particles ? 2 : 0) |
-                                                     (level.icon ? 4 : 0) | (added ? 8 : 0));
-        out.send(p.id, wire.update_mob_effect(p.number, e.id, level.amplifier, duration, flags));
+        if (refresh) changed.insert(e.id);
+        out.send(p.id, wire.update_mob_effect(p.number, e.id, level.amplifier, duration, flags(level, added && !returning)));
     }
 }
 
@@ -175,15 +196,31 @@ void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t 
 void Sessions::avatar_finish(Player& p, net::Outbox& out) {
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
     if (!a.changed.empty()) {
-        out.send(p.id, wire_.update_attributes(p.number, a.changed));
+        const bool returning = std::exchange(a.returning, false);
+        if (!returning) out.send(p.id, wire_.update_attributes(p.number, a.changed));
         const auto seen = followers_.find(p.id);
         if (seen != followers_.end())
             for (const auto viewer : seen->second)
-                if (!a.observed.contains(viewer))
+                if (returning || !a.observed.contains(viewer))
                     out.send(viewer, wire_.update_attributes(clients_.at(viewer).others.at(p.id), a.changed));
         a.changed.clear();
     }
     a.observed.clear();
+    if (a.impulse || a.hurt_velocity) {
+        const auto v = a.impulse.value_or(Vec3{0, -0.0784, 0});
+        const auto dx = v.x - a.told_velocity.x, dy = v.y - a.told_velocity.y, dz = v.z - a.told_velocity.z;
+        const auto change = dx * dx + dy * dy + dz * dz;
+        const auto seen = followers_.find(p.id);
+        if (a.hurt_velocity) out.send(p.id, wire_.entity_motion(p.number, v));
+        if (a.hurt_velocity || change > 1e-7 || (change && v == Vec3{})) {
+            if (seen != followers_.end())
+                for (const auto viewer : seen->second)
+                    out.send(viewer, wire_.entity_motion(clients_.at(viewer).others.at(p.id), v));
+            if (a.impulse) a.told_velocity = v;
+        }
+        a.hurt_velocity = false;
+        a.impulse.reset();
+    }
 }
 
 void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const runtime::Engine& engine, net::Outbox& out) {
@@ -279,21 +316,41 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         }
     }
 
+    Changed changes;
+    const LivingState empty;
+    const auto& previous = fresh ? empty : a.previous->living;
+    LivingState presented;
+    const auto* before = &previous;
+    if (!a.effect_commands.empty()) {
+        presented = previous;
+        commanded_effects(p, a, wire_, out, presented, changes);
+        before = &presented;
+    }
+    for (const auto& packet : a.effect_feedback) out.send(p.id, packet);
+    a.effect_feedback.clear();
     if (life.dead && (fresh || !a.previous->living.dead)) {
         out.send(p.id, wire_.combat_kill(p.number, protocol::nbt::Tag::string(p.profile.name + " died")));
         out.send(p.id, wire_.entity_event(p.number, 3));
         viewers([&](auto id, int n) { out.send(id, wire_.entity_event(n, 3)); });
     }
-    if (!fresh && a.previous->living.hurt_cooldown <= 10 && life.hurt_cooldown > 10 &&
-        (life.health < a.previous->living.health || life.absorption < a.previous->living.absorption)) {
+    a.hold_health = false;
+    if (!fresh && (life.health < previous.health || life.absorption < previous.absorption)) {
         const auto key = p.key();
         const bool struck = std::ranges::any_of(engine.events(), [&](const TraceRecord& e) {
             return e.kind == TraceKind::player_strike && e.a == key.hi && e.b == key.lo;
         });
-        if (!struck) {
+        a.hold_health = struck || living::attribute(previous, Attribute::max_health) > living::attribute(life, Attribute::max_health);
+        if (!struck && previous.hurt_cooldown <= 10 && life.hurt_cooldown > 10) {
             const bool fall = avatar.on_ground && a.previous->fall_distance > 0;
-            const auto type = fall ? "minecraft:fall" : life.air == 0 && a.previous->living.air < 0 ? "minecraft:drown" :
+            const auto active = [&](std::string_view name) {
+                return living::amplifier(*before, effects::id(name).value()).has_value();
+            };
+            const bool drowning = life.air == 0 && a.previous->living.air < 0;
+            const auto type = fall ? "minecraft:fall" : drowning ? "minecraft:drown" :
+                              active("instant_damage") || active("poison") ? "minecraft:magic" :
+                              active("wither") ? "minecraft:wither" :
                               life.fire_ticks > 0 ? "minecraft:on_fire" : "minecraft:generic";
+            a.hurt_velocity = !drowning;
             const auto index = config_.data ? server::registry_index(config_.data->registries, "minecraft:damage_type", type).value_or(0) : 0;
             out.send(p.id, wire_.damage_event(p.number, index));
             viewers([&](auto id, int n) { out.send(id, wire_.damage_event(n, index)); });
@@ -303,20 +360,12 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     }
     for (const auto& packet : a.kill_feedback) out.send(p.id, packet);
     a.kill_feedback.clear();
-    const LivingState empty;
-    const auto& previous = fresh ? empty : a.previous->living;
-    LivingState presented;
-    const auto* before = &previous;
-    if (!a.effect_commands.empty()) {
-        presented = previous;
-        commanded_effects(p, a, wire_, out, presented);
-        before = &presented;
-    }
-    effects_changed(p, wire_, out, before->effects, life.effects);
-    for (const auto& packet : a.effect_feedback) out.send(p.id, packet);
-    a.effect_feedback.clear();
-    auto data = describe(p, avatar, a, client.sprinting);
-    if (const auto d = difference(fresh ? initial() : a.data, data)) {
+    effects_changed(p, wire_, out, before->effects, life.effects, changes, fresh && a.returning);
+    // The preceding tick's effect, air and health metadata follows the
+    // direct effect packets. A refresh can resend identical particles.
+    auto data = describe(p, fresh ? avatar : *a.previous, a, client.sprinting);
+    const bool repeat = std::exchange(a.repeat_particles, !fresh && !changes.empty());
+    if (const auto d = difference(fresh ? initial() : a.data, data, repeat)) {
         out.send(p.id, wire_.player_data(p.number, *d));
         viewers([&](auto id, int n) { out.send(id, wire_.player_data(n, *d)); });
     }
@@ -324,15 +373,31 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
 
     equip slots;
     const ItemStack hidden{};
+    static const auto shield = items::by_name("minecraft:shield").value();
+    const auto equipped_by = [&](int index, bool fallback) {
+        // Only accepted placements and offhand swaps can change the
+        // sound of an otherwise identical piece of equipment.
+        for (const auto& e : engine.events()) {
+            if (e.kind != TraceKind::command_applied) continue;
+            const auto it = actions_.find(e.a);
+            if (it == actions_.end() || it->second.id != p.id) continue;
+            const auto& action = it->second;
+            if (action.creative_slot && action.creative_slot->first == index) return true;
+            if (index == offhand_slot && action.click && action.click->mode == 2 && action.click->button == 40) return false;
+        }
+        return fallback;
+    };
     for (std::uint8_t i = 0; i < a.equipment.size(); ++i) {
         auto& last = a.equipment[i];
         const auto slot = static_cast<equipment::Slot>(i);
         const auto& item = avatar.game_mode == 3 ? hidden : inventory.slots[equipment::inventory_slot(slot, avatar.held)];
         if (last == item) continue;
         if (slot == equipment::Slot::mainhand && last.item != item.item) a.charge = 0;
-        if (!fresh && a.previous->game_mode != 3 && !item.empty() && last.item != item.item) {
+        if (!fresh && a.previous->game_mode != 3 && !item.empty()) {
+            const auto index = equipment::inventory_slot(slot, avatar.held);
+            if (slot == equipment::Slot::offhand && item.item == shield && equipped_by(index, item.item != last.item)) sound(Sound::equip_generic);
             const auto* piece = equipment::wearable(item.item);
-            if (piece && slot == piece->slot) {
+            if (piece && slot == piece->slot && (last.item != item.item || last.components != item.components || equipped_by(index, false))) {
                 const auto effect = static_cast<Sound>(static_cast<unsigned>(Sound::equip_generic) + static_cast<unsigned>(piece->sound));
                 sound(effect);
             }
@@ -343,17 +408,39 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     if (!slots.empty()) viewers([&](auto id, int n) { out.send(id, wire_.set_equipment(n, slots)); });
 
     auto attrs = player::attributes(inventory, config_.data ? config_.data->game.get() : nullptr);
+    if (client.sprinting != avatar.sprinting) {
+        auto& speed = attrs[static_cast<unsigned>(Attribute::movement_speed)].modifiers;
+        if (client.sprinting) speed.push_back(attributes::sprinting);
+        else std::erase(speed, attributes::sprinting);
+    }
+    a.changed = std::exchange(a.next_attributes, {});
     for (std::size_t i = 0; i < attrs.size(); ++i) {
-        const auto& prop = attrs[i];
+        auto& prop = attrs[i];
         const auto type = prop.attribute;
         if (!attributes::synced(type)) continue;
         const bool reach = type == Attribute::block_interaction_range || type == Attribute::entity_interaction_range;
-        if (fresh ? (reach || type == Attribute::movement_speed || !prop.modifiers.empty()) :
-                    prop.modifiers != a.attributes[i].modifiers) {
+        auto& old = a.attributes[i].modifiers;
+        // Unchanged modifiers keep their insertion order. Renewed effects
+        // are removed and appended even for the same amplifier.
+        bool refreshed = false;
+        for (auto id : changes) {
+            const auto effect = attributes::effect_modifier(id, 0);
+            if (!effect || effect->attribute != type) continue;
+            refreshed = true;
+            std::erase_if(old, [&](const auto& m) { return m.id == effect->modifier.id; });
+        }
+        if (!fresh && old.size() && prop.modifiers.size() > 1) {
+            const auto rank = [&](const auto& mod) { return std::ranges::find(old, mod) - old.begin(); };
+            std::stable_sort(prop.modifiers.begin(), prop.modifiers.end(), [&](const auto& x, const auto& y) { return rank(x) < rank(y); });
+        }
+        const bool known = reach || type == Attribute::movement_speed;
+        if (fresh ? (known || !prop.modifiers.empty()) :
+                    refreshed || prop.modifiers != old) {
             a.known.insert(type);
-            a.changed.push_back(prop);
+            (fresh ? a.changed : a.next_attributes).push_back(prop);
         }
     }
+    if (fresh && a.returning && !a.changed.empty()) out.send(p.id, wire_.update_attributes(p.number, a.changed));
     a.attributes = std::move(attrs);
     a.previous = avatar;
 }

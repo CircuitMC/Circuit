@@ -170,6 +170,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.number = view_.allocate_shared();
         if (fits_tickets(home, radius, config_.simulation_distance)) AvatarView::of(client.avatar).spawn = home;
         if (saved) {
+            AvatarView::of(client.avatar).returning = true;
             p.held = saved->held;
             p.yaw = std::fmod(saved->yaw, 360.0f);
             p.pitch = saved->pitch;
@@ -266,7 +267,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         auto& c = clients_.at(id);
         avatar_publish(p, *inventory, engine, out);
         const auto status = std::tuple{avatar.living.health, avatar.food, avatar.saturation};
-        if (c.health != status) {
+        const auto changed = !c.health || std::get<0>(*c.health) != avatar.living.health ||
+                             std::get<1>(*c.health) != avatar.food ||
+                             (std::get<2>(*c.health) == 0) != (avatar.saturation == 0);
+        if (changed && !c.avatar->hold_health) {
             c.health = status;
             out.send(id, wire_.set_health(avatar.living.health, avatar.food, avatar.saturation));
         }
