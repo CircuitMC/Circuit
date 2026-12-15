@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/living.hpp>
+#include <circuit/gameplay/player.hpp>
+#include "player_internal.hpp"
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -68,7 +70,7 @@ Equipment equipped(std::span<const contracts::ItemStack> inventory, std::uint8_t
     return result;
 }
 
-double attribute(const LivingState& s, Attribute a, const Equipment& items, bool creative, bool sprinting) {
+static attributes::Instance instance_of(const LivingState& s, Attribute a, const Equipment& items, bool creative, bool sprinting) {
     attributes::Instance instance{a, {}};
     auto& mods = instance.modifiers;
     if (creative && a == Attribute::block_interaction_range) mods.push_back(attributes::creative_block_range);
@@ -90,14 +92,21 @@ double attribute(const LivingState& s, Attribute a, const Equipment& items, bool
             if (!piece || piece->slot != slot) continue;
             const double value = a == Attribute::armor ? piece->armor : a == Attribute::armor_toughness
                 ? piece->toughness : piece->knockback_resistance;
-            if (value) mods.push_back({equipment::armor_modifier(slot), value, Operation::add_value});
+            // Worn armor contributes even an explicit zero toughness modifier.
+            if (value || (a != Attribute::knockback_resistance && (piece->armor > 0 || piece->toughness > 0)))
+                mods.push_back({equipment::armor_modifier(slot), value, Operation::add_value});
         }
     }
     for (const auto& effect : s.effects) {
         const auto mod = attributes::effect_modifier(effect.id, effect.levels.front().amplifier);
         if (mod && mod->attribute == a) mods.push_back(mod->modifier);
     }
-    return mods.empty() ? attributes::base(a) : attributes::value(instance);
+    return instance;
+}
+
+double attribute(const LivingState& s, Attribute a, const Equipment& items, bool creative, bool sprinting) {
+    const auto instance = instance_of(s, a, items, creative, sprinting);
+    return instance.modifiers.empty() ? attributes::base(a) : attributes::value(instance);
 }
 
 std::optional<std::int32_t> amplifier(const LivingState& s, std::uint8_t id) {
@@ -247,3 +256,42 @@ void finish_tick(LivingState& s) {
     s.absorption = std::min(s.absorption, maximum(s, Attribute::max_absorption));
 }
 } // namespace circuit::gameplay::living
+
+namespace circuit::gameplay::player {
+namespace attr = circuit::gameplay::attributes;
+
+Attributes attributes(const PlayerInventory& inv, const GameData* data) {
+    PlayerAvatar fallback;
+    fallback.game_mode = 0;
+    const auto& p = inv.avatar ? *inv.avatar : fallback;
+    const auto equipped = living::equipped(inv.slots, p.held);
+    Attributes result;
+    for (std::size_t i = 0; i < result.size(); ++i)
+        result[i] = living::instance_of(p.living, static_cast<attr::Attribute>(i), equipped, p.game_mode == 1, p.sprinting);
+    enchanted(data, inv, p, [&](std::size_t slot, const enchantments::Effects& effects, std::int32_t level) {
+        for (const auto& effect : effects.attributes) {
+            auto& mods = result[static_cast<std::size_t>(effect.attribute)].modifiers;
+            const auto& name = effect.ids[slot];
+            std::erase_if(mods, [&](const attr::Modifier& m) { return m.id == name; });
+            mods.push_back({name, effect.amount.at(level), effect.operation});
+        }
+    });
+    return result;
+}
+
+DigEffects dig_effects(const PlayerInventory& inv, const GameData* data) {
+    DigEffects dig;
+    if (inv.avatar) {
+        const auto& living = inv.avatar->living;
+        const auto level = [&](std::string_view name) {
+            return living::amplifier(living, effects::id(name).value()).value_or(-1);
+        };
+        dig.haste = std::max(level("haste"), level("conduit_power"));
+        dig.fatigue = level("mining_fatigue");
+    }
+    const auto all = attributes(inv, data);
+    dig.efficiency = static_cast<float>(attr::value(all[static_cast<unsigned>(attr::Attribute::mining_efficiency)]));
+    dig.submerged = static_cast<float>(attr::value(all[static_cast<unsigned>(attr::Attribute::submerged_mining_speed)]));
+    return dig;
+}
+} // namespace circuit::gameplay::player

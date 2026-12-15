@@ -7,7 +7,7 @@
 namespace circuit::contracts {
 namespace {
 constexpr std::uint8_t magic[4]{'C', 'R', 'P', 'L'};
-// 25: player movement, mode, damage, effects and resume (tags 49 to 53);
+// 25: player movement, mode, damage, effects, resume, respawn, melee and effect flags (tags 49 to 56);
 // 24: closed windows that name their block (tag 35);
 // 23: window buttons of creative players (tag 34);
 // 22: names typed into anvils (tag 32) and experience changes (tag 33);
@@ -144,13 +144,15 @@ private:
 // 45 LoseExperience, 46 PlayerBreak whose tool's wear is spared (tag 8's
 // is not), 47 PlayerUse whose held item's wear is spared (tag 25's is
 // not), 48 WearArmor with the points spared each piece (tag 43 spares none).
-// Tags 49 to 53 belong only to explicit player histories.
+// Tags 49 to 56 belong only to explicit player histories.
 std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerMove>(body)) return 49;
     if (std::holds_alternative<PlayerMode>(body)) return 50;
     if (std::holds_alternative<PlayerHurt>(body)) return 51;
-    if (std::holds_alternative<PlayerEffect>(body)) return 52;
+    if (const auto* e = std::get_if<PlayerEffect>(&body)) return e->hidden || e->ambient ? 56 : 52;
     if (std::holds_alternative<PlayerResume>(body)) return 53;
+    if (std::holds_alternative<PlayerRespawn>(body)) return 54;
+    if (std::holds_alternative<PlayerAttack>(body)) return 55;
     if (const auto* wear = std::get_if<WearArmor>(&body); wear && wear->spared != std::array<std::int32_t, 4>{}) return 48;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->spared) return 47;
     if (const auto* broken = std::get_if<PlayerBreak>(&body); broken && broken->spared) return 46;
@@ -406,6 +408,15 @@ void encode_command(Writer& w, const Command& c) {
             w.put(std::bit_cast<std::uint32_t>(body.yaw));
             w.put(std::bit_cast<std::uint32_t>(body.pitch));
             w.put(static_cast<std::uint8_t>(body.on_ground | (body.sprinting << 1)));
+        } else if constexpr (std::is_same_v<T, PlayerRespawn>) {
+            w.player(body.player);
+            w.vec(body.position);
+        } else if constexpr (std::is_same_v<T, PlayerAttack>) {
+            w.player(body.player);
+            w.player(body.target);
+            w.put(body.charge_ticks);
+            w.put(body.shield_slot);
+            w.put(static_cast<std::uint8_t>(body.sprinting));
         } else if constexpr (std::is_same_v<T, PlayerResume>) {
             w.player(body.player);
             w.put(body.held);
@@ -421,6 +432,7 @@ void encode_command(Writer& w, const Command& c) {
             w.put(body.id);
             w.put(body.amplifier);
             w.put(body.duration);
+            if (body.hidden || body.ambient) w.put(static_cast<std::uint8_t>(body.hidden | (body.ambient << 1)));
         } else if constexpr (std::is_same_v<T, PlayerPresence>) {
             w.player(body.player);
             w.vec(body.position);
@@ -468,15 +480,36 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = body;
         return true;
     }
+    case 54: {
+        PlayerRespawn body;
+        if (!r.player(body.player) || !r.vec(body.position, true)) return false;
+        c.body = body;
+        return true;
+    }
+    case 55: {
+        PlayerAttack body;
+        std::uint8_t sprint;
+        if (!r.player(body.player) || !r.player(body.target) || !r.get(body.charge_ticks) ||
+            !r.get(body.shield_slot) || !r.get(sprint) || sprint > 1) return false;
+        body.sprinting = sprint;
+        c.body = body;
+        return true;
+    }
     case 53: {
         PlayerResume body;
         if (!r.player(body.player) || !r.get(body.held)) return false;
         c.body = body;
         return true;
     }
-    case 52: {
+    case 52: case 56: {
         PlayerEffect body;
         if (!r.player(body.player) || !r.get(body.id) || !r.get(body.amplifier) || !r.get(body.duration)) return false;
+        if (tag == 56) {
+            std::uint8_t flags;
+            if (!r.get(flags) || !flags || flags > 3) return false;
+            body.hidden = (flags & 1) != 0;
+            body.ambient = (flags & 2) != 0;
+        }
         c.body = body;
         return true;
     }

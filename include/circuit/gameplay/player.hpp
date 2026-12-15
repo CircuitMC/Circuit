@@ -2,12 +2,19 @@
 #pragma once
 #include <circuit/contracts/errors.hpp>
 #include <circuit/gameplay/living.hpp>
+#include <circuit/gameplay/survival.hpp>
 
 namespace circuit::gameplay {
 class RuleContext;
 struct PlayerInventory;
 
 namespace player {
+// Indexed by attributes::Attribute, before filtering with attributes::synced.
+// Modifier names from enchantments borrow the supplied game data.
+using Attributes = std::array<attributes::Instance, attributes::count>;
+[[nodiscard]] Attributes attributes(const PlayerInventory&, const GameData* = nullptr);
+[[nodiscard]] DigEffects dig_effects(const PlayerInventory&, const GameData* = nullptr);
+
 // Called for an active avatar in the current dimension. The caller updates
 // presence after an accepted move and handles the transition to dead (drops,
 // removal). Rejected commands leave the avatar, slots and RNG unchanged.
@@ -16,7 +23,8 @@ namespace player {
 [[nodiscard]] contracts::Result<void> hurt(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount);
 // Duration in ticks, -1 for indefinite, 0 to clear the given effect.
 [[nodiscard]] contracts::Result<void> effect(RuleContext&, PlayerInventory&, PlayerAvatar&, std::uint8_t id,
-                                            std::int32_t amplifier, std::int32_t duration);
+                                            std::int32_t amplifier, std::int32_t duration,
+                                            bool hidden = false, bool ambient = false);
 // Once per completed use. The inventory command owns the remainder. Only
 // effects defined by the item itself are available from its numeric id.
 void consume(RuleContext&, PlayerAvatar&, std::uint16_t item);

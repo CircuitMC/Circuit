@@ -35,7 +35,7 @@ constexpr std::string_view manifest_file = "manifest";
 // tag 34, a format 16 record none of tag 35. Formats 7 to 17 write
 // positions and velocities as doubles instead of 1/4096 block units.
 constexpr std::string_view segment_prefix{"CIRCWAL", 7};
-constexpr char segment_format = 18; // v14 player inputs 49 through 53
+constexpr char segment_format = 18; // v14 player inputs 49 through 55
 constexpr char original_segment_format = 17;
 constexpr std::size_t segment_magic_size = 8;
 constexpr std::size_t max_record = std::size_t{64} << 20;
@@ -504,7 +504,8 @@ Status WorldDirectory::append(const contracts::TickInput& input, bool sync) {
     if (rules_id_ != contracts::player_rules && std::ranges::any_of(input.commands, [](const auto& cmd) {
             return std::holds_alternative<contracts::PlayerMove>(cmd.body) || std::holds_alternative<contracts::PlayerMode>(cmd.body) ||
                    std::holds_alternative<contracts::PlayerHurt>(cmd.body) || std::holds_alternative<contracts::PlayerEffect>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerResume>(cmd.body);
+                   std::holds_alternative<contracts::PlayerResume>(cmd.body) || std::holds_alternative<contracts::PlayerRespawn>(cmd.body) ||
+                   std::holds_alternative<contracts::PlayerAttack>(cmd.body);
         })) return std::unexpected("player command requires a player history");
     if (input.tick != last_tick_ + 1) return std::unexpected(std::format("tick {} does not follow {}", input.tick, last_tick_));
     const auto payload = contracts::encode_tick_input(input);

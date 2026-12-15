@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include "memory_fs.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/runtime/strict.hpp>
+#include <circuit/storage/world_directory.hpp>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <span>
+
+namespace {
+using namespace circuit::test;
+namespace runtime = circuit::runtime;
+namespace storage = circuit::storage;
+
+constexpr circuit::entity::Uuid ns{11, 90};
+constexpr PlayerKey alice{1, 1}, bob{2, 2}, carol{3, 3};
+constexpr Vec3 west{1.5, 1, 1.5}, east{3.5, 1, 1.5}, south{3.5, 1, 2.5};
+
+WorldDump initial() {
+    WorldDump state;
+    state.entity_namespace = ns;
+    state.next_entity_id = 1;
+    return state;
+}
+
+ItemStack item(std::string_view name) { return {items::by_name(name).value(), 1}; }
+
+struct Fight {
+    const VersionBundle& bundle;
+    runtime::EngineOptions options;
+    storage::Checkpoint before;
+    std::unique_ptr<runtime::Engine> oracle, server;
+    Admissions admit;
+
+    Fight(const char* id, std::shared_ptr<const GameData> data = {})
+        : bundle(**BundleRegistry::select_for_replay(id, player_rules)), before{id, std::string(player_rules), 7, initial(), {}} {
+        options.overworld_floor_y = 0;
+        options.data = std::move(data);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, options, &before.state);
+        server = runtime::server_engine_factory()(bundle, 7, options, &before.state);
+        step({ticket(1, {}, 0), SetGameRule{"naturalRegeneration", 0}, PlayerPresence{alice, west}, PlayerMode{alice, 0},
+              PlayerPresence{bob, east}, PlayerMode{bob, 0}, PlayerPresence{carol, south}, PlayerMode{carol, 0}});
+    }
+
+    void step(std::vector<CommandBody> commands) {
+        const auto input = admit(std::move(commands));
+        const auto snapshot = storage::decode_checkpoint(storage::encode_checkpoint(before), {.expected_entity_namespace = ns}).value();
+        auto strict = runtime::strict_engine_factory()(bundle, 7, options, &snapshot.state);
+        oracle->advance(input);
+        strict->advance(input);
+        server->advance(input);
+        before.state = oracle->dump();
+        require(strict->dump() == before.state && server->dump() == before.state, "combat state after restore");
+        require(strict->trace() == oracle->trace() && strict->events() == oracle->events() &&
+                strict->changes() == oracle->changes() && strict->persistence() == oracle->persistence(),
+                "restored strict combat observations");
+        require(server->trace().empty() && server->events() == strict->events(), "ordered combat without diagnostics");
+    }
+
+    PlayerInventory inv(PlayerKey key) const { return server->player(key).value(); }
+    float health(PlayerKey key) const { return inv(key).avatar->living.health; }
+    auto strikes() const { return of_kind(server->events(), TraceKind::player_strike); }
+};
+
+CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attack bytes in the replay and WAL") {
+    const TickInput respawn{1, {{1, PlayerRespawn{alice, {1, 0, -2}}}}};
+    const TickInput attack{1, {{1, PlayerAttack{alice, bob, 0x4030201, 45, true}}}};
+    const std::uint8_t reborn[]{
+        1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, 54,0,
+        1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0,
+        0,0,0,0,0,0,240,63, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,192};
+    const std::uint8_t hit[]{
+        1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, 55,0,
+        1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0,
+        2,0,0,0,0,0,0,0, 2,0,0,0,0,0,0,0, 1,2,3,4,45,1};
+    for (const auto& input : {respawn, attack}) {
+        const std::span<const std::uint8_t> frozen = input == respawn ? std::span<const std::uint8_t>(reborn)
+                                                                     : std::span<const std::uint8_t>(hit);
+        const auto bytes = std::as_bytes(frozen);
+        require(std::ranges::equal(encode_tick_input(input), bytes) && decode_tick_input(bytes).value() == input, "fixed tick bytes");
+        require(!decode_tick_input(bytes, {}, true, true, true, false) && !decode_tick_input(bytes.first(bytes.size() - 1)),
+                "no legacy or incomplete records");
+        for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+            ReplayLog log{id, std::string(player_rules), 7, {input}, std::string(bundle.rules->block_registry)};
+            const auto encoded = encode_replay(log).value();
+            require(encoded.size() >= bytes.size() && encoded.at(4) == std::byte{25} &&
+                    std::ranges::equal(std::span(encoded).last(bytes.size()), bytes) && decode_replay(encoded).value() == log,
+                    "v14 replay");
+            MemoryFilesystem fs;
+            {
+                storage::WorldDirectory dir(fs, "/active", id, log.rules_id, ns);
+                dir.checkpoint({id, log.rules_id, 7, initial(), {}}).value();
+                dir.append(input, true).value();
+            }
+            auto durable = fs.crashed();
+            const auto names = durable.list("/active").value();
+            const auto segment = std::ranges::find_if(names, [](const auto& name) { return name.starts_with("wal-"); });
+            require(segment != names.end(), "WAL segment");
+            const auto wal = durable.read_file(Path("/active") / *segment).value();
+            require(wal.size() == bytes.size() + 24 && wal.at(7) == std::byte{18} &&
+                    std::ranges::equal(std::span(wal).subspan(24), bytes), "exact WAL 18 payload");
+            const auto recovery = storage::WorldDirectory(durable, "/active", id, log.rules_id, ns).recover().value().value();
+            require(recovery.inputs == log.ticks && recovery.notes.empty(), "synced input survives a crash");
+            log.rules_id = std::string(identity_rules);
+            require(!encode_replay(log), "no player inputs in v13");
+            storage::WorldDirectory old(fs, "/old", id, log.rules_id, ns);
+            old.checkpoint({id, log.rules_id, 7, initial(), {}}).value();
+            require(!old.append(input, true) && !old.last_tick(), "v13 log refuses player input");
+            old.append({1, {}}, true).value();
+        }
+    }
+    auto bad = encode_tick_input(attack);
+    bad.back() = std::byte{2};
+    require(!decode_tick_input(bad), "reserved attack flags");
+}
+
+CIRCUIT_TEST("player combat rejects unavailable targets and stale or malformed actions without creating a player") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        f.step({PlayerAttack{alice, alice, 20}, PlayerAttack{alice, bob, -1}, PlayerAttack{alice, bob, 40, 46},
+                PlayerAttack{alice, {4, 9}, 20}, PlayerRespawn{{4, 9}, west}, PlayerRespawn{alice, west},
+                PlayerPresence{bob, {8.2, 1, 1.5}}, PlayerAttack{alice, bob, 20},
+                PlayerPresence{bob, east, true}, PlayerAttack{alice, bob, 20},
+                PlayerPresence{alice, {}, false, false}, PlayerAttack{alice, carol, 20}});
+        require(of_kind(f.server->events(), TraceKind::command_rejected).size() == 9 && f.strikes().empty(), "reject invalid combat");
+        require(!f.server->player({4, 9}) && f.health(alice) == 20 && f.health(bob) == 20 && f.health(carol) == 20, "no side effects");
+    }
+}
+
+CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve order on each version") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        f.step({SetPlayerSlot{alice, 36, item("minecraft:iron_sword")}, PlayerMove{alice, west, 0, 0, true},
+                PlayerMove{bob, east, 0, 0, true}, PlayerMove{carol, south, 0, 0, true},
+                PlayerAttack{alice, bob, 30}});
+        const auto blows = f.strikes();
+        require(blows.size() == 2 && blows[0].a == bob.hi && (blows[0].c & strike::sweep) && blows[0].c >> 32 == 3 &&
+                blows[1].a == carol.hi && (blows[1].c & strike::secondary), "primary before sweep");
+        require(f.health(bob) == 14 && f.health(carol) == 19 && f.inv(alice).slots[36].damage == 1, "sword cost once");
+        const auto impulses = of_kind(f.server->events(), TraceKind::player_impulse);
+        require(impulses.size() == 2 && bits_double(impulses[0].a) == 0.4 &&
+                std::abs(bits_double(impulses[0].b) - 0.3608) < 1e-6, "standing knock");
+        const auto factor = f.bundle.protocol < 772 ? 1.0 : 0.5;
+        require(std::abs(bits_double(impulses[1].a) - 0.4 * factor * 2 / std::sqrt(5.0)) < 1e-6,
+                "sweep and hurt knock order");
+        f.step({PlayerAttack{alice, bob, 0}});
+        require(f.health(bob) == 14 && f.inv(alice).slots[36].damage == 1 && !(f.strikes().at(0).c & strike::hit),
+                "cooldown rejects the weak second swing");
+        for (int i = 0; i < 10; ++i) f.step({});
+        f.step({PlayerPresence{bob, {6.2, 1, 1.5}}, PlayerAttack{alice, bob, 100, 255, true}});
+        require(f.health(bob) == 8 && (f.strikes().at(0).c & strike::sprint), "charged sprint within observed reach");
+    }
+}
+
+CIRCUIT_TEST("player combat checks shield hand and facing before wear, axe disable and knockback") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        for (const bool axe : {true, false}) {
+            Fight f(id);
+            f.step({SetPlayerSlot{alice, 36, item(axe ? "minecraft:iron_axe" : "minecraft:iron_sword")},
+                    SetPlayerSlot{bob, 45, item("minecraft:shield")}, PlayerMove{bob, east, 90, 0, true},
+                    PlayerAttack{alice, bob, 30, 45}});
+            const auto flags = f.strikes().at(0).c;
+            require((flags & strike::blocked) && bool(flags & strike::disabled) == axe && !(flags & strike::hit), "blocked");
+            require(f.health(bob) == 20 && f.inv(bob).slots[45].damage == (axe ? 10 : 7) &&
+                    !f.inv(alice).slots[36].damage, "shield wear and no weapon wear");
+            f.step({PlayerMove{bob, east, -90, 0, true}, PlayerAttack{alice, bob, 30, 45}});
+            require(f.health(bob) == (axe ? 11 : 14) && !(f.strikes().at(0).c & strike::blocked), "facing away");
+        }
+    }
+}
+
+CIRCUIT_TEST("player combat removes multiple dead presences and respawns once through a checkpoint") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        for (const bool keep : {true, false}) {
+            Fight f(id);
+            f.step({SetGameRule{"keepInventory", keep}, SetPlayerSlot{alice, 36, item("minecraft:iron_sword")},
+                    PlayerResume{bob, 3}, SetPlayerSlot{bob, 39, item("minecraft:stone")},
+                    ChangeExperience{bob, 3, true, true}, PlayerEffect{bob, effects::id("speed").value(), 3, 200},
+                    PlayerHurt{bob, 15, static_cast<std::uint8_t>(Harm::fall)},
+                    PlayerHurt{carol, 19, static_cast<std::uint8_t>(Harm::fall)}});
+            for (int i = 0; i < 10; ++i) f.step({});
+            f.step({PlayerMove{alice, west, 0, 0, true}, PlayerAttack{alice, bob, 20}, PlayerAttack{bob, alice, 20}});
+            require(f.health(bob) == 0 && f.health(carol) == 0 && f.before.state.overworld().presences.size() == 1 &&
+                    of_kind(f.server->events(), TraceKind::command_rejected).size() == 1, "dead players leave immediately");
+            const Vec3 spawn{8.5, 1, 3.5};
+            f.step({PlayerRespawn{bob, {std::numeric_limits<double>::infinity(), 0, 0}}, PlayerRespawn{bob, spawn},
+                    PlayerRespawn{bob, east}});
+            const auto inv = f.inv(bob);
+            PlayerAvatar reset;
+            reset.position = spawn;
+            reset.game_mode = 0;
+            reset.held = 3;
+            reset.living.ticks_alive = 1;
+            require(inv.avatar == reset && inv.slots[39].empty() != keep && inv.xp_level == (keep ? 3 : 0),
+                    "fresh life and effects, same key, selected hand and retained experience policy");
+            require(of_kind(f.server->events(), TraceKind::command_rejected).size() == 2 &&
+                    f.before.state.overworld().presences.size() == 2, "single respawn");
+        }
+    }
+}
+
+CIRCUIT_TEST("player combat critical hits check movement, sprint and blindness") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        for (int variant = 0; variant < 3; ++variant) {
+            Fight f(id);
+            f.step({SetPlayerSlot{alice, 36, item("minecraft:iron_sword")}, PlayerPresence{alice, {1.5, 4, 1.5}},
+                    PlayerMove{alice, {1.5, 2, 1.5}, 0, 0, false},
+                    PlayerEffect{alice, effects::id("blindness").value(), 0, variant == 1 ? 100 : 0},
+                    PlayerAttack{alice, bob, 20, 255, variant == 2}});
+            const auto flags = f.strikes().at(0).c;
+            require(f.health(bob) == (variant ? 14 : 11) && bool(flags & strike::critical) == (variant == 0) &&
+                    bool(flags & strike::sprint) == (variant == 2), "only an unobstructed falling hit is critical");
+        }
+    }
+}
+
+CIRCUIT_TEST("player combat resolves enchanted damage, unbreaking, thorns, fire and a lethal reflection") {
+    auto data = std::make_shared<GameData>();
+    data->enchantments_of = [](const auto&, bool) {
+        return std::vector<std::pair<std::uint32_t, int>>{{7, 1}, {8, 1}};
+    };
+    using enchantments::EntityEffect;
+    auto& sword = data->enchantment_effects[7];
+    sword.slots = enchantments::slot_bit(equipment::Slot::mainhand);
+    sword.damage.emplace_back().value.a = 3;
+    sword.knockback.emplace_back().value.a = 1;
+    auto& spared = sword.item_damage.emplace_back();
+    spared.chance.a = 1;
+    spared.requirement.emplace().items = {"minecraft:iron_sword"};
+    auto& fire = sword.post_attack.emplace_back();
+    fire.affected = enchantments::Party::victim;
+    fire.effects.emplace_back().a.a = 4;
+    auto& helmet = data->enchantment_effects[8];
+    helmet.slots = enchantments::slot_bit(equipment::Slot::head);
+    auto& protect = helmet.protection.emplace_back();
+    protect.value.a = 5;
+    protect.requirement.emplace().direct = true;
+    auto& reflect = helmet.post_attack.emplace_back();
+    reflect.enchanted = enchantments::Party::victim;
+    auto& spikes = reflect.effects.emplace_back();
+    spikes.kind = EntityEffect::Kind::damage;
+    spikes.damage_type = "minecraft:thorns";
+    spikes.a.a = spikes.b.a = 2;
+    auto& cost = reflect.effects.emplace_back();
+    cost.kind = EntityEffect::Kind::wear;
+    cost.a.a = 2;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        for (const bool lethal : {false, true}) {
+            Fight f(id, data);
+            if (lethal) {
+                f.step({PlayerHurt{alice, 18, static_cast<std::uint8_t>(Harm::fall)}});
+                for (int i = 0; i < 10; ++i) f.step({});
+            }
+            f.step({SetPlayerSlot{alice, 36, item("minecraft:iron_sword")},
+                    SetPlayerSlot{bob, 5, item("minecraft:iron_helmet")}, PlayerAttack{alice, bob, 30}});
+            const auto hits = f.strikes();
+            require(hits.size() == 2 && (hits[0].c & strike::enchanted) && (hits[1].c & strike::thorns) &&
+                    hits[1].a == alice.hi && bool(hits[1].c & strike::killed) == lethal, "thorns after damage");
+            const auto received = damage::after_enchantments(damage::after_armor(9, 2, 0), 5);
+            require(f.health(alice) == (lethal ? 0 : 18) && f.health(bob) == 20 - received, "melee protection");
+            require(f.inv(bob).slots[5].damage == 4 && f.inv(alice).slots[36].empty() == lethal &&
+                    !f.inv(alice).slots[36].damage, "armor and thorns wear, weapon spared");
+            require(f.inv(bob).avatar->living.fire_ticks == (lethal ? damage::not_burning : 80), "ignition after burn");
+            if (!lethal) {
+                f.step({});
+                require(f.inv(bob).avatar->living.fire_ticks == 79, "fire continues after restore");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("player combat old visible effects and extended flags preserve replay and restore semantics") {
+    for (const std::uint8_t flags : {0, 1, 2, 3}) {
+        const PlayerEffect effect{alice, 1, 2, 500, bool(flags & 1), bool(flags & 2)};
+        const TickInput input{1, {{1, effect}}};
+        const std::uint8_t frozen[]{
+            1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, static_cast<std::uint8_t>(flags ? 56 : 52),0,
+            1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0, 1, 2,0,0,0, 244,1,0,0, flags};
+        const auto bytes = std::as_bytes(std::span(frozen).first(sizeof(frozen) - !flags));
+        require(std::ranges::equal(encode_tick_input(input), bytes) && decode_tick_input(bytes).value() == input &&
+                !decode_tick_input(bytes, {}, true, true, true, false), "effect tag and flags");
+        if (flags) {
+            auto bad = encode_tick_input(input);
+            bad.back() = std::byte{};
+            require(!decode_tick_input(bad), "reject alternative encoding of 52");
+            bad.back() = std::byte{4};
+            require(!decode_tick_input(bad), "reject unknown flags");
+        }
+        for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+            Fight f(id);
+            f.step({effect});
+            f.step({});
+            const auto level = f.inv(alice).avatar->living.effects.at(0).levels.at(0);
+            require(level == effects::Level{2, 498, effect.ambient, !effect.hidden, !effect.hidden}, "restore effect flags");
+        }
+    }
+}
+} // namespace

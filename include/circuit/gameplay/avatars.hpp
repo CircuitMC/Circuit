@@ -11,6 +11,13 @@ namespace circuit::gameplay {
 // Apply the same inventory and experience plans on a lethal command
 // and on a lethal tick. Caller removes the dead player's presence.
 void player_death(RuleContext&, contracts::PlayerKey, const PlayerAvatar&);
+// Fire aspect starts after this tick's burn, including for a player
+// who left in the same batch. A new life cancels the old ignition.
+using Ignitions = std::map<contracts::PlayerKey, std::int32_t>;
+void apply_ignitions(RuleContext&, const Ignitions&);
+// A sweep or reflected damage can remove several presences in one command.
+[[nodiscard]] contracts::Result<std::vector<contracts::PlayerKey>> apply_attack(
+    RuleContext&, const contracts::PlayerAttack&, std::uint64_t admission, Ignitions&);
 // Returns true when a death removed a presence.
 bool tick_avatars(RuleContext&, std::map<contracts::PlayerKey, Presence>&);
 } // namespace circuit::gameplay

@@ -471,6 +471,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     ++time_;
     appearances_.clear();
     trace_.clear();
+    gameplay::Ignitions ignitions;
     auto weather_rng = weather_stream(seed_, time_);
     // Light during this tick follows the blocks as they are now, at its start.
     for (const auto level : contracts::level_order) {
@@ -499,10 +500,15 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         else if (identities_ && !identities_->admit(c.body)) ticket_result = std::unexpected(contracts::ErrorCode::occupied);
         else if (const auto* add = std::get_if<contracts::AddTicket>(&c.body)) ticket_result = tickets_.add(*add, c.dimension, time_, bundle_.limits);
         else if (const auto* rem = std::get_if<contracts::RemoveTicket>(&c.body)) ticket_result = tickets_.remove(rem->ticket);
-        else if (gameplay::avatar_input(c.body)) {
+        else if (const auto* attack = std::get_if<contracts::PlayerAttack>(&c.body)) {
+            const auto dead = gameplay::apply_attack(*ctx_, *attack, c.admission, ignitions);
+            if (!dead) ticket_result = std::unexpected(dead.error());
+            else for (const auto& key : *dead) at(c.dimension).presences.erase(key);
+        } else if (gameplay::avatar_input(c.body)) {
             const auto presence = gameplay::apply_avatar(*ctx_, c.body);
             if (!presence) ticket_result = std::unexpected(presence.error());
             else {
+                if (std::holds_alternative<contracts::PlayerRespawn>(c.body)) ignitions.erase(presence->player);
                 for (auto& l : levels_) l.presences.erase(presence->player);
                 if (presence->present)
                     at(c.dimension).presences[presence->player] = {presence->player, presence->position, presence->spectator, presence->held};
@@ -565,6 +571,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         if (awake) run_entities(level);
         if (awake) run_block_entities(level);
     }
+    gameplay::apply_ignitions(*ctx_, ignitions);
     // The maps players hold explore once every level ran, serially like the
     // commands.
     if (!maps_.empty()) {

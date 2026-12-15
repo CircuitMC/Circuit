@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/gameplay/context.hpp>
+
+namespace circuit::gameplay::player {
+template <class F>
+void enchanted(const GameData* data, const PlayerInventory& inv, const PlayerAvatar& p, F f) {
+    if (!data || !data->enchantments_of) return;
+    for (std::size_t i = 0; i < equipment::slot_count; ++i) {
+        const auto slot = static_cast<equipment::Slot>(i);
+        const auto& stack = inv.slots[equipment::inventory_slot(slot, p.held)];
+        if (stack.empty()) continue;
+        for (const auto& [id, level] : data->enchantments_of(stack.components, false)) {
+            const auto it = data->enchantment_effects.find(id);
+            if (it != data->enchantment_effects.end() && (it->second.slots & enchantments::slot_bit(slot)))
+                f(i, it->second, level);
+        }
+    }
+}
+
+living::Hit hit(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount, bool direct = false);
+std::int32_t wear(RuleContext&, const contracts::ItemStack&, std::int32_t amount);
+bool can_crit(RuleContext&, const PlayerAvatar&);
+} // namespace circuit::gameplay::player
