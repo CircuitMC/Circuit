@@ -142,6 +142,12 @@ public:
         if (it == l->block_entities.end() || it->first != pos) return std::optional<gameplay::BlockEntity>{};
         return std::optional(it->second);
     }
+    std::optional<gameplay::Entity> appearance(DimensionId level, contracts::EntityId id) const override {
+        const auto& appearances = oracle_->appearances();
+        const auto it = appearances.find({level, id});
+        if (it == appearances.end()) return std::nullopt;
+        return it->second;
+    }
     std::optional<gameplay::Entity> entity(DimensionId level, contracts::EntityId id) const override {
         const auto* l = find_level(after_, level);
         if (!l) return std::nullopt;

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/food.hpp>
+#include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <array>
 #include <cmath>
@@ -668,8 +670,9 @@ Plan plan(RuleContext& ctx, const contracts::ConsumeItem& c) {
     for (const auto& presence : ctx.presences())
         if (presence.player == c.player && presence.held < 9) selected = static_cast<std::uint8_t>(contracts::hotbar_first + presence.held);
     return [&ctx, c, selected] {
-        if (c.creative) return;
         auto& inv = ctx.player(c.player);
+        if (inv.avatar) player::consume(ctx, *inv.avatar, c.stack.item);
+        if (c.creative) return;
         auto& slot = inv.slots[c.slot];
         const auto left = food::remainder(c.stack.item);
         if (--slot.count == 0) {
@@ -837,6 +840,10 @@ Plan plan(RuleContext& ctx, const contracts::ChangeExperience& c) {
 Plan plan(RuleContext&, const contracts::AddTicket&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::RemoveTicket&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::PlayerPresence&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerMode&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerEffect&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerHurt&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerMove&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::LevelsStarted&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetGameRule&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetDayTime&) { return std::unexpected(ErrorCode::unknown_command); }
@@ -844,7 +851,34 @@ Plan plan(RuleContext&, const contracts::SetWeather&) { return std::unexpected(E
 Plan plan(RuleContext&, const contracts::SetDifficulty&) { return std::unexpected(ErrorCode::unknown_command); }
 } // namespace
 
+void player_death(RuleContext& ctx, contracts::PlayerKey key, const PlayerAvatar& a) {
+    if (ctx.game_rule("keepInventory")) return;
+    auto at = a.position;
+    at.y += 1.32;
+    detail::plan_death(ctx, {key, at}).value()();
+    plan(ctx, contracts::LoseExperience{key, a.position, a.game_mode != 3}).value()();
+}
+
 void apply_command(RuleContext& ctx, const contracts::Command& command) {
+    if (ctx.bundle().rules->id == contracts::player_rules) {
+        // A stale click must not act as a creative hand after a mode or slot change.
+        const auto matches = [&](auto& use, bool survival) {
+            const auto* inv = ctx.peek_player(use.player);
+            if (!inv || !inv->avatar || !ctx.presence_of(use.player)) return false;
+            const auto& a = *inv->avatar;
+            return a.game_mode != 3 && (a.game_mode == 0) == survival &&
+                   (use.slot == contracts::offhand_slot || use.slot == contracts::hotbar_first + a.held);
+        };
+        const auto* use = std::get_if<contracts::PlayerUse>(&command.body);
+        const auto* item = std::get_if<contracts::PlayerUseItem>(&command.body);
+        const auto* mine = std::get_if<contracts::PlayerBreak>(&command.body);
+        const auto* eat = std::get_if<contracts::ConsumeItem>(&command.body);
+        if ((use && !matches(*use, use->survival)) || (item && !matches(*item, item->survival)) ||
+            (mine && !matches(*mine, mine->survival)) || (eat && !matches(*eat, !eat->creative))) {
+            ctx.record(TraceKind::command_rejected, {}, command.admission, static_cast<std::uint64_t>(ErrorCode::not_usable));
+            return;
+        }
+    }
     const auto planned = std::visit([&](const auto& body) { return plan(ctx, body); }, command.body);
     if (!planned) {
         ctx.record(TraceKind::command_rejected, {}, command.admission, static_cast<std::uint64_t>(planned.error()));

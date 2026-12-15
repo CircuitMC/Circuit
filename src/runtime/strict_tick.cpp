@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/avatars.hpp>
 #include "strict_world.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/sky.hpp>
@@ -51,8 +52,9 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs) {
                 if (prior != previous.tickets.end() && prior->id == remove->ticket)
                     level(prior->dimension).tickets_changed = true;
             }
-        } else if (auto* p = std::get_if<contracts::PlayerPresence>(&body)) {
-            if (p->held > 8) result = invalid;
+        } else if (gameplay::avatar_input(body)) {
+            const auto p = gameplay::apply_avatar(*this, body);
+            if (!p) result = std::unexpected(p.error());
             else {
                 const bool nearby = bundle().rules->random_ticks == contracts::RandomTickRange::block_ticking_near_player;
                 for (auto& lv : levels) {
@@ -172,6 +174,7 @@ void StrictWorld::chunks() {
         node.key() = e.id;
         lv.by_id.insert(std::move(node));
         const auto cell = block_of(e.position);
+        appearances.emplace(std::pair{dimension(), e.id}, e);
         record(TraceKind::entity_loaded, cell, e.id.value, prior.value, gameplay::entity_payload(e));
         const auto vec = [&](TraceKind kind, contracts::Vec3 v) {
             record(kind, cell, contracts::double_bits(v.x), contracts::double_bits(v.y), contracts::double_bits(v.z));
@@ -267,6 +270,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
     }
     for (auto& lv : levels) lv->store.resume(header.time);
     if (identities) identities->begin(previous);
+    appearances.clear();
     records.clear();
     commands(inputs);
     for (auto id : contracts::level_order) {
@@ -281,6 +285,10 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         random_ticks();
         block_events();
         if (gameplay::level_awake(busy, header.time, lv.last_active, header.started)) {
+            if (bundle().rules->id == contracts::player_rules && !lv.players.empty()) {
+                root(Phase::entities, 0);
+                if (gameplay::tick_avatars(*this, lv.players)) lv.random_order.reset();
+            }
             tick_entities();
             tick_block_entities();
         }

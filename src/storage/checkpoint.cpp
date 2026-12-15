@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <cstdlib>
+#include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/level_random.hpp>
@@ -24,6 +25,7 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
+// 55: v14 worlds add a persistent avatar to each player inventory;
 // 54: explicit identity snapshots store the namespace after the world
 // entity counter and each persistent UUID after its current logical id;
 // 53: beacons have rules of their own: their block entities keep their
@@ -251,10 +253,29 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Bloc
     }
 }
 
+void encode_avatar(Writer& w, const gameplay::PlayerAvatar& a) {
+    if (!gameplay::living::valid(a)) throw std::invalid_argument("invalid player avatar");
+    w.u8(static_cast<std::uint8_t>(a.dimension)).f64(a.position.x).f64(a.position.y).f64(a.position.z);
+    w.f32(a.yaw).f32(a.pitch).u8(a.game_mode).u8(a.held).boolean(a.on_ground).boolean(a.sprinting).f64(a.fall_distance);
+    w.varint(a.food).f32(a.saturation).f32(a.exhaustion).varint(a.food_timer);
+    const auto& life = a.living;
+    w.f32(life.health).f32(life.absorption).varint(life.fire_ticks).varint(life.air).varint(life.frozen_ticks);
+    w.varint(life.hurt_cooldown).f32(life.last_hurt).varlong(static_cast<std::int64_t>(life.ticks_alive)).boolean(life.dead);
+    w.varint(static_cast<std::int32_t>(life.effects.size()));
+    for (const auto& effect : life.effects) {
+        w.u8(effect.id).varint(static_cast<std::int32_t>(effect.levels.size()));
+        for (const auto& l : effect.levels)
+            w.varint(l.amplifier).varint(l.duration).boolean(l.ambient).boolean(l.particles).boolean(l.icon);
+    }
+}
+
 // Writes the body: time, the entity id counter, the levels, tickets, players
 // and extras. `blocks(level, i)` gives the sections of column i of a level.
 template <class Blocks>
 void encode_body(Writer& w, const Checkpoint& c, Blocks blocks) {
+    const bool players = c.rules_id == contracts::player_rules;
+    if (!gameplay::valid_avatars(c.state, players)) throw std::invalid_argument("invalid checkpoint players");
+    if (players && !c.state.entity_namespace) throw std::invalid_argument("player rules require persistent identities");
     const auto& s = c.state;
     w.varlong(static_cast<std::int64_t>(s.time)).varlong(static_cast<std::int64_t>(s.next_entity_id));
     if (s.entity_namespace) {
@@ -307,6 +328,11 @@ void encode_body(Writer& w, const Checkpoint& c, Blocks blocks) {
         for (const auto r : p.known_crafting) w.varlong(r);
         w.varint(p.table_recipe);
         for (const auto& st : p.beacon) stack(w, st);
+        if (players) w.boolean(p.avatar.has_value());
+        if (p.avatar) {
+            if (!players) throw std::invalid_argument("player avatar under legacy rules");
+            encode_avatar(w, *p.avatar);
+        }
     }
     w.varint(s.last_map_id).varint(static_cast<std::int32_t>(s.maps.size()));
     for (const auto& m : s.maps) {
@@ -699,7 +725,33 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
     return true;
 }
 
+bool decode_avatar(BodyReader& b, gameplay::PlayerAvatar& a) {
+    std::uint8_t dimension{};
+    if (!b.get(b.r.u8(), dimension) || !b.vec(a.position) || !b.get(b.r.f32(), a.yaw) || !b.get(b.r.f32(), a.pitch) ||
+        !b.get(b.r.u8(), a.game_mode) || !b.get(b.r.u8(), a.held) || !b.get(b.r.boolean(), a.on_ground) ||
+        !b.get(b.r.boolean(), a.sprinting) || !b.get(b.r.f64(), a.fall_distance) || !b.get(b.r.varint(), a.food) ||
+        !b.get(b.r.f32(), a.saturation) || !b.get(b.r.f32(), a.exhaustion) || !b.get(b.r.varint(), a.food_timer)) return false;
+    a.dimension = static_cast<contracts::DimensionId>(dimension);
+    auto& life = a.living;
+    std::size_t effects{};
+    if (!b.get(b.r.f32(), life.health) || !b.get(b.r.f32(), life.absorption) || !b.get(b.r.varint(), life.fire_ticks) ||
+        !b.get(b.r.varint(), life.air) || !b.get(b.r.varint(), life.frozen_ticks) || !b.get(b.r.varint(), life.hurt_cooldown) ||
+        !b.get(b.r.f32(), life.last_hurt) || !b.u64(life.ticks_alive) || !b.get(b.r.boolean(), life.dead) ||
+        !b.count(effects, 7) || effects > gameplay::effects::count) return false;
+    life.effects.resize(effects);
+    for (auto& effect : life.effects) {
+        std::size_t count{};
+        if (!b.get(b.r.u8(), effect.id) || !b.count(count, 5) || count == 0 || count > 256) return false;
+        effect.levels.resize(count);
+        for (auto& l : effect.levels)
+            if (!b.get(b.r.varint(), l.amplifier) || !b.get(b.r.varint(), l.duration) || !b.get(b.r.boolean(), l.ambient) ||
+                !b.get(b.r.boolean(), l.particles) || !b.get(b.r.boolean(), l.icon)) return false;
+    }
+    return gameplay::living::valid(a);
+}
+
 bool decode_body(BodyReader& b, Checkpoint& c) {
+    if ((b.version == detail::player_format) != (c.rules_id == contracts::player_rules)) return false;
     auto& s = c.state;
     if (b.version >= 7) {
         std::size_t levels = 0;
@@ -925,7 +977,11 @@ bool decode_body(BodyReader& b, Checkpoint& c) {
                 for (auto& st : p.beacon)
                     if (!b.stack(st)) return false;
             p.player = {static_cast<std::uint64_t>(hi), static_cast<std::uint64_t>(lo)};
-            s.players.push_back(p);
+            if (b.version >= detail::player_format) {
+                bool present{};
+                if (!b.get(b.r.boolean(), present) || (present && !decode_avatar(b, p.avatar.emplace()))) return false;
+            }
+            s.players.push_back(std::move(p));
         }
     }
     if (b.version >= 49) {
@@ -1006,7 +1062,8 @@ std::vector<std::byte> dump_body(const Checkpoint& checkpoint) {
 std::vector<std::byte> seal(const Checkpoint& checkpoint, const std::vector<std::byte>& body, const CheckpointOptions& options) {
     const auto compressed = protocol::deflate_bytes(body, options.compression_level);
     Writer w;
-    w.raw(protocol::as_bytes(magic)).i32(checkpoint.state.entity_namespace ? detail::identity_format : detail::legacy_format);
+    w.raw(protocol::as_bytes(magic)).i32(checkpoint.rules_id == contracts::player_rules ? detail::player_format :
+                                         checkpoint.state.entity_namespace ? detail::identity_format : detail::legacy_format);
     w.string(checkpoint.bundle_id, 64).string(checkpoint.rules_id, 128).string(gameplay::registry::id(), 64);
     w.i64(static_cast<std::int64_t>(checkpoint.seed));
     w.i64(static_cast<std::int64_t>(checkpoint.state.time));
@@ -1092,7 +1149,7 @@ std::expected<Checkpoint, std::string> decode_checkpoint(std::span<const std::by
     const auto m = r.raw(magic.size());
     if (!m || !std::equal(m->begin(), m->end(), protocol::as_bytes(magic).begin())) return std::unexpected("not a checkpoint");
     const auto v = r.i32();
-    if (!v || *v < 1 || *v > detail::identity_format) return std::unexpected("unsupported checkpoint version");
+    if (!v || *v < 1 || *v > detail::player_format) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
     const auto bundle = r.string(64), rules = r.string(128);
     std::string registry(version_4_registry);
@@ -1116,6 +1173,7 @@ std::expected<Checkpoint, std::string> decode_checkpoint(std::span<const std::by
     if (!body) return std::unexpected("checkpoint body does not inflate");
     BodyReader b{Reader(*body), {}, *v};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
+    if (!gameplay::valid_avatars(c.state, *v == detail::player_format)) return std::unexpected("invalid checkpoint players");
     if (*v < 13) // no level random saved: each level's starts as in a new world
         for (auto& l : c.state.levels) l.random = gameplay::initial_level_random(c.seed, l.dimension, {}).state();
     if (c.state.time != static_cast<std::uint64_t>(*tick)) return std::unexpected("checkpoint tick mismatch");

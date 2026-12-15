@@ -171,6 +171,11 @@ public:
         return std::optional<BlockEntity>{};
     }
     std::optional<PlayerInventory> player(PlayerKey key) const override { return inventory(world_.current, key); }
+    std::optional<Entity> appearance(DimensionId level, EntityId id) const override {
+        const auto it = world_.appearances.find({level, id});
+        if (it == world_.appearances.end()) return std::nullopt;
+        return it->second;
+    }
     std::optional<Entity> entity(DimensionId id, EntityId key) const override {
         if (auto* e = world_.level(id).find(key)) return *e;
         return std::nullopt;

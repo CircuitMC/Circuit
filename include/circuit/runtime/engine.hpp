@@ -147,6 +147,11 @@ public:
     // canonical state has no inventory for this key.
     [[nodiscard]] virtual std::optional<gameplay::PlayerInventory> player(contracts::PlayerKey key) const;
     // An entity of the level; nullopt when it is in no level or another one.
+    // At birth or return in the most recent tick, before movement, pickup
+    // or removal. Unlike the trace this owns the UUID and stack components.
+    [[nodiscard]] virtual std::optional<gameplay::Entity> appearance(contracts::DimensionId, contracts::EntityId) const {
+        return std::nullopt;
+    }
     [[nodiscard]] virtual std::optional<gameplay::Entity> entity(contracts::DimensionId level, contracts::EntityId id) const = 0;
     // Block and sky light as read by the rules during the last tick, from
     // its starting state (the restored state before the first advance).

@@ -11,6 +11,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/entity/uuid.hpp>
 #include <circuit/gameplay/block.hpp>
+#include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/maps.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
 #include <circuit/gameplay/weather.hpp>
@@ -379,9 +380,12 @@ struct PlayerInventory {
     float xp_progress{};
     std::int32_t xp_total{};
     Tick xp_ready{};
+    // Persistent player rules retain an avatar even with no items or
+    // connection. Its PlayerKey is the durable player UUID.
+    std::optional<PlayerAvatar> avatar{};
     [[nodiscard]] bool empty() const noexcept {
         const auto none = [](const ItemStack& s) { return s.empty(); };
-        return cursor.empty() && drag_stage == 0 && std::ranges::all_of(slots, none) && std::ranges::all_of(table, none) && table_recipe == -1
+        return !avatar && cursor.empty() && drag_stage == 0 && std::ranges::all_of(slots, none) && std::ranges::all_of(table, none) && table_recipe == -1
             && std::ranges::all_of(cutter, none) && cutter_recipe == -1 && std::ranges::all_of(smith, none)
             && std::ranges::all_of(grind, none) && std::ranges::all_of(loom, none) && loom_pattern == -1
             && std::ranges::all_of(anvil, none) && anvil_name.empty() && anvil_cost == 0 && std::ranges::all_of(enchant, none)

@@ -188,6 +188,9 @@ struct VersionBundle {
 // reference traces continue to select their original rules.
 inline constexpr std::string_view identity_rules = "circuit-reference-rules-v13";
 
+inline constexpr std::string_view player_rules = "circuit-reference-rules-v14";
+constexpr bool persistent_rules(std::string_view id) noexcept { return id == identity_rules || id == player_rules; }
+
 class BundleRegistry {
 public:
     static std::span<const VersionBundle> candidates() noexcept;

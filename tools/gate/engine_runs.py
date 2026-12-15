@@ -8,8 +8,8 @@ VERSIONS = ("1.21.8", "1.21.4")
 
 def expected_rows(catalogue, engine):
     """The reviewed inputs are independent of directory walks in the tests."""
-    def row(program, version, name, seed=0, restores=0, packs="none", result="PASS"):
-        return (program + "_tests", engine, "java-" + version, packs, str(seed), name, result, "1", str(restores))
+    def row(program, version, name, seed=0, restores=0, packs="none", result="PASS", starts=1):
+        return (program + "_tests", engine, "java-" + version, packs, str(seed), name, result, str(starts), str(restores))
 
     for version in VERSIONS:
         yield row("evidence", version, "placement", 7)
@@ -20,6 +20,13 @@ def expected_rows(catalogue, engine):
         if not fields:
             continue
         kind, name, *params = fields
+        if kind == "recovery":
+            seed, restores = map(int, params)
+            if restores < 1:
+                raise ValueError(f"no restored state for {name}")
+            for version in VERSIONS:
+                yield row("storage", version, name, seed, restores, starts=0)
+            continue
         if kind == "scenario":
             seed, samples = map(int, params)
             if samples < 1:

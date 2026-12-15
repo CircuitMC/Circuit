@@ -190,6 +190,7 @@ EntityId StrictWorld::spawn_entity(const Entity& prototype) {
     auto& e = *entries.emplace_back(std::make_unique<Entity>(prototype));
     e.id = {header.next_entity_id};
     if (identities) e.uuid = identities->birth(e.id);
+    appearances.emplace(std::pair{dimension(), e.id}, e);
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
     lv.update_activity(c);

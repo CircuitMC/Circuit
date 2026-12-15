@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/avatars.hpp>
 #include "oracle.hpp"
 #ifdef CIRCUIT_BENCH_RESOURCES
 #include "../../tools/bench/resources.hpp"
@@ -137,6 +138,7 @@ public:
         auto e = prototype;
         e.id = id;
         if (o_.identities_) e.uuid = o_.identities_->birth(id);
+        o_.appearances_.emplace(std::pair{dimension(), id}, e);
         ++o_.next_entity_id_;
         lv().entities[id] = e;
         return id;
@@ -256,7 +258,7 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
         at(level).random_tick = gameplay::initial_random_tick(seed, level, level_random_seed);
     }
     if (state) restore(*state);
-    else if (bundle.rules->id == contracts::identity_rules) throw std::invalid_argument("oracle: missing persistent world namespace");
+    else if (contracts::persistent_rules(bundle.rules->id)) throw std::invalid_argument("oracle: missing persistent world namespace");
 }
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump& state,
@@ -266,7 +268,8 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
-    if (bundle_.rules->id == contracts::identity_rules) identities_.emplace(state);
+    if (!gameplay::valid_avatars(state, bundle_.rules->id == contracts::player_rules)) bad("player avatar");
+    if (contracts::persistent_rules(bundle_.rules->id)) identities_.emplace(state);
     else if (state.has_entity_identity()) bad("persistent entity identities require newer rules");
     time_ = state.time;
     next_entity_id_ = state.next_entity_id;
@@ -466,6 +469,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     failed_ = true; // Cleared only when the whole tick completes.
     if (identities_) identities_->begin(dump());
     ++time_;
+    appearances_.clear();
     trace_.clear();
     auto weather_rng = weather_stream(seed_, time_);
     // Light during this tick follows the blocks as they are now, at its start.
@@ -495,12 +499,14 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         else if (identities_ && !identities_->admit(c.body)) ticket_result = std::unexpected(contracts::ErrorCode::occupied);
         else if (const auto* add = std::get_if<contracts::AddTicket>(&c.body)) ticket_result = tickets_.add(*add, c.dimension, time_, bundle_.limits);
         else if (const auto* rem = std::get_if<contracts::RemoveTicket>(&c.body)) ticket_result = tickets_.remove(rem->ticket);
-        else if (const auto* presence = std::get_if<contracts::PlayerPresence>(&c.body); presence && presence->held > 8)
-            ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
-        else if (const auto* presence = std::get_if<contracts::PlayerPresence>(&c.body)) {
-            for (auto& l : levels_) l.presences.erase(presence->player);
-            if (presence->present)
-                at(c.dimension).presences[presence->player] = {presence->player, presence->position, presence->spectator, presence->held};
+        else if (gameplay::avatar_input(c.body)) {
+            const auto presence = gameplay::apply_avatar(*ctx_, c.body);
+            if (!presence) ticket_result = std::unexpected(presence.error());
+            else {
+                for (auto& l : levels_) l.presences.erase(presence->player);
+                if (presence->present)
+                    at(c.dimension).presences[presence->player] = {presence->player, presence->position, presence->spectator, presence->held};
+            }
         } else if (std::holds_alternative<contracts::LevelsStarted>(c.body)) {
             started_ = time_ - 1;
             restart_weather(weather_);
@@ -552,6 +558,10 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         const bool awake = level_awake(active, time_, at(level).last_active, started_);
         run_random_ticks(level);
         run_block_events(level);
+        if (awake && bundle_.rules->id == contracts::player_rules && !at(level).presences.empty()) {
+            ctx_->begin_root(Phase::entities, 0);
+            gameplay::tick_avatars(*ctx_, at(level).presences);
+        }
         if (awake) run_entities(level);
         if (awake) run_block_entities(level);
     }
@@ -646,6 +656,7 @@ void Oracle::apply_levels(DimensionId level) {
         e.tick_count = 0;
         const auto cell = contracts::block_of(e.position);
         ctx_->use_level(level);
+        appearances_.emplace(std::pair{level, e.id}, e);
         ctx_->record(TraceKind::entity_loaded, cell, e.id.value, old.value, gameplay::entity_payload(e));
         ctx_->record(TraceKind::entity_spawn_position, cell, contracts::double_bits(e.position.x), contracts::double_bits(e.position.y),
                      contracts::double_bits(e.position.z));

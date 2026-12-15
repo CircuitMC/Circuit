@@ -48,6 +48,7 @@ public:
 
     // Executes one tick. A capacity failure throws and leaves the oracle unusable.
     void advance(const std::vector<contracts::Command>& commands);
+    [[nodiscard]] const auto& appearances() const noexcept { return appearances_; }
     [[nodiscard]] const std::vector<contracts::TraceRecord>& trace() const noexcept { return trace_; }
     [[nodiscard]] gameplay::WorldDump dump() const;
     [[nodiscard]] contracts::Tick time() const noexcept { return time_; }
@@ -131,6 +132,7 @@ private:
     std::int32_t last_map_id_{-1};
     std::map<std::int32_t, gameplay::MapData> maps_;
     std::uint64_t next_entity_id_{1};
+    std::map<std::pair<contracts::DimensionId, contracts::EntityId>, gameplay::Entity> appearances_;
     std::vector<contracts::TraceRecord> trace_;
     std::array<std::unique_ptr<LightSnapshot>, contracts::dimension_count> light_;
     std::unique_ptr<Context> ctx_;
