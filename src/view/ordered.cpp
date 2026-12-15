@@ -112,6 +112,7 @@ void Sessions::restore(const gameplay::WorldDump& state) {
     if (!players_.empty() || published_) throw std::logic_error("restore requires a fresh session set");
     for (const auto& event : state.overworld().block_events)
         queued_[{event.pos, static_cast<std::uint64_t>(event.block), event.event}].push_back(event.param);
+    if (config_.use_spawn_radius) spawn_radius_ = gameplay::game_rule_value(bundle_, state.game_rules, "spawnRadius");
     published_ = state.time;
     weather_ = state.weather;
 }
@@ -157,6 +158,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             } else if (a.hand) {
                 hand = HandAction{a.id, *a.hand, a.dropped};
             } else if (a.collected) {
+                client.collected_orb |= a.orb;
                 for (const auto& [id, other] : clients_) {
                     const auto number = view_.network_id(id, {level, *a.collected});
                     if (!number || (a.id != id && !other.others.contains(a.id))) continue;

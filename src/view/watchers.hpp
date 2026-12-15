@@ -19,6 +19,7 @@ public:
     bool join(std::shared_ptr<net::Peer> peer, contracts::ChunkKey center, std::uint8_t radius,
               net::Outbox* initial = nullptr);
     void move(net::ConnId id, contracts::ChunkKey center, std::uint8_t radius);
+    void resend(net::ConnId id);
     void leave(net::ConnId id);
 
     // Initial entity candidates come from exactly the snapshots sent to

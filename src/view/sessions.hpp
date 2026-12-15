@@ -2,6 +2,7 @@
 #pragma once
 #include "entities.hpp"
 #include <circuit/contracts/commands.hpp>
+#include <circuit/gameplay/rng.hpp>
 #include <chrono>
 #include <deque>
 #include <functional>
@@ -33,6 +34,9 @@ public:
         std::shared_ptr<const server::ServerData> data{};
         std::function<bool(protocol::Uuid)> entity_occupied{};
         bool allow_local_commands{};
+        // Enable world spawn selection for a spawn callback that supplies
+        // the shared world center instead of a per-player position.
+        bool use_spawn_radius{};
     };
 
     struct Player {
@@ -137,7 +141,7 @@ private:
         std::optional<Window> window{};
         std::optional<net::ConnId> camera{};
         bool resync{}, experience{}, initialized{};
-        bool first_vitals{};
+        bool first_vitals{}, health_after_slots{}, collected_orb{};
         std::size_t advancements{};
         std::array<contracts::ItemStack, contracts::player_slots - 5> book_items{};
         std::vector<std::size_t> used{};
@@ -165,7 +169,7 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, closing{};
+        bool dropped{}, closing{}, orb{};
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
     void open_window(const Player&, contracts::BlockPos, const runtime::Engine&, net::Outbox&);
@@ -201,6 +205,9 @@ private:
     std::optional<std::int64_t> day_time_;
     std::optional<bool> daylight_;
     gameplay::Weather weather_{};
+    gameplay::Rng spawn_rng_{0};
+    std::int32_t spawn_radius_{};
+    contracts::Vec3 spawn_point(contracts::Vec3 home, const runtime::Engine& engine);
 
     float dig_progress(const Player&, contracts::BlockPos, const runtime::Engine&) const;
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,

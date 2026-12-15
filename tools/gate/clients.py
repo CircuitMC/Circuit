@@ -193,8 +193,10 @@ def run_protocol(case, entry, server, folder, port):
     folder.mkdir()
     jar = Path(require_env("CIRCUIT_VANILLA_JAR_" + case.version.replace(".", "_"))).resolve(strict=True)
     config = folder / "server.properties"
+    # player-data measures the default radius before switching it to zero.
+    radius = 10 if entry.scenario == "player-data" else 0
     config.write_text(f"game-version=java-{case.version}\nvanilla-server-jar={jar}\n"
-                      "allow-local-commands=true\nplayer-rules=true\ngame-mode=creative\ngame-rule.spawnRadius=0\n"
+                      f"allow-local-commands=true\nplayer-rules=true\ngame-mode=creative\ngame-rule.spawnRadius={radius}\n"
                       "entity-namespace=05bfe2b5-9f84-461c-9b88-de5500006300\n")
     args = argparse.Namespace(server=server, out=folder, cpus=None,
                               probes=require_env("CIRCUIT_PROBE_DIR"), references=require_env("CIRCUIT_REFERENCE_DIR"),

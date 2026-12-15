@@ -23,6 +23,8 @@ The default rules check basic movement distance and world boundaries. Players ke
 
 To test locally, enable `allow-local-commands=true` in a private offline configuration. Anyone who can reach that listener may use `/tp <x> <y> <z>`, `/tp @s <x> <y> <z> <yaw> <pitch>`, `/gamemode creative`, `/gamemode survival`, `/difficulty <name>` and `/gamerule <name> <value>`. Teleports use absolute coordinates. To target another connected player, supply their exact name after `/tp` or after the mode in `/gamemode`. With player rules enabled, `/gamemode spectator` lets the player observe other players and inspect chests. `/recipe give` and `/recipe take` require the recipe book from the configured data packs. `/time` and `/weather` change the world for everyone, as do difficulty and rule changes. Keep this option disabled when forwarding connections.
 
+The local command handler also accepts absolute and relative block coordinates for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept the player's name, `@s`, `@p` or the online player set. These test-world controls do not implement a complete operator console or general selector language.
+
 ## Configuration
 
 Pass a UTF-8 text file with `--config <path>`. Use one `key=value` per line. Blank lines and lines starting with `#` are ignored. Command-line values override the file. Additional `--data-pack` entries follow any packs in the file.
@@ -68,7 +70,7 @@ game-rule.spawnChunkRadius=1
 
 ## Saves and entity IDs
 
-The server takes exclusive ownership of the world directory. Start with an empty or missing directory. A nonempty directory must contain a Circuit manifest. Keep unrelated files, links, subdirectories and Java world data elsewhere. It writes inputs before advancing each tick and saves full checkpoints. After an interruption it restores the latest usable checkpoint and replays the durable log. For a shorter window of potential data loss, set `log-sync-ticks=1`. Reopening a world with pending log entries requires the data packs used to record them.
+The server takes exclusive ownership of the world directory. Start with an empty or missing directory. A nonempty directory must contain a Circuit manifest. Keep unrelated files, links, subdirectories and Java world data elsewhere. It writes inputs before advancing each tick. A [column generation](PERSISTENCE.md#column-generations) reuses unchanged columns and records a consistent index of all saved columns. Opening a first-generation world for play upgrades the directory layout in place. Back up the entire directory before the first open. After an interruption it restores the latest usable checkpoint and replays the durable log. For a shorter window of potential data loss, set `log-sync-ticks=1`. Reopening a world with pending log entries requires the data packs used to record them.
 
 The default rule set is v12 with checkpoint format 53. For persistent entity UUIDs, choose a distinct nonzero, lower-case namespace UUID for a new world and pass it with `--entity-namespace`. This selects v13 and format 54. Keep the UUID with the world's backup records and provide it on every open, including exports. This option cannot convert an existing v12 world. Back up the original before testing any different server build.
 
@@ -85,7 +87,7 @@ The server restores a living overworld player's position, rotation, selected hot
 
 Movement goes through the simulation's distance, loaded-column and collision checks. A rejected position sends the player back to the last accepted location. A block action submitted together with a position change may need a retry after the move resolves. If a player reconnects before the last movement has been checked, the new session waits for confirmation of the final position before accepting movement or block interactions. The chosen hotbar slot survives disconnects even when a move is rejected.
 
-Death ends the session and the world retains the dead character. Respawn, dimension changes and spectator sessions are unavailable. Login refuses dead players, spectators and players saved outside the overworld. Use a separate trial world and keep backups.
+The death screen persists across disconnects. New players and respawns use the world's `spawnRadius` rule, initially 10. The server checks up to 16 loaded columns within a radius capped at 64 and falls back to the world spawn. Set `game-rule.spawnRadius=0` in a new world's configuration to use the center. Inventory and experience follow the world's death rules. The server supports spectator sessions in the overworld and refuses players saved in another dimension. Keep a backup of your trial world.
 
 ## Data and world tools
 
@@ -114,5 +116,3 @@ The server's fixture commands exercise the strict runtime. The separate `circuit
 "$server" --record-fixture tests/fixtures/skeletons/hopper_chain.ctrace --output /tmp/hopper.ctrace
 "$server" --diff-fixtures /tmp/hopper.ctrace tests/fixtures/reference/hopper_chain.ctrace
 ```
-
-The local command handler also accepts absolute and relative block coordinates for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept the player's name, `@s`, `@p` or the online player set. These test-world controls do not implement a complete operator console or general selector language.

@@ -4,6 +4,7 @@
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace circuit::view {
 using namespace contracts;
@@ -157,11 +158,19 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             if (c.advancements != count) c.experience = true;
             c.advancements = count;
         }
-        if (!c.window && !c.resync && !c.experience && c.dirty.empty() && c.predictions.empty()) continue;
+        const bool orb = std::exchange(c.collected_orb, false);
+        if (!c.window && !c.resync && !c.experience && !c.health_after_slots &&
+            c.dirty.empty() && c.predictions.empty()) continue;
         const auto current = engine.player(players_.at(id).key());
         const gameplay::PlayerInventory empty{};
         const auto& inventory = current ? *current : empty;
         c.items = inventory.slots;
+        // The points left after mending are published before the repaired items.
+        const auto experience = [&] {
+            if (c.experience && (!inventory.avatar || !inventory.avatar->living.dead))
+                out.send(id, wire_.set_experience(inventory.xp_progress, inventory.xp_level, inventory.xp_total));
+        };
+        if (orb) experience();
         // Each insertion made while closing a menu is a separate packet.
         // It uses the player's inventory numbering, independent of the
         // window number and its monotonically increasing state.
@@ -198,7 +207,12 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
                 else out.send(id, wire_.container_slot(0, next(), static_cast<std::int16_t>(slot), correct));
             }
         }
-        if (c.experience) out.send(id, wire_.set_experience(inventory.xp_progress, inventory.xp_level, inventory.xp_total));
+        if (c.health_after_slots) {
+            const auto& [health, food, saturation] = *c.health;
+            out.send(id, wire_.set_health(health, food, saturation));
+            c.health_after_slots = false;
+        }
+        if (!orb) experience();
         c.grid_resends = 0;
         c.predictions.clear();
         c.dirty.clear();

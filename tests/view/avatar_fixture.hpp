@@ -30,11 +30,12 @@ struct Host {
     std::size_t read{};
 
     Host(const char* version, std::string_view rules, const WorldDump* state = nullptr, std::uint8_t mode = 0,
-         bool commands = false, std::shared_ptr<const server::ServerData> data = {})
+         bool commands = false, std::shared_ptr<const server::ServerData> data = {}, bool spread = false)
         : bundle(**BundleRegistry::select_for_replay(version, rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{2, 2, 1, 64, 1000, start, mode};
               config.allow_local_commands = commands;
+              config.use_spawn_radius = spread;
               config.data = data;
               return config;
           }(), queue), wire(bundle.protocol) {

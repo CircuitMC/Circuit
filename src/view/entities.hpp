@@ -27,6 +27,7 @@ public:
     // A login can stage the center before its first position correction.
     bool join(std::shared_ptr<net::Peer> peer, Camera camera, net::Outbox* initial = nullptr);
     void move(net::ConnId id, Camera camera);
+    void resend_chunks(net::ConnId id) { chunks_.resend(id); }
     void leave(net::ConnId id);
 
     // Includes chunk publication. Call after every tick, also when paused
