@@ -327,8 +327,8 @@ constexpr std::array reference_v4_mechanisms{
         "status and what runs; changes take effect in each level's chunk stage after its scheduled ticks; "
         "dropped chunks keep their pending ticks' remaining delay and resume two ticks after a reload "
         "(ring_blocks, unload_reload). Live worlds can keep a column at border for one tick after entity "
-        "activity or a block write (arrow_reload, tnt_duper_reload, tnt_reload_pending). New columns load "
-        "immediately. Variable asynchronous loading remains outside the comparison."},
+        "activity or a block write (arrow_reload, tnt_duper_reload, tnt_reload_pending). Gaps remain for "
+        "asynchronous loading. New columns load immediately and reload timing is fixed."},
     MechanismEntry{"light", l0_exact, l0_exact, harness_trace,
         "Block light and sky light from each state's emission, dampening and occlusion shape, following the "
         "blocks as they stood at the end of the previous tick, read by rules in every phase (light_spread, sky_light, "
