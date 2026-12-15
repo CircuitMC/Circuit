@@ -1,0 +1,11 @@
+{
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "client/rotate"
+  ],
+  "note": "Local player commands support direct and relative angles, world, relative and local points, and player anchors.",
+  "deviations": [
+    "General selectors, non-player targets, permissions, command suggestions and exact error replies"
+  ]
+}

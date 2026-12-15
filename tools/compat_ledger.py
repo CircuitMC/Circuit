@@ -385,7 +385,21 @@ def build(inputs):
     resources = inputs["resources"]
     case_doc = inputs["cases"]
     manifests = inputs["manifests"]
-    inventories = inputs["inventories"]
+    inventories = dict(inputs["inventories"])
+    for b in bundles:
+        # The public tables may refer to a command tree from an earlier
+        # release. Keep those files reproducible from their original source.
+        extra = manifests[b].get("additional_commands_from_report", [])
+        if extra:
+            kinds = dict(inventories[b]["kinds"])
+            original = kinds["command"]
+            if not isinstance(extra, list) or any(not isinstance(n, str) or not n for n in extra):
+                raise Failure(f"{b}: invalid additional commands")
+            if set(extra).intersection(original["names"]) or len(set(extra)) != len(extra):
+                raise Failure(f"{b}: duplicate additional commands")
+            kinds["command"] = dict(original, names=sorted(original["names"] + extra),
+                                    source=original["source"] + " + official commands.json")
+            inventories[b] = dict(inventories[b], kinds=kinds)
     packages = inputs["packages"]["packages"]
     if not isinstance(packages, list) or not all(isinstance(p, dict) for p in packages):
         raise Failure("compatibility/packages.json: packages must be a list of objects")

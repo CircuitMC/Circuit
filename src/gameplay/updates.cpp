@@ -215,7 +215,8 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         if (*d == contracts::opposite(s.facing()) && !head_has_base(ctx, target, s)) set_block(ctx, target, blocks::air());
         break;
     case BlockType::other:
-        if (falls(s)) schedule_fall(ctx, target);
+        if (is_bubble_column(s) || is_bubble_base(s)) bubble_shape_update(ctx, target, s, *d);
+        else if (falls(s)) schedule_fall(ctx, target);
         else if (is_connector(s)) connector_shape_update(ctx, target, s, *d);
         else if (is_stairs(s)) stairs_shape_update(ctx, target, s, *d);
         else if (is_attached_stem(s) && attached_stem_shape_update(ctx, target, s, *d)) {}
@@ -277,6 +278,7 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
     case BlockType::other:
         // Every change of lava hardens it or schedules its next fluid tick.
         if (is_lava(state)) lava_changed(ctx, pos, state);
+        else if (is_bubble_base(state)) schedule(ctx, TickList::block, pos, state.type(), 20, 0);
         else if (falls(state)) schedule_fall(ctx, pos);
         // TNT placed or moved in where redstone reaches it is primed.
         else if (is_tnt(state) && !is_tnt(previous)) check_tnt(ctx, pos);

@@ -1,0 +1,9 @@
+{
+  "name": "Performance of independent islands",
+  "milestone": "C12",
+  "packages": [
+    "ISL1"
+  ],
+  "impl": "missing",
+  "evidence": "none"
+}

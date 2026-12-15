@@ -2,7 +2,7 @@
   "name": "Item stacks with count, stack size and damage",
   "milestone": "C1",
   "packages": [
-    "UNASSIGNED"
+    "PL1"
   ],
   "impl": "partial",
   "evidence": "compared",

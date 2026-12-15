@@ -1,13 +1,11 @@
 {
-  "name": "Performance under accepted semantics",
+  "name": "Single-threaded performance under accepted semantics",
   "milestone": "C12",
   "packages": [
     "RT1",
-    "ISL1",
-    "WL1",
-    "UNASSIGNED"
+    "PF1"
   ],
   "impl": "missing",
   "evidence": "none",
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with RT1, ISL1, WL1. First generation: Profiles of the declared subset"
+  "note": "Both versions must meet the whole-server target on the same revision that passes the behavior checks."
 }

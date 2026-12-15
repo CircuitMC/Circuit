@@ -6,9 +6,9 @@
   ],
   "impl": "partial",
   "evidence": "none",
-  "note": "The official jar's built-in pack, then directories and archives in configured order; later files replace earlier ones, tag files merge; pack formats checked",
+  "note": "Vanilla from the official jar, followed by configured directories and archives. Format-specific overlays select one file per path inside a pack. Later packs override resources and merge or replace tags.",
   "deviations": [
-    "no pack selection, filters, overlays or /reload",
-    "the experimental packs inside the jar are not loaded"
+    "No runtime pack selection, filters or /reload",
+    "Only --data-report can inspect one built-in experiment at a time. Experimental gameplay and client feature negotiation are unavailable."
   ]
 }

@@ -8,9 +8,12 @@ import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
 import compat_ledger  # noqa: E402
+import official_inventory  # noqa: E402
+import vanilla_coverage as coverage  # noqa: E402
 
 
 def setUpModule():
@@ -38,6 +41,85 @@ def setUpModule():
     compat_ledger.trace_cases, compat_ledger.referenced_packets = trace_cases, referenced_packets
     unittest.addModuleCleanup(setattr, compat_ledger, "trace_cases", read_traces)
     unittest.addModuleCleanup(setattr, compat_ledger, "referenced_packets", read_packets)
+
+
+class Coverage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.ledger, cls.manifests, errors = compat_ledger.produce(INPUTS)
+        if errors:
+            raise ValueError(errors)
+
+    def test_groups_and_profiles(self):
+        self.assertEqual(coverage.validate(self.ledger, self.manifests), [])
+        profiles = set()
+        ids = set()
+        for row in coverage.rows(self.ledger, self.manifests):
+            key = (row["bundle"], row["profile"], row["id"])
+            self.assertNotIn(key, ids)
+            ids.add(key)
+            if row["kind"] == "profile":
+                profiles.add(key[:2])
+                continue
+            self.assertTrue(row["owner"] and row["packages"] and row["source"] and row["tests"])
+            self.assertNotIn(compat_ledger.HOLDING, row["packages"])
+            if row["profile"] != "default":
+                self.assertEqual((row["impl"], row["evidence"], row["cases"]), ("unknown", "none", []))
+        self.assertEqual(profiles, {(b, p) for b in self.ledger["versions"] for p in coverage.PROFILES})
+
+    def test_wrong_pack_order_duplicate_missing_flag(self):
+        for damage in (lambda p: p[1]["packs"].reverse(), lambda p: p.append(p[1]),
+                       lambda p: p.pop(), lambda p: p[1]["feature_flags"].pop()):
+            manifests = copy.deepcopy(self.manifests)
+            damage(next(iter(manifests.values()))["profiles"])
+            self.assertTrue(coverage.validate(self.ledger, manifests))
+
+    def test_independent_performance_obligations(self):
+        first = self.ledger["versions"][0]
+        rows = {r["id"]: r for r in coverage.features(self.ledger, first, "default")}
+        self.assertEqual(rows["V36.performance"]["group"], "B1")
+        self.assertEqual(rows["V36.island_performance"]["group"], "phase4")
+        self.assertEqual(rows["V36.worker_performance"]["group"], "phase5")
+        self.assertEqual(rows["V36.endurance"]["group"], "A6")
+        self.assertFalse({"ISL1", "WL1"} & set(rows["V36.performance"]["packages"]))
+
+    def test_trace_locations_are_version_specific(self):
+        for b, m in self.manifests.items():
+            cases = {c["id"]: c for c in coverage.observations(self.ledger, b, m)}
+            boat = cases["case/trace/boat_motion"]
+            directory = "reference_traces" if boat["status"] == "passing" else "open_traces"
+            self.assertEqual(boat["location"], m["circuit_schemas"][directory] + "/boat_motion.ctrace")
+            self.assertEqual(len(boat["sha256"]), 64)
+            self.assertIn("V21.boats", boat["features"])
+
+    def test_pack_contributors_are_profile_specific(self):
+        path = "data/minecraft/tags/item/synthetic.json"
+        observed = ({}, {"vanilla": {path: "a"}, "trade_rebalance": {path: "b"}, "redstone_experiments": {}})
+        for profile in ("default", "redstone_experiments", "trade_rebalance"):
+            row, = coverage.resources(observed, profile)
+            self.assertEqual(row["sources"], {"vanilla": "a", "trade_rebalance": "b"}
+                             if profile == "trade_rebalance" else {"vanilla": "a"})
+
+    def test_official_artifacts_required(self):
+        manifest = self.manifests["java-1.21.4"]
+        variable = "CIRCUIT_VANILLA_JAR_1_21_4"
+        with mock.patch.dict(os.environ, {variable: ""}):
+            with self.assertRaisesRegex(ValueError, "required"):
+                official_inventory.collect(manifest)
+        with mock.patch.dict(os.environ, {variable: __file__}):
+            with self.assertRaisesRegex(ValueError, "does not match"):
+                official_inventory.collect(manifest)
+
+    def test_command_tree_supplement_and_drift(self):
+        command = next(f for f in self.ledger["features"] if f["id"] == "command/minecraft:rotate")
+        self.assertNotEqual(command["versions"]["java-1.21.4"]["impl"], "not_applicable")
+        names = {"command": [], **{"registry/" + name: [] for name in
+                 ("block", "item", "entity_type", "mob_effect", "particle_type", "attribute")}}
+        names["registry/item"].append("air")
+        with self.assertRaisesRegex(ValueError, "rotate"):
+            coverage.reconcile(self.ledger, "java-1.21.4", names)
+        self.assertEqual(list(official_inventory.command_paths({"children": {"rotate": {
+            "type": "literal", "children": {"target": {"type": "argument"}}}}})), ["rotate", "rotate <target>"])
 
 
 class Mutations(unittest.TestCase):
@@ -95,8 +177,12 @@ class LedgerValidation(Mutations):
         self.assert_rejected(lambda i: self.mechanic(i, "V28", "poi").update(impl="partial", evidence="compared"), "needs a case")
 
     def test_compared_evidence_needs_a_passing_case(self):
-        # The boat trace fails in Circuit: it cannot back a compared claim alone.
-        self.assert_rejected(lambda i: self.mechanic(i, "V21", "boats").update(cases=["trace/boat_motion"]), "needs a passing case")
+        def failing_observation(i):
+            # This negative control must still fail after all open traces pass.
+            i["cases"]["cases"].append(dict(id="test/failure", kind="black_box", status="failing",
+                                            versions=i["families"]["versions"], location="test", description="test"))
+            self.mechanic(i, "V21", "boats").update(cases=["test/failure"])
+        self.assert_rejected(failing_observation, "needs a passing case")
 
     def test_mismatch_needs_a_failing_case(self):
         self.assert_rejected(lambda i: self.mechanic(i, "V14", "dust").update(evidence="mismatch"), "needs a failing case")
@@ -200,18 +286,17 @@ class WorkPackages(Mutations):
     def test_the_holding_entry_takes_no_new_mechanic(self):
         holding = compat_ledger.HOLDING
         listed = self.package(INPUTS, holding)["mechanics"]
-        self.assertIn("V17.tnt_block", listed)
-        self.assertNotIn("V17.explosions", listed)
+        self.assertEqual(listed, [])
         self.assert_rejected(lambda i: self.mechanic(i, "V17", "explosions").update(packages=[holding]),
                              f"package {holding}: takes no mechanic besides those it lists, but V17.explosions names it")
         self.assert_rejected(lambda i: self.package(i, holding).pop("mechanics"),
                              f"package {holding}: needs the list of the mechanics it holds")
         self.assert_rejected(lambda i: self.package(i, holding)["mechanics"].append("V17.no_such_mechanic"),
                              f"package {holding}: lists V17.no_such_mechanic, which is not a mechanic")
-        self.assert_rejected(lambda i: self.package(i, holding)["mechanics"].append(listed[0]),
+        self.assert_rejected(lambda i: self.package(i, holding)["mechanics"].extend(["V17.tnt_block"] * 2),
                              f"package {holding}: mechanics must be a list of mechanic ids without repeats")
-        # A mechanic may leave the entry; the list is then longer than needed, which is allowed.
-        self.assertEqual(self.errors_for(lambda i: self.mechanic(i, "V17", "tnt_block").update(packages=["EF5"])), [])
+        # A holding list can outlive a reassignment.
+        self.assertEqual(self.errors_for(lambda i: self.package(i, holding)["mechanics"].append("V17.tnt_block")), [])
 
     def test_malformed_packages(self):
         self.assert_rejected(lambda i: i["packages"]["packages"].append("EF1"), "packages.json: packages must be a list of objects")

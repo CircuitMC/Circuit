@@ -98,6 +98,7 @@ private:
     void request_move(Player& player, const server::intent::Move& move);
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
     void leave(net::ConnId id, net::Outbox& out);
+    static protocol::nbt::Tag display_name(const Player&, bool modern);
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
     bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);

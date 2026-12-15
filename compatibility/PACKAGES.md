@@ -13,13 +13,13 @@ Sizes are relative: S is up to 3 sub-tasks, M 4 to 8, L 9 to 20, XL more or a ne
 | EF1 Harness extension | M | planned | — | — | 1 | 1 |
 | EF2 Typed entity model | L | planned | — | EF1 | 6 | 6 |
 | EF3 Entity data and tracker | L | planned | EF2 | CD1 | 6 | 8 |
-| EF4 Hit and contact queries | M | planned | EF2 | EF1 | 4 | 4 |
+| EF4 Hit and contact queries | M | planned | EF2 | EF1 | 5 | 5 |
 | EF5 Players visible to the rules | L | planned | — | — | 5 | 5 |
 | EF6 Passengers and vehicles | M | planned | EF2, EF5 | EF1, EF3 | 2 | 2 |
 | EF7 Projectile kinds | L | planned | EF2, EF4 | EF1 | 4 | 4 |
 | EF8 Utility entity kinds | L | planned | EF2 | EF1, EF3 | 6 | 6 |
 | EF9 Living-entity base | XL | planned | EF2, EF4, EF5 | EF1, EF3 | 5 | 5 |
-| PL1 Item behavior from components | M | planned | — | CD1 | 5 | 5 |
+| PL1 Item behavior from components | M | planned | — | CD1 | 6 | 6 |
 | PL2 Movement states | L | planned | — | CI4, BL3, EF7 | 5 | 5 |
 | PL3 Beds, respawn, modes | M | planned | — | CD1, WG3 | 5 | 6 |
 | PL4 Ranged weapons and thrown items | L | planned | EF4, EF5, EF7 | EF3 | 3 | 3 |
@@ -51,12 +51,12 @@ Sizes are relative: S is up to 3 sub-tasks, M 4 to 8, L 9 to 20, XL more or a ne
 | MB2 Animals | XL | planned | MB1, EF6 | CD2 | 8 | 11 |
 | MB3 Common monsters | XL | planned | MB1, EF7 | CD2 | 5 | 5 |
 | MB4 Spawning | L | planned | EF9, WG1 | EF1 | 6 | 6 |
-| CI1 Sounds, particles, level events | M | planned | — | CD1 | 10 | 10 |
-| CI2 Chat, configuration, packs | M | planned | — | — | 6 | 6 |
-| CI3 Anvil for 1.21.4 and missing fields | L | planned | — | EF2, WG1, WG4 | 5 | 5 |
+| CI1 Sounds, particles, level events | M | planned | — | CD1 | 11 | 11 |
+| CI2 Chat, configuration, packs | M | planned | — | — | 6 | 7 |
+| CI3 Anvil for 1.21.4 and missing fields | L | planned | — | EF2, WG1, WG4 | 6 | 6 |
 | CI4 Real-client verbs and tick-stepped scenarios | M | planned | — | CD1 | 3 | 3 |
 | MB5 Villagers, trading, raids, bosses, trials | — | planned | MB1, WG4, CD2, CD4 | — | 14 | 14 |
-| CD5 Command blocks, structure blocks, server operation | — | planned | CD1, CD3, BL6 | — | 3 | 3 |
+| CD5 Command blocks, structure blocks, server operation | — | planned | CD1, CD3, BL6 | — | 3 | 4 |
 | RT1 Strict single-threaded runtime | XL | planned | — | — | 1 | 1 |
 | NET1 Network layer on PACE | L | planned | — | — | 5 | 5 |
 | VIEW1 Player view and server assembly | XL | planned | RT1, NET1 | — | 16 | 16 |
@@ -64,7 +64,13 @@ Sizes are relative: S is up to 3 sub-tasks, M 4 to 8, L 9 to 20, XL more or a ne
 | STORE1 Chunk-granular storage | L | planned | RT1 | — | 0 | 0 |
 | ISL1 Islands | XL | planned | RT1, STORE1 | — | 1 | 1 |
 | WL1 Threads inside an island | XL | planned | ISL1 | — | 1 | 1 |
-| UNASSIGNED Not assigned to a work package | — | planned | — | — | 23 | 25 |
+| CH1 Chunk admission and retirement | L | planned | RT1 | EF1 | 3 | 3 |
+| LI1 Light propagation at boundaries | L | planned | CH1 | CI4 | 2 | 2 |
+| TM1 Moving blocks and technical builds | L | planned | CH1 | EF1, CI4 | 7 | 7 |
+| XP1 Built-in experimental profiles | L | planned | — | CI2, CI4 | 4 | 4 |
+| QA1 Single-threaded integration and endurance | XL | planned | RT1, VIEW1, STORE1 | CI4 | 2 | 2 |
+| PF1 Single-threaded performance | L | planned | QA1 | — | 1 | 1 |
+| UNASSIGNED Not assigned to a work package | — | planned | — | — | 0 | 0 |
 
 ## Milestones
 
@@ -73,18 +79,18 @@ Mechanics by milestone label, how many are open, and the packages the open ones 
 | Milestone | Mechanics | Open 1.21.4 | Open 1.21.8 | Packages named by its open mechanics |
 | --- | ---: | ---: | ---: | --- |
 | C0 | 8 | 3 | 3 | CI4 |
-| C1 | 10 | 7 | 8 | EF3, PL1, PL7, BL2, BL4, BL7, CD3, WG1, WG4, CI1, CI2, NET1, VIEW1, UNASSIGNED |
-| C2 | 12 | 12 | 12 | EF7, PL3, PL7, BL3, BL7, WG1, WG3, WG4, WG5, WG6, WG7, MB5, VIEW1, UNASSIGNED |
-| C3 | 22 | 19 | 19 | EF1, EF2, EF3, EF4, EF5, EF6, EF7, EF8, PL4, PL5, PL7, BL1, BL3, BL5, BL7, MB4, UNASSIGNED |
-| C4 | 29 | 15 | 15 | EF5, EF8, EF9, PL2, BL1, BL2, BL3, BL4, BL5, WG4, CI1, UNASSIGNED |
+| C1 | 10 | 7 | 8 | EF3, PL1, PL7, BL2, BL4, BL7, CD3, WG1, WG4, CI1, CI2, NET1, VIEW1 |
+| C2 | 12 | 12 | 12 | EF7, PL3, PL7, BL3, BL7, WG1, WG3, WG4, WG5, WG6, WG7, MB5, VIEW1, CH1, LI1 |
+| C3 | 22 | 19 | 19 | EF1, EF2, EF3, EF4, EF5, EF6, EF7, EF8, PL4, PL5, PL7, BL1, BL3, BL5, BL7, MB4, TM1 |
+| C4 | 29 | 15 | 15 | EF5, EF8, EF9, PL2, BL1, BL2, BL3, BL4, BL5, WG4, CI1, TM1 |
 | C5 | 46 | 41 | 41 | EF5, EF8, EF9, PL6, PL7, BL2, BL3, BL4, BL5, BL6, BL7, CD2, WG2, WG3, WG4, WG9, MB2, MB4, CI1, CI3, MB5, PORT1 |
 | C6 | 23 | 23 | 23 | EF3, EF4, EF5, EF6, PL1, PL2, PL3, PL4, PL5, PL7, BL7, MB2, MB3, CI1, MB5, PORT1 |
 | C7 | 13 | 13 | 13 | BL4, WG1, WG2, WG3, WG4, WG5, WG6, WG7, WG8, WG9 |
 | C8 | 21 | 18 | 21 | EF7, EF8, PL3, BL4, WG4, MB1, MB2, MB3, MB4, MB5 |
-| C9 | 12 | 11 | 12 | PL7, BL4, CD1, CD2, CD3, CD4, WG9, CD5, VIEW1, UNASSIGNED |
-| C10 | 17 | 14 | 16 | EF3, EF8, PL3, BL6, CD4, CI1, CI2, NET1, VIEW1, PORT1, UNASSIGNED |
-| C11 | 6 | 4 | 4 | CI3, UNASSIGNED |
-| C12 | 8 | 8 | 8 | RT1, VIEW1, ISL1, WL1, UNASSIGNED |
+| C9 | 12 | 11 | 12 | PL7, BL4, CD1, CD2, CD3, CD4, WG9, CD5, VIEW1 |
+| C10 | 17 | 14 | 16 | EF3, EF8, PL3, BL6, CD4, CI1, CI2, NET1, VIEW1, PORT1 |
+| C11 | 6 | 4 | 4 | CI3 |
+| C12 | 10 | 10 | 10 | RT1, VIEW1, ISL1, WL1, XP1, QA1, PF1 |
 
 ## Open mechanics by package
 
@@ -134,6 +140,7 @@ Projectiles hitting entities; melee on items, boats, minecarts, arrows; entity p
 | --- | --- | --- | --- | --- |
 | `V15.entity_pushing` Moving blocks pushing entities and players | C3 | partial | partial | — |
 | `V20.item_physics` Item entity motion and collision | C3 | partial | partial | EF2 |
+| `V20.pickup` Pickup by players and hoppers, pickup delays | C3 | partial | partial | — |
 | `V21.projectiles` Arrows, tridents, thrown items, potions, fireworks, wind charges and fishing bobbers | C3 | partial | partial | EF7, PL4 |
 | `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | missing | missing | PORT1, PL7, MB3 |
 
@@ -202,6 +209,7 @@ Evidence prerequisites: CD1 (/give, /item).
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
+| `V03.stack_core` Item stacks with count, stack size and damage | C1 | partial | partial | — |
 | `V03.item_components` Other item components: names, lore, enchantments, attributes, potions, food, containers, books, maps, dyes, fireworks, trims and the rest | C1 | partial | partial | PL7 |
 | `V23.armor_and_shields` Armor protection, toughness and shields | C6 | missing | missing | PORT1, PL4, PL7 |
 | `V23.enchantment_effects` Enchantment effects | C6 | missing | missing | PORT1, PL7, MB3 |
@@ -636,6 +644,7 @@ Block sound types, use sounds, particles and level events from the rules; pitche
 | `V16.chiseled_bookshelves` Chiseled bookshelves | C5 | partial | partial | BL2 |
 | `V23.damage_sources` Damage sources and the hurt cooldown | C6 | missing | missing | PORT1, PL2, PL7 |
 | `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, PL6, BL5, MB2, MB4 |
+| `V32.chunks_and_blocks` Chunks, block updates and acknowledgements | C10 | partial | partial | VIEW1 |
 | `V32.sounds_and_particles` Sounds and particles | C10 | missing | missing | VIEW1 |
 
 ### CI2 Chat, configuration, packs
@@ -650,6 +659,7 @@ Signed chat and chat sessions, reconfiguration, resource-pack offers, cookies an
 | `V33.configuration` Configuration phase and reconfiguration | C10 | missing | missing | NET1, VIEW1 |
 | `V33.signed_chat` Signed chat and chat sessions | C10 | missing | missing | — |
 | `V33.cookies_transfer_links` Cookies, transfers, server links and custom payloads | C10 | missing | missing | — |
+| `V33.dialogs` Server dialogs | C10 | not_applicable | missing | — |
 
 ### CI3 Anvil for 1.21.4 and missing fields
 
@@ -663,6 +673,7 @@ DataVersion 4189; entities with UUIDs, biomes, POI, player data and ender invent
 | `V34.anvil_1_21_4` Anvil import and export of DataVersion 4189 | C11 | missing | not_applicable | — |
 | `V34.player_data` Vanilla player data, statistics and advancements | C11 | missing | missing | — |
 | `V34.other_saved_data` POIs, maps, raids, scoreboards and other saved data | C11 | missing | missing | — |
+| `V34.upgrades` Upgrades from older DataVersions | C11 | missing | missing | — |
 
 ### CI4 Real-client verbs and tick-stepped scenarios
 
@@ -708,6 +719,7 @@ Named, not sized: later work. It follows the packages listed as hard prerequisit
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V09.structure_templates` Structure templates and structure blocks | C9 | missing | missing | WG9 |
+| `V30.game_tests` Data-driven game tests | C9 | not_applicable | missing | — |
 | `V31.command_blocks` Command blocks | C9 | missing | missing | — |
 | `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | missing | missing | VIEW1, CD1 |
 
@@ -717,7 +729,7 @@ A world store built for speed (hashed column index, paletted sections behind the
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V36.performance` Performance under accepted semantics | C12 | missing | missing | ISL1, WL1, UNASSIGNED |
+| `V36.performance` Single-threaded performance under accepted semantics | C12 | missing | missing | PF1 |
 
 ### NET1 Network layer on PACE
 
@@ -740,11 +752,11 @@ A deterministic packet-stream corpus of the first generation's server; the chunk
 | `V04.known_packs` Known-pack exchange and registry data by name | C10 | missing | missing | NET1, CI2 |
 | `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | missing | missing | NET1, CI2 |
 | `V04.tags` Tag synchronization and evaluation | C1 | missing | missing | NET1, BL2, CD3, WG4 |
-| `V05.view_and_simulation_distance` View distance and simulation distance | C2 | missing | missing | UNASSIGNED |
+| `V05.view_and_simulation_distance` View distance and simulation distance | C2 | partial | partial | CH1 |
 | `V19.tracking` Entity tracking ranges, metadata and visibility for clients | C10 | missing | missing | EF3 |
 | `V31.grammar` Command grammar, suggestions and the command tree | C9 | missing | missing | CD1 |
 | `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | missing | missing | CD1, CD5 |
-| `V32.chunks_and_blocks` Chunks, block updates and acknowledgements | C10 | missing | missing | UNASSIGNED |
+| `V32.chunks_and_blocks` Chunks, block updates and acknowledgements | C10 | partial | partial | CI1 |
 | `V32.entity_presentation` Entity metadata, equipment, animations and events | C10 | missing | missing | EF3 |
 | `V32.sounds_and_particles` Sounds and particles | C10 | missing | missing | CI1 |
 | `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | missing | missing | PORT1, CD4 |
@@ -791,7 +803,7 @@ Islands of chunks that cannot affect each other within the next ticks, each with
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V36.performance` Performance under accepted semantics | C12 | missing | missing | RT1, WL1, UNASSIGNED |
+| `V36.island_performance` Performance of independent islands | C12 | missing | missing | — |
 
 ### WL1 Threads inside an island
 
@@ -799,23 +811,33 @@ Chunk workloads with calibrated cost estimates, sub-islands for islands that do 
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V36.performance` Performance under accepted semantics | C12 | missing | missing | RT1, ISL1, UNASSIGNED |
+| `V36.worker_performance` Performance with workers inside an island | C12 | missing | missing | — |
 
-### UNASSIGNED Not assigned to a work package
+### CH1 Chunk admission and retirement
 
-Open mechanics whose remaining gaps no work package covers: experimental profiles, release qualification, machine designs not yet established, timing the official servers vary between runs, and rows that are partial without a listed gap. Each needs a package or a recorded decision.
-
-A holding entry, not planned work. It takes no mechanic besides those listed in mechanics; a new open mechanic names a real package.
+Ticket transitions, simulation boundaries, retained entities and pending work on unload, save and return.
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V03.stack_core` Item stacks with count, stack size and damage | C1 | partial | partial | — |
-| `V04.experimental_profiles` Experimental feature flags and built-in experimental packs | C12 | missing | missing | — |
 | `V05.ticket_levels` Ticket level propagation and entity-ticking versus block-ticking chunks | C2 | partial | partial | — |
 | `V05.unload_reload` Unload and reload of chunks with pending ticks, block events and entities | C2 | partial | partial | — |
-| `V05.view_and_simulation_distance` View distance and simulation distance | C2 | missing | missing | VIEW1 |
+| `V05.view_and_simulation_distance` View distance and simulation distance | C2 | partial | partial | VIEW1 |
+
+### LI1 Light propagation at boundaries
+
+Incremental sky and block light, height changes and relighting after column load or dimension travel.
+
+| Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
+| --- | --- | --- | --- | --- |
 | `V06.sky_light` Sky light propagation | C2 | partial | partial | — |
 | `V06.block_light` Block light emission and propagation | C2 | partial | partial | — |
+
+### TM1 Moving blocks and technical builds
+
+Piston movement and destruction, live fuses and duplication, flying engines, clock and sorter campaigns across unload and restart.
+
+| Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
+| --- | --- | --- | --- | --- |
 | `V15.push_pull` Pushing, pulling and quasi-connectivity | C4 | partial | partial | — |
 | `V15.destroyed_blocks` Blocks destroyed by pistons and their drops | C4 | partial | partial | — |
 | `V17.tnt_block` TNT placement and breaking | C3 | partial | partial | — |
@@ -823,14 +845,39 @@ A holding entry, not planned work. It takes no mechanic besides those listed in 
 | `V18.tnt_duplication` TNT duplication with a named design | C4 | partial | partial | — |
 | `V18.flying_machines` Flying machines | C4 | partial | partial | — |
 | `V18.item_sorters_and_clocks` Item sorters, clocks and pulse circuits | C4 | partial | partial | — |
-| `V20.pickup` Pickup by players and hoppers, pickup delays | C3 | partial | partial | — |
-| `V30.game_tests` Data-driven game tests | C9 | not_applicable | missing | — |
-| `V32.chunks_and_blocks` Chunks, block updates and acknowledgements | C10 | missing | missing | VIEW1 |
-| `V33.dialogs` Server dialogs | C10 | not_applicable | missing | — |
-| `V34.upgrades` Upgrades from older DataVersions | C11 | missing | missing | — |
+
+### XP1 Built-in experimental profiles
+
+Isolate each built-in experiment, including data selection, advertised flags, world configuration and the affected behavior on each version.
+
+| Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
+| --- | --- | --- | --- | --- |
+| `V04.experimental_profiles` Experimental feature flags and built-in experimental packs | C12 | missing | missing | — |
 | `V35.experiment_minecart_improvements` Experimental profile: minecart improvements | C12 | missing | missing | — |
 | `V35.experiment_redstone` Experimental profile: redstone experiments | C12 | missing | missing | — |
 | `V35.experiment_trade_rebalance` Experimental profile: villager trade rebalance | C12 | missing | missing | — |
+
+### QA1 Single-threaded integration and endurance
+
+Survival, farm and machine campaigns, multiplayer endurance and recovery with full version-specific behavior enabled.
+
+| Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
+| --- | --- | --- | --- | --- |
 | `V36.campaigns` Survival, machine and farm campaigns | C12 | missing | missing | — |
 | `V36.endurance` Endurance and multiplayer load runs | C12 | missing | missing | — |
-| `V36.performance` Performance under accepted semantics | C12 | missing | missing | RT1, ISL1, WL1 |
+
+### PF1 Single-threaded performance
+
+Compare equivalent verified work, throughput, tail latency, memory and I/O on the feature-complete server.
+
+| Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
+| --- | --- | --- | --- | --- |
+| `V36.performance` Single-threaded performance under accepted semantics | C12 | missing | missing | RT1 |
+
+### UNASSIGNED Not assigned to a work package
+
+Reserved for audit of the original unallocated list. Each previously unallocated mechanic now names a work package.
+
+The empty list prevents assigning new mechanics here.
+
+No open mechanic names this package.

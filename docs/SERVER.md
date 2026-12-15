@@ -23,6 +23,8 @@ The default rules check basic movement distance and world boundaries. Players ke
 
 To test locally, enable `allow-local-commands=true` in a private offline configuration. Anyone who can reach that listener may use `/tp <x> <y> <z>`, `/tp @s <x> <y> <z> <yaw> <pitch>`, `/gamemode creative`, `/gamemode survival`, `/difficulty <name>` and `/gamerule <name> <value>`. Teleports use absolute coordinates. To target another connected player, supply their exact name after `/tp` or after the mode in `/gamemode`. With player rules enabled, `/gamemode spectator` lets the player observe other players and inspect chests. `/recipe give` and `/recipe take` require the recipe book from the configured data packs. `/time` and `/weather` change the world for everyone, as do difficulty and rule changes. Keep this option disabled when forwarding connections.
 
+Use `/rotate <player> <yaw> <pitch>` to send angles to a connected player. Angles can be absolute or relative (`~`). Use `facing <x> <y> <z>` in place of the two angles for a point in world, relative or local coordinates, or `facing entity <player> [feet|eyes]` for a player. Targets are exact player names, `@s` or `@p` for the sender. General selectors, non-player targets and full error feedback are not supported.
+
 The local command handler also accepts absolute and relative block coordinates for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept the player's name, `@s`, `@p` or the online player set. These test-world controls do not implement a complete operator console or general selector language.
 
 ## Configuration

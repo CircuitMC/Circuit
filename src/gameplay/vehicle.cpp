@@ -26,21 +26,31 @@
 // vertical speed. Otherwise it falls by 0.04 and keeps 90% of its
 // horizontal speed (45% under water; on land the average slipperiness of
 // the blocks under it); in water it rises in proportion to how deep it
-// lies (4/65 a tick for each of its heights) and keeps 75% of its vertical
+// lies (0.04 / 0.65 for each of its heights) and keeps 75% of its vertical
 // speed; under water it rises by 0.01 and keeps 75%. Then it moves.
 namespace circuit::gameplay::detail {
 namespace {
 using contracts::Vec3;
+constexpr double boat_width = 1.375;
 constexpr double boat_height = 0.5625;
+constexpr double boat_gravity = 0.04;
+// Balance gravity at 65% immersion. The rounded ratio is one ULP below
+// 4.0 / 65.0, observable at tick 7 of boat_motion on both versions.
+constexpr double boat_lift = boat_gravity / 0.65;
 
 double cell(double v) { return std::floor(v); }
 
-bool is_water(BlockState s) { return s.is(BlockType::water); }
+// A bubble column or a waterlogged block carries a source. Its registry
+// state bits describe the block and cannot be read as a water level.
+BlockState boat_fluid(BlockState s) {
+    if (!s.is(BlockType::water) && holds_water_fluid(s)) return blocks::water_source();
+    return s;
+}
 
 // The top of the water at a cell, in single precision as both official
 // servers add it: the cell's height plus its water's.
 float water_top(RuleContext& ctx, BlockPos p, BlockState s) {
-    return static_cast<float>(p.y) + fluid_height(s, ctx.block(p.relative(Direction::up)));
+    return static_cast<float>(p.y) + fluid_height(s, boat_fluid(ctx.block(p.relative(Direction::up))));
 }
 
 enum class BoatStatus : std::uint8_t { in_water = 1, under_water = 2, under_flowing_water = 3, on_land = 4, in_air = 5 };
@@ -78,8 +88,8 @@ std::optional<float> water_level(RuleContext& ctx, const physics::Aabb& box) {
             for (auto y = y0; y < y1; ++y) {
                 if (!ctx.world().contains_y(y)) continue;
                 const BlockPos p{x, y, z};
-                const auto s = ctx.block(p);
-                if (!is_water(s)) continue;
+                const auto s = boat_fluid(ctx.block(p));
+                if (!s.is(BlockType::water)) continue;
                 const auto top = water_top(ctx, p, s);
                 level = std::max(level.value_or(top), top);
             }
@@ -99,8 +109,8 @@ std::optional<BoatStatus> submerged(RuleContext& ctx, const physics::Aabb& box) 
             for (auto y = y0; y < y1; ++y) {
                 if (!ctx.world().contains_y(y)) continue;
                 const BlockPos p{x, y, z};
-                const auto s = ctx.block(p);
-                if (!is_water(s) || top >= static_cast<double>(water_top(ctx, p, s))) continue;
+                const auto s = boat_fluid(ctx.block(p));
+                if (!s.is(BlockType::water) || top >= static_cast<double>(water_top(ctx, p, s))) continue;
                 if (s.level() != 0 || s.flag()) return BoatStatus::under_flowing_water;
                 out = BoatStatus::under_water;
             }
@@ -119,14 +129,37 @@ double surface_above(RuleContext& ctx, const physics::Aabb& box, double last_dy)
             for (auto z = static_cast<std::int32_t>(cell(box.min_z)); z < static_cast<std::int32_t>(std::ceil(box.max_z)) && !full; ++z) {
                 const BlockPos p{x, y, z};
                 if (!ctx.world().contains_y(y)) continue;
-                const auto s = ctx.block(p);
-                if (!is_water(s)) continue;
-                most = std::max(most, fluid_height(s, ctx.block(p.relative(Direction::up))));
+                const auto s = boat_fluid(ctx.block(p));
+                if (!s.is(BlockType::water)) continue;
+                most = std::max(most, fluid_height(s, boat_fluid(ctx.block(p.relative(Direction::up)))));
                 full = most >= 1.0f;
             }
         if (!full) return static_cast<double>(static_cast<float>(y) + most);
     }
     return static_cast<double>(static_cast<float>(y1 + 1));
+}
+
+// Both servers apply the submerged contacts in two passes, with X
+// changing fastest. The speed limit applies at each cell, so order matters
+// when columns push in opposite directions. Open tops are excluded here.
+void submerged_columns(RuleContext& ctx, Vec3 position, Vec3& velocity) {
+    const auto box = physics::box_at(position, boat_width, boat_height).deflate(1.0e-5);
+    const auto low = contracts::block_of(Vec3{box.min_x, box.min_y, box.min_z});
+    const auto high = contracts::block_of(Vec3{box.max_x, box.max_y, box.max_z});
+    std::array<bool, 3 * 2 * 3> drag; // The most cells a boat's box can touch.
+    std::size_t count = 0;
+    for (auto z = low.z; z <= high.z; ++z)
+        for (auto y = low.y; y <= high.y; ++y)
+            for (auto x = low.x; x <= high.x; ++x) {
+                if (!ctx.world().contains_y(y)) continue;
+                const BlockPos p{x, y, z};
+                const auto s = ctx.block(p);
+                if (!is_bubble_column(s) || ctx.block(p.relative(Direction::up)).is_air()) continue;
+                drag[count++] = bubble_drags(s);
+            }
+    for (int pass = 0; pass < 2; ++pass)
+        for (std::size_t i = 0; i < count; ++i)
+            velocity.y = drag[i] ? std::max(-0.3, velocity.y - 0.03) : std::min(0.7, velocity.y + 0.06);
 }
 
 // A boat pushes the boats and minecarts its box (0.2 wider on each side,
@@ -434,7 +467,7 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
         e.boat().last_dy = 0.0;
         status = BoatStatus::in_water;
     } else {
-        double gravity = -0.04, buoyancy = 0.0, friction = static_cast<double>(0.9f);
+        double gravity = -boat_gravity, buoyancy = 0.0, friction = static_cast<double>(0.9f);
         switch (status) {
         case BoatStatus::in_water:
             buoyancy = (static_cast<double>(*level) - p.y) / boat_height;
@@ -445,10 +478,11 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
         case BoatStatus::on_land: friction = static_cast<double>(land); break;
         }
         v = {v.x * friction, v.y + gravity, v.z * friction};
-        if (buoyancy > 0.0) v.y = (v.y + buoyancy * 0.06153846153846154) * 0.75;
+        if (buoyancy > 0.0) v.y = (v.y + buoyancy * boat_lift) * 0.75;
     }
     const auto before = p;
-    e.on_ground = move_entity(ctx, p, v, 1.375, boat_height, &e);
+    e.on_ground = move_entity(ctx, p, v, boat_width, boat_height, &e);
+    submerged_columns(ctx, p, v);
     e.boat().last_dy = p.y - before.y;
     e.velocity = v;
     e.boat().status = static_cast<std::uint8_t>(status);

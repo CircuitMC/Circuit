@@ -30,7 +30,7 @@ Feature counts per implementation state, then the number of features with compar
 | V02 Block registry and state properties | C1, C5 | 7 | 5 / 5 | 2 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 3 / 3 |
 | V03 Item and entity components and registries | C1, C5, C6 | 6 | 0 / 1 | 2 / 3 | 0 / 0 | 2 / 2 | 2 / 0 | 2 / 4 |
 | V04 Data and resource-pack negotiation | C1, C9, C10 | 6 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 |
-| V05 Dimensions, tickets and chunk lifecycle | C2 | 8 | 0 / 0 | 5 / 5 | 0 / 0 | 3 / 3 | 0 / 0 | 3 / 3 |
+| V05 Dimensions, tickets and chunk lifecycle | C2 | 8 | 0 / 0 | 6 / 6 | 0 / 0 | 2 / 2 | 0 / 0 | 3 / 3 |
 | V06 Lighting and environmental state | C2, C3, C7 | 7 | 0 / 0 | 5 / 5 | 0 / 0 | 2 / 2 | 0 / 0 | 5 / 5 |
 | V07 RNG and global event order | C0, C2, C4 | 7 | 4 / 4 | 3 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 7 / 7 |
 | V08 Terrain and biomes | C7 | 70 | 0 / 0 | 2 / 2 | 64 / 64 | 4 / 4 | 0 / 0 | 0 / 0 |
@@ -56,12 +56,12 @@ Feature counts per implementation state, then the number of features with compar
 | V28 Villages, raids and trading | C8 | 15 | 0 / 0 | 0 / 0 | 0 / 0 | 15 / 15 | 0 / 0 | 0 / 0 |
 | V29 Bosses and progression | C8 | 11 | 0 / 0 | 0 / 0 | 4 / 4 | 7 / 7 | 0 / 0 | 0 / 0 |
 | V30 Data-pack execution | C1, C5, C9 | 8 | 0 / 0 | 1 / 1 | 0 / 0 | 6 / 7 | 1 / 0 | 0 / 0 |
-| V31 Commands and administration | C9 | 117 | 0 / 0 | 1 / 1 | 16 / 20 | 91 / 96 | 9 / 0 | 1 / 1 |
-| V32 Client-visible world state | C10 | 287 | 0 / 0 | 0 / 0 | 67 / 67 | 213 / 219 | 7 / 1 | 0 / 0 |
+| V31 Commands and administration | C9 | 117 | 0 / 0 | 2 / 2 | 16 / 20 | 91 / 95 | 8 / 0 | 2 / 2 |
+| V32 Client-visible world state | C10 | 287 | 0 / 0 | 3 / 3 | 67 / 67 | 210 / 216 | 7 / 1 | 2 / 2 |
 | V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 0 / 0 | 13 / 13 | 64 / 72 | 8 / 0 | 0 / 0 |
 | V34 Save compatibility | C11 | 6 | 1 / 1 | 0 / 1 | 0 / 0 | 4 / 3 | 1 / 1 | 0 / 1 |
 | V35 Version-specific gameplay and optional profiles | C12 | 6 | 0 / 0 | 0 / 0 | 1 / 3 | 3 / 3 | 2 / 0 | 0 / 0 |
-| V36 Integration, endurance and operating limits | C12 | 4 | 0 / 0 | 1 / 1 | 0 / 0 | 3 / 3 | 0 / 0 | 0 / 0 |
+| V36 Integration, endurance and operating limits | C12 | 6 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 |
 
 ## Enumerated resources
 
@@ -78,8 +78,8 @@ One feature per name. Inventories marked approximate come from a minecraft-data 
 | damage_type | src/server/registries.cpp (minecraft.wiki "Damage type") / src/server/registries.cpp (minecraft.wiki "Damage type") | 49 / 49 | 0 / 0 | 0 / 0 | 49 / 49 | 0 / 0 |
 | biome | minecraft-data pc/1.21.4/biomes.json / minecraft-data pc/1.21.8/biomes.json | 65 / 65 | 0 / 0 | 1 / 1 | 64 / 64 | 0 / 0 |
 | particle | minecraft-data pc/1.21.4/particles.json / minecraft-data pc/1.21.8/particles.json | 112 / 114 | 0 / 0 | 0 / 0 | 0 / 0 | 112 / 114 |
-| command | approximate: minecraft-data pc/1.20.5/commands.json / approximate: minecraft-data pc/1.21.6/commands.json | 83 / 88 | 0 / 0 | 0 / 0 | 0 / 0 | 83 / 88 |
-| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 0 / 0 | 80 / 80 | 154 / 164 |
+| command | approximate: minecraft-data pc/1.20.5/commands.json + official commands.json / approximate: minecraft-data pc/1.21.6/commands.json | 84 / 88 | 0 / 0 | 1 / 1 | 0 / 0 | 83 / 87 |
+| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 2 / 2 | 80 / 80 | 152 / 162 |
 | block_state | minecraft-data pc/1.21.4/blocks.json / minecraft-data pc/1.21.8/blocks.json | 27866 / 27946 | — | — | — | — |
 | sound_event | minecraft-data pc/1.21.4/sounds.json / minecraft-data pc/1.21.8/sounds.json | 1651 / 1728 | — | — | — | — |
 | recipe | minecraft-data pc/1.21.4/recipes.json / minecraft-data pc/1.21.8/recipes.json | 1557 / 1607 | — | — | — | — |
@@ -92,7 +92,7 @@ One feature per name. Inventories marked approximate come from a minecraft-data 
 - **entity:** only in 1.21.4 (1): potion; only in 1.21.8 (3): happy_ghast, lingering_potion, splash_potion.
 - **attribute:** only in 1.21.8 (3): camera_distance, waypoint_receive_range, waypoint_transmit_range.
 - **particle:** only in 1.21.8 (2): firefly, tinted_leaves.
-- **command:** only in 1.21.8 (5): dialog, rotate, test, version, waypoint.
+- **command:** only in 1.21.8 (4): dialog, test, version, waypoint.
 - **packet:** only in 1.21.4 (1): play/clientbound/add_experience_orb; only in 1.21.8 (11): configuration/clientbound/clear_dialog, configuration/clientbound/show_dialog, configuration/serverbound/custom_click_action, play/clientbound/clear_dialog, play/clientbound/show_dialog, play/clientbound/test_instance_block_status, play/clientbound/waypoint, play/serverbound/change_game_mode, play/serverbound/custom_click_action, play/serverbound/set_test_block, play/serverbound/test_instance_block_action.
 - **V03.component_schema_1_21_5** Component and entity-data schema changes of 1.21.5: 1.21.4 not_applicable (introduced in 1.21.5), 1.21.8 partial.
 - **V03.hashed_stack_predictions** Hashed item stacks in container clicks (1.21.5 and later): 1.21.4 not_applicable (1.21.4 sends whole stacks), 1.21.8 implemented.
@@ -129,10 +129,10 @@ Their counts are unknown, not zero.
 
 | Kind | Status | Cases |
 | --- | --- | ---: |
-| black_box | passing | 141 |
+| black_box | passing | 142 |
 | black_box | unsupported | 1 |
-| official_trace | failing | 4 |
-| official_trace | passing | 231 |
+| official_trace | failing | 3 |
+| official_trace | passing | 232 |
 | real_client | passing | 2 |
 | round_trip | passing | 2 |
 
@@ -179,7 +179,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Known-pack exchange and registry data by name | C10 | missing, none | missing, none | Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1, NET1. First generation: Vanilla pack only |
 | Synchronized registries with data for clients without the vanilla pack | C1 | missing, none | missing, none | `data/official_packs`, `registries/official`; Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1, NET1. First generation: Each bundle names its registry set: 17 registries for 1.21.8 and 11 for 1.21.4 sent by name to clients with the vanilla pack, the same entries as the official servers; clients without the pack get a documented minimal set with data; its deviations: 1.21.8 dialogs and game-test registries are not sent; clients without the vanilla pack get only dimension types, plains and the chat type with data; enchantments are sent only with the official jar's data pack |
 | Tag synchronization and evaluation | C1 | missing, none | missing, none | `data/official_packs`; Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1, NET1. First generation: With the official jar's data pack: every tag of block, item, entity type, fluid and the synchronized registries, as many per registry as the official servers send; without it, the biome tags 1.21.4 needs; its deviations: tags of game events, points of interest and 1.21.8 dialogs are not loaded; tags are not reloaded while the server runs |
-| Data-pack stack, selection, ordering and reload | C9 | partial, none | partial, none | no pack selection, filters, overlays or /reload; the experimental packs inside the jar are not loaded; The official jar's built-in pack, then directories and archives in configured order; later files replace earlier ones, tag files merge; pack formats checked |
+| Data-pack stack, selection, ordering and reload | C9 | partial, none | partial, none | No runtime pack selection, filters or /reload; Only --data-report can inspect one built-in experiment at a time. Experimental gameplay and client feature negotiation are unavailable.; Vanilla from the official jar, followed by configured directories and archives. Format-specific overlays select one file per path inside a pack. Later packs override resources and merge or replace tags. |
 | Experimental feature flags and built-in experimental packs | C12 | missing, none | missing, none | minecart_improvements, redstone_experiments, trade_rebalance in both releases |
 | Server resource-pack offers and responses | C10 | missing, none | missing, none |  |
 
@@ -192,7 +192,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial, compared | partial, compared | `observation/chunk_levels`, `trace/ring_blocks`, `trace/unload_reload`; post-teleport, portal, ender pearl and dragon tickets have their types and levels but nothing creates them yet; Typed tickets with a level, a square radius and a lifetime (minecraft.wiki "Chunk"). The server adds the start ticket (level 32 - spawnChunkRadius, none at 0; it follows /gamerule) and, per player, a loading ticket over the view distance (level 31) and a simulation ticket (level 31 - simulation distance), as observed on both official servers; /forceload adds forced tickets (level 31), which persist |
 | Ticket level propagation and entity-ticking versus block-ticking chunks | C2 | partial, compared | partial, compared | `observation/chunk_levels`, `trace/block_event_rings`, `trace/ring_blocks`; entity ticking per ring is observed but not compared, because item physics differ (V07, C3); new chunks load at once; the official servers take 2 to 4 ticks, varying between runs; Load and simulation levels: 31 and lower entity ticking, 32 block ticking, 33 border. Scheduled ticks, block events and block entities run at simulation level 32 and lower, entities at 31 and lower; a level without players or forced chunks stops its entities and block entities after 300 ticks. Ticket changes take effect in each level's chunk stage, after its scheduled ticks |
 | Unload and reload of chunks with pending ticks, block events and entities | C2 | partial, compared | partial, compared | `trace/unload_reload`; entities of unloaded chunks are not reported as unloaded; the official servers may keep a dropped chunk at border for one or two ticks and restore a cached chunk during the command or in the chunk stage, which moves restored ticks by a tick between runs; Circuit drops chunks at once and restores them in the chunk stage; A dropped chunk's pending ticks keep their remaining delay, counted from the tick after it dropped; after a reload its scheduled ticks and block entities run again two ticks later and its block events at once (both official servers) |
-| View distance and simulation distance | C2 | missing, none | missing, none | `observation/chunk_levels`; Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1. First generation: Per player, a loading ticket of level 31 over the view distance (two rings beyond it loaded but not simulated) and a simulation ticket of level 31 - simulation distance; chunks loaded only by the view simulate nothing, as both official servers showed (ticking.js); its deviations: the view is not compared tick by tick with the official servers, whose chunk loading timing varies |
+| View distance and simulation distance | C2 | partial, none | partial, none | `observation/chunk_levels`; Player sessions and view updates are available. Full official comparisons across loading, movement, lighting and restart remain open. |
 | Chunk generation stages and publication | C7 | missing, none | missing, none |  |
 
 ### V06 Lighting and environmental state
@@ -375,7 +375,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
 | Arrows, tridents, thrown items, potions, fireworks, wind charges and fishing bobbers | C3 | partial, compared | partial, compared | `trace/arrow_flight`, `trace/arrow_life`, `trace/arrow_reload`, `trace/arrow_tnt`; after an unload the official servers remove a chunk's arrows a tick later than Circuit in trace/arrow_reload (their unload timing varies); bows, crossbows, dispensers and players do not shoot; currents do not push arrows; projectiles pass through entities; tridents, thrown potions, eggs, ender pearls, fireworks, wind charges and fishing bobbers are missing; Arrows and snowballs (summoned): flight, drag in air and water, sticking 0.05 short of the shape they hit, falling again when their block goes, life and despawn, fire counted down and put out by water, burning arrows priming TNT, snowballs breaking on blocks |
-| Boats and rafts | C3 | partial, compared | partial, compared | `trace/boat_land`, `trace/boat_motion`; a boat floating on still water differs from the official vertical velocity in the last bits after a few ticks (trace/boat_motion; positions stay within 2.2e-16); bubble columns; chest boats; riders and paddling; Empty boats and rafts (summoned): floating with buoyancy, sinking under water, sliding on land with the slipperiness under them, falling, landing on the surface from the air, currents, pushing each other |
+| Boats and rafts | C3 | partial, compared | partial, compared | `trace/boat_land`, `trace/boat_motion`; bubble columns; chest boats; riders and paddling; Empty boats and rafts (summoned): floating with buoyancy, sinking under water, sliding on land with the slipperiness under them, falling, landing on the surface from the air, currents, pushing each other |
 | Minecarts of every kind | C3 | partial, compared | partial, compared | `trace/minecart_ground`, `trace/minecart_meeting`, `trace/minecart_meeting_more`, `trace/minecart_rails`, `trace/minecart_tracks`, `trace/minecart_water`; a moving minecart picks up the boats it touches (riding is not modeled; it neither picks them up nor pushes them); chest, hopper, furnace, TNT, spawner and command block minecarts; riders; yaw from an exact arctangent (the official servers use an approximation; only the push test reads it); Empty minecarts (summoned) off rails — falling, the 0.4 (0.2 in water) speed limit, halving on the ground, 5% drag in the air, water as their last tick ended — and on rails: following the rail's line at up to 0.4 a tick, 4% drag, speeding up down slopes and slowing up them, turning through curves, stopped by blocks, braked by unpowered and boosted by powered powered rails; minecarts collide with each other's and boats' boxes and push each other by their yaw |
 | Riding and mount controls | C6 | missing, none | missing, none |  |
 | Happy Ghast harnesses and leash changes | C8 | not_applicable, none | missing, none |  |
@@ -497,7 +497,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
-| Chunks, block updates and acknowledgements | C10 | missing, none | missing, none | `client/redstone`, `realclient/redstone`; Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1. |
+| Chunks, block updates and acknowledgements | C10 | partial, none | partial, none | `client/redstone`, `realclient/redstone`; Player sessions and view updates are available. Full official comparisons across loading, movement, lighting and restart remain open. |
 | Block-entity data and block events (piston animation, chests opening) | C10 | missing, none | missing, none |  |
 | Entity metadata, equipment, animations and events | C10 | missing, none | missing, none | `client/armor`, `client/armor2`, `client/combat`, `client/eat`, `client/effects_heal`, `client/player_data`, `client/spectators`; Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1. First generation: Items, players and damage events; players' health, skin parts and main hand (entity data 9, 17 and 18) as both official servers send them: when they change, with a player who appears, and a new entity's first data again for those who see it appear; the shift key's flag and the crouching pose, a spectator's invisibility; the living flags of an item in use (8); players' equipment (when it changes and with a player who appears), arm swings (animations 0 and 3; one only from halfway through the last), the hands swapped (entity event 55), the sprint flag, the hurt animation and the critical hit animation (4) of attacks, and a player's velocity after a knockback or a jump |
 | Sounds and particles | C10 | missing, none | missing, none | `client/armor`, `client/beacon`, `client/combat`, `client/drown`, `client/eat`, `client/effects_heal`, `client/fire`; Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1. First generation: The sounds of the recorded scenarios as both official servers play them: players' hurt, death and fall sounds by damage type, eating, drinking and burping, equipping armor, burning and being put out, beacons', and the attack sounds; and the attacks' damage indicator and sweep particles; its deviations: other sounds and particles are not played or sent; sound pitches and seeds are Circuit's own draws |
@@ -545,4 +545,6 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Debug and sanitizer regression suites | C12 | partial, none | partial, none | The kept suites (rules, evidence, simulation against the oracle, storage, Anvil, content, protocol, data, contracts, net) run in the gates; server_tests and the client sweeps went with the first generation's server (tag pre-refactor) and return with VIEW1. First generation:  |
 | Survival, machine and farm campaigns | C12 | missing, none | missing, none |  |
 | Endurance and multiplayer load runs | C12 | missing, none | missing, none |  |
-| Performance under accepted semantics | C12 | missing, none | missing, none | Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with RT1, ISL1, WL1. First generation: Profiles of the declared subset |
+| Single-threaded performance under accepted semantics | C12 | missing, none | missing, none | Both versions must meet the whole-server target on the same revision that passes the behavior checks. |
+| Performance of independent islands | C12 | missing, none | missing, none |  |
+| Performance with workers inside an island | C12 | missing, none | missing, none |  |

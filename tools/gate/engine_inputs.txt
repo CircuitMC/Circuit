@@ -60,6 +60,7 @@ fixture barrel_containers basic 1.21.8 1.21.4
 fixture block_event_order basic 1.21.8 1.21.4
 fixture block_event_rings basic 1.21.8 1.21.4
 fixture boat_land basic 1.21.8 1.21.4
+fixture boat_motion basic 1.21.8 1.21.4
 fixture bonemeal_dispensers basic 1.21.8 1.21.4
 fixture bookshelves loot 1.21.8 1.21.4
 fixture brewing loot 1.21.8 1.21.4
@@ -283,6 +284,5 @@ fixture xp_ores loot 1.21.8 1.21.4
 
 # First mismatches in the open directories. These are never passes.
 open arrow_reload 1.21.8 1.21.4
-open boat_motion 1.21.8 1.21.4
 open tnt_duper_reload 1.21.8 1.21.4
 open tnt_reload_pending 1.21.8 1.21.4

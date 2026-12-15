@@ -2,7 +2,7 @@
   "name": "Unload and reload of chunks with pending ticks, block events and entities",
   "milestone": "C2",
   "packages": [
-    "UNASSIGNED"
+    "CH1"
   ],
   "impl": "partial",
   "evidence": "compared",

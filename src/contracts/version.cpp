@@ -389,8 +389,8 @@ constexpr std::array reference_v4_mechanisms{
         "boats' boxes, items, primed TNT and falling blocks with boats', and minecarts push minecarts by their yaw (minecart_meeting, "
         "minecart_meeting_more); off rails they fall, keep within 0.4 a tick, slow on slime blocks they land on "
         "(slime_landing), halve "
-        "their speed on the ground and lose 5% in the air; boats float on water at a depth proportional "
-        "buoyancy, sink under it, slide on land with the slipperiness of the blocks under them, are pushed by "
+        "their speed on the ground and lose 5% in the air; boats float on water with buoyancy proportional to "
+        "the fraction submerged, sink under water, slide on land with the slipperiness of the blocks under them, are pushed by "
         "currents and land on the surface when they fall into water (minecart_ground, minecart_water, "
         "boat_motion, boat_land). Gaps: riders (a moving minecart would pick up the boats it touches), players and mobs pushing or entering vehicles, "
         "chest and furnace variants."},

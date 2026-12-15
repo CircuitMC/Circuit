@@ -15,7 +15,7 @@ class MatrixTest(unittest.TestCase):
     catalogue = """scenario clocks 5 4
 fixture leaves_decay loot 1.21.8 1.21.4
 fixture lamp_timing documented 1.21.8
-open boat_motion 1.21.8 1.21.4
+open known_difference 1.21.8 1.21.4
 """
 
     def setUp(self):
@@ -38,10 +38,10 @@ open boat_motion 1.21.8 1.21.4
         rows = list(engine_runs.expected_rows(catalogue, "oracle"))
         self.assertEqual(len(rows), len(set(rows)))
         self.assertEqual(Counter(r[0] for r in rows), {
-            "evidence_tests": 698, "content_tests": 489, "simulation_tests": 210,
+            "evidence_tests": 699, "content_tests": 491, "simulation_tests": 210,
             "storage_tests": 49, "anvil_tests": 41})
-        self.assertEqual(Counter(r[6] for r in rows), {"PASS": 1383, "UNSUPPORTED": 96, "KNOWN_MISMATCH": 8})
-        for version, count in [("java-1.21.4", 226), ("java-1.21.8", 231)]:
+        self.assertEqual(Counter(r[6] for r in rows), {"PASS": 1388, "UNSUPPORTED": 96, "KNOWN_MISMATCH": 6})
+        for version, count in [("java-1.21.4", 227), ("java-1.21.8", 232)]:
             traces = [r for r in rows if r[2] == version and r[5].startswith("harness")]
             self.assertEqual(Counter(r[3] for r in traces), {"official": count, "none": count})
             self.assertEqual(sum(r[6] == "UNSUPPORTED" for r in traces), 32)

@@ -7,6 +7,8 @@
     "regression_suites",
     "campaigns",
     "endurance",
-    "performance"
+    "performance",
+    "island_performance",
+    "worker_performance"
   ]
 }
