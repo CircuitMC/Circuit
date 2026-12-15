@@ -25,10 +25,11 @@ private:
 };
 
 // Immutable for one listener. Each negotiation has its own decoder and
-// identity. Public-table configuration frames are shared across connections.
+// identity. Registry and tag frames are shared across connections.
 class Login {
 public:
-    Login(const contracts::VersionBundle& bundle, std::int32_t threshold, VerifySession verify);
+    Login(const contracts::VersionBundle& bundle, std::int32_t threshold, VerifySession verify,
+          std::shared_ptr<const server::ServerData> tables = {});
     [[nodiscard]] std::int32_t protocol_number() const { return wire_.protocol(); }
     pace::task<std::optional<JoinRequest>> run(PacketStream& stream, protocol::FrameDecoder& handshake,
                                                std::int32_t client_protocol) const;

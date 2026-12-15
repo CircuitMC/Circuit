@@ -55,6 +55,14 @@ std::uint64_t get(std::span<const std::byte> in, std::size_t at, int n) {
 }
 std::span<const std::byte> bytes_of(std::string_view s) { return std::as_bytes(std::span(s.data(), s.size())); }
 
+std::vector<std::byte> segment_header(std::uint64_t tick) {
+    std::vector<std::byte> header(segment_magic_size);
+    std::memcpy(header.data(), segment_prefix.data(), segment_prefix.size());
+    header[segment_prefix.size()] = static_cast<std::byte>(segment_format);
+    put64(header, tick);
+    return header;
+}
+
 // "<prefix><tick:20>-<generation:10><suffix>"
 struct FileName {
     std::uint64_t tick{}, generation{};
@@ -87,11 +95,15 @@ std::string segment_name(std::uint64_t tick, std::uint64_t generation) {
     return std::format("wal-{:020}-{:010}.log", tick, generation);
 }
 
-WorldDirectory::WorldDirectory(Filesystem& fs, Path root, std::string bundle_id, std::string rules_id)
-    : fs_(fs), root_(std::move(root)), bundle_id_(std::move(bundle_id)), rules_id_(std::move(rules_id)) {}
+WorldDirectory::WorldDirectory(Filesystem& fs, Path root, std::string bundle_id, std::string rules_id,
+                               std::optional<entity::Uuid> expected_namespace)
+    : fs_(fs), root_(std::move(root)), bundle_id_(std::move(bundle_id)), rules_id_(std::move(rules_id)),
+      expected_namespace_(expected_namespace) {}
 
 Status WorldDirectory::acquire() {
     if (lock_) return {};
+    if ((rules_id_ == contracts::identity_rules) != expected_namespace_.has_value() || expected_namespace_ == entity::Uuid{})
+        return std::unexpected("world namespace does not match the requested rules");
     if (auto ok = fs_.create_directories(root_); !ok) return ok;
     auto held = fs_.lock(root_ / lock_file_name);
     if (!held) return std::unexpected(std::format("the world {} is in use: {}", root_.string(), held.error()));
@@ -166,11 +178,17 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     const auto data = fs_.read_file(root_ / name);
     if (!data) return std::unexpected(data.error());
     if (sha256_hex(*data) != sha) return std::unexpected(std::format("{} does not match the manifest", name));
-    if (detail::checkpoint_format(*data) > detail::legacy_format) {
+    const auto format = detail::checkpoint_format(*data);
+    if (expected_namespace_ ? format != detail::identity_format : format > detail::legacy_format) {
         unsupported = true;
-        return std::unexpected("world directory cannot use newer checkpoint formats");
+        return std::unexpected(expected_namespace_ ? "checkpoint identity format does not match this world" :
+                                                  "world directory cannot use newer checkpoint formats");
     }
     auto c = decode_checkpoint(*data);
+    if (c && c->state.entity_namespace != expected_namespace_) {
+        unsupported = true;
+        return std::unexpected("checkpoint namespace does not match this world");
+    }
     if (!c) return std::unexpected(std::format("{}: {}", name, c.error()));
     if (c->bundle_id != bundle_id_ || c->rules_id != rules_id_) return std::unexpected(std::format("{}: other bundle or rules", name));
     return c;
@@ -223,6 +241,10 @@ std::expected<bool, std::string> WorldDirectory::read_segment(const std::string&
 
 std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover() {
     std::lock_guard lock(mutex_);
+    return recover_locked();
+}
+
+std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked() {
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
     pending_ = false;
     auto manifest = read_manifest();
@@ -294,6 +316,13 @@ std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(s
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
     if (broken_) return std::unexpected("the manifest state is unknown after a failed write; recover first");
     if (pending_) return std::unexpected("a checkpoint is already in progress");
+    if (!manifest_ && fs_.exists(root_ / manifest_file)) {
+        // A first checkpoint can be retried after a crash at tick zero.
+        // Validate the persisted generation before allocating any names.
+        auto prior = recover_locked();
+        if (!prior) return std::unexpected(prior.error());
+        if (!*prior || last_tick_ != tick) return std::unexpected("recover an existing world before checkpointing");
+    }
     if (manifest_ && tick != last_tick_) {
         // Before logging resumes, a checkpoint may end the history earlier,
         // abandoning logged inputs that the caller could not apply.
@@ -306,11 +335,7 @@ std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(s
         if (auto ok = fs_.append(root_ / segment_, {}, true); !ok) return std::unexpected(ok.error());
     // A new generation never reuses a name the durable manifest refers to.
     const auto generation = generation_ + 1;
-    // The segment for the ticks after this checkpoint.
-    std::vector<std::byte> header(segment_magic_size);
-    std::memcpy(header.data(), segment_prefix.data(), segment_prefix.size());
-    header[segment_prefix.size()] = static_cast<std::byte>(segment_format);
-    put64(header, tick);
+    const auto header = segment_header(tick);
     const auto seg = segment_name(tick, generation);
     if (auto ok = fs_.write_file(root_ / seg, header); !ok) return std::unexpected(ok.error());
     if (auto ok = fs_.sync_directory(root_); !ok) return std::unexpected(ok.error());
@@ -337,12 +362,23 @@ std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(s
 }
 
 Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::span<const std::byte> encoded) {
+    {
+        std::lock_guard lock(mutex_);
+        if (!lock_ || !pending_ || broken_ || pending.generation != generation_ || pending.segment != segment_ ||
+            pending.name != checkpoint_name(pending.tick, generation_) || segment_ != segment_name(pending.tick, generation_))
+            return std::unexpected("stale checkpoint writer");
+    }
     const auto clear = [&] {
         std::lock_guard lock(mutex_);
         pending_ = false;
     };
-    if (detail::checkpoint_format(encoded) > detail::legacy_format)
+    if (expected_namespace_) {
+        const auto value = decode_checkpoint(encoded, {.expected_entity_namespace = expected_namespace_});
+        if (!value || value->rules_id != rules_id_ || value->bundle_id != bundle_id_ || value->state.time != pending.tick)
+            return clear(), std::unexpected("invalid persistent checkpoint");
+    } else if (detail::checkpoint_format(encoded) > detail::legacy_format) {
         return clear(), std::unexpected("world directory cannot use newer checkpoint formats");
+    }
     // The data is written without the lock: logging continues meanwhile.
     if (auto ok = fs_.write_file(root_ / (pending.name + ".tmp"), encoded); !ok) return clear(), ok;
     if (auto ok = fs_.rename(root_ / (pending.name + ".tmp"), root_ / pending.name); !ok) return clear(), ok;
@@ -377,9 +413,56 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
     return {};
 }
 
+Status WorldDirectory::publish_identity(const Upgrade& proof, std::span<const std::byte> replayed,
+                                        std::span<const contracts::PlayerKey> reserved_players) {
+    std::lock_guard lock(mutex_);
+    if (!lock_ || !manifest_ || pending_ || broken_ || !segment_.empty() || expected_namespace_)
+        return std::unexpected("recover and stop the legacy writer before migration");
+    const auto& source = proof.source;
+    if (source.bundle_id != bundle_id_ || source.rules_id != rules_id_ || source.checkpoint_sha256 != manifest_->checkpoint_sha ||
+        last_tick_ != proof.tail.tick || generation_ >= 9999999999ULL)
+        return std::unexpected("migration source does not match recovery");
+    const auto original = fs_.read_file(root_ / manifest_file);
+    const auto base = fs_.read_file(root_ / manifest_->checkpoint);
+    if (!original || sha256_hex(*original) != source.manifest_sha256 || !base ||
+        detail::checkpoint_format(*base) != detail::legacy_format || sha256_hex(*base) != source.checkpoint_sha256)
+        return std::unexpected("legacy source changed");
+    auto upgraded = upgrade_format_53(replayed, proof.replayed_sha256, source, proof.tail, proof.world_namespace, reserved_players);
+    if (!upgraded) return std::unexpected(upgraded.error());
+    upgraded->rules_id = contracts::identity_rules;
+    const auto bytes = encode_checkpoint(*upgraded);
+    if (sha256_hex(bytes) != proof.target_sha256) return std::unexpected("target differs from the committed upgrade");
+
+    // Both generations use the same lock and directory. Publish one manifest,
+    // never a fallback crossing the rule boundary. A retry after interruption
+    // may see the new files while the old manifest is still authoritative.
+    const auto generation = generation_ + 1;
+    const auto next = checkpoint_name(last_tick_, generation);
+    const auto segment = segment_name(last_tick_, generation);
+    const auto stage = [&](const std::string& name, const std::vector<std::byte>& data) -> Status {
+        const auto path = root_ / name;
+        if (!fs_.exists(path)) {
+            const auto tmp = root_ / (name + ".tmp");
+            if (auto ok = fs_.write_file(tmp, data); !ok) return ok;
+            if (auto ok = fs_.rename(tmp, path); !ok) return ok;
+        }
+        const auto read = fs_.read_file(path);
+        if (!read || *read != data) return std::unexpected("conflicting migration file: " + name);
+        return {};
+    };
+    if (auto ok = stage(next, bytes); !ok) return ok;
+    if (auto ok = stage(segment, segment_header(last_tick_)); !ok) return ok;
+    if (auto ok = fs_.sync_directory(root_); !ok) return ok;
+    if (fs_.read_file(root_ / manifest_file) != original) return std::unexpected("manifest changed during migration");
+    WorldDirectory target(fs_, root_, bundle_id_, upgraded->rules_id, proof.world_namespace);
+    broken_ = true; // Even a failed directory sync can leave the new name visible.
+    return target.write_manifest({next, proof.target_sha256, {}, {}, {segment}});
+}
+
 Status WorldDirectory::checkpoint(const Checkpoint& c) {
     if (c.bundle_id != bundle_id_ || c.rules_id != rules_id_) return std::unexpected("checkpoint from other bundle or rules");
-    if (c.state.has_entity_identity()) return std::unexpected("world directory cannot store persistent entity identities");
+    if (c.state.entity_namespace != expected_namespace_ || (!expected_namespace_ && c.state.has_entity_identity()))
+        return std::unexpected("checkpoint identity does not match this world");
     auto pending = begin_checkpoint(c.state.time);
     if (!pending) return std::unexpected(pending.error());
     return finish_checkpoint(*pending, encode_checkpoint(c));

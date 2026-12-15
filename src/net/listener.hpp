@@ -15,6 +15,8 @@
 #include <optional>
 #include <string>
 
+namespace circuit::server { struct ServerData; }
+
 namespace circuit::net {
 
 class BoundedInbox;
@@ -42,6 +44,9 @@ struct ListenerConfig {
     std::optional<std::uint16_t> reactor{};
     // Per listener, including status, login, configuration and play.
     std::size_t max_connections{256};
+    // Data loaded for this version, shared with simulation and view.
+    // Omit it to use the bundle's public tables alone.
+    std::shared_ptr<const server::ServerData> data{};
 };
 
 // Start and stop on the owning reactor. Both calls are idempotent and

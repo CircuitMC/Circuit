@@ -136,8 +136,9 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     }
 }
 
-void EntityView::publish(const runtime::Engine& engine, net::Outbox& out) {
+void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const Events& events) {
     auto changes = chunks_.publish(engine, out);
+    if (events) events(changes);
     if (observers_.empty()) {
         published_ = engine.time();
         return;

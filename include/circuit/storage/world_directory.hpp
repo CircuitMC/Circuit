@@ -47,7 +47,10 @@ struct PendingCheckpoint {
 
 class WorldDirectory {
 public:
-    WorldDirectory(Filesystem& fs, Path root, std::string bundle_id, std::string rules_id);
+    // Persistent rules require the namespace obtained independently of
+    // this directory. Legacy rules may only open pre-identity histories.
+    WorldDirectory(Filesystem& fs, Path root, std::string bundle_id, std::string rules_id,
+                   std::optional<entity::Uuid> expected_namespace = {});
 
     // Takes ownership of the directory, creating it if needed. The other
     // operations take it first themselves; calling this first only reports a
@@ -60,6 +63,20 @@ public:
     // when the world was saved by other bundles or rules. After recovery,
     // write a checkpoint of the replayed state before appending.
     std::expected<std::optional<Recovery>, std::string> recover();
+
+    // A one-way switch on a recovered, exclusively held format 53 working
+    // copy. The caller keeps the original backup and independently commits
+    // to the replayed tail and the encoded v13 target before switching.
+    // After an ambiguous failure, close this owner and inspect the durable
+    // manifest. Reopen a published target under v13 with the pinned namespace.
+    struct Upgrade {
+        entity::LegacySource source;
+        entity::CommittedTail tail;
+        entity::Uuid world_namespace;
+        std::string replayed_sha256, target_sha256;
+    };
+    Status publish_identity(const Upgrade& proof, std::span<const std::byte> replayed,
+                            std::span<const contracts::PlayerKey> reserved_players = {});
 
     // Writes `checkpoint` durably, makes it current and starts a new log
     // segment. The checkpoint must match the directory's bundle and rules and,
@@ -110,6 +127,7 @@ private:
         std::string previous, previous_sha;
         std::vector<std::string> segments;
     };
+    std::expected<std::optional<Recovery>, std::string> recover_locked();
     Status write_manifest(const Manifest& m);
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
     std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported) const;
@@ -123,6 +141,7 @@ private:
     Filesystem& fs_;
     Path root_;
     std::string bundle_id_, rules_id_;
+    const std::optional<entity::Uuid> expected_namespace_;
     std::optional<Manifest> manifest_;
     std::string segment_;          // current log segment; empty while appending is not possible
     std::uint64_t last_tick_{};    // last tick checkpointed or logged

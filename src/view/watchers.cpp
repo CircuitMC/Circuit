@@ -165,12 +165,14 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
                 if (packet) {
                     frame = out.share(packet->bytes);
                     entities = std::move(packet->entities);
+                    if (!packet->beacons.empty()) changes.beacons.emplace(key, std::move(packet->beacons));
                     column.generation = packet->generation;
                 }
             }
             if (frame) {
                 if (!count) out.send(id, wire_.chunk_batch_start());
                 out.send(id, frame);
+                changes.delivered[key].insert(id);
                 if (!entities.empty()) changes.introduced[id].insert(entities.begin(), entities.end());
                 ++count;
             }

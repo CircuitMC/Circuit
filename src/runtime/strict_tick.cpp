@@ -38,6 +38,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs) {
         const auto invalid = std::unexpected(contracts::ErrorCode::invalid_argument);
         const auto& body = input.body;
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(input.dimension))) result = invalid;
+        else if (identities && !identities->admit(body)) result = std::unexpected(contracts::ErrorCode::occupied);
         else if (auto* add = std::get_if<contracts::AddTicket>(&body)) {
             result = tickets.add(*add, dimension(), header.time, bundle().limits);
             if (result) active().tickets_changed = true;
@@ -141,7 +142,15 @@ void StrictWorld::update_levels() {
         } else {
             lv.loaded.insert_or_assign(pos, target);
         }
+        const bool generate = floor_y && dimension() == DimensionId::overworld && !lv.store.record(pos);
         lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); });
+        if (generate && status != ChunkLevel::unloaded) {
+            // Initial terrain has no placement reactions or admission event.
+            const auto origin = chunk_origin(pos, *floor_y);
+            for (int z = 0; z < 16; ++z)
+                for (int x = 0; x < 16; ++x)
+                    lv.store.write({origin.x + x, origin.y, origin.z + z}, gameplay::blocks::stone(), [] {});
+        }
         lv.update_activity(pos);
         if (status == ChunkLevel::unloaded) continue;
         const auto before = gameplay::status_of(prior.load);
@@ -257,6 +266,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                 cache->refresh(id, changes, level(id).store, previous.time);
     }
     for (auto& lv : levels) lv->store.resume(header.time);
+    if (identities) identities->begin(previous);
     records.clear();
     commands(inputs);
     for (auto id : contracts::level_order) {

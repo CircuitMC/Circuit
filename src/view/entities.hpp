@@ -30,7 +30,16 @@ public:
 
     // Includes chunk publication. Call after every tick, also when paused
     // for camera changes and unfinished batches. The caller owns the flush.
-    void publish(const runtime::Engine& engine, net::Outbox& out);
+    // The event pass runs after all chunk batches, before reconciling final
+    // entity state. This also covers entities that live less than one tick.
+    using Events = std::function<void(const ChunkWatchers::Changes&)>;
+    void publish(const runtime::Engine& engine, net::Outbox& out, const Events& events = {});
+    [[nodiscard]] const ChunkWatchers& columns() const { return chunks_; }
+    [[nodiscard]] std::vector<contracts::EntityId> visible(net::ConnId id) const;
+    std::int32_t allocate(net::ConnId id);
+    void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out);
+    void retire(Target target, net::Outbox& out);
+    void stack(Target target, std::uint64_t packed, net::Outbox& out);
 
     // Look up only currently visible non-player entities. A subsequent
     // interaction still needs the game's reach and permission checks.

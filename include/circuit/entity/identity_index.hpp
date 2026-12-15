@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/contracts/commands.hpp>
+#include <circuit/entity/identity.hpp>
+
+namespace circuit::entity {
+
+// Derived from the canonical snapshot. A logical rekey and a temporary
+// unload leave the persistent entity reservation intact.
+class IdentityIndex {
+public:
+    explicit IdentityIndex(const gameplay::WorldDump& state);
+    [[nodiscard]] Uuid world_namespace() const { return namespace_; }
+    // Reserve player references from the tick boundary and commands in
+    // admission order. No transient reservation carries into another tick.
+    void begin(const gameplay::WorldDump& state);
+    [[nodiscard]] bool admit(const contracts::CommandBody& body);
+    [[nodiscard]] Uuid birth(contracts::EntityId id);
+    void remove(Uuid uuid);
+
+private:
+    Uuid namespace_;
+    std::set<Uuid> entities_, players_;
+};
+
+} // namespace circuit::entity

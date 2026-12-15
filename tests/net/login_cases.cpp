@@ -4,6 +4,7 @@
 #include "../../src/net/login.hpp"
 #include "../../src/net/server.hpp"
 #include "../../src/server/registries.hpp"
+#include "../../src/server/server_data.hpp"
 #include "../support/check.hpp"
 #include "session_fixture.hpp"
 #include <pace/operation.hpp>
@@ -229,6 +230,74 @@ CIRCUIT_TEST("offline configuration negotiates core and fallback registries on b
                         "initial settings");
             });
         }
+    }
+}
+
+CIRCUIT_TEST("official server data sends the configured registries and tags only with matching core on both protocols") {
+    for (const int version : {769, 772}) {
+        const auto* jar = test::official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto& bundle = **contracts::BundleRegistry::find(version == 769 ? "java-1.21.4" : "java-1.21.8");
+        auto loaded = server::load_server_data(bundle, {jar, {}});
+        require(loaded.has_value(), loaded ? "" : loaded.error());
+        const auto data = std::make_shared<const server::ServerData>(std::move(*loaded));
+        require(data->packs && data->registries.back().registry == "minecraft:enchantment" && data->tags.size() > 1,
+                "the official pack extends both the registries and the tags");
+        constexpr int threshold = 256;
+        net::ListenerConfig config{.version = std::string(bundle.id), .offline_login = true,
+                                   .compression_threshold = threshold, .data = data};
+        probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+            for (const bool core : {true, false}) {
+                Client client{co_await pace::tcp::connect(io, endpoint), threshold};
+                co_await client.login(version);
+                Writer selection;
+                selection.varint(7).varint(core ? 1 : 0);
+                if (core) selection.string("minecraft").string("core").string(bundle.game_version);
+                const auto request = client.frame(selection);
+                co_await client.socket.write_all(request);
+                if (core) {
+                    for (const auto& registry : data->registries) {
+                        const auto packet = co_await client.next();
+                        protocol::Reader r(packet);
+                        require(r.u8() == 7 && r.string() == registry.registry &&
+                                r.varint() == static_cast<int>(registry.entries.size()), "configured registry");
+                        for (const auto entry : registry.entries)
+                            require(r.string() == entry && r.boolean() == false, "named entry in ID order");
+                        require(!r.remaining(), "registry ends with the last entry");
+                    }
+                    const auto packet = co_await client.next();
+                    protocol::Reader r(packet);
+                    require(r.u8() == 13 && r.varint() == static_cast<int>(data->tags.size()), "all tag registries");
+                    for (const auto& registry : data->tags) {
+                        require(r.string() == registry.registry && r.varint() == static_cast<int>(registry.tags.size()),
+                                "configured tag registry");
+                        for (const auto& [name, ids] : registry.tags) {
+                            require(r.string() == name && r.varint() == static_cast<int>(ids.size()), "configured tag");
+                            for (const auto id : ids) require(r.varint() == id, "tag entry in ID order");
+                        }
+                    }
+                    require(!r.remaining(), "tag packet ends with the last ID");
+                    const auto finish = bytes({3});
+                    require(co_await client.next() == finish, "finished after all configured tags");
+                } else {
+                    co_await client.registries(version, false);
+                }
+                const auto count = host.joins.size();
+                const auto ack = client.frame(Writer().varint(3));
+                co_await client.socket.write_all(ack);
+                co_await client.closed();
+                require(host.joins.size() == count + 1, "handoff on both paths");
+            }
+        });
+        config.version = version == 769 ? "java-1.21.8" : "java-1.21.4";
+        bool rejected = false;
+        try {
+            net::BoundedInbox inbox;
+            net::Server wrong({{}}, inbox, config);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        require(rejected, "a pack loaded for the other registry schema is rejected at startup");
     }
 }
 

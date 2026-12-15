@@ -188,7 +188,9 @@ EntityId StrictWorld::spawn_entity(const Entity& prototype) {
     const auto c = owner(prototype);
     auto& entries = lv.store.entities(c);
     auto& e = *entries.emplace_back(std::make_unique<Entity>(prototype));
-    e.id = {header.next_entity_id++};
+    e.id = {header.next_entity_id};
+    if (identities) e.uuid = identities->birth(e.id);
+    ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
     lv.update_activity(c);
     return e.id;
@@ -218,6 +220,7 @@ void StrictWorld::remove_entity(EntityId id) {
     auto& lv = active();
     auto node = lv.by_id.extract(id);
     if (!node) return;
+    if (identities) identities->remove(node.mapped()->uuid);
     const auto c = owner(*node.mapped());
     auto& entries = lv.store.entities(c);
     std::erase_if(entries, [id](const auto& e) { return e->id == id; });

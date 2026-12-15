@@ -26,6 +26,8 @@ public:
     struct Changes {
         std::map<net::ConnId, std::set<contracts::EntityId>> introduced;
         std::set<net::ConnId> forgot;
+        std::map<contracts::ChunkKey, std::set<net::ConnId>> delivered;
+        std::map<contracts::ChunkKey, std::vector<std::pair<contracts::BlockPos, std::uint8_t>>> beacons;
     };
 
     // Once after each advance, also while paused to continue pending batches.

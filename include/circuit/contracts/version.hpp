@@ -184,11 +184,16 @@ struct VersionBundle {
     bool play_supported;          // A real client can play.
 };
 
+// Persistent entity identity is opt-in. Existing replay inputs and
+// reference traces continue to select their original rules.
+inline constexpr std::string_view identity_rules = "circuit-reference-rules-v13";
+
 class BundleRegistry {
 public:
     static std::span<const VersionBundle> candidates() noexcept;
     // Succeeds only for a bundle with an executable rule set.
     static Result<const VersionBundle*> select_for_simulation(std::string_view id) noexcept;
+    static Result<const VersionBundle*> select_for_replay(std::string_view id, std::string_view rules_id) noexcept;
     static std::optional<const VersionBundle*> find(std::string_view id) noexcept;
 };
 

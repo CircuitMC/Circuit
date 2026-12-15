@@ -106,6 +106,7 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column) const {
     }
 
     Writer out;
+    wire_.begin_chunk(out);
     out.i32(column.key.pos.x).i32(column.key.pos.z);
     maps.write(out, static_cast<unsigned>(shape.height), modern);
     out.prefixed_bytes(data.bytes());
@@ -115,7 +116,7 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column) const {
     std::vector<std::int32_t> all(column.sections.size() + 2);
     std::iota(all.begin(), all.end(), -1);
     server::write_light(out, column.light_tick ? &column.light : nullptr, shape, all);
-    return wire_.chunk(out.take());
+    return out.take();
 }
 
 std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contracts::ChunkKey key) {
@@ -133,6 +134,8 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
     ChunkPacket packet{key, column->generation, std::move(bytes)};
     packet.entities.reserve(column->entities.size());
     for (const auto& entity : column->entities) packet.entities.push_back(entity.id);
+    for (const auto& [pos, block] : column->block_entities)
+        if (block.kind == gameplay::BlockType::beacon) packet.beacons.emplace_back(pos, block.levels);
     return packet;
 }
 
@@ -156,8 +159,9 @@ std::vector<ChunkPacket> ChunkView::light_updates(const runtime::Engine& engine)
         }
         if (!changed.empty()) {
             Writer out;
+            wire_.begin_light(out, key.pos.x, key.pos.z);
             server::write_light(out, &column->light, bundle_.shape(key.dimension), changed);
-            updates.push_back({key, sent.generation, wire_.light_update(key.pos.x, key.pos.z, out.take())});
+            updates.push_back({key, sent.generation, out.take()});
             sent.sections = retain(std::move(column->light));
         }
         sent.tick = column->tick;

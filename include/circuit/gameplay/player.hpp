@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/contracts/errors.hpp>
+#include <circuit/gameplay/living.hpp>
+
+namespace circuit::gameplay {
+class RuleContext;
+struct PlayerInventory;
+
+namespace player {
+// Called for an active avatar in the current dimension. The caller updates
+// presence after an accepted move and handles the transition to dead (drops,
+// removal). Rejected commands leave the avatar, slots and RNG unchanged.
+[[nodiscard]] contracts::Result<void> move(RuleContext&, PlayerInventory&, PlayerAvatar&, contracts::Vec3 destination,
+                                          float yaw, float pitch, bool on_ground, bool sprinting);
+[[nodiscard]] contracts::Result<void> hurt(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount);
+// Duration in ticks, -1 for indefinite, 0 to clear the given effect.
+[[nodiscard]] contracts::Result<void> effect(RuleContext&, PlayerInventory&, PlayerAvatar&, std::uint8_t id,
+                                            std::int32_t amplifier, std::int32_t duration);
+// Once per completed use. The inventory command owns the remainder. Only
+// effects defined by the item itself are available from its numeric id.
+void consume(RuleContext&, PlayerAvatar&, std::uint16_t item);
+void tick(RuleContext&, PlayerInventory&, PlayerAvatar&);
+} // namespace player
+} // namespace circuit::gameplay

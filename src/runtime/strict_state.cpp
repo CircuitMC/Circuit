@@ -80,11 +80,13 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
 
 StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t world_seed,
                          const EngineOptions& options, const WorldDump* initial)
-    : RuleContext(bundle, options.data.get()), seed(world_seed),
+    : RuleContext(bundle, options.data.get()), floor_y(options.overworld_floor_y), seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
+    if (floor_y && !bundle.shape(DimensionId::overworld).contains_y(*floor_y)) invalid("overworld floor height");
     header.next_entity_id = 1;
     if (initial) restore(*initial);
+    else if (bundle.rules->id == contracts::identity_rules) invalid("missing persistent world namespace");
     for (auto id : contracts::level_order) {
         auto& slot = levels[static_cast<std::size_t>(id)];
         if (slot) continue;
@@ -99,7 +101,10 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
 }
 
 void StrictWorld::restore(const WorldDump& state) {
-    if (state.has_entity_identity()) invalid("persistent entity identities require newer rules");
+    if (bundle().rules->id == contracts::identity_rules) {
+        identities.emplace(state);
+        header.entity_namespace = identities->world_namespace();
+    } else if (state.has_entity_identity()) invalid("persistent entity identities require newer rules");
     for (const auto& [key, value] : state.game_rules)
         if (!gameplay::check_game_rule(bundle(), {key, value})) invalid("game rule");
     if (state.day_time < 0 || state.difficulty > contracts::max_difficulty || !gameplay::valid_weather(state.weather))

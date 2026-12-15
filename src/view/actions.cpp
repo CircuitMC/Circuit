@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "sessions.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/survival.hpp>
+#include <algorithm>
+#include <cmath>
+#include <stdexcept>
+
+namespace circuit::view {
+using namespace contracts;
+using net::ConnId;
+namespace input = server::intent;
+namespace {
+constexpr auto level = DimensionId::overworld;
+
+BlockPos block(protocol::WirePosition p) { return {p.x, p.y, p.z}; }
+Vec3 eye(const Sessions::Player& p) { return {p.position.x, p.position.y + (p.sneaking ? 1.27 : 1.62), p.position.z}; }
+double reach(const Sessions::Player& p) { return p.profile.game_mode == 1 ? 6.0 : 5.5; }
+
+bool reachable(const Sessions::Player& p, BlockPos at) {
+    const auto axis = [](double x, double lo) { return x - std::clamp(x, lo, lo + 1.0); };
+    const auto e = eye(p);
+    const auto x = axis(e.x, at.x), y = axis(e.y, at.y), z = axis(e.z, at.z);
+    return x * x + y * y + z * z <= reach(p) * reach(p);
+}
+
+Direction horizontal(float yaw) {
+    constexpr Direction facing[]{Direction::south, Direction::west, Direction::north, Direction::east};
+    return facing[static_cast<int>(std::floor(yaw / 90.0 + 0.5)) & 3];
+}
+} // namespace
+
+void Sessions::relocate(ConnId id, Vec3 previous, std::optional<Vec3> next) {
+    const auto old = chunk_of(block_of(previous));
+    if (next && chunk_of(block_of(*next)) == old) return;
+    auto it = cameras_.find(old);
+    it->second.erase(id);
+    if (it->second.empty()) cameras_.erase(it);
+    if (next) cameras_[chunk_of(block_of(*next))].insert(id);
+}
+
+std::vector<ConnId> Sessions::nearby(Vec3 center, double distance) const {
+    std::vector<ConnId> result;
+    const auto origin = chunk_of(block_of({center.x, 0, center.z}));
+    const int radius = static_cast<int>(std::ceil(distance / 16.0));
+    for (int x = origin.x - radius; x <= origin.x + radius; ++x) {
+        auto it = cameras_.lower_bound({x, origin.z - radius});
+        for (; it != cameras_.end() && it->first.x == x && it->first.z <= origin.z + radius; ++it) {
+            for (auto id : it->second) {
+                const auto pos = players_.at(id).position;
+                const double dx = pos.x - center.x, dy = pos.y - center.y, dz = pos.z - center.z;
+                if (dx * dx + dy * dy + dz * dz < distance * distance) result.push_back(id);
+            }
+        }
+    }
+    return result;
+}
+
+void Sessions::admit(CommandBody body, Action action) {
+    const auto admission = commands_.admit(std::move(body), level);
+    if (!admission) throw std::overflow_error("play command admission failed");
+    actions_.emplace(*admission, std::move(action));
+}
+
+std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runtime::Engine& engine,
+                                const Dispatch& fallback, Clock::time_point now) {
+    const auto cutoff = take(inbox, out, [&](std::uint64_t arrival, const Player& p, const server::Intent& intent) {
+        handle(arrival, players_.at(p.id), intent, out, engine, fallback);
+    }, now);
+    for (auto& [_, c] : clients_) {
+        if (c.initialized) continue;
+        c.initialized = true;
+        c.resync = true;
+    }
+    return cutoff;
+}
+
+void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& intent,
+                      net::Outbox& out, const runtime::Engine& engine, const Dispatch& fallback) {
+    const auto id = p.id;
+    auto& client = clients_.at(id);
+    const bool creative = p.profile.game_mode == 1;
+    const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
+    const auto allowed = [&](BlockPos pos) {
+        return !p.awaiting_position && gameplay::in_world(bundle_, pos) && reachable(p, pos) &&
+               view_.columns().watching(id, {level, chunk_of(pos)});
+    };
+    if (const auto* m = std::get_if<input::Move>(&intent)) {
+        if (m->rotation) {
+            const auto [yaw, pitch] = *m->rotation;
+            if (std::isfinite(yaw) && std::isfinite(pitch)) {
+                moved_.insert(id);
+                p.yaw = std::fmod(yaw, 360.0f);
+                p.pitch = std::clamp(pitch, -90.0f, 90.0f);
+            }
+        }
+    } else if (const auto* sneak = std::get_if<input::Sneak>(&intent)) {
+        moved_.insert(id);
+        p.sneaking = sneak->sneaking;
+        return;
+    } else if (const auto* held = std::get_if<input::HeldSlot>(&intent)) {
+        if (held->slot < 0 || held->slot >= 9) out.send(id, wire_.set_held_slot(p.held));
+        else if (held->slot != p.held) {
+            p.held = static_cast<std::uint8_t>(held->slot);
+            p.presence_dirty = true;
+        }
+        return;
+    } else if (const auto* set = std::get_if<input::CreativeSlot>(&intent)) {
+        const auto slot = set->slot;
+        const auto valid = slot >= 1 && slot < player_slots;
+        if (!creative || !valid || !set->refused.empty() || set->count < 0 || set->count > 127 ||
+            set->damage < 0 || set->damage > UINT16_MAX) {
+            client.resync = true;
+            return;
+        }
+        ItemStack item{};
+        if (set->count) {
+            const auto name = tables_.item_name(set->item);
+            const auto mapped = name ? gameplay::items::by_name(*name) : std::nullopt;
+            if (!mapped) {
+                client.resync = true;
+                return;
+            }
+            item = {*mapped, static_cast<std::uint8_t>(set->count), static_cast<std::uint16_t>(set->damage), set->components};
+        }
+        admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, {id});
+        return;
+    } else if (const auto* click = std::get_if<input::ContainerClick>(&intent); click && click->window == 0) {
+        if (click->mode < 0 || click->mode > 6 || (click->slot != -999 && (click->slot < 0 || click->slot >= player_slots))) {
+            client.resync = true;
+            return;
+        }
+        Action action{id};
+        action.click = *click;
+        admit(ContainerClick{p.key(), std::nullopt, click->slot, static_cast<std::uint8_t>(click->button),
+                             static_cast<std::uint8_t>(click->mode), creative, eye(p), {}}, std::move(action));
+        return;
+    } else if (const auto* close = std::get_if<input::ContainerClose>(&intent); close && close->window == 0) {
+        admit(CloseContainer{p.key(), eye(p), {}, false}, {id});
+        return;
+    } else if (const auto* dig = std::get_if<input::Dig>(&intent)) {
+        if (dig->status == 6) {
+            admit(SwapHands{p.key(), hand}, {id});
+            return;
+        }
+        if (dig->status == 3 || dig->status == 4) {
+            admit(DropItem{p.key(), hand, dig->status == 3, eye(p), {}}, {id});
+            return;
+        }
+        client.acknowledgements.push_back(dig->sequence);
+        const auto at = block(dig->pos);
+        if (dig->status == 1) client.digging.reset();
+        if (dig->status != 0 && dig->status != 2) return;
+        if (!allowed(at)) {
+            correct(engine, out, id, at);
+            return;
+        }
+        if (creative && dig->status != 0) return;
+        if (!creative) {
+            const auto progress = gameplay::destroy_progress(engine.block(level, at).value_or(gameplay::blocks::air()),
+                                                             client.items[hand], true);
+            if (dig->status == 0) {
+                client.digging = std::pair{at, engine.time()};
+                if (progress < 1) return;
+            } else if (!client.digging || client.digging->first != at ||
+                       progress * static_cast<float>(engine.time() - client.digging->second + 1) < 0.7f) {
+                correct(engine, out, id, at);
+                return;
+            }
+            client.digging.reset();
+        }
+        admit(PlayerBreak{p.key(), at, !creative, hand}, {id, {at}});
+        return;
+    } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {
+        client.acknowledgements.push_back(use->sequence);
+        client.hit.reset();
+        const auto at = block(use->pos);
+        const bool valid = use->face >= 0 && use->face < 6;
+        const auto face = valid ? static_cast<Direction>(use->face) : Direction::up;
+        const auto beside = at.relative(face);
+        if (!valid || !allowed(at) || (use->hand != 0 && use->hand != 1)) {
+            correct(engine, out, id, at);
+            if (valid) correct(engine, out, id, beside);
+            return;
+        }
+        const auto free = [&](BlockPos b) {
+            for (auto other : nearby({b.x + 0.5, b.y + 0.5, b.z + 0.5}, 3.0)) {
+                const auto pos = players_.at(other).position;
+                if (b.x + 1 > pos.x - 0.3 && b.x < pos.x + 0.3 && b.z + 1 > pos.z - 0.3 && b.z < pos.z + 0.3 &&
+                    b.y + 1 > pos.y && b.y < pos.y + 1.8) return false;
+            }
+            return true;
+        };
+        const auto cursor = [](float v) { return std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 0.5f; };
+        const auto front = horizontal(p.yaw);
+        const auto look = p.pitch < -45 ? Direction::up : p.pitch > 45 ? Direction::down : front;
+        const auto mask = [](bool a, bool b) { return static_cast<std::uint8_t>((a ? 1 : 0) | (b ? 2 : 0)); };
+        PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
+                          mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
+                          cursor(use->cursor_y), cursor(use->cursor_z), p.yaw};
+        client.hit = {use->hand, {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
+        admit(command, {id, {at, beside}});
+        return;
+    } else if (const auto* use = std::get_if<input::Use>(&intent)) {
+        client.acknowledgements.push_back(use->sequence);
+        const auto hit = std::exchange(client.hit, std::nullopt);
+        if (p.awaiting_position || (use->hand != 0 && use->hand != 1)) return;
+        admit(PlayerUseItem{p.key(), use->hand ? offhand_slot : hand, eye(p), p.yaw, p.pitch, reach(p), !creative,
+                            hit && hit->first == use->hand ? std::optional{hit->second} : std::nullopt}, {id});
+        return;
+    }
+    if (fallback) fallback(arrival, p, intent);
+}
+
+bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
+    const auto* p = find(id);
+    if (!p || p->awaiting_position || !view_.network_id(id, {level, entity.id})) return false;
+    const bool orb = entity.kind == gameplay::EntityKind::experience_orb;
+    if (!orb && (entity.kind != gameplay::EntityKind::item || entity.item().pickup_delay > 0)) return false;
+    const auto pos = entity.position;
+    const double width = orb ? 0.5 : 0.25;
+    if (std::abs(pos.x - p->position.x) >= 1.3 + width / 2 || std::abs(pos.z - p->position.z) >= 1.3 + width / 2 ||
+        pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + 2.3) return false;
+    admit(PickUp{p->key(), entity.id, static_cast<std::uint8_t>(hotbar_first + p->held), p->profile.game_mode == 1},
+          {id, {}, entity.id, orb ? 1 : entity.item().stack.count});
+    return true;
+}
+
+void Sessions::prepare_tick(const runtime::Engine& engine) {
+    std::set<EntityId> taken;
+    for (const auto& [id, _] : players_) {
+        for (auto entity : view_.visible(id)) {
+            if (taken.contains(entity)) continue;
+            if (auto value = engine.entity(level, entity); value && pickup(id, *value)) taken.insert(entity);
+        }
+    }
+    prepare_tick();
+}
+
+} // namespace circuit::view

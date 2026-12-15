@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/entity/identity_index.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
@@ -30,7 +31,8 @@ public:
     // `sequence_seed`: the world seed random sequences start from (the
     // reference harness's worlds have the seed 0); empty: `seed`.
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data = {},
-           std::optional<std::int64_t> level_random_seed = {}, std::optional<std::int64_t> sequence_seed = {});
+           std::optional<std::int64_t> level_random_seed = {}, std::optional<std::int64_t> sequence_seed = {},
+           std::optional<std::int32_t> floor_y = {});
     // Continues from a state as dump() gives it. A state the rules never
     // produce (out-of-range values, duplicates, blocks in unknown columns)
     // throws std::invalid_argument naming what is wrong.
@@ -38,7 +40,8 @@ public:
     // random sequences first used after it, as in the first constructor.
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const gameplay::WorldDump& state,
            std::shared_ptr<const gameplay::GameData> data = {}, std::optional<std::int64_t> level_random_seed = {},
-           std::optional<std::int64_t> sequence_seed = {});
+           std::optional<std::int64_t> sequence_seed = {},
+           std::optional<std::int32_t> floor_y = {});
     ~Oracle();
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
@@ -50,6 +53,11 @@ public:
     [[nodiscard]] contracts::Tick time() const noexcept { return time_; }
 
 private:
+    Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const gameplay::WorldDump* state,
+           std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
+           std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y);
+    std::optional<entity::IdentityIndex> identities_;
+    std::optional<std::int32_t> floor_y_;
     class Context;
     friend class Context;
     struct ChunkInfo {

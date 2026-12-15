@@ -2,6 +2,8 @@
 #pragma once
 #include "entities.hpp"
 #include <circuit/contracts/commands.hpp>
+#include <chrono>
+#include <deque>
 #include <functional>
 
 namespace circuit::view {
@@ -10,6 +12,7 @@ namespace circuit::view {
 // the command queue, chooses when to advance, and flushes the outbox.
 class Sessions {
 public:
+    using Clock = std::chrono::steady_clock;
     struct Config {
         std::int32_t max_players;
         std::uint8_t view_distance, simulation_distance;
@@ -19,6 +22,8 @@ public:
         std::function<contracts::Vec3(const net::Identity&)> spawn;
         std::uint8_t initial_game_mode{}; // 0 survival, 1 creative
         std::size_t soft_limit{std::numeric_limits<std::size_t>::max()};
+        std::chrono::milliseconds keep_alive_interval{10000};
+        std::chrono::milliseconds keep_alive_timeout{30000};
     };
 
     struct Player {
@@ -31,6 +36,10 @@ public:
         std::uint32_t ticket;
         bool awaiting_position{true};
         bool presence_dirty{true};
+        std::uint8_t held{};
+        bool sneaking{};
+        float yaw{}, pitch{};
+        [[nodiscard]] contracts::PlayerKey key() const { return {profile.uuid.high, profile.uuid.low}; }
     };
 
     Sessions(const contracts::VersionBundle& bundle, Config config, contracts::CommandQueue& commands);
@@ -41,14 +50,28 @@ public:
     // An exception (including command exhaustion) is fatal to the loop:
     // the prefix is detached and earlier events may already be applied.
     using Dispatch = std::function<void(std::uint64_t arrival, const Player&, const server::Intent&)>;
-    std::uint64_t take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch);
+    std::uint64_t take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now = Clock::now());
+    // Run the built-in intent handlers in admission order. Delegate other
+    // gameplay (including accepting or rejecting movement) to the caller.
+    std::uint64_t process(net::Inbox& inbox, net::Outbox& out, const runtime::Engine& engine,
+                          const Dispatch& fallback = {}, Clock::time_point now = Clock::now());
+    [[nodiscard]] std::size_t size() const { return players_.size(); }
     [[nodiscard]] const Player* find(net::ConnId id) const;
 
     // Only pass positions accepted by the movement rules. Raw client
     // movement never moves a player's tickets or camera by itself.
     bool position(net::ConnId id, contracts::Vec3 accepted);
     void prepare_tick(); // immediately before draining commands for a real advance
-    void publish(const runtime::Engine& engine, net::Outbox& out) { view_.publish(engine, out); }
+    // Include touch pickups against the last published snapshot.
+    void prepare_tick(const runtime::Engine& engine);
+    // Restore the pending block-event parameters alongside a restored engine.
+    void restore(const gameplay::WorldDump& state);
+    // The observer sees every G12 record at its exact position. It can
+    // drive additional player systems without requiring a diagnostic trace.
+    using Observe = std::function<void(const contracts::TraceRecord&)>;
+    void publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe = {});
+    // The rules decide whether the attempted pickup succeeds.
+    bool pickup(net::ConnId id, const gameplay::Entity& entity);
 
 private:
     void join(net::ConnId id, net::JoinRequest request, net::Outbox& out);
@@ -56,6 +79,45 @@ private:
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
 
+    struct Client {
+        Clock::time_point sent;
+        std::optional<std::int64_t> challenge{};
+        std::vector<std::int32_t> acknowledgements{};
+        std::optional<std::pair<int, contracts::BlockHit>> hit{};
+        std::int32_t state{};
+        std::map<int, std::optional<server::WireStack>> predictions{};
+        std::set<int> dirty{};
+        bool resync{}, experience{}, initialized{};
+        std::optional<contracts::Tick> levelup{};
+        std::map<net::ConnId, std::int32_t> others{};
+        std::optional<std::pair<contracts::BlockPos, contracts::Tick>> digging{};
+        std::array<contracts::ItemStack, contracts::player_slots> items{};
+    };
+    struct Action {
+        net::ConnId id;
+        std::vector<contracts::BlockPos> correct{};
+        std::optional<contracts::EntityId> collected{};
+        std::int32_t count{};
+        std::optional<server::intent::ContainerClick> click{};
+    };
+    void pulse(net::Outbox& out);
+    void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
+                const runtime::Engine& engine, const Dispatch& fallback);
+    void admit(contracts::CommandBody body, Action action);
+    void correct(const runtime::Engine& engine, net::Outbox& out, net::ConnId to, contracts::BlockPos at);
+    void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
+    void inventories(const runtime::Engine& engine, net::Outbox& out);
+    void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe);
+    void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered);
+    void relocate(net::ConnId id, contracts::Vec3 previous, std::optional<contracts::Vec3> next);
+    [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance) const;
+    [[nodiscard]] server::WireStack stack(const contracts::ItemStack& item) const;
+    [[nodiscard]] const server::BlockPalette& palette();
+
+    const contracts::VersionBundle& bundle_;
+    const protocol::ContentTables& tables_;
+    const evidence::ContentMapping& mapping_;
+    std::optional<server::BlockPalette> palette_;
     Config config_;
     contracts::CommandQueue& commands_;
     server::Wire wire_;
@@ -65,6 +127,16 @@ private:
     std::map<std::pair<std::uint16_t, std::uint32_t>, std::uint32_t> latest_;
     std::map<net::ConnId, Player> players_;
     std::map<protocol::Uuid, net::ConnId> online_;
+    std::map<net::ConnId, Client> clients_;
+    std::set<net::ConnId> moved_;
+    std::map<net::ConnId, std::set<net::ConnId>> followers_;
+    std::map<contracts::ChunkPos, std::set<net::ConnId>> cameras_;
+    std::map<std::uint64_t, Action> actions_;
+    using BlockKey = std::tuple<contracts::BlockPos, std::uint64_t, std::uint64_t>;
+    std::map<BlockKey, std::deque<std::uint8_t>> queued_;
+    std::optional<contracts::Tick> published_;
+    Clock::time_point now_{};
+    std::uint64_t nonce_{}, sound_seed_{};
 };
 
 } // namespace circuit::view

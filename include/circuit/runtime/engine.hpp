@@ -32,6 +32,9 @@ struct EngineOptions {
     // The world seed random sequences start from; empty: the world seed. The
     // reference harness's worlds have the seed 0.
     std::optional<std::int64_t> sequence_seed;
+    // Flat server worlds only. Persist this setting with the world and
+    // supply it again on restore. Never generate in an existing column.
+    std::optional<std::int32_t> overworld_floor_y{};
 };
 
 // Net differences in final state, independent of ordered effects and

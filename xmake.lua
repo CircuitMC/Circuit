@@ -57,7 +57,7 @@ target_end()
 target("circuit_runtime")
     set_kind("static")
     add_files("src/runtime/*.cpp")
-    add_deps("circuit_gameplay")
+    add_deps("circuit_gameplay", "circuit_entity")
 target_end()
 
 -- Java Edition wire protocol: data types, NBT, framing and packet ids.

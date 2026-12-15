@@ -119,11 +119,23 @@ pace::task<void> PacketStream::write(const Bytes& frames) {
     }
 }
 
-Login::Login(const contracts::VersionBundle& bundle, std::int32_t threshold, VerifySession verify)
+Login::Login(const contracts::VersionBundle& bundle, std::int32_t threshold, VerifySession verify,
+             std::shared_ptr<const server::ServerData> tables)
     : verify_(std::move(verify)), wire_(bundle.protocol), release_(bundle.game_version), threshold_(threshold) {
     if (verify_) keys_.emplace(auth::RsaKeyPair::generate(key_bits));
-    const auto tables = server::load_server_data(bundle, {});
-    if (!tables) throw std::invalid_argument(tables.error());
+    if (!tables) {
+        auto loaded = server::load_server_data(bundle, {});
+        if (!loaded) throw std::invalid_argument(loaded.error());
+        tables = std::make_shared<const server::ServerData>(std::move(*loaded));
+    } else {
+        // A pack can extend the synchronized set. Its base registry IDs
+        // must still agree with the version offered to the client.
+        const auto* base = server::synced_registries(bundle.schema.registries);
+        const auto same = [](const auto& a, const auto& b) { return a.registry == b.registry && a.entries == b.entries; };
+        if (!base || tables->registries.size() < base->size() ||
+            !std::equal(base->begin(), base->end(), tables->registries.begin(), same))
+            throw std::invalid_argument("configured registries do not match " + std::string(bundle.id));
+    }
     const auto* fallback = server::registries_with_data(bundle.schema.registries);
     if (!fallback) throw std::invalid_argument("no fallback registries");
     if (threshold >= 0) compression_ = protocol::encode_frame(wire_.set_compression(threshold));

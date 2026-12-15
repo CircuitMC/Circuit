@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "sessions.hpp"
+#include <algorithm>
+#include <bit>
+#include <stdexcept>
+
+namespace circuit::view {
+using namespace contracts;
+using gameplay::Entity;
+using gameplay::EntityKind;
+using net::ConnId;
+namespace {
+constexpr auto level = DimensionId::overworld;
+constexpr std::int32_t self = 1;
+
+Vec3 unpack(const TraceRecord& e) { return {bits_double(e.a), bits_double(e.b), bits_double(e.c)}; }
+protocol::WirePosition wire_pos(BlockPos pos) { return {pos.x, pos.y, pos.z}; }
+
+// A trace has only a component fingerprint. Keep complete components from
+// the live stack when available, even if its count changed in this tick.
+ItemStack payload(std::uint64_t value, ItemStack stack = {}) {
+    stack.item = static_cast<std::uint16_t>(value >> 8);
+    stack.count = static_cast<std::uint8_t>(value);
+    stack.damage = static_cast<std::uint16_t>(value >> 24);
+    if (pack_stack(stack) != value) stack.components = {};
+    return stack;
+}
+
+std::optional<Entity> appearance(const runtime::Engine& engine, const TraceRecord& e, Vec3 pos, Vec3 velocity) {
+    auto live = engine.entity(e.dimension, {e.a});
+    // A load records the old number instead of the kind, which comes from
+    // the live entity. The payload is the state at the instant of return.
+    if (e.kind == TraceKind::entity_loaded && !live) return std::nullopt;
+    Entity entity = live.value_or(Entity{});
+    entity.id = {e.a};
+    entity.position = pos;
+    entity.velocity = velocity;
+    if (e.kind == TraceKind::entity_spawned && entity.kind != static_cast<EntityKind>(e.c))
+        entity.set_kind(static_cast<EntityKind>(e.c));
+    const auto value = e.kind == TraceKind::entity_spawned ? e.b : e.c;
+    switch (entity.kind) {
+    case EntityKind::item: entity.item().stack = payload(value, entity.item().stack); break;
+    case EntityKind::primed_tnt: entity.tnt().fuse = static_cast<std::int32_t>(value); break;
+    case EntityKind::experience_orb: entity.orb().experience = static_cast<std::int32_t>(value); break;
+    case EntityKind::falling_block: entity.falling().carried = gameplay::BlockState::decode(static_cast<std::uint32_t>(value)).value(); break;
+    case EntityKind::boat: entity.boat().variant = static_cast<std::uint8_t>(value); break;
+    default: break;
+    }
+    return entity;
+}
+} // namespace
+
+std::int32_t EntityView::allocate(ConnId id) {
+    auto& observer = observers_.at(slot(id));
+    if (observer.id != id || observer.next > INT32_MAX) throw std::overflow_error("no player network ID");
+    return static_cast<std::int32_t>(observer.next++);
+}
+
+std::vector<EntityId> EntityView::visible(ConnId id) const {
+    const auto it = observers_.find(slot(id));
+    std::vector<EntityId> ids;
+    if (it != observers_.end() && it->second.id == id)
+        for (const auto& [_, entity] : it->second.visible) ids.push_back(entity);
+    return ids;
+}
+
+void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out) {
+    for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
+        auto& observer = observers_.at(slot(id));
+        const auto& camera = observer.camera;
+        const auto dx = camera.position.x - entity.position.x, dz = camera.position.z - entity.position.z;
+        const double limit = camera.tracking_distance;
+        if (dx * dx + dz * dz > limit * limit) continue;
+        auto [it, added] = observer.candidates.try_emplace(entity.id);
+        if (added) subscribers_[{dimension, entity.id}].insert(id);
+        display(observer, it->second, entity, out);
+    }
+}
+
+void EntityView::retire(Target target, net::Outbox& out) {
+    const auto audience = subscribers_.find(target);
+    if (audience == subscribers_.end()) return;
+    for (auto id : audience->second) {
+        auto& observer = observers_.at(slot(id));
+        const auto& c = observer.candidates.at(target.second);
+        if (c.visible) {
+            out.send(id, wire_.remove_entities({c.number}));
+            observer.visible.erase(c.number);
+        }
+        observer.candidates.erase(target.second);
+    }
+    subscribers_.erase(audience);
+}
+
+void EntityView::stack(Target target, std::uint64_t packed, net::Outbox& out) {
+    const auto audience = subscribers_.find(target);
+    if (audience == subscribers_.end()) return;
+    for (auto id : audience->second) {
+        auto& c = observers_.at(slot(id)).candidates.at(target.second);
+        if (!c.visible) continue;
+        const auto item = payload(packed, c.stack);
+        c.stack = item;
+        const auto wire_item = tables_.item_id(mapping_.item_name(item.item)).value();
+        out.send(id, wire_.item_metadata(c.number, {wire_item, item.count, item.damage, item.components}));
+    }
+}
+
+void Sessions::restore(const gameplay::WorldDump& state) {
+    if (!players_.empty() || published_) throw std::logic_error("restore requires a fresh session set");
+    for (const auto& event : state.overworld().block_events)
+        queued_[{event.pos, static_cast<std::uint64_t>(event.block), event.event}].push_back(event.param);
+    published_ = state.time;
+}
+
+void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
+    const auto& events = engine.events();
+    auto send = [&](const std::vector<ConnId>& ids, const net::Bytes& bytes) {
+        if (!ids.empty()) out.send(ids, out.share(bytes));
+    };
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        const auto& e = events[i];
+        if (observe) observe(e);
+        if (e.dimension != level) continue;
+        const auto pos = e.pos;
+        const Vec3 center{pos.x + 0.5, pos.y + 0.5, pos.z + 0.5};
+        using enum TraceKind;
+        switch (e.kind) {
+        case command_applied:
+        case command_rejected: {
+            const auto action = actions_.extract(e.a);
+            if (action.empty()) break;
+            const auto& a = action.mapped();
+            if (!find(a.id)) break;
+            auto& client = clients_.at(a.id);
+            if (e.kind == command_rejected) {
+                for (auto at : a.correct) correct(engine, out, a.id, at);
+                if (a.correct.empty() && !a.collected) client.resync = true;
+            } else if (a.collected) {
+                for (const auto& [id, other] : clients_) {
+                    const auto number = view_.network_id(id, {level, *a.collected});
+                    if (!number || (a.id != id && !other.others.contains(a.id))) continue;
+                    out.send(id, wire_.take_item_entity(*number, a.id == id ? self : other.others.at(a.id), a.count));
+                }
+            } else if (a.click) {
+                const auto& click = *a.click;
+                if (click.unknown || click.state != client.state) client.resync = true;
+                for (const auto& [slot, prediction] : click.changed) {
+                    if (slot < 0 || slot >= player_slots) client.resync = true;
+                    else client.predictions[slot] = prediction;
+                }
+                client.predictions[player_slots] = click.carried;
+            }
+            break;
+        }
+        case entity_spawned: case entity_loaded: {
+            if (i + 2 >= events.size() || events[i + 1].kind != entity_spawn_position ||
+                events[i + 2].kind != entity_spawn_velocity || events[i + 1].dimension != level || events[i + 2].dimension != level)
+                throw std::logic_error("incomplete entity spawn");
+            if (const auto entity = appearance(engine, e, unpack(events[i + 1]), unpack(events[i + 2])))
+                view_.announce(level, *entity, out);
+            break;
+        }
+        case entity_removed:
+            view_.retire({level, {e.a}}, out);
+            break;
+        case entity_stack_changed:
+            view_.stack({level, {e.a}}, e.c, out);
+            break;
+        case level_event:
+            send(nearby(center, 64), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), static_cast<int>(e.b)));
+            break;
+        case explosion:
+            send(nearby(unpack(e), 64), wire_.explosion(unpack(e)));
+            break;
+        case sound_played: {
+            auto ids = nearby(center, 16);
+            if (auto except = online_.find({e.b, e.c}); except != online_.end()) std::erase(ids, except->second);
+            const auto bits = static_cast<std::uint32_t>(e.a >> 32);
+            send(ids, wire_.sound(static_cast<SoundEvent>(e.a & 255), pos, bits ? std::bit_cast<float>(bits) : 1.0f,
+                                  static_cast<std::int64_t>(sound_seed_++)));
+            break;
+        }
+        case block_event_queued:
+            queued_[{pos, e.a, e.b}].push_back(static_cast<std::uint8_t>(e.c));
+            break;
+        case block_event_executed: {
+            const auto it = queued_.find({pos, e.a, e.b});
+            if (it == queued_.end()) break;
+            const auto param = it->second.front();
+            it->second.pop_front();
+            if (it->second.empty()) queued_.erase(it);
+            if (!e.c) break;
+            const auto state = engine.block(level, pos);
+            if (!state || static_cast<std::uint64_t>(state->type()) != e.a) break;
+            std::string name;
+            if (state->is(gameplay::BlockType::chest)) name = state->variant() == 1 ? "trapped_chest" : "chest";
+            else if (state->is(gameplay::BlockType::ender_chest)) name = "ender_chest";
+            else if (state->is(gameplay::BlockType::shulker_box)) {
+                const auto& names = gameplay::blocks::shulker_box_names;
+                name = names.at(state->variant() % names.size());
+            } else break;
+            auto ids = nearby(center, 64);
+            std::erase_if(ids, [&](auto id) { return !view_.columns().watching(id, {level, chunk_of(pos)}); });
+            send(ids, wire_.block_event(wire_pos(pos), static_cast<std::uint8_t>(e.b), param, tables_.block_id("minecraft:" + name).value()));
+            break;
+        }
+        case player_slot_changed: case player_experience_changed: case player_level_reached: {
+            auto owner = online_.find({e.a, e.b});
+            if (owner == online_.end()) break;
+            auto& client = clients_.at(owner->second);
+            if (e.kind == player_slot_changed) {
+                if ((e.c >> 48) <= player_slots) client.dirty.insert(static_cast<int>(e.c >> 48));
+            } else if (e.kind == player_experience_changed) client.experience = true;
+            else if (!client.levelup || engine.time() - *client.levelup > 100) {
+                client.levelup = engine.time();
+                const auto volume = static_cast<float>(std::min<std::uint64_t>(e.c, 30)) / 30.0f * 0.75f;
+                const auto at = players_.at(owner->second).position;
+                send(nearby(at, 16), wire_.player_sound(server::Wire::PlayerSound::levelup, at, volume, 1,
+                                                       static_cast<std::int64_t>(sound_seed_++)));
+            }
+            break;
+        }
+        case beacon_effects: {
+            if (!e.b) break;
+            const auto range = 10.0 * e.a + 10;
+            for (const auto& [id, p] : players_) {
+                const auto at = p.position;
+                if (at.x + 0.3 <= pos.x - range || at.x - 0.3 >= pos.x + 1 + range ||
+                    at.z + 0.3 <= pos.z - range || at.z - 0.3 >= pos.z + 1 + range ||
+                    at.y + 1.8 <= pos.y - range || at.y >= pos.y + 1.0 + range + bundle_.world.height) continue;
+                const auto duration = static_cast<int>((9 + e.a * 2) * 20);
+                out.send(id, wire_.update_mob_effect(self, static_cast<int>(e.b - 1), e.a >= 4 && e.b == e.c, duration, 7));
+                if (e.a >= 4 && e.c && e.c != e.b)
+                    out.send(id, wire_.update_mob_effect(self, static_cast<int>(e.c - 1), 0, duration, 7));
+            }
+            break;
+        }
+        default: break; // Final state and caller-owned systems consume the remaining records.
+        }
+    }
+}
+
+} // namespace circuit::view
