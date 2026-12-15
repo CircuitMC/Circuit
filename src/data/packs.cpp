@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include <circuit/auth/json.hpp>
+#include "pack_filter.hpp"
 #include <circuit/data/packs.hpp>
 #include <circuit/data/zip.hpp>
 #include <algorithm>
@@ -47,6 +47,7 @@ std::string text_of(std::span<const std::byte> b) { return std::string(reinterpr
 // The files of one pack: path under the pack root ("data/...") -> contents.
 struct PackFiles {
     PackInfo info;
+    PackFilter filter;
     std::map<std::string, std::string> files;
     std::string language; // the jar's English language file (JSON), when it has one
 };
@@ -89,13 +90,18 @@ std::optional<bool> includes_format(const Json* formats, int want) {
 // Resolve a pack's layers from highest to lowest priority. Within a pack
 // each path contributes just one file, even when the file is a tag.
 std::expected<std::vector<std::string>, std::string> check_meta(std::string_view text, const contracts::VersionBundle& bundle,
-                                                                 const std::string& origin, std::string_view experiment = {}) {
+                                                                 const std::string& origin, PackFilter& filter,
+                                                                 std::string_view experiment = {}) {
     const auto meta = Json::parse(text);
     if (!meta || meta->kind() != Json::Kind::object) return std::unexpected(std::format("{}: invalid pack.mcmeta", origin));
     const auto* pack = meta->find("pack");
     const auto format = format_number(pack ? pack->find("pack_format") : nullptr);
     if (!format) return std::unexpected(std::format("{}: pack.mcmeta has no valid pack_format", origin));
-    if (meta->find("filter")) return std::unexpected(std::format("{}: pack filters are not supported yet", origin));
+    if (const auto* section = meta->find("filter")) {
+        auto parsed = PackFilter::parse(*section);
+        if (!parsed) return std::unexpected(std::format("{}: {}", origin, parsed.error()));
+        filter = std::move(*parsed);
+    }
     if (!experiment.empty()) {
         const auto* features = meta->find("features");
         const auto* enabled = features ? features->find("enabled") : nullptr;
@@ -177,7 +183,7 @@ std::expected<std::vector<PackFiles>, std::string> vanilla_packs(const fs::path&
         selected.info.name = experiment;
         selected.info.origin = jar.string() + "!/" + prefix;
         auto text = text_of(*metadata);
-        if (auto ok = check_meta(text, bundle, selected.info.origin, experiment); !ok) return std::unexpected(ok.error());
+        if (auto ok = check_meta(text, bundle, selected.info.origin, selected.filter, experiment); !ok) return std::unexpected(ok.error());
         selected.files.emplace("pack.mcmeta", std::move(text));
     }
     for (const auto& e : inner->entries()) {
@@ -210,9 +216,9 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
     if (!meta) return std::unexpected(std::format("{}: no pack.mcmeta", path.string()));
     const auto meta_text = zip->read(*meta);
     if (!meta_text) return std::unexpected(meta_text.error());
-    const auto layers = check_meta(text_of(*meta_text), bundle, path.string());
-    if (!layers) return std::unexpected(layers.error());
     PackFiles out;
+    const auto layers = check_meta(text_of(*meta_text), bundle, path.string(), out.filter);
+    if (!layers) return std::unexpected(layers.error());
     out.info = {path.filename().string(), path.string(), hex_digest(*bytes, EVP_sha256()), 0};
     // Index the central directory once, independent of the number of overlays.
     std::map<std::string_view, std::vector<const ZipEntry*>> entries;
@@ -240,9 +246,9 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
 std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const contracts::VersionBundle& bundle) {
     const auto meta = read_file(root / "pack.mcmeta", 1 << 20);
     if (!meta) return std::unexpected(std::format("{}: no pack.mcmeta", root.string()));
-    const auto layers = check_meta(text_of(*meta), bundle, root.string());
-    if (!layers) return std::unexpected(layers.error());
     PackFiles out;
+    const auto layers = check_meta(text_of(*meta), bundle, root.string(), out.filter);
+    if (!layers) return std::unexpected(layers.error());
     try {
         for (const auto& layer : *layers) {
             const auto folder = root / layer;
@@ -264,8 +270,45 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
     } catch (const fs::filesystem_error& e) {
         return std::unexpected(e.what());
     }
-    out.info = {root.filename().string(), root.string(), digest(out.files), out.files.size()};
+    // A filter changes the stack even if this directory contributes no files.
+    if (!out.filter.empty()) out.files.emplace("pack.mcmeta", text_of(*meta));
+    auto hash = digest(out.files);
+    out.files.erase("pack.mcmeta");
+    out.info = {root.filename().string(), root.string(), std::move(hash), out.files.size()};
     return out;
+}
+
+// Only filters above a file can hide it. Remove hidden files before parsing
+// tags or merging resources. Hashes still identify the individual packs.
+std::expected<void, std::string> filter_files(std::vector<PackFiles>& packs) {
+    std::size_t budget = 64 * 1024 * 1024;
+    std::vector<const PackFiles*> higher;
+    const auto hidden = [&](std::string_view path) -> std::expected<bool, std::string> {
+        if (!path.starts_with("data/")) return false;
+        path.remove_prefix(5);
+        const auto slash = path.find('/');
+        if (slash == std::string_view::npos) return false;
+        if (!std::ranges::all_of(path, [](unsigned char c) { return c >= 32 && c < 127; }))
+            return std::unexpected("filter requires printable ASCII resource paths");
+        for (const auto* upper : higher) {
+            auto blocked = upper->filter.blocks(path.substr(0, slash), path.substr(slash + 1), budget);
+            if (!blocked) return std::unexpected(std::format("{}: {}", upper->info.origin, blocked.error()));
+            if (*blocked) return true;
+        }
+        return false;
+    };
+    for (auto pack = packs.rbegin(); pack != packs.rend(); ++pack) {
+        if (!higher.empty()) {
+            for (auto file = pack->files.begin(); file != pack->files.end();) {
+                const auto blocked = hidden(file->first);
+                if (!blocked) return std::unexpected(blocked.error());
+                if (*blocked) file = pack->files.erase(file);
+                else ++file;
+            }
+        }
+        if (!pack->filter.empty()) higher.push_back(&*pack);
+    }
+    return {};
 }
 
 std::string with_namespace(std::string_view id) {
@@ -348,6 +391,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
         if (!pack) return std::unexpected(pack.error());
         packs.push_back(std::move(*pack));
     }
+    if (auto ok = filter_files(packs); !ok) return std::unexpected(ok.error());
     DataPacks out;
     // Precedence: later packs replace earlier files; tag files merge.
     std::map<std::pair<std::string, std::string>, std::vector<TagValue>> raw_tags;
