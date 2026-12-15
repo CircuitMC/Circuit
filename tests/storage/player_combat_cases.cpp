@@ -142,6 +142,7 @@ CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve orde
         require(blows.size() == 2 && blows[0].a == bob.hi && (blows[0].c & strike::sweep) && blows[0].c >> 32 == 3 &&
                 blows[1].a == carol.hi && (blows[1].c & strike::secondary), "primary before sweep");
         require(f.health(bob) == 14 && f.health(carol) == 19 && f.inv(alice).slots[36].damage == 1, "sword cost once");
+        require(of_kind(f.server->events(), TraceKind::player_hurt).empty(), "melee already has strike records");
         const auto impulses = of_kind(f.server->events(), TraceKind::player_impulse);
         require(impulses.size() == 2 && bits_double(impulses[0].a) == 0.4 &&
                 std::abs(bits_double(impulses[0].b) - 0.3608) < 1e-6, "standing knock");
@@ -271,6 +272,28 @@ CIRCUIT_TEST("player combat resolves enchanted damage, unbreaking, thorns, fire 
                 require(f.inv(bob).avatar->living.fire_ticks == 79, "fire continues after restore");
             }
         }
+    }
+}
+
+CIRCUIT_TEST("player combat reports non-melee cause and distinguishes fresh impacts from lethal cooldown damage") {
+    static_assert(static_cast<unsigned>(TraceKind::player_hurt) == 36);
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        const auto cause = [](Harm h) { return static_cast<std::uint8_t>(h); };
+        f.step({PlayerHurt{alice, 1, cause(Harm::magic)}, PlayerHurt{alice, 1, cause(Harm::drown)},
+                PlayerHurt{alice, 40, cause(Harm::kill)}, PlayerEffect{bob, effects::id("instant_damage").value(), 0, 1}});
+        const auto hits = of_kind(f.server->events(), TraceKind::player_hurt);
+        require(hits.size() == 3 && hits[0].a == alice.hi && hits[0].b == alice.lo &&
+                hits[0].c == (cause(Harm::magic) | hurt_event::fresh) &&
+                hits[1].c == (cause(Harm::kill) | hurt_event::killed) && hits[2].a == bob.hi &&
+                hits[2].c == (cause(Harm::magic) | hurt_event::fresh), "accepted causes in tick order");
+        f.step({PlayerMove{carol, {3.5, 10, 2.5}, 0, 0, false}});
+        f.step({PlayerMove{carol, south, 0, 0, false}});
+        f.step({PlayerMove{carol, south, 0, 0, true}});
+        const auto landed = of_kind(f.server->events(), TraceKind::player_hurt);
+        require(landed.size() == 1 && landed[0].a == carol.hi &&
+                landed[0].c == (cause(Harm::fall) | hurt_event::fresh | hurt_event::long_fall | hurt_event::big_fall),
+                "supported landing decides fall message and sound");
     }
 }
 

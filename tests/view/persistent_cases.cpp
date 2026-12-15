@@ -498,7 +498,21 @@ CIRCUIT_TEST("play menus publish the joining inventory and book before health, a
         require(h.selected({h.packet("set_experience")}).size() == 1, "completed advancements update experience once");
         h.command("recipe take @s oak_planks");
         h.tick();
-        require(h.selected({h.packet("recipe_book_remove")}).size() == 1, "remove a displayed recipe");
+        auto reply = protocol::nbt::Tag::compound();
+        reply.set("translate", protocol::nbt::Tag::string("commands.recipe.take.success.single"));
+        auto args = protocol::nbt::Tag::list(protocol::nbt::TagType::string);
+        args.push(protocol::nbt::Tag::string("1"));
+        args.push(protocol::nbt::Tag::string("Alice"));
+        reply.set("with", std::move(args));
+        const auto taken = h.selected({h.packet("recipe_book_remove"), h.packet("system_chat")});
+        require(taken.size() == 2 && protocol::open_packet(taken[0])->id == h.packet("recipe_book_remove") &&
+                taken[1] == h.wire.system_chat(reply), "report a named recipe only after removal");
+        h.command("recipe take @s oak_planks");
+        h.tick();
+        auto failed = protocol::nbt::Tag::compound();
+        failed.set("translate", protocol::nbt::Tag::string("commands.recipe.take.failed"));
+        require(h.selected({h.packet("recipe_book_remove"), h.packet("system_chat")}) ==
+                    std::vector<Bytes>{h.wire.system_chat(failed)}, "no recipe changed");
         h.command("recipe give @p minecraft:oak_planks");
         h.tick();
         require(!h.selected({h.packet("recipe_book_add")}).empty(), "restore the recipe");
@@ -577,6 +591,66 @@ CIRCUIT_TEST("play menus isolate named command targets and track clock changes a
         h.network.leave(bob->id());
         h.tick();
         require(h.selected({h.packet("system_chat")}).size() == 1, "departure message");
+    }
+}
+
+CIRCUIT_TEST("play actions defer early survival break finishes and respect cancellation") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, identity_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        const BlockPos at{0, 0, 2};
+        const auto web = registry_block("cobweb");
+        h.give(36, items::shears);
+        h.tick({place(at, web)});
+        h.command("gamemode survival");
+        h.tick();
+        const auto dig = [&](int status) {
+            h.input(h.play("player_action").varint(status).position({0, 0, 2}).i8(1).varint(1).take());
+        };
+        dig(0);
+        dig(2);
+        h.tick();
+        require(h.engine->block(level, at) == web, "same-tick finish is too early");
+        dig(1);
+        for (int i = 0; i < 16; ++i) h.tick();
+        require(h.engine->block(level, at) == web, "cancel drops a delayed request");
+        dig(0);
+        dig(2);
+        for (int i = 0; i < 16; ++i) h.tick();
+        require(h.engine->block(level, at) == blocks::air() && h.engine->player(player)->slots[36].damage == 1,
+                "the delayed finish breaks the block once and wears the tool");
+    }
+}
+
+CIRCUIT_TEST("play actions keep the map snapshot when a player moves a filled map to the cursor and back") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        Host h(version, player_rules, nullptr, 1, false, data);
+        h.join();
+        h.tick();
+        h.give(36, items::map);
+        h.tick();
+        h.input(h.play("use_item").varint(0).varint(1).f32(0).f32(0).take());
+        h.tick();
+        const auto updates = h.packet("map_item_data");
+        require(h.selected({updates}).size() == 1 && h.engine->map(0), "send the full new map");
+        const auto inv = h.engine->player(player).value();
+        int slot = 9;
+        while (slot < offhand_slot && inv.slots[slot].item != items::filled_map) ++slot;
+        require(slot < offhand_slot, "the new map is in the inventory");
+        const auto click = [&] {
+            h.input(h.play("container_click").varint(0).varint(0).i16(slot).i8(0).varint(0).varint(0).u8(0).take());
+            h.tick();
+        };
+        click();
+        require(h.engine->player(player)->cursor.item == items::filled_map, "move the map to the cursor");
+        click();
+        require(h.engine->player(player)->slots[slot].item == items::filled_map && h.selected({updates}).empty(),
+                "returning an unchanged map needs no packet");
     }
 }
 } // namespace circuit::test::avatar

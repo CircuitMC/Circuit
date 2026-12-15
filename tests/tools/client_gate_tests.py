@@ -87,11 +87,18 @@ class Coverage(unittest.TestCase):
         path = self.work / "manifest"
         path.write_text(f"test {version} expected {case.expected} probe.js\n")
         manifest = scenarios.load_manifest(path, [version])
+        log = self.work / f"test-{version}.server.log"
+        serving = f"Serving java-{version} strict offline at 127.0.0.1:25565 tick 0\n"
+        log.write_text(serving + "Stopped at tick 10\n")
         (self.work / f"test-{version}.out").write_text("wrong")
         clients.dump(self.work / "result.json", dict(version=version, suite="test", steps=1,
                      result="PASS", reference=case.expected, sha256=sha("wrong")))
         with patch.dict(os.environ, CIRCUIT_REFERENCE_DIR=str(self.work)):
             with self.assertRaises(ValueError):
+                clients.verify_case(case, self.work, manifest)
+
+            log.write_text(serving)
+            with self.assertRaisesRegex(ValueError, "incomplete protocol server history"):
                 clients.verify_case(case, self.work, manifest)
 
     def test_lighting_requires_reading_and_acknowledgement(self):
@@ -118,18 +125,41 @@ class Coverage(unittest.TestCase):
         text = "quit\n"
         case = clients.Case("client/smoke", "1.21.8", 1, sha(text), "-")
         data = dict(version=case.version, suite="smoke", steps=1, result="PASS", ticks=[10, 20, 30])
+        root = self.work / "smoke" / case.version
+        for stage, tick in zip(("build", "reopen", "location"), data["ticks"]):
+            (root / stage).mkdir(parents=True)
+            (root / stage / "server.log").write_text(
+                f"Serving java-{case.version} strict offline at 127.0.0.1:25565 tick {tick - 10}\nStopped at tick {tick}\n")
+        world = root / "world"
+        world.mkdir()
+        lines = ["circuit-world 2", f"bundle java-{case.version}", "rules circuit-reference-rules-v14"]
+        data.update(manifest=lines[0], generations=[])
+        for kind, tick, number in (("checkpoint", 30, 3), ("previous", 20, 2)):
+            filename = f"gen-{tick:020d}-{number:010d}.bin"
+            (world / filename).write_text(kind)
+            lines.append(f"{kind} {filename} {sha(kind)}")
+            data["generations"].append([kind, tick, number, sha(kind), 12])
+        (world / "manifest").write_text("\n".join(lines) + "\n")
         for name in ["smoke", "reopen", "location"]:
             (self.work / (name + ".txt")).write_text(text)
             (self.work / (name + ".report")).write_text("script sample steps 1\nOK [0] quit\ndone\n")
         with patch.object(clients, "RESTART", {s: (1, sha(text)) for s in ("reopen", "location")}):
             clients.dump(self.work / "result.json", data)
             clients.verify_case(case, self.work, {})
+            for field, value in [("manifest", "circuit-world 1"), ("ticks", [1, 2, 3]), ("generations", [])]:
+                clients.dump(self.work / "result.json", {**data, field: value})
+                with self.assertRaises(ValueError):
+                    clients.verify_case(case, self.work, {})
             for ticks in ([1, 2], [10, 20, 20], [10, 1, 20], [0, 1, 2]):
                 clients.dump(self.work / "result.json", {**data, "ticks": ticks})
                 with self.assertRaises(ValueError):
                     clients.verify_case(case, self.work, {})
             clients.dump(self.work / "result.json", data)
-            (self.work / "location.report").unlink()
+            report = self.work / "location.report"
+            report.write_text("script harness-1.21.4 steps 1\nOK [0] quit\ndone\n")
+            with self.assertRaises(ValueError):
+                clients.verify_case(case, self.work, {})
+            report.unlink()
             with self.assertRaises(FileNotFoundError):
                 clients.verify_case(case, self.work, {})
 

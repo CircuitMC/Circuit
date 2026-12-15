@@ -89,6 +89,7 @@ struct EffectTick {
     float exhaustion{};
     std::int32_t nutrition{};
     std::optional<Harm> death;
+    std::optional<Harm> fresh;
 };
 [[nodiscard]] EffectTick tick_effects(LivingState&, Defense = {});
 // An owner with damage-type-specific protection can supply each cause.

@@ -31,5 +31,5 @@ cp -a "$work/source/." "$results/release/"
     xmake f -m release -y
     xmake build -y -j "$jobs" circuit-server
 ) >"$results/build.log" 2>&1 || { tail -20 "$results/build.log" >&2; exit 1; }
-exec python3 -B "$gate/clients.py" --tree "$results/release" --mode release --out "$results/clients" \
+exec python3 -B "$results/release/tools/gate/clients.py" --tree "$results/release" --mode release --out "$results/clients" \
     --jobs "${CIRCUIT_CLIENT_JOBS:-1}" --port "${CIRCUIT_PORT_BASE:-25600}" --all

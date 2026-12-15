@@ -227,7 +227,9 @@ EffectTick tick_effects(LivingState& s, Defense magic, Defense wither) {
                 return std::min(std::numeric_limits<float>::max(), std::ldexp(value, level));
             };
             const auto harm = [&](Harm cause, float amount) {
-                if (hurt(s, cause, amount, {}, cause == Harm::wither ? wither : magic).lethal) out.death = cause;
+                const auto result = hurt(s, cause, amount, {}, cause == Harm::wither ? wither : magic);
+                if (result.fresh) out.fresh = cause;
+                if (result.lethal) out.death = cause;
             };
             // Stable effect ids across both versions (effects::names).
             switch (it->id) {

@@ -149,7 +149,12 @@ private:
         std::map<int, SentMap> maps{};
         std::optional<contracts::Tick> levelup{};
         std::map<net::ConnId, std::int32_t> others{};
-        std::optional<std::pair<contracts::BlockPos, contracts::Tick>> digging{};
+        struct Dig {
+            contracts::BlockPos at;
+            contracts::Tick start;
+            bool delayed{};
+        };
+        std::optional<Dig> digging{};
         std::array<contracts::ItemStack, contracts::player_slots> items{};
     };
     struct Action {
@@ -197,6 +202,7 @@ private:
     std::optional<bool> daylight_;
     gameplay::Weather weather_{};
 
+    float dig_progress(const Player&, contracts::BlockPos, const runtime::Engine&) const;
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
                 const runtime::Engine& engine, const Dispatch& fallback);
     void admit(contracts::CommandBody body, Action action);

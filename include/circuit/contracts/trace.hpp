@@ -55,6 +55,7 @@ enum class TraceKind : std::uint8_t {
     player_attack = 33,         // a and b = attacker's key, c = admission (including reflected damage)
     player_strike = 34,         // a and b = target key, c = result of the preceding player_attack (strike flags)
     player_impulse = 35,        // immediately after player_strike with impulse, a/b/c = x/y/z double_bits
+    player_hurt = 36,           // a and b = target key, c = non-melee hurt source and flags
 };
 
 // player_strike flags. The high 32 bits carry the damage indicator count.
@@ -63,6 +64,12 @@ inline constexpr std::uint64_t hit = 1, fresh = 2, killed = 4, critical = 8, str
                                secondary = 128, enchanted = 256, blocked = 512, disabled = 1024, thorns = 2048,
                                impulse = 4096;
 } // namespace strike
+
+// The low byte is gameplay::Harm. Only a fresh impact or a death
+// requires presentation, including a lethal second hit in the cooldown.
+namespace hurt_event {
+inline constexpr std::uint64_t fresh = 1 << 8, killed = 1 << 9, long_fall = 1 << 10, big_fall = 1 << 11;
+} // namespace hurt_event
 
 // Sounds the rules play (sound_played), whatever the protocol's sound ids.
 enum class SoundEvent : std::uint8_t {

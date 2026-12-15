@@ -80,6 +80,27 @@ std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runti
     return cutoff;
 }
 
+float Sessions::dig_progress(const Player& p, BlockPos at, const runtime::Engine& engine) const {
+    bool ground = true, submerged = false;
+    const auto* data = config_.data ? config_.data->game.get() : nullptr;
+    gameplay::DigEffects effects;
+    if (avatars()) {
+        auto current = engine.player(p.key());
+        if (!current || !current->avatar || current->avatar->living.dead) return 0;
+        ground = current->avatar->on_ground;
+        current->avatar->held = p.held;
+        effects = gameplay::player::dig_effects(*current, data);
+        auto point = eye(p);
+        point.y -= 1.0 / 9.0;
+        const auto cell = block_of(point);
+        const auto height = gameplay::fluid_height(engine.block(level, cell).value_or(gameplay::blocks::air()),
+            engine.block(level, cell.relative(Direction::up)).value_or(gameplay::blocks::air()));
+        submerged = height > 0 && cell.y + static_cast<double>(height) > point.y;
+    }
+    return gameplay::destroy_progress(engine.block(level, at).value_or(gameplay::blocks::air()),
+                                     clients_.at(p.id).items[hotbar_first + p.held], ground, submerged, data, effects);
+}
+
 void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& intent,
                       net::Outbox& out, const runtime::Engine& engine, const Dispatch& fallback) {
     const auto id = p.id;
@@ -178,30 +199,15 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         }
         if (creative && dig->status != 0) return;
         if (!creative) {
-            bool ground = true, submerged = false;
-            const auto* data = config_.data ? config_.data->game.get() : nullptr;
-            gameplay::DigEffects effects;
-            if (avatars()) {
-                auto current = engine.player(p.key());
-                if (!current || !current->avatar) return;
-                ground = current->avatar->on_ground;
-                current->avatar->held = p.held;
-                effects = gameplay::player::dig_effects(*current, data);
-                auto point = eye(p);
-                point.y -= 1.0 / 9.0;
-                const auto cell = block_of(point);
-                const auto height = gameplay::fluid_height(engine.block(level, cell).value_or(gameplay::blocks::air()),
-                    engine.block(level, cell.relative(Direction::up)).value_or(gameplay::blocks::air()));
-                submerged = height > 0 && cell.y + static_cast<double>(height) > point.y;
-            }
-            const auto progress = gameplay::destroy_progress(engine.block(level, at).value_or(gameplay::blocks::air()),
-                                                             client.items[hand], ground, submerged, data, effects);
+            const auto progress = dig_progress(p, at, engine);
             if (dig->status == 0) {
-                client.digging = std::pair{at, engine.time()};
+                client.digging = Client::Dig{at, engine.time()};
                 if (progress < 1) return;
-            } else if (!client.digging || client.digging->first != at ||
-                       progress * static_cast<float>(engine.time() - client.digging->second + 1) < 0.7f) {
+            } else if (!client.digging || client.digging->at != at) {
                 correct(engine, out, id, at);
+                return;
+            } else if (progress * static_cast<float>(engine.time() - client.digging->start + 1) < 0.7f) {
+                client.digging->delayed = true;
                 return;
             }
             client.digging.reset();
@@ -285,6 +291,20 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
             avatar_prepare(p, engine);
             const auto& a = *clients_.at(id).avatar;
             if (p.profile.game_mode == 3 || (a.previous && a.previous->living.dead)) continue;
+        }
+        // Early finish requests wait for the full break duration. A
+        // cancellation or another start replaces this pending request.
+        auto& request = clients_.at(id).digging;
+        if (request && request->delayed) {
+            const auto at = request->at;
+            const auto state = engine.block(level, at);
+            if (!state || state->is(gameplay::BlockType::air) || !reachable(p, at) || p.awaiting_position ||
+                !view_.columns().watching(id, {level, chunk_of(at)})) {
+                request.reset();
+            } else if (dig_progress(p, at, engine) * static_cast<float>(engine.time() - request->start + 1) >= 1) {
+                admit(PlayerBreak{p.key(), at, true, static_cast<std::uint8_t>(hotbar_first + p.held)}, {id, {at}});
+                request.reset();
+            }
         }
         for (auto entity : view_.visible(id)) {
             if (taken.contains(entity)) continue;

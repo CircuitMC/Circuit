@@ -13,6 +13,7 @@ import re
 import signal
 import subprocess
 import sys
+import tempfile
 
 import scenarios
 
@@ -88,7 +89,7 @@ def check_inputs(cases):
     return manifest
 
 
-def verify_report(path, count, digest):
+def verify_report(path, count, digest, version=None):
     script = path.with_suffix(".txt")
     check(scenarios.sha256_of(script) == digest, f"incorrect script for {path}")
     steps = [s.split("#", 1)[0].strip() for s in script.read_text().splitlines()]
@@ -96,6 +97,9 @@ def verify_report(path, count, digest):
     lines = path.read_text().splitlines()
     check(len(steps) == count and lines and lines[-1] == "done" and
           lines[0].endswith(f" steps {count}"), f"incomplete client report {path}")
+    if version:
+        versions = re.findall(r"(?<!\d)1\.21\.\d+", lines[0])
+        check(all(v == version for v in versions), f"wrong client version in {path}")
     samples = []
     records = iter(lines[1:-1])
     for i, step in enumerate(steps):
@@ -111,20 +115,47 @@ def verify_report(path, count, digest):
               "inconsistent light samples")
 
 
+def verify_restarts(root, data, version):
+    ticks = data["ticks"]
+    check(len(ticks) == 3 and all(type(t) is int and t > 0 for t in ticks)
+          and ticks == sorted(set(ticks)), "invalid smoke restart ticks")
+    start = 0
+    for stage, stop in zip(("build", "reopen", "location"), ticks):
+        log = (root / stage / "server.log").read_text()
+        serving = re.findall(r"^Serving java-([\d.]+) strict offline at 127\.0\.0\.1:\d+ tick (\d+)$", log, re.M)
+        stopped = re.findall(r"^Stopped at tick (\d+)$", log, re.M)
+        check(serving == [(version, str(start))] and stopped == [str(stop)], f"wrong {stage} restart history")
+        start = stop
+
+    world = root / "world"
+    lines = (world / "manifest").read_text().splitlines()
+    check(data["manifest"] == "circuit-world 2" and lines[:3] ==
+          [data["manifest"], f"bundle java-{version}", "rules circuit-reference-rules-v14"], "incorrect smoke world")
+    check(len(data["generations"]) == 2, "missing retained generation")
+    serial = None
+    for kind, record, line in zip(("checkpoint", "previous"), data["generations"], lines[3:5], strict=True):
+        label, tick, number, digest, columns = record
+        check(label == kind and type(tick) is int and (tick == ticks[-1] if serial is None else 0 <= tick <= ticks[-1])
+              and type(number) is int and number > 0 and (serial is None or number < serial)
+              and type(columns) is int and columns > 0 and SHA.fullmatch(digest), f"bad {kind} generation")
+        filename = f"gen-{tick:020d}-{number:010d}.bin"
+        check(line == f"{kind} {filename} {digest}" and scenarios.sha256_of(world / filename) == digest,
+              f"wrong {kind} generation")
+        serial = number
+
+
 def verify_case(case, out, manifest):
     group, name = case.suite.split("/")
     data = json.loads((out / "result.json").read_text())
     check((data["version"], data["suite"], data["steps"], data["result"]) ==
           (case.version, name, case.steps, "PASS"), f"missing or incorrect result for {case.suite} {case.version}")
     if group == "client":
-        verify_report(out / (name + ".report"), case.steps, case.source)
+        verify_report(out / (name + ".report"), case.steps, case.source, case.version)
         if name == "smoke":
             for step in ("reopen", "location"):
                 count, digest = RESTART[step]
-                verify_report(out / (step + ".report"), count, digest)
-            ticks = data["ticks"]
-            check(len(ticks) == 3 and all(isinstance(t, int) and t > 0 for t in ticks)
-                  and ticks == sorted(set(ticks)), "invalid smoke restart ticks")
+                verify_report(out / (step + ".report"), count, digest, case.version)
+            verify_restarts(out / name / case.version, data, case.version)
         if name.startswith("light-"):
             check(data["samples"] == 14 and
                   scenarios.sha256_of(out / "samples.txt") == data["sha256"] == case.expected,
@@ -142,6 +173,11 @@ def verify_case(case, out, manifest):
     else:
         path = out / f"{name}-{case.version}.out"
         check(path.stat().st_size and scenarios.sha256_of(path) == data["sha256"], "protocol output changed")
+        log = (out / f"{name}-{case.version}.server.log").read_text()
+        serving = re.findall(r"^Serving java-([\d.]+) strict offline at 127\.0\.0\.1:\d+ tick (\d+)$", log, re.M)
+        stopped = re.findall(r"^Stopped at tick (\d+)$", log, re.M)
+        check(serving == [(case.version, "0")] and len(stopped) == 1 and int(stopped[0]) > 0,
+              "incomplete protocol server history")
         entry = manifest[name, case.version]
         reference = scenarios.check_reference(entry, require_env("CIRCUIT_REFERENCE_DIR"))
         check(data["reference"] == case.expected and scenarios.same(entry, reference, path)[0],
@@ -160,11 +196,13 @@ def run_protocol(case, entry, server, folder, port):
     config.write_text(f"game-version=java-{case.version}\nvanilla-server-jar={jar}\n"
                       "allow-local-commands=true\nplayer-rules=true\ngame-mode=creative\ngame-rule.spawnRadius=0\n"
                       "entity-namespace=05bfe2b5-9f84-461c-9b88-de5500006300\n")
-    args = argparse.Namespace(server=server, work=folder, out=folder, cpus=None,
+    args = argparse.Namespace(server=server, out=folder, cpus=None,
                               probes=require_env("CIRCUIT_PROBE_DIR"), references=require_env("CIRCUIT_REFERENCE_DIR"),
                               start_timeout=60, settle=2, probe_command=os.environ.get("CIRCUIT_PROBE_COMMAND", "node"))
     results = scenarios.Summary()
-    scenarios.run_one(entry, args, {case.version: config}, port, results)
+    with tempfile.TemporaryDirectory(prefix="circuit-probe-") as work:
+        args.work = Path(work)
+        scenarios.run_one(entry, args, {case.version: config}, port, results)
     check(len(results.lines) == 1 and results.lines[0][:2] == ("PASS", entry.step), str(results.lines))
     output = folder / f"{entry.scenario}-{case.version}.out"
     dump(folder / "result.json", dict(version=case.version, suite=entry.scenario, result="PASS",
