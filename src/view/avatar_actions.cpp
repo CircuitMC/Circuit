@@ -16,7 +16,7 @@ std::uint8_t raised_shield(const Sessions::Player& p, const AvatarView& a) {
 }
 } // namespace
 
-bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbox& out, const runtime::Engine& engine) {
+bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbox&, const runtime::Engine& engine) {
     auto& client = clients_.at(p.id);
     auto& a = AvatarView::of(client.avatar);
     const bool dead = a.previous && a.previous->living.dead;
@@ -40,10 +40,7 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         a.charge = 0;
         if (a.swing && engine.time() - *a.swing < 4) return true;
         a.swing = engine.time();
-        if (const auto followers = followers_.find(p.id); followers != followers_.end()) {
-            for (const auto viewer : followers->second)
-                out.send(viewer, wire_.animate(clients_.at(viewer).others.at(p.id), swing->hand ? 3 : 0));
-        }
+        a.animation = swing->hand ? 3 : 0;
         return true;
     }
     if (const auto* attack = std::get_if<input::Attack>(&intent)) {

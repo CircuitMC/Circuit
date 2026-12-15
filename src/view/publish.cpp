@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "avatar.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <cmath>
@@ -95,7 +96,8 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
             const auto dx = p.position.x - here.x, dz = p.position.z - here.z;
             const double limit = config_.tracking_distance;
             auto it = client.others.find(subject);
-            if (dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {level, chunk_of(block_of(p.position))})) {
+            if ((p.profile.game_mode == 3 && players_.at(id).profile.game_mode != 3) ||
+                dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {level, chunk_of(block_of(p.position))})) {
                 if (it != client.others.end()) {
                     out.send(id, wire_.remove_entities({it->second}));
                     followers_.at(subject).erase(id);
@@ -129,22 +131,59 @@ server::WireStack Sessions::stack(const ItemStack& item) const {
     return {tables_.item_id(mapping_.item_name(item.item)).value(), item.count, item.damage, item.components};
 }
 
+void Sessions::initial_inventory(const Player& p, Client& c, const gameplay::PlayerInventory& inventory,
+                                 net::Outbox& out) {
+    c.items = inventory.slots;
+    c.initialized = true;
+    c.first_vitals = true;
+    std::vector<server::WireStack> slots;
+    for (const auto& item : c.items) slots.push_back(stack(item));
+    out.send(p.id, wire_.container_content(0, ++c.state, slots, stack(inventory.cursor)));
+}
+
+void Sessions::first_vitals(const Player& p, Client& c, const gameplay::PlayerInventory& inventory,
+                             const runtime::Engine&, net::Outbox& out) {
+    out.send(p.id, wire_.set_experience(inventory.xp_progress, inventory.xp_level, inventory.xp_total));
+    if (has_book()) c.advancements = books_.at(p.profile.uuid).done.size();
+    c.first_vitals = false;
+}
+
 void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
     // Only the fingerprint of components fits in the ordered slot event.
     // Read authoritative inventory at most once per affected client.
     for (auto& [id, c] : clients_) {
-        if (!c.resync && !c.experience && c.dirty.empty() && c.predictions.empty()) continue;
+        if (has_book()) {
+            const auto count = books_.at(players_.at(id).profile.uuid).done.size();
+            if (c.advancements != count) c.experience = true;
+            c.advancements = count;
+        }
+        if (!c.window && !c.resync && !c.experience && c.dirty.empty() && c.predictions.empty()) continue;
         const auto current = engine.player(players_.at(id).key());
         const gameplay::PlayerInventory empty{};
         const auto& inventory = current ? *current : empty;
         c.items = inventory.slots;
+        // Each insertion made while closing a menu is a separate packet.
+        // It uses the player's inventory numbering, independent of the
+        // window number and its monotonically increasing state.
+        for (auto packed : c.returned) {
+            const auto slot = static_cast<int>(packed >> 48);
+            const int number = slot == offhand_slot ? 40 : slot >= hotbar_first ? slot - hotbar_first :
+                               slot >= 9 ? slot : 44 - slot;
+            ItemStack then{static_cast<std::uint16_t>(packed >> 8), static_cast<std::uint8_t>(packed),
+                           static_cast<std::uint16_t>(packed >> 24)};
+            if (then.item == inventory.slots[slot].item) then.components = inventory.slots[slot].components;
+            out.send(id, wire_.player_inventory(number, stack(then)));
+        }
+        c.returned.clear();
         const auto next = [&] { c.state = (c.state + 1) & 32767; return c.state; };
         if (c.resync) {
             std::vector<server::WireStack> slots;
             slots.reserve(player_slots);
             for (const auto& item : c.items) slots.push_back(stack(item));
             out.send(id, wire_.container_content(0, next(), slots, stack(inventory.cursor)));
-        } else {
+        }
+        if (c.window) sync_window(players_.at(id), c, inventory, engine, out);
+        else if (!c.resync) {
             // Each changed crafting input advances the result state id,
             // even if the result matches the prediction or is unchanged.
             for (std::size_t i = 0; i < c.grid_resends; ++i)
@@ -168,15 +207,45 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
 }
 
 void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
-    if (avatars() && published_ != engine.time()) update_avatars(engine, out);
+    const bool advanced = published_ != engine.time();
+    if (advanced) {
+        weather(engine, out);
+        if (avatars()) update_avatars(engine, out);
+        else {
+            for (auto& [id, c] : clients_) {
+                if (!c.first_vitals) continue;
+                const auto& p = players_.at(id);
+                if (has_book()) book_tick(p, c, out, engine);
+                out.send(id, wire_.set_health(20, 20, 5));
+                first_vitals(p, c, engine.player(p.key()).value_or(gameplay::PlayerInventory{}), engine, out);
+            }
+        }
+    }
     view_.publish(engine, out, [&](const auto& batch) {
         blocks(engine, out, batch);
         participants(batch, out);
         if (published_ == engine.time()) return;
         ordered(engine, out, observe);
+        // The arm animation follows the interaction it accompanies, and
+        // precedes the next velocity update regardless of client order.
+        if (avatars()) {
+            for (const auto& [id, client] : clients_) {
+                if (!client.avatar || !client.avatar->animation) continue;
+                const auto hand = std::exchange(client.avatar->animation, {});
+                if (const auto it = followers_.find(id); it != followers_.end())
+                    for (const auto viewer : it->second)
+                        out.send(viewer, wire_.animate(clients_.at(viewer).others.at(id), *hand));
+            }
+        }
         published_ = engine.time();
     });
     inventories(engine, out);
+    if (advanced) {
+        if (has_book())
+            for (auto& [id, c] : clients_) book_tick(players_.at(id), c, out, engine);
+        maps(engine, out);
+        if (avatars()) follow(engine, out);
+    }
     for (auto& [id, c] : clients_) {
         for (auto sequence : c.acknowledgements) out.send(id, wire_.block_changed_ack(sequence));
         c.acknowledgements.clear();

@@ -29,12 +29,17 @@ struct AvatarView {
     std::optional<Use> use;
     std::optional<contracts::Vec3> spawn;
     std::optional<contracts::Tick> swing;
+    std::optional<std::uint8_t> animation;
+    bool returning{}, hold_health{};
     std::int32_t charge{};
     std::int32_t shield_wait{}, fruit_wait{};
     bool flying{};
     bool played_use{}, respawning{};
     std::optional<std::pair<contracts::Vec3, contracts::Vec3>> fruit;
-    std::vector<gameplay::attributes::Instance> changed;
+    std::vector<gameplay::attributes::Instance> changed, next_attributes;
+    bool repeat_particles{}, hurt_velocity{};
+    contracts::Vec3 told_velocity{};
+    std::optional<contracts::Vec3> impulse;
     std::set<net::ConnId> observed;
     std::set<gameplay::attributes::Attribute> known;
     std::optional<gameplay::PlayerAvatar> previous;

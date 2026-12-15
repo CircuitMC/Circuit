@@ -76,6 +76,7 @@ std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runti
         c.resync = true;
         c.experience = avatars();
     }
+    clock_sync(engine, out);
     return cutoff;
 }
 
@@ -97,7 +98,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         local_command(p, command->text, out, engine);
         return;
     }
+    if (p.profile.game_mode == 3 && spectator_action(p, intent, engine, out)) return;
     if (avatars() && avatar_action(p, intent, out, engine)) return;
+    if (menu_action(p, intent, pending, out) || book_action(p, intent)) return;
     if (const auto* m = std::get_if<input::Move>(&intent)) {
         if (avatars()) {
             request_move(p, *m);
@@ -148,20 +151,6 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         action.creative_slot = {slot, stack(item)};
         admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, std::move(action));
         return;
-    } else if (const auto* click = std::get_if<input::ContainerClick>(&intent); click && click->window == 0) {
-        if (pending || click->mode < 0 || click->mode > 6 || (click->slot != -999 && (click->slot < 0 || click->slot >= player_slots))) {
-            client.resync = true;
-            return;
-        }
-        Action action{id};
-        action.click = *click;
-        admit(ContainerClick{p.key(), std::nullopt, click->slot, static_cast<std::uint8_t>(click->button),
-                             static_cast<std::uint8_t>(click->mode), creative, eye(p), {}}, std::move(action));
-        return;
-    } else if (const auto* close = std::get_if<input::ContainerClose>(&intent); close && close->window == 0) {
-        if (pending) return;
-        admit(CloseContainer{p.key(), eye(p), {}, false}, {id});
-        return;
     } else if (const auto* dig = std::get_if<input::Dig>(&intent)) {
         if (dig->status == 6) {
             admit(SwapHands{p.key(), hand}, {id});
@@ -172,7 +161,11 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                 client.resync = true;
                 return;
             }
-            admit(DropItem{p.key(), hand, dig->status == 3, eye(p), {}}, {id});
+            const auto [position, velocity] = throw_from(p);
+            Action action{id};
+            action.hand = hand;
+            action.dropped = true;
+            admit(DropItem{p.key(), hand, dig->status == 3, position, velocity}, std::move(action));
             return;
         }
         client.acknowledgements.push_back(dig->sequence);
@@ -229,6 +222,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         }
         const auto free = [&](BlockPos b) {
             for (auto other : nearby({b.x + 0.5, b.y + 0.5, b.z + 0.5}, 3.0)) {
+                if (players_.at(other).profile.game_mode == 3) continue;
                 const auto pos = players_.at(other).position;
                 if (b.x + 1 > pos.x - 0.3 && b.x < pos.x + 0.3 && b.z + 1 > pos.z - 0.3 && b.z < pos.z + 0.3 &&
                     b.y + 1 > pos.y && b.y < pos.y + 1.8) return false;
@@ -249,8 +243,20 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         client.acknowledgements.push_back(use->sequence);
         const auto hit = std::exchange(client.hit, std::nullopt);
         if (pending || p.awaiting_position || (use->hand != 0 && use->hand != 1)) return;
-        admit(PlayerUseItem{p.key(), use->hand ? offhand_slot : hand, eye(p), p.yaw, p.pitch, reach(p), !creative,
-                            hit && hit->first == use->hand ? std::optional{hit->second} : std::nullopt}, {id});
+        const auto slot = use->hand ? offhand_slot : hand;
+        const auto& used = client.items[slot];
+        if (used.item == gameplay::items::written_book) {
+            out.send(id, wire_.open_book(use->hand));
+            return;
+        }
+        static const auto knowledge = gameplay::items::by_name("minecraft:knowledge_book");
+        if (knowledge && used.item == *knowledge) learn_from_book(p, used, out);
+        Action action{id};
+        action.hand = slot;
+        const auto yaw = std::isfinite(use->yaw) ? std::fmod(use->yaw, 360.0f) : p.yaw;
+        const auto pitch = std::isfinite(use->pitch) ? std::clamp(use->pitch, -90.0f, 90.0f) : p.pitch;
+        admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, reach(p), !creative,
+                            hit && hit->first == use->hand ? std::optional{hit->second} : std::nullopt}, std::move(action));
         return;
     }
     if (fallback) fallback(arrival, p, intent);

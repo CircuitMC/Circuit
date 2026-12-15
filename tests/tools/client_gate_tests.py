@@ -28,8 +28,8 @@ class Coverage(unittest.TestCase):
 
     def test_inventory(self):
         entries = clients.inventory(clients.LOCK)
-        self.assertEqual(len(entries), 169)
-        for suite in ("client/smoke", "protocol/join-order", "replay/craft", "replay/v0-b"):
+        self.assertEqual(len(entries), 170)
+        for suite in ("client/smoke", "client/showcase", "protocol/join-order", "replay/craft", "replay/v0-b"):
             self.assertEqual([c.version for c in entries if c.suite == suite], list(clients.VERSIONS))
         rows = clients.LOCK.read_text().splitlines()
         lock = self.work / "cases"
@@ -93,6 +93,45 @@ class Coverage(unittest.TestCase):
         with patch.dict(os.environ, CIRCUIT_REFERENCE_DIR=str(self.work)):
             with self.assertRaises(ValueError):
                 clients.verify_case(case, self.work, manifest)
+
+    def test_lighting_requires_reading_and_acknowledgement(self):
+        script = "".join(f"log_light {n} 1 2\n" for n in range(14))
+        measurements = [f"log_light {n} 1 2 :: block=1 sky=15" for n in range(14)]
+        path = self.work / "light-check.report"
+        path.with_suffix(".txt").write_text(script)
+        readings = self.work / "samples.txt"
+        readings.write_text("\n".join(measurements) + "\n")
+        rows = "".join(f"OK [{i}] {reading}\nOK [{i}] log_light {i} 1 2\n"
+                       for i, reading in enumerate(measurements))
+        report = "script light-check steps 14\n" + rows + "done\n"
+        path.write_text(report)
+        clients.verify_report(path, 14, sha(script))
+        path.write_text(report.replace("OK [2] log_light 2 1 2\n", ""))
+        with self.assertRaises(ValueError):
+            clients.verify_report(path, 14, sha(script))
+        path.write_text(report)
+        readings.write_text(readings.read_text().replace("sky=15", "sky=0"))
+        with self.assertRaises(ValueError):
+            clients.verify_report(path, 14, sha(script))
+
+    def test_smoke_checks_both_restarts(self):
+        text = "quit\n"
+        case = clients.Case("client/smoke", "1.21.8", 1, sha(text), "-")
+        data = dict(version=case.version, suite="smoke", steps=1, result="PASS", ticks=[10, 20, 30])
+        for name in ["smoke", "reopen", "location"]:
+            (self.work / (name + ".txt")).write_text(text)
+            (self.work / (name + ".report")).write_text("script sample steps 1\nOK [0] quit\ndone\n")
+        with patch.object(clients, "RESTART", {s: (1, sha(text)) for s in ("reopen", "location")}):
+            clients.dump(self.work / "result.json", data)
+            clients.verify_case(case, self.work, {})
+            for ticks in ([1, 2], [10, 20, 20], [10, 1, 20], [0, 1, 2]):
+                clients.dump(self.work / "result.json", {**data, "ticks": ticks})
+                with self.assertRaises(ValueError):
+                    clients.verify_case(case, self.work, {})
+            clients.dump(self.work / "result.json", data)
+            (self.work / "location.report").unlink()
+            with self.assertRaises(FileNotFoundError):
+                clients.verify_case(case, self.work, {})
 
     def test_no_partial_nightly(self):
         for flag in ("--trees", "--working-files", "--case"):

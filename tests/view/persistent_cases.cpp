@@ -415,7 +415,7 @@ CIRCUIT_TEST("persistent view keeps the last movement verdict and selected slot 
                     p->awaiting_position && state.overworld().presences.size() == 1 && state.tickets.size() == 2,
                     "replacement sees only the resolved avatar");
             const auto packets = h.selected({h.packet("player_position"), h.packet("set_held_slot")});
-            require(packets == std::vector<Bytes>{h.wire.player_position(1, spawn, 0, 0), h.wire.set_held_slot(2),
+            require(packets == std::vector<Bytes>{h.wire.set_held_slot(2), h.wire.player_position(1, spawn, 0, 0),
                                                   h.wire.player_position(2, expected, yaw, 0)}, "authoritative second teleport");
             const int at = static_cast<int>(expected.x);
             const auto stone = protocol::ContentTables::for_protocol(h.bundle.protocol)->item_id("minecraft:stone").value();
@@ -466,6 +466,117 @@ CIRCUIT_TEST("persistent view preserves interleaved peer admissions when a login
         const auto a = h.engine->player(player)->avatar.value();
         require(h.network.delivered(old).kicked && a.position == Vec3{8.5, 0, 0.5} && a.yaw == 90 &&
                 a.held == 5 && h.engine->player(bob)->avatar->held == 4, "only the replaced generation leaves");
+    }
+}
+
+CIRCUIT_TEST("play menus publish the joining inventory and book before health, and advance separate table states") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        Host h(version, player_rules, nullptr, 1, true, data);
+        h.join();
+        h.tick();
+        std::vector<int> order;
+        for (const auto* name : {"login", "player_abilities", "set_held_slot", "update_recipes", "entity_event",
+                                 "commands", "recipe_book_settings", "recipe_book_add", "set_default_spawn_position",
+                                 "set_time", "player_info_update", "container_set_content", "game_event",
+                                 "player_position", "recipe_book_add", "set_health", "set_experience", "chunk_batch_start"})
+            order.push_back(h.packet(name));
+        const auto welcome = h.selected(order);
+        std::vector<int> seen;
+        for (const auto& packet : welcome) seen.push_back(protocol::open_packet(packet)->id);
+        require(seen == order, "first unlock and inventory precede health, experience follows it");
+        require(welcome[11] == h.wire.container_content(0, 1, std::vector<server::WireStack>(player_slots), {}),
+                "initial own state starts at one");
+
+        h.give(9, items::oak_log, 3);
+        h.tick({place({1, 0, 2}, registry_block("crafting_table"))});
+        require(!h.selected({h.packet("recipe_book_add")}).empty(), "inventory criterion unlock");
+        h.tick();
+        require(h.selected({h.packet("set_experience")}).size() == 1, "completed advancements update experience once");
+        h.command("recipe take @s oak_planks");
+        h.tick();
+        require(h.selected({h.packet("recipe_book_remove")}).size() == 1, "remove a displayed recipe");
+        h.command("recipe give @p minecraft:oak_planks");
+        h.tick();
+        require(!h.selected({h.packet("recipe_book_add")}).empty(), "restore the recipe");
+        const auto open = [&](int sequence) {
+            h.input(h.play("use_item_on").varint(0).position({1, 0, 2}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                        .boolean(false).boolean(false).varint(sequence).take());
+            h.tick();
+            return h.selected({h.packet("open_screen"), h.packet("container_set_content")});
+        };
+        const auto frames = open(1);
+        auto title = protocol::nbt::Tag::compound();
+        title.set("translate", protocol::nbt::Tag::string("container.crafting"));
+        std::vector<server::WireStack> slots(table_slots + 36);
+        slots[table_slots] = {h.item(items::oak_log), 3};
+        require(frames == std::vector<Bytes>{h.wire.open_screen(1, 12, title), h.wire.container_content(1, 1, slots, {})},
+                "table result, nine inputs, inventory and hotbar");
+        const auto click = [&](int window, int state, int slot) {
+            h.input(h.play("container_click").varint(window).varint(state).i16(slot).i8(0).varint(0).varint(0).u8(0).take());
+            h.tick();
+            return h.selected({h.packet("container_set_content"), h.packet("container_set_slot"), h.packet("set_cursor_item")});
+        };
+        require(click(0, 1, 9).empty(), "a click for another window is ignored");
+        const auto logs = slots[table_slots];
+        slots[table_slots] = {};
+        require(click(1, 0, table_slots) == std::vector<Bytes>{h.wire.container_content(1, 2, slots, logs)},
+                "stale state resends the table with the cursor");
+        require(click(1, 2, 1) == std::vector<Bytes>{
+                    h.wire.container_slot(1, 3, 0, {h.item(items::oak_planks), 4}), h.wire.container_slot(1, 4, 1, logs)},
+                "wrong predictions correct just the changed slots, result first");
+        h.input(h.play("container_close").varint(1).take());
+        h.tick();
+        const auto inventory = h.engine->player(player).value();
+        require(h.selected({h.packet("set_player_inventory")}).size() == 1, "return the table input before the own-window delta");
+        require(inventory.table[0].empty() && inventory.table[1].empty() && inventory.cursor.empty(),
+                "closing returns the unconsumed grid");
+        const auto again = open(2);
+        require(again.size() == 2 && again.front() == h.wire.open_screen(2, 12, title), "new window number on reopen");
+        require(click(1, 4, 0).empty(), "old window cannot reach the new table");
+        h.tick({place({1, 0, 2}, blocks::air())});
+        require(h.selected({h.packet("container_close")}) == std::vector<Bytes>{h.wire.close_screen(2)},
+                "breaking the table closes its menu");
+    }
+}
+
+CIRCUIT_TEST("play menus isolate named command targets and track clock changes across one prefix") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.selected({});
+        auto bob = h.network.connect(h.bundle.protocol);
+        const PlayerKey other{8, 9};
+        h.network.admit({bob, {protocol::Uuid{other.hi, other.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob->id(), h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        require(h.selected({h.packet("system_chat")}).size() == 1, "existing players see the join message");
+        h.command("gamemode spectator Bob");
+        h.command("tp Bob 3.5 0 -1.5");
+        h.command("gamemode survival @p");
+        h.command("gamerule doDaylightCycle false");
+        h.command("time set noon");
+        h.command("time add 2s");
+        h.command("weather rain 5s");
+        const auto tick = h.engine->time();
+        h.tick();
+        require(h.sessions.find(h.id)->position == spawn && h.sessions.find(h.id)->profile.game_mode == 0,
+                "nearest player is the sender");
+        const auto remote = h.engine->player(other)->avatar.value();
+        require(remote.game_mode == 3 && remote.position == Vec3{3.5, 0., -1.5} && h.sessions.find(bob->id())->awaiting_position,
+                "named player receives the position and spectator mode");
+        require(h.selected({h.packet("set_time")}) == std::vector<Bytes>{h.wire.set_time(tick, 6000, false),
+                                                                         h.wire.set_time(tick, 6040, false)},
+                "clock updates reflect earlier commands in the same prefix");
+        const auto actual = h.engine->globals();
+        require(actual.day_time == 6040 && !actual.daylight_cycle && actual.weather.raining, "rules own the clock and weather");
+        h.network.leave(bob->id());
+        h.tick();
+        require(h.selected({h.packet("system_chat")}).size() == 1, "departure message");
     }
 }
 } // namespace circuit::test::avatar

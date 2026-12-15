@@ -2,7 +2,7 @@
 
 ## Status
 
-The current [offline server](SERVER.md) writes full checkpoints and a write-ahead log (WAL) of subsequent inputs. Each rule set has its own format requirements. Choose the rules when you create the world and use the same options every time you open it.
+The current [offline server](SERVER.md) writes [column generations](#column-generations) and a write-ahead log (WAL) of subsequent inputs. Each rule set has its own format requirements. Choose the rules when you create the world and use the same options every time you open it.
 
 | Rules | Selection | Checkpoint | WAL | Replay |
 | --- | --- | --- | --- | --- |
@@ -16,7 +16,7 @@ The v14 checkpoint keeps player state under the player's UUID even when the inve
 
 ## Column generations
 
-The storage library can open the original `circuit-world 1` directory and publish a `circuit-world 2` manifest in place. Keep a copy of the complete stopped directory for use with earlier builds. A successful switch keeps the game version, rule set, entity namespace and WAL format. It is one-way for that directory.
+Opening a world for play reads the original `circuit-world 1` directory, replays its log and publishes a `circuit-world 2` manifest in place. Export reads either layout without changing the manifest. Anvil import starts a new column generation. Keep a copy of the complete stopped directory for use with earlier builds. A successful switch keeps the game version, rule set, entity namespace and WAL format. It is one-way for that directory.
 
 | File | Contents |
 | --- | --- |

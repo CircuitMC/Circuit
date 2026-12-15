@@ -90,6 +90,11 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     auto it = players_.find(id);
     if (it == players_.end()) return;
     const auto& p = it->second;
+    if (clients_.at(id).initialized) {
+        const auto [position, velocity] = throw_from(p);
+        const auto& w = clients_.at(id).window;
+        submit(commands_, {CloseContainer{p.key(), position, velocity, true, w ? std::optional{w->pos} : std::nullopt}});
+    }
     submit(commands_, {RemoveTicket{p.ticket}, RemoveTicket{p.ticket + 1}, PlayerPresence{key(p), {}, false, false}});
     const auto uuid = p.profile.uuid;
     if (avatars()) {
@@ -109,9 +114,12 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
             out.send(peer, wire_.remove_entities({it->second}));
             other.others.erase(it);
         }
+    const bool announce = avatars() || config_.data;
+    const auto name = p.profile.name;
     players_.erase(it);
     const auto removed = wire_.player_info_remove({uuid});
     for (const auto& [other, _] : players_) out.send(other, removed);
+    if (announce) broadcast(wire_.system_chat(protocol::nbt::colored_text(name + " left the game", "yellow")), out);
 }
 
 void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine) {
@@ -136,9 +144,11 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         out.kick(id, "The server is full");
         return;
     }
+    const bool synchronize = engine && (avatars() || config_.data);
+    const auto inventory = synchronize ? engine->player({uuid->high, uuid->low}) : std::nullopt;
     std::optional<gameplay::PlayerAvatar> saved;
     if (avatars()) {
-        if (const auto inventory = engine->player({uuid->high, uuid->low})) saved = inventory->avatar;
+        if (inventory) saved = inventory->avatar;
         if (saved && saved->dimension != level) {
             out.kick(id, "This saved player needs a dimension transfer");
             return;
@@ -170,6 +180,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.number = view_.allocate_shared();
         if (fits_tickets(home, radius, config_.simulation_distance)) AvatarView::of(client.avatar).spawn = home;
         if (saved) {
+            AvatarView::of(client.avatar).returning = true;
             p.held = saved->held;
             p.yaw = std::fmod(saved->yaw, 360.0f);
             p.pitch = saved->pitch;
@@ -190,20 +201,36 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
 
     out.send(id, wire_.join_game({p.number, config_.max_players, radius, config_.simulation_distance,
                                   dimension_type_, mode}));
+    if (synchronize) {
+        out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
+        out.send(id, wire_.set_held_slot(p.held));
+        if (has_book()) out.send(id, recipe_data());
+        if (config_.allow_local_commands) out.send(id, wire_.entity_event(p.number, 28));
+        out.send(id, wire_.empty_commands());
+        if (has_book()) book_start(p, inventory.value_or(gameplay::PlayerInventory{}), out);
+        const auto base = block_of(home);
+        out.send(id, wire_.spawn_position({base.x, base.y, base.z}, 0));
+        const auto sky = engine->globals();
+        out.send(id, wire_.set_time(engine->time(), day_time_.value_or(sky.day_time), daylight_.value_or(sky.daylight_cycle)));
+        if (sky.weather.rain_visible()) {
+            out.send(id, wire_.game_event(1, 0));
+            out.send(id, wire_.game_event(7, sky.weather.rain_level));
+            out.send(id, wire_.game_event(8, sky.weather.thunder_level));
+        }
+    }
     std::vector<server::PlayerListEntry> entries;
     for (const auto& [_, other] : players_) entries.push_back(other.profile);
     entries.push_back(p.profile);
     out.send(id, wire_.player_info_add(entries));
     const auto joined = wire_.player_info_add({p.profile});
     for (const auto& [other, _] : players_) out.send(other, joined);
+    if (synchronize) initial_inventory(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
     out.send(id, wire_.game_event(13, 0));
     if (!view_.join(request.peer, {level, spawn, radius, config_.tracking_distance}, &out))
         throw std::logic_error("view rejected an admitted connection");
     out.send(id, wire_.player_position(initial_position, spawn, p.yaw, p.pitch));
-    if (avatars()) {
-        out.send(id, wire_.set_held_slot(p.held));
-        out.send(id, wire_.player_abilities(mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
-    }
+    if (synchronize)
+        broadcast(wire_.system_chat(protocol::nbt::colored_text(p.profile.name + " joined the game", "yellow")), out);
     online_.emplace(*uuid, id);
     cameras_[chunk_of(block_of(spawn))].insert(id);
     clients_.emplace(id, std::move(client));
@@ -265,11 +292,16 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
         avatar_publish(p, *inventory, engine, out);
+        if (c.first_vitals && has_book()) book_tick(p, c, out, engine);
         const auto status = std::tuple{avatar.living.health, avatar.food, avatar.saturation};
-        if (c.health != status) {
+        const auto changed = !c.health || std::get<0>(*c.health) != avatar.living.health ||
+                             std::get<1>(*c.health) != avatar.food ||
+                             (std::get<2>(*c.health) == 0) != (avatar.saturation == 0);
+        if (changed && !c.avatar->hold_health) {
             c.health = status;
             out.send(id, wire_.set_health(avatar.living.health, avatar.food, avatar.saturation));
         }
+        if (c.first_vitals) first_vitals(p, c, *inventory, engine, out);
         if (avatar.living.dead) continue;
         if (avatar.dimension != level) {
             lost.push_back(id);
@@ -412,7 +444,7 @@ void Sessions::pulse(net::Outbox& out) {
 void Sessions::prepare_tick() {
     for (auto& [_, p] : players_) {
         if (!p.presence_dirty) continue;
-        submit(commands_, {PlayerPresence{key(p), p.position, false, true, p.held}});
+        submit(commands_, {PlayerPresence{key(p), p.position, p.profile.game_mode == 3, true, p.held}});
         p.presence_dirty = false;
     }
 }

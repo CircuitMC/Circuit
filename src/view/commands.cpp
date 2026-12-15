@@ -46,28 +46,57 @@ void Sessions::send_position(Player& p, net::Outbox& out) {
 
 void Sessions::change_mode(Player& p, std::uint8_t mode, net::Outbox& out) {
     if (avatars()) admit(PlayerMode{p.key(), mode}, {p.id});
+    const bool hidden = p.profile.game_mode == 3;
     p.profile.game_mode = mode;
+    if (hidden != (mode == 3)) moved_.insert(p.id);
     auto& client = clients_.at(p.id);
     client.digging.reset();
     client.sprinting = false;
-    const auto abilities = wire_.player_abilities(mode == 1 ? 0x0d : 0, 0.05f, 0.1f);
+    const auto abilities = wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f);
     out.send(p.id, abilities);
     out.send(p.id, wire_.game_event(3, static_cast<float>(mode)));
     const auto change = wire_.player_info_game_mode(p.profile.uuid, mode);
     for (const auto& [id, _] : clients_) out.send(id, change);
     out.send(p.id, abilities);
+    if (mode != 3 && client.camera) {
+        client.camera.reset();
+        out.send(p.id, wire_.set_camera(p.number));
+        send_position(p, out);
+    }
+    if (!hidden && mode == 3) {
+        for (auto& [id, viewer] : clients_) {
+            const auto it = viewer.others.find(p.id);
+            if (it == viewer.others.end() || players_.at(id).profile.game_mode == 3) continue;
+            out.send(id, wire_.remove_entities({it->second}));
+            followers_.at(p.id).erase(id);
+            viewer.others.erase(it);
+        }
+    }
 }
 
-void Sessions::local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine) {
+void Sessions::local_command(Player& sender, std::string_view text, net::Outbox& out, const runtime::Engine& engine) {
     // Only the explicitly enabled loopback server dispatches these commands.
     // Use complete tokens and never interpret an arbitrary target as the sender.
     if (text.size() > 1024) return;
     const auto args = split(text);
+    if (extra_command(sender, args, out, engine)) return;
     if (args.empty()) return;
-    const auto self = [&](std::string_view name) { return name == p.profile.name || name == "@s"; };
-    if (args[0] == "tp" || args[0] == "teleport") {
+    const auto target = [&](std::string_view name) -> Player* {
+        if (name == "@s" || name == "@p") return &sender;
+        for (auto& [_, player] : players_)
+            if (player.profile.name == name) return &player;
+        return nullptr;
+    };
+    if (args[0] == "recipe") {
+        recipe_command(sender, args, out);
+    } else if (args[0] == "time" || args[0] == "weather") {
+        calendar_command(sender, args, out, engine);
+    } else if (args[0] == "tp" || args[0] == "teleport") {
         const auto first = args.size() == 4 ? 1u : 2u;
-        if (first == 2 && !((args.size() == 5 || args.size() == 7) && self(args[1]))) return;
+        if (first == 2 && args.size() != 5 && args.size() != 7) return;
+        auto* selected = first == 2 ? target(args[1]) : &sender;
+        if (!selected) return;
+        auto& p = *selected;
         Vec3 to;
         if (!coordinate(args[first], to.x, true) || !coordinate(args[first + 1], to.y, false) ||
             !coordinate(args[first + 2], to.z, true)) return;
@@ -78,6 +107,10 @@ void Sessions::local_command(Player& p, std::string_view text, net::Outbox& out,
         auto& c = clients_.at(p.id);
         c.digging.reset();
         c.hit.reset();
+        if (c.camera) {
+            c.camera.reset();
+            out.send(p.id, wire_.set_camera(p.number));
+        }
         if (turn) {
             p.yaw = std::fmod(yaw, 360.0f);
             p.pitch = std::clamp(pitch, -90.0f, 90.0f);
@@ -86,7 +119,7 @@ void Sessions::local_command(Player& p, std::string_view text, net::Outbox& out,
         if (avatars()) {
             // Order the relocation before later selection and departure inputs.
             // Confirm only after the rules have resolved preceding movement.
-            admit(PlayerPresence{p.key(), to, false, true, p.held}, {p.id});
+            admit(PlayerPresence{p.key(), to, p.profile.game_mode == 3, true, p.held}, {p.id});
             c.turn_after_load = false;
             if (turn) {
                 if (engine.column({DimensionId::overworld, chunk_of(block_of(to))}))
@@ -97,8 +130,11 @@ void Sessions::local_command(Player& p, std::string_view text, net::Outbox& out,
             p.awaiting_position = true;
             c.awaiting_resume = true;
         } else send_position(p, out);
-    } else if (args[0] == "gamemode" && (args.size() == 2 || (args.size() == 3 && self(args[2])))) {
-        if (args[1] == "creative" || args[1] == "survival") change_mode(p, args[1] == "creative", out);
+    } else if (args[0] == "gamemode" && (args.size() == 2 || args.size() == 3)) {
+        auto* player = args.size() == 3 ? target(args[2]) : &sender;
+        if (!player) return;
+        if (args[1] == "creative" || args[1] == "survival") change_mode(*player, args[1] == "creative", out);
+        if (args[1] == "spectator" && avatars()) change_mode(*player, 3, out);
     } else if (args[0] == "gamerule" && args.size() == 3) {
         const auto* rule = bundle_.schema.game_rule(args[1]);
         if (!rule) return;
@@ -107,11 +143,14 @@ void Sessions::local_command(Player& p, std::string_view text, net::Outbox& out,
             if (args[2] != "true" && args[2] != "false") return;
             set.value = args[2] == "true";
         } else if (!number(args[2], set.value)) return;
-        if (gameplay::check_game_rule(bundle_, set)) admit(std::move(set), {p.id});
+        if (gameplay::check_game_rule(bundle_, set)) {
+            if (set.name == "doDaylightCycle") daylight_ = set.value != 0;
+            admit(std::move(set), {sender.id});
+        }
     } else if (args[0] == "difficulty" && args.size() == 2) {
         constexpr std::string_view names[]{"peaceful", "easy", "normal", "hard"};
         for (std::uint8_t i = 0; i < std::size(names); ++i)
-            if (args[1] == names[i]) admit(SetDifficulty{i}, {p.id});
+            if (args[1] == names[i]) admit(SetDifficulty{i}, {sender.id});
     }
 }
 

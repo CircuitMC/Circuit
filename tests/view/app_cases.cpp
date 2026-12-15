@@ -161,6 +161,41 @@ CIRCUIT_TEST("server world rejects player UUID conflicts before joining and rele
     }
 }
 
+CIRCUIT_TEST("server upgrades a full checkpoint and its log on play while export leaves the old manifest untouched") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        app::Config c;
+        c.world = temp.path;
+        c.version = version;
+        const auto& b = c.bundle();
+        const auto data = server::load_server_data(b, {}).value();
+        storage::PosixFilesystem fs;
+        const auto manifest = [&] { return fs.read_file(c.world / "manifest").value(); };
+        {
+            storage::WorldDirectory old(fs, c.world, c.version, std::string(b.rules->id));
+            WorldDump empty;
+            empty.next_entity_id = 1;
+            old.checkpoint({c.version, std::string(b.rules->id), c.seed, empty, {}}).value();
+            Admissions input;
+            old.append({1, input({ticket(1004, {}, 0)})}, true).value();
+            old.append({2, input({place({1, 5, 1}, blocks::lamp())})}, true).value();
+        }
+        const auto before = manifest();
+        const auto verify = [&](World::Open mode) {
+            World w(c, data, mode);
+            require(w.engine().time() == 2 && w.engine().block(level, {1, 5, 1}) == blocks::lamp() &&
+                    w.commands().next_admission() >= 3, "replayed state and next admission");
+        };
+        verify(World::Open::existing);
+        require(manifest() == before, "inspection preserves legacy manifest");
+        verify(World::Open::play);
+        std::string header;
+        std::getline(std::ifstream(c.world / "manifest"), header);
+        require(header == "circuit-world 2", "switched in place");
+        verify(World::Open::existing);
+    }
+}
+
 CIRCUIT_TEST("server world keeps opaque extras and rejects malformed metadata before rewriting a checkpoint") {
     Temp directory;
     app::Config c;
@@ -182,7 +217,7 @@ CIRCUIT_TEST("server world keeps opaque extras and rejects malformed metadata be
         auto lock = directory_owner();
         auto checkpoint = lock.recover().value().value().checkpoint;
         checkpoint.extras["circuit:players"] = saved;
-        lock.checkpoint(checkpoint).value();
+        lock.checkpoint_columns(checkpoint).value();
     }
     {
         World resized(c, data, World::Open::play);
@@ -194,7 +229,7 @@ CIRCUIT_TEST("server world keeps opaque extras and rejects malformed metadata be
         auto checkpoint = lock.recover().value().value().checkpoint;
         require(checkpoint.extras.at("circuit:players") == saved, "do not lose other systems' data");
         checkpoint.extras.at("circuit:server").push_back(std::byte{0});
-        lock.checkpoint(checkpoint).value();
+        lock.checkpoint_columns(checkpoint).value();
     }
     require(fails([&] { World invalid(c, data, World::Open::play); }), "reject trailing metadata");
     require(fails([&] { World invalid(c, data, World::Open::existing); }), "still rejected on export");

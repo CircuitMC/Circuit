@@ -54,9 +54,9 @@ def inventory(path):
         cases[suite, version] = Case(suite, version, int(steps), source, expected)
     for suite in {c.suite for c in cases.values()}:
         actual = {v for name, v in cases if name == suite}
-        check(actual == ({"1.21.8"} if suite == "client/showcase" else set(VERSIONS)), suite)
+        check(actual == set(VERSIONS), suite)
     groups = Counter(suite.split("/")[0] for suite, v in cases)
-    check(groups == {"client": 13, "protocol": 150, "replay": 6}, "incomplete client inventory")
+    check(groups == {"client": 14, "protocol": 150, "replay": 6}, "incomplete client inventory")
     return sorted(cases.values())
 
 
@@ -214,6 +214,7 @@ def key(case):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--tree", type=Path, required=True)
+    parser.add_argument("--mode", choices=("debug", "release"), default="debug")
     parser.add_argument("--out", type=Path, required=True, help="new results directory")
     parser.add_argument("--jobs", type=int, default=1, help="concurrent protocol clients")
     parser.add_argument("--port", type=int, default=25600)
@@ -222,9 +223,10 @@ def main():
     selection.add_argument("--case", action="append", dest="cases")
     args = parser.parse_args()
     tree = args.tree.resolve(strict=True)
-    paths = list(tree.glob("build/*/*/debug/circuit-server"))
-    check(len(paths) == 1, f"expected a single debug server under {tree}")
+    paths = list(tree.glob(f"build/*/*/{args.mode}/circuit-server"))
+    check(len(paths) == 1, f"expected a single {args.mode} server under {tree}")
     server, = paths
+    os.environ["CIRCUIT_CLIENT_MODE"] = args.mode
     check(os.access(server, os.X_OK), f"no executable {server}")
     available = inventory(LOCK)
     wanted = args.cases or []

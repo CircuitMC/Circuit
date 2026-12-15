@@ -10,7 +10,7 @@
 namespace circuit::app {
 
 // The simulation thread owns the directory lock, engine and command queue.
-// Startup and shutdown take full checkpoints. Each tick logs its input before
+// Startup and shutdown publish column generations. Each tick logs its input before
 // advancing, including empty ticks. Exports replay the log without saving.
 class World {
 public:

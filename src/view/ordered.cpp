@@ -113,6 +113,7 @@ void Sessions::restore(const gameplay::WorldDump& state) {
     for (const auto& event : state.overworld().block_events)
         queued_[{event.pos, static_cast<std::uint64_t>(event.block), event.event}].push_back(event.param);
     published_ = state.time;
+    weather_ = state.weather;
 }
 
 void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
@@ -120,11 +121,21 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     auto send = [&](const std::vector<ConnId>& ids, const net::Bytes& bytes) {
         if (!ids.empty()) out.send(ids, out.share(bytes));
     };
-    std::optional<ConnId> clicking;
+    std::optional<ConnId> clicking, closing;
+    struct HandAction {
+        ConnId id;
+        std::uint8_t slot;
+        bool dropped;
+    };
+    std::optional<HandAction> hand;
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
         if (observe) observe(e);
-        if (e.kind == TraceKind::command_applied || e.kind == TraceKind::command_rejected) clicking.reset();
+        if (e.kind == TraceKind::command_applied || e.kind == TraceKind::command_rejected) {
+            clicking.reset();
+            hand.reset();
+            closing.reset();
+        }
         if (e.dimension != level) continue;
         const auto pos = e.pos;
         const Vec3 center{pos.x + 0.5, pos.y + 0.5, pos.z + 0.5};
@@ -139,7 +150,12 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             auto& client = clients_.at(a.id);
             if (e.kind == command_rejected) {
                 for (auto at : a.correct) correct(engine, out, a.id, at);
-                if (a.correct.empty() && !a.collected) client.resync = true;
+                if (a.click && a.click->window && client.window) client.window->resync = true;
+                else if (a.correct.empty() && !a.collected && !a.hand) client.resync = true;
+            } else if (a.closing) {
+                closing = a.id;
+            } else if (a.hand) {
+                hand = HandAction{a.id, *a.hand, a.dropped};
             } else if (a.collected) {
                 for (const auto& [id, other] : clients_) {
                     const auto number = view_.network_id(id, {level, *a.collected});
@@ -155,6 +171,17 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             } else if (a.click) {
                 clicking = a.id;
                 const auto& click = *a.click;
+                if (click.window) {
+                    if (!client.window || click.window != client.window->id) break;
+                    auto& w = *client.window;
+                    if (click.unknown || click.state != w.state) w.resync = true;
+                    for (const auto& [slot, prediction] : click.changed) {
+                        if (slot < 0 || static_cast<std::size_t>(slot) >= w.remote.size()) w.resync = true;
+                        else w.remote[slot] = prediction;
+                    }
+                    w.carried = click.carried;
+                    break;
+                }
                 if (click.unknown || click.state != client.state) client.resync = true;
                 for (const auto& [slot, prediction] : click.changed) {
                     if (slot < 0 || slot >= player_slots) client.resync = true;
@@ -231,7 +258,22 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (e.kind == player_slot_changed) {
                 const auto slot = static_cast<int>(e.c >> 48);
                 if (slot <= player_slots) client.dirty.insert(slot);
-                if (clicking == owner->second && slot >= 1 && slot <= 4) ++client.grid_resends;
+                if (closing == owner->second && e.key.phase == Phase::commands && slot >= 5 && slot < player_slots)
+                    client.returned.push_back(e.c);
+                if (hand && hand->id == owner->second && hand->slot == slot) {
+                    if (hand->dropped) {
+                        const auto value = stack(payload(e.c & ((std::uint64_t{1} << 48) - 1), client.items[slot]));
+                        if (auto& w = client.window; w && slot >= 9 && slot < offhand_slot) {
+                            const auto i = static_cast<std::size_t>(w->leading + slot - 9);
+                            if (i < w->remote.size()) w->remote[i] = value;
+                        } else client.predictions[slot] = value;
+                    } else client.resync = true;
+                }
+                if (clicking == owner->second) {
+                    if (!client.window && slot >= 1 && slot <= 4) ++client.grid_resends;
+                    if (client.window && client.window->menu == 12 && slot > table_first && slot < table_first + table_slots)
+                        ++client.grid_resends;
+                }
             } else if (e.kind == player_experience_changed) client.experience = true;
             else if (!client.levelup || engine.time() - *client.levelup > 100) {
                 client.levelup = engine.time();
@@ -242,6 +284,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             }
             break;
         }
+        case container_opened: {
+            const auto owner = online_.find({e.a, e.b});
+            if (owner != online_.end()) open_window(players_.at(owner->second), pos, engine, out);
+            break;
+        }
+        case recipe_used: case recipe_ghost:
+            recipe_event(e, out);
+            break;
         case beacon_effects: {
             if (!e.b) break;
             const auto range = 10.0 * e.a + 10;

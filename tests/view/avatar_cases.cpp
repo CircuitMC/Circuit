@@ -28,6 +28,8 @@ CIRCUIT_TEST("avatar presentation sends fresh data before health and only change
         require(h.selected(types) == std::vector<Bytes>{h.wire.player_data(1, data), h.wire.set_health(20, 20, 5),
                                                        h.wire.update_attributes(1, first)}, "initial presentation");
         h.tick({PlayerMode{player, 0}});
+        require(h.selected(types).empty(), "mode attributes wait until the next tick");
+        h.tick();
         require(h.selected(types) == std::vector<Bytes>{h.wire.update_attributes(1, changed)}, "reach only");
         h.tick();
         require(h.selected(types).empty(), "no stationary repetition");
@@ -55,6 +57,51 @@ CIRCUIT_TEST("avatar presentation sends the full effect duration on addition and
         require(h.selected(types) == std::vector<Bytes>{h.wire.update_mob_effect(1, boost, 0, -1, 7)}, "infinite level restored");
         h.tick({PlayerEffect{player, boost, 0, 0}});
         require(h.selected(types) == std::vector<Bytes>{h.wire.remove_mob_effect(1, boost)}, "clear");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation resends long levels without duplicating attributes and shows expired lower levels") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick();
+        const auto speed = effects::id("speed").value();
+        const auto effects = std::vector{h.packet("update_mob_effect"), h.packet("remove_mob_effect")};
+        h.tick({PlayerEffect{player, speed, 0, 602}});
+        h.selected(effects);
+        h.tick();
+        require(h.selected(effects) == std::vector<Bytes>{h.wire.update_mob_effect(1, speed, 0, 600, 6)}, "periodic refresh");
+        h.tick();
+        require(h.selected({h.packet("update_attributes"), h.packet("set_entity_data")}).empty(), "no second attribute or metadata");
+        h.tick({PlayerEffect{player, speed, 0, 0}});
+        h.tick({PlayerEffect{player, speed, 0, 4}});
+        h.tick({PlayerEffect{player, speed, 1, 2}});
+        h.tick({PlayerEffect{player, speed, 1, 4}});
+        h.tick();
+        h.tick();
+        h.selected(effects);
+        h.tick();
+        require(h.selected(effects) == std::vector<Bytes>{h.wire.update_mob_effect(1, speed, 0, 0, 6),
+                                                         h.wire.remove_mob_effect(1, speed)}, "expired lower level before removal");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation keeps the offhand bit when lowering a shield") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick({SetPlayerSlot{player, offhand_slot, item("minecraft:shield")}});
+        const auto data = std::vector{h.packet("set_entity_data")};
+        h.selected(data);
+        h.input(h.play("use_item").varint(1).varint(2).f32(0).f32(0).take());
+        h.tick();
+        server::Wire::PlayerData state{};
+        state.living = 3;
+        require(h.selected(data) == std::vector<Bytes>{h.wire.player_data(1, state)}, "raised off hand");
+        h.input(h.play("player_action").varint(5).position({0, 0, 0}).i8(0).varint(3).take());
+        h.tick();
+        state.living = 2;
+        require(h.selected(data) == std::vector<Bytes>{h.wire.player_data(1, state)}, "lowered off hand");
     }
 }
 
@@ -109,12 +156,19 @@ CIRCUIT_TEST("avatar presentation resolves shared attack numbers, shield delay a
         require(h.selected(bob, offset, events) == std::vector<Bytes>{h.wire.cooldown("minecraft:shield", 100)}, "cooldown");
         raise();
         for (int i = 0; i < 25; ++i) h.tick();
-        strike(2);
+        h.input(h.play("interact").varint(2).varint(1).boolean(false).take());
+        h.input(h.play("swing").varint(0).take());
+        h.tick();
         victim = h.engine->player(other).value();
         require(victim.avatar->living.health == 11 && victim.slots[45].damage == 10 &&
                 h.engine->player(player)->slots[36].damage == 2, "cooldown prevents blocking");
-        const auto hit = h.selected(bob, offset, {h.packet("damage_event"), h.packet("hurt_animation"), h.packet("set_entity_motion")});
-        require(hit.size() == 3 && hit.front() == h.wire.damage_event(2, 0, 1, 1), "target sees its own id and peer's shared id");
+        const auto hit = h.selected(bob, offset, {h.packet("damage_event"), h.packet("hurt_animation"), h.packet("set_entity_motion"),
+                                                  h.packet("animate"), h.packet("set_health")});
+        require(hit.size() == 4 && hit.front() == h.wire.damage_event(2, 0, 1, 1) &&
+                hit.back() == h.wire.animate(1, 0), "target sees the attack before the swing");
+        h.tick();
+        require(h.selected(bob, offset, {h.packet("set_health")}) == std::vector<Bytes>{h.wire.set_health(11, 20, 5)},
+                "health follows the attack");
     }
 }
 

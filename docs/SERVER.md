@@ -19,9 +19,9 @@ Use `--game-version java-1.21.4` and a separate world directory for 1.21.4. Circ
 
 New overworld columns have one stone layer. Protocol clients can join, confirm their initial position, receive chunks and light, see nearby entities, use basic inventory actions and place or break supported blocks. Local tests with two simultaneous connections cover block updates, prediction acknowledgements and restart with saved changes on both versions.
 
-The default rules check basic movement distance and world boundaries. Players keep their inventory across a saved restart and return to the world spawn on each login. The default mode is survival. Set `game-mode=creative` in a configuration file for creative inventory actions. Full survival gameplay and container screens remain under development.
+The default rules check basic movement distance and world boundaries. Players keep their inventory across a saved restart and return to the world spawn on each login. The default mode is survival. Set `game-mode=creative` in a configuration file for creative inventory actions. Players can use their inventory, recipe book and workstations. Full survival gameplay remains under development.
 
-To test locally, enable `allow-local-commands=true` in a private offline configuration. Anyone who can reach that listener may use `/tp <x> <y> <z>`, `/tp @s <x> <y> <z> <yaw> <pitch>`, `/gamemode creative`, `/gamemode survival`, `/difficulty <name>` and `/gamerule <name> <value>`. Teleports use absolute coordinates. Mode changes and teleports apply to the sender. Difficulty and rule changes affect everyone in the world. Keep this option disabled when forwarding connections.
+To test locally, enable `allow-local-commands=true` in a private offline configuration. Anyone who can reach that listener may use `/tp <x> <y> <z>`, `/tp @s <x> <y> <z> <yaw> <pitch>`, `/gamemode creative`, `/gamemode survival`, `/difficulty <name>` and `/gamerule <name> <value>`. Teleports use absolute coordinates. To target another connected player, supply their exact name after `/tp` or after the mode in `/gamemode`. With player rules enabled, `/gamemode spectator` lets the player observe other players and inspect chests. `/recipe give` and `/recipe take` require the recipe book from the configured data packs. `/time` and `/weather` change the world for everyone, as do difficulty and rule changes. Keep this option disabled when forwarding connections.
 
 ## Configuration
 
@@ -114,3 +114,5 @@ The server's fixture commands exercise the strict runtime. The separate `circuit
 "$server" --record-fixture tests/fixtures/skeletons/hopper_chain.ctrace --output /tmp/hopper.ctrace
 "$server" --diff-fixtures /tmp/hopper.ctrace tests/fixtures/reference/hopper_chain.ctrace
 ```
+
+The local command handler also accepts absolute and relative block coordinates for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept the player's name, `@s`, `@p` or the online player set. These test-world controls do not implement a complete operator console or general selector language.
