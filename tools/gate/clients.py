@@ -121,6 +121,10 @@ def verify_launch(folder, version):
     client = (folder / "client.log").read_text(errors="replace")
     launches = re.findall(r"\bLoading Minecraft (\S+) with Fabric Loader\b", client)
     check(launches == [version], f"wrong client launch in {folder}")
+    return verify_server(folder, version)
+
+
+def verify_server(folder, version):
     server = (folder / "server.log").read_text()
     serving = re.findall(r"^Serving java-([\d.]+) strict offline at 127\.0\.0\.1:\d+ tick (\d+)$", server, re.M)
     stopped = re.findall(r"^Stopped at tick (\d+)$", server, re.M)
@@ -186,6 +190,8 @@ def verify_case(case, out, manifest):
     elif group == "replay":
         check(data["script"] == case.source, "different replay input")
         if name == "craft":
+            # Both versions share the same 48 observations.
+            check(verify_server(out, case.version)[0] == 0, "craft replay requires a fresh world")
             raw = out / "actual.out"
             check(len(raw.read_bytes().splitlines()) == case.steps, "wrong step count")
         else:

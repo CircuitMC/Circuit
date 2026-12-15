@@ -68,6 +68,15 @@ class Coverage(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "wrong server"):
             clients.audit([case], self.work, server, {})
         receipt.write_text(sha("server"))
+        log = run / "server.log"
+        start = f"Serving java-{case.version} strict offline at 127.0.0.1:25565 tick 0\n"
+        history = start + "Stopped at tick 100\n"
+        for bad in (start, history.replace(case.version, "1.21.4"), history.replace("tick 0", "tick 50")):
+            log.write_text(bad)
+            with self.assertRaises(ValueError):
+                clients.audit([case], self.work, server, {})
+            self.assertFalse((self.work / "passed.json").exists())
+        log.write_text(history)
         clients.audit([case], self.work, server, {})
         self.assertEqual(len(json.loads((self.work / "passed.json").read_text())), 1)
         for field, value in (("result", "SKIP"), ("script", sha("bad")), ("version", "1.21.4"), ("steps", 2)):
