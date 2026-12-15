@@ -60,6 +60,21 @@ void both(F run) {
     for (const auto id : {"java-1.21.4", "java-1.21.8"}) run(**contracts::BundleRegistry::select_for_simulation(id));
 }
 
+CIRCUIT_TEST("avatar: the tallest fitting pose respects partial ceilings and face contact") {
+    const auto pose = [](double ceiling) {
+        const registry::Box obstruction{0, ceiling - 1, 0, 1, 1, 1};
+        return player::forced_pose({0.5, 64, 0.5}, [&](BlockPos cell) -> std::span<const registry::Box> {
+            if (cell == BlockPos{0, 65, 0}) return {&obstruction, 1};
+            return {};
+        });
+    };
+    require(pose(1.8) == 0 && pose(1.5) == 5 && pose(1) == 3, "standing, crouching and crawling");
+    const registry::Box solid{0, 0, 0, 1, 1, 1};
+    require(player::forced_pose({0.5, 64, 0.5}, [&](BlockPos) -> std::span<const registry::Box> {
+        return {&solid, 1};
+    }) == 0, "fully obstructed feet cannot crawl");
+}
+
 CIRCUIT_TEST("avatar: movement rejects transit through walls and unloaded destinations without partial changes") {
     both([](const auto& b) {
         Scene s(b);

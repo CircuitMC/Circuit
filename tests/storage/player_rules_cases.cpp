@@ -372,6 +372,68 @@ CIRCUIT_TEST("entity appearance is available after same-tick removal and expires
     }
 }
 
+CIRCUIT_TEST("avatar posture at the tick boundary survives restart, movement, disconnection and death") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        storage::Checkpoint point{id, std::string(player_rules), 7, initial(), {}};
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &point.state);
+        auto server = runtime::server_engine_factory()(bundle, 7, {}, &point.state);
+        Admissions admit;
+        const auto step = [&](std::vector<CommandBody> batch = {}) {
+            const auto saved = storage::decode_checkpoint(storage::encode_checkpoint(point), {.expected_entity_namespace = ns}).value();
+            auto restored = runtime::strict_engine_factory()(bundle, 7, {}, &saved.state);
+            auto input = admit(std::move(batch));
+            for (auto* engine : {oracle.get(), server.get(), restored.get()}) engine->advance(input);
+            point.state = oracle->dump();
+            require(server->dump() == point.state && restored->dump() == point.state &&
+                    restored->trace() == oracle->trace() && server->events() == oracle->events() &&
+                    restored->persistence() == oracle->persistence() && restored->changes() == oracle->changes(),
+                    "continuous and restored avatar ticks agree");
+            require(of_kind(server->events(), TraceKind::command_rejected).empty(), "accepted inputs");
+        };
+        const auto health = [&] { return server->player(key)->avatar->living.health; };
+        constexpr BlockPos head{2, 2, 1}, feet{2, 1, 1}, next{3, 2, 1};
+        constexpr Vec3 under{3.5, 1, 1.5};
+        step({ticket(1, {}, 0), SetGameRule{"naturalRegeneration", 0}, PlayerPresence{key, spawn}, PlayerMode{key, 0}});
+        // Client/drown: the new stone meets standing eyes once. A slot
+        // selection in the same command batch must not hide that contact.
+        step({place(head, blocks::stone()), place(next, blocks::stone()), PlayerResume{key, 2}});
+        require(health() == 19, "the first hit precedes crawling");
+        for (int i = 0; i < 12; ++i) step();
+        step({PlayerMove{key, under, 0, 0, true}});
+        require(health() == 19 && server->player(key)->avatar->position == under, "move beneath the next ceiling");
+        step({PlayerPresence{key, {}, false, false}});
+        step({PlayerResume{key, 0}});
+        require(health() == 19, "rejoining beneath a ceiling retains the smaller shape");
+        step({PlayerPresence{key, spawn}});
+        require(health() == 18, "a teleport does not carry the old pose");
+        step({place(head, blocks::air())});
+        for (int i = 0; i < 10; ++i) step();
+        step({place(head, blocks::stone()), place(feet, blocks::stone())});
+        require(health() == 17, "stone at feet and head hurts immediately");
+        for (int i = 0; i < 10; ++i) step();
+        require(health() == 16, "complete obstruction hurts again after the cooldown");
+        step({place(feet, blocks::air())});
+        step({PlayerHurt{key, 1000, static_cast<std::uint8_t>(Harm::kill)}, PlayerRespawn{key, spawn}});
+        require(health() == 19, "a new life begins standing");
+
+        step({place(head, blocks::air()), SetGameRule{"fallDamage", 0}, PlayerPresence{key, {2.5, 11, 1.5}}});
+        step({PlayerMove{key, spawn}});
+        step({PlayerMove{key, spawn, 0, 0, true}});
+        const auto sounds = of_kind(server->events(), TraceKind::player_hurt);
+        require(health() == 19 && sounds.size() == 1 && sounds.front().c ==
+                (static_cast<std::uint64_t>(Harm::fall) | hurt_event::sound_only | hurt_event::long_fall | hurt_event::big_fall),
+                "a ten-block landing sounds without hurt or death when fallDamage is off");
+        step({PlayerPresence{key, {2.5, 8, 1.5}}, PlayerMove{key, spawn}, PlayerMove{key, spawn, 0, 0, true}});
+        const auto small = of_kind(server->events(), TraceKind::player_hurt);
+        require(health() == 19 && small.size() == 1 && small.front().c ==
+                (static_cast<std::uint64_t>(Harm::fall) | hurt_event::sound_only | hurt_event::long_fall),
+                "a four-point landing makes the smaller sound");
+        step({PlayerHurt{key, 7, static_cast<std::uint8_t>(Harm::fall)}});
+        require(of_kind(server->events(), TraceKind::player_hurt).empty(), "no landing for a suppressed damage command");
+    }
+}
+
 CIRCUIT_TEST("avatar history continues an airborne fall, starvation and lethal damage on the entity tick") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
