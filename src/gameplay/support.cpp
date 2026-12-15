@@ -550,7 +550,7 @@ bool block_supported(BlockState s, const std::function<BlockState(contracts::Dir
 }
 bool block_ticks_scheduled(BlockState s) {
     return detail::falls(s) || detail::checks_later(s) || detail::is_big_dripleaf(s) || detail::is_farmland(s) || detail::is_fire(s)
-        || detail::is_frosted_ice(s);
+        || detail::is_frosted_ice(s) || detail::is_bubble_column(s) || detail::is_bubble_base(s);
 }
 bool block_supported_near(BlockState s, const std::function<BlockState(contracts::BlockPos offset)>& near, std::string_view release,
                           std::uint8_t light) {

@@ -706,7 +706,10 @@ private:
         }
         if (++report().chunks > options_.max_chunks) return std::unexpected(std::format("more than {} chunks", options_.max_chunks));
         imported_.insert(c.pos);
-        result_.state.level(contracts::DimensionId::overworld).chunks.push_back({c.pos, 0, gameplay::ChunkLevel::unloaded});
+        // read_tick converts each relative delay to a tick on this clock.
+        // The first load shifts only the time elapsed since import.
+        result_.state.level(contracts::DimensionId::overworld).chunks.push_back(
+            {.pos = c.pos, .level = gameplay::ChunkLevel::unloaded, .saved_at = time_});
         if (const auto* sections = child(root, "sections", TagType::list))
             for (const auto& s : sections->items())
                 if (s.type() == TagType::compound)
@@ -993,9 +996,10 @@ private:
             unsupported(std::format("scheduled tick of {}", id));
             return {};
         }
-        const auto due = static_cast<std::int64_t>(time_) + *delay;
+        const auto due = *delay < 0 ? static_cast<contracts::Tick>(std::max<std::int64_t>(0, static_cast<std::int64_t>(time_) + *delay))
+                                    : time_ + static_cast<contracts::Tick>(*delay);
         WorldDump::PendingTick p{fluid ? contracts::TickList::fluid : contracts::TickList::block,
-                                 {pos, *type, static_cast<contracts::Tick>(std::max<std::int64_t>(due, 0)),
+                                 {pos, *type, due,
                                   static_cast<std::int8_t>(std::clamp<std::int64_t>(integer(t, "p").value_or(0), -128, 127)),
                                   next_suborder_++}};
         if (!tick_keys_.insert({static_cast<int>(p.list), pos, *type}).second) return {}; // same block and position: one tick
@@ -1254,7 +1258,7 @@ private:
         for (const auto& b : state_.blocks) blocks[contracts::chunk_of(b.first)].push_back(&b);
         for (const auto& c : state_.chunks) {
             const auto region = std::pair{c.pos.x >> 5, c.pos.z >> 5};
-            regions[region].emplace_back(c.pos, chunk_tag(c.pos, blocks[c.pos], block_entities[c.pos], ticks[c.pos]));
+            regions[region].emplace_back(c.pos, chunk_tag(c, blocks[c.pos], block_entities[c.pos], ticks[c.pos]));
             if (const auto it = entities.find(c.pos); it != entities.end())
                 entity_regions[region].emplace_back(c.pos, entity_chunk_tag(c.pos, it->second));
             ++report_.chunks;
@@ -1323,9 +1327,12 @@ private:
         return root;
     }
 
-    Tag chunk_tag(ChunkPos pos, const std::vector<const std::pair<BlockPos, std::uint32_t>*>& blocks,
+    Tag chunk_tag(const gameplay::LevelDump::Chunk& chunk, const std::vector<const std::pair<BlockPos, std::uint32_t>*>& blocks,
                   const std::vector<const std::pair<BlockPos, BlockEntity>*>& block_entities,
                   const std::vector<const WorldDump::PendingTick*>& ticks) {
+        const auto pos = chunk.pos;
+        // Pending ticks in an unloaded column stopped counting down at saved_at.
+        const auto clock = chunk.level == gameplay::ChunkLevel::unloaded ? chunk.saved_at : world_.time;
         auto root = Tag::compound();
         const auto min_section = bundle_.world.min_y >> 4;
         root.set("DataVersion", Tag::int_(supported_data_version));
@@ -1382,7 +1389,7 @@ private:
             tag.set("i", Tag::string(fluid ? (lava ? (source ? "minecraft:lava" : "minecraft:flowing_lava") : (source ? "minecraft:water" : "minecraft:flowing_water"))
                                            : content_.block_name(here.type() == t->tick.block ? here : BlockState::of(t->tick.block))));
             tag.set("p", Tag::int_(t->tick.priority));
-            tag.set("t", Tag::int_(static_cast<std::int32_t>(static_cast<std::int64_t>(t->tick.due) - static_cast<std::int64_t>(world_.time))));
+            tag.set("t", Tag::int_(static_cast<std::int32_t>(t->tick.due - clock)));
             tag.set("x", Tag::int_(t->tick.pos.x));
             tag.set("y", Tag::int_(t->tick.pos.y));
             tag.set("z", Tag::int_(t->tick.pos.z));
