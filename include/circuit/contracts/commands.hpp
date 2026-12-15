@@ -551,6 +551,13 @@ struct PlayerMove {
     bool on_ground{}, sprinting{};
     bool operator==(const PlayerMove&) const = default;
 };
+// Resume or change selection using the latest accepted position. An
+// earlier movement in this batch may still be pending when submitted.
+struct PlayerResume {
+    PlayerKey player;
+    std::uint8_t held{};
+    bool operator==(const PlayerResume&) const = default;
+};
 struct PlayerMode {
     PlayerKey player;
     std::uint8_t mode{};
@@ -573,7 +580,8 @@ using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, Remo
                                  PlayerUse, PlayerBreak, SetPlayerSlot, PickUp, DropItem, ContainerClick, CloseContainer,
                                  PlayerDeath, PlayerPresence, LevelsStarted, SetGameRule, SetDayTime, SetWeather, SummonEntity, PlayerUseItem,
                                  SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
-                                 SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect>;
+                                 SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
+                                 PlayerResume>;
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.

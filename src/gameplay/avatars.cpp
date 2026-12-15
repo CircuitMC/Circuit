@@ -78,12 +78,21 @@ bool valid_avatars(const WorldDump& state, bool players) {
 bool avatar_input(const CommandBody& b) {
     return std::holds_alternative<PlayerPresence>(b) || std::holds_alternative<PlayerMove>(b) ||
            std::holds_alternative<PlayerMode>(b) || std::holds_alternative<PlayerHurt>(b) ||
-           std::holds_alternative<PlayerEffect>(b);
+           std::holds_alternative<PlayerEffect>(b) || std::holds_alternative<PlayerResume>(b);
 }
 
 Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body) {
     if (const auto* p = std::get_if<PlayerPresence>(&body)) return join(ctx, *p);
     if (!enabled(ctx)) return std::unexpected(ErrorCode::unknown_command);
+    if (const auto* p = std::get_if<PlayerResume>(&body)) {
+        if (p->held > 8) return std::unexpected(ErrorCode::invalid_argument);
+        const auto* inv = ctx.peek_player(p->player);
+        if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->dimension != ctx.dimension())
+            return std::unexpected(ErrorCode::not_usable);
+        auto& a = ctx.player(p->player).avatar.value();
+        a.held = p->held;
+        return PlayerPresence{p->player, a.position, a.game_mode == 3, true, p->held};
+    }
     PlayerKey key;
     if (const auto* m = std::get_if<PlayerMove>(&body)) key = m->player;
     else if (const auto* mode = std::get_if<PlayerMode>(&body)) key = mode->player;
