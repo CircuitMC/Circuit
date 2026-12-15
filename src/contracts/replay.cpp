@@ -7,7 +7,7 @@
 namespace circuit::contracts {
 namespace {
 constexpr std::uint8_t magic[4]{'C', 'R', 'P', 'L'};
-// 25: player movement, mode, damage, effects, resume, respawn, melee, effect flags and item effects (tags 49 to 57);
+// 25: player movement, mode, damage, effects, resume, respawn, melee, effect flags, item effects and sneaking (tags 49 to 58);
 // 24: closed windows that name their block (tag 35);
 // 23: window buttons of creative players (tag 34);
 // 22: names typed into anvils (tag 32) and experience changes (tag 33);
@@ -144,7 +144,7 @@ private:
 // 45 LoseExperience, 46 PlayerBreak whose tool's wear is spared (tag 8's
 // is not), 47 PlayerUse whose held item's wear is spared (tag 25's is
 // not), 48 WearArmor with the points spared each piece (tag 43 spares none).
-// Tags 49 to 57 belong only to explicit player histories.
+// Tags 49 to 58 belong only to explicit player histories.
 std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerMove>(body)) return 49;
     if (std::holds_alternative<PlayerMode>(body)) return 50;
@@ -153,6 +153,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerResume>(body)) return 53;
     if (std::holds_alternative<PlayerRespawn>(body)) return 54;
     if (std::holds_alternative<PlayerAttack>(body)) return 55;
+    if (std::holds_alternative<PlayerSneak>(body)) return 58;
     if (const auto* wear = std::get_if<WearArmor>(&body); wear && wear->spared != std::array<std::int32_t, 4>{}) return 48;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->spared) return 47;
     if (const auto* broken = std::get_if<PlayerBreak>(&body); broken && broken->spared) return 46;
@@ -408,6 +409,8 @@ void encode_command(Writer& w, const Command& c) {
             w.put(std::bit_cast<std::uint32_t>(body.yaw));
             w.put(std::bit_cast<std::uint32_t>(body.pitch));
             w.put(static_cast<std::uint8_t>(body.on_ground | (body.sprinting << 1)));
+        } else if constexpr (std::is_same_v<T, PlayerSneak>) {
+            w.player(body.player);
         } else if constexpr (std::is_same_v<T, PlayerRespawn>) {
             w.player(body.player);
             w.vec(body.position);
@@ -477,6 +480,12 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         std::uint32_t amount{};
         if (!r.player(body.player) || !r.get(amount) || !r.get(body.kind)) return false;
         body.amount = std::bit_cast<float>(amount);
+        c.body = body;
+        return true;
+    }
+    case 58: {
+        PlayerSneak body;
+        if (!r.player(body.player)) return false;
         c.body = body;
         return true;
     }

@@ -215,6 +215,11 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
 
 } // namespace
 
+std::int32_t Pose::id() const {
+    if (forced) return forced;
+    return sneaking ? crouching : 0;
+}
+
 std::int32_t forced_pose(Vec3 feet, const physics::ShapeAt& shapes) {
     // All three boxes share a base. Only shapes touching the standing
     // box can obstruct either shorter pose.
@@ -334,9 +339,9 @@ void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
     }
 }
 
-void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, std::int32_t pose) {
+void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose) {
     auto& s = p.living;
-    const auto c = contact(ctx, p.position, pose);
+    const auto c = contact(ctx, p.position, pose.id());
     const auto burn = [&] {
         const auto b = damage::burn(s.fire_ticks);
         s.fire_ticks = b.ticks;
@@ -350,7 +355,8 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, std::i
             hit(ctx, inv, p, c.fire == 2 ? Harm::soul_fire : Harm::in_fire, static_cast<float>(c.fire));
         } else s.fire_ticks = damage::out_of_fire(s.fire_ticks);
         if (c.cactus) hit(ctx, inv, p, Harm::cactus, 1);
-        if (p.on_ground && name_of(support(ctx, p.position)) == "magma_block") hit(ctx, inv, p, Harm::hot_floor, 1);
+        if (p.on_ground && !pose.sneaking && name_of(support(ctx, p.position)) == "magma_block")
+            hit(ctx, inv, p, Harm::hot_floor, 1);
     };
     const auto lava = [&] {
         if (!c.lava || s.dead) return;
@@ -375,7 +381,7 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, std::i
     if (s.dead) return;
     if (c.lava) p.fall_distance *= 0.5;
     if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
-    if (suffocates(ctx, p.position, pose)) hit(ctx, inv, p, Harm::in_wall, 1);
+    if (suffocates(ctx, p.position, pose.id())) hit(ctx, inv, p, Harm::in_wall, 1);
     if (s.dead) return;
 
     static const auto breathing = effects::id("water_breathing").value(), conduit = effects::id("conduit_power").value();
@@ -403,7 +409,7 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, std::i
 } // namespace
 
 Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 to, float yaw, float pitch,
-                  bool on_ground, bool sprinting, std::int32_t pose) {
+                  bool on_ground, bool sprinting, Pose pose) {
     if (p.living.dead || ctx.dimension() != p.dimension) return std::unexpected(ErrorCode::not_usable);
     if (!contracts::within_border(to) || std::abs(to.y) > 4096)
         return std::unexpected(ErrorCode::out_of_bounds);
@@ -412,7 +418,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     const auto squared = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
     if (squared > 100) return std::unexpected(ErrorCode::out_of_reach);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) return std::unexpected(ErrorCode::unloaded_chunk);
-    if (blocked(ctx, p, to, delta, pose)) return std::unexpected(ErrorCode::occupied);
+    if (blocked(ctx, p, to, delta, pose.id())) return std::unexpected(ErrorCode::occupied);
 
     if (p.on_ground && !on_ground && delta.y > 0) exhaust(p, sprinting ? 0.2f : 0.05f);
     p.position = to;
@@ -424,7 +430,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
         p.fall_distance = 0;
         return {};
     }
-    const auto c = contact(ctx, to, pose);
+    const auto c = contact(ctx, to, pose.id());
     const auto cm = [](double d) { return static_cast<float>(std::lround(std::sqrt(d) * 100.0)); };
     if (c.submerged) exhaust(p, 0.01f * cm(squared) * 0.01f);
     else if (c.water) exhaust(p, 0.01f * cm(horizontal(delta)) * 0.01f);
@@ -441,7 +447,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (delta.y < 0 && (!on_ground || newer(ctx))) p.fall_distance -= delta.y;
     if (on_ground) {
         const auto distance = std::exchange(p.fall_distance, 0.0);
-        if (distance <= 0 || read(ctx, below(to)).is(BlockType::slime_block)) return {};
+        if (distance <= 0 || (!pose.sneaking && read(ctx, below(to)).is(BlockType::slime_block))) return {};
         const auto beyond = distance - living::attribute(p.living, Attribute::safe_fall_distance);
         const auto amount = newer(ctx) ? std::floor(beyond) : std::ceil(beyond);
         if (amount > 0) hit(ctx, inv, p, Harm::fall,
@@ -485,7 +491,7 @@ void consume(RuleContext& ctx, PlayerAvatar& p, std::uint16_t item) {
     living::finish_tick(p.living);
 }
 
-void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, std::int32_t pose) {
+void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose) {
     auto& s = p.living;
     if (s.dead) return;
     living::begin_tick(s);

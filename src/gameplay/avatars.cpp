@@ -35,7 +35,7 @@ Result<PlayerPresence> join(RuleContext& ctx, PlayerPresence p) {
     return p;
 }
 
-Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, const CommandBody& body, std::int32_t pose) {
+Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, const CommandBody& body, player::Pose pose) {
     if (auto* m = std::get_if<PlayerMove>(&body))
         return player::move(ctx, inv, a, m->position, m->yaw, m->pitch, m->on_ground, m->sprinting, pose);
     if (auto* m = std::get_if<PlayerMode>(&body)) {
@@ -79,7 +79,7 @@ bool avatar_input(const CommandBody& b) {
     return std::holds_alternative<PlayerPresence>(b) || std::holds_alternative<PlayerMove>(b) ||
            std::holds_alternative<PlayerMode>(b) || std::holds_alternative<PlayerHurt>(b) ||
            std::holds_alternative<PlayerEffect>(b) || std::holds_alternative<PlayerResume>(b) ||
-           std::holds_alternative<PlayerRespawn>(b);
+           std::holds_alternative<PlayerRespawn>(b) || std::holds_alternative<PlayerSneak>(b);
 }
 
 void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet) {
@@ -87,13 +87,13 @@ void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet) {
         if (!within_border(cell) || !ctx.world().contains_y(cell.y)) return {};
         return physics::collision_boxes(ctx.block(cell), ctx.bundle().schema.content_release);
     });
-    if (pose) poses_[key] = pose;
+    if (pose) poses_[key] = {pose};
     else forget(key);
 }
 
-std::int32_t AvatarPoses::get(PlayerKey key) const {
+player::Pose AvatarPoses::get(PlayerKey key) const {
     const auto it = poses_.find(key);
-    return it == poses_.end() ? 0 : it->second;
+    return it == poses_.end() ? player::Pose{} : it->second;
 }
 
 Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, AvatarPoses& poses) {
@@ -106,6 +106,12 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         return result;
     }
     if (!enabled(ctx)) return std::unexpected(ErrorCode::unknown_command);
+    if (const auto* p = std::get_if<PlayerSneak>(&body)) {
+        const auto prior = ctx.presence_of(p->player);
+        if (!prior || prior->spectator) return std::unexpected(ErrorCode::not_usable);
+        poses.sneak(p->player);
+        return PlayerPresence{p->player, prior->position, false, true, prior->held};
+    }
     if (const auto* p = std::get_if<PlayerRespawn>(&body)) {
         if (ctx.dimension() != DimensionId::overworld) return std::unexpected(ErrorCode::not_usable);
         const auto* inv = ctx.peek_player(p->player);

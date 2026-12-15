@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/player.hpp>
 #include <map>
 
 namespace circuit::gameplay {
@@ -13,9 +14,10 @@ class AvatarPoses {
 public:
     void sample(RuleContext&, contracts::PlayerKey, contracts::Vec3 feet);
     void forget(contracts::PlayerKey key) { poses_.erase(key); }
-    [[nodiscard]] std::int32_t get(contracts::PlayerKey) const;
+    void sneak(contracts::PlayerKey key) { poses_[key].sneaking = true; }
+    [[nodiscard]] player::Pose get(contracts::PlayerKey) const;
 private:
-    std::map<contracts::PlayerKey, std::int32_t> poses_;
+    std::map<contracts::PlayerKey, player::Pose> poses_;
 };
 [[nodiscard]] contracts::Result<contracts::PlayerPresence> apply_avatar(RuleContext&, const contracts::CommandBody&, AvatarPoses&);
 // Apply the same inventory and experience plans on a lethal command

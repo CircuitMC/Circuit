@@ -75,6 +75,20 @@ CIRCUIT_TEST("avatar: the tallest fitting pose respects partial ceilings and fac
     }) == 0, "fully obstructed feet cannot crawl");
 }
 
+CIRCUIT_TEST("avatar: a low ceiling and a held sneak key have different effects on a hot floor") {
+    require(player::Pose{3, true}.id() == 3 && player::Pose{0, true}.id() == 5, "a forced crawl takes priority");
+    both([](const auto& b) {
+        Scene s(b);
+        s.blocks[{0, 63, 0}] = s.block_named("magma_block");
+        s.p.on_ground = true;
+        player::tick(s, s.inv, s.p, {3, true});
+        player::tick(s, s.inv, s.p, {5, true});
+        require(s.p.living.health == 20, "holding sneak protects even while crawling");
+        player::tick(s, s.inv, s.p, {5, false});
+        require(s.p.living.health == 19, "a forced crouch alone does not protect");
+    });
+}
+
 CIRCUIT_TEST("avatar: movement rejects transit through walls and unloaded destinations without partial changes") {
     both([](const auto& b) {
         Scene s(b);

@@ -66,10 +66,14 @@ struct Fight {
     auto strikes() const { return of_kind(server->events(), TraceKind::player_strike); }
 };
 
-CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attack bytes in the replay and WAL") {
+CIRCUIT_TEST("player combat retains rejected commands and pins player input bytes in the replay and WAL") {
     const TickInput respawn{1, {{1, PlayerRespawn{alice, {1, 0, -2}}}}};
     const TickInput attack{1, {{1, PlayerAttack{alice, bob, 0x4030201, 45, true}}}};
     const TickInput drink{1, {{1, ConsumeItem{alice, 36, ItemStack{1, 1}, false, {}, true}}}};
+    const TickInput sneak{1, {{1, PlayerSneak{alice}}}};
+    const std::uint8_t crouch[]{
+        1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, 58,0,
+        1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0};
     const std::uint8_t reborn[]{
         1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, 54,0,
         1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0,
@@ -90,7 +94,7 @@ CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attac
     require(std::ranges::equal(encode_tick_input(separate), legacy) &&
             decode_tick_input(legacy, {}, true, true, true, false).value() == separate, "tag 42 retains its original encoding");
     using Fixture = std::pair<TickInput, std::span<const std::uint8_t>>;
-    for (const auto& [input, frozen] : {Fixture{respawn, reborn}, Fixture{attack, hit}, Fixture{drink, potion}}) {
+    for (const auto& [input, frozen] : {Fixture{respawn, reborn}, Fixture{attack, hit}, Fixture{drink, potion}, Fixture{sneak, crouch}}) {
         const auto bytes = std::as_bytes(frozen);
         require(std::ranges::equal(encode_tick_input(input), bytes) && decode_tick_input(bytes).value() == input, "fixed tick bytes");
         require(!decode_tick_input(bytes, {}, true, true, true, false) && !decode_tick_input(bytes.first(bytes.size() - 1)),
@@ -123,11 +127,52 @@ CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attac
             old.checkpoint({id, log.rules_id, 7, initial(), {}}).value();
             require(!old.append(input, true) && !old.last_tick(), "v13 log refuses player input");
             old.append({1, {}}, true).value();
+            log.rules_id = (*BundleRegistry::select_for_simulation(id))->rules->id;
+            require(!encode_replay(log), "no player inputs in v12");
+            storage::WorldDirectory first(fs, "/v12", id, log.rules_id);
+            first.checkpoint({id, log.rules_id, 7, {}, {}}).value();
+            require(!first.append(input, true) && !first.last_tick(), "v12 log refuses player input");
+            first.append({1, {}}, true).value();
         }
     }
     auto bad = encode_tick_input(attack);
     bad.back() = std::byte{2};
     require(!decode_tick_input(bad), "reserved attack flags");
+}
+
+CIRCUIT_TEST("sneaking on magma applies only to the active player and only to this tick") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        const auto block = registry::find_block(f.bundle.schema.content_release, "magma_block").value();
+        const auto magma = BlockState::registered(registry::block(block).default_state);
+        constexpr Vec3 left{1.5, 2, 1.5}, right{3.5, 2, 1.5};
+        f.step({place({1, 1, 1}, magma), place({3, 1, 1}, magma),
+                PlayerPresence{alice, left}, PlayerPresence{bob, right},
+                PlayerMove{alice, left, 0, 0, true}, PlayerMove{bob, right, 0, 0, true},
+                PlayerSneak{alice}, PlayerSneak{alice}, PlayerResume{alice, 1}});
+        require(f.health(alice) == 20 && f.health(bob) == 19 && f.inv(alice).avatar->held == 1,
+                "the key does not affect other players or a slot selection");
+        for (int t = 0; t < 40; ++t) {
+            f.step({PlayerSneak{alice}, PlayerSneak{bob}});
+            require(f.health(alice) == 20 && f.health(bob) == 19 &&
+                    of_kind(f.server->events(), TraceKind::player_hurt).empty(), "client/fire, two seconds crouching");
+        }
+        f.step({PlayerSneak{bob}});
+        require(f.health(alice) == 19 && f.health(bob) == 19 &&
+                of_kind(f.server->events(), TraceKind::player_hurt).size() == 1, "standing up hurts at once");
+        f.step({PlayerSneak{bob}, PlayerPresence{bob, {}, false, false}, PlayerSneak{bob}, PlayerResume{bob, 0},
+                PlayerMove{bob, right, 0, 0, true}, PlayerMode{carol, 3}, PlayerSneak{carol}});
+        require(f.health(bob) == 18 && of_kind(f.server->events(), TraceKind::command_rejected).size() == 2,
+                "no sneak from an earlier connection, an offline player or a spectator");
+
+        constexpr Vec3 high{1.5, 9, 1.5};
+        f.step({place({1, 1, 1}, blocks::slime()), PlayerPresence{alice, high}, PlayerMove{alice, left},
+                PlayerMove{alice, left, 0, 0, true}});
+        require(f.health(alice) == 19, "slime cushions a normal landing");
+        for (int t = 0; t < 10; ++t) f.step({});
+        f.step({PlayerPresence{alice, high}, PlayerMove{alice, left}, PlayerSneak{alice}, PlayerMove{alice, left, 0, 0, true}});
+        require(f.health(alice) == 15, "sneaking at landing bypasses the slime cushion");
+    }
 }
 
 CIRCUIT_TEST("player combat resolves only a matching held potion, with effects and the bottle on one tick") {
