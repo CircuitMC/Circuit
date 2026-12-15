@@ -162,7 +162,10 @@ void Sessions::forceload_command(const Player& sender, std::string_view input, n
         for (auto x = lo.x; x <= hi.x; ++x)
             for (auto z = lo.z; z <= hi.z; ++z)
                 if (forced_.contains({x, z}) != add) changed.push_back({x, z});
-        if (changed.empty()) return fail(translated(add ? "commands.forceload.added.failure" : "commands.forceload.removed.failure"));
+        if (changed.empty()) {
+            if (bundle_.data_version == 4189) save_forced_chunks_ = false;
+            return fail(translated(add ? "commands.forceload.added.failure" : "commands.forceload.removed.failure"));
+        }
     }
 
     // Both counters name the next available number and are signed on disk.
@@ -199,6 +202,11 @@ void Sessions::forceload_command(const Player& sender, std::string_view input, n
         }
     }
     if (batch) commands_ = std::move(*batch);
+    // On 1.21.4 the last visited column decides whether the *whole* list
+    // is saved. A partially successful rectangle may end on a duplicate.
+    // Queries, empty clears and rejected batches leave that decision alone.
+    if (bundle_.data_version == 4189 && !changed.empty())
+        save_forced_chunks_ = clear || changed.back() == hi;
     for (auto pos : changed) {
         if (add) forced_[pos].push_back(static_cast<std::uint32_t>(next_ticket_++));
         else forced_.erase(pos);

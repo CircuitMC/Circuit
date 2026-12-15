@@ -73,6 +73,7 @@ public:
                           const Dispatch& fallback = {}, Clock::time_point now = Clock::now());
     [[nodiscard]] std::size_t size() const { return players_.size(); }
     [[nodiscard]] std::uint64_t next_ticket() const { return next_ticket_; }
+    [[nodiscard]] bool save_forced_chunks() const { return save_forced_chunks_; }
     [[nodiscard]] const Player* find(net::ConnId id) const;
 
     // Only pass positions accepted by the movement rules. Raw client
@@ -211,6 +212,7 @@ private:
     std::map<protocol::Uuid, server::PlayerBook> books_;
     void broadcast(const net::Bytes& packet, net::Outbox& out) const;
     std::map<std::string, std::int32_t> game_rules_;
+    bool save_forced_chunks_{true};
     void forceload_command(const Player&, std::string_view input, net::Outbox&);
     // Query order is the signed packed column key, with Z in the high half.
     struct ForcedOrder {

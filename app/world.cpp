@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iostream>
+#include <ranges>
 #include <stdexcept>
 
 namespace circuit::app {
@@ -274,13 +275,47 @@ void World::initialize() {
     save(ticket_);
 }
 
-void World::save(std::uint64_t next_ticket) {
-    if (!directory_) return;
+void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_chunks) {
+    if (stopped_) throw std::logic_error("world already stopped");
+    if (!directory_) {
+        stopped_ = point == SavePoint::shutdown;
+        return;
+    }
     if (lifecycle_ != runtime::ChunkLifecycle::live) throw std::logic_error("cannot save a historical replay");
     extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
                                data_.fingerprint(), typed_, config_.flat_layers);
+    auto state = engine_->dump();
+    bool replaced = false;
+    if (bundle_.data_version == 4189 && config_.allow_local_commands) {
+        // Recovery always needs the live tickets for later WAL removals.
+        // Project the last saved list only at a clean stop, after the final tick.
+        const auto managed = [this](const gameplay::Ticket& t) {
+            return retained_on_startup(t, typed_) && t.dimension == overworld && t.type == TicketType::forced &&
+                   !t.radius && t.level == 31 && !t.expires;
+        };
+        if (save_forced_chunks) {
+            saved_forced_.clear();
+            for (const auto& t : state.tickets)
+                if (managed(t)) saved_forced_.push_back(t);
+        } else if (point == SavePoint::shutdown) {
+            auto& tickets = state.tickets;
+            if (!std::ranges::equal(tickets | std::views::filter(managed), saved_forced_)) {
+                std::erase_if(tickets, managed);
+                tickets.insert(tickets.end(), saved_forced_.begin(), saved_forced_.end());
+                std::ranges::sort(tickets, {}, &gameplay::Ticket::id);
+                if (std::ranges::adjacent_find(tickets, {}, &gameplay::Ticket::id) != tickets.end())
+                    throw std::logic_error("duplicate ticket ID at shutdown");
+                replaced = true;
+            }
+        }
+    }
+    // Keep the fallback generation consistent with a successful clean stop.
+    if (replaced)
+        require(directory_->checkpoint_columns({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
+                                                state, extras_}));
     require(directory_->checkpoint_columns({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
-                                            engine_->dump(), extras_}));
+                                            std::move(state), extras_}));
+    stopped_ = point == SavePoint::shutdown;
 }
 
 // A persistent Anvil entity can have the UUID of an offline player. Check
@@ -299,6 +334,7 @@ bool World::entity_occupied(protocol::Uuid uuid) {
 }
 
 void World::advance() {
+    if (stopped_) throw std::logic_error("cannot advance a stopped world");
     TickInput input{engine_->time() + 1, commands_.drain()};
     // Tickets take effect together in the chunk stage. Keep every rule
     // command in admission order and append only the net ticket change
