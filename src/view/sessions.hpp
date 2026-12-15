@@ -86,6 +86,7 @@ private:
     [[nodiscard]] bool avatars() const { return bundle_.rules->id == contracts::player_rules; }
     void update_avatars(const runtime::Engine& engine, net::Outbox& out);
     void request_move(Player& player, const server::intent::Move& move);
+    bool relocate_camera(Player& player, contracts::Vec3 accepted);
     void leave(net::ConnId id, net::Outbox& out);
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
@@ -94,9 +95,8 @@ private:
         Clock::time_point sent;
         std::optional<std::int64_t> challenge{};
         std::int32_t teleport{1};
-        bool sprinting{}, moving{}, correction{};
+        bool sprinting{}, moving{}, correction{}, awaiting_resume{};
         std::optional<contracts::PlayerMove> motion{};
-        std::optional<std::uint8_t> deferred_slot{};
         std::optional<std::tuple<float, std::int32_t, float>> health{};
         std::vector<std::int32_t> acknowledgements{};
         std::optional<std::pair<int, contracts::BlockHit>> hit{};
@@ -143,6 +143,11 @@ private:
     std::map<std::pair<std::uint16_t, std::uint32_t>, std::uint32_t> latest_;
     std::map<net::ConnId, Player> players_;
     std::map<protocol::Uuid, net::ConnId> online_;
+    // An old connection can leave before its last commands reach the
+    // simulation. Carry only the selected slot and need for a position
+    // verdict across this boundary, never the proposed coordinates.
+    struct Departure { std::uint8_t held; bool movement; };
+    std::map<protocol::Uuid, Departure> departures_;
     std::map<net::ConnId, Client> clients_;
     std::set<net::ConnId> moved_;
     std::map<net::ConnId, std::set<net::ConnId>> followers_;

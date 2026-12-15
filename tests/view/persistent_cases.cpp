@@ -264,4 +264,94 @@ CIRCUIT_TEST("persistent view publishes the lit lamp before all four acknowledge
             require(packets[3 + i] == h.wire.block_changed_ack(1 + i), "acknowledgements in click order");
     }
 }
+
+CIRCUIT_TEST("persistent view keeps the last movement verdict and selected slot across a same-batch departure") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool accepted : {true, false}) for (bool reconnect : {false, true}) {
+            Host h(version, player_rules, nullptr, 1);
+            h.join();
+            h.tick();
+            const auto old = h.id;
+            h.move(accepted ? 8.5 : 20.5);
+            h.input(h.play("set_carried_item").i16(2).take());
+            h.network.leave(old);
+            if (reconnect) {
+                h.join();
+                require(h.id.slot == old.slot && h.id.generation > old.generation, "same slot, new generation");
+                h.move(3.5); // The provisional confirmation must not permit movement.
+            }
+            h.tick();
+            const auto avatar = h.engine->player(player)->avatar.value();
+            const Vec3 expected = accepted ? Vec3{8.5, 0., 0.5} : spawn;
+            const auto yaw = accepted ? 90.0f : 0.0f;
+            require(avatar.position == expected && avatar.held == 2 && avatar.yaw == yaw,
+                    "departure keeps the simulation verdict and later slot");
+            const auto state = h.engine->dump();
+            if (!reconnect) {
+                require(state.overworld().presences.empty() && state.tickets.empty(), "no residual presence or tickets");
+                Host later(version, player_rules, &state);
+                later.join();
+                later.tick();
+                const auto* p = later.sessions.find(later.id);
+                require(p && p->position == expected && p->held == 2 && p->yaw == yaw, "subsequent login restores final state");
+                continue;
+            }
+            const auto* p = h.sessions.find(h.id);
+            require(p && !h.sessions.find(old) && p->position == expected && p->held == 2 && p->yaw == yaw &&
+                    p->awaiting_position && state.overworld().presences.size() == 1 && state.tickets.size() == 2,
+                    "replacement sees only the resolved avatar");
+            const auto packets = h.selected({h.packet("player_position"), h.packet("set_held_slot")});
+            require(packets == std::vector<Bytes>{h.wire.player_position(1, spawn, 0, 0), h.wire.set_held_slot(2),
+                                                  h.wire.player_position(2, expected, yaw, 0)}, "authoritative second teleport");
+            const int at = static_cast<int>(expected.x);
+            const auto stone = protocol::ContentTables::for_protocol(h.bundle.protocol)->item_id("minecraft:stone").value();
+            h.input(h.play("set_creative_mode_slot").i16(38).varint(1).varint(stone).varint(0).varint(0).take());
+            const auto place = [&](int sequence) {
+                h.input(h.play("use_item_on").varint(0).position({at, -1, 2}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                             .boolean(false).boolean(false).varint(sequence).take());
+            };
+            h.confirm(1);
+            place(11);
+            h.tick();
+            require(h.engine->block(level, {at, 0, 2}) == blocks::air(), "late first confirmation cannot enable placement");
+            h.confirm(2);
+            place(12);
+            h.tick();
+            require(h.engine->block(level, {at, 0, 2}) == blocks::stone(), "placement after the position correction");
+        }
+    }
+}
+
+CIRCUIT_TEST("persistent view preserves interleaved peer admissions when a login replaces a moving player") {
+    constexpr PlayerKey bob{2, 6};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{bob.hi, bob.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        const auto old = h.id;
+        h.move(8.5);
+        h.network.receive(peer->id(), h.play("set_carried_item").i16(2).take());
+        h.join(); // A duplicate UUID before the previous socket has left.
+        h.network.receive(peer->id(), h.play("set_carried_item").i16(4).take());
+        h.input(h.play("set_carried_item").i16(5).take());
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.sessions.prepare_tick(*h.engine);
+        const auto commands = h.queue.drain();
+        std::vector<PlayerResume> order;
+        for (const auto& command : commands)
+            if (const auto* slot = std::get_if<PlayerResume>(&command.body)) order.push_back(*slot);
+        require(std::holds_alternative<PlayerMove>(commands.at(0).body) &&
+                order == std::vector<PlayerResume>{{bob, 2}, {player, 0}, {bob, 4}, {player, 5}},
+                "restore and slot commands retain global order");
+        h.engine->advance(commands);
+        h.sessions.publish(*h.engine, h.out);
+        h.out.flush();
+        const auto a = h.engine->player(player)->avatar.value();
+        require(h.network.delivered(old).kicked && a.position == Vec3{8.5, 0, 0.5} && a.yaw == 90 &&
+                a.held == 5 && h.engine->player(bob)->avatar->held == 4, "only the replaced generation leaves");
+    }
+}
 } // namespace
