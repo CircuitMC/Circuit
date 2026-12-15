@@ -120,6 +120,99 @@ void check_submerged_columns(const char* id) {
 CIRCUIT_TEST("submerged boat and raft bubble contacts on 1.21.4") { check_submerged_columns("java-1.21.4"); }
 CIRCUIT_TEST("submerged boat and raft bubble contacts on 1.21.8") { check_submerged_columns("java-1.21.8"); }
 
+// Both official servers. The first two moves cross a single column without
+// touching it at either endpoint. The diagonal can also cross a column
+// between the two horizontal segments, as well as on the direct path.
+void check_fast_columns(const char* id, bool newer) {
+    const auto& bundle = **BundleRegistry::select_for_simulation(id);
+    circuit::oracle::Oracle world(bundle, 0);
+    Admissions admit;
+    world.advance(admit({ticket(1, {1, 1}, 2), SetGameRule{"randomTickSpeed", 0}}));
+    const auto up = tank_block(bundle, "bubble_column", {{"drag", "false"}});
+    const auto down = tank_block(bundle, "bubble_column", {{"drag", "true"}});
+    const auto sand = tank_block(bundle, "soul_sand"), magma = tank_block(bundle, "magma_block");
+    std::vector<CommandBody> pool;
+    for (int x = 0; x <= 36; ++x)
+        for (int z = 0; z <= 24; ++z) {
+            const bool wall = x == 0 || x == 36 || z == 0 || z == 24;
+            const bool rise = (x == 5 && z == 3) || (x == 29 && z == 5) || ((x == 17 || x == 29) && z == 17);
+            const bool sink = (x == 17 && z == 3) || ((x == 5 || x == 30) && z == 17);
+            pool.push_back(place({x, 0, z}, rise ? sand : sink ? magma : blocks::obsidian()));
+            for (int y = 1; y < 12; ++y)
+                pool.push_back(place({x, y, z}, wall ? blocks::obsidian() : rise ? up : sink ? down : blocks::water_source()));
+            pool.push_back(place({x, 12, z}, blocks::glass()));
+        }
+    struct Sample {
+        Vec3 start, initial, end, velocity;
+    };
+    const Sample cases[]{
+        {{3.5, 2.3, 3.5}, {9.9, 0, 0}, {7.954999881982803, 2.270461538451222, 3.5}, {4.454999881982803, 0.09046153845122226, 0}},
+        {{20.5, 2.3, 3.5}, {-9.9, 0, 0}, {16.045000118017196, 2.270461538451222, 3.5}, {-4.454999881982803, -0.08953846154877773, 0}},
+        {{27.5, 2.3, 3.5}, {9.9, 0, 9.9}, {31.954999881982804, 2.270461538451222, 7.954999881982803},
+         {4.454999881982803, newer ? 0.030461538451222268 : 0.09046153845122226, 4.454999881982803}},
+        {{5.5, 1.3, 17.5}, {0, 9.9, 0}, {5.5, 8.695461538451225, 17.5}, {0, 6.91546153845122, 0}},
+        {{17.5, 10.3, 17.5}, {0, -9.9, 0}, {17.5, 2.8454615384512234, 17.5}, {0, -6.374538461548784, 0}},
+        {{27.5, 9.3, 15.5}, {9.9, -9.9, 9.9}, {31.954999881982804, 1.8454615384512234, 19.954999881982804},
+         {4.454999881982803, newer ? -0.24000000000000002 : -0.060000000000000026, 4.454999881982803}},
+    };
+    for (const auto& c : cases) pool.push_back(SummonEntity{"minecraft:oak_boat", c.start, c.initial});
+    world.advance(admit(std::move(pool)));
+    const auto after = world.dump();
+    const auto& boats = after.overworld().entities;
+    require(boats.size() == std::size(cases), "one boat per crossing");
+    for (std::size_t i = 0; i < std::size(cases); ++i) {
+        const auto& e = boats[i];
+        require(e.position == cases[i].end && e.velocity == cases[i].velocity && !e.on_ground,
+                std::format("crossing {} at ({},{},{}) moving ({},{},{})", i, e.position.x, e.position.y, e.position.z,
+                            e.velocity.x, e.velocity.y, e.velocity.z));
+    }
+}
+
+CIRCUIT_TEST("fast boats cross sparse submerged columns on 1.21.4") { check_fast_columns("java-1.21.4", false); }
+CIRCUIT_TEST("fast boats cross sparse submerged columns on 1.21.8") { check_fast_columns("java-1.21.8", true); }
+
+// The observed squared step lengths straddle the threshold by about
+// 1e-13. The same setup in another level must use that level's columns.
+void check_column_threshold(const char* id, bool newer) {
+    const auto& bundle = **BundleRegistry::select_for_simulation(id);
+    circuit::oracle::Oracle world(bundle, 0);
+    Admissions admit;
+    const auto level = [](std::size_t) { return DimensionId::the_end; };
+    world.advance(admit({ticket(1, {1, 0}, 1)}, level));
+    const auto up = tank_block(bundle, "bubble_column", {{"drag", "false"}});
+    const auto sand = tank_block(bundle, "soul_sand");
+    std::vector<CommandBody> pool;
+    for (int x = 12; x <= 21; ++x)
+        for (int z = 4; z <= 8; ++z) {
+            const bool wall = x == 12 || x == 21 || z == 4 || z == 8;
+            const bool rise = z == 6 && (x == 15 || x == 18);
+            pool.push_back(place({x, 0, z}, rise ? sand : blocks::obsidian()));
+            for (int y = 1; y < 6; ++y)
+                pool.push_back(place({x, y, z}, wall ? blocks::obsidian() : rise ? up : blocks::water_source()));
+            pool.push_back(place({x, 6, z}, blocks::glass()));
+        }
+    pool.push_back(SummonEntity{"minecraft:oak_boat", {15.1, 4.3, 6.5}, {-2.2220889135737085, 0.052717948731703636, 0}});
+    pool.push_back(SummonEntity{"minecraft:oak_boat", {18.1, 4.3, 6.5}, {-2.222088913573486, 0.052717948731703636, 0}});
+    world.advance(admit(std::move(pool), level));
+    const auto first = world.dump();
+    const auto& boats = first.level(DimensionId::the_end).entities;
+    require(boats.size() == 2, "both boats in the End");
+    require(boats[0].position == Vec3{14.100060015381194, 4.31, 6.5} &&
+            boats[0].velocity == Vec3{-0.9999399846188047, 0.13, 0}, "just above the threshold");
+    require(boats[1].position == Vec3{17.100060015381295, 4.31, 6.5} &&
+            boats[1].velocity == Vec3{-0.9999399846187046, newer ? 0.06999999999999999 : 0.009999999999999998, 0},
+            "just below the threshold");
+    world.advance({});
+    const auto next = world.dump();
+    const auto& second = next.level(DimensionId::the_end).entities.at(1);
+    require(second.position == Vec3{16.65008703422309, newer ? 4.3329615384512215 : 4.2879615384512215, 6.5} &&
+            second.velocity == Vec3{-0.44997298115820356, newer ? 0.14296153845122228 : 0.09796153845122227, 0},
+            "the release-specific impulse carries into the next move");
+}
+
+CIRCUIT_TEST("fast boats near the bubble crossing threshold on 1.21.4") { check_column_threshold("java-1.21.4", false); }
+CIRCUIT_TEST("fast boats near the bubble crossing threshold on 1.21.8") { check_column_threshold("java-1.21.8", true); }
+
 // Compare a supported column, interrupted support, and an unsupported
 // column next to source water on the two observed block tick boundaries.
 void check_column_updates(const char* id) {

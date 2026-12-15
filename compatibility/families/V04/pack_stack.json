@@ -9,7 +9,7 @@
   "note": "Vanilla from the official jar, followed by directories and archives. Format overlays select one file per path. Filters hide earlier resources. Later packs override resources and merge or replace tags.",
   "deviations": [
     "No runtime pack selection or /reload",
-    "Filters support a bounded ASCII subset of Java patterns. Groups, character classes, alternatives, counted repetitions, lookarounds and backreferences are rejected.",
+    "Filters accept a bounded ASCII subset of Java patterns including simple character classes and ranges. Nested classes, intersections, groups, alternatives, counted repetitions, lookarounds and backreferences are rejected.",
     "Only --data-report can inspect one built-in experiment at a time. Experimental gameplay and client feature negotiation are unavailable."
   ]
 }

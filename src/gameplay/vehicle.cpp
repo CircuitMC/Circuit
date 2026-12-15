@@ -139,27 +139,110 @@ double surface_above(RuleContext& ctx, const physics::Aabb& box, double last_dy)
     return static_cast<double>(static_cast<float>(y1 + 1));
 }
 
-// Both servers apply the submerged contacts in two passes, with X
-// changing fastest. The speed limit applies at each cell, so order matters
-// when columns push in opposite directions. Open tops are excluded here.
-void submerged_columns(RuleContext& ctx, Vec3 position, Vec3& velocity) {
-    const auto box = physics::box_at(position, boat_width, boat_height).deflate(1.0e-5);
-    const auto low = contracts::block_of(Vec3{box.min_x, box.min_y, box.min_z});
-    const auto high = contracts::block_of(Vec3{box.max_x, box.max_y, box.max_z});
-    std::array<bool, 3 * 2 * 3> drag; // The most cells a boat's box can touch.
-    std::size_t count = 0;
-    for (auto z = low.z; z <= high.z; ++z)
-        for (auto y = low.y; y <= high.y; ++y)
-            for (auto x = low.x; x <= high.x; ++x) {
-                if (!ctx.world().contains_y(y)) continue;
-                const BlockPos p{x, y, z};
-                const auto s = ctx.block(p);
-                if (!is_bubble_column(s) || ctx.block(p.relative(Direction::up)).is_air()) continue;
-                drag[count++] = bubble_drags(s);
-            }
-    for (int pass = 0; pass < 2; ++pass)
-        for (std::size_t i = 0; i < count; ++i)
-            velocity.y = drag[i] ? std::max(-0.3, velocity.y - 0.03) : std::min(0.7, velocity.y + 0.06);
+// The two passes can encounter a column at different points along the
+// move. Apply its speed limit when encountered, once per cell per pass.
+class ColumnPass {
+public:
+    ColumnPass(RuleContext& ctx, double& speed) : ctx_(ctx), speed_(speed) {}
+
+    void segment(Vec3 from, Vec3 to) {
+        const Vec3 d{to.x - from.x, to.y - from.y, to.z - from.z};
+        // The two official servers distinguish squared displacements
+        // 1e-13 to either side of this single-precision threshold.
+        if (d.x * d.x + d.y * d.y + d.z * d.z >= 0.99998f) crossings(from, d);
+        const auto box = contact_box(to);
+        visit({contracts::block_of({box.min_x, box.min_y, box.min_z}),
+               contracts::block_of({box.max_x, box.max_y, box.max_z})}, false);
+    }
+
+private:
+    struct Cells {
+        BlockPos low, high;
+
+        bool contains(BlockPos p) const {
+            return low.x <= p.x && p.x <= high.x && low.y <= p.y && p.y <= high.y && low.z <= p.z && p.z <= high.z;
+        }
+    };
+
+    static physics::Aabb contact_box(Vec3 position) {
+        return physics::box_at(position, boat_width, boat_height).deflate(1.0e-5);
+    }
+
+    // Follow the lower corner from one grid plane to the next. At a
+    // simultaneous crossing, enter all the new cells in a single step.
+    void crossings(Vec3 from, Vec3 d) {
+        const auto box = contact_box(from);
+        auto low = contracts::block_of({box.min_x, box.min_y, box.min_z});
+        const auto next = [](double start, double delta, int index) {
+            if (delta == 0.0) return 1.0;
+            const auto plane = delta > 0.0 ? index + 1 : index;
+            return (plane - start) / delta;
+        };
+        // Each step consumes at least one plane. Even at maximum speed
+        // the work is linear in the distance, with at most 18 cells per box.
+        constexpr int limit = 3 * (static_cast<int>(max_entity_speed) + 1);
+        for (int step = 0; step < limit; ++step) {
+            const auto tx = next(box.min_x, d.x, low.x);
+            const auto ty = next(box.min_y, d.y, low.y);
+            const auto tz = next(box.min_z, d.z, low.z);
+            const auto t = std::min({tx, ty, tz});
+            if (t >= 1.0) break;
+            if (t == tx) low.x += d.x > 0.0 ? 1 : -1;
+            if (t == ty) low.y += d.y > 0.0 ? 1 : -1;
+            if (t == tz) low.z += d.z > 0.0 ? 1 : -1;
+            if (t == 0.0) continue;
+            const auto high = contracts::block_of({box.max_x + t * d.x, box.max_y + t * d.y, box.max_z + t * d.z});
+            visit({low, high}, true);
+        }
+    }
+
+    void visit(Cells box, bool crossing) {
+        const auto touch = [&](BlockPos p) {
+            // Each coordinate is monotone throughout a pass. A repeated
+            // cell must therefore also be in the immediately preceding box.
+            if ((previous_ && previous_->contains(p)) || !ctx_.world().contains_y(p.y)) return;
+            const auto s = ctx_.block(p);
+            if (!is_bubble_column(s) || ctx_.block(p.relative(Direction::up)).is_air()) return;
+            speed_ = bubble_drags(s) ? std::max(-0.3, speed_ - 0.03) : std::min(0.7, speed_ + 0.06);
+        };
+        // Mixed columns reveal Z changing fastest at a crossing and X
+        // changing fastest at the endpoint.
+        const auto [low, high] = box;
+        if (crossing) {
+            for (auto x = low.x; x <= high.x; ++x)
+                for (auto y = low.y; y <= high.y; ++y)
+                    for (auto z = low.z; z <= high.z; ++z) touch({x, y, z});
+        } else {
+            for (auto z = low.z; z <= high.z; ++z)
+                for (auto y = low.y; y <= high.y; ++y)
+                    for (auto x = low.x; x <= high.x; ++x) touch({x, y, z});
+        }
+        previous_ = box;
+    }
+
+    RuleContext& ctx_;
+    double& speed_;
+    std::optional<Cells> previous_;
+};
+
+void submerged_columns(RuleContext& ctx, Vec3 from, Vec3 to, double& speed) {
+    // On 1.21.8 the first pass follows the collision axes, vertically
+    // first and then along the larger horizontal movement.
+    ColumnPass first(ctx, speed);
+    if (ctx.bundle().schema.content_release == "1.21.8" && from != to) {
+        auto p = from;
+        const auto move = [&](Vec3 target) {
+            if (target != p) first.segment(p, target);
+            p = target;
+        };
+        move({from.x, to.y, from.z});
+        if (std::abs(to.x - from.x) >= std::abs(to.z - from.z)) move({to.x, to.y, from.z});
+        else move({from.x, to.y, to.z});
+        move(to);
+    } else {
+        first.segment(from, to);
+    }
+    ColumnPass(ctx, speed).segment(from, to);
 }
 
 // A boat pushes the boats and minecarts its box (0.2 wider on each side,
@@ -482,7 +565,7 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
     }
     const auto before = p;
     e.on_ground = move_entity(ctx, p, v, boat_width, boat_height, &e);
-    submerged_columns(ctx, p, v);
+    submerged_columns(ctx, before, p, v.y);
     e.boat().last_dy = p.y - before.y;
     e.velocity = v;
     e.boat().status = static_cast<std::uint8_t>(status);

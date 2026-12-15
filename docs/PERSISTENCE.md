@@ -240,6 +240,8 @@ The selected game version determines the block palette, item table, component co
 
 In 1.21.4 the entity field `FallDistance` is a float, empty block entity component maps are omitted, and random sequence settings include explicit flags. In 1.21.8 `fall_distance` is a double. The older release has a smaller set of supported item components. A successful round trip for one palette or item stack does not establish version conversion or full world fidelity.
 
+Dropped items retain the signed `Health` and `Fire` counters through conversion. Both releases can save and reload a live drop with zero or negative health. Strict import rejects nonzero `Invulnerable` and `PortalCooldown` on drops. Substitution reports those fields and uses the defaults. Use a persistent entity namespace to keep UUIDs. This comparison covers the saved counters. Subsequent simulation can differ in how idle fire counters settle.
+
 **Supported scope**
 
 | Kind | Supported content |

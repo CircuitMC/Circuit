@@ -935,13 +935,13 @@ int main() {
         require(back->state.last_map_id == 2 && back->state.maps == state.maps, "the maps and the last id come back");
     });
 
-    suite.run("Anvil follows the legacy Health zero item across a save and reload", [&] {
-        const auto& older = **BundleRegistry::select_for_simulation("java-1.21.4");
+    const auto drop_world = [&](std::int32_t version, std::int16_t health, std::int16_t fire,
+                                bool invulnerable = false, std::int32_t cooldown = 0) {
         auto column = chunk({0, 0}, {block("minecraft:air")});
-        column.set("DataVersion", Tag::int_(4189));
-        const auto source = hand_made_world(root / "drop-4189", {{{0, 0}, std::move(column)}}, level_dat(4189));
+        column.set("DataVersion", Tag::int_(version));
+        const auto source = hand_made_world(root / std::format("drop-{}", version), {{{0, 0}, std::move(column)}}, level_dat(version));
         auto entities = Tag::compound();
-        entities.set("DataVersion", Tag::int_(4189));
+        entities.set("DataVersion", Tag::int_(version));
         entities.set("Position", Tag::int_array({0, 0}));
         const auto vector = [](double x, double y, double z) {
             auto list = Tag::list(TagType::double_);
@@ -953,8 +953,11 @@ int main() {
         drop.set("Pos", vector(1.5, 67, 4.5));
         drop.set("Motion", vector(0, 0, 0));
         drop.set("Age", Tag::short_(14));
-        drop.set("Health", Tag::short_(0));
+        drop.set("Health", Tag::short_(health));
         drop.set("PickupDelay", Tag::short_(7));
+        drop.set("Fire", Tag::short_(fire));
+        drop.set("Invulnerable", Tag::boolean(invulnerable));
+        drop.set("PortalCooldown", Tag::int_(cooldown));
         stack.set("id", Tag::string("minecraft:stone"));
         stack.set("count", Tag::int_(3));
         drop.set("Item", std::move(stack));
@@ -962,6 +965,12 @@ int main() {
         list.push(std::move(drop));
         entities.set("Entities", std::move(list));
         write(source / "entities" / "r.0.0.mca", region({{{0, 0}, std::move(entities)}}));
+        return source;
+    };
+
+    suite.run("Anvil follows the legacy Health zero item across a save and reload", [&] {
+        const auto& older = **BundleRegistry::select_for_simulation("java-1.21.4");
+        auto source = drop_world(4189, 0, 0);
         const auto check = [&](const fs::path& dir) {
             auto result = anvil::import_world(dir, older);
             require(result.has_value(), result ? "" : result.error());
@@ -975,6 +984,44 @@ int main() {
         auto engine = check(source);
         require(anvil::export_world(engine->dump(), older, out, {.level_name = "drop", .seed = 42}).has_value(), "export");
         check(out);
+    });
+
+    suite.run("Anvil preserves signed item health and fire counters on both releases", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            for (auto [hp, fire] : {std::pair{0, 0}, {-1, -20}, {1, -1}, {7, 6}, {0, -32768}, {32767, 32767}}) {
+                const auto source = drop_world(selected.data_version, static_cast<std::int16_t>(hp), static_cast<std::int16_t>(fire));
+                const auto check = [&](const fs::path& dir) {
+                    auto imported = anvil::import_world(dir, selected);
+                    require(imported.has_value(), imported ? "" : imported.error());
+                    const auto& found = imported->state.overworld().entities;
+                    require(found.size() == 1 && found.front().item().health == hp && found.front().item().fire == fire,
+                            std::format("{} item with Health {} and Fire {} survives", version, hp, fire));
+                    return restore_engine(selected, 42, imported->state);
+                };
+                auto engine = check(source);
+                const auto target = root / std::format("counters-{}-{}-{}", version, hp, fire);
+                const auto saved = anvil::export_world(engine->dump(), selected, target, {.level_name = "counters", .seed = 42});
+                require(saved.has_value(), saved ? "" : saved.error());
+                check(target);
+            }
+        }
+    });
+
+    suite.run("Anvil reports unrepresentable item invulnerability and portal cooldown", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            for (bool shield : {true, false}) {
+                const auto source = drop_world(selected.data_version, 2, 0, shield, shield ? 0 : 40);
+                const auto rejected = anvil::import_world(source, selected);
+                const auto field = shield ? "Invulnerable" : "PortalCooldown";
+                require(!rejected && rejected.error().contains(field), "strict import explains the unsupported field");
+                const auto simplified = anvil::import_world(source, selected, {.unsupported = anvil::Unsupported::substitute});
+                require(simplified && simplified->state.overworld().entities.size() == 1 &&
+                        simplified->report.unsupported.size() == 1 &&
+                        simplified->report.unsupported.begin()->first.contains(field), "substitution is explicit and reported");
+            }
+        }
     });
 
     suite.run("Anvil follows the selected release in every file and rejects a mixed world", [&] {

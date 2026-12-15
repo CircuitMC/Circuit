@@ -301,6 +301,61 @@ int main() {
         }
     });
 
+    suite.run("pack filters match character classes against both releases' resources", [] {
+        TempDir dir;
+        const auto lower = dir.path / "lower", upper = dir.path / "upper.zip";
+        write(lower / "pack.mcmeta", meta(61, R"(, "supported_formats":[61,81])"));
+        // Both servers were probed with block tags and loot of the same names.
+        struct Observation { std::string_view name; bool visible_tag, visible_loot; };
+        constexpr Observation cases[] = {
+            {"num1", false, false}, {"num3", true, false}, {"num12", false, false},
+            {"not2", true, true}, {"not5", false, true}, {"notx", false, false},
+            {"word9", false, true}, {"word-", true, false}, {"word_", false, true},
+            {"punct.", false, false}, {"punct-", false, false}, {"punctx", true, true},
+            {"sub/a", false, true}, {"sub/a/b", true, true}, {"sep_4", false, true},
+            {"sepz", true, false}, {"space3", true, false}, {"hex4", false, true}, {"u8", true, false},
+        };
+        constexpr std::string_view namespaces[]{"dir9", "der4", "zip9", "zipx", "dira", "zipa"};
+        for (const auto ns : namespaces)
+            for (const auto& c : cases) {
+                write(lower / std::format("data/{}/tags/block/{}.json", ns, c.name), R"({"values":["stone"]})");
+                write(lower / std::format("data/{}/loot_table/{}.json", ns, c.name), "{}");
+            }
+        const auto filters = R"({"pack":{"pack_format":61,"supported_formats":[61,81]},"filter":{"block":[
+            {"namespace":"^d[ie]r\\d$","path":"^tags/block/num[0-2]+\\.json$"},
+            {"namespace":"^zip[^a-c]$","path":"^loot_table/num\\d+\\.json$"},
+            {"namespace":"^dir9$","path":"^tags/block/not[^0-2]\\.json$"},
+            {"namespace":"^dir9$","path":"^loot_table/not\\D\\.json$"},
+            {"namespace":"^dir9$","path":"^tags/block/word\\w+\\.json$"},
+            {"namespace":"^dir9$","path":"^loot_table/word[\\W]+\\.json$"},
+            {"namespace":"^dir9$","path":"^tags/block/punct[.\\-]+[.]json$"},
+            {"namespace":"^dir9$","path":"^loot_table/punct[-.]+\\.json$"},
+            {"namespace":"^dir9$","path":"^tags/block/sub/[^/]+\\.json$"},
+            {"namespace":"^dir9$","path":"^tags/block/sep[\\d_a-c]+\\.json$"},
+            {"namespace":"^dir9$","path":"^loot_table/sep[^_\\d]+\\.json$"},
+            {"namespace":"^dir9$","path":"^tags/block/space\\s\\.json$"},
+            {"namespace":"^dir9$","path":"^loot_table/space\\S\\.json$"},
+            {"namespace":"^dir9$","path":"^tags/block/hex[\\x31-\\x35]\\.json$"},
+            {"namespace":"^dir9$","path":"^loot_table/u\\u0038\\.json$"}
+        ]}})";
+        const auto zip = make_zip({{"pack.mcmeta", filters}}, true);
+        std::ofstream(upper, std::ios::binary).write(reinterpret_cast<const char*>(zip.data()), static_cast<std::streamsize>(zip.size()));
+        for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **circuit::contracts::BundleRegistry::find(id);
+            const auto packs = data::DataPacks::load(b, {{}, {lower, upper}}, lookup);
+            require(packs.has_value(), packs ? "" : packs.error());
+            const auto* loot = packs->resources("loot_table");
+            require(loot != nullptr, "unfiltered entries remain");
+            for (const auto ns : namespaces)
+                for (const auto& c : cases) {
+                    const bool filtered = ns == "dir9" || ns == "der4" || ns == "zip9" || ns == "zipx";
+                    const auto key = std::format("{}:{}", ns, c.name);
+                    require(bool(packs->tag("block", key)) == (!filtered || c.visible_tag), "tag " + key);
+                    require(loot->contains(key) == (!filtered || c.visible_loot), "loot " + key);
+                }
+        }
+    });
+
     suite.run("pack filters reject malformed rules, unsupported expressions and excess work", [] {
         TempDir dir;
         const auto lower = dir.path / "lower.zip", upper = dir.path / "upper";
@@ -316,13 +371,23 @@ int main() {
         refused(R"([{"typo":"a"}])", "unknown filter.block field");
         refused(R"([{"path":42}])", "pattern must be a string");
         const auto rule = [](std::string expr) { return R"({"path":")" + expr + R"("})"; };
-        for (auto pattern : {"[a-z]", "a{2}", "a**", "(a+)+", "a|b", R"(\\1)", "(?=a)"})
+        for (auto pattern : {"[]", "[^]", "[abc", "[z-a]", "[a&&b]", "[a[b]]", R"([a-\\d])", R"([\\w-z])",
+                             R"(\\x80)", R"(\\u00gg)", R"(\\x4)", R"(\\p{Digit})", R"([\\q])", "[ab]++", "a{2}", "a**", "(a+)+", "a|b", R"(\\1)", "(?=a)"})
             refused("[" + rule(pattern) + "]", "unsupported filter pattern");
         refused("[" + rule(std::string(257, 'x')) + "]", "exceeds 256 bytes");
         std::string rules = "[";
         for (int i = 0; i < 128; ++i) rules += (i ? "," : "") + rule(std::string(256, 'x'));
         refused(rules + ",{}]", "exceeds 128 entries");
         refused(rules + "]", "filter matching budget exceeded");
+
+        // The same byte length in a class compiles to one atom per rule.
+        const auto one_class = rule("[" + std::string(254, 'x') + "]");
+        rules = "[";
+        for (int i = 0; i < 128; ++i) rules += (i ? "," : "") + one_class;
+        write(upper / "pack.mcmeta", R"({"pack":{"pack_format":81},"filter":{"block":)" + rules + "]}}");
+        const auto loaded = data::DataPacks::load(bundle(), {{}, {lower, upper}}, lookup);
+        require(loaded && loaded->resources("loot_table"), "class length is bounded separately from matching work");
+        refused("[" + rule("[" + std::string(255, 'x') + "]") + "]", "exceeds 256 bytes");
     });
 
     suite.run("invalid packs are refused", [] {
