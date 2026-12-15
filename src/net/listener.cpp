@@ -34,10 +34,24 @@ pace::task<void> pause_reader(pace::cancellation_token drained) {
 }
 } // namespace
 
-struct Listener::Session {
-    Session(PacketStream stream, std::shared_ptr<ConnectionPeer> peer, pace::cancellation_token stop)
-        : stream(std::move(stream)), peer(std::move(peer)) { closing.link(stop); }
+// Reserve on the owning reactor before spawning, including tasks that
+// have yet to run. Play may move to a new coroutine after a read batch.
+struct Listener::Permit {
+    explicit Permit(std::size_t& available) : remaining(&available) { --available; }
+    Permit(Permit&& other) noexcept : remaining(std::exchange(other.remaining, nullptr)) {}
+    ~Permit() { release(); }
 
+    void release() {
+        if (auto* count = std::exchange(remaining, nullptr)) ++*count;
+    }
+    std::size_t* remaining;
+};
+
+struct Listener::Session {
+    Session(Permit permit, PacketStream stream, std::shared_ptr<ConnectionPeer> peer, pace::cancellation_token stop)
+        : permit(std::move(permit)), stream(std::move(stream)), peer(std::move(peer)) { closing.link(stop); }
+
+    Permit permit;
     PacketStream stream;
     std::shared_ptr<ConnectionPeer> peer;
     pace::cancellation_source closing;
@@ -47,10 +61,11 @@ struct Listener::Session {
 Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost& host, const ListenerConfig& config)
     // One exclusive kernel listener per endpoint, even across processes.
     : ids_(config.reactor), listener_(io, std::move(endpoint), {.reuse_port = false}),
-      host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)), timeout_(config.timeout) {
+      host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)), available_(config.max_connections), timeout_(config.timeout) {
     const auto bundle = contracts::BundleRegistry::find(config.version);
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
+    if (!available_) throw std::invalid_argument("connection limit must be positive");
     if (timeout_.count() <= 0) throw std::invalid_argument("connection timeout must be positive");
     if (!config.max_queued_bytes || !config.max_staged_bytes || config.write_timeout.count() <= 0)
         throw std::invalid_argument("play output limits must be positive");
@@ -97,7 +112,8 @@ pace::task<void> Listener::accept() {
         // gives other ready tasks a turn and bounds stack use on GCC 13.
         for (unsigned i = 0; i < 32 && !stopping_.token().stop_requested(); ++i) {
             auto socket = co_await listener_.accept();
-            io.spawn(connection(std::move(socket), pace::deadline::after(timeout_)));
+            if (!available_) continue; // refuse without reading or allocating a connection task
+            io.spawn(connection(Permit(available_), std::move(socket), pace::deadline::after(timeout_)));
         }
         if (!stopping_.token().stop_requested()) io.spawn(accept());
     } catch (const std::system_error&) {
@@ -105,7 +121,7 @@ pace::task<void> Listener::accept() {
     }
 }
 
-pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline deadline) {
+pace::task<void> Listener::connection(Permit permit, pace::tcp::stream socket, pace::deadline deadline) {
     PacketStream stream(std::move(socket));
     std::optional<JoinRequest> request;
     try {
@@ -119,7 +135,7 @@ pace::task<void> Listener::connection(pace::tcp::stream socket, pace::deadline d
     if (!id) co_return;
     auto peer = std::make_shared<ConnectionPeer>(*id, login_->protocol_number());
     request->peer = peer;
-    auto session = std::make_shared<Session>(std::move(stream), peer, stopping_.token());
+    auto session = std::make_shared<Session>(std::move(permit), std::move(stream), peer, stopping_.token());
     if (output_) {
         // Register before publishing the join. A consumer can respond
         // immediately, even before admit() returns to the reactor.
@@ -245,6 +261,7 @@ void Listener::finish(Session& session) {
     const auto id = session.peer->id();
     session.closing.request_cancellation();
     session.stream.socket().close();
+    session.permit.release();
     if (output_) output_->detach(id);
     session.peer->close();
     host_.leave(id);

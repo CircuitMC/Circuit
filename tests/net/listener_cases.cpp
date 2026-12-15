@@ -245,6 +245,50 @@ CIRCUIT_TEST("invalid lengths close before the client has sent a body") {
     });
 }
 
+CIRCUIT_TEST("connection limit counts idle and status sockets before reading and recovers after refusal") {
+    pace::io_context context;
+    FakeHost host;
+    bool rejected = false;
+    try { net::Listener invalid(context, {}, host, {.max_connections = 0}); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "zero connection limit rejected");
+
+    loopback({.max_connections = 2}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
+        auto idle = co_await pace::tcp::connect(io, endpoint);
+        auto status = co_await pace::tcp::connect(io, endpoint);
+        const auto probe = Writer().raw(handshake(772)).raw(request()).take();
+        co_await status.write_all(probe);
+        protocol::FrameDecoder decoder;
+        const auto response = co_await net::read_packet(status, decoder);
+        require(response.has_value(), "status admitted alongside idle socket");
+        auto excess = co_await pace::tcp::connect(io, endpoint);
+        co_await expect_closed(excess); // no client bytes sent, well before the 30-second deadline
+
+        co_await idle.close_gracefully();
+        auto replacement = co_await pace::tcp::connect(io, endpoint);
+        const auto echo = Writer().raw(handshake(769)).raw(ping(17)).take();
+        co_await replacement.write_all(echo);
+        co_await expect_reply(replacement, ping(17));
+        co_await expect_closed(replacement);
+        const auto last = ping(18);
+        co_await status.write_all(last);
+        co_await expect_reply(status, last);
+        co_await expect_closed(status);
+    });
+}
+
+CIRCUIT_TEST("connection limit releases timed out handshakes") {
+    loopback({.timeout = 100ms, .max_connections = 1},
+             [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
+        auto idle = co_await pace::tcp::connect(io, endpoint);
+        co_await expect_closed(idle);
+        auto replacement = co_await pace::tcp::connect(io, endpoint);
+        const auto echo = Writer().raw(handshake(772)).raw(ping(23)).take();
+        co_await replacement.write_all(echo);
+        co_await expect_reply(replacement, ping(23));
+    });
+}
+
 CIRCUIT_TEST("a partial frame times out both before and after the handshake") {
     loopback({.timeout = 50ms}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
         for (const bool handshaken : {false, true}) {
