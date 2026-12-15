@@ -26,12 +26,16 @@
 // vertical speed. Otherwise it falls by 0.04 and keeps 90% of its
 // horizontal speed (45% under water; on land the average slipperiness of
 // the blocks under it); in water it rises in proportion to how deep it
-// lies (4/65 a tick for each of its heights) and keeps 75% of its vertical
+// lies (0.04 / 0.65 for each of its heights) and keeps 75% of its vertical
 // speed; under water it rises by 0.01 and keeps 75%. Then it moves.
 namespace circuit::gameplay::detail {
 namespace {
 using contracts::Vec3;
 constexpr double boat_height = 0.5625;
+constexpr double boat_gravity = 0.04;
+// Balance gravity at 65% immersion. The rounded ratio is one ULP below
+// 4.0 / 65.0, observable at tick 7 of boat_motion on both versions.
+constexpr double boat_lift = boat_gravity / 0.65;
 
 double cell(double v) { return std::floor(v); }
 
@@ -434,7 +438,7 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
         e.boat().last_dy = 0.0;
         status = BoatStatus::in_water;
     } else {
-        double gravity = -0.04, buoyancy = 0.0, friction = static_cast<double>(0.9f);
+        double gravity = -boat_gravity, buoyancy = 0.0, friction = static_cast<double>(0.9f);
         switch (status) {
         case BoatStatus::in_water:
             buoyancy = (static_cast<double>(*level) - p.y) / boat_height;
@@ -445,7 +449,7 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
         case BoatStatus::on_land: friction = static_cast<double>(land); break;
         }
         v = {v.x * friction, v.y + gravity, v.z * friction};
-        if (buoyancy > 0.0) v.y = (v.y + buoyancy * 0.06153846153846154) * 0.75;
+        if (buoyancy > 0.0) v.y = (v.y + buoyancy * boat_lift) * 0.75;
     }
     const auto before = p;
     e.on_ground = move_entity(ctx, p, v, 1.375, boat_height, &e);
