@@ -359,7 +359,7 @@ class WorkPackages(Mutations):
         counts = " | ".join(str(sum(1 for f in named if compat_ledger.is_open(f, b))) for b in ledger["versions"])
         row = next(line for line in text.splitlines() if line.startswith("| CI3 "))
         self.assertTrue(row.endswith(f"| {counts} |"), row)
-        self.assertIn("| `V34.anvil_1_21_4` Anvil import and export of DataVersion 4189 | C11 | missing | not_applicable |", text)
+        self.assertIn("| `V34.anvil_1_21_4` Anvil import and export of DataVersion 4189 | C11 | partial | not_applicable |", text)
         # A mechanic moved to another package moves in the table.
         self.mechanic(inputs, "V34", "anvil_1_21_4").update(packages=["CI4"])
         ledger, manifests, errors = compat_ledger.produce(inputs)

@@ -655,7 +655,8 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             || it.stack.damage > items::max_damage(it.stack) || it.pickup_delay > item_pickup_never)
             return "entity stack";
         if (!valid_item_age(it.age)) return "entity age";
-        if (it.health < 1 || it.health > 32767) return "item health";
+        // Live item drops with Health 0 survive a save and reload on 1.21.4.
+        if (it.health < 0 || it.health > 32767) return "item health";
         if (it.fire < 0 || it.fire > 32767) return "item fire";
         break;
     }

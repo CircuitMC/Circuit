@@ -23,7 +23,7 @@ constexpr auto usage =
     "Options: --game-version java-1.21.8|java-1.21.4, --vanilla-jar <file>, --data-pack <dir-or-zip> ...\n"
     "Use --entity-namespace <uuid> for persistent identity worlds. Keep the same UUID on every open.\n"
     "Add --player-rules with --entity-namespace for persistent overworld players.\n"
-    "Use --config <file> for server, Anvil and data commands. Anvil supports java-1.21.8 only.\n";
+    "Use --config <file> for server, Anvil and data commands. Anvil requires the matching world version.\n";
 
 int run(int argc, char** argv) {
     std::string command, anvil, file;
@@ -77,7 +77,7 @@ int run(int argc, char** argv) {
     auto config = file.empty() ? Config{} : load_config(file);
     for (const auto& [key, value] : settings) config.set(key, value);
     const auto& bundle = config.bundle();
-    if (!anvil.empty() && bundle.id != "java-1.21.8") throw std::invalid_argument("Anvil requires java-1.21.8");
+    if (!anvil.empty() && !bundle.save_conversion) throw std::invalid_argument("Anvil conversion unavailable for the selected version");
     if (command == "--data-report") {
         const auto report = server::data_report(bundle, config.packs);
         if (!report) throw std::runtime_error(report.error());

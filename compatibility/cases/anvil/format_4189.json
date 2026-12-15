@@ -1,0 +1,9 @@
+{
+  "kind": "round_trip",
+  "versions": [
+    "java-1.21.4"
+  ],
+  "location": "tests/anvil/anvil_tests.cpp",
+  "status": "passing",
+  "description": "DataVersion 4189 level, terrain and entities with a nonzero fall distance. Explicit rejection of mixed formats."
+}

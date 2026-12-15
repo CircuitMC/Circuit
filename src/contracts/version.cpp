@@ -797,7 +797,7 @@ constexpr std::array bundles{
         .generator = "empty",
         .protocol = 769,
         .data_version = 4189,
-        .save_conversion = false,
+        .save_conversion = true,
         .play_supported = true,
     },
     VersionBundle{

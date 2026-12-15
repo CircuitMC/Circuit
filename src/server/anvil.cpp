@@ -276,11 +276,11 @@ std::expected<void, std::string> write_region(const fs::path& file, const std::v
 class Content {
 public:
     Content(const contracts::VersionBundle& bundle, const std::optional<protocol::ComponentContext>& components)
-        : tables_(protocol::ContentTables::for_protocol(772)),
+        : tables_(protocol::ContentTables::for_protocol(bundle.protocol)),
           mapping_(evidence::ContentMapping::for_game_version(bundle.game_version)),
-          codec_(protocol::ComponentCodec::for_protocol(772)), ctx_(components ? *components : server::component_context(772)) {
-        if (bundle.game_version != "1.21.8" || !tables_ || !mapping_ || !codec_)
-            throw std::invalid_argument(std::format("Anvil import and export support java-1.21.8 worlds only, not {}", bundle.id));
+          codec_(protocol::ComponentCodec::for_protocol(bundle.protocol)), ctx_(components ? *components : server::component_context(bundle.protocol)) {
+        if (!bundle.save_conversion || !tables_ || !mapping_ || !codec_)
+            throw std::invalid_argument(std::format("Anvil conversion is unavailable for {}", bundle.id));
         palette_.emplace(*tables_, *mapping_);
     }
     // A component map of the save format ("minecraft:name": value, and
@@ -494,7 +494,7 @@ private:
         auto root = parse_nbt(*raw, max_level_bytes);
         if (!root) return fail(root.error());
         const auto version = integer(*root, "DataVersion");
-        if (version != supported_data_version) {
+        if (version != bundle_.data_version) {
             unsupported(std::format("random sequences of DataVersion {}", version ? std::to_string(*version) : "none"));
             return {};
         }
@@ -536,7 +536,7 @@ private:
             auto root = parse_nbt(*raw, max_level_bytes);
             if (!root) return std::unexpected(root.error());
             const auto version = integer(*root, "DataVersion");
-            if (version != supported_data_version) {
+            if (version != bundle_.data_version) {
                 unsupported(std::format("saved data of DataVersion {}", version ? std::to_string(*version) : "none"));
                 return std::optional<Tag>{};
             }
@@ -606,9 +606,9 @@ private:
         const auto* level = child(*root, "Data", TagType::compound);
         if (!level) return std::unexpected("level.dat has no Data compound");
         const auto version = integer(*level, "DataVersion");
-        if (version != supported_data_version)
-            return std::unexpected(std::format("the world has DataVersion {}; only {} (Java Edition 1.21.8) is supported",
-                                               version ? std::to_string(*version) : "none", supported_data_version));
+        if (version != bundle_.data_version)
+            return std::unexpected(std::format("the world has DataVersion {}; expected {} (Java Edition {})",
+                                               version ? std::to_string(*version) : "none", bundle_.data_version, bundle_.game_version));
         report().level_name = text(*level, "LevelName").value_or("");
         const auto time = integer(*level, "Time").value_or(0);
         if (time < 0) return std::unexpected("level.dat: negative time");
@@ -695,7 +695,7 @@ private:
         if (integer(root, "xPos") != c.pos.x || integer(root, "zPos") != c.pos.z)
             return std::unexpected(where + ": stored position does not match its place in the region file");
         const auto version = integer(root, "DataVersion");
-        if (version != supported_data_version) {
+        if (version != bundle_.data_version) {
             // Chunks the game has not loaded since an upgrade keep their old version.
             unsupported(std::format("chunk of DataVersion {}", version ? std::to_string(*version) : "none"));
             return {};
@@ -1008,7 +1008,7 @@ private:
         const auto version = integer(c.root, "DataVersion");
         const auto* list = child(c.root, "Entities", TagType::list);
         if (!list || list->items().empty()) return {};
-        if (version != supported_data_version) {
+        if (version != bundle_.data_version) {
             unsupported(std::format("entity chunk of DataVersion {}", version ? std::to_string(*version) : "none"));
             return {};
         }
@@ -1116,11 +1116,12 @@ private:
                 // saved: it starts again at 0, as when the target versions load it.
                 out.item().age = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Age").value_or(0), gameplay::item_age_never, 32767));
                 out.item().pickup_delay = static_cast<std::uint16_t>(std::clamp<std::int64_t>(integer(e, "PickupDelay").value_or(0), 0, 32767));
-                // A short; an item with none left is gone.
+                // 1.21.4 can save a live summoned item with Health 0.
+                // Retain the value through export and server recovery.
                 const auto health = integer(e, "Health").value_or(gameplay::item_health);
                 // A burning item's fire ticks (none: -1 or less).
                 out.item().fire = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Fire").value_or(0), 0, 32767));
-                if (health <= 0) continue;
+                if (health < 0 || (health == 0 && bundle_.protocol != 769)) continue;
                 out.item().health = static_cast<std::int32_t>(std::min<std::int64_t>(health, 32767));
             }
             if (e.find("Passengers")) unsupported("entity passengers");
@@ -1142,7 +1143,7 @@ private:
             }
             out.on_ground = integer(e, "OnGround").value_or(0) != 0;
             // How far it has fallen (a double since 1.21.5), within what the rules keep.
-            const auto fell = real(e, "fall_distance").value_or(0.0);
+            const auto fell = real(e, bundle_.protocol == 769 ? "FallDistance" : "fall_distance").value_or(0.0);
             out.fall_distance = std::isfinite(fell) ? std::clamp(fell, 0.0, 65536.0) : 0.0;
             out.last_tick = time_;
             entities_.push_back(out);
@@ -1281,7 +1282,7 @@ private:
             counts.set("map", Tag::int_(world_.last_map_id));
             auto root = Tag::compound();
             root.set("data", std::move(counts));
-            root.set("DataVersion", Tag::int_(supported_data_version));
+            root.set("DataVersion", Tag::int_(bundle_.data_version));
             if (auto ok = write_file(dir / "data" / "idcounts.dat", gzip(named_nbt(root))); !ok) return ok;
         }
         for (const auto& map : world_.maps) {
@@ -1298,7 +1299,7 @@ private:
             data.set("colors", Tag::byte_array(std::move(colors)));
             auto root = Tag::compound();
             root.set("data", std::move(data));
-            root.set("DataVersion", Tag::int_(supported_data_version));
+            root.set("DataVersion", Tag::int_(bundle_.data_version));
             if (auto ok = write_file(dir / "data" / std::format("map_{}.dat", map.id), gzip(named_nbt(root))); !ok) return ok;
         }
         return write_file(dir / "level.dat", gzip(named_nbt(level_tag())));
@@ -1308,8 +1309,10 @@ private:
     Tag sequences_tag() const {
         auto data = Tag::compound();
         data.set("salt", Tag::int_(world_.sequence_settings.salt));
-        if (!world_.sequence_settings.include_world_seed) data.set("include_world_seed", Tag::boolean(false));
-        if (!world_.sequence_settings.include_sequence_id) data.set("include_sequence_id", Tag::boolean(false));
+        if (bundle_.protocol == 769 || !world_.sequence_settings.include_world_seed)
+            data.set("include_world_seed", Tag::boolean(world_.sequence_settings.include_world_seed));
+        if (bundle_.protocol == 769 || !world_.sequence_settings.include_sequence_id)
+            data.set("include_sequence_id", Tag::boolean(world_.sequence_settings.include_sequence_id));
         auto sequences = Tag::compound();
         for (const auto& [id, sequence] : state_.sequences) {
             auto entry = Tag::compound();
@@ -1319,7 +1322,7 @@ private:
         data.set("sequences", std::move(sequences));
         auto root = Tag::compound();
         root.set("data", std::move(data));
-        root.set("DataVersion", Tag::int_(supported_data_version));
+        root.set("DataVersion", Tag::int_(bundle_.data_version));
         return root;
     }
 
@@ -1328,7 +1331,7 @@ private:
                   const std::vector<const WorldDump::PendingTick*>& ticks) {
         auto root = Tag::compound();
         const auto min_section = bundle_.world.min_y >> 4;
-        root.set("DataVersion", Tag::int_(supported_data_version));
+        root.set("DataVersion", Tag::int_(bundle_.data_version));
         root.set("xPos", Tag::int_(pos.x));
         root.set("zPos", Tag::int_(pos.z));
         root.set("yPos", Tag::int_(min_section));
@@ -1569,7 +1572,7 @@ private:
         std::optional<Tag> name;
         Tag components;
         if (auto ok = content_.save(be.components, std::nullopt, components, &name); !ok) ++refused_[ok.error()];
-        t.set("components", std::move(components));
+        if (bundle_.protocol != 769 || !components.keys().empty()) t.set("components", std::move(components));
         if (name) t.set("CustomName", std::move(*name));
         t.set("keepPacked", Tag::boolean(false));
         t.set("x", Tag::int_(pos.x));
@@ -1580,7 +1583,7 @@ private:
 
     Tag entity_chunk_tag(ChunkPos pos, const std::vector<const gameplay::Entity*>& entities) {
         auto root = Tag::compound();
-        root.set("DataVersion", Tag::int_(supported_data_version));
+        root.set("DataVersion", Tag::int_(bundle_.data_version));
         root.set("Position", Tag::int_array({pos.x, pos.z}));
         auto list = Tag::list(TagType::compound);
         for (const auto* e : entities) {
@@ -1600,7 +1603,8 @@ private:
             rotation.push(Tag::float_(0.0f));
             t.set("Rotation", std::move(rotation));
             t.set("OnGround", Tag::boolean(e->on_ground));
-            t.set("fall_distance", Tag::double_(e->fall_distance));
+            if (bundle_.protocol == 769) t.set("FallDistance", Tag::float_(static_cast<float>(e->fall_distance)));
+            else t.set("fall_distance", Tag::double_(e->fall_distance));
             const auto [hi, lo] = world_.entity_namespace ? e->uuid : entity::Uuid{0x43697263756974ULL, e->id.value};
             const auto write_uuid = [&] {
                 t.set("UUID", Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi),
@@ -1706,11 +1710,11 @@ private:
 
     Tag level_tag() const {
         auto data = Tag::compound();
-        data.set("DataVersion", Tag::int_(supported_data_version));
+        data.set("DataVersion", Tag::int_(bundle_.data_version));
         data.set("version", Tag::int_(level_dat_version));
         auto version = Tag::compound();
-        version.set("Id", Tag::int_(supported_data_version));
-        version.set("Name", Tag::string("1.21.8"));
+        version.set("Id", Tag::int_(bundle_.data_version));
+        version.set("Name", Tag::string(std::string(bundle_.game_version)));
         version.set("Series", Tag::string("main"));
         version.set("Snapshot", Tag::boolean(false));
         data.set("Version", std::move(version));

@@ -102,7 +102,7 @@ Use your own official server jar for the selected release. See [data packs](DATA
 "$server" --compatibility --game-version java-1.21.4
 ```
 
-Anvil interchange supports the 1.21.8 overworld with DataVersion 4440. Stop both servers before conversion. Use a copy of the Java world and separate, non-overlapping destinations. Import accepts an empty or missing directory. Export requires a missing destination and an unused sibling path ending in `.partial`.
+Select `--game-version java-1.21.4` for DataVersion 4189 or `--game-version java-1.21.8` for 4440. Interchange covers the [supported overworld subset](PERSISTENCE.md#anvil-import-and-export) of the matching version. Stop both servers before conversion. Use a copy of the Java world and separate, non-overlapping destinations. Import accepts an empty or missing directory. Export requires a missing destination and an unused sibling path ending in `.partial`.
 
 ```bash
 "$server" --import-anvil /path/to/java-copy --world "$PWD/worlds/imported"
