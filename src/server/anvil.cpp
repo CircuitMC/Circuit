@@ -428,6 +428,41 @@ private:
 
 // ---- import -------------------------------------------------------------------
 
+// Preserve a generator only when level.dat explicitly describes the supported
+// subset. An unrecognized generator does not invalidate already saved terrain.
+gameplay::FlatLayers read_flat_layers(const Tag& gen, const contracts::VersionBundle& bundle) {
+    const auto disabled = [](const Tag& tag, std::string_view key) {
+        const auto* flag = child(tag, key, TagType::byte_);
+        return flag && flag->integer() == 0;
+    };
+    const auto* dimensions = child(gen, "dimensions", TagType::compound);
+    const auto* overworld = dimensions ? child(*dimensions, "minecraft:overworld", TagType::compound) : nullptr;
+    const auto* generator = overworld ? child(*overworld, "generator", TagType::compound) : nullptr;
+    const auto* settings = generator ? child(*generator, "settings", TagType::compound) : nullptr;
+    // The five settings and each layer's two fields must all survive a round trip.
+    if (!settings || settings->keys().size() != 5 ||
+        text(*overworld, "type") != "minecraft:overworld" || text(*generator, "type") != "minecraft:flat" ||
+        !disabled(gen, "generate_features") || !disabled(gen, "bonus_chest") ||
+        text(*settings, "biome") != "minecraft:plains" || !disabled(*settings, "features") || !disabled(*settings, "lakes"))
+        return {};
+
+    // Empty structure lists on disk have End as their element type.
+    const auto* structures = child(*settings, "structure_overrides", TagType::list);
+    const auto* layers = child(*settings, "layers", TagType::list);
+    if (!structures || !structures->items().empty() || !layers || layers->element() != TagType::compound ||
+        layers->items().size() > static_cast<std::size_t>(bundle.world.height - 2))
+        return {};
+    gameplay::FlatLayers result;
+    for (const auto& layer : layers->items()) {
+        const auto* name = child(layer, "block", TagType::string);
+        const auto* height = child(layer, "height", TagType::int_);
+        if (!name || !height || layer.keys().size() != 2) return {};
+        result.push_back({name->text(), static_cast<std::int32_t>(height->integer())});
+    }
+    if (!gameplay::expand_flat_layers(bundle, result)) return {};
+    return result;
+}
+
 class Importer {
 public:
     Importer(const contracts::VersionBundle& bundle, const ImportOptions& options)
@@ -663,7 +698,14 @@ private:
             }
             if (ignored > 0) note(std::format("{} game rules the version does not have were ignored", ignored));
         }
-        if (const auto* gen = child(*level, "WorldGenSettings", TagType::compound)) report().seed = static_cast<std::uint64_t>(integer(*gen, "seed").value_or(0));
+        if (const auto* gen = child(*level, "WorldGenSettings", TagType::compound)) {
+            report().seed = static_cast<std::uint64_t>(integer(*gen, "seed").value_or(0));
+            if (gen->find("dimensions")) {
+                report().flat_layers = read_flat_layers(*gen, bundle_);
+                if (report().flat_layers.empty())
+                    note("overworld generator settings were omitted because they do not describe supported feature-free plains layers");
+            }
+        }
         // SpawnY is where players' feet are; Circuit keeps the block below.
         report().spawn = {static_cast<std::int32_t>(integer(*level, "SpawnX").value_or(0)),
                           static_cast<std::int32_t>(integer(*level, "SpawnY").value_or(1)) - 1,
@@ -1239,6 +1281,10 @@ public:
                                                    contracts::dimension_name(l.dimension)));
         if (!state_.block_events.empty())
             return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
+        if (!options_.flat_layers.empty()) {
+            const auto valid = gameplay::expand_flat_layers(bundle_, options_.flat_layers);
+            if (!valid) return std::unexpected(valid.error());
+        }
         std::error_code ec;
         if (fs::exists(target, ec)) return std::unexpected(std::format("{} already exists", target.string()));
         const auto partial = fs::path(target.string() + ".partial");
@@ -1794,8 +1840,8 @@ private:
         return root;
     }
 
-    // A superflat overworld matching Circuit's generator: air below one layer of
-    // stone at the floor height. The other dimensions use their presets.
+    // The overworld uses the supplied layers or the original stone floor.
+    // The other dimensions use their presets.
     Tag world_gen() const {
         auto gen = Tag::compound();
         gen.set("seed", Tag::long_(static_cast<std::int64_t>(options_.seed)));
@@ -1808,9 +1854,13 @@ private:
             l.set("height", Tag::int_(height));
             return l;
         };
-        const auto air_below = options_.floor_y - bundle_.world.min_y;
-        if (air_below > 0) layers.push(layer("minecraft:air", air_below));
-        layers.push(layer("minecraft:stone", 1));
+        if (options_.flat_layers.empty()) {
+            const auto air_below = options_.floor_y - bundle_.world.min_y;
+            if (air_below > 0) layers.push(layer("minecraft:air", air_below));
+            layers.push(layer("minecraft:stone", 1));
+        } else {
+            for (const auto& entry : options_.flat_layers) layers.push(layer(entry.block, entry.height));
+        }
         auto settings = Tag::compound();
         settings.set("layers", std::move(layers));
         settings.set("biome", Tag::string("minecraft:plains"));
