@@ -1,102 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "../../src/view/sessions.hpp"
-#include "../../src/server/server_data.hpp"
-#include "../support/check.hpp"
-#include "../support/net_fakes.hpp"
-#include "../support/scenario.hpp"
-#include <circuit/entity/identity.hpp>
-#include <circuit/gameplay/items.hpp>
-#include <circuit/gameplay/living.hpp>
-#include <circuit/runtime/strict.hpp>
+#include "avatar_fixture.hpp"
 
-namespace {
-using namespace circuit;
-using namespace circuit::test;
-using net::Bytes;
-constexpr auto level = DimensionId::overworld;
-constexpr entity::Uuid ns{89, 17};
-constexpr PlayerKey player{1, 5};
-constexpr Vec3 spawn{0.5, 0., 0.5};
-constexpr auto start = [](const auto&) { return spawn; };
-
-struct Host {
-    const VersionBundle& bundle;
-    CommandQueue queue;
-    std::unique_ptr<runtime::Engine> engine;
-    view::Sessions sessions;
-    server::Wire wire;
-    MemoryNetwork network;
-    MemoryOutbox out{network};
-    net::ConnId id{};
-    std::size_t read{};
-
-    Host(const char* version, std::string_view rules, const WorldDump* state = nullptr, std::uint8_t mode = 0,
-         bool commands = false, std::shared_ptr<const server::ServerData> data = {})
-        : bundle(**BundleRegistry::select_for_replay(version, rules)),
-          sessions(bundle, [&] {
-              view::Sessions::Config config{2, 2, 1, 64, 1000, start, mode};
-              config.allow_local_commands = commands;
-              config.data = data;
-              return config;
-          }(), queue), wire(bundle.protocol) {
-        WorldDump initial{};
-        initial.next_entity_id = 1;
-        initial.entity_namespace = ns;
-        runtime::EngineOptions options;
-        options.overworld_floor_y = -1;
-        if (data) options.data = data->game;
-        engine = runtime::server_engine_factory()(bundle, 7, options, state ? state : &initial);
-        sessions.restore(engine->dump());
-    }
-
-    protocol::Writer play(std::string_view name) const {
-        protocol::Writer writer;
-        writer.varint(wire.serverbound(protocol::State::play, name));
-        return writer;
-    }
-    void input(Bytes packet) { network.receive(id, std::move(packet)); }
-    void command(std::string_view text) { input(play("chat_command").string(text, 32767).take()); }
-    int item(std::uint16_t kind) const {
-        return protocol::ContentTables::for_protocol(bundle.protocol)->item_id(items::info(kind)->name).value();
-    }
-    void give(int slot, std::uint16_t kind, int count = 1) {
-        input(play("set_creative_mode_slot").i16(slot).varint(count).varint(item(kind)).varint(0).varint(0).take());
-    }
-    void confirm(int number) { input(play("accept_teleportation").varint(number).take()); }
-    void join() {
-        auto peer = network.connect(bundle.protocol);
-        id = peer->id();
-        network.admit({peer, {protocol::Uuid{player.hi, player.lo}.text(), "Alice", false, {}}, "en_us", 2, 127, 1});
-        confirm(1);
-    }
-    void move(double x) {
-        input(play("move_player_pos_rot").f64(x).f64(0).f64(0.5).f32(90).f32(0).u8(1).take());
-    }
-    void tick(std::vector<CommandBody> extra = {}) {
-        sessions.process(network, out, *engine);
-        for (auto& body : extra) queue.admit(std::move(body)).value();
-        sessions.prepare_tick(*engine);
-        engine->advance(queue.drain());
-        sessions.publish(*engine, out);
-        out.flush();
-    }
-    int packet(std::string_view name) const {
-        return wire.ids().id(protocol::State::play, protocol::Bound::clientbound, name);
-    }
-    std::vector<Bytes> selected(std::vector<int> types) {
-        std::vector<Bytes> result;
-        const auto& frames = network.delivered(id).frames;
-        while (read < frames.size()) {
-            protocol::FrameDecoder decoder;
-            decoder.set_compression(network.threshold());
-            decoder.feed(frames.at(read++)).value();
-            auto body = decoder.next().value().value();
-            if (std::ranges::find(types, protocol::open_packet(body)->id) != types.end()) result.push_back(std::move(body));
-        }
-        return result;
-    }
-};
-
+namespace circuit::test::avatar {
 CIRCUIT_TEST("local commands restrict teleport targets, publication and admission across generations") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host off(version, player_rules);
@@ -372,7 +277,7 @@ CIRCUIT_TEST("persistent view waits for the movement verdict before reach checks
     }
 }
 
-CIRCUIT_TEST("persistent view rejects unsupported saved players before assigning tickets or altering the avatar") {
+CIRCUIT_TEST("persistent view keeps death through reconnect, allows spectators and rejects other dimensions") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto refused = [&](const WorldDump& saved) {
             Host again(version, player_rules, &saved);
@@ -388,11 +293,29 @@ CIRCUIT_TEST("persistent view rejects unsupported saved players before assigning
         dead.tick();
         require(dead.engine->player(player)->avatar->game_mode == 0, "survival default");
         dead.tick({PlayerHurt{player, 100, static_cast<std::uint8_t>(Harm::kill)}});
-        require(!dead.sessions.size() && dead.network.delivered(dead.id).kicked, "disconnect on death");
+        require(dead.sessions.size() == 1 && !dead.network.delivered(dead.id).kicked &&
+                dead.selected({dead.packet("player_combat_kill")}).size() == 1 &&
+                dead.engine->dump().overworld().presences.empty(), "display death without an active body");
+        dead.network.leave(dead.id);
         dead.tick();
         const auto saved = dead.engine->dump();
         require(dead.engine->player(player)->avatar->living.dead && saved.tickets.empty(), "death retained without tickets");
-        refused(saved);
+        Host again(version, player_rules, &saved);
+        again.join();
+        again.tick();
+        require(again.selected({again.packet("player_combat_kill")}).size() == 1 &&
+                again.engine->player(player)->avatar->living.dead, "death screen survives reconnect");
+        again.input(again.play("client_command").varint(0).take());
+        again.input(again.play("client_command").varint(0).take());
+        again.tick();
+        const auto reborn = again.engine->player(player)->avatar.value();
+        require(again.selected({again.packet("respawn")}).size() == 1 && reborn.position == spawn &&
+                reborn.living.health == 20 && !reborn.living.dead && again.sessions.find(again.id)->awaiting_position,
+                "exactly one new body needs position acceptance");
+        again.confirm(2);
+        again.move(1.5);
+        again.tick();
+        require(again.engine->player(player)->avatar->position.x == 1.5, "new life accepts movement");
         for (bool spectator : {false, true}) {
             Host unsupported(version, player_rules);
             const auto dimension = spectator ? level : DimensionId::the_nether;
@@ -400,7 +323,15 @@ CIRCUIT_TEST("persistent view rejects unsupported saved players before assigning
             unsupported.queue.admit(PlayerPresence{player, {}, false, false}, dimension).value();
             unsupported.tick();
             require(unsupported.engine->player(player)->avatar->dimension == dimension, "save a disconnected player");
-            refused(unsupported.engine->dump());
+            const auto state = unsupported.engine->dump();
+            if (!spectator) refused(state);
+            else {
+                Host watching(version, player_rules, &state);
+                watching.join();
+                watching.tick();
+                require(watching.sessions.size() == 1 && watching.sessions.find(watching.id)->profile.game_mode == 3 &&
+                        watching.engine->dump().overworld().presences.at(0).spectator, "spectator returns as spectator");
+            }
         }
     }
 }
@@ -537,4 +468,4 @@ CIRCUIT_TEST("persistent view preserves interleaved peer admissions when a login
                 a.held == 5 && h.engine->player(bob)->avatar->held == 4, "only the replaced generation leaves");
     }
 }
-} // namespace
+} // namespace circuit::test::avatar

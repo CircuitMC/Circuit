@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "../server/wire.hpp"
+#include <circuit/contracts/commands.hpp>
+#include <circuit/gameplay/player.hpp>
+#include <memory>
+#include <set>
+#include <circuit/net/link.hpp>
+
+namespace circuit::view {
+
+// Per connection. The simulation owns durable state. This remembers only
+// the last presentation, controls held across input batches and uses
+// awaiting their command verdict.
+struct AvatarView {
+    static AvatarView& of(std::shared_ptr<AvatarView>& view) {
+        if (!view) view = std::make_shared<AvatarView>();
+        return *view;
+    }
+    struct Use {
+        contracts::ItemStack stack;
+        std::uint8_t slot;
+        std::int32_t ticks, left;
+        bool shield;
+        std::optional<std::uint64_t> admission{};
+    };
+    std::vector<contracts::PlayerEffect> effect_commands;
+    std::vector<protocol::Bytes> effect_feedback, kill_feedback;
+    std::optional<Use> use;
+    std::optional<contracts::Vec3> spawn;
+    std::optional<contracts::Tick> swing;
+    std::int32_t charge{};
+    std::int32_t shield_wait{}, fruit_wait{};
+    bool flying{};
+    bool played_use{}, respawning{};
+    std::optional<std::pair<contracts::Vec3, contracts::Vec3>> fruit;
+    std::vector<gameplay::attributes::Instance> changed;
+    std::set<net::ConnId> observed;
+    std::set<gameplay::attributes::Attribute> known;
+    std::optional<gameplay::PlayerAvatar> previous;
+    gameplay::player::Attributes attributes{};
+    std::array<contracts::ItemStack, gameplay::equipment::slot_count> equipment{};
+    server::Wire::PlayerData data{};
+};
+
+} // namespace circuit::view

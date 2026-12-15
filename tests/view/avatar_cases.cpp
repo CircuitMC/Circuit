@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "avatar_fixture.hpp"
+#include <circuit/gameplay/player.hpp>
+
+namespace circuit::test::avatar {
+namespace {
+constexpr PlayerKey other{2, 9};
+
+ItemStack item(std::string_view id) { return {items::by_name(id).value(), 1}; }
+
+CIRCUIT_TEST("avatar presentation sends fresh data before health and only changed attributes after the batch") {
+    using attributes::Attribute;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1);
+        h.join();
+        h.tick();
+        auto data = server::Wire::PlayerData{};
+        data.health = 20;
+        data.skin_parts = 127;
+        const auto entry = [&](Attribute type, std::vector<attributes::Modifier> modifiers = {}) {
+            return attributes::Instance{type, std::move(modifiers)};
+        };
+        const std::array first{
+            entry(Attribute::block_interaction_range, {attributes::creative_block_range}),
+            entry(Attribute::entity_interaction_range, {attributes::creative_entity_range}), entry(Attribute::movement_speed)};
+        const auto changed = std::array{entry(Attribute::block_interaction_range), entry(Attribute::entity_interaction_range)};
+        const auto types = std::vector{h.packet("set_entity_data"), h.packet("set_health"), h.packet("update_attributes")};
+        require(h.selected(types) == std::vector<Bytes>{h.wire.player_data(1, data), h.wire.set_health(20, 20, 5),
+                                                       h.wire.update_attributes(1, first)}, "initial presentation");
+        h.tick({PlayerMode{player, 0}});
+        require(h.selected(types) == std::vector<Bytes>{h.wire.update_attributes(1, changed)}, "reach only");
+        h.tick();
+        require(h.selected(types).empty(), "no stationary repetition");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation sends the full effect duration on addition and removes it when the level expires") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick();
+        const auto types = std::vector{h.packet("update_mob_effect"), h.packet("remove_mob_effect")};
+        const auto speed = effects::id("speed").value();
+        const auto boost = effects::id("health_boost").value();
+        h.tick({PlayerEffect{player, speed, 2, 3, true}, PlayerEffect{player, boost, 0, -1, false, true}});
+        require(h.selected(types) == std::vector<Bytes>{h.wire.update_mob_effect(1, speed, 2, 3, 8),
+                                                       h.wire.update_mob_effect(1, boost, 0, -1, 15)}, "initial levels");
+        h.tick();
+        require(h.selected(types).empty(), "no decrement packet");
+        h.tick();
+        require(h.selected(types) == std::vector<Bytes>{h.wire.remove_mob_effect(1, speed)}, "expiry");
+        h.tick({PlayerEffect{player, boost, 1, 2}});
+        require(h.selected(types) == std::vector<Bytes>{h.wire.update_mob_effect(1, boost, 1, 2, 6)}, "temporarily stronger");
+        h.tick();
+        require(h.selected(types) == std::vector<Bytes>{h.wire.update_mob_effect(1, boost, 0, -1, 7)}, "infinite level restored");
+        h.tick({PlayerEffect{player, boost, 0, 0}});
+        require(h.selected(types) == std::vector<Bytes>{h.wire.remove_mob_effect(1, boost)}, "clear");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation eating needs a full use, cancels on release and sends the accepted finish once") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick({SetPlayerSlot{player, 36, item("minecraft:golden_apple")}});
+        const auto use = [&] { h.input(h.play("use_item").varint(0).varint(2).f32(0).f32(0).take()); };
+        const auto events = std::vector{h.packet("entity_event")};
+        use();
+        h.tick();
+        h.input(h.play("player_action").varint(5).position({0, 0, 0}).i8(0).varint(3).take());
+        for (int i = 0; i < 35; ++i) h.tick();
+        require(!h.engine->player(player)->slots[36].empty() && h.selected(events).empty(), "released");
+        use();
+        for (int i = 0; i < 31; ++i) h.tick();
+        require(!h.engine->player(player)->slots[36].empty() && h.selected(events).empty(), "still eating");
+        h.tick();
+        h.tick();
+        require(h.engine->player(player)->slots[36].empty() && h.engine->player(player)->avatar->living.absorption == 4 &&
+                h.selected(events) == std::vector<Bytes>{h.wire.entity_event(1, 9)}, "authoritative consumption");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation resolves peer-local attack numbers, shield delay and axe cooldown") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        const auto bob = peer->id();
+        std::size_t offset{};
+        h.network.admit({peer, {protocol::Uuid{other.hi, other.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob, h.play("accept_teleportation").varint(1).take());
+        h.tick({SetGameRule{"naturalRegeneration", 0}, SetPlayerSlot{player, 36, item("minecraft:iron_axe")},
+                SetPlayerSlot{other, 45, item("minecraft:shield")}});
+        h.network.receive(bob, h.play("move_player_pos_rot").f64(2.5).f64(0).f64(0.5).f32(90).f32(0).u8(1).take());
+        for (int i = 0; i < 24; ++i) h.tick();
+        const auto raise = [&] { h.network.receive(bob, h.play("use_item").varint(1).varint(2).f32(0).f32(0).take()); };
+        const auto strike = [&](int number) {
+            h.input(h.play("interact").varint(number).varint(1).boolean(false).take());
+            h.tick();
+        };
+        const auto events = std::vector{h.packet("cooldown")};
+        raise();
+        for (int i = 0; i < 4; ++i) h.tick();
+        strike(85);
+        require(h.engine->player(other)->avatar->living.health == 20, "unknown target ignored");
+        strike(2);
+        auto victim = h.engine->player(other).value();
+        require(victim.avatar->living.health == 20 && victim.slots[45].damage == 10, "blocks on the fifth tick");
+        require(h.selected(bob, offset, events) == std::vector<Bytes>{h.wire.cooldown("minecraft:shield", 100)}, "cooldown");
+        raise();
+        for (int i = 0; i < 25; ++i) h.tick();
+        strike(2);
+        victim = h.engine->player(other).value();
+        require(victim.avatar->living.health == 11 && victim.slots[45].damage == 10 &&
+                h.engine->player(player)->slots[36].damage == 2, "cooldown prevents blocking");
+        const auto hit = h.selected(bob, offset, {h.packet("damage_event"), h.packet("hurt_animation"), h.packet("set_entity_motion")});
+        require(hit.size() == 3 && hit.front() == h.wire.damage_event(1, 0, 2, 2), "target sees its own id and peer's local id");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation drinks component potions and only teleports for a completed chorus fruit") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        auto potion = item("minecraft:potion");
+        potion.components = h.wire.components().with_potion({}, 24, {}).value();
+        h.tick({SetGameRule{"naturalRegeneration", 0}, SetPlayerSlot{player, 36, potion},
+                PlayerHurt{player, 9, static_cast<std::uint8_t>(Harm::fall)}});
+        const auto use = [&] {
+            h.input(h.play("use_item").varint(0).varint(5).f32(0).f32(0).take());
+            for (int i = 0; i < 33; ++i) h.tick();
+        };
+        use();
+        require(h.engine->player(player)->avatar->living.health == 15 &&
+                h.engine->player(player)->slots[36].item == items::by_name("minecraft:glass_bottle").value(),
+                "healing and remainder");
+        h.tick({SetPlayerSlot{player, 36, item("minecraft:chorus_fruit")}});
+        const auto events = std::vector{h.packet("cooldown"), h.packet("player_position")};
+        (void)h.selected(events);
+        use();
+        const auto moved = h.engine->player(player)->avatar->position;
+        require(moved != spawn && h.sessions.find(h.id)->position == moved && moved.y == 0, "grounded teleport");
+        require(h.selected(events) == std::vector<Bytes>{h.wire.cooldown("minecraft:chorus_fruit", 20),
+                                                       h.wire.player_position(2, moved, 0, 0)}, "teleport and cooldown");
+    }
+}
+} // namespace
+} // namespace circuit::test::avatar

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "avatar.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
@@ -139,12 +140,13 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     std::optional<gameplay::PlayerAvatar> saved;
     if (avatars()) {
         if (const auto inventory = engine->player({uuid->high, uuid->low})) saved = inventory->avatar;
-        if (saved && (saved->living.dead || saved->dimension != level || saved->game_mode > 1)) {
-            out.kick(id, "This saved player needs respawn, dimension transfer or spectator support");
+        if (saved && saved->dimension != level) {
+            out.kick(id, "This saved player needs a dimension transfer");
             return;
         }
     }
-    const auto spawn = saved ? saved->position : config_.spawn(identity);
+    const auto home = config_.spawn(identity);
+    const auto spawn = saved ? saved->position : home;
     const auto radius = std::clamp<std::uint8_t>(request.view_distance, 2, config_.view_distance);
     if (!fits_tickets(spawn, radius, config_.simulation_distance)) {
         out.kick(id, "Invalid session spawn");
@@ -166,6 +168,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     next_ticket_ += 2;
     Client client{now_};
     if (avatars()) {
+        if (fits_tickets(home, radius, config_.simulation_distance)) AvatarView::of(client.avatar).spawn = home;
         if (saved) {
             p.held = saved->held;
             p.yaw = std::fmod(saved->yaw, 360.0f);
@@ -178,8 +181,10 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             p.held = previous->second.held;
             client.awaiting_resume = previous->second.movement;
         }
-        if (saved || previous != departures_.end()) submit(commands_, {PlayerResume{key(p), p.held}});
-        else submit(commands_, {PlayerPresence{key(p), spawn, false, true, p.held}, PlayerMode{key(p), mode}});
+        if (!saved || !saved->living.dead) {
+            if (saved || previous != departures_.end()) submit(commands_, {PlayerResume{key(p), p.held}});
+            else submit(commands_, {PlayerPresence{key(p), spawn, false, true, p.held}, PlayerMode{key(p), mode}});
+        }
         p.presence_dirty = false;
     }
 
@@ -259,12 +264,14 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
+        avatar_publish(p, *inventory, engine, out);
         const auto status = std::tuple{avatar.living.health, avatar.food, avatar.saturation};
         if (c.health != status) {
             c.health = status;
             out.send(id, wire_.set_health(avatar.living.health, avatar.food, avatar.saturation));
         }
-        if (avatar.living.dead || avatar.dimension != level) {
+        if (avatar.living.dead) continue;
+        if (avatar.dimension != level) {
             lost.push_back(id);
             continue;
         }

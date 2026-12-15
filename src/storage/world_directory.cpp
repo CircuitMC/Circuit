@@ -37,7 +37,7 @@ constexpr std::string_view manifest_file = "manifest";
 // tag 34, a format 16 record none of tag 35. Formats 7 to 17 write
 // positions and velocities as doubles instead of 1/4096 block units.
 constexpr std::string_view segment_prefix{"CIRCWAL", 7};
-constexpr char segment_format = 18; // v14 player inputs 49 through 55
+constexpr char segment_format = 18; // v14 player inputs 49 through 56
 constexpr char original_segment_format = 17;
 constexpr std::size_t segment_magic_size = 8;
 constexpr std::size_t max_record = std::size_t{64} << 20;

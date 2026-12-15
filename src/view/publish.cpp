@@ -91,7 +91,7 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
         const auto here = players_.at(id).position;
         for (auto subject : subjects) {
             if (id == subject) continue;
-            const auto& p = players_.at(subject);
+            auto& p = players_.at(subject);
             const auto dx = p.position.x - here.x, dz = p.position.z - here.z;
             const double limit = config_.tracking_distance;
             auto it = client.others.find(subject);
@@ -108,10 +108,12 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
                 followers_[subject].insert(id);
                 out.send(id, wire_.spawn_entity(it->second, p.profile.uuid, tables_.entity_type("minecraft:player").value(),
                                                 p.position, p.pitch, p.yaw, p.yaw, 0));
+                if (avatars()) avatar_observe(p, id, it->second, out);
             } else if (moved_.contains(subject)) {
                 out.send(id, wire_.entity_position(it->second, p.position, p.yaw, p.pitch, false));
                 out.send(id, wire_.head_rotation(it->second, p.yaw));
             } else continue;
+            if (avatars()) continue;
             server::Wire::PlayerData data{};
             data.skin_parts = p.skin_parts;
             data.main_hand = p.main_hand;
@@ -178,6 +180,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     for (auto& [id, c] : clients_) {
         for (auto sequence : c.acknowledgements) out.send(id, wire_.block_changed_ack(sequence));
         c.acknowledgements.clear();
+        if (avatars()) avatar_finish(players_.at(id), out);
     }
 }
 

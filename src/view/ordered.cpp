@@ -216,6 +216,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             send(ids, wire_.block_event(wire_pos(pos), static_cast<std::uint8_t>(e.b), param, tables_.block_id("minecraft:" + name).value()));
             break;
         }
+        case player_attack: {
+            if (i + 1 >= events.size() || events[i + 1].kind != player_strike) throw std::logic_error("missing strike");
+            const auto& target = events[i + 1];
+            const auto* impulse = i + 2 < events.size() && events[i + 2].kind == player_impulse ? &events[i + 2] : nullptr;
+            if (bool(target.c & strike::impulse) != bool(impulse)) throw std::logic_error("missing impulse");
+            avatar_strike(e, target, impulse, out);
+            break;
+        }
         case player_slot_changed: case player_experience_changed: case player_level_reached: {
             auto owner = online_.find({e.a, e.b});
             if (owner == online_.end()) break;
@@ -243,9 +251,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     at.z + 0.3 <= pos.z - range || at.z - 0.3 >= pos.z + 1 + range ||
                     at.y + 1.8 <= pos.y - range || at.y >= pos.y + 1.0 + range + bundle_.world.height) continue;
                 const auto duration = static_cast<int>((9 + e.a * 2) * 20);
-                out.send(id, wire_.update_mob_effect(self, static_cast<int>(e.b - 1), e.a >= 4 && e.b == e.c, duration, 7));
-                if (e.a >= 4 && e.c && e.c != e.b)
-                    out.send(id, wire_.update_mob_effect(self, static_cast<int>(e.c - 1), 0, duration, 7));
+                const auto apply = [&](std::uint64_t effect, int amplifier) {
+                    if (avatars()) {
+                        if (p.profile.game_mode != 3)
+                            admit(PlayerEffect{p.key(), static_cast<std::uint8_t>(effect - 1), amplifier, duration, false, true}, {id});
+                    } else out.send(id, wire_.update_mob_effect(self, static_cast<int>(effect - 1), amplifier, duration, 7));
+                };
+                apply(e.b, e.a >= 4 && e.b == e.c);
+                if (e.a >= 4 && e.c && e.c != e.b) apply(e.c, 0);
             }
             break;
         }
