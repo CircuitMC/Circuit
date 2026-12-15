@@ -176,6 +176,31 @@ CIRCUIT_TEST("player combat rejects unavailable targets and stale or malformed a
     }
 }
 
+CIRCUIT_TEST("player combat applies held attributes only after the switch tick") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        const auto sword = item("minecraft:iron_sword");
+        f.step({SetPlayerSlot{alice, 37, sword}, PlayerAttack{alice, bob, 20}});
+        for (int i = 0; i < 5; ++i) f.step({});
+        f.step({PlayerResume{alice, 1}, PlayerAttack{alice, bob, 6}});
+        require(f.health(bob) == 19 && !(f.strikes().at(0).c & strike::hit) &&
+                !f.inv(alice).slots[37].damage, "same-tick attack has fist attributes during hurt cooldown");
+        f.step({PlayerAttack{alice, carol, 20}});
+        require(f.health(carol) == 14 && f.inv(alice).slots[37].damage == 1, "sword active next tick");
+
+        Fight switch_twice(id);
+        switch_twice.step({SetPlayerSlot{alice, 36, sword}});
+        switch_twice.step({PlayerResume{alice, 1}, SetPlayerSlot{alice, 36, {}}, PlayerResume{alice, 2},
+                           PlayerAttack{alice, bob, 20}});
+        require(switch_twice.health(bob) == 14, "the original item's attributes survive a second switch and removal");
+
+        Fight rejoin(id);
+        rejoin.step({SetPlayerSlot{alice, 36, sword}, PlayerResume{alice, 1}, PlayerPresence{alice, {}, false, false},
+                     PlayerResume{alice, 2}, PlayerAttack{alice, bob, 20}});
+        require(rejoin.health(bob) == 19, "an offline player retains no hotbar snapshot");
+    }
+}
+
 CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve order on each version") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Fight f(id);

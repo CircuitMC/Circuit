@@ -17,7 +17,11 @@ public:
 private:
     std::map<contracts::PlayerKey, std::int32_t> poses_;
 };
-[[nodiscard]] contracts::Result<contracts::PlayerPresence> apply_avatar(RuleContext&, const contracts::CommandBody&, AvatarPoses&);
+// First slot selection in a batch snapshots the item contributing attack
+// attributes. Wear and enchantment effects still use the current slot.
+using AttackHands = std::map<contracts::PlayerKey, contracts::ItemStack>;
+[[nodiscard]] contracts::Result<contracts::PlayerPresence> apply_avatar(
+    RuleContext&, const contracts::CommandBody&, AvatarPoses&, AttackHands&);
 // Apply the same inventory and experience plans on a lethal command
 // and on a lethal tick. Caller removes the dead player's presence.
 void player_death(RuleContext&, contracts::PlayerKey, const PlayerAvatar&);
@@ -27,7 +31,7 @@ using Ignitions = std::map<contracts::PlayerKey, std::int32_t>;
 void apply_ignitions(RuleContext&, const Ignitions&);
 // A sweep or reflected damage can remove several presences in one command.
 [[nodiscard]] contracts::Result<std::vector<contracts::PlayerKey>> apply_attack(
-    RuleContext&, const contracts::PlayerAttack&, std::uint64_t admission, Ignitions&);
+    RuleContext&, const contracts::PlayerAttack&, std::uint64_t admission, Ignitions&, const AttackHands&);
 // Returns true when a death removed a presence.
 bool tick_avatars(RuleContext&, std::map<contracts::PlayerKey, Presence>&, const AvatarPoses&);
 } // namespace circuit::gameplay

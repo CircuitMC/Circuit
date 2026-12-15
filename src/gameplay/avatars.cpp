@@ -96,11 +96,12 @@ std::int32_t AvatarPoses::get(PlayerKey key) const {
     return it == poses_.end() ? 0 : it->second;
 }
 
-Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, AvatarPoses& poses) {
+Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, AvatarPoses& poses, AttackHands& hands) {
     if (const auto* p = std::get_if<PlayerPresence>(&body)) {
         const auto result = join(ctx, *p);
         if (result && enabled(ctx)) {
             const auto prior = ctx.presence_of(p->player);
+            if (!p->present || !prior || p->spectator) hands.erase(p->player);
             if (!p->present || !prior || prior->position != p->position || p->spectator) poses.forget(p->player);
         }
         return result;
@@ -116,6 +117,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         fresh.held = inv->avatar->held;
         if (!living::valid(fresh)) return std::unexpected(ErrorCode::out_of_bounds);
         ctx.player(p->player).avatar = fresh;
+        hands.erase(p->player);
         poses.forget(p->player);
         return PlayerPresence{p->player, fresh.position, fresh.game_mode == 3, true, fresh.held};
     }
@@ -124,11 +126,19 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         const auto* inv = ctx.peek_player(p->player);
         if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->dimension != ctx.dimension())
             return std::unexpected(ErrorCode::not_usable);
-        auto& a = ctx.player(p->player).avatar.value();
-        a.held = p->held;
+        auto& inventory = ctx.player(p->player);
+        auto& a = inventory.avatar.value();
         // The same command selects a hotbar slot during play. A slot
         // change must not move the tick's collision snapshot forward.
-        if (a.game_mode != 3 && !ctx.presence_of(p->player)) poses.sample(ctx, p->player, a.position);
+        if (a.game_mode != 3) {
+            if (!ctx.presence_of(p->player)) {
+                hands.erase(p->player);
+                poses.sample(ctx, p->player, a.position);
+            } else if (a.held != p->held) {
+                hands.try_emplace(p->player, inventory.slots[hotbar_first + a.held]);
+            }
+        }
+        a.held = p->held;
         return PlayerPresence{p->player, a.position, a.game_mode == 3, true, p->held};
     }
     PlayerKey key;
@@ -141,7 +151,10 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
     if (auto r = update(ctx, inv, a, body, poses.get(key)); !r) return std::unexpected(r.error());
-    if (a.living.dead || a.game_mode == 3) poses.forget(key);
+    if (a.living.dead || a.game_mode == 3) {
+        poses.forget(key);
+        hands.erase(key);
+    }
     if (a.living.dead) player_death(ctx, key, a);
     return PlayerPresence{key, a.position, a.game_mode == 3, !a.living.dead, a.held};
 }

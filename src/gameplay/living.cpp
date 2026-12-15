@@ -263,10 +263,15 @@ namespace circuit::gameplay::player {
 namespace attr = circuit::gameplay::attributes;
 
 Attributes attributes(const PlayerInventory& inv, const GameData* data) {
+    return attributes(inv, data, nullptr);
+}
+
+Attributes attributes(const PlayerInventory& inv, const GameData* data, const contracts::ItemStack* hand) {
     PlayerAvatar fallback;
     fallback.game_mode = 0;
     const auto& p = inv.avatar ? *inv.avatar : fallback;
-    const auto equipped = living::equipped(inv.slots, p.held);
+    auto equipped = living::equipped(inv.slots, p.held);
+    if (hand) equipped[static_cast<std::size_t>(equipment::Slot::mainhand)] = *hand;
     Attributes result;
     for (std::size_t i = 0; i < result.size(); ++i)
         result[i] = living::instance_of(p.living, static_cast<attr::Attribute>(i), equipped, p.game_mode == 1, p.sprinting);
@@ -277,7 +282,7 @@ Attributes attributes(const PlayerInventory& inv, const GameData* data) {
             std::erase_if(mods, [&](const attr::Modifier& m) { return m.id == name; });
             mods.push_back({name, effect.amount.at(level), effect.operation});
         }
-    });
+    }, hand);
     return result;
 }
 

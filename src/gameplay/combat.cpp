@@ -216,7 +216,7 @@ void apply_ignitions(RuleContext& ctx, const Ignitions& ignitions) {
 }
 
 Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack& attack,
-                                            std::uint64_t admission, Ignitions& ignitions) {
+                                            std::uint64_t admission, Ignitions& ignitions, const AttackHands& hands) {
     if (ctx.bundle().rules->id != player_rules) return std::unexpected(ErrorCode::unknown_command);
     if (attack.charge_ticks < 0 || attack.player == attack.target ||
         (attack.shield_slot != 255 && (attack.shield_slot < hotbar_first || attack.shield_slot > offhand_slot)))
@@ -226,7 +226,8 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
     auto& from = ctx.player(attack.player);
     auto& to = ctx.player(attack.target);
     auto& p = *from.avatar;
-    const auto attrs = player::attributes(from, ctx.data());
+    const auto old = hands.find(attack.player);
+    const auto attrs = player::attributes(from, ctx.data(), old == hands.end() ? nullptr : &old->second);
     if (!in_reach(p, *to.avatar, value(attrs, Attribute::entity_interaction_range) + 3))
         return std::unexpected(ErrorCode::out_of_reach);
 

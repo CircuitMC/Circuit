@@ -31,6 +31,7 @@ void StrictLevel::update_activity(ChunkPos pos) {
 
 void StrictWorld::commands(const std::vector<contracts::Command>& inputs, gameplay::Ignitions& ignitions,
                            gameplay::AvatarPoses& poses) {
+    gameplay::AttackHands hands;
     auto weather = gameplay::weather_stream(seed, header.time);
     std::uint64_t index = 0;
     for (const auto& input : inputs) {
@@ -54,14 +55,14 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, gamepl
                     level(prior->dimension).tickets_changed = true;
             }
         } else if (const auto* a = std::get_if<contracts::PlayerAttack>(&body)) {
-            const auto dead = gameplay::apply_attack(*this, *a, input.admission, ignitions);
+            const auto dead = gameplay::apply_attack(*this, *a, input.admission, ignitions, hands);
             if (!dead) result = std::unexpected(dead.error());
             else if (!dead->empty()) {
                 for (const auto& key : *dead) active().players.erase(key);
                 active().random_order.reset();
             }
         } else if (gameplay::avatar_input(body)) {
-            const auto p = gameplay::apply_avatar(*this, body, poses);
+            const auto p = gameplay::apply_avatar(*this, body, poses, hands);
             if (!p) result = std::unexpected(p.error());
             else {
                 if (std::holds_alternative<contracts::PlayerRespawn>(body)) ignitions.erase(p->player);
