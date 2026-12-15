@@ -5,6 +5,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <cstdlib>
+#include <format>
 #include <fstream>
 
 namespace {
@@ -241,6 +242,151 @@ CIRCUIT_TEST("server live ticket metadata rejects missing and malformed cleanup 
             try { World invalid(c, data, World::Open::play); } catch (const std::runtime_error&) { refused = true; }
             require(refused && fs.read_file(c.world / "manifest").value() == before, "bad cleanup marker cannot start or save");
         }
+    }
+}
+
+// The old CLI wrote Anvil Time + t into each scheduled tick. It left the
+// import columns at generation zero with no saved clock and never called
+// World::initialize. Recreate those fields independently of today's importer.
+storage::Checkpoint anvil_checkpoint(const app::Config& c, Tick time = 100, int version = 3,
+                                     std::int64_t admission = 1, std::int32_t ticket_id = 1000) {
+    WorldDump state;
+    state.time = time;
+    state.next_entity_id = 1;
+    state.entity_namespace = c.entity_namespace;
+    state.game_rules["spawnChunkRadius"] = 0;
+    state.difficulty = c.difficulty;
+    auto& l = state.level(level);
+    const BlockPos source{2, 1, 2}, repeater{18, 1, 2};
+    l.chunks = {{{}, 0, ChunkLevel::unloaded}, {{1, 0}, 0, ChunkLevel::unloaded}};
+    l.blocks = {{source, blocks::water_source().raw()}, {repeater, blocks::repeater(Direction::east, 4).raw()}};
+    l.next_suborder = 2;
+    l.ticks = {{TickList::block, {repeater, BlockType::repeater, time + 7, -1, 1}},
+               {TickList::fluid, {source, BlockType::water, time + 5, 0, 0}}};
+    protocol::Writer metadata;
+    metadata.varint(version).i32(c.floor_y).i32(0).i32(c.floor_y).i32(0).i64(admission).i32(ticket_id).string("none", 64);
+    if (version == 4) metadata.boolean(true);
+    return {c.version, std::string(c.bundle().rules->id), c.seed, std::move(state), {{"circuit:server", metadata.take()}}};
+}
+
+void write_snapshot(const app::Config& c, storage::Checkpoint snapshot, bool logged = false) {
+    storage::PosixFilesystem fs;
+    storage::WorldDirectory old(fs, c.world, c.version, snapshot.rules_id, c.entity_namespace);
+    const auto next = snapshot.state.time + 1;
+    old.checkpoint_columns(std::move(snapshot)).value();
+    if (logged) old.append({next, {}}, true).value();
+}
+
+void check_delays(const WorldDump& state, Tick clock) {
+    const auto& ticks = state.overworld().ticks;
+    require(ticks.size() == 2 && ticks[0].list == TickList::block && ticks[1].list == TickList::fluid, "two pending ticks");
+    require(ticks[1].tick.due == clock + 5,
+            std::format("expected fluid delay 5, got {}", ticks[1].tick.due - clock));
+    require(ticks[0].tick.due == clock + 7 && ticks[0].tick.priority == -1, "preserve block delay and priority");
+}
+
+CIRCUIT_TEST("server legacy Anvil export restores the unstarted import clock in memory only") {
+    Temp temp;
+    app::Config c;
+    c.world = temp.path / "world";
+    const auto data = server::load_server_data(c.bundle(), {}).value();
+    write_snapshot(c, anvil_checkpoint(c));
+    storage::PosixFilesystem fs;
+    const auto manifest = fs.read_file(c.world / "manifest").value();
+    const auto output = temp.path / "export";
+    {
+        World reader(c, data, World::Open::existing);
+        require(reader.export_to(output).scheduled_ticks == 2, "export both ticks");
+    }
+    require(fs.read_file(c.world / "manifest").value() == manifest, "an export cannot upgrade the manifest");
+    const auto read = server::anvil::import_world(output, c.bundle()).value();
+    require(read.report.time == 100, "preserve Anvil Time");
+    check_delays(read.state, read.report.time);
+}
+
+CIRCUIT_TEST("server legacy Anvil first start upgrades both clocks before the first column load") {
+    for (int rules : {12, 13, 14}) {
+        Temp temp;
+        app::Config c;
+        c.world = temp.path;
+        if (rules >= 13) c.set("entity-namespace", ns);
+        if (rules == 14) c.set("player-rules", "true");
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        write_snapshot(c, anvil_checkpoint(c));
+        { World upgraded(c, data, World::Open::play); }
+        {
+            storage::PosixFilesystem fs;
+            storage::WorldDirectory directory(fs, c.world, c.version, std::string(c.bundle().rules->id), c.entity_namespace);
+            const auto saved = directory.recover().value().value().checkpoint;
+            require(saved.extras.at("circuit:server").front() == std::byte{4}, "upgrade the server metadata");
+            require(saved_column(saved.state, {}).saved_at == 100 && saved_column(saved.state, {1, 0}).saved_at == 100,
+                    "each imported column stops at the Anvil clock");
+            check_delays(saved.state, 100);
+        }
+        World resumed(c, data, World::Open::play);
+        resumed.advance();
+        resumed.commands().admit(ticket(1030, {}, 1)).value();
+        resumed.advance();
+        const auto loaded = resumed.engine().dump();
+        require(loaded.time == 102 && saved_column(loaded, {}).generation == 1, "first column load occurs on tick 102");
+        check_delays(loaded, 102);
+        while (resumed.engine().time() < 106) resumed.advance();
+        const BlockPos below{2, 0, 2};
+        require(resumed.engine().block(level, below) == blocks::air(), "the fluid tick is still pending");
+        resumed.advance();
+        require(resumed.engine().block(level, below).value().is(BlockType::water), "the fluid starts flowing at tick 107");
+    }
+}
+
+CIRCUIT_TEST("server legacy Anvil preserves a real zero clock after the world has advanced") {
+    Temp temp;
+    app::Config c;
+    c.world = temp.path / "world";
+    const auto data = server::load_server_data(c.bundle(), {}).value();
+    write_snapshot(c, anvil_checkpoint(c, 0));
+    {
+        World started(c, data, World::Open::play);
+        for (int i = 0; i < 10; ++i) started.advance();
+        started.save(1000);
+    }
+    World reader(c, data, World::Open::existing);
+    const auto state = reader.engine().dump();
+    require(state.time == 10 && saved_column(state, {}).saved_at == 0, "the column still waits from tick zero");
+    const auto output = temp.path / "export";
+    reader.export_to(output);
+    check_delays(server::anvil::import_world(output, c.bundle()).value().state, 10);
+}
+
+CIRCUIT_TEST("server legacy Anvil leaves old server checkpoints and logged inputs alone") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        app::Config c;
+        c.version = game;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        const auto unchanged = [&](storage::Checkpoint snapshot, bool logged = false) {
+            Temp temp;
+            c.world = temp.path;
+            write_snapshot(c, std::move(snapshot), logged);
+            World reader(c, data, World::Open::existing);
+            const auto state = reader.engine().dump();
+            require(state.time == (logged ? 101u : 100u) && saved_column(state, {}).saved_at == 0,
+                    "do not reinterpret a saved zero clock without a complete import signature");
+            check_delays(state, 100);
+        };
+        if (c.bundle().data_version == 4189) unchanged(anvil_checkpoint(c));
+        // Even with spawnChunkRadius=0, startup admits LevelsStarted before saving.
+        unchanged(anvil_checkpoint(c, 100, 3, 2));
+        unchanged(anvil_checkpoint(c, 100, 3, 1, 1001));
+        unchanged(anvil_checkpoint(c, 100, 2));
+        unchanged(anvil_checkpoint(c, 100, 4));
+        unchanged(anvil_checkpoint(c), true);
+        auto mixed = anvil_checkpoint(c);
+        mixed.state.level(level).chunks.back().generation = 1;
+        unchanged(mixed);
+        mixed.state.level(level).chunks.back().generation = 0;
+        mixed.state.level(level).chunks.back().saved_at = 42;
+        unchanged(mixed);
+        mixed.state.level(level).chunks.back() = {{1, 0}, 0, ChunkLevel::entity_ticking, 31, 31};
+        unchanged(mixed);
     }
 }
 } // namespace

@@ -7,7 +7,10 @@
 #include <cstdlib>
 #include <filesystem>
 #include <format>
+#include <fstream>
+#include <initializer_list>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -145,4 +148,129 @@ CIRCUIT_TEST("Anvil retains the remaining fluid delay of an unloaded column") {
                 std::format("the original and restored channel flow at tick 133, sample {}", t));
     }
 }
+
+// Anvil keys block updates by registry name as well as position. The
+// internal tick type alone cannot distinguish these three blocks.
+struct NamedCheck {
+    const char* name;
+    int delay;
+    int priority;
+};
+
+constexpr NamedCheck old_sand{"minecraft:soul_sand", 3, -2}, current_magma{"minecraft:magma_block", 12, 2};
+constexpr BlockPos base{2, 0, 2};
+
+// Write one uncompressed chunk. Building the tick list directly preserves
+// the distinct targets and their order, which the simulation cannot emit.
+void write_checks(const fs::path& dir, const VersionBundle& bundle, const char* current, std::initializer_list<NamedCheck> checks) {
+    using circuit::protocol::nbt::Tag;
+    using circuit::protocol::nbt::TagType;
+    auto root = Tag::compound();
+    root.set("DataVersion", Tag::int_(bundle.data_version));
+    root.set("Status", Tag::string("minecraft:full"));
+    root.set("xPos", Tag::int_(0));
+    root.set("zPos", Tag::int_(0));
+    auto palette = Tag::list(TagType::compound);
+    for (const auto* name : {"minecraft:air", current, "minecraft:water"}) {
+        auto entry = Tag::compound();
+        entry.set("Name", Tag::string(name));
+        if (std::string_view(name) == "minecraft:water") {
+            auto properties = Tag::compound();
+            properties.set("level", Tag::string("0"));
+            entry.set("Properties", std::move(properties));
+        }
+        palette.push(std::move(entry));
+    }
+    std::vector<std::int64_t> words(256);
+    words[2] = 1 << 8;  // (2, 0, 2) is the current block
+    words[18] = 2 << 8; // (2, 1, 2) is a water source
+    auto states = Tag::compound();
+    states.set("palette", std::move(palette));
+    states.set("data", Tag::long_array(std::move(words)));
+    auto section = Tag::compound();
+    section.set("Y", Tag::byte(0));
+    section.set("block_states", std::move(states));
+    auto sections = Tag::list(TagType::compound);
+    sections.push(std::move(section));
+    root.set("sections", std::move(sections));
+    auto ticks = Tag::list(TagType::compound);
+    for (const auto& check : checks) {
+        auto t = Tag::compound();
+        t.set("i", Tag::string(check.name));
+        t.set("t", Tag::int_(check.delay));
+        t.set("p", Tag::int_(check.priority));
+        t.set("x", Tag::int_(base.x));
+        t.set("y", Tag::int_(base.y));
+        t.set("z", Tag::int_(base.z));
+        ticks.push(std::move(t));
+    }
+    root.set("block_ticks", std::move(ticks));
+    circuit::protocol::Writer body, region;
+    circuit::protocol::nbt::write_named(body, "", root);
+    require(body.size() + 5 <= 4096, "one sector for the chunk");
+    region.i32(0x201).raw(std::vector<std::byte>(8192 - 4));
+    region.i32(static_cast<std::int32_t>(1 + body.size())).u8(3).raw(body.bytes());
+    auto bytes = region.take();
+    bytes.resize(3 * 4096);
+    std::ofstream file(dir / "region" / "r.0.0.mca", std::ios::binary);
+    file.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+    file.close();
+    require(file.good(), "write the tick targets");
+}
+
+void check_named_ticks(const char* id) {
+    const auto& bundle = **BundleRegistry::select_for_simulation(id);
+    TemporaryWorld temp;
+    const auto path = temp.directory / "input";
+    WorldDump seed;
+    seed.time = 25;
+    require(anvil::export_world(seed, bundle, path).has_value(), "write level metadata");
+    const auto check_due = [](const anvil::ImportResult& result, NamedCheck expected) {
+        const auto& ticks = result.state.overworld().ticks;
+        require(result.report.scheduled_ticks == 1 && ticks.size() == 1, "one pending check");
+        const auto& entry = ticks.front();
+        require(entry.list == TickList::block && entry.tick.pos == base && entry.tick.block == BlockType::other &&
+                entry.tick.due == result.state.time + static_cast<Tick>(expected.delay) && entry.tick.priority == expected.priority,
+                std::format("expected {} after {} ticks, got delay {}", expected.name, expected.delay, entry.tick.due - result.state.time));
+    };
+    const auto reject_stale = [&](const char* name) {
+        const auto result = anvil::import_world(path, bundle);
+        require(!result && result.error().contains(name), std::format("reject the unrepresentable tick of {}", name));
+        const auto replaced = anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute});
+        require(replaced.has_value(), replaced ? "substitute" : replaced.error());
+        const auto& kinds = replaced->report.unsupported;
+        require(kinds.size() == 1 && kinds.begin()->first.contains(name) && kinds.begin()->second == 1, "report the stale target");
+        return *replaced;
+    };
+    for (bool stale_first : {true, false}) {
+        write_checks(path, bundle, current_magma.name, {stale_first ? old_sand : current_magma, stale_first ? current_magma : old_sand});
+        const auto result = reject_stale(old_sand.name);
+        check_due(result, current_magma);
+        const auto saved = temp.directory / (stale_first ? "old-first" : "current-first");
+        const auto written = anvil::export_world(result.state, bundle, saved);
+        require(written && written->scheduled_ticks == 1, "export the surviving magma tick");
+        const auto read = anvil::import_world(saved, bundle);
+        require(read && read->report.unsupported.empty(), "strict read after substitution");
+        check_due(*read, current_magma);
+        auto engine = restore_engine(bundle, 0, read->state);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 1)}));
+        while (engine->time() < 37) engine->advance({});
+        require(state_at(engine->dump(), {2, 1, 2}) == blocks::water_source(), "no early bubble from the sand tick");
+        engine->advance({});
+        require(state_at(engine->dump(), {2, 1, 2}) == registry_block("bubble_column", {{"drag", "true"}}),
+                "the magma tick creates a dragging column after twelve ticks");
+    }
+    write_checks(path, bundle, current_magma.name, {old_sand});
+    require(reject_stale(old_sand.name).report.scheduled_ticks == 0, "a lone wrong target cannot tick the current block");
+    write_checks(path, bundle, current_magma.name, {current_magma, {current_magma.name, 5, -1}});
+    check_due(anvil::import_world(path, bundle).value(), current_magma);
+    write_checks(path, bundle, "minecraft:obsidian", {old_sand});
+    check_due(anvil::import_world(path, bundle).value(), old_sand);
+    write_checks(path, bundle, "minecraft:obsidian", {old_sand, current_magma});
+    check_due(reject_stale(current_magma.name), old_sand);
+}
+
+CIRCUIT_TEST("Anvil keeps the matching scheduled block name on 1.21.4") { check_named_ticks("java-1.21.4"); }
+CIRCUIT_TEST("Anvil keeps the matching scheduled block name on 1.21.8") { check_named_ticks("java-1.21.8"); }
 } // namespace

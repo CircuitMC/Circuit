@@ -60,6 +60,21 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
     return w.take();
 }
 
+// The 4440 importer with version 3 server metadata wrote Time + delay
+// for pending ticks but left every column's clock at zero. Even before
+// the first game tick, normal startup admitted LevelsStarted and saved a
+// higher command counter. Once play has begun the import time is unknown.
+void restore_import_clock(gameplay::WorldDump& state) {
+    if (!state.time || state.started || !state.tickets.empty() || !state.players.empty() || state.levels.size() != 1)
+        return;
+    auto& level = state.levels.front();
+    if (level.dimension != overworld || level.last_active || !level.presences.empty()) return;
+    using Chunk = gameplay::WorldDump::Chunk;
+    for (const auto& column : level.chunks)
+        if (column != Chunk{column.pos, 0, gameplay::ChunkLevel::unloaded}) return;
+    for (auto& column : level.chunks) column.saved_at = state.time;
+}
+
 void check_items(const server::Wire& wire, const storage::Recovery& recovery) {
     const auto check = [&](const ComponentPatch& patch) {
         if (patch.empty()) return;
@@ -151,6 +166,8 @@ void World::restore(storage::Recovery& recovery) {
         spawn_ = {*x, *y, *z};
         ticket_ = static_cast<std::uint32_t>(*ticket);
         admission = static_cast<std::uint64_t>(*counter);
+        if (*v == 3 && bundle_.data_version == 4440 && admission == 1 && ticket_ == 1000 && recovery.inputs.empty())
+            restore_import_clock(recovery.checkpoint.state);
     }
     if (!recovery.inputs.empty() && fingerprint != data_.fingerprint())
         throw std::runtime_error("replaying the world log requires the original data packs");

@@ -25,6 +25,8 @@ To test locally, enable `allow-local-commands=true` in a private offline configu
 
 Use `/rotate <player> <yaw> <pitch>` to send angles to a connected player. Angles can be absolute or relative (`~`). Use `facing <x> <y> <z>` in place of the two angles for a point in world, relative or local coordinates, or `facing entity <player> [feet|eyes]` for a player. Targets are exact player names, `@s` or `@p` for the sender. General selectors, non-player targets and full error feedback are not supported.
 
+Direct angles only send a packet. A `facing` turn also sets the direction for subsequent relative angles and local coordinates in the same input batch. Positions still use the last accepted movement. Eye height accounts for sneaking, flight and low ceilings. Small angle differences can affect local coordinates after a turn. Switching to spectator mode while crawling can also give a different eye height.
+
 The local command handler also accepts absolute and relative block coordinates for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept the player's name, `@s`, `@p` or the online player set. These test-world controls do not implement a complete operator console or general selector language.
 
 ## Configuration

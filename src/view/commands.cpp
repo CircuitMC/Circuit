@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "avatar.hpp"
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <charconv>
@@ -48,7 +49,7 @@ bool rotation_axis(std::string_view token, float base, float& out) {
     return std::isfinite(out);
 }
 
-std::optional<Vec3> facing_point(const Words& args, const Sessions::Player& source) {
+std::optional<Vec3> facing_point(const Words& args, Vec3 origin, float yaw, float pitch) {
     Vec3 result;
     if (args[3].starts_with('^')) {
         const auto local = [](std::string_view token, double& value) {
@@ -58,18 +59,18 @@ std::optional<Vec3> facing_point(const Words& args, const Sessions::Player& sour
         if (!local(args[3], offset.x) || !local(args[4], offset.y) || !local(args[5], offset.z)) return {};
         // Express left, up and forward in the command source's local basis.
         constexpr float radians = std::numbers::pi_v<float> / 180;
-        const float heading = (source.yaw + 90) * radians;
+        const float heading = (yaw + 90) * radians;
         const auto direction = [heading](float elevation) {
             const float horizontal = gameplay::table_cos(elevation);
             return Vec3{gameplay::table_cos(heading) * horizontal, gameplay::table_sin(elevation),
                         gameplay::table_sin(heading) * horizontal};
         };
-        const auto forward = direction(-source.pitch * radians);
-        const auto up = direction((90 - source.pitch) * radians);
+        const auto forward = direction(-pitch * radians);
+        const auto up = direction((90 - pitch) * radians);
         const Vec3 left{up.y * forward.z - up.z * forward.y, up.z * forward.x - up.x * forward.z,
                         up.x * forward.y - up.y * forward.x};
         const auto axis = [&](double Vec3::*member) {
-            return source.position.*member + (forward.*member * offset.z + up.*member * offset.y + left.*member * offset.x);
+            return origin.*member + (forward.*member * offset.z + up.*member * offset.y + left.*member * offset.x);
         };
         result = {axis(&Vec3::x), axis(&Vec3::y), axis(&Vec3::z)};
     } else {
@@ -79,12 +80,32 @@ std::optional<Vec3> facing_point(const Words& args, const Sessions::Player& sour
             value += base;
             return true;
         };
-        if (!axis(args[3], source.position.x, true, result.x) ||
-            !axis(args[4], source.position.y, false, result.y) ||
-            !axis(args[5], source.position.z, true, result.z)) return {};
+        if (!axis(args[3], origin.x, true, result.x) ||
+            !axis(args[4], origin.y, false, result.y) ||
+            !axis(args[5], origin.z, true, result.z)) return {};
     }
     if (!finite(result)) return {};
     return result;
+}
+
+float eye_height(const Sessions::Player& subject, const AvatarView* view, const runtime::Engine& engine,
+                 std::string_view release) {
+    if (subject.profile.game_mode == 3) return 1.62f;
+    const bool flying = view && view->flying;
+    auto pose = view ? view->forced_pose : 0;
+    if (flying) {
+        // Flying suppresses the sneak key and the published pose cache,
+        // but a low ceiling still lowers the target's eye anchor.
+        const auto shapes = [&](BlockPos cell) -> std::span<const gameplay::registry::Box> {
+            const auto state = engine.block(DimensionId::overworld, cell);
+            if (!state) return {};
+            return gameplay::physics::collision_boxes(*state, release);
+        };
+        pose = gameplay::player::forced_pose(subject.position, shapes);
+    }
+    if (pose == 3) return 0.4f;
+    if (pose == 5 || (subject.sneaking && !flying)) return 1.27f;
+    return 1.62f;
 }
 
 std::pair<float, float> facing_angles(Vec3 from, Vec3 to) {
@@ -149,10 +170,16 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (args.size() != 4 && args.size() != 5 && args.size() != 6) return;
         auto* chosen = target(args[1]);
         if (!chosen) return;
+        // A preceding turn in this batch changes the command axes, but a
+        // proposed position still awaits the movement verdict. Bound pitch
+        // as in player::move before using it in the trigonometric tables.
+        const auto& motion = clients_.at(sender.id).motion;
+        const float base_yaw = motion ? motion->yaw : sender.yaw;
+        const float base_pitch = std::clamp(motion ? motion->pitch : sender.pitch, -90.0f, 90.0f);
         if (args[2] != "facing") {
             float yaw{}, pitch{};
-            if (args.size() != 4 || !rotation_axis(args[2], sender.yaw, yaw) ||
-                !rotation_axis(args[3], sender.pitch, pitch)) return;
+            if (args.size() != 4 || !rotation_axis(args[2], base_yaw, yaw) ||
+                !rotation_axis(args[3], base_pitch, pitch)) return;
             // The official server sends raw angles. A later client movement
             // establishes the new pose, even for out-of-range angles.
             out.send(chosen->id, wire_.player_rotation(yaw, pitch));
@@ -166,11 +193,14 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 if (!subject) return;
                 eyes = args.size() == 6 && args[5] == "eyes";
                 point = subject->position;
-                if (eyes) point.y += subject->sneaking ? 1.27f : 1.62f;
+                if (eyes) {
+                    const auto& view = clients_.at(subject->id).avatar;
+                    point.y += eye_height(*subject, view.get(), engine, bundle_.schema.content_release);
+                }
                 tracked = subject->number;
             } else {
                 if (args.size() != 6) return;
-                const auto to = facing_point(args, sender);
+                const auto to = facing_point(args, sender.position, base_yaw, base_pitch);
                 if (!to) return;
                 point = *to;
             }
