@@ -14,6 +14,7 @@ using circuit::test::require;
 using contracts::ErrorCode;
 
 struct Scene final : test::rules::RuleStub {
+    using RuleContext::enter;
     explicit Scene(const contracts::VersionBundle& version, const GameData* data = nullptr)
         : RuleStub(version, data) {
         p.position = {0.5, 64, 0.5};
@@ -86,6 +87,28 @@ CIRCUIT_TEST("avatar: a low ceiling and a held sneak key have different effects 
         require(s.p.living.health == 20, "holding sneak protects even while crawling");
         player::tick(s, s.inv, s.p, {5, false});
         require(s.p.living.health == 19, "a forced crouch alone does not protect");
+    });
+}
+
+CIRCUIT_TEST("avatar: rain follows a due burn and falls only in exposed overworld columns") {
+    both([](const auto& b) {
+        Scene s(b);
+        const auto wet = [&] {
+            s.p.living.fire_ticks = 40;
+            player::tick(s, s.inv, s.p, {}, true);
+            return s.p.living.fire_ticks <= 0;
+        };
+        s.blocks[{1, 66, 0}] = blocks::stone();
+        require(wet() && s.p.living.health == 19, "beside the eave, the due burn lands before extinguishing");
+        for (const auto cover : {blocks::stone(), s.block_named("glass"), blocks::water_source(), lava_source()}) {
+            s.blocks[{0, 66, 0}] = cover;
+            require(!wet(), "an opaque roof, transparent collision or fluid shelters the player");
+        }
+        s.blocks.clear();
+        s.enter(contracts::DimensionId::the_nether);
+        require(!wet(), "rain does not reach the nether");
+        s.enter(contracts::DimensionId::the_end);
+        require(!wet(), "rain does not reach the end");
     });
 }
 

@@ -306,7 +306,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         if (gameplay::level_awake(busy, header.time, lv.last_active, header.started)) {
             if (bundle().rules->id == contracts::player_rules && !lv.players.empty()) {
                 root(Phase::entities, 0);
-                if (gameplay::tick_avatars(*this, lv.players, poses)) lv.random_order.reset();
+                if (gameplay::tick_avatars(*this, lv.players, poses, header.weather.rain_visible())) lv.random_order.reset();
             }
             tick_entities();
             tick_block_entities();

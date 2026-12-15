@@ -42,6 +42,6 @@ using Attributes = std::array<attributes::Instance, attributes::count>;
 // Once per completed use. The inventory command owns the remainder. Only
 // effects defined by the item itself are available from its numeric id.
 void consume(RuleContext&, PlayerAvatar&, std::uint16_t item);
-void tick(RuleContext&, PlayerInventory&, PlayerAvatar&, Pose pose = {});
+void tick(RuleContext&, PlayerInventory&, PlayerAvatar&, Pose pose = {}, bool raining = false);
 } // namespace player
 } // namespace circuit::gameplay

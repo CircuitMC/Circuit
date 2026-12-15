@@ -31,5 +31,5 @@ void apply_ignitions(RuleContext&, const Ignitions&);
 [[nodiscard]] contracts::Result<std::vector<contracts::PlayerKey>> apply_attack(
     RuleContext&, const contracts::PlayerAttack&, std::uint64_t admission, Ignitions&);
 // Returns true when a death removed a presence.
-bool tick_avatars(RuleContext&, std::map<contracts::PlayerKey, Presence>&, const AvatarPoses&);
+bool tick_avatars(RuleContext&, std::map<contracts::PlayerKey, Presence>&, const AvatarPoses&, bool raining);
 } // namespace circuit::gameplay

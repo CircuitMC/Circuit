@@ -175,6 +175,24 @@ CIRCUIT_TEST("sneaking on magma applies only to the active player and only to th
     }
 }
 
+CIRCUIT_TEST("visible rain extinguishes a burning player on the threshold tick, including after restore") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        constexpr BlockPos a{1, 1, 1}, b{3, 1, 1}, roof{3, 3, 1};
+        f.step({place(a, lava_source()), place(b, lava_source()), place(roof, blocks::stone())});
+        f.step({place(a, blocks::air()), place(b, blocks::air()), SetWeather{WeatherKind::rain, 200}});
+        const auto burning = [&](PlayerKey player) { return f.inv(player).avatar->living.fire_ticks > 0; };
+        for (int i = 1; i <= 20; ++i) {
+            if (i != 1) f.step({});
+            const auto& weather = f.before.state.weather;
+            require(weather.raining && (weather.rain_level > 0.2f) == (i == 20), "rain crosses the visible threshold");
+            require(burning(alice) == (i < 20) && burning(bob), "only the exposed player goes out");
+        }
+        f.step({place(roof, blocks::air())});
+        require(!burning(bob), "removing the roof admits rain in the same tick");
+    }
+}
+
 CIRCUIT_TEST("player combat resolves only a matching held potion, with effects and the bottle on one tick") {
     const auto speed = effects::id("speed").value();
     const auto heal = effects::id("instant_health").value();

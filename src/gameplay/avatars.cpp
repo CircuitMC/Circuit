@@ -152,11 +152,11 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     return PlayerPresence{key, a.position, a.game_mode == 3, !a.living.dead, a.held};
 }
 
-bool tick_avatars(RuleContext& ctx, std::map<PlayerKey, Presence>& players, const AvatarPoses& poses) {
+bool tick_avatars(RuleContext& ctx, std::map<PlayerKey, Presence>& players, const AvatarPoses& poses, bool raining) {
     return std::erase_if(players, [&](const auto& entry) {
         auto& inv = ctx.player(entry.first);
         auto& a = inv.avatar.value();
-        player::tick(ctx, inv, a, poses.get(entry.first));
+        player::tick(ctx, inv, a, poses.get(entry.first), raining);
         if (!a.living.dead) return false;
         player_death(ctx, entry.first, a);
         return true;

@@ -574,7 +574,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         run_block_events(level);
         if (awake && bundle_.rules->id == contracts::player_rules && !at(level).presences.empty()) {
             ctx_->begin_root(Phase::entities, 0);
-            gameplay::tick_avatars(*ctx_, at(level).presences, poses);
+            gameplay::tick_avatars(*ctx_, at(level).presences, poses, weather_.rain_visible());
         }
         if (awake) run_entities(level);
         if (awake) run_block_entities(level);

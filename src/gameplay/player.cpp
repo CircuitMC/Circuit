@@ -339,7 +339,23 @@ void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
     }
 }
 
-void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose) {
+// A motion-blocking roof or a fluid above the player shelters them.
+// Check the column at the top of the box. If that path is blocked,
+// the path up from their feet is blocked too.
+bool exposed_to_rain(RuleContext& ctx, Vec3 feet, std::int32_t pose) {
+    if (ctx.dimension() != contracts::DimensionId::overworld) return false;
+    auto cell = contracts::block_of({feet.x, body(feet, pose).max_y, feet.z});
+    cell.y = std::max(cell.y, ctx.world().min_y);
+    for (; cell.y < ctx.world().min_y + ctx.world().height; ++cell.y) {
+        const auto b = read(ctx, cell);
+        if (b.is_air()) continue;
+        if (b.is(BlockType::water) || is_lava(b) || waterlogged_block(b) ||
+            !physics::collision_boxes(b, ctx.bundle().schema.content_release).empty()) return false;
+    }
+    return true;
+}
+
+void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool raining) {
     auto& s = p.living;
     const auto c = contact(ctx, p.position, pose.id());
     const auto burn = [&] {
@@ -379,6 +395,9 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
         blocks();
     }
     if (s.dead) return;
+    // Client/fire: rain puts the player out after any burn due this
+    // tick, as soon as the rain becomes visible.
+    if (raining && s.fire_ticks > 0 && exposed_to_rain(ctx, p.position, pose.id())) s.fire_ticks = damage::not_burning;
     if (c.lava) p.fall_distance *= 0.5;
     if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
     if (suffocates(ctx, p.position, pose.id())) hit(ctx, inv, p, Harm::in_wall, 1);
@@ -491,11 +510,11 @@ void consume(RuleContext& ctx, PlayerAvatar& p, std::uint16_t item) {
     living::finish_tick(p.living);
 }
 
-void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose) {
+void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool raining) {
     auto& s = p.living;
     if (s.dead) return;
     living::begin_tick(s);
-    if (p.game_mode == survival) environment(ctx, inv, p, pose);
+    if (p.game_mode == survival) environment(ctx, inv, p, pose, raining);
     else {
         s.fire_ticks = damage::not_burning;
         s.air = damage::breathe(s.air, false).air;
