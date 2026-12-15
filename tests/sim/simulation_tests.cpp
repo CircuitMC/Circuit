@@ -196,6 +196,8 @@ public:
         inner_->advance(kept);
     }
     Tick time() const override { return inner_->time(); }
+    circuit::runtime::Globals globals() const override { return inner_->globals(); }
+    const circuit::gameplay::MapData* map(std::int32_t id) const override { return inner_->map(id); }
     const std::vector<TraceRecord>& trace() const override { return inner_->trace(); }
     WorldDump dump() const override {
         auto state = inner_->dump();

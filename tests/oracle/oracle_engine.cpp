@@ -47,6 +47,13 @@ public:
     contracts::Tick time() const override { return oracle_->time(); }
     const std::vector<contracts::TraceRecord>& trace() const override { return oracle_->trace(); }
     gameplay::WorldDump dump() const override { return after_; }
+    runtime::Globals globals() const override {
+        return {after_.weather, after_.day_time, gameplay::game_rule_value(bundle_, after_.game_rules, "doDaylightCycle") != 0};
+    }
+    const gameplay::MapData* map(std::int32_t id) const override {
+        const auto it = std::ranges::find(after_.maps, id, &gameplay::MapData::id);
+        return it == after_.maps.end() ? nullptr : &*it;
+    }
     const runtime::ChangeFeed& changes() const override { return feed_; }
 
     const std::vector<contracts::TraceRecord>& events() const override {
