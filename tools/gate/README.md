@@ -6,10 +6,10 @@ A gate is a list of steps. Each step ends as `PASS`, `FAIL` or `NOT-RUN`, the ga
 | --- | --- | --- |
 | T1 | every step, in the lane's worktree | `tools/gate/t1.sh [scenario...]` |
 | T2 | every merge into `main` | `tools/gate/t2.sh --tree <checkout> --work <directory>` |
-| T3 | nightly on `main` | T2 plus `tools/gate/scenarios.py run --all` |
+| T3 | nightly on `main` | `tools/gate/t3.sh --tree <checkout> --work <directory>` |
 | T4 | end of a stage | T3 plus that stage's exit conditions |
 
-T3 and T4 are combinations of the commands below; they have no script of their own.
+T4 also requires a review of stage-specific evidence.
 
 ## What every tier checks
 
@@ -92,3 +92,17 @@ The manifest is rejected when a scenario and version has two lines, when a scena
 ## Shared functions: `lib.sh`
 
 `tools/check.sh --lane` and the tier scripts source `lib.sh` for the step records, the build with its warning count, the side-by-side program runner and the summary.
+
+## T3 and selected client suites
+
+`bash tools/gate/t3.sh --tree . --work /absolute/path/outside/the/checkout` runs all four T2 configurations for one commit. It then exercises the debug export, verifying its executable digest again at the end. T3 accepts the T2 revision and parallelism options. It rejects working files and partial build or client selections. Set `CIRCUIT_CLIENT_JOBS` to run multiple independent protocol servers, each with its own world, port and simulation thread. Leave enough free ports above `CIRCUIT_PORT_BASE` (default 25600). Use a test network isolated from public interfaces. Never enable local commands on a shared server.
+
+For a lane, pass one or more `--case GROUP/NAME` options to T1. For example, `bash tools/gate/t1.sh --case client/smoke --case replay/craft` runs the lane checks and both suites on each supported version. Select both lighting scripts together. The existing name and tag selectors still run standalone protocol probes.
+
+The independent inventory in `clients.txt` pins the script or probe bundle digest, step count and applicable references. The harnesses, captures and official outputs remain external. Each invocation creates a fresh results directory. Only a complete run produces `passed.json`. A reference check alone cannot produce it.
+
+* **Protocol** uses the manifest and paths documented above. A probe bundle includes its arguments, environment overrides, expected exit, comparer and pack files. The gate starts a fresh offline server with player rules and loopback commands for each pair. It checks the actual output with the registered comparer twice.
+* **Client** requires an executable `CIRCUIT_CLIENT_RUNNER`. It receives four positional arguments, the debug export, a new output directory, version and scenario. It must launch the matching client on the built server, write the executed script as `NAME.txt` and the complete numbered client report as `NAME.report`. Smoke also writes the `reopen` and `location` scripts and reports after two restarts, with all three shutdown ticks in `ticks`. The single `lighting` invocation writes two result directories `light-build` and `light-check` with the corresponding scripts, reports, `samples.txt`, count in `samples` and digest in `sha256`. The imported showcase fixture targets 1.21.8.
+* **Replay** requires `CIRCUIT_REPLAY_RUNNER` with the same arguments. For `craft`, write the 48-step output to `actual.out`. For `v0-a` and `v0-b`, replay the fixed input and timing decisions twice and require identical output. Write outbound records to `actual` and include `events` and `frames` counts. Include the input digest in `script` and the output digest in `sha256`.
+
+Both external runners must exit successfully and write `result.json` with `version`, the unprefixed `suite`, integer `steps`, `result` equal to `PASS`, and the fields above. A missing, skipped, duplicate or mismatched case fails the run. Keep the scripts, worlds, reports and logs outside the public tree.

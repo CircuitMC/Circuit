@@ -78,4 +78,5 @@ if ((failures)); then
     echo "gate_program_list_tests: $failures failed"
     exit 1
 fi
+python3 -B "$root/tests/tools/client_gate_tests.py" || exit 1
 echo "gate_program_list_tests: OK"
