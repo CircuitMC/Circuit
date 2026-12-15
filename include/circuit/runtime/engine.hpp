@@ -112,7 +112,8 @@ public:
     // never consumes a result. At construction (including restore) there
     // is no previous tick to publish, and all change and event lists are empty.
 
-    // The trace of the last tick.
+    // The trace of the last tick, empty when diagnostics are disabled.
+    // events() always retains the same keys, payloads and order.
     [[nodiscard]] virtual const std::vector<contracts::TraceRecord>& trace() const = 0;
     // The canonical state at the end of the last tick; an engine restored
     // from it continues exactly as this one would.
@@ -139,6 +140,9 @@ public:
     // A block entity, or nullopt where the position has none.
     [[nodiscard]] virtual contracts::Result<std::optional<gameplay::BlockEntity>> block_entity(contracts::DimensionId level,
                                                                                                contracts::BlockPos pos) const = 0;
+    // Owned inventory at the end of the tick, absent exactly when the
+    // canonical state has no inventory for this key.
+    [[nodiscard]] virtual std::optional<gameplay::PlayerInventory> player(contracts::PlayerKey key) const;
     // An entity of the level; nullopt when it is in no level or another one.
     [[nodiscard]] virtual std::optional<gameplay::Entity> entity(contracts::DimensionId level, contracts::EntityId id) const = 0;
     // Block and sky light as read by the rules during the last tick, from

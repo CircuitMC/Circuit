@@ -49,8 +49,11 @@ std::pair<std::uint8_t, std::uint8_t> StrictWorld::sample(DimensionId id, BlockP
 
 class StrictEngine final : public Engine {
 public:
-    StrictEngine(const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options, const WorldDump* state)
-        : bundle_(bundle), world_(bundle_, seed, options, state) {}
+    StrictEngine(const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options, const WorldDump* state,
+                 bool full_trace)
+        : bundle_(bundle), world_(bundle_, seed, options, state) {
+        world_.full_trace = full_trace;
+    }
 
     void advance(const std::vector<contracts::Command>& commands) override {
         world_.advance(commands);
@@ -65,9 +68,13 @@ public:
 
     Tick time() const override { return world_.current.time; }
     WorldDump dump() const override { return world_.current; }
-    const std::vector<contracts::TraceRecord>& trace() const override { return world_.records; }
+    const std::vector<contracts::TraceRecord>& trace() const override {
+        static const std::vector<contracts::TraceRecord> empty;
+        return world_.full_trace ? world_.records : empty;
+    }
     const ChangeFeed& changes() const override { return changes_; }
     const std::vector<contracts::TraceRecord>& events() const override {
+        if (!world_.full_trace) return world_.records;
         if (!events_) events_ = visible_events(trace());
         return *events_;
     }
@@ -102,6 +109,7 @@ public:
         if (auto* be = world_.level(id).find(pos)) return std::optional(*be);
         return std::optional<BlockEntity>{};
     }
+    std::optional<PlayerInventory> player(PlayerKey key) const override { return inventory(world_.current, key); }
     std::optional<Entity> entity(DimensionId id, EntityId key) const override {
         if (auto* e = world_.level(id).find(key)) return *e;
         return std::nullopt;
@@ -170,7 +178,13 @@ namespace circuit::runtime {
 
 EngineFactory strict_engine_factory() {
     return [](const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options, const gameplay::WorldDump* state) {
-        return std::make_unique<detail::StrictEngine>(bundle, seed, options, state);
+        return std::make_unique<detail::StrictEngine>(bundle, seed, options, state, true);
+    };
+}
+
+EngineFactory server_engine_factory() {
+    return [](const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options, const gameplay::WorldDump* state) {
+        return std::make_unique<detail::StrictEngine>(bundle, seed, options, state, false);
     };
 }
 
