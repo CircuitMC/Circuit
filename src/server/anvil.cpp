@@ -718,11 +718,12 @@ private:
             for (const auto& be : list->items())
                 if (be.type() == TagType::compound)
                     if (auto ok = read_block_entity(c.pos, be, where); !ok) return ok;
+        std::map<BlockPos, std::string> registry_targets;
         for (const auto& [key, fluid] : {std::pair{"block_ticks", false}, std::pair{"fluid_ticks", true}})
             if (const auto* list = child(root, key, TagType::list))
                 for (const auto& t : list->items())
                     if (t.type() == TagType::compound)
-                        if (auto ok = read_tick(c.pos, t, fluid, where); !ok) return ok;
+                        if (auto ok = read_tick(c.pos, t, fluid, where, registry_targets); !ok) return ok;
         if (const auto* post = child(root, "PostProcessing", TagType::list))
             for (const auto& l : post->items())
                 if (!l.items().empty()) {
@@ -976,7 +977,8 @@ private:
         return {};
     }
 
-    std::expected<void, std::string> read_tick(ChunkPos chunk, const Tag& t, bool fluid, const std::string& where) {
+    std::expected<void, std::string> read_tick(ChunkPos chunk, const Tag& t, bool fluid, const std::string& where,
+                                               std::map<BlockPos, std::string>& registry_targets) {
         const auto id = text(t, "i").value_or("");
         const auto x = integer(t, "x"), y = integer(t, "y"), z = integer(t, "z"), delay = integer(t, "t");
         if (!x || !y || !z || !delay) return std::unexpected(std::format("{}: malformed scheduled tick", where));
@@ -995,6 +997,20 @@ private:
         if (!type) {
             unsupported(std::format("scheduled tick of {}", id));
             return {};
+        }
+        if (!fluid && *type == BlockType::other) {
+            // Check the name before a stale tick can take the current block's
+            // slot. All registry targets share one internal type at this cell.
+            auto [target, first] = registry_targets.try_emplace(pos, id);
+            if (first) {
+                // With the block gone, retain a single inert tick as before.
+                if (const auto here = block_at(pos); here && here->is(BlockType::other))
+                    target->second = content_.block_name(*here);
+            }
+            if (target->second != id) {
+                unsupported(std::format("stale scheduled tick of {}", id));
+                return {};
+            }
         }
         const auto due = *delay < 0 ? static_cast<contracts::Tick>(std::max<std::int64_t>(0, static_cast<std::int64_t>(time_) + *delay))
                                     : time_ + static_cast<contracts::Tick>(*delay);
