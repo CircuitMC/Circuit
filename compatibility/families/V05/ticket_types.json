@@ -14,9 +14,10 @@
     "trace/unload_reload",
     "observation/chunk_levels"
   ],
-  "note": "The start ticket uses level 32 - spawnChunkRadius and is absent at zero. A valid radius change updates the ticket in the same live tick. Each player has a loading ticket over the view distance (level 31) and a simulation ticket (level 31 - simulation distance). Forced tickets persist across restarts.",
+  "note": "The start ticket uses level 32 - spawnChunkRadius and is absent at zero. A valid radius change updates the ticket in the same live tick. Each player has a loading ticket over the view distance (level 31) and a simulation ticket (level 31 - simulation distance). Local /forceload commands mark overworld columns with permanent level 31 tickets. Circuit keeps these tickets across restarts on both versions.",
   "deviations": [
-    "Only the trace runner translates /forceload into forced tickets. The live server has no /forceload command.",
+    "The live command is limited to the overworld and rejects a loading ring outside the border. Anvil conversion does not preserve forced loading.",
+    "Simple restart checks retained the marks on both official versions. On official 1.21.4, a fresh world reopened with no marks after an addition followed by a duplicate addition or a removal that changed nothing. Circuit retains the mark.",
     "The settled spawn rings match both observations. Loading is synchronous, while the 1.21.4 observation took an extra tick to finish loading at radius three.",
     "post-teleport, portal, ender pearl and dragon tickets have their types and levels but nothing creates them yet"
   ]

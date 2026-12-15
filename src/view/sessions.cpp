@@ -192,7 +192,11 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         out.kick(id, "Invalid session spawn");
         return;
     }
-    if (next_ticket_ >= UINT32_MAX) throw std::overflow_error("player ticket IDs exhausted");
+    // Leave a representable next ticket in the signed checkpoint field.
+    if (next_ticket_ > INT32_MAX - 2) {
+        out.kick(id, "Player ticket IDs exhausted");
+        return;
+    }
     if (duplicate != online_.end()) {
         const auto former = duplicate->second;
         out.kick(former, "You logged in from another location");

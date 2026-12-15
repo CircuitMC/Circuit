@@ -157,6 +157,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     // Only the explicitly enabled loopback server dispatches these commands.
     // Use complete tokens and never interpret an arbitrary target as the sender.
     if (text.size() > 1024) return;
+    if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
     const auto args = split(text);
     if (extra_command(sender, args, out, engine)) return;
