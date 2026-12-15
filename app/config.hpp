@@ -13,7 +13,7 @@ namespace circuit::app {
 struct Config {
     std::string address{"127.0.0.1"}, version{"java-1.21.8"}, motd{"A Circuit server"};
     std::uint16_t port{25565};
-    bool offline{}, player_rules{};
+    bool offline{}, player_rules{}, allow_local_commands{};
     std::uint8_t view{6}, simulation{4}, game_mode{}, difficulty{1};
     std::int32_t players{20}, compression{256}, pause_seconds{60};
     std::size_t connections{256}, queued_bytes{16 << 20};

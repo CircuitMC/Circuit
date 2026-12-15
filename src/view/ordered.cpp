@@ -120,9 +120,11 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     auto send = [&](const std::vector<ConnId>& ids, const net::Bytes& bytes) {
         if (!ids.empty()) out.send(ids, out.share(bytes));
     };
+    std::optional<ConnId> clicking;
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
         if (observe) observe(e);
+        if (e.kind == TraceKind::command_applied || e.kind == TraceKind::command_rejected) clicking.reset();
         if (e.dimension != level) continue;
         const auto pos = e.pos;
         const Vec3 center{pos.x + 0.5, pos.y + 0.5, pos.z + 0.5};
@@ -144,7 +146,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     if (!number || (a.id != id && !other.others.contains(a.id))) continue;
                     out.send(id, wire_.take_item_entity(*number, a.id == id ? self : other.others.at(a.id), a.count));
                 }
+            } else if (a.creative_slot) {
+                // The sender already displays the accepted creative slot.
+                // A later change in the same tick can still supersede it.
+                const auto& [slot, value] = *a.creative_slot;
+                client.predictions[slot] = value;
+                if (slot >= 1 && slot <= 4) ++client.grid_resends;
             } else if (a.click) {
+                clicking = a.id;
                 const auto& click = *a.click;
                 if (click.unknown || click.state != client.state) client.resync = true;
                 for (const auto& [slot, prediction] : click.changed) {
@@ -212,7 +221,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (owner == online_.end()) break;
             auto& client = clients_.at(owner->second);
             if (e.kind == player_slot_changed) {
-                if ((e.c >> 48) <= player_slots) client.dirty.insert(static_cast<int>(e.c >> 48));
+                const auto slot = static_cast<int>(e.c >> 48);
+                if (slot <= player_slots) client.dirty.insert(slot);
+                if (clicking == owner->second && slot >= 1 && slot <= 4) ++client.grid_resends;
             } else if (e.kind == player_experience_changed) client.experience = true;
             else if (!client.levelup || engine.time() - *client.levelup > 100) {
                 client.levelup = engine.time();

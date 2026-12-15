@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/view/sessions.hpp"
+#include "../../src/server/server_data.hpp"
 #include "../support/check.hpp"
 #include "../support/net_fakes.hpp"
 #include "../support/scenario.hpp"
@@ -29,14 +30,21 @@ struct Host {
     net::ConnId id{};
     std::size_t read{};
 
-    Host(const char* version, std::string_view rules, const WorldDump* state = nullptr, std::uint8_t mode = 0)
+    Host(const char* version, std::string_view rules, const WorldDump* state = nullptr, std::uint8_t mode = 0,
+         bool commands = false, std::shared_ptr<const server::ServerData> data = {})
         : bundle(**BundleRegistry::select_for_replay(version, rules)),
-          sessions(bundle, {2, 2, 1, 64, 1000, start, mode}, queue), wire(bundle.protocol) {
+          sessions(bundle, [&] {
+              view::Sessions::Config config{2, 2, 1, 64, 1000, start, mode};
+              config.allow_local_commands = commands;
+              config.data = data;
+              return config;
+          }(), queue), wire(bundle.protocol) {
         WorldDump initial{};
         initial.next_entity_id = 1;
         initial.entity_namespace = ns;
         runtime::EngineOptions options;
         options.overworld_floor_y = -1;
+        if (data) options.data = data->game;
         engine = runtime::server_engine_factory()(bundle, 7, options, state ? state : &initial);
         sessions.restore(engine->dump());
     }
@@ -47,6 +55,13 @@ struct Host {
         return writer;
     }
     void input(Bytes packet) { network.receive(id, std::move(packet)); }
+    void command(std::string_view text) { input(play("chat_command").string(text, 32767).take()); }
+    int item(std::uint16_t kind) const {
+        return protocol::ContentTables::for_protocol(bundle.protocol)->item_id(items::info(kind)->name).value();
+    }
+    void give(int slot, std::uint16_t kind, int count = 1) {
+        input(play("set_creative_mode_slot").i16(slot).varint(count).varint(item(kind)).varint(0).varint(0).take());
+    }
     void confirm(int number) { input(play("accept_teleportation").varint(number).take()); }
     void join() {
         auto peer = network.connect(bundle.protocol);
@@ -81,6 +96,174 @@ struct Host {
         return result;
     }
 };
+
+CIRCUIT_TEST("local commands restrict teleport targets, publication and admission across generations") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host off(version, player_rules);
+        off.join();
+        off.command("tp 39 0 0");
+        off.command("gamemode creative");
+        off.tick();
+        require(off.sessions.find(off.id)->position == spawn && !off.sessions.find(off.id)->profile.game_mode,
+                "local commands disabled by default");
+
+        for (auto rules : {identity_rules, player_rules}) {
+            Host h(version, rules, nullptr, 0, true);
+            h.join();
+            h.tick();
+            const int position = h.packet("player_position");
+            h.selected({});
+            for (auto text : {"tp", "tp Alice", "tp 1x 2 3", "tp Bob 0 0 0", "tp 0 nan 0", "tp 2.5 3.0 -40000000",
+                              "tp @a 0 0 0", "tp Alice 1 1 1 0 -inf", "gamemode creative Bob", "gamemode creative extra stuff"})
+                h.command(text);
+            h.tick();
+            require(h.sessions.find(h.id)->position == spawn && !h.sessions.find(h.id)->profile.game_mode &&
+                    h.selected({position}).empty(), "refuse malformed, nonfinite and other targets");
+            h.command("tp 112 0 -8");
+            h.move(2.5);
+            h.tick();
+            const Vec3 far{112.5, 0., -7.5};
+            require(h.selected({position}) == std::vector<Bytes>{h.wire.player_position(2, far, 0, 0)}, "teleport and center integers");
+            const auto state = h.engine->dump();
+            require(state.tickets.size() == 2 && state.tickets[0].center == ChunkPos{7, -1} &&
+                    state.tickets[1].center == state.tickets[0].center && state.overworld().presences.at(0).position == far,
+                    "tickets and presence move together");
+            h.confirm(1);
+            h.move(3.5);
+            h.tick();
+            require(h.sessions.find(h.id)->awaiting_position && h.sessions.find(h.id)->position == far,
+                    "old confirmation cannot unlock the camera");
+            h.confirm(2);
+            h.tick();
+            require(!h.sessions.find(h.id)->awaiting_position, "current confirmation");
+            h.command("tp Alice 0.5 0 0.5 -90 15");
+            h.tick();
+            h.tick();
+            require(h.selected({position}) == std::vector<Bytes>{h.wire.player_position(3, spawn, -90, 15)},
+                    "turn on another column");
+            h.confirm(3);
+            h.tick();
+            require(!h.sessions.find(h.id)->awaiting_position && h.sessions.find(h.id)->position == spawn,
+                    "second confirmation");
+            if (rules == player_rules) {
+                h.move(6.5);
+                h.command("tp @s 1.5 0 1.5");
+                h.command("gamemode creative");
+                h.network.leave(h.id);
+                h.join();
+                h.tick();
+                const auto a = h.engine->player(player)->avatar.value();
+                const auto& p = *h.sessions.find(h.id);
+                require(a.position == Vec3{1.5, 0., 1.5} && p.position == a.position && p.awaiting_position &&
+                        a.game_mode == 1 && p.profile.game_mode == 1, "ordered handoff includes teleport and mode");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("local commands change modes and drive the own inventory crafting sequence on both protocols") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        Host predicted(version, player_rules, nullptr, 1, true, data);
+        predicted.join();
+        predicted.tick();
+        predicted.selected({});
+        predicted.give(9, items::oak_log, 3);
+        predicted.command("gamemode survival");
+        predicted.tick();
+        const std::vector<int> updates{predicted.packet("container_set_content"), predicted.packet("container_set_slot"),
+                                       predicted.packet("set_cursor_item")};
+        const auto log = [&](protocol::Writer& w, int n) {
+            if (n == 0) {
+                w.u8(0);
+                return;
+            }
+            if (bundle.protocol == 769) w.varint(n).varint(predicted.item(items::oak_log));
+            else w.boolean(true).varint(predicted.item(items::oak_log)).varint(n);
+            w.varint(0).varint(0);
+        };
+        const auto place = [&](int state, int slot, int button, int count, int carried) {
+            auto w = predicted.play("container_click");
+            w.varint(0).varint(state).i16(slot).i8(button).varint(0).varint(1).i16(slot);
+            log(w, count);
+            log(w, carried);
+            predicted.input(w.take());
+            predicted.tick();
+            return predicted.selected(updates);
+        };
+        require(place(1, 9, 0, 0, 3).empty(), "accepted creative slot and correct prediction produce no echoes");
+        const server::WireStack planks{predicted.item(items::oak_planks), 4};
+        require(place(1, 1, 1, 1, 2) == std::vector<Bytes>{predicted.wire.container_slot(0, 2, 0, planks)} &&
+                place(2, 1, 0, 3, 0) == std::vector<Bytes>{predicted.wire.container_slot(0, 3, 0, planks)},
+                "even an unchanged result advances its state number when the input changes");
+
+        Host h(version, player_rules, nullptr, 0, true, data);
+        h.join();
+        h.tick();
+        h.selected({});
+        h.command("gamemode creative");
+        h.give(9, items::oak_log, 3);
+        h.give(10, items::honey_bottle, 2);
+        h.give(11, items::iron_ingot, 2);
+        h.command("gamemode survival");
+        h.tick();
+        const auto packets = h.selected({h.packet("game_event"), h.packet("player_abilities"),
+                                         h.packet("container_set_slot"), h.packet("container_set_content")});
+        h.give(12, items::diamond, 64);
+        h.tick();
+        require(h.selected({h.packet("container_set_content")}).size() == 1, "refused survival slot resends inventory");
+        const auto inventory = [&] { return h.engine->player(player).value(); };
+        require(inventory().slots[12].empty() && inventory().avatar->game_mode == 0, "slot changes follow mode in admission order");
+        const auto creative = h.wire.player_abilities(0x0d, 0.05f, 0.1f);
+        const auto survival = h.wire.player_abilities(0, 0.05f, 0.1f);
+        require(packets == std::vector<Bytes>{creative, h.wire.game_event(3, 1), creative, survival,
+                                             h.wire.game_event(3, 0), survival}, "abilities and mode in order");
+
+        const auto click = [&](int slot, int button = 0, int mode = 0) {
+            // A stale state still applies the operation but forces a full
+            // update of the resulting slots and cursor.
+            h.input(h.play("container_click").varint(0).varint(0).i16(slot).i8(button).varint(mode).varint(0).u8(0).take());
+            h.tick();
+            const auto inv = inventory();
+            const auto wire_item = [&](const ItemStack& item) {
+                return item.empty() ? server::WireStack{} : server::WireStack{h.item(item.item), item.count, item.damage, item.components};
+            };
+            std::vector<server::WireStack> slots;
+            for (const auto& item : inv.slots) slots.push_back(wire_item(item));
+            const auto frames = h.selected({h.packet("container_set_content")});
+            require(frames.size() == 1, "stale state resends exactly one inventory");
+            auto packet = protocol::open_packet(frames.front()).value();
+            require(packet.fields.varint().value() == 0, "own inventory");
+            const auto state = packet.fields.varint().value();
+            require(state > 0 && frames[0] == h.wire.container_content(0, state, slots, wire_item(inv.cursor)),
+                    "full correction contains the authoritative result and cursor");
+        };
+        click(9);
+        click(1, 1);
+        require(inventory().slots[0] == ItemStack{items::oak_planks, 4} && inventory().cursor == ItemStack{items::oak_log, 2}, "split log");
+        click(1);
+        click(0);
+        require(inventory().cursor == ItemStack{items::oak_planks, 4} && inventory().slots[1].count == 2, "take result");
+        click(20);
+        click(0, 0, 1);
+        require(inventory().slots[20] == ItemStack{items::oak_planks, 12} && inventory().slots[1].empty() &&
+                inventory().slots[0].empty(), "shift craft");
+        click(11);
+        click(1, 1);
+        click(4, 1);
+        require(inventory().slots[0] == ItemStack{items::shears, 1}, "diagonal shears");
+        click(0, 2, 2);
+        require(inventory().slots[38] == ItemStack{items::shears, 1} && inventory().slots[0].empty(), "hotbar swap");
+        click(10);
+        click(2);
+        require(inventory().slots[0] == ItemStack{items::sugar, 3}, "honey");
+        click(0, 0, 1);
+        require(inventory().slots[2] == ItemStack{items::glass_bottle, 1} && inventory().slots[0].empty(), "remainder");
+    }
+}
 
 CIRCUIT_TEST("persistent view snapshots the complete transient stack at birth and return") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {

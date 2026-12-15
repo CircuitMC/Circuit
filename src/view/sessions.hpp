@@ -29,6 +29,7 @@ public:
         std::chrono::milliseconds keep_alive_timeout{30000};
         std::shared_ptr<const server::ServerData> data{};
         std::function<bool(protocol::Uuid)> entity_occupied{};
+        bool allow_local_commands{};
     };
 
     struct Player {
@@ -88,6 +89,9 @@ private:
     void request_move(Player& player, const server::intent::Move& move);
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
     void leave(net::ConnId id, net::Outbox& out);
+    void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
+    void send_position(Player& p, net::Outbox& out);
+    void change_mode(Player& p, std::uint8_t mode, net::Outbox& out);
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
 
@@ -95,7 +99,7 @@ private:
         Clock::time_point sent;
         std::optional<std::int64_t> challenge{};
         std::int32_t teleport{1};
-        bool sprinting{}, moving{}, correction{}, awaiting_resume{};
+        bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{};
         std::optional<contracts::PlayerMove> motion{};
         std::optional<std::tuple<float, std::int32_t, float>> health{};
         std::vector<std::int32_t> acknowledgements{};
@@ -103,6 +107,7 @@ private:
         std::int32_t state{};
         std::map<int, std::optional<server::WireStack>> predictions{};
         std::set<int> dirty{};
+        std::size_t grid_resends{};
         bool resync{}, experience{}, initialized{};
         std::optional<contracts::Tick> levelup{};
         std::map<net::ConnId, std::int32_t> others{};
@@ -115,6 +120,7 @@ private:
         std::optional<contracts::EntityId> collected{};
         std::int32_t count{};
         std::optional<server::intent::ContainerClick> click{};
+        std::optional<std::pair<int, server::WireStack>> creative_slot{};
     };
     void pulse(net::Outbox& out);
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
@@ -144,9 +150,9 @@ private:
     std::map<net::ConnId, Player> players_;
     std::map<protocol::Uuid, net::ConnId> online_;
     // An old connection can leave before its last commands reach the
-    // simulation. Carry only the selected slot and need for a position
+    // simulation. Carry the selected slot, mode and need for a position
     // verdict across this boundary, never the proposed coordinates.
-    struct Departure { std::uint8_t held; bool movement; };
+    struct Departure { std::uint8_t held, mode; bool movement; };
     std::map<protocol::Uuid, Departure> departures_;
     std::map<net::ConnId, Client> clients_;
     std::set<net::ConnId> moved_;

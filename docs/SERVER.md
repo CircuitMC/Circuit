@@ -21,6 +21,8 @@ New overworld columns have one stone layer. Protocol clients can join, confirm t
 
 The default rules check basic movement distance and world boundaries. Players keep their inventory across a saved restart and return to the world spawn on each login. The default mode is survival. Set `game-mode=creative` in a configuration file for creative inventory actions. Full survival gameplay and container screens remain under development.
 
+To test locally, enable `allow-local-commands=true` in a private offline configuration. Anyone who can reach that listener may use `/tp <x> <y> <z>`, `/tp @s <x> <y> <z> <yaw> <pitch>`, `/gamemode creative`, `/gamemode survival`, `/difficulty <name>` and `/gamerule <name> <value>`. Teleports use absolute coordinates. Mode changes and teleports apply to the sender. Difficulty and rule changes affect everyone in the world. Keep this option disabled when forwarding connections.
+
 ## Configuration
 
 Pass a UTF-8 text file with `--config <path>`. Use one `key=value` per line. Blank lines and lines starting with `#` are ignored. Command-line values override the file. Additional `--data-pack` entries follow any packs in the file.
@@ -54,6 +56,7 @@ game-rule.spawnChunkRadius=1
 | `view-distance`, `simulation-distance` | 6, 4 | Sent radius of 2–32 chunks and simulated radius of 1–8 |
 | `pause-when-empty-seconds` | 60 | Delay until simulation pauses without players. Zero or less disables pausing |
 | `game-mode` | `survival` | Initial `survival` or `creative` mode |
+| `allow-local-commands` | `false` | Give every connected player access to the local testing commands. Requires offline login and a literal `127.0.0.1` or `::1` bind address |
 | `difficulty` | `easy` | `peaceful`, `easy`, `normal` or `hard` |
 | `seed`, `floor-y` | 1, −61 | New worlds retain these values across restarts |
 | `game-rule.<name>` | Bundle defaults | Initial boolean or integer rule value for a new world |

@@ -143,7 +143,12 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             for (const auto& item : c.items) slots.push_back(stack(item));
             out.send(id, wire_.container_content(0, next(), slots, stack(inventory.cursor)));
         } else {
+            // Each changed crafting input advances the result state id,
+            // even if the result matches the prediction or is unchanged.
+            for (std::size_t i = 0; i < c.grid_resends; ++i)
+                out.send(id, wire_.container_slot(0, next(), 0, stack(c.items[0])));
             for (const auto& [slot, _] : c.predictions) c.dirty.insert(slot);
+            if (c.grid_resends) c.dirty.erase(0);
             for (auto slot : c.dirty) {
                 const auto correct = stack(slot == player_slots ? inventory.cursor : c.items[slot]);
                 const auto prediction = c.predictions.find(slot);
@@ -153,6 +158,7 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             }
         }
         if (c.experience) out.send(id, wire_.set_experience(inventory.xp_progress, inventory.xp_level, inventory.xp_total));
+        c.grid_resends = 0;
         c.predictions.clear();
         c.dirty.clear();
         c.resync = c.experience = false;
