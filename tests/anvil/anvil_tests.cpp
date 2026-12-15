@@ -936,7 +936,8 @@ int main() {
     });
 
     const auto drop_world = [&](std::int32_t version, std::int16_t health, std::int16_t fire,
-                                bool invulnerable = false, std::int32_t cooldown = 0) {
+                                bool invulnerable = false, std::int32_t cooldown = 0,
+                                std::optional<std::int32_t> damage = {}) {
         auto column = chunk({0, 0}, {block("minecraft:air")});
         column.set("DataVersion", Tag::int_(version));
         const auto source = hand_made_world(root / std::format("drop-{}", version), {{{0, 0}, std::move(column)}}, level_dat(version));
@@ -958,8 +959,14 @@ int main() {
         drop.set("Fire", Tag::short_(fire));
         drop.set("Invulnerable", Tag::boolean(invulnerable));
         drop.set("PortalCooldown", Tag::int_(cooldown));
-        stack.set("id", Tag::string("minecraft:stone"));
-        stack.set("count", Tag::int_(3));
+        stack.set("id", Tag::string(damage ? "minecraft:diamond_pickaxe" : "minecraft:stone"));
+        stack.set("count", Tag::int_(damage ? 1 : 3));
+        if (damage) {
+            auto components = Tag::compound();
+            components.set("minecraft:max_damage", Tag::int_(100000));
+            components.set("minecraft:damage", Tag::int_(*damage));
+            stack.set("components", std::move(components));
+        }
         drop.set("Item", std::move(stack));
         auto list = Tag::list(TagType::compound);
         list.push(std::move(drop));
@@ -1021,6 +1028,34 @@ int main() {
                         simplified->report.unsupported.size() == 1 &&
                         simplified->report.unsupported.begin()->first.contains(field), "substitution is explicit and reported");
             }
+        }
+    });
+
+    suite.run("Anvil refuses damage that would wrap inside an item stack", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto check = [&](const fs::path& dir) {
+                auto result = anvil::import_world(dir, selected);
+                require(result.has_value(), result ? "" : result.error());
+                const auto& entities = result->state.overworld().entities;
+                require(entities.size() == 1 && entities.front().item().stack.damage == 65535 &&
+                        entities.front().item().stack.components.typed().max_damage == 100000,
+                        "the largest representable damage and the custom maximum survive");
+                return restore_engine(selected, 42, result->state);
+            };
+            auto engine = check(drop_world(selected.data_version, 5, 0, false, 0, 65535));
+            const auto target = root / std::format("damage-{}", version);
+            auto saved = anvil::export_world(engine->dump(), selected, target, {.level_name = "damage", .seed = 42});
+            require(saved.has_value(), saved ? "" : saved.error());
+            check(target);
+            const auto source = drop_world(selected.data_version, 5, 0, false, 0, 65536);
+            const auto rejected = anvil::import_world(source, selected);
+            require(!rejected && rejected.error().contains("minecraft:damage"),
+                    "damage above 65535 cannot be rounded down even when below the custom maximum");
+            const auto simplified = anvil::import_world(source, selected, {.unsupported = anvil::Unsupported::substitute});
+            require(simplified && simplified->state.overworld().entities.empty() && simplified->report.unsupported.size() == 1 &&
+                    simplified->report.unsupported.begin()->first.contains("minecraft:damage"),
+                    "substitution reports the dropped stack instead of silently repairing it");
         }
     });
 

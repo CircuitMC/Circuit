@@ -362,7 +362,9 @@ public:
         if (count < 1 || count > std::min<std::int64_t>(contracts::max_stack_size, gameplay::items::max_stack(s)))
             return std::unexpected(std::format("item stack of {}", count));
         s.count = static_cast<std::uint8_t>(count);
-        if (damage && (*damage < 0 || *damage > gameplay::items::max_damage(s)))
+        // A custom maximum can exceed the width of the stored damage counter.
+        if (damage && (*damage < 0 || *damage > std::numeric_limits<decltype(s.damage)>::max() ||
+                       *damage > gameplay::items::max_damage(s)))
             return std::unexpected("item component minecraft:damage with an invalid value");
         s.damage = static_cast<std::uint16_t>(damage.value_or(0));
         return s;
