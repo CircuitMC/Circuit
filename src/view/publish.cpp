@@ -3,6 +3,7 @@
 #include "avatar.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace circuit::view {
@@ -44,12 +45,40 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             std::erase_if(ids, [&](auto id) { return sent->second.contains(id); });
         return ids;
     };
-    for (const auto& change : engine.changes().blocks) {
+    // One fill can exceed the per-peer frame limit even though all its
+    // changes fit in a few section packets. Keep the ordered single-block
+    // stream for small ticks. G12 gives each position's final state once.
+    using Section = std::pair<ChunkPos, std::int32_t>;
+    std::map<Section, std::vector<const runtime::ChangeFeed::Block*>> sections;
+    const auto& blocks = engine.changes().blocks;
+    constexpr auto section_volume = 16 * 16 * 16;
+    for (const auto& change : blocks) {
         if (change.level != level) continue;
+        if (blocks.size() >= section_volume) {
+            sections[{chunk_of(change.pos), change.pos.y >> 4}].push_back(&change);
+            continue;
+        }
         const auto ids = old(change.pos);
         if (ids.empty()) continue;
         protocol::Writer packet;
         wire_.block_update(packet, wire_pos(change.pos), palette().wire(change.state));
+        out.send(ids, out.share(packet.bytes()));
+    }
+    for (const auto& [section, changes] : sections) {
+        const auto& [column, y] = section;
+        const auto ids = old(chunk_origin(column, y * 16));
+        if (ids.empty()) continue;
+        // Signed section coordinates use 22, 22 and 20 bits in XZY order.
+        const auto packed = ((std::uint64_t(column.x) & 0x3fffff) << 42) |
+                            ((std::uint64_t(column.z) & 0x3fffff) << 20) | (y & 0xfffff);
+        protocol::Writer packet;
+        packet.varint(wire_.ids().id(protocol::State::play, protocol::Bound::clientbound, "section_blocks_update"))
+              .i64(std::bit_cast<std::int64_t>(packed)).varint(static_cast<std::int32_t>(changes.size()));
+        for (const auto* change : changes) {
+            const auto [x, height, z] = change->pos;
+            const auto local = ((x & 15) << 8) | ((z & 15) << 4) | (height & 15);
+            packet.varlong((std::int64_t{palette().wire(change->state)} << 12) | local);
+        }
         out.send(ids, out.share(packet.bytes()));
     }
     for (const auto& [dimension, pos] : engine.changes().block_entities) {

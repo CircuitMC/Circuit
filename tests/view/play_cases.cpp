@@ -301,6 +301,44 @@ struct Effects final : runtime::Engine {
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId, BlockPos) const override { throw std::logic_error("light"); }
 };
 
+CIRCUIT_TEST("play stream batches dense block changes by section within the peer frame budget") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play s(version);
+        const auto a = s.join(1, "alice");
+        s.tick();
+        s.packets(a);
+        Effects effects;
+        // Five sections contain more changes than the outbox can stage
+        // as individual frames. Cover negative X, Y and Z and cross Y=0.
+        for (int x = -16; x < 0; ++x)
+            for (int y = -64; y < 16; ++y)
+                for (int z = -16; z < 0; ++z)
+                    effects.feed.blocks.push_back({level, {x, y, z}, blocks::stone()});
+        effects.feed.blocks.push_back({level, {512, 0, 0}, blocks::stone()});
+        effects.feed.blocks.push_back({DimensionId::the_nether, {-1, 0, -1}, blocks::stone()});
+        s.sessions.publish(effects, s.out);
+        s.out.flush();
+
+        const auto id = s.id("section_blocks_update");
+        const auto frames = s.packets(a, {id, s.id("block_update")});
+        require(frames.size() == 5, "send one packet per observed section of this level");
+        const auto stone = protocol::ContentTables::for_protocol(s.bundle.protocol)->state_id("minecraft:stone", {}).value();
+        for (int section = -4; section <= 0; ++section) {
+            auto packet = protocol::open_packet(frames[section + 4]).value();
+            const auto position = packet.fields.i64().value();
+            require(packet.id == id && (position >> 20) == -1 && (position & 0xfffff) == (section & 0xfffff) &&
+                    packet.fields.varint().value() == 4096, "signed section and entry count");
+            for (int x = 0; x < 16; ++x)
+                for (int y = 0; y < 16; ++y)
+                    for (int z = 0; z < 16; ++z) {
+                        const auto entry = packet.fields.varlong().value();
+                        require((entry >> 12) == stone && (entry & 4095) == x * 256 + z * 16 + y, "wire order XZY");
+                    }
+            require(!packet.fields.remaining(), "exactly the section's final states");
+        }
+    }
+}
+
 CIRCUIT_TEST("play stream keeps independent block entity changes, restored chest parameters and sound exclusions") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Play s(version);
