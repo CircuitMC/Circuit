@@ -655,9 +655,10 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             || it.stack.damage > items::max_damage(it.stack) || it.pickup_delay > item_pickup_never)
             return "entity stack";
         if (!valid_item_age(it.age)) return "entity age";
-        // Live item drops with Health 0 survive a save and reload on 1.21.4.
-        if (it.health < 0 || it.health > 32767) return "item health";
-        if (it.fire < 0 || it.fire > 32767) return "item fire";
+        // Both releases keep live drops with nonpositive Health. Damage, not
+        // loading, performs the removal check. Both NBT counters are signed.
+        if (it.health < -32768 || it.health > 32767) return "item health";
+        if (it.fire < -32768 || it.fire > 32767) return "item fire";
         break;
     }
     case EntityKind::falling_block: {

@@ -1116,13 +1116,19 @@ private:
                 // saved: it starts again at 0, as when the target versions load it.
                 out.item().age = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Age").value_or(0), gameplay::item_age_never, 32767));
                 out.item().pickup_delay = static_cast<std::uint16_t>(std::clamp<std::int64_t>(integer(e, "PickupDelay").value_or(0), 0, 32767));
-                // 1.21.4 can save a live summoned item with Health 0.
-                // Retain the value through export and server recovery.
-                const auto health = integer(e, "Health").value_or(gameplay::item_health);
-                // A burning item's fire ticks (none: -1 or less).
-                out.item().fire = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Fire").value_or(0), 0, 32767));
-                if (health < 0 || (health == 0 && bundle_.protocol != 769)) continue;
-                out.item().health = static_cast<std::int32_t>(std::min<std::int64_t>(health, 32767));
+                // A nonpositive Health does not indicate removal in an Anvil file.
+                // The official servers retain both counters even before the first tick.
+                const auto counter = [&](std::string_view key, std::int32_t fallback) {
+                    const auto value = integer(e, key);
+                    if (e.find(key) && (!value || *value < -32768 || *value > 32767))
+                        unsupported(std::format("item entity with invalid {}", key));
+                    return static_cast<std::int32_t>(std::clamp<std::int64_t>(value.value_or(fallback), -32768, 32767));
+                };
+                out.item().health = counter("Health", bundle_.protocol == 769 ? 0 : gameplay::item_health);
+                out.item().fire = counter("Fire", 0);
+                for (const auto field : {"Invulnerable", "PortalCooldown"})
+                    if (e.find(field) && integer(e, field) != 0)
+                        unsupported(std::format("item entity with {}", field));
             }
             if (e.find("Passengers")) unsupported("entity passengers");
             // Checked before conversion: inside the border, and no further below or
@@ -1694,7 +1700,9 @@ private:
             t.set("Health", Tag::short_(static_cast<std::int16_t>(e->item().health)));
             t.set("PickupDelay", Tag::short_(static_cast<std::int16_t>(e->item().pickup_delay)));
             t.set("Air", Tag::short_(300));
-            t.set("Fire", Tag::short_(static_cast<std::int16_t>(e->item().fire > 0 ? e->item().fire : -1)));
+            t.set("Fire", Tag::short_(static_cast<std::int16_t>(e->item().fire)));
+            t.set("Invulnerable", Tag::boolean(false));
+            t.set("PortalCooldown", Tag::int_(0));
             write_uuid();
             auto item = Tag::compound();
             item.set("id", Tag::string(content_.item_name(e->item().stack.item)));
