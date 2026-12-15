@@ -2,7 +2,19 @@
 
 ## Status
 
-The current [offline server](SERVER.md) uses world directories, full checkpoints and input replay. By default it writes format 53 with the original v12 rules. A supplied entity namespace selects persistent UUIDs, v13 rules and format 54. Keep that namespace separately when backing up the directory.
+The current [offline server](SERVER.md) writes full checkpoints and a write-ahead log (WAL) of subsequent inputs. Each rule set has its own format requirements. Choose the rules when you create the world and use the same options every time you open it.
+
+| Rules | Selection | Checkpoint | WAL | Replay |
+| --- | --- | --- | --- | --- |
+| v12 | Default | 53 | 17 | 24 |
+| v13 | `--entity-namespace <uuid>` | 54 | 17 | 24 |
+| v14 | `--entity-namespace <uuid> --player-rules` | 55 | 18 | 25 |
+
+These are the formats written by the current build. Keep the namespace and startup options with your backup. A namespace must be nonzero and specific to the world. The server refuses a mismatched namespace or rule set. Changing the flags does not upgrade an existing world.
+
+The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
+
+## Historical behavior
 
 The rest of this guide documents the first generation (`pre-refactor`). Use the [current command reference](SERVER.md) for supported options and player state. In particular, the old `--migrate-world` command and first-generation player session saves are unavailable in this executable.
 

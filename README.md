@@ -6,7 +6,7 @@ Circuit is an experimental Minecraft Java Edition server written in C++23 and bu
 
 Circuit runs one version per process. The strict runtime advances the world on a single thread. PACE handles network connections. The server publishes visible chunks, light changes, entities and ordered events to each player. It has a flat overworld, basic inventory and block interactions, world checkpoints and input replay. Java Edition 1.21.8 also has partial Anvil import and export.
 
-Local protocol tests cover two players joining, placing a block and reading it back after a restart on both versions. Full play with unmodified clients, movement and survival rules, and complete container interactions are still under development. The executable accepts **offline identities only**. Keep it on a trusted local machine.
+Local protocol tests cover two players joining, placing a block and reading it back after a restart on both versions. New test worlds can opt into [persistent player rules](docs/SERVER.md#persistent-player-trial) for saved positions, movement checks and health. Respawn, full survival play and complete container interactions remain under development. The executable accepts **offline identities only**. Keep it on a trusted local machine.
 
 The [server guide](docs/SERVER.md) explains the supported commands, settings and save formats. See the [roadmap](TODO.md) for the remaining work.
 

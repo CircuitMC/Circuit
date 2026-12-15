@@ -22,6 +22,7 @@ constexpr auto usage =
     "  --list-versions | --version | --help\n"
     "Options: --game-version java-1.21.8|java-1.21.4, --vanilla-jar <file>, --data-pack <dir-or-zip> ...\n"
     "Use --entity-namespace <uuid> for persistent identity worlds. Keep the same UUID on every open.\n"
+    "Add --player-rules with --entity-namespace for persistent overworld players.\n"
     "Use --config <file> for server, Anvil and data commands. Anvil supports java-1.21.8 only.\n";
 
 int run(int argc, char** argv) {
@@ -56,6 +57,7 @@ int run(int argc, char** argv) {
             command = arg;
             if (arg.ends_with("-anvil")) anvil = value();
         } else if (arg == "--substitute-unsupported") substitute = true;
+        else if (arg == "--player-rules") settings.emplace_back("player-rules", "true");
         else if (arg == "--config") file = value();
         else if (arg == "--offline" || arg == "--port") {
             network = true;

@@ -19,7 +19,7 @@ Use `--game-version java-1.21.4` and a separate world directory for 1.21.4. Circ
 
 New overworld columns have one stone layer. Protocol clients can join, confirm their initial position, receive chunks and light, see nearby entities, use basic inventory actions and place or break supported blocks. Local tests with two simultaneous connections cover block updates, prediction acknowledgements and restart with saved changes on both versions.
 
-The command accepts offline sessions only. Movement has basic distance and world-boundary checks. Full collision and survival handling, container screens, persistent player positions and unmodified-client playthroughs remain under development. The game mode controls initial play and a limited set of actions. Players spawn at the world's spawn point on each login. The simulation keeps their inventory across a saved restart.
+The default rules check basic movement distance and world boundaries. Players keep their inventory across a saved restart and return to the world spawn on each login. The default mode is survival. Set `game-mode=creative` in a configuration file for creative inventory actions. Full survival gameplay and container screens remain under development.
 
 ## Configuration
 
@@ -60,13 +60,29 @@ game-rule.spawnChunkRadius=1
 | `world-directory` | Unset | Save directory, equivalent to `--world` |
 | `autosave-ticks`, `log-sync-ticks` | 6000, 20 | Checkpoint and input-log synchronization intervals |
 | `entity-namespace` | Unset | Persistent identity UUID, equivalent to `--entity-namespace` |
+| `player-rules` | `false` | Save player state and validate movement. Requires `entity-namespace` |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
 
 ## Saves and entity IDs
 
-The server takes exclusive ownership of the world directory. It writes inputs before advancing each tick and saves full checkpoints. After an interruption it restores the latest usable checkpoint and replays the durable log. For a shorter window of potential data loss, set `log-sync-ticks=1`. Reopening a world with pending log entries requires the data packs used to record them.
+The server takes exclusive ownership of the world directory. Start with an empty or missing directory. A nonempty directory must contain a Circuit manifest. Keep unrelated files, links, subdirectories and Java world data elsewhere. It writes inputs before advancing each tick and saves full checkpoints. After an interruption it restores the latest usable checkpoint and replays the durable log. For a shorter window of potential data loss, set `log-sync-ticks=1`. Reopening a world with pending log entries requires the data packs used to record them.
 
 The default rule set is v12 with checkpoint format 53. For persistent entity UUIDs, choose a distinct nonzero, lower-case namespace UUID for a new world and pass it with `--entity-namespace`. This selects v13 and format 54. Keep the UUID with the world's backup records and provide it on every open, including exports. This option cannot convert an existing v12 world. Back up the original before testing any different server build.
+
+## Persistent player trial
+
+For a new world, pass **both** `--player-rules` and `--entity-namespace` to select v14 and checkpoint format 55. Generate a namespace once for each world. In this example, replace the sample UUID with your own. Keep both options unchanged on every restart. The three rule sets use distinct save histories, so changing these flags cannot upgrade a save.
+
+```bash
+"$server" --serve --offline --game-version java-1.21.8 --world "$PWD/worlds/player-trial" \
+  --player-rules --entity-namespace 63f9ab5a-38ea-4024-b27d-e4754881f540
+```
+
+The server restores a living overworld player's position, rotation, selected hotbar slot, game mode, inventory, health and hunger. The configured game mode applies to new players. A saved creative player keeps creative mode even if you later change the configuration to survival. Offline identities can be impersonated, so use only trusted connections.
+
+Movement goes through the simulation's distance, loaded-column and collision checks. A rejected position sends the player back to the last accepted location. A block action submitted together with a position change may need a retry after the move resolves.
+
+Death ends the session and the world retains the dead character. Respawn, dimension changes and spectator sessions are unavailable. Login refuses dead players, spectators and players saved outside the overworld. Use a separate trial world and keep backups.
 
 ## Data and world tools
 
@@ -77,18 +93,18 @@ Use your own official server jar for the selected release. See [data packs](DATA
 "$server" --compatibility --game-version java-1.21.4
 ```
 
-Anvil interchange supports the 1.21.8 overworld with DataVersion 4440. Stop both servers before conversion. Use a copy of the Java world and new destinations.
+Anvil interchange supports the 1.21.8 overworld with DataVersion 4440. Stop both servers before conversion. Use a copy of the Java world and separate, non-overlapping destinations. Import accepts an empty or missing directory. Export requires a missing destination and an unused sibling path ending in `.partial`.
 
 ```bash
 "$server" --import-anvil /path/to/java-copy --world "$PWD/worlds/imported"
 "$server" --export-anvil /path/to/new-java-world --world "$PWD/worlds/imported"
 ```
 
-The importer reports unsupported content. Opting into `--substitute-unsupported` can replace blocks and discard unsupported entities or items. Review the report. Export covers a subset of saved state and leaves lighting and heightmaps for the game to compute. Keep the original world.
+The importer reports unsupported content. Opting into `--substitute-unsupported` can replace blocks and discard unsupported entities or items. Review the report. Export covers a subset of saved state and leaves lighting and heightmaps for the game to compute. Anvil conversion does not transfer player profiles. Keep the original world.
 
 ## Trace fixtures
 
-The server's fixture commands exercise the strict runtime. The separate `circuit-fixture` program uses the sequential oracle. A recording made by either tool describes Circuit's own behavior. Only independently observed traces can establish compatibility.
+The server's fixture commands exercise the strict runtime. The separate `circuit-fixture` program uses the sequential oracle. A recording made by either tool describes Circuit's own behavior. Only independently observed traces can establish compatibility. Choose one fixture command per invocation. You may repeat `--check-fixture` to test several files. For `--diff-fixtures`, the optional `--tolerance` accepts a finite value from 0 through 1 block.
 
 ```bash
 "$server" --check-fixture tests/fixtures/harness-1.21.4/lever_attachment.ctrace

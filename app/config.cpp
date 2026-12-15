@@ -47,6 +47,7 @@ void Config::set(std::string_view key, const std::string& value) {
     if (value.empty() && key != "motd") throw std::invalid_argument("missing value for " + std::string(key));
     if (key == "bind-address") address = value;
     else if (key == "port") port = number<std::uint16_t>(value, 0, 65535);
+    else if (key == "player-rules") player_rules = choice(value, {"false", "true"}) == 1;
     else if (key == "entity-namespace") entity_namespace = world_namespace(value);
     else if (key == "game-version") version = value;
     else if (key == "motd") motd = value;
@@ -75,7 +76,9 @@ void Config::set(std::string_view key, const std::string& value) {
 }
 
 const contracts::VersionBundle& Config::bundle() const {
-    const auto selected = entity_namespace ? contracts::BundleRegistry::select_for_replay(version, contracts::identity_rules)
+    if (player_rules && !entity_namespace) throw std::invalid_argument("--player-rules requires --entity-namespace");
+    const auto rules_id = player_rules ? contracts::player_rules : contracts::identity_rules;
+    const auto selected = entity_namespace ? contracts::BundleRegistry::select_for_replay(version, rules_id)
                                            : contracts::BundleRegistry::select_for_simulation(version);
     if (!selected) throw std::invalid_argument("no executable rules for " + version);
     const auto& b = **selected;

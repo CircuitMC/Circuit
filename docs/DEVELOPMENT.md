@@ -10,7 +10,7 @@ Circuit/
   app/                      Offline server, world lifecycle, configuration and shared fixture commands
   include/circuit/          Module interfaces and contracts
   src/contracts/            Version bundles, compatibility table, trace and replay records
-  src/gameplay/             Reference rules (circuit-reference-rules-v12) behind RuleContext
+  src/gameplay/             Shared rules for blocks, entities, living state and players behind RuleContext
   src/evidence/             circuit-trace fixture format, content mapping, recording and evaluation
   src/protocol/             Wire codec: data types, NBT, framing, packet and content tables
   include/circuit/net/      The boundary between the network layer and the game side: Peer, Outbox, joins
@@ -82,6 +82,8 @@ xmake run anvil_tests       # Anvil import and export, unsupported-content polic
 `CIRCUIT_ENGINE` selects the engine under test for simulation, evidence, data-pack replay, storage and Anvil round trips through [one factory](../tests/support/engine_under_test.hpp). `strict` is the default and is required by the full gate. Individual programs can use `oracle` for diagnosis. An unknown name fails. Reference runs and recordings use the oracle independently. For both versions, `simulation_tests` checks traces, states and change feeds every tick across 41 fixed scenarios with four restores each, plus 64 random seeds. The storage and Anvil scenario matrix covers 1.21.8.
 
 Set `CIRCUIT_ENGINE_RUNS=1` to inspect the selected engine's inputs in a focused run. Full gates reconcile these rows with the [reviewed matrix](../tools/gate/README.md#engine-matrix). Cases that read the official jars skip without them, unless `CIRCUIT_REQUIRE_JARS=1` makes them fail.
+
+The default bundle uses v12. For a persistent history, call `BundleRegistry::select_for_replay` with the recorded rule set and restore a checkpoint with the expected namespace. See [persistence formats](PERSISTENCE.md#status). The engine matrix exercises four persistent histories on each version. Their initial states are explicit checkpoints, so each history reports zero fresh starts and counts the initial restore. Player movement, game mode, damage and effects use replay tags 49 through 52 only in v14.
 
 `evidence_tests` re-records every skeleton in `tests/fixtures/skeletons/` and compares the result with `tests/fixtures/reference/`. When a rule change is intended, re-record with `circuit-fixture --record-fixture`, review the diff, and commit both. See [the trace fixture format](TRACE_FORMAT.md).
 
