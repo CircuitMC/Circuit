@@ -61,9 +61,9 @@ public:
     [[nodiscard]] bool owned() const noexcept { return lock_ != nullptr; }
 
     // The latest durable state; nullopt for a world that was never saved.
-    // Fails when a manifest exists but none of its checkpoints is usable, or
-    // when the world was saved by other bundles or rules. After recovery,
-    // write a checkpoint of the replayed state before appending.
+    // An unreadable checkpoint may fall back to the previous one. All log
+    // segments from the chosen checkpoint must be readable and consecutive.
+    // After recovery, checkpoint the replayed state before appending.
     std::expected<std::optional<Recovery>, std::string> recover();
 
     // A one-way switch on a recovered, exclusively held format 53 working
@@ -113,8 +113,8 @@ public:
 
     // Appends one tick's input to the current segment. Ticks must follow the
     // last checkpoint or record without gaps. With `sync` the record is
-    // durable when this returns. After a failure, logging resumes only after
-    // a checkpoint.
+    // durable when this returns. Rejected inputs leave the tick available
+    // for retry. An I/O error stops logging until the next checkpoint.
     Status append(const contracts::TickInput& input, bool sync);
 
     [[nodiscard]] bool logging() noexcept {
@@ -147,11 +147,9 @@ private:
     std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported,
                                                 std::map<contracts::ChunkKey, std::string>& columns,
                                                 std::set<std::string>& damaged) const;
-    // Reads the records of one segment that follow `tick`, advancing it. Returns
-    // false when the segment is missing or a damaged tail was discarded.
-    std::expected<bool, std::string> read_segment(const std::string& name, std::uint64_t& tick,
-                                                  std::vector<contracts::TickInput>& out, std::vector<std::string>& notes,
-                                                  std::set<std::string>& damaged) const;
+    // Read complete records after `tick` and advance it. Report torn tails in notes.
+    Status read_segment(const std::string& name, std::uint64_t& tick, std::vector<contracts::TickInput>& out,
+                        std::vector<std::string>& notes, std::set<std::string>& damaged) const;
     void remove_unreferenced(const Manifest& m, std::set<std::string> keep = {});
 
     Filesystem& fs_;
@@ -166,7 +164,7 @@ private:
     std::string segment_;          // current log segment; empty while appending is not possible
     std::uint64_t last_tick_{};    // last tick checkpointed or logged
     std::uint64_t generation_{};   // highest generation the manifest refers to
-    bool broken_{false};           // a manifest write failed: the durable manifest is unknown
+    bool broken_{false};           // failed recovery or manifest switch: history is unknown
     bool pending_{false};          // a checkpoint has begun and not finished
     std::mutex mutex_;             // the state above; file writes of finish_checkpoint run outside it
     std::set<std::string> damaged_; // files recovery found damaged, kept as damaged-<name> once unreferenced

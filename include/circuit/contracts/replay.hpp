@@ -54,6 +54,8 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
 // written before format 6 hold overworld commands only); `doubles`: whether
 // positions are doubles (before format 11 they are 1/4096 block units).
 std::vector<std::byte> encode_tick_input(const TickInput& input);
+// Preflight the command count and encoded byte length before allocating a record.
+Result<std::vector<std::byte>> encode_tick_input(const TickInput& input, const ReplayLimits& limits);
 Result<TickInput> decode_tick_input(std::span<const std::byte> bytes, const ReplayLimits& limits = {}, bool components = true,
                                     bool levels = true, bool doubles = true, bool player_commands = true);
 

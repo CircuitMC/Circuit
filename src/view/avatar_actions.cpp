@@ -17,7 +17,7 @@ std::uint8_t raised_shield(const Sessions::Player& p, const AvatarView& a) {
 }
 } // namespace
 
-bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbox&, const runtime::Engine& engine) {
+bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbox& out, const runtime::Engine& engine) {
     auto& client = clients_.at(p.id);
     auto& a = AvatarView::of(client.avatar);
     const bool dead = a.previous && a.previous->living.dead;
@@ -32,17 +32,26 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         }
         return true;
     }
+    if (const auto* swing = std::get_if<input::Swing>(&intent)) {
+        if (swing->hand != 0 && swing->hand != 1) return true;
+        // A final swing can arrive in the batch after reflected damage
+        // killed the attacker. It is still visible to their observers.
+        if (!dead) a.charge = 0;
+        // Swings in one input batch precede the start of the animation.
+        // During its first half subsequent batches cannot restart it.
+        if (a.swing && engine.time() != *a.swing && engine.time() - *a.swing < 4) return true;
+        a.swing = engine.time();
+        const std::uint8_t hand = swing->hand ? 3 : 0;
+        // A later input batch may already have a swing for the preceding
+        // tick's hit. Send it before that hit's wear and health updates.
+        if (a.attack_admission) a.swings[*a.attack_admission].push_back(hand);
+        else if (const auto seen = followers_.find(p.id); seen != followers_.end())
+            for (auto viewer : seen->second) out.send(viewer, wire_.animate(p.number, hand));
+        return true;
+    }
     if (dead) return true;
     if (const auto* f = std::get_if<input::Flying>(&intent)) {
         a.flying = p.profile.game_mode == 3 || (f->flying && p.profile.game_mode == 1);
-        return true;
-    }
-    if (const auto* swing = std::get_if<input::Swing>(&intent)) {
-        if (swing->hand != 0 && swing->hand != 1) return true;
-        a.charge = 0;
-        if (a.swing && engine.time() - *a.swing < 4) return true;
-        a.swing = engine.time();
-        a.animation = swing->hand ? 3 : 0;
         return true;
     }
     if (const auto* attack = std::get_if<input::Attack>(&intent)) {
@@ -51,7 +60,13 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             if (number != attack->entity) continue;
             const auto& target = players_.at(id);
             const auto slot = raised_shield(target, AvatarView::of(clients_.at(id).avatar));
-            admit(PlayerAttack{p.key(), target.key(), a.charge, slot, client.sprinting}, {p.id});
+            // An attack does not predict an inventory change. Its rejection
+            // needs no full menu resync.
+            const PlayerAttack hit{p.key(), target.key(), a.charge, slot, client.sprinting};
+            const auto admission = commands_.admit(hit, DimensionId::overworld);
+            if (!admission) throw std::overflow_error("attack admission failed");
+            a.attack_admission = *admission;
+            if (!a.effects_before_attack) a.effects_before_attack = a.effect_commands.size();
             a.charge = 0;
             break;
         }
@@ -86,7 +101,11 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
 void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
     auto& client = clients_.at(p.id);
     auto& a = AvatarView::of(client.avatar);
-    if (a.charge < INT32_MAX) ++a.charge;
+    if (a.needs_sneak(p.sneaking, p.profile.game_mode == 3) &&
+        !commands_.admit(PlayerSneak{p.key()}, DimensionId::overworld))
+        throw std::overflow_error("sneak admission failed");
+    a.sneak_submitted = false;
+    if ((!a.previous || !a.previous->living.dead) && a.charge < INT32_MAX) ++a.charge;
     if (!a.use || a.use->admission) return;
     auto& use = *a.use;
     const auto& stack = client.items[use.slot];

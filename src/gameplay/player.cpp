@@ -115,6 +115,13 @@ struct Contact {
     int fire{};
 };
 
+bool eyes_in_water(RuleContext& ctx, Vec3 feet, std::int32_t pose) {
+    const auto y = feet.y + eye_height(pose) - 1.0 / 9.0;
+    const auto eye = contracts::block_of({feet.x, y, feet.z});
+    const auto height = fluid_height(read(ctx, eye), read(ctx, eye.relative(contracts::Direction::up)));
+    return height > 0 && eye.y + static_cast<double>(height) > y;
+}
+
 Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
     Contact out;
     cells(body(feet, pose).deflate(1e-5), [&](BlockPos cell) {
@@ -141,10 +148,7 @@ Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
         if (reaches(fluid_height(s, above))) out.water = true;
         if (reaches(lava_height(s, above))) out.lava = true;
     });
-    const auto y = feet.y + eye_height(pose) - 1.0 / 9.0;
-    const auto eye = contracts::block_of({feet.x, y, feet.z});
-    const auto height = fluid_height(read(ctx, eye), read(ctx, eye.relative(contracts::Direction::up)));
-    out.submerged = height > 0 && eye.y + static_cast<double>(height) > y;
+    out.submerged = eyes_in_water(ctx, feet, pose);
     return out;
 }
 
@@ -412,9 +416,6 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
         if (b.drowns) hit(ctx, inv, p, Harm::drown, 2);
     }
     if (s.dead) return;
-    static const auto helmet = items::by_name("minecraft:turtle_helmet").value();
-    if (!c.submerged && !inv.slots[5].empty() && inv.slots[5].item == helmet)
-        living::give(s, breathing, {0, 200, false, false, true});
     bool leather = false;
     for (std::uint8_t i = 5; c.snow && i <= 8; ++i) {
         const auto& stack = inv.slots[i];
@@ -510,16 +511,27 @@ void consume(RuleContext& ctx, PlayerAvatar& p, std::uint16_t item) {
     living::finish_tick(p.living);
 }
 
-void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool raining) {
+bool wears_turtle_shell(const PlayerInventory& inv) {
+    const auto& head = inv.slots[5];
+    return !head.empty() && head.item == items::turtle_helmet;
+}
+
+void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState input, bool raining) {
     auto& s = p.living;
     if (s.dead) return;
     living::begin_tick(s);
-    if (p.game_mode == survival) environment(ctx, inv, p, pose, raining);
+    if (p.game_mode == survival) environment(ctx, inv, p, input.pose, raining);
     else {
         s.fire_ticks = damage::not_burning;
         s.air = damage::breathe(s.air, false).air;
         s.frozen_ticks = damage::frost(s.frozen_ticks, false);
         if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
+    }
+
+    // Client/drown: the shell refreshes even during a creative slot edit.
+    if (!s.dead && input.turtle_shell && !eyes_in_water(ctx, p.position, input.pose.id())) {
+        static const auto breathing = effects::id("water_breathing").value();
+        living::give(s, breathing, {0, 200, false, false, true});
     }
 
     // client/eat: a final hunger effect can take food before it disappears.

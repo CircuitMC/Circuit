@@ -261,6 +261,17 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (!(target.c & (strike::secondary | strike::thorns))) {
                 auto group = std::span{events}.subspan(i);
                 avatar_strike(group, out);
+                // A batch can interleave multiple hits and swings. Only
+                // release the swings attached to this complete strike.
+                const auto actor = online_.find({e.a, e.b});
+                if (actor == online_.end()) break;
+                const auto id = actor->second;
+                auto& a = AvatarView::of(clients_.at(id).avatar);
+                const auto pending = a.swings.extract(e.c);
+                if (pending.empty()) break;
+                if (const auto seen = followers_.find(id); seen != followers_.end())
+                    for (auto hand : pending.mapped())
+                        for (auto viewer : seen->second) out.send(viewer, wire_.animate(players_.at(id).number, hand));
             }
             break;
         }

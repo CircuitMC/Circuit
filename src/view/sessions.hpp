@@ -112,7 +112,7 @@ private:
     void avatar_hide(Player&, bool expired, net::Outbox&);
     void avatar_velocity(Player&, net::Outbox&);
     void send_position(Player& p, net::Outbox& out);
-    void change_mode(Player& p, std::uint8_t mode, net::Outbox& out);
+    void publish_mode(Player& p, std::uint8_t mode, net::Outbox& out);
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
 

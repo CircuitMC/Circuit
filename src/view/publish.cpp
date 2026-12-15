@@ -266,6 +266,10 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
                 else out.send(id, wire_.container_slot(0, next(), static_cast<std::int16_t>(slot), correct));
             }
         }
+        if (c.avatar && c.avatar->respawn_attributes) {
+            out.send(id, *c.avatar->respawn_attributes);
+            c.avatar->respawn_attributes.reset();
+        }
         if (c.health_after_slots) {
             const auto& [health, food, saturation] = *c.health;
             out.send(id, wire_.set_health(health, food, saturation));
@@ -305,6 +309,42 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (avatars()) {
             for (const auto& [id, client] : clients_) {
                 if (!client.avatar) continue;
+                auto& a = *client.avatar;
+                for (const auto& packet : a.after_attack) out.send(id, packet);
+                a.after_attack.clear();
+                // A rejected attack produces no strike. Its animation
+                // remains visible even though nothing was hit.
+                a.attack_admission.reset();
+                if (a.swings.empty()) continue;
+                const auto number = players_.at(id).number;
+                if (const auto seen = followers_.find(id); seen != followers_.end())
+                    for (const auto& [_, hands] : a.swings)
+                        for (auto hand : hands)
+                            for (auto viewer : seen->second) out.send(viewer, wire_.animate(number, hand));
+                a.swings.clear();
+            }
+        }
+        if (avatars()) {
+            for (auto& [id, client] : clients_)
+                if (client.avatar && client.avatar->impulse) avatar_velocity(players_.at(id), out);
+            // The sprint flag ends after the knockback impulse.
+            for (const auto& [id, client] : clients_) {
+                if (!client.avatar) continue;
+                auto& a = *client.avatar;
+                const auto number = players_.at(id).number;
+                const auto seen = followers_.find(id);
+                a.effects_before_attack.reset();
+                const auto flags = a.data.flags.value_or(0);
+                const auto next = (flags & ~9) | (client.sprinting ? 8 : 0) | (a.burning ? 1 : 0);
+                if (next != flags) {
+                    server::Wire::PlayerData metadata{};
+                    metadata.flags = a.data.flags = static_cast<std::uint8_t>(next);
+                    const auto packet = wire_.player_data(number, metadata);
+                    out.send(id, packet);
+                    if (seen != followers_.end())
+                        for (auto viewer : seen->second) out.send(viewer, packet);
+                }
+                if (a.hurt_velocity) avatar_velocity(players_.at(id), out);
                 if (const auto release = client.avatar->released; release && !client.avatar->fruit) {
                     client.avatar->released.reset();
                     server::Wire::PlayerData data{};
@@ -315,16 +355,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
                         for (const auto viewer : it->second)
                             if (!client.avatar->observed.contains(viewer)) out.send(viewer, packet);
                 }
-                if (!client.avatar->animation) continue;
-                const auto hand = std::exchange(client.avatar->animation, {});
-                if (const auto it = followers_.find(id); it != followers_.end())
-                    for (const auto viewer : it->second)
-                        out.send(viewer, wire_.animate(clients_.at(viewer).others.at(id), *hand));
             }
-        }
-        if (avatars()) {
-            for (auto& [id, client] : clients_)
-                if (client.avatar && client.avatar->impulse) avatar_velocity(players_.at(id), out);
         }
         published_ = engine.time();
     });

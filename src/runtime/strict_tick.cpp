@@ -289,7 +289,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             if (level(id).players.empty()) continue;
             enter(id);
             for (const auto& [key, p] : active().players)
-                if (!p.spectator) poses.sample(*this, key, p.position);
+                poses.sample(*this, key, p.position, p.spectator);
         }
     }
     commands(inputs, ignitions, poses);

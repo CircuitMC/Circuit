@@ -44,7 +44,9 @@ struct Scene final : test::rules::RuleStub {
         events.push_back(kind);
         return static_cast<std::uint32_t>(events.size());
     }
-    void tick(int n = 1) { while (n-- > 0) player::tick(*this, inv, p); }
+    void tick(int n = 1) {
+        while (n-- > 0) player::tick(*this, inv, p, {{}, player::wears_turtle_shell(inv)});
+    }
     auto move(Vec3 pos, bool grounded, bool sprint = false) { return player::move(*this, inv, p, pos, 90, 0, grounded, sprint); }
     auto hurt(Harm harm, float amount) { return player::hurt(*this, inv, p, harm, amount); }
     auto effect(std::string_view name, int amp, int duration) {
@@ -82,10 +84,10 @@ CIRCUIT_TEST("avatar: a low ceiling and a held sneak key have different effects 
         Scene s(b);
         s.blocks[{0, 63, 0}] = s.block_named("magma_block");
         s.p.on_ground = true;
-        player::tick(s, s.inv, s.p, {3, true});
-        player::tick(s, s.inv, s.p, {5, true});
+        player::tick(s, s.inv, s.p, {{3, true}});
+        player::tick(s, s.inv, s.p, {{5, true}});
         require(s.p.living.health == 20, "holding sneak protects even while crawling");
-        player::tick(s, s.inv, s.p, {5, false});
+        player::tick(s, s.inv, s.p, {{5, false}});
         require(s.p.living.health == 19, "a forced crouch alone does not protect");
     });
 }

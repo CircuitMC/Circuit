@@ -8,16 +8,17 @@ namespace circuit::gameplay {
 // Presence is the active, per-level projection of the durable player.
 [[nodiscard]] bool valid_avatars(const WorldDump&, bool players);
 [[nodiscard]] bool avatar_input(const contracts::CommandBody&);
-// Rebuild the pose at a tick boundary from the same positions and blocks
-// a restore would see. Commands in that tick can then change the ceiling.
+// Sample pose and equipment at a tick boundary from the same state
+// a restore would see. Commands may move a ceiling or swap a helmet.
 class AvatarPoses {
 public:
-    void sample(RuleContext&, contracts::PlayerKey, contracts::Vec3 feet);
+    void sample(RuleContext&, contracts::PlayerKey, contracts::Vec3 feet, bool spectator);
+    void reset_pose(contracts::PlayerKey);
     void forget(contracts::PlayerKey key) { poses_.erase(key); }
-    void sneak(contracts::PlayerKey key) { poses_[key].sneaking = true; }
-    [[nodiscard]] player::Pose get(contracts::PlayerKey) const;
+    void sneak(contracts::PlayerKey key) { poses_[key].pose.sneaking = true; }
+    [[nodiscard]] player::TickState get(contracts::PlayerKey) const;
 private:
-    std::map<contracts::PlayerKey, player::Pose> poses_;
+    std::map<contracts::PlayerKey, player::TickState> poses_;
 };
 // First slot selection in a batch snapshots the item contributing attack
 // attributes. Wear and enchantment effects still use the current slot.

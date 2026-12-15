@@ -44,8 +44,7 @@ void Sessions::send_position(Player& p, net::Outbox& out) {
     out.send(p.id, wire_.player_position(++c.teleport, p.position, p.yaw, p.pitch));
 }
 
-void Sessions::change_mode(Player& p, std::uint8_t mode, net::Outbox& out) {
-    if (avatars()) admit(PlayerMode{p.key(), mode}, {p.id});
+void Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& out) {
     const bool hidden = p.profile.game_mode == 3;
     p.profile.game_mode = mode;
     if (hidden != (mode == 3)) moved_.insert(p.id);
@@ -133,8 +132,12 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     } else if (args[0] == "gamemode" && (args.size() == 2 || args.size() == 3)) {
         auto* player = args.size() == 3 ? target(args[2]) : &sender;
         if (!player) return;
-        if (args[1] == "creative" || args[1] == "survival") change_mode(*player, args[1] == "creative", out);
-        if (args[1] == "spectator" && avatars()) change_mode(*player, 3, out);
+        std::uint8_t mode;
+        if (args[1] == "creative" || args[1] == "survival") mode = args[1] == "creative";
+        else if (args[1] == "spectator" && avatars()) mode = 3;
+        else return;
+        if (avatars()) admit(PlayerMode{player->key(), mode}, {player->id});
+        publish_mode(*player, mode, out);
     } else if (args[0] == "gamerule" && args.size() == 3) {
         const auto* rule = bundle_.schema.game_rule(args[1]);
         if (!rule) return;

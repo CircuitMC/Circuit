@@ -140,6 +140,85 @@ CIRCUIT_TEST("player combat retains rejected commands and pins player input byte
     require(!decode_tick_input(bad), "reserved attack flags");
 }
 
+void check_pickup(const char* id) {
+    Fight f(id);
+    const auto stone = item("minecraft:stone");
+    const PickUp take{alice, {1}, hotbar_first, false};
+    const PickUp collect{alice, {2}, hotbar_first, false};
+    f.step({SpawnItem{west, {}, stone}, SummonEntity{"minecraft:experience_orb", west, {}, 80, 0, 7}});
+    const auto refused = [&] {
+        const auto errors = of_kind(f.server->events(), TraceKind::command_rejected);
+        const auto inv = f.inv(alice);
+        require(errors.size() == 2 && errors[0].b == static_cast<std::uint64_t>(ErrorCode::not_usable) &&
+                errors[1].b == errors[0].b, "both pickup requests must be refused");
+        require(inv.slots[hotbar_first].empty() && inv.xp_total == 0 && inv.xp_ready == 0,
+                "rejection does not transfer the stack, experience or cooldown");
+        const auto stack = f.server->entity(DimensionId::overworld, {1});
+        const auto orb = f.server->entity(DimensionId::overworld, {2});
+        require(stack && stack->item().stack == stone && orb && orb->orb().orbs == 1, "both entities remain available");
+    };
+    f.step({PlayerHurt{alice, 1000, static_cast<std::uint8_t>(Harm::kill)}, take, collect});
+    require(f.inv(alice).avatar->living.dead, "the lethal command ran first");
+    refused();
+    f.step({PlayerRespawn{alice, west}, PlayerMode{alice, 3}, take, collect});
+    refused();
+    f.step({PlayerMode{alice, 0}, PlayerPresence{alice, {}, false, false}, take, collect});
+    refused();
+    const auto ready = f.server->time() + 2;
+    f.step({PlayerResume{alice, 0}, take, collect});
+    const auto inv = f.inv(alice);
+    require(of_kind(f.server->events(), TraceKind::command_rejected).empty() &&
+            inv.slots[hotbar_first] == stone && inv.xp_total == 7 && inv.xp_ready == ready &&
+            !f.server->entity(DimensionId::overworld, {1}) && !f.server->entity(DimensionId::overworld, {2}),
+            "a live player in the level can take both after rejoining");
+}
+
+CIRCUIT_TEST("pickup after a death, mode change or disconnect in one batch on 1.21.4") { check_pickup("java-1.21.4"); }
+CIRCUIT_TEST("pickup after a death, mode change or disconnect in one batch on 1.21.8") { check_pickup("java-1.21.8"); }
+
+CIRCUIT_TEST("pickup uses the mode and hotbar slot at its place in the command batch") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        const auto stone = item("minecraft:stone");
+        f.step({SpawnItem{west, {}, stone}, SummonEntity{"minecraft:experience_orb", west, {}, 80, 0, 7}, PlayerMode{alice, 1}});
+        f.step({PlayerMode{alice, 0}, PickUp{alice, {1}, 36, true}, PickUp{alice, {2}, 36, true}});
+        require(of_kind(f.server->events(), TraceKind::command_rejected).size() == 2, "no stale creative pickup");
+        f.step({PlayerResume{alice, 1}, PickUp{alice, {1}, 36}, PickUp{alice, {2}, 36}});
+        require(of_kind(f.server->events(), TraceKind::command_rejected).size() == 2, "no stale hand for pickup or mending");
+        f.step({PlayerMode{alice, 1}, PlayerResume{alice, 2}, PickUp{alice, {1}, 38, true}, PickUp{alice, {2}, 38, true}});
+        const auto inv = f.inv(alice);
+        require(of_kind(f.server->events(), TraceKind::command_rejected).empty() && inv.xp_total == 7 &&
+                inv.slots[hotbar_first] == stone, "the current creative player can collect immediately");
+    }
+}
+
+CIRCUIT_TEST("pickup by an inventory without an active avatar is preserved in v12 and v13") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto legacy = (*BundleRegistry::select_for_simulation(id))->rules->id;
+        for (auto rules : {legacy, identity_rules}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(id, rules);
+            auto state = initial();
+            if (rules == legacy) state.entity_namespace.reset();
+            auto engine = runtime::strict_engine_factory()(bundle, 7, {}, &state);
+            auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &state);
+            Admissions admit;
+            const auto step = [&](std::vector<CommandBody> commands) {
+                const auto input = admit(std::move(commands));
+                engine->advance(input);
+                oracle->advance(input);
+                require(engine->dump() == oracle->dump() && engine->trace() == oracle->trace() &&
+                        of_kind(engine->events(), TraceKind::command_rejected).empty(), "legacy history");
+            };
+            step({ticket(1, {}, 0)});
+            const auto stone = item("minecraft:stone");
+            step({SpawnItem{west, {}, stone}, SummonEntity{"minecraft:experience_orb", west, {}, 80, 0, 7}});
+            step({PickUp{alice, {1}, hotbar_first}, PickUp{alice, {2}, hotbar_first}});
+            const auto inv = engine->player(alice).value();
+            require(!inv.avatar && inv.slots[hotbar_first] == stone && inv.xp_total == 7, "legacy inventory pickup");
+        }
+    }
+}
+
 CIRCUIT_TEST("sneaking on magma applies only to the active player and only to this tick") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Fight f(id);
@@ -190,6 +269,40 @@ CIRCUIT_TEST("visible rain extinguishes a burning player on the threshold tick, 
         }
         f.step({place(roof, blocks::air())});
         require(!burning(bob), "removing the roof admits rain in the same tick");
+    }
+}
+
+CIRCUIT_TEST("a turtle shell refreshes from equipment at the tick boundary in creative and survival") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        const auto shell = item("minecraft:turtle_helmet");
+        const auto effect = effects::id("water_breathing").value();
+        const auto remaining = [&] {
+            const auto inv = f.inv(alice);
+            const auto& active = inv.avatar->living.effects;
+            if (active.empty()) return 0;
+            require(active.size() == 1 && active.front().id == effect, "only water breathing");
+            return active.front().levels.front().duration;
+        };
+        f.step({PlayerMode{alice, 1}, SetPlayerSlot{alice, 5, shell}});
+        require(remaining() == 0, "new equipment takes effect next tick");
+        f.step({});
+        require(remaining() == 199, "a creative player out of water receives the effect");
+        f.step({PlayerMode{alice, 0}});
+        require(remaining() == 199, "the effect refreshes in survival");
+        f.step({PlayerMode{alice, 1}, SetPlayerSlot{alice, 5, {}}});
+        require(remaining() == 199, "one final refresh before removal");
+        f.step({PlayerMode{alice, 0}, SetPlayerSlot{alice, 5, shell}});
+        require(remaining() == 198, "equipping in survival does not refresh immediately");
+        f.step({SetPlayerSlot{alice, 5, {}}, SetPlayerSlot{alice, 5, shell}});
+        require(remaining() == 199, "a same-tick swap keeps the prior equipment");
+        constexpr BlockPos eyes{1, 2, 1};
+        f.step({place(eyes, blocks::water_source())});
+        require(remaining() == 198, "immersed eyes stop the refresh");
+        f.step({place(eyes, blocks::air()), SetPlayerSlot{alice, 5, {}}});
+        require(remaining() == 199, "the water is current but the shell was already worn");
+        f.step({});
+        require(remaining() == 198, "the effect runs down after removal");
     }
 }
 

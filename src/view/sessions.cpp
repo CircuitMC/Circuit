@@ -311,7 +311,12 @@ void Sessions::request_move(Player& p, const server::intent::Move& move) {
     // A later request for the old position cannot undo the reach barrier.
     // Any of the intervening movement commands might be rejected.
     c.moving |= request.position != p.position;
-    submit(commands_, {request});
+    // The transient pose must precede the first move. A stationary
+    // player supplies the same input in avatar_prepare instead.
+    if (c.avatar && c.avatar->needs_sneak(p.sneaking, p.profile.game_mode == 3)) {
+        submit(commands_, {PlayerSneak{p.key()}, request});
+        c.avatar->sneak_submitted = true;
+    } else submit(commands_, {request});
     c.motion = request;
 }
 
@@ -327,13 +332,22 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
+        // Input processing uses the requested slot and mode immediately.
+        // An earlier command in this batch may already have killed this
+        // player. Restore the accepted values even while awaiting respawn.
+        if (p.held != avatar.held) {
+            p.held = avatar.held;
+            out.send(id, wire_.set_held_slot(p.held));
+        }
+        if (p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
         const auto* previous = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
         const bool respawn = previous && previous->living.dead && !avatar.living.dead;
         const bool died = previous && !previous->living.dead && avatar.living.dead;
         avatar_publish(p, *inventory, engine, out);
         if (c.first_vitals && has_book()) book_tick(p, c, out, engine);
-        const auto status = std::tuple{avatar.living.health, avatar.food, avatar.saturation};
-        const auto changed = !c.health || std::get<0>(*c.health) != avatar.living.health ||
+        const auto health = std::exchange(c.avatar->completion_health, {}).value_or(avatar.living.health);
+        const auto status = std::tuple{health, avatar.food, avatar.saturation};
+        const auto changed = !c.health || std::get<0>(*c.health) != health ||
                              std::get<1>(*c.health) != avatar.food ||
                              (std::get<2>(*c.health) == 0) != (avatar.saturation == 0);
         if (changed && !c.avatar->hold_health) {
@@ -341,7 +355,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             // Death clears the dropped stacks before showing zero health.
             // On respawn the new menu precedes health and the second XP update.
             if (died || respawn) c.health_after_slots = true;
-            else out.send(id, wire_.set_health(avatar.living.health, avatar.food, avatar.saturation));
+            else out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));
         }
         if (c.first_vitals) first_vitals(p, c, *inventory, engine, out);
         if (avatar.living.dead) continue;

@@ -40,7 +40,7 @@ constexpr std::string_view segment_prefix{"CIRCWAL", 7};
 constexpr char segment_format = 18; // v14 player inputs 49 through 58
 constexpr char original_segment_format = 17;
 constexpr std::size_t segment_magic_size = 8;
-constexpr std::size_t max_record = std::size_t{64} << 20;
+constexpr contracts::ReplayLimits wal_limits{.max_bytes = 64u << 20, .max_commands_per_tick = 1u << 20};
 
 std::uint32_t crc32_of(std::span<const std::byte> data) {
     return static_cast<std::uint32_t>(::crc32(0L, reinterpret_cast<const Bytef*>(data.data()), static_cast<uInt>(data.size())));
@@ -230,38 +230,34 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     return c;
 }
 
-std::expected<bool, std::string> WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick,
-                                                              std::vector<contracts::TickInput>& out, std::vector<std::string>& notes,
-                                                              std::set<std::string>& damaged) const {
+Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick, std::vector<contracts::TickInput>& out,
+                                    std::vector<std::string>& notes, std::set<std::string>& damaged) const {
     const auto data = fs_.read_file(root_ / name);
-    if (!data) {
-        notes.push_back(std::format("{} is missing", name));
-        return false;
-    }
+    if (!data) return std::unexpected(std::format("cannot read {}: {}", name, data.error()));
     const std::span<const std::byte> in(*data);
-    const auto format = in.size() >= segment_magic_size ? std::to_integer<char>(in[segment_prefix.size()]) : char{-1};
-    if ((format == segment_format) != (rules_id_ == contracts::player_rules) && format >= 0 && format <= segment_format)
-        return std::unexpected("segment belongs to other player rules");
-    if (in.size() < segment_magic_size + 8 || !std::equal(segment_prefix.begin(), segment_prefix.end(),
-                                                          reinterpret_cast<const char*>(in.data())) ||
-        format < 0 || format > segment_format || get(in, segment_magic_size, 8) != tick) {
-        notes.push_back(std::format("{} has no valid header", name));
-        damaged.insert(name);
-        return false;
-    }
     std::size_t at = segment_magic_size + 8;
-    contracts::ReplayLimits limits;
-    limits.max_commands_per_tick = 1 << 20;
+    if (in.size() < at) {
+        notes.push_back(std::format("{} has an incomplete header", name));
+        damaged.insert(name);
+        return {};
+    }
+    const auto format = std::to_integer<char>(in[segment_prefix.size()]);
+    if (!std::equal(segment_prefix.begin(), segment_prefix.end(), reinterpret_cast<const char*>(in.data())) ||
+        format < 0 || format > segment_format || get(in, segment_magic_size, 8) != tick)
+        return std::unexpected(std::format("{} has an invalid header at tick {}", name, tick));
+    if ((format == segment_format) != (rules_id_ == contracts::player_rules))
+        return std::unexpected("segment belongs to other player rules");
     while (at < in.size()) {
         if (in.size() - at < 8) break;
         const auto length = static_cast<std::size_t>(get(in, at, 4));
         const auto crc = static_cast<std::uint32_t>(get(in, at + 4, 4));
-        if (length > max_record || in.size() - at - 8 < length) break;
+        if (in.size() - at - 8 < length) break;
+        if (length > wal_limits.max_bytes) return std::unexpected(std::format("{}: oversized record after tick {}", name, tick));
         const auto payload = in.subspan(at + 8, length);
         if (crc32_of(payload) != crc) break;
         // A record with a valid checksum is not a torn write: one that does not
         // decode or does not continue the history means the log is corrupt.
-        auto input = contracts::decode_tick_input(payload, limits, format >= 1, format >= 2, format >= 7, format == segment_format);
+        auto input = contracts::decode_tick_input(payload, wal_limits, format >= 1, format >= 2, format >= 7, format == segment_format);
         if (!input) return std::unexpected(std::format("{}: undecodable record after tick {}: {}", name, tick, contracts::error_name(input.error())));
         if (input->tick != tick + 1)
             return std::unexpected(std::format("{}: record for tick {} after tick {}", name, input->tick, tick));
@@ -272,9 +268,8 @@ std::expected<bool, std::string> WorldDirectory::read_segment(const std::string&
     if (at < in.size()) {
         notes.push_back(std::format("{}: discarded {} bytes of an incomplete or damaged tail after tick {}", name, in.size() - at, tick));
         damaged.insert(name);
-        return false;
     }
-    return true;
+    return {};
 }
 
 std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover() {
@@ -284,6 +279,10 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover() {
 
 std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked() {
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
+    // Until recovery succeeds, neither an old writer nor a checkpoint may
+    // replace a history whose last durable tick is unknown.
+    broken_ = true;
+    segment_.clear();
     pending_ = false;
     tracked_through_.reset();
     dirty_.clear();
@@ -295,7 +294,6 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
         columns_.clear();
         column_layout_ = false;
         manifest_.reset();
-        segment_.clear();
         last_tick_ = 0;
         return std::optional<Recovery>{};
     }
@@ -319,26 +317,16 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     }
     r.checkpoint = std::move(*base);
     std::uint64_t tick = r.checkpoint.state.time;
-    // Segments before the checkpoint hold inputs it already contains. From
-    // then on, each segment continues where the previous one ended: a
-    // segment whose tail was discarded can be followed by one that a
-    // checkpoint at its last complete record started.
-    bool reading = false;
+    // Two generations can start at the same tick. Begin at the selected
+    // generation, then require each segment to continue from the preceding
+    // segment's last complete record, including after a torn tail.
     const auto cut = *parse_checkpoint(fallback ? m.previous : m.checkpoint);
-    for (const auto& seg : m.segments) {
-        const auto log = *parse_segment(seg);
-        // A torn first record may leave two consecutive generations at
-        // the same tick. The old segment belongs only to the fallback.
-        if (m.checkpoint.starts_with("gen-") && log.generation < cut.generation) continue;
-        const auto start = log.tick;
-        if (!reading && start < tick) continue;
-        if (start != tick) {
-            r.notes.push_back(std::format("{} does not continue tick {}", seg, tick));
-            break;
-        }
-        reading = true;
-        const auto complete = read_segment(seg, tick, r.inputs, r.notes, damaged);
-        if (!complete) return std::unexpected(complete.error());
+    const auto first = std::ranges::find(m.segments, segment_name(cut.tick, cut.generation));
+    if (first == m.segments.end()) return std::unexpected("no log for the selected checkpoint");
+    for (auto seg = first; seg != m.segments.end(); ++seg) {
+        if (parse_segment(*seg)->tick != tick)
+            return std::unexpected(std::format("{} does not continue tick {}", *seg, tick));
+        if (auto ok = read_segment(*seg, tick, r.inputs, r.notes, damaged); !ok) return std::unexpected(ok.error());
     }
     broken_ = false;
     damaged_ = std::move(damaged);
@@ -353,10 +341,6 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
         manifest_->checkpoint = m.previous;
         manifest_->checkpoint_sha = m.previous_sha;
     }
-    // Appending after a discarded tail would hide new records behind it: the
-    // caller replays the inputs and writes a checkpoint, which starts a fresh
-    // segment, before logging again.
-    segment_.clear();
     last_tick_ = tick;
     return std::optional<Recovery>{std::move(r)};
 }
@@ -364,7 +348,7 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
 std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(std::uint64_t tick) {
     std::lock_guard lock(mutex_);
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
-    if (broken_) return std::unexpected("the manifest state is unknown after a failed write; recover first");
+    if (broken_) return std::unexpected("world history is unknown; recover first");
     if (pending_) return std::unexpected("a checkpoint is already in progress");
     if (!manifest_ && fs_.exists(root_ / manifest_file)) {
         // A first checkpoint can be retried after a crash at tick zero.
@@ -438,7 +422,7 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
     {
         std::lock_guard lock(mutex_);
         pending_ = false;
-        if (broken_) return std::unexpected("the manifest state is unknown after a failed write; recover first");
+        if (broken_) return std::unexpected("world history is unknown; recover first");
         next.checkpoint = pending.name;
         next.checkpoint_sha = sha256_hex(encoded);
         if (manifest_) {
@@ -537,7 +521,7 @@ Status WorldDirectory::checkpoint_columns(Checkpoint c) {
     if (c.state.entity_namespace != expected_namespace_ || (!expected_namespace_ && c.state.has_entity_identity()))
         return std::unexpected("checkpoint identity does not match this world");
     if (auto ok = acquire(); !ok) return ok;
-    if (pending_ || broken_) return std::unexpected("checkpoint pending or failed manifest switch");
+    if (pending_ || broken_) return std::unexpected("checkpoint pending or world history unknown");
     if (!manifest_ && fs_.exists(root_ / manifest_file)) return std::unexpected("recover before saving an existing world");
     const auto tick = c.state.time;
     if (manifest_ && tick != last_tick_) return std::unexpected("column checkpoint does not match history");
@@ -614,6 +598,7 @@ Status WorldDirectory::append(const contracts::TickInput& input, bool sync) {
     std::lock_guard lock(mutex_);
     if (!lock_) return std::unexpected("the world directory is not owned");
     if (segment_.empty()) return std::unexpected("no checkpoint: the log has no segment");
+    if (input.commands.size() > wal_limits.max_commands_per_tick) return std::unexpected("too many commands for a log record");
     for (const auto& cmd : input.commands) {
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(cmd.dimension)))
             return std::unexpected("command in unknown dimension");
@@ -630,12 +615,13 @@ Status WorldDirectory::append(const contracts::TickInput& input, bool sync) {
                    std::holds_alternative<contracts::PlayerAttack>(cmd.body) || std::holds_alternative<contracts::PlayerSneak>(cmd.body);
         })) return std::unexpected("player command requires a player history");
     if (input.tick != last_tick_ + 1) return std::unexpected(std::format("tick {} does not follow {}", input.tick, last_tick_));
-    const auto payload = contracts::encode_tick_input(input);
+    const auto payload = contracts::encode_tick_input(input, wal_limits);
+    if (!payload) return std::unexpected(std::format("cannot encode log record: {}", contracts::error_name(payload.error())));
     std::vector<std::byte> record;
-    record.reserve(payload.size() + 8);
-    put32(record, static_cast<std::uint32_t>(payload.size()));
-    put32(record, crc32_of(payload));
-    record.insert(record.end(), payload.begin(), payload.end());
+    record.reserve(payload->size() + 8);
+    put32(record, static_cast<std::uint32_t>(payload->size()));
+    put32(record, crc32_of(*payload));
+    record.insert(record.end(), payload->begin(), payload->end());
     if (auto ok = fs_.append(root_ / segment_, record, sync); !ok) {
         // A partly written record would hide every later one: stop logging to
         // this segment. A checkpoint of the state at the last logged tick

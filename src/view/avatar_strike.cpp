@@ -30,9 +30,35 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
     };
     const auto from = online_.find({attacker.a, attacker.b});
     const auto to = online_.find({target.a, target.b});
-    if (to == online_.end()) return;
-    const auto& victim = players_.at(to->second);
     const auto* actor = from == online_.end() ? nullptr : &players_.at(from->second);
+    const auto sound = [&](const Player& p, Sound kind, bool self, float volume = 1) {
+        auto clients = nearby(p.position, 16);
+        if (!self) std::erase(clients, p.id);
+        if (!clients.empty()) out.send(clients, out.share(wire_.player_sound(kind, p.position, volume, 1, static_cast<std::int64_t>(sound_seed_++))));
+    };
+    const auto has = [&](std::uint64_t bit) { return bool(target.c & bit); };
+    const bool blocked = has(strike::blocked), disabled = has(strike::disabled);
+    const bool thorns = has(strike::thorns), fresh = has(strike::fresh);
+    const bool primary = !thorns && !has(strike::secondary);
+    const auto sweep = [&] {
+        if (!primary || !has(strike::sweep) || !has(strike::hit)) return;
+        while (next(strike::secondary)) avatar_strike(group, out);
+        if (actor) {
+            sound(*actor, Sound::attack_sweep, true);
+            const auto angle = actor->yaw * std::numbers::pi / 180.0;
+            const Vec3 origin{actor->position.x - std::sin(angle), actor->position.y + 0.9, actor->position.z + std::cos(angle)};
+            out.send(nearby(origin, 32), out.share(wire_.particles(server::Wire::Particle::sweep_attack, origin,
+                                                       {-std::sin(angle), 0, std::cos(angle)}, 0, 0)));
+        }
+    };
+    // The impact group is committed before a later disconnect can
+    // remove its target. Other victims still need sweeps and reflections.
+    if (to == online_.end()) {
+        sweep();
+        if (!thorns) reflect();
+        return;
+    }
+    const auto& victim = players_.at(to->second);
     const auto number = [&](net::ConnId observer, const Player& p) {
         if (observer == p.id) return p.number;
         const auto& others = clients_.at(observer).others;
@@ -45,21 +71,13 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
         if (viewers != followers_.end())
             for (const auto id : viewers->second) send(id, number(id, victim));
     };
-    const auto sound = [&](const Player& p, Sound kind, bool self, float volume = 1) {
-        auto clients = nearby(p.position, 16);
-        if (!self) std::erase(clients, p.id);
-        if (!clients.empty()) out.send(clients, out.share(wire_.player_sound(kind, p.position, volume, 1, static_cast<std::int64_t>(sound_seed_++))));
-    };
-    const auto has = [&](std::uint64_t bit) { return bool(target.c & bit); };
-    const bool blocked = has(strike::blocked), disabled = has(strike::disabled);
-    const bool thorns = has(strike::thorns), fresh = has(strike::fresh);
-    const bool primary = !thorns && !has(strike::secondary);
     if (actor && has(strike::sprint)) sound(*actor, Sound::attack_knockback, true);
     if (blocked) {
         if (disabled) {
             auto& a = AvatarView::of(clients_.at(victim.id).avatar);
             a.shield_wait = 100;
             a.use.reset();
+            a.released = a.data.living = a.data.living.value_or(0) & 2;
             out.send(victim.id, wire_.cooldown("minecraft:shield", 100));
         }
         if (bundle_.protocol >= 772) {
@@ -91,19 +109,11 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
     }
     if (has(strike::killed))
         avatar_death(victim, thorns ? gameplay::Harm::thorns : gameplay::Harm::player_attack, false, actor, out);
-    if (primary && has(strike::sweep) && has(strike::hit)) {
-        while (next(strike::secondary)) avatar_strike(group, out);
-        if (actor) {
-            sound(*actor, Sound::attack_sweep, true);
-            const auto angle = actor->yaw * std::numbers::pi / 180.0;
-            const Vec3 origin{actor->position.x - std::sin(angle), actor->position.y + 0.9, actor->position.z + std::cos(angle)};
-            out.send(nearby(origin, 32), out.share(wire_.particles(server::Wire::Particle::sweep_attack, origin,
-                                                       {-std::sin(angle), 0, std::cos(angle)}, 0, 0)));
-        }
-    }
+    sweep();
     if (impulse) {
         const Vec3 velocity{bits_double(impulse->a), bits_double(impulse->b), bits_double(impulse->c)};
         auto& a = AvatarView::of(clients_.at(victim.id).avatar);
+        if (!blocked && fresh && velocity.y > 0) a.lifted = true;
         if (primary && !blocked && fresh) {
             out.send(victim.id, wire_.entity_motion(victim.number, velocity));
             a.impulse = Vec3{0, -0.0784, 0};
@@ -120,7 +130,6 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
         sound(*actor, Sound::attack_nodamage, true);
         return;
     }
-    if (has(strike::sprint)) clients_.at(actor->id).sprinting = false;
     if (!has(strike::sweep)) {
         sound(*actor, has(strike::critical) ? Sound::attack_crit :
                       has(strike::strong) ? Sound::attack_strong : Sound::attack_weak, true);

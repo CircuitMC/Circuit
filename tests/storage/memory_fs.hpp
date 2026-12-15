@@ -36,6 +36,8 @@ public:
         fail_message_ = std::move(message);
     }
 
+    void fail_read_once(Path path) { failed_read_ = std::move(path); }
+
     const std::vector<std::string>& writes() const { return writes_; }
 
     // Also exercise unsynced directory changes that did reach the disk.
@@ -105,6 +107,10 @@ public:
         return {};
     }
     std::expected<std::vector<std::byte>, std::string> read_file(const Path& p) const override {
+        if (failed_read_ == p) {
+            failed_read_.clear();
+            return std::unexpected("simulated read error");
+        }
         const auto it = current_.find(p.string());
         if (it == current_.end()) return std::unexpected("no such file " + p.string());
         return it->second->current;
@@ -153,6 +159,7 @@ private:
     std::size_t crash_at_{std::numeric_limits<std::size_t>::max()};
     std::size_t fail_once_{std::numeric_limits<std::size_t>::max()};
     std::string fail_message_;
+    mutable Path failed_read_;
 };
 
 } // namespace circuit::test

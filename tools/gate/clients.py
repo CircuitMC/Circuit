@@ -115,16 +115,32 @@ def verify_report(path, count, digest, version=None):
               "inconsistent light samples")
 
 
+def verify_launch(folder, version):
+    # A script can be byte-identical on the two releases. Its path and
+    # the requested version in result.json do not identify the process.
+    client = (folder / "client.log").read_text(errors="replace")
+    launches = re.findall(r"\bLoading Minecraft (\S+) with Fabric Loader\b", client)
+    check(launches == [version], f"wrong client launch in {folder}")
+    return verify_server(folder, version)
+
+
+def verify_server(folder, version):
+    server = (folder / "server.log").read_text()
+    serving = re.findall(r"^Serving java-([\d.]+) strict offline at 127\.0\.0\.1:\d+ tick (\d+)$", server, re.M)
+    stopped = re.findall(r"^Stopped at tick (\d+)$", server, re.M)
+    check(len(serving) == len(stopped) == 1 and serving[0][0] == version, f"wrong server history in {folder}")
+    start, stop = int(serving[0][1]), int(stopped[0])
+    check(stop > start, f"server did not advance in {folder}")
+    return start, stop
+
+
 def verify_restarts(root, data, version):
     ticks = data["ticks"]
     check(len(ticks) == 3 and all(type(t) is int and t > 0 for t in ticks)
           and ticks == sorted(set(ticks)), "invalid smoke restart ticks")
     start = 0
     for stage, stop in zip(("build", "reopen", "location"), ticks):
-        log = (root / stage / "server.log").read_text()
-        serving = re.findall(r"^Serving java-([\d.]+) strict offline at 127\.0\.0\.1:\d+ tick (\d+)$", log, re.M)
-        stopped = re.findall(r"^Stopped at tick (\d+)$", log, re.M)
-        check(serving == [(version, str(start))] and stopped == [str(stop)], f"wrong {stage} restart history")
+        check(verify_launch(root / stage, version) == (start, stop), f"wrong {stage} restart history")
         start = stop
 
     world = root / "world"
@@ -156,6 +172,17 @@ def verify_case(case, out, manifest):
                 count, digest = RESTART[step]
                 verify_report(out / (step + ".report"), count, digest, case.version)
             verify_restarts(out / name / case.version, data, case.version)
+        elif name.startswith("light-") or name == "showcase":
+            start, stop = verify_launch(out, case.version)
+            check((start, stop) == (data["start"], data["stop"]), f"wrong {name} ticks")
+            if name == "light-build":
+                check(start == 0, "lighting requires a fresh world")
+            elif name == "light-check":
+                build = out.parent / f"client-light-build-{case.version}"
+                check(start == verify_launch(build, case.version)[1], "wrong lighting restart")
+        else:
+            start, _ = verify_launch(out / name / case.version / "build", case.version)
+            check(start == 0, f"expected a fresh {name} world")
         if name.startswith("light-"):
             check(data["samples"] == 14 and
                   scenarios.sha256_of(out / "samples.txt") == data["sha256"] == case.expected,
@@ -163,6 +190,8 @@ def verify_case(case, out, manifest):
     elif group == "replay":
         check(data["script"] == case.source, "different replay input")
         if name == "craft":
+            # Both versions share the same 48 observations.
+            check(verify_server(out, case.version)[0] == 0, "craft replay requires a fresh world")
             raw = out / "actual.out"
             check(len(raw.read_bytes().splitlines()) == case.steps, "wrong step count")
         else:
@@ -240,11 +269,15 @@ def audit(cases, root, server, manifest):
     expected = {key(c) for c in cases}
     check(outputs == expected, f"missing {sorted(expected-outputs)} or extra {sorted(outputs-expected)}")
     seen = []
+    digest = (root / "server.sha256").read_text().strip()
     for case in cases:
         folder = root / key(case)
+        if not case.suite.startswith("protocol/"):
+            inputs = root / f"lighting-{case.version}" if case.suite.startswith("client/light-") else folder
+            check((inputs / "inputs.sha256").read_text().split()[:1] == [digest], f"wrong server for {case.suite}")
         verify_case(case, folder, manifest)
         seen.append(dict(suite=case.suite, version=case.version, result=scenarios.sha256_of(folder / "result.json")))
-    check(scenarios.sha256_of(server) == (root / "server.sha256").read_text().strip(), "server changed")
+    check(scenarios.sha256_of(server) == digest, "server changed")
     dump(root / "passed.json", seen)
 
 

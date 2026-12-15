@@ -567,9 +567,18 @@ std::int32_t mend(RuleContext& ctx, const contracts::PlayerKey key, std::uint8_t
 
 Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
     if (c.selected < contracts::hotbar_first || c.selected >= contracts::offhand_slot) return std::unexpected(ErrorCode::invalid_slot);
+    if (ctx.bundle().rules->id == contracts::player_rules) {
+        // The pickup request can follow a lethal hit, a disconnect or a
+        // change of hand or game mode in the very same batch.
+        const auto* inv = ctx.peek_player(c.player);
+        if (!inv || !inv->avatar || !ctx.presence_of(c.player)) return std::unexpected(ErrorCode::not_usable);
+        const auto& a = *inv->avatar;
+        if (a.living.dead || a.game_mode == 3 || (a.game_mode == 1) != c.creative ||
+            c.selected != contracts::hotbar_first + a.held) return std::unexpected(ErrorCode::not_usable);
+    }
     const auto* e = ctx.peek_entity(c.entity);
-    // An experience orb: a player takes one of its orbs every 2 ticks (in
-    // any game mode); its points mend their items first, and what is left
+    // A player takes one orb from an experience entity every 2 ticks.
+    // Its points mend their items first, and what is left
     // goes to them (the official servers' levels and progress, checked with
     // a protocol client); the last one is gone. An orb of no points or fewer
     // changes nothing (client/ench_mending: also with levels and points).

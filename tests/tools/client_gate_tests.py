@@ -63,6 +63,20 @@ class Coverage(unittest.TestCase):
                     sha256=case.expected)
         (run / "actual.out").write_text("frame\n")
         clients.dump(run / "result.json", data)
+        receipt = run / "inputs.sha256"
+        receipt.write_text(sha("other"))
+        with self.assertRaisesRegex(ValueError, "wrong server"):
+            clients.audit([case], self.work, server, {})
+        receipt.write_text(sha("server"))
+        log = run / "server.log"
+        start = f"Serving java-{case.version} strict offline at 127.0.0.1:25565 tick 0\n"
+        history = start + "Stopped at tick 100\n"
+        for bad in (start, history.replace(case.version, "1.21.4"), history.replace("tick 0", "tick 50")):
+            log.write_text(bad)
+            with self.assertRaises(ValueError):
+                clients.audit([case], self.work, server, {})
+            self.assertFalse((self.work / "passed.json").exists())
+        log.write_text(history)
         clients.audit([case], self.work, server, {})
         self.assertEqual(len(json.loads((self.work / "passed.json").read_text())), 1)
         for field, value in (("result", "SKIP"), ("script", sha("bad")), ("version", "1.21.4"), ("steps", 2)):
@@ -144,6 +158,47 @@ class Coverage(unittest.TestCase):
         with self.assertRaises(ValueError):
             clients.verify_report(path, 14, sha(script))
 
+    def test_game_launch_and_restart_identity(self):
+        version = "1.21.8"
+        case = clients.Case("client/showcase", version, 1, sha("quit\n"), "-")
+        clients.dump(self.work / "result.json",
+                     dict(version=version, suite="showcase", steps=1, result="PASS", start=1, stop=20))
+        (self.work / "showcase.txt").write_text("quit\n")
+        (self.work / "showcase.report").write_text("script sample steps 1\nOK [0] quit\ndone\n")
+        launch = "[main/INFO] Loading Minecraft 1.21.8 with Fabric Loader 0.19\n"
+        start = "Serving java-1.21.8 strict offline at 127.0.0.1:25565 tick 1\n"
+        history = start + "Stopped at tick 20\n"
+        client = self.work / "client.log"
+        server = self.work / "server.log"
+        server.write_text(history)
+        for invalid in ("", launch * 2, launch.replace(version, "1.21.4")):
+            client.write_text(invalid)
+            with self.assertRaisesRegex(ValueError, "wrong client launch"):
+                clients.verify_case(case, self.work, {})
+        client.write_text(launch)
+        for invalid in (start, history * 2, history.replace(version, "1.21.4"), history.replace("tick 1", "tick 3")):
+            server.write_text(invalid)
+            with self.assertRaises(ValueError):
+                clients.verify_case(case, self.work, {})
+        server.write_text(history)
+        clients.verify_case(case, self.work, {})
+
+    def test_light_check_requires_the_saved_tick(self):
+        case = clients.Case("client/light-check", "1.21.4", 1, sha("input"), sha("readings"))
+        previous = self.work / "client-light-build-1.21.4"
+        check = self.work / clients.key(case)
+        for root, start, stop in ((previous, 0, 112), (check, 113, 148)):
+            root.mkdir()
+            (root / "client.log").write_text("Loading Minecraft 1.21.4 with Fabric Loader 0.19\n")
+            (root / "server.log").write_text(
+                f"Serving java-1.21.4 strict offline at 127.0.0.1:25565 tick {start}\nStopped at tick {stop}\n")
+        clients.dump(check / "result.json", dict(version=case.version, suite="light-check", steps=1,
+                     result="PASS", start=113, stop=148, samples=14, sha256=case.expected))
+        (check / "samples.txt").write_text("readings")
+        with patch.object(clients, "verify_report"):
+            with self.assertRaisesRegex(ValueError, "wrong lighting restart"):
+                clients.verify_case(case, check, {})
+
     def test_smoke_checks_both_restarts(self):
         text = "quit\n"
         case = clients.Case("client/smoke", "1.21.8", 1, sha(text), "-")
@@ -151,6 +206,7 @@ class Coverage(unittest.TestCase):
         root = self.work / "smoke" / case.version
         for stage, tick in zip(("build", "reopen", "location"), data["ticks"]):
             (root / stage).mkdir(parents=True)
+            (root / stage / "client.log").write_text(f"Loading Minecraft {case.version} with Fabric Loader 0.19\n")
             (root / stage / "server.log").write_text(
                 f"Serving java-{case.version} strict offline at 127.0.0.1:25565 tick {tick - 10}\nStopped at tick {tick}\n")
         world = root / "world"
