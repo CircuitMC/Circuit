@@ -245,6 +245,11 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             if (c.grid_resends) c.dirty.erase(0);
             for (auto slot : c.dirty) {
                 const auto correct = stack(slot == player_slots ? inventory.cursor : c.items[slot]);
+                // Retiring a body drops its grid and cursor after the menu
+                // is gone. Keep our slot cache current but do not clear an
+                // absent menu. Respawn sends the full replacement.
+                if (c.avatar && c.avatar->dead_ticks == 20 && (slot < 5 || slot == player_slots) && !correct.count)
+                    continue;
                 const auto prediction = c.predictions.find(slot);
                 if (prediction != c.predictions.end() && prediction->second == correct) continue;
                 if (slot == player_slots) out.send(id, wire_.cursor_item(correct));

@@ -640,6 +640,63 @@ CIRCUIT_TEST("play menus isolate named command targets and track clock changes a
     }
 }
 
+CIRCUIT_TEST("retiring a body drops the old grid and cursor without updating a vanished menu") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.give(9, items::stone, 4);
+        h.give(10, items::stone);
+        h.tick();
+        h.command("gamemode survival");
+        h.tick();
+        h.tick({ContainerClick{player, {}, 9, 0, 0, false, {}, {}},
+                ContainerClick{player, {}, 1, 1, 0, false, {}, {}}});
+        const auto menus = std::vector{h.packet("container_set_content"), h.packet("container_set_slot"),
+                                       h.packet("set_cursor_item")};
+        require(h.engine->player(player)->slots[1].count == 1 && h.engine->player(player)->cursor.count == 3 &&
+                !h.selected(menus).empty(), "live inventory updates include the grid and cursor");
+        h.tick({PlayerHurt{player, 30, static_cast<std::uint8_t>(Harm::drown)}});
+        const auto death = h.selected(menus);
+        require(death.size() == 1 && protocol::open_packet(death[0])->id == h.packet("container_set_slot") &&
+                h.engine->player(player)->slots[10].empty(), "the initial death still clears ordinary slots");
+        for (int tick = 0; tick < 20; ++tick) h.tick();
+        require(h.engine->player(player)->cursor.count == 3, "the menu remains until body removal");
+        h.tick();
+        require(h.engine->player(player)->slots[1].empty() && h.engine->player(player)->cursor.empty() &&
+                h.selected(menus).empty(), "the discarded grid and cursor do not reach a closed menu");
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        const auto fresh = h.selected(menus);
+        require(fresh.size() == 1 && protocol::open_packet(fresh[0])->id == h.packet("container_set_content"),
+                "respawn sends one fresh menu with its empty cursor");
+    }
+}
+
+CIRCUIT_TEST("spectator digging corrects only the start and acknowledges later inputs") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 0, true);
+        h.join();
+        h.tick();
+        h.command("gamemode spectator");
+        h.tick();
+        const std::vector<int> kinds{h.packet("block_update"), h.packet("block_changed_ack")};
+        h.selected(kinds);
+        const auto dig = [&](int status, int sequence) {
+            h.input(h.play("player_action").varint(status).position({0, -1, 0}).i8(1).varint(sequence).take());
+            h.tick();
+            return h.selected(kinds);
+        };
+        const auto before = h.engine->block(level, {0, -1, 0});
+        const auto start = dig(0, 1);
+        require(start.size() == 2 && protocol::open_packet(start.front())->id == kinds.front() &&
+                start.back() == h.wire.block_changed_ack(1), "initial prediction corrected");
+        require(dig(2, 2) == std::vector<Bytes>{h.wire.block_changed_ack(2)} &&
+                dig(1, 3) == std::vector<Bytes>{h.wire.block_changed_ack(3)} &&
+                h.engine->block(level, {0, -1, 0}) == before, "stop and abort cannot break or duplicate a correction");
+    }
+}
+
 CIRCUIT_TEST("play actions defer early survival break finishes and respect cancellation") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, identity_rules, nullptr, 1, true);

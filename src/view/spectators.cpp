@@ -29,11 +29,8 @@ bool Sessions::spectator_action(Player& p, const server::Intent& intent, const r
             send_position(p, out);
         }
     } else if (const auto* dig = std::get_if<input::Dig>(&intent)) {
-        if (dig->status == 0 || dig->status == 2) {
-            const BlockPos pos{dig->pos.x, dig->pos.y, dig->pos.z};
-            correct(engine, out, p.id, pos);
-            c.acknowledgements.push_back(dig->sequence);
-        }
+        if (dig->status == 0) correct(engine, out, p.id, {dig->pos.x, dig->pos.y, dig->pos.z});
+        if (dig->status >= 0 && dig->status <= 2) c.acknowledgements.push_back(dig->sequence);
     } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {
         const BlockPos at{use->pos.x, use->pos.y, use->pos.z};
         const bool valid = use->face >= 0 && use->face < 6;
