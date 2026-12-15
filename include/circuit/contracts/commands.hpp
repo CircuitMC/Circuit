@@ -542,11 +542,38 @@ struct ChangeExperience {
     bool operator==(const ChangeExperience&) const = default;
 };
 
+// PlayerPresence authorizes a join or teleport. A client movement request
+// instead has to pass the movement checks against the current avatar.
+struct PlayerMove {
+    PlayerKey player;
+    Vec3 position;
+    float yaw{}, pitch{};
+    bool on_ground{}, sprinting{};
+    bool operator==(const PlayerMove&) const = default;
+};
+struct PlayerMode {
+    PlayerKey player;
+    std::uint8_t mode{};
+    bool operator==(const PlayerMode&) const = default;
+};
+struct PlayerHurt {
+    PlayerKey player;
+    float amount{};
+    std::uint8_t kind{};
+    bool operator==(const PlayerHurt&) const = default;
+};
+struct PlayerEffect {
+    PlayerKey player;
+    std::uint8_t id{};
+    std::int32_t amplifier{}, duration{}; // 0 removes, -1 is infinite
+    bool operator==(const PlayerEffect&) const = default;
+};
+
 using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, RemoveEntity, AddTicket, RemoveTicket,
                                  PlayerUse, PlayerBreak, SetPlayerSlot, PickUp, DropItem, ContainerClick, CloseContainer,
                                  PlayerDeath, PlayerPresence, LevelsStarted, SetGameRule, SetDayTime, SetWeather, SummonEntity, PlayerUseItem,
                                  SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
-                                 SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience>;
+                                 SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect>;
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.

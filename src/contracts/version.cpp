@@ -835,14 +835,16 @@ Result<const VersionBundle*> BundleRegistry::select_for_simulation(std::string_v
 Result<const VersionBundle*> BundleRegistry::select_for_replay(std::string_view id, std::string_view rules_id) noexcept {
     const auto legacy = select_for_simulation(id);
     if (!legacy || (*legacy)->rules->id == rules_id) return legacy;
-    if (rules_id != identity_rules) return std::unexpected(ErrorCode::rules_mismatch);
-    static constexpr auto persistent = [] {
+    if (!persistent_rules(rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
+    constexpr auto with_rules = [](std::string_view name) {
         auto result = bundles;
         for (auto& bundle : result)
-            if (bundle.rules) bundle.rules->id = identity_rules;
+            if (bundle.rules) bundle.rules->id = name;
         return result;
-    }();
-    return &persistent[*legacy - bundles.data()];
+    };
+    static constexpr auto persistent = with_rules(identity_rules);
+    static constexpr auto players = with_rules(player_rules);
+    return &(rules_id == player_rules ? players : persistent)[*legacy - bundles.data()];
 }
 
 } // namespace circuit::contracts

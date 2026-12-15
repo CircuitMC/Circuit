@@ -51,7 +51,13 @@ bool same_entity(const gameplay::Entity& a, const gameplay::Entity& b) {
 }
 
 bool world_header_changed(const gameplay::WorldDump& a, const gameplay::WorldDump& b) {
-    const auto progress = [](const gameplay::PlayerInventory& p) { return float_bits(p.xp_progress); };
+    const auto progress = [](const gameplay::PlayerInventory& p) {
+        static const gameplay::PlayerAvatar empty{};
+        const auto& a = p.avatar ? *p.avatar : empty;
+        return std::tuple{float_bits(p.xp_progress), vector_bits(a.position), float_bits(a.yaw), float_bits(a.pitch),
+                          contracts::double_bits(a.fall_distance), float_bits(a.saturation), float_bits(a.exhaustion),
+                          float_bits(a.living.health), float_bits(a.living.absorption), float_bits(a.living.last_hurt)};
+    };
     return a.time != b.time || a.next_entity_id != b.next_entity_id || a.started != b.started
         || a.entity_namespace != b.entity_namespace || a.sequence_settings != b.sequence_settings || world_changed(a, b)
         || float_bits(a.weather.rain_level) != float_bits(b.weather.rain_level)

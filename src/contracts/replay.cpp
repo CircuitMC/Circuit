@@ -7,6 +7,7 @@
 namespace circuit::contracts {
 namespace {
 constexpr std::uint8_t magic[4]{'C', 'R', 'P', 'L'};
+// 25: player movement, mode, damage and effects (tags 49 to 52);
 // 24: closed windows that name their block (tag 35);
 // 23: window buttons of creative players (tag 34);
 // 22: names typed into anvils (tag 32) and experience changes (tag 33);
@@ -26,7 +27,7 @@ constexpr std::uint8_t magic[4]{'C', 'R', 'P', 'L'};
 // block registry id; 3: stacks carry damage, player commands carry their
 // player. Commands of versions before 6 are the overworld's. Tickets of
 // versions before 7 (tags 5 and 9) read as forced squares.
-constexpr std::uint16_t format_version = 24;
+constexpr std::uint16_t format_version = 25;
 constexpr std::uint16_t oldest_version = 3;
 // The registry of version 3 records, which store only states that predate it.
 constexpr std::string_view version_3_registry = "circuit-blocks-1";
@@ -77,12 +78,14 @@ public:
     }
     bool pos(BlockPos& p) { return get(p.x) && get(p.y) && get(p.z); }
     // Doubles (format 11 and later), or 1/4096 block units, converted exactly.
-    bool vec(Vec3& v) {
+    // Player input can be rejected by the rules. Keep the offending bits
+    // so replay rejects it at the same admission, even after a restart.
+    bool vec(Vec3& v, bool rejected_input = false) {
         if (doubles_) {
             std::uint64_t x{}, y{}, z{};
             if (!get(x) || !get(y) || !get(z)) return false;
             v = {std::bit_cast<double>(x), std::bit_cast<double>(y), std::bit_cast<double>(z)};
-            return finite(v);
+            return rejected_input || finite(v);
         }
         std::int64_t x{}, y{}, z{};
         if (!get(x) || !get(y) || !get(z)) return false;
@@ -141,7 +144,12 @@ private:
 // 45 LoseExperience, 46 PlayerBreak whose tool's wear is spared (tag 8's
 // is not), 47 PlayerUse whose held item's wear is spared (tag 25's is
 // not), 48 WearArmor with the points spared each piece (tag 43 spares none).
+// Tags 49 to 52 belong only to explicit player histories.
 std::uint8_t tag_of(const CommandBody& body) {
+    if (std::holds_alternative<PlayerMove>(body)) return 49;
+    if (std::holds_alternative<PlayerMode>(body)) return 50;
+    if (std::holds_alternative<PlayerHurt>(body)) return 51;
+    if (std::holds_alternative<PlayerEffect>(body)) return 52;
     if (const auto* wear = std::get_if<WearArmor>(&body); wear && wear->spared != std::array<std::int32_t, 4>{}) return 48;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->spared) return 47;
     if (const auto* broken = std::get_if<PlayerBreak>(&body); broken && broken->spared) return 46;
@@ -391,6 +399,24 @@ void encode_command(Writer& w, const Command& c) {
         } else if constexpr (std::is_same_v<T, PlayerDeath>) {
             w.player(body.player);
             w.vec(body.position);
+        } else if constexpr (std::is_same_v<T, PlayerMove>) {
+            w.player(body.player);
+            w.vec(body.position);
+            w.put(std::bit_cast<std::uint32_t>(body.yaw));
+            w.put(std::bit_cast<std::uint32_t>(body.pitch));
+            w.put(static_cast<std::uint8_t>(body.on_ground | (body.sprinting << 1)));
+        } else if constexpr (std::is_same_v<T, PlayerMode>) {
+            w.player(body.player);
+            w.put(body.mode);
+        } else if constexpr (std::is_same_v<T, PlayerHurt>) {
+            w.player(body.player);
+            w.put(std::bit_cast<std::uint32_t>(body.amount));
+            w.put(body.kind);
+        } else if constexpr (std::is_same_v<T, PlayerEffect>) {
+            w.player(body.player);
+            w.put(body.id);
+            w.put(body.amplifier);
+            w.put(body.duration);
         } else if constexpr (std::is_same_v<T, PlayerPresence>) {
             w.player(body.player);
             w.vec(body.position);
@@ -401,7 +427,7 @@ void encode_command(Writer& w, const Command& c) {
     }, c.body);
 }
 
-bool decode_command(Reader& r, Command& c) {
+bool decode_command(Reader& r, Command& c, bool player_commands) {
     std::uint8_t tag{};
     if (!r.get(c.admission) || !r.get(tag)) return false;
     c.dimension = DimensionId::overworld;
@@ -410,7 +436,40 @@ bool decode_command(Reader& r, Command& c) {
         if (!r.get(level) || !valid_dimension(level)) return false;
         c.dimension = static_cast<DimensionId>(level);
     }
+    if (tag >= 49 && !player_commands) return false;
     switch (tag) {
+    case 49: {
+        PlayerMove body;
+        std::uint32_t yaw{}, pitch{};
+        std::uint8_t flags{};
+        if (!r.player(body.player) || !r.vec(body.position, true) || !r.get(yaw) || !r.get(pitch) || !r.get(flags) || flags > 3) return false;
+        body.yaw = std::bit_cast<float>(yaw);
+        body.pitch = std::bit_cast<float>(pitch);
+        body.on_ground = flags & 1;
+        body.sprinting = flags & 2;
+        c.body = body;
+        return true;
+    }
+    case 50: {
+        PlayerMode body;
+        if (!r.player(body.player) || !r.get(body.mode)) return false;
+        c.body = body;
+        return true;
+    }
+    case 51: {
+        PlayerHurt body;
+        std::uint32_t amount{};
+        if (!r.player(body.player) || !r.get(amount) || !r.get(body.kind)) return false;
+        body.amount = std::bit_cast<float>(amount);
+        c.body = body;
+        return true;
+    }
+    case 52: {
+        PlayerEffect body;
+        if (!r.player(body.player) || !r.get(body.id) || !r.get(body.amplifier) || !r.get(body.duration)) return false;
+        c.body = body;
+        return true;
+    }
     case 0: {
         SetBlock b;
         std::uint8_t has{};
@@ -600,8 +659,8 @@ bool decode_command(Reader& r, Command& c) {
     case 36: {
         PlayerPresence b;
         std::uint8_t spectator{}, present{};
-        if (!r.player(b.player) || !r.vec(b.position) || !r.get(spectator) || !r.get(present) || spectator > 1 || present > 1) return false;
-        if (tag == 36 && (!r.get(b.held) || b.held == 0 || b.held > 8)) return false;
+        if (!r.player(b.player) || !r.vec(b.position, player_commands) || !r.get(spectator) || !r.get(present) || spectator > 1 || present > 1) return false;
+        if (tag == 36 && (!r.get(b.held) || b.held == 0 || (!player_commands && b.held > 8))) return false;
         b.spectator = spectator == 1;
         b.present = present == 1;
         c.body = b;
@@ -835,6 +894,10 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
         last_tick = t.tick;
         if (t.commands.size() > limits.max_commands_per_tick) return std::unexpected(ErrorCode::record_too_large);
         for (const auto& c : t.commands) {
+            if (!valid_dimension(static_cast<std::uint8_t>(c.dimension))) return std::unexpected(ErrorCode::malformed_record);
+            if (const auto* p = std::get_if<PlayerPresence>(&c.body); p && log.rules_id != player_rules &&
+                (p->held > 8 || !finite(p->position))) return std::unexpected(ErrorCode::malformed_record);
+            if (tag_of(c.body) >= 49 && log.rules_id != player_rules) return std::unexpected(ErrorCode::rules_mismatch);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;
         }
@@ -847,7 +910,7 @@ Result<std::vector<std::byte>> encode_replay(const ReplayLog& log, const ReplayL
     if (auto ok = check_structure(log, limits); !ok) return std::unexpected(ok.error());
     Writer w;
     for (auto b : magic) w.put(b);
-    w.put(format_version);
+    w.put(log.rules_id == player_rules ? format_version : std::uint16_t{24});
     for (const auto* id : {&log.bundle_id, &log.rules_id, &log.block_registry_id}) {
         w.put(static_cast<std::uint16_t>(id->size()));
         for (char ch : *id) w.put(static_cast<std::uint8_t>(ch));
@@ -884,6 +947,7 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
         if (!r.get(id_length) || id_length == 0 || id_length > limits.max_bundle_id || !r.bytes(id_length, *id))
             return std::unexpected(ErrorCode::malformed_record);
     }
+    if ((version == 25) != (log.rules_id == player_rules)) return std::unexpected(ErrorCode::rules_mismatch);
     std::uint32_t tick_count{};
     if (!r.get(log.seed) || !r.get(tick_count)) return std::unexpected(ErrorCode::malformed_record);
     if (tick_count > limits.max_ticks) return std::unexpected(ErrorCode::record_too_large);
@@ -895,7 +959,7 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
         if (count > limits.max_commands_per_tick) return std::unexpected(ErrorCode::record_too_large);
         t.commands.resize(count);
         for (auto& c : t.commands)
-            if (!decode_command(r, c)) return std::unexpected(ErrorCode::malformed_record);
+            if (!decode_command(r, c, version >= 25 && log.rules_id == player_rules)) return std::unexpected(ErrorCode::malformed_record);
         log.ticks.push_back(std::move(t));
     }
     if (!r.finished()) return std::unexpected(ErrorCode::malformed_record);
@@ -912,7 +976,7 @@ std::vector<std::byte> encode_tick_input(const TickInput& input) {
 }
 
 Result<TickInput> decode_tick_input(std::span<const std::byte> bytes, const ReplayLimits& limits, bool components, bool levels,
-                                    bool doubles) {
+                                    bool doubles, bool player_commands) {
     Reader r(bytes, components, levels);
     r.doubles(doubles);
     TickInput t;
@@ -921,7 +985,7 @@ Result<TickInput> decode_tick_input(std::span<const std::byte> bytes, const Repl
     if (count > limits.max_commands_per_tick) return std::unexpected(ErrorCode::record_too_large);
     t.commands.resize(count);
     for (auto& c : t.commands)
-        if (!decode_command(r, c)) return std::unexpected(ErrorCode::malformed_record);
+        if (!decode_command(r, c, player_commands)) return std::unexpected(ErrorCode::malformed_record);
     if (!r.finished()) return std::unexpected(ErrorCode::malformed_record);
     return t;
 }

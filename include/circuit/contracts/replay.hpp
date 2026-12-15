@@ -34,6 +34,9 @@ struct ReplayLimits {
     std::size_t max_bundle_id = 64;
 };
 
+// Format 25 admits player commands only under player rules. Other current
+// rule sets retain format 24 and its input byte stream.
+// Earlier formats:
 // Format version 8: magic, version, bundle id, rule-set id, block registry id,
 // seed and the ticks; each command names its level, tickets carry their type,
 // level and lifetime, and item stacks carry their data components; game rule
@@ -52,7 +55,7 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
 // positions are doubles (before format 11 they are 1/4096 block units).
 std::vector<std::byte> encode_tick_input(const TickInput& input);
 Result<TickInput> decode_tick_input(std::span<const std::byte> bytes, const ReplayLimits& limits = {}, bool components = true,
-                                    bool levels = true, bool doubles = true);
+                                    bool levels = true, bool doubles = true, bool player_commands = true);
 
 struct VersionBundle;
 // A record replays only on a bundle with an executable rule set whose id

@@ -38,7 +38,9 @@ traces in total with their own data packs. Without packs, 64 of those
 traces and 32 reference recordings must report missing loot data. Eight
 open traces must reproduce their recorded first mismatch. The report
 counts these two groups separately from passes. The 41 fixed scenarios
-and 64 random seeds run on both versions. Storage and Anvil scenario
+and 64 random seeds run on both versions. Four persistent histories per
+version start with a namespaced checkpoint. These report zero fresh starts
+and count every restore, including the state at tick zero. Storage and Anvil scenario
 round trips cover 1.21.8. Review catalogue changes with their fixtures
 and run `python3 tests/tools/engine_matrix_tests.py` to check failure cases.
 

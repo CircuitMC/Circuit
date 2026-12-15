@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/avatars.hpp>
 #include "strict_world.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/sky.hpp>
@@ -86,7 +87,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
     if (floor_y && !bundle.shape(DimensionId::overworld).contains_y(*floor_y)) invalid("overworld floor height");
     header.next_entity_id = 1;
     if (initial) restore(*initial);
-    else if (bundle.rules->id == contracts::identity_rules) invalid("missing persistent world namespace");
+    else if (contracts::persistent_rules(bundle.rules->id)) invalid("missing persistent world namespace");
     for (auto id : contracts::level_order) {
         auto& slot = levels[static_cast<std::size_t>(id)];
         if (slot) continue;
@@ -101,7 +102,8 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
 }
 
 void StrictWorld::restore(const WorldDump& state) {
-    if (bundle().rules->id == contracts::identity_rules) {
+    if (!gameplay::valid_avatars(state, bundle().rules->id == contracts::player_rules)) invalid("player avatar");
+    if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);
         header.entity_namespace = identities->world_namespace();
     } else if (state.has_entity_identity()) invalid("persistent entity identities require newer rules");

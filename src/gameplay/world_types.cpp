@@ -231,6 +231,11 @@ std::string text(const Presence& p) {
 }
 std::string text(const PlayerInventory& p) {
     std::string slots;
+    if (p.avatar) {
+        const auto& a = *p.avatar;
+        slots = std::format("avatar ({},{},{}) mode={} health={} food={} ticks={} ",
+                            a.position.x, a.position.y, a.position.z, a.game_mode, a.living.health, a.food, a.living.ticks_alive);
+    }
     for (std::size_t i = 0; i < p.slots.size(); ++i)
         if (!p.slots[i].empty()) slots += std::format("{}:{}x{}/{} ", i, p.slots[i].item, p.slots[i].count, p.slots[i].damage);
     for (std::size_t i = 0; i < p.table.size(); ++i)
@@ -453,6 +458,26 @@ std::uint64_t digest(const WorldDump& d) {
     }
     h.add(d.players.size());
     for (const auto& p : d.players) {
+        if (p.avatar) {
+            const auto& a = *p.avatar;
+            const auto& life = a.living;
+            const auto real = [&](float value) { h.add(std::bit_cast<std::uint32_t>(value)); };
+            h.add(0x6176617461720001ULL);
+            h.add(static_cast<std::uint8_t>(a.dimension)); h.add(a.position);
+            real(a.yaw); real(a.pitch); h.add(a.game_mode); h.add(a.held);
+            h.add(a.on_ground); h.add(a.sprinting); h.add(contracts::double_bits(a.fall_distance));
+            h.add(a.food); real(a.saturation); real(a.exhaustion); h.add(a.food_timer);
+            real(life.health); real(life.absorption); h.add(life.fire_ticks); h.add(life.air); h.add(life.frozen_ticks);
+            h.add(life.hurt_cooldown); real(life.last_hurt); h.add(life.ticks_alive); h.add(life.dead);
+            h.add(life.effects.size());
+            for (const auto& effect : life.effects) {
+                h.add(effect.id); h.add(effect.levels.size());
+                for (const auto& level : effect.levels) {
+                    h.add(level.amplifier); h.add(level.duration);
+                    h.add(level.ambient); h.add(level.particles); h.add(level.icon);
+                }
+            }
+        }
         h.add(p.player.hi); h.add(p.player.lo); h.add(contracts::pack_stack(p.cursor)); h.add(p.cursor.components.hash());
         for (const auto& s : p.slots) { h.add(contracts::pack_stack(s)); h.add(s.components.hash()); }
         for (const auto& s : p.table) { h.add(contracts::pack_stack(s)); h.add(s.components.hash()); }

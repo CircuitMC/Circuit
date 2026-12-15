@@ -1,3 +1,8 @@
+# Persistent histories: name, seed, restores including the initial checkpoint.
+recovery appearance_v13 8 1
+recovery player_history_v14 7 11
+recovery player_food_v14 9 2
+recovery player_survival_v14 11 6
 # Fixed scenarios: name, world seed, number of Anvil round trips on 1.21.8.
 # The same seeds apply to both simulation versions and 1.21.8 storage.
 scenario vertical_slice 3 4

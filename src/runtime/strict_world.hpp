@@ -90,6 +90,7 @@ public:
     [[nodiscard]] std::pair<std::uint8_t, std::uint8_t> sample(DimensionId id, BlockPos pos) const;
 
     bool full_trace{true};
+    std::map<std::pair<DimensionId, EntityId>, Entity> appearances;
     std::vector<contracts::TraceRecord> records;
     WorldDump previous;
     WorldDump current;

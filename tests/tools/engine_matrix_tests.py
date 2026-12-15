@@ -39,12 +39,24 @@ open boat_motion 1.21.8 1.21.4
         self.assertEqual(len(rows), len(set(rows)))
         self.assertEqual(Counter(r[0] for r in rows), {
             "evidence_tests": 698, "content_tests": 489, "simulation_tests": 210,
-            "storage_tests": 41, "anvil_tests": 41})
-        self.assertEqual(Counter(r[6] for r in rows), {"PASS": 1375, "UNSUPPORTED": 96, "KNOWN_MISMATCH": 8})
+            "storage_tests": 49, "anvil_tests": 41})
+        self.assertEqual(Counter(r[6] for r in rows), {"PASS": 1383, "UNSUPPORTED": 96, "KNOWN_MISMATCH": 8})
         for version, count in [("java-1.21.4", 226), ("java-1.21.8", 231)]:
             traces = [r for r in rows if r[2] == version and r[5].startswith("harness")]
             self.assertEqual(Counter(r[3] for r in traces), {"official": count, "none": count})
             self.assertEqual(sum(r[6] == "UNSUPPORTED" for r in traces), 32)
+
+    def test_recovery_inputs_require_actual_restores(self):
+        catalogue = "recovery example 11 6"
+        full = list(engine_runs.expected_rows(catalogue, "strict"))
+        rows = [row for row in full if row[5] == "example"]
+        self.assertEqual({r[2] for r in rows}, {"java-1.21.4", "java-1.21.8"})
+        self.assertEqual([r[-2:] for r in rows], [("0", "6")] * 2)
+        with self.assertRaises(ValueError):
+            list(engine_runs.expected_rows("recovery example 11 0", "strict"))
+        with self.assertRaises(ValueError):
+            invalid = [r[:-2] + ("1", "5") if r == rows[0] else r for r in full]
+            engine_runs.check(catalogue, self.logs(invalid), "strict")
 
     def test_shards_can_finish_in_any_order(self):
         logs = self.logs(self.rows)

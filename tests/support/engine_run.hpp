@@ -28,11 +28,21 @@ public:
 
     void finish(std::string_view scenario, std::string_view result = "PASS") const {
         if (!starts_) throw std::runtime_error(std::format("{}: the selected engine was never started", scenario));
+        report(scenario, result);
+    }
+
+    // Namespaced histories require an initial checkpoint even at tick zero.
+    void finish_recovery(std::string_view scenario) const {
+        if (starts_ || !restores_) throw std::logic_error("expected only restored worlds");
+        report(scenario, "PASS");
+    }
+
+private:
+    void report(std::string_view scenario, std::string_view result) const {
         if (std::getenv("CIRCUIT_TEST_TIMES") || std::getenv("CIRCUIT_ENGINE_RUNS"))
             std::cout << std::format("ENGINE_RUN\t{}\t{}\t{}\t{}\t{}\n", inputs_, scenario, result, starts_, restores_);
     }
 
-private:
     std::string inputs_;
     unsigned starts_{};
     unsigned restores_{};

@@ -35,7 +35,8 @@ constexpr std::string_view manifest_file = "manifest";
 // tag 34, a format 16 record none of tag 35. Formats 7 to 17 write
 // positions and velocities as doubles instead of 1/4096 block units.
 constexpr std::string_view segment_prefix{"CIRCWAL", 7};
-constexpr char segment_format = 17;
+constexpr char segment_format = 18; // v14 player inputs 49 through 52
+constexpr char original_segment_format = 17;
 constexpr std::size_t segment_magic_size = 8;
 constexpr std::size_t max_record = std::size_t{64} << 20;
 
@@ -55,10 +56,10 @@ std::uint64_t get(std::span<const std::byte> in, std::size_t at, int n) {
 }
 std::span<const std::byte> bytes_of(std::string_view s) { return std::as_bytes(std::span(s.data(), s.size())); }
 
-std::vector<std::byte> segment_header(std::uint64_t tick) {
+std::vector<std::byte> segment_header(std::uint64_t tick, bool players = false) {
     std::vector<std::byte> header(segment_magic_size);
     std::memcpy(header.data(), segment_prefix.data(), segment_prefix.size());
-    header[segment_prefix.size()] = static_cast<std::byte>(segment_format);
+    header[segment_prefix.size()] = static_cast<std::byte>(players ? segment_format : original_segment_format);
     put64(header, tick);
     return header;
 }
@@ -102,7 +103,7 @@ WorldDirectory::WorldDirectory(Filesystem& fs, Path root, std::string bundle_id,
 
 Status WorldDirectory::acquire() {
     if (lock_) return {};
-    if ((rules_id_ == contracts::identity_rules) != expected_namespace_.has_value() || expected_namespace_ == entity::Uuid{})
+    if (contracts::persistent_rules(rules_id_) != expected_namespace_.has_value() || expected_namespace_ == entity::Uuid{})
         return std::unexpected("world namespace does not match the requested rules");
     if (auto ok = fs_.create_directories(root_); !ok) return ok;
     auto held = fs_.lock(root_ / lock_file_name);
@@ -179,7 +180,8 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     if (!data) return std::unexpected(data.error());
     if (sha256_hex(*data) != sha) return std::unexpected(std::format("{} does not match the manifest", name));
     const auto format = detail::checkpoint_format(*data);
-    if (expected_namespace_ ? format != detail::identity_format : format > detail::legacy_format) {
+    const auto expected = rules_id_ == contracts::player_rules ? detail::player_format : detail::identity_format;
+    if (expected_namespace_ ? format != expected : format > detail::legacy_format) {
         unsupported = true;
         return std::unexpected(expected_namespace_ ? "checkpoint identity format does not match this world" :
                                                   "world directory cannot use newer checkpoint formats");
@@ -204,6 +206,8 @@ std::expected<bool, std::string> WorldDirectory::read_segment(const std::string&
     }
     const std::span<const std::byte> in(*data);
     const auto format = in.size() >= segment_magic_size ? std::to_integer<char>(in[segment_prefix.size()]) : char{-1};
+    if ((format == segment_format) != (rules_id_ == contracts::player_rules) && format >= 0 && format <= segment_format)
+        return std::unexpected("segment belongs to other player rules");
     if (in.size() < segment_magic_size + 8 || !std::equal(segment_prefix.begin(), segment_prefix.end(),
                                                           reinterpret_cast<const char*>(in.data())) ||
         format < 0 || format > segment_format || get(in, segment_magic_size, 8) != tick) {
@@ -223,7 +227,7 @@ std::expected<bool, std::string> WorldDirectory::read_segment(const std::string&
         if (crc32_of(payload) != crc) break;
         // A record with a valid checksum is not a torn write: one that does not
         // decode or does not continue the history means the log is corrupt.
-        auto input = contracts::decode_tick_input(payload, limits, format >= 1, format >= 2, format >= 7);
+        auto input = contracts::decode_tick_input(payload, limits, format >= 1, format >= 2, format >= 7, format == segment_format);
         if (!input) return std::unexpected(std::format("{}: undecodable record after tick {}: {}", name, tick, contracts::error_name(input.error())));
         if (input->tick != tick + 1)
             return std::unexpected(std::format("{}: record for tick {} after tick {}", name, input->tick, tick));
@@ -335,7 +339,7 @@ std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(s
         if (auto ok = fs_.append(root_ / segment_, {}, true); !ok) return std::unexpected(ok.error());
     // A new generation never reuses a name the durable manifest refers to.
     const auto generation = generation_ + 1;
-    const auto header = segment_header(tick);
+    const auto header = segment_header(tick, rules_id_ == contracts::player_rules);
     const auto seg = segment_name(tick, generation);
     if (auto ok = fs_.write_file(root_ / seg, header); !ok) return std::unexpected(ok.error());
     if (auto ok = fs_.sync_directory(root_); !ok) return std::unexpected(ok.error());
@@ -475,7 +479,10 @@ void WorldDirectory::remove_unreferenced(const Manifest& m) {
     const auto names = fs_.list(root_);
     if (!names) return;
     for (const auto& n : *names) {
-        if (keep.contains(n) || !(n.starts_with("ckpt-") || n.starts_with("wal-") || n.ends_with(".tmp"))) continue;
+        if (keep.contains(n)) continue;
+        std::string_view base = n;
+        if (base.ends_with(".tmp")) base.remove_suffix(4);
+        if (n != "manifest.tmp" && !parse_checkpoint(base) && !parse_segment(base)) continue;
         // Files recovery found damaged stay for diagnosis under another name.
         if (damaged_.erase(n) > 0) (void)fs_.rename(root_ / n, root_ / ("damaged-" + n));
         else (void)fs_.remove(root_ / n);
@@ -486,6 +493,18 @@ Status WorldDirectory::append(const contracts::TickInput& input, bool sync) {
     std::lock_guard lock(mutex_);
     if (!lock_) return std::unexpected("the world directory is not owned");
     if (segment_.empty()) return std::unexpected("no checkpoint: the log has no segment");
+    for (const auto& cmd : input.commands) {
+        if (!contracts::valid_dimension(static_cast<std::uint8_t>(cmd.dimension)))
+            return std::unexpected("command in unknown dimension");
+        if (rules_id_ != contracts::player_rules) {
+            if (const auto* p = std::get_if<contracts::PlayerPresence>(&cmd.body); p && (p->held > 8 || !contracts::finite(p->position)))
+                return std::unexpected("invalid legacy presence");
+        }
+    }
+    if (rules_id_ != contracts::player_rules && std::ranges::any_of(input.commands, [](const auto& cmd) {
+            return std::holds_alternative<contracts::PlayerMove>(cmd.body) || std::holds_alternative<contracts::PlayerMode>(cmd.body) ||
+                   std::holds_alternative<contracts::PlayerHurt>(cmd.body) || std::holds_alternative<contracts::PlayerEffect>(cmd.body);
+        })) return std::unexpected("player command requires a player history");
     if (input.tick != last_tick_ + 1) return std::unexpected(std::format("tick {} does not follow {}", input.tick, last_tick_));
     const auto payload = contracts::encode_tick_input(input);
     std::vector<std::byte> record;

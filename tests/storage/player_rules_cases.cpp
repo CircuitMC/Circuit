@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/engine_run.hpp"
+#include "../support/scenario.hpp"
+#include "memory_fs.hpp"
+#include <circuit/entity/identity.hpp>
+#include <circuit/gameplay/items.hpp>
+#include <circuit/runtime/strict.hpp>
+#include <circuit/storage/world_directory.hpp>
+#include <limits>
+
+namespace {
+using namespace circuit::test;
+namespace runtime = circuit::runtime;
+namespace storage = circuit::storage;
+using circuit::entity::Uuid;
+constexpr Uuid ns{67, 89};
+constexpr PlayerKey key{85, 96};
+constexpr auto ow = DimensionId::overworld;
+constexpr auto nether = DimensionId::the_nether;
+constexpr Vec3 spawn{2.5, 1, 1.5};
+
+WorldDump initial() {
+    WorldDump empty;
+    empty.entity_namespace = ns;
+    empty.next_entity_id = 1;
+    return empty;
+}
+
+CIRCUIT_TEST("avatar history drives a lamp, leaves and teleports, then restores drops and effects on both versions") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto rules = std::string(player_rules);
+        runtime::EngineOptions options;
+        options.overworld_floor_y = 0;
+        storage::Checkpoint target{id, rules, 7, initial(), {}};
+        EngineRun run;
+        const auto strict = run.factory();
+        auto reference = circuit::oracle::oracle_engine_factory()(bundle, 7, options, &target.state);
+        auto server = runtime::server_engine_factory()(bundle, 7, options, &target.state);
+        MemoryFilesystem fs;
+        ReplayLog log{id, rules, 7, {}, std::string(bundle.rules->block_registry)};
+        Admissions admit;
+        const auto step = [&](std::vector<CommandBody> batch, DimensionId dim = ow) {
+            const auto checkpoint = storage::encode_checkpoint(target);
+            require(checkpoint.at(11) == std::byte{55}, "player format");
+            const auto loaded = storage::decode_checkpoint(checkpoint, {.expected_entity_namespace = ns}).value();
+            require(loaded == target && digest(loaded.state) == digest(target.state), "checkpoint at each step");
+            auto actual = strict(bundle, 7, options, &loaded.state);
+            auto& input = log.ticks.emplace_back(target.state.time + 1, admit(std::move(batch), [=](auto) { return dim; }));
+            reference->advance(input.commands);
+            server->advance(input.commands);
+            actual->advance(input.commands);
+            target.state = reference->dump();
+            require(actual->dump() == target.state && digest(actual->dump()) == digest(target.state), "restored strict");
+            require(actual->trace() == reference->trace() && actual->events() == reference->events() &&
+                    actual->changes() == reference->changes() && actual->persistence() == reference->persistence(), "player observation");
+            require(server->trace().empty() && server->events() == actual->events() && server->dump() == target.state, "server tick");
+        };
+        step({ticket(1, {}, 0), PlayerPresence{key, spawn, false, true, 2}, SetPlayerSlot{key, 38, {items::stone, 3}}});
+        const auto avatar = [&] { return server->player(key).value().avatar.value(); };
+        require(avatar().living.ticks_alive == 1 && avatar().game_mode == 1 && avatar().held == 2, "joined creative");
+        constexpr BlockPos lever{2, 1, 2}, lamp{3, 1, 2};
+        PlayerUse click{key, 38, lever, Direction::up, Direction::north, Direction::north, false, false, 3, 3};
+        step({place(lever, blocks::lever()), place(lamp, blocks::lamp()), click});
+        require(server->block(ow, lamp) == blocks::lamp(true) && server->player(key)->slots[38].count == 3, "lit by held hand");
+        const auto speed = effects::id("speed").value();
+        step({PlayerMode{key, 0}, click, PlayerEffect{key, speed, 0, 80}, PlayerEffect{key, speed, 2, 5},
+              PlayerMove{key, {3.5, 1, 1.5}, 90, -20, true, true}});
+        require(of_kind(server->events(), TraceKind::command_rejected).size() == 1, "refused stale creative use");
+        require(avatar().position.x == 3.5 && avatar().yaw == 90 && avatar().exhaustion > 0 &&
+                avatar().living.effects.at(0).levels.size() == 2, "move and hidden effect");
+        const auto saved = target;
+        const auto inf = std::numeric_limits<double>::infinity();
+        step({PlayerMove{key, {inf, 0, 0}}, PlayerPresence{key, {0, inf, 0}}, PlayerPresence{key, spawn, false, true, 9},
+              PlayerMove{key, {1000, 60, 1}}, PlayerMove{key, spawn, std::numeric_limits<float>::infinity()},
+              PlayerMode{key, 99}, PlayerHurt{key, 3, 255}, PlayerEffect{key, speed, 256, 3}, PlayerPresence{key, {}, false, false}});
+        const auto offline = avatar();
+        require(of_kind(server->events(), TraceKind::command_rejected).size() == 8 && offline == *saved.state.players[0].avatar,
+                "invalid commands leave player unchanged");
+        step({PlayerMove{key, spawn}, PlayerHurt{key, 1}, PlayerMode{key, 1}});
+        require(avatar() == offline && of_kind(server->events(), TraceKind::command_rejected).size() == 3, "no offline tick or input");
+        step({ticket(2, {}, 0), PlayerPresence{key, {2.5, 8, 1.5}, false, true, 2}}, nether);
+        require(avatar().dimension == nether && avatar().living.ticks_alive == offline.living.ticks_alive + 1 &&
+                avatar().game_mode == 0, "one tick in destination");
+        step({PlayerHurt{key, 3, static_cast<std::uint8_t>(Harm::magic)}});
+        require(avatar().living.health == 20 && of_kind(server->events(), TraceKind::command_rejected).size() == 1, "wrong dimension");
+        step({PlayerPresence{key, spawn, false, true, 2}, PlayerHurt{key, 3, static_cast<std::uint8_t>(Harm::magic)}});
+        require(avatar().living.health == 17, "hurt after teleport");
+        step({PlayerHurt{key, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+        require(avatar().living.dead && server->player(key)->slots[38].empty() && server->entity(ow, {1}).value().item().stack.count == 3,
+                "single death drop");
+        const auto dead = avatar();
+        step({PlayerPresence{key, spawn}, PlayerHurt{key, 3}});
+        require(dead == avatar() && target.state.next_entity_id == 2 &&
+                of_kind(server->events(), TraceKind::command_rejected).size() == 2, "no repeated death");
+        {
+            storage::WorldDirectory dir(fs, "/players", id, rules, ns);
+            dir.checkpoint(saved).value();
+            for (const auto& input : log.ticks)
+                if (input.tick > saved.state.time) dir.append(input, true).value();
+        }
+        const auto recovered = storage::WorldDirectory(fs, "/players", id, rules, ns).recover().value().value();
+        auto resumed = strict(bundle, 7, options, &recovered.checkpoint.state);
+        for (const auto& input : recovered.inputs) resumed->advance(input.commands);
+        require(resumed->dump() == target.state && digest(resumed->dump()) == digest(target.state), "WAL replay");
+        require(!storage::WorldDirectory(fs, "/players", id, std::string(identity_rules), ns).recover(), "no downgrade");
+        auto bytes = encode_replay(log).value();
+        require(bytes.at(4) == std::byte{25} && decode_replay(bytes).value() == log, "new replay tags");
+        bytes[4] = std::byte{24};
+        require(!decode_replay(bytes), "old replay format");
+        log.rules_id = identity_rules;
+        require(!encode_replay(log), "no player commands in v13");
+        run.finish_recovery("player_history_v14");
+    }
+}
+
+CIRCUIT_TEST("avatar history rejects mismatched players and accounts for signed zero, consumption and hunger") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        auto state = initial();
+        EngineRun run;
+        const auto strict = run.factory();
+        auto engine = strict(bundle, 9, {}, &state);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 0), PlayerPresence{key, spawn}, PlayerMode{key, 0},
+                               SetPlayerSlot{key, 36, {items::bread, 2}}}));
+        state = engine->dump();
+        auto& a = state.players.at(0).avatar.value();
+        const auto hash = digest(state);
+        a.yaw = -0.f;
+        require(hash != digest(state), "avatar float bits");
+        a.food = 14;
+        a.saturation = 0;
+        storage::Checkpoint c{id, std::string(player_rules), 9, state, {}};
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto loaded = storage::decode_checkpoint(bytes).value();
+        require(digest(loaded.state) == digest(state), "signed zero saved");
+        engine = strict(bundle, 9, {}, &loaded.state);
+        auto reference = circuit::oracle::oracle_engine_factory()(bundle, 9, {}, &loaded.state);
+        const auto eat = admit({ConsumeItem{key, 36, {items::bread, 1}, false, spawn}});
+        engine->advance(eat);
+        reference->advance(eat);
+        require(reference->dump() == engine->dump() && reference->trace() == engine->trace() &&
+                reference->changes() == engine->changes() && reference->persistence() == engine->persistence() &&
+                reference->events() == engine->events(), "consume tick");
+        const auto p = engine->player(key).value();
+        require(p.slots[36].count == 1 && p.avatar->food == 19 && p.avatar->saturation == 6, "one consumption");
+        run.finish_recovery("player_food_v14");
+        a.held = 1;
+        for (const auto& factory : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+            bool failed = false;
+            try { factory(bundle, 9, {}, &state); } catch (const std::invalid_argument&) { failed = true; }
+            require(failed, "stale presence");
+        }
+        c.rules_id = identity_rules;
+        bool failed = false;
+        try { (void)storage::encode_checkpoint(c); } catch (const std::invalid_argument&) { failed = true; }
+        require(failed, "no legacy checkpoint with avatars");
+    }
+}
+
+CIRCUIT_TEST("avatar checkpoint collection preserves unrelated temporary files and refuses undecodable inputs") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto rules = std::string(player_rules);
+        const auto& bundle = **BundleRegistry::select_for_replay(id, rules);
+        MemoryFilesystem fs;
+        const Path root = "/history";
+        storage::WorldDirectory directory(fs, root, id, rules, ns);
+        const std::vector contents{std::byte{7}};
+        for (const auto* name : {"notes.tmp", "wal-mine", "ckpt-old.tmp", "ckpt-00000000000000000042-0000000001.bin.tmp"})
+            fs.write_file(root / name, contents).value();
+        directory.checkpoint({id, rules, 0, initial(), {}}).value();
+        for (const auto* name : {"notes.tmp", "wal-mine", "ckpt-old.tmp"})
+            require(fs.read_file(root / name).value() == contents, "unrelated file");
+        require(!fs.read_file(root / "ckpt-00000000000000000042-0000000001.bin.tmp"), "orphaned temporary file");
+        const TickInput input{1, {{1, PlayerMove{key, spawn}, static_cast<DimensionId>(99)}}};
+        require(!directory.append(input, true) && !directory.last_tick(), "invalid dimension never logged");
+        require(!encode_replay({id, rules, 0, {input}, std::string(bundle.rules->block_registry)}), "invalid dimension in replay");
+        directory.append({1, {}}, true).value();
+    }
+}
+
+CIRCUIT_TEST("avatar death keeps inventory and experience together or drops items before experience") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        for (const bool keep : {false, true}) {
+            for (const bool spectator : {false, true}) {
+                const auto state = initial();
+                auto actual = runtime::strict_engine_factory()(bundle, 7, {}, &state);
+                auto expected = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &state);
+                Admissions admit;
+                const auto step = [&](std::vector<CommandBody> batch) {
+                    auto inputs = admit(std::move(batch));
+                    actual->advance(inputs);
+                    expected->advance(inputs);
+                    require(actual->dump() == expected->dump() && actual->trace() == expected->trace() &&
+                            actual->changes() == expected->changes() && actual->events() == expected->events() &&
+                            actual->persistence() == expected->persistence(), "death tick");
+                };
+                step({ticket(1, {}, 0), SetGameRule{"keepInventory", keep}, PlayerPresence{key, spawn, spectator},
+                      SetPlayerSlot{key, 36, {items::stone, 1}}, ChangeExperience{key, 1, true, true}});
+                require(actual->player(key)->xp_level == 1, "level before death");
+                step({PlayerHurt{key, 100, static_cast<std::uint8_t>(Harm::kill)}});
+                const auto inv = actual->player(key).value();
+                require(inv.avatar->living.dead && inv.slots[36].empty() == !keep && inv.xp_level == (keep ? 1 : 0), "death rules");
+                if (!keep) require(actual->appearance(ow, {1}).value().item().stack.item == items::stone, "stack first");
+                if (!keep && !spectator) require(actual->appearance(ow, {2}).value().orb().experience == 7, "experience at feet");
+                require(actual->dump().next_entity_id == (keep ? 1u : spectator ? 2u : 3u), "birth count");
+                step({});
+                require(actual->player(key)->xp_level == inv.xp_level, "dead player not ticked");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("entity appearance is available after same-tick removal and expires on the next tick") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, identity_rules);
+        const auto expected = circuit::entity::birth_identity(ns, {1}, [](Uuid) { return false; }).value().uuid;
+        auto state = initial();
+        const auto stack = named(items::stone, 3, "custom", 0, bundle.protocol);
+        EngineRun run;
+        for (const auto& factory : {run.factory(), runtime::server_engine_factory(),
+                                    circuit::oracle::oracle_engine_factory()}) {
+            auto e = factory(bundle, 8, {}, &state);
+            Admissions admit;
+            e->advance(admit({ticket(1, {}, 0)}));
+            e->advance(admit({SpawnItem{spawn, {}, stack}, RemoveEntity{{1}}}));
+            auto snapshot = e->appearance(ow, {1});
+            require(snapshot && snapshot->uuid == expected && snapshot->item().stack == stack && snapshot->position == spawn &&
+                    !e->entity(ow, {1}) && !e->appearance(nether, {1}), "retained appearance only");
+            e->advance({});
+            require(!e->appearance(ow, {1}) && snapshot->item().stack == stack, "one tick and owned");
+        }
+        run.finish_recovery("appearance_v13");
+    }
+}
+
+CIRCUIT_TEST("avatar history continues an airborne fall, starvation and lethal damage on the entity tick") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        runtime::EngineOptions opt;
+        opt.overworld_floor_y = 0;
+        EngineRun run;
+        auto make = run.factory();
+        auto state = initial();
+        Admissions admit;
+        const auto check = [&](std::vector<CommandBody> commands) {
+            storage::Checkpoint point{id, std::string(player_rules), 11, state, {}};
+            const auto saved = storage::decode_checkpoint(storage::encode_checkpoint(point)).value();
+            auto actual = make(bundle, 11, opt, &saved.state);
+            auto reference = circuit::oracle::oracle_engine_factory()(bundle, 11, opt, &state);
+            auto inputs = admit(std::move(commands));
+            actual->advance(inputs);
+            reference->advance(inputs);
+            state = reference->dump();
+            require(actual->dump() == state && digest(state) == digest(actual->dump()) && actual->trace() == reference->trace() &&
+                    actual->persistence() == reference->persistence() && actual->events() == reference->events() &&
+                    actual->changes() == reference->changes(), "survival tick");
+        };
+        const auto avatar = [&]() -> PlayerAvatar& { return state.players.at(0).avatar.value(); };
+        check({ticket(1, {}, 0), SetDifficulty{3}, PlayerPresence{key, {2.5, 8.5, 1.5}}, PlayerMode{key, 0},
+               SetPlayerSlot{key, 36, {items::stone, 1}}});
+        check({PlayerMove{key, {2.5, 3, 1.5}}});
+        require(avatar().fall_distance == 5.5, "fall in progress");
+        check({PlayerMove{key, spawn, 0, 0, true}});
+        require(avatar().fall_distance == 0 && avatar().living.health == (bundle.protocol == 769 ? 17 : 16), "landing");
+        require(avatar().food_timer == 1, "natural regeneration starts on landing");
+        avatar().saturation = 0;
+        avatar().exhaustion = 5;
+        avatar().food = 1;
+        check({});
+        require(!avatar().food && avatar().food_timer == 2, "hunger before starvation continues the same timer");
+        avatar().food_timer = 79;
+        avatar().living.hurt_cooldown = 0;
+        avatar().living.health = 1;
+        check({});
+        require(avatar().living.dead && state.levels.at(0).presences.empty() && state.next_entity_id == 2 &&
+                state.players[0].slots[36].empty(), "entity phase kills and drops once");
+        check({});
+        require(state.next_entity_id == 2 && avatar().living.dead, "no further death");
+        run.finish_recovery("player_survival_v14");
+    }
+}
+} // namespace
