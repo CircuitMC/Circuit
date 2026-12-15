@@ -2,7 +2,7 @@
   "name": "Ticket level propagation and entity-ticking versus block-ticking chunks",
   "milestone": "C2",
   "packages": [
-    "UNASSIGNED"
+    "CH1"
   ],
   "impl": "partial",
   "evidence": "compared",

@@ -2,7 +2,7 @@
   "name": "Sky light propagation",
   "milestone": "C2",
   "packages": [
-    "UNASSIGNED"
+    "LI1"
   ],
   "impl": "partial",
   "evidence": "compared",

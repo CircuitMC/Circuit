@@ -1,0 +1,9 @@
+{
+  "name": "Performance with workers inside an island",
+  "milestone": "C12",
+  "packages": [
+    "WL1"
+  ],
+  "impl": "missing",
+  "evidence": "none"
+}

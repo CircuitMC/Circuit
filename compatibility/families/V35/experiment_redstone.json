@@ -2,7 +2,7 @@
   "name": "Experimental profile: redstone experiments",
   "milestone": "C12",
   "packages": [
-    "UNASSIGNED"
+    "XP1"
   ],
   "impl": "missing",
   "evidence": "none"

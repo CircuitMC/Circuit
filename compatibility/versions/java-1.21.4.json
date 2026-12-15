@@ -40,6 +40,9 @@
     "commit": "095709f3ad62b043069141dc127fc80ef6cd10fa",
     "url": "https://github.com/PrismarineJS/minecraft-data/tree/095709f3ad62b043069141dc127fc80ef6cd10fa"
   },
+  "additional_commands_from_report": [
+    "rotate"
+  ],
   "profiles": [
     {
       "id": "default",

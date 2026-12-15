@@ -21,7 +21,7 @@ The hand-written data holds one entry per file. An entry's id is its path: `fami
 
 Each feature has a stable id: `V14.dust` for a mechanic, `block/minecraft:stone` for a resource, `play/serverbound/container_click` under `packet/` for a packet. A record is `implemented`, `partial`, `data_only`, `missing` or `not_applicable` (with a reason), and its evidence is `compared`, `reference_only`, `documented`, `mismatch` or `none`. Compared evidence names a passing case, mismatch evidence a failing one, and reference-only evidence an official observation. The target-version traces are cases `trace/<name>`: passing ones in `tests/fixtures/harness*/`, linked to the blocks they place, and failing or unsupported ones in `tests/fixtures/open*/`.
 
-A mechanic is open in a version while it is `partial`, `data_only` or `missing` there. Every open mechanic lists, as `packages`, the work packages of `packages.json` that its remaining gaps wait for; when a package's part of a mechanic is done, the package leaves that list, and a mechanic that is implemented lists none. `check` refuses an open mechanic without a package, an unknown package id, a package marked `closed` that an open mechanic still names, and a package marked `closed` before its hard prerequisites. A package is `planned`, `active` or `closed`. `UNASSIGNED` holds the open mechanics that no package covers yet. It takes only the mechanics named in its `mechanics` list: a mechanic can leave it for a package or a recorded decision, and none can join it. The list is shortened where branches are integrated.
+A mechanic is open in a version while it is `partial`, `data_only` or `missing` there. Every open mechanic lists, as `packages`, the work packages of `packages.json` that its remaining gaps wait for; when a package's part of a mechanic is done, the package leaves that list, and a mechanic that is implemented lists none. `check` refuses an open mechanic without a package, an unknown package id, a package marked `closed` that an open mechanic still names, and a package marked `closed` before its hard prerequisites. A package is `planned`, `active` or `closed`. The original `UNASSIGNED` list is empty. New work needs an explicit package.
 
 Two branches that each take a different package off the list of the same mechanic conflict on that file when the two packages are neighbors in the list. The resolution is to take both removals; `check` then validates the result.
 
@@ -34,3 +34,32 @@ python3 tools/compat_ledger.py inventory --mcdata <dir>   # rebuild the inventor
 ```
 
 `inventory` reads PrismarineJS minecraft-data (MIT) at the commit the manifests pin: `<dir>/dataPaths.json` and `<dir>/<release>/tables/<table>.json`. Where minecraft-data maps a release to an older table, the inventory is marked approximate. Packets and damage types come from Circuit's own tables, which cite their sources. The manifests' values were read from the official jars after checking their hashes against Mojang's published version metadata; the jars themselves are not part of this repository.
+
+## Coverage by version and profile
+
+Run `python3 -B tools/vanilla_coverage.py` to stream JSON Lines from the current
+source documents. Select a row by its `bundle`, `profile` and `id`. Each feature
+names its work group, owner, packages, code and test areas. These are assignments,
+not claims of implementation. The default rows link cases to the corresponding
+version's evidence file. A case can be unlinked or still failing. Experimental
+profiles never inherit default results. Cross-system checks are separate from
+the individual features they exercise.
+
+With both server jars configured as in [Development](../docs/DEVELOPMENT.md),
+add `--official` to verify their hashes, run the official generators in temporary
+directories and enumerate command paths, registry entries, block states,
+packet names, property names, pack formats and built-in data files. File
+digests retain each contributor, including both sides of a tag merge. This is
+a resource inventory. Availability, merged values and behavior in each profile
+need independent observations. For example, the command report includes
+`minecartMaxSpeed` even when the default game rules do not.
+
+The public command list for 1.21.4 uses an older table. Its manifest adds
+`rotate` from that release's official `commands.json`. The official run checks
+all top-level command names along with the packet, block, item, entity, effect,
+particle and attribute inventories. The empty stack marker `minecraft:air`
+appears only in the official item report.
+
+V36 separates behavior verification (A6) from the single-thread performance
+comparison (B1) and the two later parallel execution models. Inventory totals
+are not completion percentages or release criteria.

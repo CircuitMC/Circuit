@@ -2,7 +2,7 @@
   "name": "TNT duplication with a named design",
   "milestone": "C4",
   "packages": [
-    "UNASSIGNED"
+    "TM1"
   ],
   "impl": "partial",
   "evidence": "compared",

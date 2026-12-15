@@ -3,13 +3,13 @@
   "milestone": "C10",
   "packages": [
     "VIEW1",
-    "UNASSIGNED"
+    "CI1"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
   "cases": [
     "client/redstone",
     "realclient/redstone"
   ],
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1."
+  "note": "Player sessions and view updates are available. Full official comparisons across loading, movement, lighting and restart remain open."
 }

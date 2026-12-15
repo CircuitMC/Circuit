@@ -2,7 +2,7 @@
   "name": "Server dialogs",
   "milestone": "C10",
   "packages": [
-    "UNASSIGNED"
+    "CI2"
   ],
   "impl": {
     "java-1.21.4": "not_applicable",
