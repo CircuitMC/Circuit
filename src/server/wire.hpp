@@ -319,6 +319,8 @@ public:
     // composter taking an item), heard within its volume.
     Bytes level_event(std::int32_t event, WirePosition pos, std::int32_t data) const;
     Bytes block_changed_ack(std::int32_t sequence) const;
+    Bytes player_rotation(float yaw, float pitch) const;
+    Bytes player_look_at(Vec3 point, std::optional<std::int32_t> entity, bool eyes) const;
     Bytes player_position(std::int32_t teleport_id, Vec3 pos, float yaw, float pitch) const;
     Bytes keep_alive(std::int64_t id) const;
     Bytes system_chat(const protocol::nbt::Tag& text, bool overlay = false) const;

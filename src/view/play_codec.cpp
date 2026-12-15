@@ -163,6 +163,15 @@ Bytes Wire::block_changed_ack(std::int32_t sequence) const {
     block_changed_ack(w, sequence);
     return w.take();
 }
+Bytes Wire::player_rotation(float yaw, float pitch) const {
+    return packet(id_->player_rotation, Writer().f32(yaw).f32(pitch));
+}
+Bytes Wire::player_look_at(Vec3 point, std::optional<std::int32_t> entity, bool eyes) const {
+    Writer w;
+    w.varint(0).f64(point.x).f64(point.y).f64(point.z).boolean(entity.has_value());
+    if (entity) w.varint(*entity).varint(eyes ? 1 : 0);
+    return packet(id_->player_look_at, w);
+}
 Bytes Wire::player_position(std::int32_t teleport_id, Vec3 pos, float yaw, float pitch) const {
     Writer w;
     w.varint(teleport_id).f64(pos.x).f64(pos.y).f64(pos.z).f64(0).f64(0).f64(0).f32(yaw).f32(pitch);

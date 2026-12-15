@@ -1,0 +1,11 @@
+{
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "client/rotate"
+  ],
+  "note": "Absolute float angles from local player rotation commands. The client reports its new pose separately.",
+  "deviations": [
+    "Other rotation sources and general command execution"
+  ]
+}

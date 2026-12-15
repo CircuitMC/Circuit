@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 
 namespace circuit::view {
@@ -34,6 +36,63 @@ bool coordinate(std::string_view text, double& value, bool center) {
     if (text.find_first_not_of("-.0123456789") != std::string_view::npos || !number(text, value)) return false;
     if (center && !text.contains('.')) value += 0.5;
     return true;
+}
+
+bool rotation_axis(std::string_view token, float base, float& out) {
+    const bool relative = token.starts_with('~');
+    if (relative) token.remove_prefix(1);
+    float value{};
+    if (!(relative && token.empty()) &&
+        (token.find_first_not_of("-.0123456789") != token.npos || !number(token, value))) return false;
+    out = relative ? base + value : value;
+    return std::isfinite(out);
+}
+
+std::optional<Vec3> facing_point(const Words& args, const Sessions::Player& source) {
+    Vec3 result;
+    if (args[3].starts_with('^')) {
+        const auto local = [](std::string_view token, double& value) {
+            return token.starts_with('^') && (token.size() == 1 || coordinate(token.substr(1), value, false));
+        };
+        Vec3 offset{};
+        if (!local(args[3], offset.x) || !local(args[4], offset.y) || !local(args[5], offset.z)) return {};
+        // Express left, up and forward in the command source's local basis.
+        constexpr float radians = std::numbers::pi_v<float> / 180;
+        const float heading = (source.yaw + 90) * radians;
+        const auto direction = [heading](float elevation) {
+            const float horizontal = gameplay::table_cos(elevation);
+            return Vec3{gameplay::table_cos(heading) * horizontal, gameplay::table_sin(elevation),
+                        gameplay::table_sin(heading) * horizontal};
+        };
+        const auto forward = direction(-source.pitch * radians);
+        const auto up = direction((90 - source.pitch) * radians);
+        const Vec3 left{up.y * forward.z - up.z * forward.y, up.z * forward.x - up.x * forward.z,
+                        up.x * forward.y - up.y * forward.x};
+        const auto axis = [&](double Vec3::*member) {
+            return source.position.*member + (forward.*member * offset.z + up.*member * offset.y + left.*member * offset.x);
+        };
+        result = {axis(&Vec3::x), axis(&Vec3::y), axis(&Vec3::z)};
+    } else {
+        const auto axis = [](std::string_view token, double base, bool center, double& value) {
+            if (!token.starts_with('~')) return coordinate(token, value, center);
+            if (token.size() != 1 && !coordinate(token.substr(1), value, false)) return false;
+            value += base;
+            return true;
+        };
+        if (!axis(args[3], source.position.x, true, result.x) ||
+            !axis(args[4], source.position.y, false, result.y) ||
+            !axis(args[5], source.position.z, true, result.z)) return {};
+    }
+    if (!finite(result)) return {};
+    return result;
+}
+
+std::pair<float, float> facing_angles(Vec3 from, Vec3 to) {
+    constexpr auto degrees = 180.0 / std::numbers::pi;
+    const double dx = to.x - from.x, dz = to.z - from.z;
+    float yaw = static_cast<float>(std::atan2(dz, dx) * degrees) - 90;
+    if (yaw < -180) yaw += 360;
+    return {yaw, static_cast<float>(-std::atan2(to.y - from.y, std::hypot(dx, dz)) * degrees)};
 }
 } // namespace
 
@@ -86,6 +145,59 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             if (player.profile.name == name) return &player;
         return nullptr;
     };
+    if (args[0] == "rotate") {
+        if (args.size() != 4 && args.size() != 5 && args.size() != 6) return;
+        auto* chosen = target(args[1]);
+        if (!chosen) return;
+        if (args[2] != "facing") {
+            float yaw{}, pitch{};
+            if (args.size() != 4 || !rotation_axis(args[2], sender.yaw, yaw) ||
+                !rotation_axis(args[3], sender.pitch, pitch)) return;
+            // The official server sends raw angles. A later client movement
+            // establishes the new pose, even for out-of-range angles.
+            out.send(chosen->id, wire_.player_rotation(yaw, pitch));
+        } else {
+            std::optional<std::int32_t> tracked;
+            bool eyes = false;
+            Vec3 point;
+            if (args[3] == "entity") {
+                if (args.size() < 5 || (args.size() == 6 && args[5] != "feet" && args[5] != "eyes")) return;
+                const auto* subject = target(args[4]);
+                if (!subject) return;
+                eyes = args.size() == 6 && args[5] == "eyes";
+                point = subject->position;
+                if (eyes) point.y += subject->sneaking ? 1.27f : 1.62f;
+                tracked = subject->number;
+            } else {
+                if (args.size() != 6) return;
+                const auto to = facing_point(args, sender);
+                if (!to) return;
+                point = *to;
+            }
+            // Facing a point changes the server pose immediately. It sends
+            // a look-at packet without starting a teleport transaction.
+            const auto angles = facing_angles(chosen->position, point);
+            if (avatars()) {
+                const auto state = engine.player(chosen->key());
+                if (!state || !state->avatar || state->avatar->living.dead) return;
+                const auto& pending = clients_.at(chosen->id).motion;
+                const bool grounded = pending ? pending->on_ground : state->avatar->on_ground;
+                request_move(*chosen, server::intent::Move{std::nullopt, angles, grounded});
+            } else {
+                chosen->yaw = angles.first;
+                chosen->pitch = angles.second;
+                moved_.insert(chosen->id);
+            }
+            out.send(chosen->id, wire_.player_look_at(point, tracked, eyes));
+        }
+        using namespace protocol::nbt;
+        auto reply = Tag::compound(), with = Tag::list(TagType::compound);
+        with.push(display_name(*chosen, bundle_.protocol >= 772));
+        reply.set("with", std::move(with));
+        reply.set("translate", Tag::string("commands.rotate.success"));
+        out.send(sender.id, wire_.system_chat(reply));
+        return;
+    }
     if (args[0] == "recipe") {
         recipe_command(sender, args, out);
     } else if (args[0] == "time" || args[0] == "weather") {

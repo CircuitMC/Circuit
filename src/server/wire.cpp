@@ -57,6 +57,8 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->level_event = cb(State::play, "level_event");
     ids->block_changed_ack = cb(State::play, "block_changed_ack");
     ids->player_position = cb(State::play, "player_position");
+    ids->player_rotation = cb(State::play, "player_rotation");
+    ids->player_look_at = cb(State::play, "player_look_at");
     ids->keep_alive = cb(State::play, "keep_alive");
     ids->system_chat = cb(State::play, "system_chat");
     ids->player_info_update = cb(State::play, "player_info_update");

@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/rotate_cases.cpp",
+  "status": "passing",
+  "description": "Loopback player rotation, raw angles and facing packets with success messages. Compared on both official versions using a protocol client that withholds rotation updates."
+}

@@ -11,7 +11,9 @@ using gameplay::Harm;
 using Tag = protocol::nbt::Tag;
 using Sound = server::Wire::PlayerSound;
 
-Tag display_name(const Sessions::Player& p, bool modern) {
+} // namespace
+
+Tag Sessions::display_name(const Player& p, bool modern) {
     const auto& id = p.profile.uuid;
     const auto& name = p.profile.name;
     auto uuid = Tag::int_array({static_cast<std::int32_t>(id.high >> 32), static_cast<std::int32_t>(id.high),
@@ -41,6 +43,7 @@ Tag display_name(const Sessions::Player& p, bool modern) {
     return result;
 }
 
+namespace {
 Sound pain(Harm harm) {
     switch (harm) {
     case Harm::in_fire: case Harm::soul_fire: case Harm::on_fire: case Harm::lava: case Harm::hot_floor:

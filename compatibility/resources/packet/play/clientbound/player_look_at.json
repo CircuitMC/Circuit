@@ -1,0 +1,11 @@
+{
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "client/rotate"
+  ],
+  "note": "Local facing commands look from the feet at a point or a tracked player.",
+  "deviations": [
+    "Other anchor sources, non-player entities and broader pose coverage"
+  ]
+}
