@@ -197,6 +197,7 @@ struct Attack {
                 if (modern) push(0.4);
             } else if (knockback > 0) {
                 push(0.5 * knockback);
+                flags |= strike::knockback;
                 actor.sprinting = false;
             }
         }

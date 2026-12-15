@@ -62,7 +62,7 @@ enum class TraceKind : std::uint8_t {
 namespace strike {
 inline constexpr std::uint64_t hit = 1, fresh = 2, killed = 4, critical = 8, strong = 16, sprint = 32, sweep = 64,
                                secondary = 128, enchanted = 256, blocked = 512, disabled = 1024, thorns = 2048,
-                               impulse = 4096;
+                               impulse = 4096, knockback = 8192; // a primary hit applied extra knockback, ending the sprint
 } // namespace strike
 
 // The low byte is gameplay::Harm. Only a fresh impact or a death

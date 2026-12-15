@@ -185,6 +185,7 @@ CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve orde
         const auto blows = f.strikes();
         require(blows.size() == 2 && blows[0].a == bob.hi && (blows[0].c & strike::sweep) && blows[0].c >> 32 == 3 &&
                 blows[1].a == carol.hi && (blows[1].c & strike::secondary), "primary before sweep");
+        require(!((blows[0].c | blows[1].c) & strike::knockback), "standing hit and sweep leave sprint unchanged");
         require(f.health(bob) == 14 && f.health(carol) == 19 && f.inv(alice).slots[36].damage == 1, "sword cost once");
         require(of_kind(f.server->events(), TraceKind::player_hurt).empty(), "melee already has strike records");
         const auto impulses = of_kind(f.server->events(), TraceKind::player_impulse);
@@ -198,7 +199,8 @@ CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve orde
                 "cooldown rejects the weak second swing");
         for (int i = 0; i < 10; ++i) f.step({});
         f.step({PlayerPresence{bob, {6.2, 1, 1.5}}, PlayerAttack{alice, bob, 100, 255, true}});
-        require(f.health(bob) == 8 && (f.strikes().at(0).c & strike::sprint), "charged sprint within observed reach");
+        require(f.health(bob) == 8 && (f.strikes().at(0).c & strike::sprint) && (f.strikes().at(0).c & strike::knockback),
+                "charged sprint within observed reach");
     }
 }
 
@@ -208,8 +210,9 @@ CIRCUIT_TEST("player combat checks shield hand and facing before wear, axe disab
             Fight f(id);
             f.step({SetPlayerSlot{alice, 36, item(axe ? "minecraft:iron_axe" : "minecraft:iron_sword")},
                     SetPlayerSlot{bob, 45, item("minecraft:shield")}, PlayerMove{bob, east, 90, 0, true},
-                    PlayerAttack{alice, bob, 30, 45}});
+                    PlayerAttack{alice, bob, 30, 45, true}});
             const auto flags = f.strikes().at(0).c;
+            require((flags & strike::sprint) && !(flags & strike::knockback), "blocking a sprint does not end it");
             require((flags & strike::blocked) && bool(flags & strike::disabled) == axe && !(flags & strike::hit), "blocked");
             require(f.health(bob) == 20 && f.inv(bob).slots[45].damage == (axe ? 10 : 7) &&
                     !f.inv(alice).slots[36].damage, "shield wear and no weapon wear");
@@ -295,6 +298,11 @@ CIRCUIT_TEST("player combat resolves enchanted damage, unbreaking, thorns, fire 
     cost.kind = EntityEffect::Kind::wear;
     cost.a.a = 2;
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight weak(id, data);
+        weak.step({SetPlayerSlot{alice, 36, item("minecraft:iron_sword")}, PlayerAttack{alice, bob, 0, 255, true}});
+        const auto result = weak.strikes().at(0).c;
+        require((result & strike::hit) && (result & strike::knockback) && !(result & strike::sprint),
+                "a weak hit can still use enchanted knockback");
         for (const bool lethal : {false, true}) {
             Fight f(id, data);
             if (lethal) {
@@ -306,6 +314,7 @@ CIRCUIT_TEST("player combat resolves enchanted damage, unbreaking, thorns, fire 
             const auto hits = f.strikes();
             require(hits.size() == 2 && (hits[0].c & strike::enchanted) && (hits[1].c & strike::thorns) &&
                     hits[1].a == alice.hi && bool(hits[1].c & strike::killed) == lethal, "thorns after damage");
+            require((hits[0].c & strike::knockback) && !(hits[1].c & strike::knockback), "no extra knockback on reflection");
             const auto received = damage::after_enchantments(damage::after_armor(9, 2, 0), 5);
             require(f.health(alice) == (lethal ? 0 : 18) && f.health(bob) == 20 - received, "melee protection");
             require(f.inv(bob).slots[5].damage == 4 && f.inv(alice).slots[36].empty() == lethal &&
