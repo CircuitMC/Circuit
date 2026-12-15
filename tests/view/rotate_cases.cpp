@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include <limits>
 
 namespace circuit::test::avatar {
 namespace {
@@ -79,6 +80,95 @@ CIRCUIT_TEST("rotate facing resolves points and tracked players without teleport
         check_angles(h, "rotate @s ~12 ~", -168, 0);
         const auto state = h.engine->player(player);
         require(state->avatar->position == spawn && state->avatar->yaw == -180, "server pose faces north");
+    }
+}
+
+CIRCUIT_TEST("rotate uses same-batch facing for relative angles and local axes on both rules") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {identity_rules, player_rules}) {
+            Host h(version, rules, nullptr, 1, true);
+            h.join();
+            h.tick();
+            turns(h);
+            h.command("rotate @s facing 0 0 -1");
+            h.command("rotate @s ~12 ~");
+            h.command("rotate @s 60 20");
+            h.command("rotate @s facing ^ ^ ^1");
+            h.tick();
+            const auto packets = turns(h);
+            const auto north = h.wire.player_look_at({0.5, 0, -0.5}, std::nullopt, false);
+            require(packets.size() == 8 && packets[0] == north, "four rotations without teleport");
+            require(packets[2] == h.wire.player_rotation(-168, 0), "relative angle follows the northward turn");
+            require(packets[4] == h.wire.player_rotation(60, 20) && packets[6] == north,
+                    "direct angle packets do not turn the local axes");
+            for (auto i : {1, 3, 5, 7}) check_feedback(h, packets[i]);
+        }
+    }
+}
+
+CIRCUIT_TEST("rotate limits pending pitch and never uses a proposed position as its origin") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        turns(h);
+        h.input(h.play("move_player_rot").f32(90).f32(std::numeric_limits<float>::max()).u8(1).take());
+        h.command("rotate @s ~ ~");
+        h.command("rotate @s facing ^ ^ ^1");
+        h.tick();
+        const auto packets = turns(h);
+        require(packets.size() == 4 && packets[0] == h.wire.player_rotation(90, 90) &&
+                packets[2] == h.wire.player_look_at({0.5, -1, 0.5}, std::nullopt, false),
+                "bound incoming pitch before converting angles to table indices");
+        h.move(12.5);
+        h.command("rotate @s facing ~ ~ ~1");
+        h.tick();
+        require(h.selected({h.packet("player_look_at")}) ==
+                    std::vector<Bytes>{h.wire.player_look_at({0.5, 0, 1.5}, std::nullopt, false)} &&
+                h.engine->player(player)->avatar->position == spawn, "rejected move cannot shift the command origin");
+    }
+}
+
+CIRCUIT_TEST("rotate facing eyes uses the pose under a low ceiling and while flying") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        turns(h);
+        const auto eyes = [&](float height) {
+            h.command("rotate @s facing entity Alice eyes");
+            h.tick();
+            const auto packets = turns(h);
+            require(packets.size() == 2 && packets[0] == h.wire.player_look_at({0.5, height, 0.5}, 1, true),
+                    "track the player's eye height at float precision");
+            check_feedback(h, packets.back());
+        };
+        const auto slab = registry::find_block(h.bundle.schema.content_release, "oak_slab").value();
+        const registry::Property top[] = {{"type", "top"}};
+        const auto ceiling = BlockState::registered(registry::state_of(slab, top).value());
+        h.tick({place({0, 1, 0}, ceiling)});
+        eyes(1.27f);
+        h.tick({place({0, 1, 0}, blocks::stone())});
+        eyes(0.4f);
+        h.tick({place({0, 1, 0}, blocks::air())});
+        eyes(1.62f);
+        if (h.bundle.protocol == 769) h.input(h.play("player_command").varint(1).varint(0).varint(0).take());
+        else h.input(h.play("player_input").u8(0x20).take());
+        h.tick();
+        eyes(1.27f);
+        h.input(h.play("player_abilities").u8(2).take());
+        h.tick();
+        eyes(1.62f);
+        h.tick({place({0, 1, 0}, ceiling)});
+        eyes(1.27f);
+        h.tick({place({0, 1, 0}, blocks::stone())});
+        eyes(0.4f);
+        h.tick({place({0, 1, 0}, blocks::air())});
+        h.command("gamemode spectator");
+        h.tick();
+        turns(h);
+        h.tick({place({0, 1, 0}, blocks::stone())});
+        eyes(1.62f);
     }
 }
 
