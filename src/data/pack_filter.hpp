@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/auth/json.hpp>
+#include <bitset>
 #include <cstddef>
 #include <expected>
 #include <string>
@@ -20,7 +21,7 @@ public:
 private:
     struct Pattern {
         struct Atom {
-            char value; // zero matches any character of a resource identifier
+            std::bitset<128> characters;
             bool optional;
             bool repeat;
         };

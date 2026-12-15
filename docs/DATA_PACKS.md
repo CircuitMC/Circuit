@@ -78,9 +78,15 @@ A `filter.block` list in `pack.mcmeta` can hide resources from earlier packs, in
 
 Each filtering pack tests the namespace and the path independently. A file is hidden when some namespace pattern matches and some path pattern matches, even if these patterns come from different entries. An omitted field matches every value, so mixing a namespace-only and a path-only rule in one pack can hide everything below it. An empty list hides nothing.
 
-A path starts after `data/<namespace>/` and includes `.json`. Patterns search for substrings. Circuit supports ASCII letters and digits, `_`, `-`, `/`, the wildcard `.`, escaped punctuation such as `\\.` in JSON, a leading `^`, a trailing `$` and single-character quantifiers `?`, `*` and `+`. It rejects unsupported Java regular expression syntax, including groups, character classes, alternatives, counted repetitions, lookarounds and backreferences.
+A path starts after `data/<namespace>/` and includes `.json`. Patterns search for substrings. Circuit supports ASCII letters and digits, `_`, `-`, `/`, the wildcard `.`, escaped punctuation, a leading `^`, a trailing `$` and single-character quantifiers `?`, `*` and `+`.
 
-Circuit accepts up to 128 entries per pack and 256 bytes per pattern. Each search costs (pattern atoms + 1) × (input bytes + 1) against a total budget of 67,108,864 for the stack. Exceeding a limit or filtering paths outside printable ASCII fails the load. A directory digest includes `pack.mcmeta` when its filter list is nonempty, even for a pack without JSON files.
+- Character classes such as `[abc]`, `[a-z0-9_-]` and `[^/]` match one character. Range endpoints must be single characters. A leading or trailing hyphen is literal.
+- `\d`, `\w` and `\s` match an ASCII digit, word character (letter, digit or underscore) and whitespace, respectively. Uppercase `\D`, `\W` and `\S` match their complements. These escapes also work inside a class.
+- Escapes include `\t`, `\r`, `\n`, `\f` and ASCII values written with two or four hex digits such as `\x2e` or `\u002e`. Double each backslash in JSON. For example, `"^tags/block/ores_\\d+\\.json$"` matches `tags/block/ores_17.json`.
+
+Malformed ranges and unsupported Java syntax fail the load. Nested classes, class intersections, groups, alternatives, counted repetitions, lookarounds and backreferences remain unsupported.
+
+Circuit accepts up to 128 entries per pack and 256 bytes per pattern. A character class counts as one atom. Each search costs (pattern atoms + 1) × (input bytes + 1) against a total budget of 67,108,864 for the stack. Exceeding a limit or filtering paths outside printable ASCII fails the load. A directory digest includes `pack.mcmeta` when its filter list is nonempty, even for a pack without JSON files.
 
 ### Resource and tag precedence
 
