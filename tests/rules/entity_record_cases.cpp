@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// The transitional entity record: a header every entity has, and the fields
-// of each kind, which entity_payload_fault checks.
 #include "../support/check.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/world_types.hpp>
@@ -15,15 +13,15 @@ using circuit::test::require;
 Entity of(EntityKind kind) {
     Entity e;
     e.id = circuit::contracts::EntityId{1};
-    e.kind = kind;
+    e.set_kind(kind);
     switch (kind) {
-    case EntityKind::item: e.stack = {items::stone, 3}; break;
-    case EntityKind::falling_block: e.carried = blocks::stone(); break;
-    case EntityKind::primed_tnt: e.fuse = 80; break;
-    case EntityKind::experience_orb: e.experience = 7; break;
-    case EntityKind::boat: e.variant = 2; e.status = 1; break;
-    case EntityKind::minecart: e.yaw = 90.0f; break;
-    case EntityKind::arrow: e.life = 20; e.fire = 100; break;
+    case EntityKind::item: e.item().stack = {items::stone, 3}; break;
+    case EntityKind::falling_block: e.falling().carried = blocks::stone(); break;
+    case EntityKind::primed_tnt: e.tnt().fuse = 80; break;
+    case EntityKind::experience_orb: e.orb().experience = 7; break;
+    case EntityKind::boat: e.boat().variant = 2; e.boat().status = 1; break;
+    case EntityKind::minecart: e.minecart().yaw = 90.0f; break;
+    case EntityKind::arrow: e.arrow().life = 20; e.arrow().fire = 100; break;
     default: break;
     }
     return e;
@@ -41,7 +39,7 @@ CIRCUIT_TEST("the entity header holds what every kind has") {
     const EntityHeader& header = e;
     require(header.id == e.id && header.kind == EntityKind::arrow && header.position == e.position, "the header is the entity's");
     Entity other = e;
-    other.life = 21;
+    other.arrow().life = 21;
     require(static_cast<const EntityHeader&>(other) == header && !(other == e), "kind fields are outside the header and still compared");
 }
 
@@ -50,27 +48,47 @@ CIRCUIT_TEST("each kind's own fields are checked and the others must keep their 
                             EntityKind::minecart, EntityKind::boat, EntityKind::experience_orb})
         expect(of(kind), std::nullopt, entity_kind_name(kind));
     auto e = of(EntityKind::item);
-    e.stack.count = 0;
+    e.item().stack.count = 0;
     expect(e, "entity stack", "an empty item");
     e = of(EntityKind::item);
-    e.fuse = 5;
+    e.kind = EntityKind::primed_tnt;
     expect(e, "entity state of another kind", "an item with a fuse");
     e = of(EntityKind::primed_tnt);
-    e.fuse = 40000;
+    e.tnt().fuse = 40000;
     expect(e, "primed TNT fuse", "a fuse beyond a short");
     e = of(EntityKind::falling_block);
-    e.carried = blocks::air();
+    e.falling().carried = blocks::air();
     expect(e, "falling block state", "a falling block of air");
     e = of(EntityKind::boat);
-    e.variant = 99;
+    e.boat().variant = 99;
     expect(e, "boat state", "an unknown boat");
     e = of(EntityKind::minecart);
-    e.yaw = 400.0f;
+    e.minecart().yaw = 400.0f;
     expect(e, "minecart yaw", "a yaw beyond a turn");
     e = of(EntityKind::experience_orb);
-    e.orbs = 0;
+    e.orb().orbs = 0;
     expect(e, "experience orb state", "no orbs");
     e = of(EntityKind::snowball);
-    e.stack = {items::stone, 1};
+    e.kind = EntityKind::item;
     expect(e, "entity state of another kind", "a snowball with a stack");
+}
+
+CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat checkpoint projection") {
+    require(!entity_descriptor(EntityKind{}) && !entity_descriptor(static_cast<EntityKind>(entity_kind_count)), "invalid ids");
+    for (std::uint8_t i = 1; i < entity_kind_count; ++i) {
+        const auto k = static_cast<EntityKind>(i);
+        const auto& d = *entity_descriptor(k);
+        auto e = of(k);
+        require(d.kind == k && d.payload_version == 1 && d.tick && d.width > 0 && d.height > 0 &&
+                !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
+        Entity copy;
+        copy.id = e.id;
+        require(copy.restore_fields(k, e.fields()) && d.equal_payload(e, copy) && e == copy, "record round trip");
+        const auto before = copy;
+        auto foreign = e.fields();
+        if (k == EntityKind::primed_tnt) foreign.orbs = 3;
+        else foreign.fuse = 10;
+        require(!copy.restore_fields(k, foreign) && copy == before, "foreign fields are rejected atomically");
+    }
+    require(entity_type_name(EntityKind::boat, 2) == boat_types[2], "wire variant");
 }

@@ -253,7 +253,7 @@ CIRCUIT_TEST("column index partitions ticks, turn-offs and falling entities by h
         Entity entity;
         entity.id = {static_cast<std::uint64_t>(x + 2)};
         entity.position = {x + 0.75, -65, 0.5};
-        entity.stack = {items::stone, 1};
+        entity.item().stack = {items::stone, 1};
         initial.entities.push_back(entity);
         initial.turn_offs.emplace_back(p, 1);
         initial.ticks.push_back({TickList::block, {p, blocks::lamp().type(), 12, 0, entity.id.value}});

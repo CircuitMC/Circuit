@@ -105,12 +105,12 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         }
         const auto type = tables_.entity_type(gameplay::entity_type_name(e.kind, gameplay::entity_payload(e))).value();
         if (e.kind == EntityKind::experience_orb) {
-            out.send(to, wire_.experience_orb(c.number, display_uuid(e), type, e.position, e.experience));
+            out.send(to, wire_.experience_orb(c.number, display_uuid(e), type, e.position, e.orb().experience));
         } else {
             std::int32_t data = 0;
             if (e.kind == EntityKind::falling_block) {
                 if (!falling_blocks_) falling_blocks_.emplace(tables_, mapping_);
-                data = falling_blocks_->wire(e.carried);
+                data = falling_blocks_->wire(e.falling().carried);
             }
             out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, 0, 0, 0, data, e.velocity));
         }
@@ -121,18 +121,18 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     }
     c.position = e.position;
     c.grounded = e.on_ground;
-    if (e.kind == EntityKind::item && (spawn || c.stack != e.stack)) {
-        const auto& s = e.stack;
+    if (e.kind == EntityKind::item && (spawn || c.stack != e.item().stack)) {
+        const auto& s = e.item().stack;
         const auto item = tables_.item_id(mapping_.item_name(s.item)).value();
         out.send(to, wire_.item_metadata(c.number, {item, s.count, s.damage, s.components}));
         c.stack = s;
-    } else if (e.kind == EntityKind::primed_tnt && (spawn || c.value != e.fuse)) {
-        out.send(to, wire_.tnt_metadata(c.number, e.fuse));
-        c.value = e.fuse;
+    } else if (e.kind == EntityKind::primed_tnt && (spawn || c.value != e.tnt().fuse)) {
+        out.send(to, wire_.tnt_metadata(c.number, e.tnt().fuse));
+        c.value = e.tnt().fuse;
     } else if (e.kind == EntityKind::experience_orb && wire_.orbs_are_entities() &&
-               (spawn ? e.experience != 0 : c.value != e.experience)) {
-        out.send(to, wire_.orb_metadata(c.number, e.experience));
-        c.value = e.experience;
+               (spawn ? e.orb().experience != 0 : c.value != e.orb().experience)) {
+        out.send(to, wire_.orb_metadata(c.number, e.orb().experience));
+        c.value = e.orb().experience;
     }
 }
 

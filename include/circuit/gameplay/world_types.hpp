@@ -17,6 +17,8 @@
 #include <compare>
 #include <cstdint>
 #include <map>
+#include <memory>
+#include <variant>
 #include <optional>
 #include <span>
 #include <string>
@@ -115,10 +117,7 @@ inline constexpr std::int32_t item_health = 5;
 // Experience orbs go at age 6000 too, and have 5 health as items do.
 inline constexpr std::int32_t orb_despawn_age = 6000;
 
-// What every entity has, whatever its kind. Transitional: Entity below adds
-// the fields of every kind side by side; the entity model replaces them with
-// one payload per kind, and entity_payload_fault is where the per-kind fields
-// are checked until then. Rules read the fields of both through Entity.
+// Shared by all eight records, including saved and returning entities.
 struct EntityHeader {
     EntityId id;
     entity::Uuid uuid{}; // zero only in worlds without persistent identities
@@ -126,7 +125,7 @@ struct EntityHeader {
     Vec3 position;
     Vec3 velocity;
     // Ticks the entity has run since it was spawned or loaded; some behavior
-    // follows it, and it is never reset.
+    // follows it. A returning entity starts counting again under its new id.
     std::uint32_t tick_count{};
     Tick last_tick{}; // Logical tick of the last basic advancement; prevents double ticking.
     bool on_ground{};
@@ -151,9 +150,49 @@ struct EntityHeader {
     bool operator==(const EntityHeader&) const = default;
 };
 
-// The header and the fields of every kind. Only the fields of the entity's
-// own kind may differ from their defaults (entity_payload_fault).
-struct Entity : EntityHeader {
+struct ItemPayload {
+    ItemStack stack;
+    std::int32_t age{}, health{item_health}, fire{};
+    std::uint16_t pickup_delay{};
+    bool operator==(const ItemPayload&) const = default;
+};
+struct OrbPayload {
+    std::int32_t experience{}, orbs{1}, age{}, health{item_health};
+    bool launch{}; // waiting for a final id before its first motion, never saved
+    bool operator==(const OrbPayload&) const = default;
+};
+struct FallingPayload {
+    BlockState carried{};
+    std::uint32_t fall_time{};
+    bool operator==(const FallingPayload&) const = default;
+};
+struct TntPayload {
+    std::int32_t fuse{};
+    bool operator==(const TntPayload&) const = default;
+};
+struct ArrowPayload {
+    bool in_ground{};
+    std::int32_t life{}, fire{};
+    bool operator==(const ArrowPayload&) const = default;
+};
+struct SnowballPayload {
+    bool operator==(const SnowballPayload&) const = default;
+};
+struct MinecartPayload {
+    bool in_water{};
+    float yaw{};
+    bool flipped{};
+    bool operator==(const MinecartPayload&) const = default;
+};
+struct BoatPayload {
+    std::uint8_t variant{}, status{};
+    double last_dy{};
+    bool operator==(const BoatPayload&) const = default;
+};
+
+// The flat checkpoint and digest projection. The versioned body interleaves
+// these fields with the header, even for kinds which do not use them.
+struct EntityFields {
     // Items: the stack, its age (a merge keeps the younger one's) and the
     // ticks until players may pick it up. Experience orbs: their age too.
     ItemStack stack;
@@ -164,9 +203,6 @@ struct Entity : EntityHeader {
     // into it (it holds `orbs` times `experience`).
     std::int32_t experience{};
     std::int32_t orbs{1};
-    // An experience orb given outside the command phase, whose first motion
-    // waits for its final id (the commit gives it; never saved).
-    bool launch{};
     // Falling blocks: the block it carries and the ticks it has fallen.
     BlockState carried{};
     std::uint32_t fall_time{};
@@ -190,15 +226,61 @@ struct Entity : EntityHeader {
     bool in_water{};
     float yaw{};
     bool flipped{};
-    bool operator==(const Entity&) const = default;
+    bool operator==(const EntityFields&) const = default;
 };
 
-// What is wrong with an entity's kind-specific fields: those of its own kind
-// out of the ranges the rules keep and saves hold, or those of another kind
-// away from their defaults; nullopt when nothing is. The header (kind,
-// position, velocity, ids) is checked by whoever restores the entity.
+struct Entity : EntityHeader {
+    Entity() = default;
+    explicit Entity(EntityKind k) { set_kind(k); }
+    void set_kind(EntityKind); // start with that kind's defaults, keeping the common header
+    ItemPayload& item() { return std::get<ItemPayload>(payload_); }
+    const ItemPayload& item() const { return std::get<ItemPayload>(payload_); }
+    OrbPayload& orb() { return std::get<OrbPayload>(payload_); }
+    const OrbPayload& orb() const { return std::get<OrbPayload>(payload_); }
+    FallingPayload& falling() { return std::get<FallingPayload>(payload_); }
+    const FallingPayload& falling() const { return std::get<FallingPayload>(payload_); }
+    TntPayload& tnt() { return std::get<TntPayload>(payload_); }
+    const TntPayload& tnt() const { return std::get<TntPayload>(payload_); }
+    ArrowPayload& arrow() { return std::get<ArrowPayload>(payload_); }
+    const ArrowPayload& arrow() const { return std::get<ArrowPayload>(payload_); }
+    SnowballPayload& snowball() { return std::get<SnowballPayload>(payload_); }
+    const SnowballPayload& snowball() const { return std::get<SnowballPayload>(payload_); }
+    MinecartPayload& minecart() { return std::get<MinecartPayload>(payload_); }
+    const MinecartPayload& minecart() const { return std::get<MinecartPayload>(payload_); }
+    BoatPayload& boat() { return std::get<BoatPayload>(payload_); }
+    const BoatPayload& boat() const { return std::get<BoatPayload>(payload_); }
+
+    std::int32_t& health() { return kind == EntityKind::item ? item().health : orb().health; }
+    [[nodiscard]] bool matches_kind() const noexcept { return payload_.index() + 1 == static_cast<unsigned>(kind); }
+    [[nodiscard]] EntityFields fields() const;
+    // Reject foreign payloads before replacing the record. Preserve inactive
+    // signed zeros and empty-stack metadata that the legacy rules accepted.
+    [[nodiscard]] bool restore_fields(EntityKind, const EntityFields&);
+    [[nodiscard]] const ItemStack& saved_stack() const;
+    [[nodiscard]] double saved_last_dy() const;
+    [[nodiscard]] float saved_yaw() const;
+    bool operator==(const Entity&) const;
+
+private:
+    // Keep the alternatives in the stable EntityKind order, starting at 1.
+    std::variant<ItemPayload, FallingPayload, TntPayload, ArrowPayload, SnowballPayload, MinecartPayload,
+                 BoatPayload, OrbPayload> payload_;
+    struct Legacy;
+    std::shared_ptr<const Legacy> legacy_; // absent on canonical records
+};
+
+class RuleContext;
+struct EntityDescriptor {
+    EntityKind kind;
+    std::string_view wire_type; // default for variants, refined by entity_type_name
+    std::uint8_t payload_version; // schema of the kind, independent of the checkpoint envelope
+    double width, height;
+    void (*tick)(RuleContext&, EntityId, Entity&);
+    bool (*equal_payload)(const Entity&, const Entity&);
+};
+[[nodiscard]] const EntityDescriptor* entity_descriptor(EntityKind) noexcept;
 [[nodiscard]] std::optional<std::string_view> entity_payload_fault(const Entity& e);
-// The boats both target versions have, by Entity::variant.
+// The boats both target versions have, by BoatPayload::variant.
 inline constexpr std::array<std::string_view, 10> boat_types{"minecraft:oak_boat", "minecraft:spruce_boat", "minecraft:birch_boat",
                                                               "minecraft:jungle_boat", "minecraft:acacia_boat", "minecraft:cherry_boat",
                                                               "minecraft:dark_oak_boat", "minecraft:mangrove_boat", "minecraft:pale_oak_boat",
@@ -206,14 +288,14 @@ inline constexpr std::array<std::string_view, 10> boat_types{"minecraft:oak_boat
 // What a spawn or load record says about the entity: an item's stack
 // (packed), a falling block's state (raw), primed TNT's fuse, an experience
 // orb's experience (low 32 bits) and orbs (high 32 bits).
-[[nodiscard]] inline std::uint64_t entity_payload(const Entity& e) noexcept {
+[[nodiscard]] inline std::uint64_t entity_payload(const Entity& e) {
     switch (e.kind) {
-    case EntityKind::falling_block: return e.carried.raw();
-    case EntityKind::primed_tnt: return static_cast<std::uint32_t>(e.fuse);
-    case EntityKind::boat: return e.variant;
+    case EntityKind::falling_block: return e.falling().carried.raw();
+    case EntityKind::primed_tnt: return static_cast<std::uint32_t>(e.tnt().fuse);
+    case EntityKind::boat: return e.boat().variant;
     case EntityKind::experience_orb:
-        return static_cast<std::uint32_t>(e.experience) | static_cast<std::uint64_t>(static_cast<std::uint32_t>(e.orbs)) << 32;
-    default: return contracts::pack_stack(e.stack);
+        return static_cast<std::uint32_t>(e.orb().experience) | static_cast<std::uint64_t>(static_cast<std::uint32_t>(e.orb().orbs)) << 32;
+    default: return contracts::pack_stack(e.saved_stack());
     }
 }
 // A valid item age: -32768 or 0 to 32767, as the target versions save it.

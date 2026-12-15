@@ -216,19 +216,20 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Bloc
         else if (e.uuid != entity::Uuid{}) throw std::invalid_argument("UUID without a world namespace");
         w.u8(static_cast<std::uint8_t>(e.kind)).varlong(static_cast<std::int64_t>(e.tick_count));
         w.f64(e.position.x).f64(e.position.y).f64(e.position.z).f64(e.velocity.x).f64(e.velocity.y).f64(e.velocity.z);
-        stack(w, e.stack);
-        w.varint(e.age).varlong(static_cast<std::int64_t>(e.last_tick));
+        const auto fields = e.fields();
+        stack(w, fields.stack);
+        w.varint(fields.age).varlong(static_cast<std::int64_t>(e.last_tick));
         w.boolean(e.on_ground);
-        w.u16(e.pickup_delay);
+        w.u16(fields.pickup_delay);
         w.varlong(static_cast<std::int64_t>(e.returns));
-        w.i32(static_cast<std::int32_t>(e.carried.raw())).varlong(static_cast<std::int64_t>(e.fall_time));
-        w.varint(e.fuse).varint(e.health);
-        w.boolean(e.in_ground).varint(e.life).varint(e.fire);
-        w.u8(e.variant).u8(e.status).f64(e.last_dy).boolean(e.in_water);
+        w.i32(static_cast<std::int32_t>(fields.carried.raw())).varlong(static_cast<std::int64_t>(fields.fall_time));
+        w.varint(fields.fuse).varint(fields.health);
+        w.boolean(fields.in_ground).varint(fields.life).varint(fields.fire);
+        w.u8(fields.variant).u8(fields.status).f64(fields.last_dy).boolean(fields.in_water);
         w.varlong(static_cast<std::int64_t>(e.piston_tick)).f64(e.piston_push.x).f64(e.piston_push.y).f64(e.piston_push.z);
-        w.f32(e.yaw).boolean(e.flipped);
+        w.f32(fields.yaw).boolean(fields.flipped);
         w.f64(e.fall_distance);
-        w.varint(e.experience).varint(e.orbs);
+        w.varint(fields.experience).varint(fields.orbs);
         w.boolean(e.seeded).i64(static_cast<std::int64_t>(e.own_random));
     }
     w.varint(static_cast<std::int32_t>(l.ticks.size()));
@@ -600,6 +601,8 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
     if (!b.count(n, 55)) return false;
     for (std::size_t i = 0; i < n; ++i) {
         gameplay::Entity e;
+        gameplay::EntityFields fields;
+        auto tag = gameplay::EntityKind::item;
         std::int32_t age{};
         if (!b.u64(e.id.value)) return false;
         if (b.version >= detail::identity_format && !b.uuid(e.uuid)) return false;
@@ -607,12 +610,12 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
         if (b.version >= 13) {
             std::uint8_t kind{};
             if (!b.get(b.r.u8(), kind) || (b.version >= 14 && !b.u64(ticks)) || !b.vec(e.position) || !b.vec(e.velocity)) return false;
-            e.kind = static_cast<gameplay::EntityKind>(kind);
+            tag = static_cast<gameplay::EntityKind>(kind);
         } else if (!b.fixed_vec(e.position) || !b.fixed_vec(e.velocity)) {
             return false;
         }
-        if (!b.stack(e.stack) || !b.get(b.r.varint(), age) || !b.u64(e.last_tick) || !b.get(b.r.boolean(), e.on_ground)) return false;
-        if (b.version >= 4 && !b.get(b.r.u16(), e.pickup_delay)) return false;
+        if (!b.stack(fields.stack) || !b.get(b.r.varint(), age) || !b.u64(e.last_tick) || !b.get(b.r.boolean(), e.on_ground)) return false;
+        if (b.version >= 4 && !b.get(b.r.u16(), fields.pickup_delay)) return false;
         if (b.version >= 15 && !b.u64(e.returns)) return false;
         if (b.version >= 16) {
             std::int32_t carried{};
@@ -623,17 +626,17 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
                 b.error = "invalid falling block";
                 return false;
             }
-            e.carried = *state;
-            e.fall_time = static_cast<std::uint32_t>(fall_time);
+            fields.carried = *state;
+            fields.fall_time = static_cast<std::uint32_t>(fall_time);
         }
-        if (b.version >= 17 && !b.get(b.r.varint(), e.fuse)) return false;
-        if (b.version >= 18 && !b.get(b.r.varint(), e.health)) return false;
-        if (b.version >= 19 && (!b.get(b.r.boolean(), e.in_ground) || !b.get(b.r.varint(), e.life) || !b.get(b.r.varint(), e.fire))) return false;
-        if (b.version >= 20 && (!b.get(b.r.u8(), e.variant) || !b.get(b.r.u8(), e.status) || !b.get(b.r.f64(), e.last_dy) || !b.get(b.r.boolean(), e.in_water))) return false;
+        if (b.version >= 17 && !b.get(b.r.varint(), fields.fuse)) return false;
+        if (b.version >= 18 && !b.get(b.r.varint(), fields.health)) return false;
+        if (b.version >= 19 && (!b.get(b.r.boolean(), fields.in_ground) || !b.get(b.r.varint(), fields.life) || !b.get(b.r.varint(), fields.fire))) return false;
+        if (b.version >= 20 && (!b.get(b.r.u8(), fields.variant) || !b.get(b.r.u8(), fields.status) || !b.get(b.r.f64(), fields.last_dy) || !b.get(b.r.boolean(), fields.in_water))) return false;
         if (b.version >= 21 && (!b.u64(e.piston_tick) || !b.vec(e.piston_push))) return false;
-        if (b.version >= 23 && (!b.get(b.r.f32(), e.yaw) || !b.get(b.r.boolean(), e.flipped))) return false;
+        if (b.version >= 23 && (!b.get(b.r.f32(), fields.yaw) || !b.get(b.r.boolean(), fields.flipped))) return false;
         if (b.version >= 25 && !b.get(b.r.f64(), e.fall_distance)) return false;
-        if (b.version >= 36 && (!b.get(b.r.varint(), e.experience) || !b.get(b.r.varint(), e.orbs))) return false;
+        if (b.version >= 36 && (!b.get(b.r.varint(), fields.experience) || !b.get(b.r.varint(), fields.orbs))) return false;
         if (b.version >= 38) {
             std::int64_t state{};
             if (!b.get(b.r.boolean(), e.seeded) || !b.get(b.r.i64(), state)) return false;
@@ -643,11 +646,11 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
                 return false;
             }
         }
-        if (e.experience < -32768 || e.orbs < 1) {
+        if (fields.experience < -32768 || fields.orbs < 1) {
             b.error = "invalid experience orb";
             return false;
         }
-        e.age = age;
+        fields.age = age;
         // Before version 14 nothing reset an item's age, which counted every
         // tick since it was spawned.
         if (b.version < 14) ticks = static_cast<std::uint32_t>(std::max(age, 0));
@@ -656,6 +659,10 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
             return false;
         }
         e.tick_count = static_cast<std::uint32_t>(ticks);
+        if (!e.restore_fields(tag, fields)) {
+            b.error = "entity state of another kind";
+            return false;
+        }
         s.entities.push_back(e);
     }
     if (!b.count(n, 17)) return false;

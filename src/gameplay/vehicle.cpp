@@ -336,7 +336,7 @@ void push_minecart(RuleContext& ctx, EntityId pushed, EntityId pusher) {
     dx = dx * scale * static_cast<double>(0.1f) * 0.5;
     dz = dz * scale * static_cast<double>(0.1f) * 0.5;
     const auto toward = normalized(a->position.x - b->position.x, a->position.z - b->position.z);
-    const float radians = b->yaw * static_cast<float>(std::numbers::pi / 180.0);
+    const float radians = b->minecart().yaw * static_cast<float>(std::numbers::pi / 180.0);
     const auto facing = normalized(static_cast<double>(table_cos(radians)), static_cast<double>(table_sin(radians)));
     if (std::abs(toward.x * facing.x + toward.z * facing.z) < static_cast<double>(0.8f)) return;
     const auto vb = b->velocity, va = a->velocity;
@@ -356,15 +356,15 @@ void after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
     auto* e = ctx.entity(id);
     const double dx = start.x - e->position.x, dz = start.z - e->position.z;
     if (dx * dx + dz * dz > 0.001) {
-        e->yaw = static_cast<float>(std::atan2(dz, dx) * 180.0 / std::numbers::pi);
-        if (e->flipped) e->yaw += 180.0f;
+        e->minecart().yaw = static_cast<float>(std::atan2(dz, dx) * 180.0 / std::numbers::pi);
+        if (e->minecart().flipped) e->minecart().yaw += 180.0f;
     }
-    const double swing = wrap_degrees(e->yaw - yaw_before);
+    const double swing = wrap_degrees(e->minecart().yaw - yaw_before);
     if (swing < -170.0 || swing >= 170.0) {
-        e->yaw += 180.0f;
-        e->flipped = !e->flipped;
+        e->minecart().yaw += 180.0f;
+        e->minecart().flipped = !e->minecart().flipped;
     }
-    e->yaw = std::fmod(e->yaw, 360.0f);
+    e->minecart().yaw = std::fmod(e->minecart().yaw, 360.0f);
     const auto reach = entity_box(*e).inflate(0.2, 0.0, 0.2);
     for (const auto other : entities_in_section_order(ctx, entities_intersecting(ctx, reach))) {
         if (other == id) continue;
@@ -377,7 +377,7 @@ void after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
 void run_minecart(RuleContext& ctx, EntityId id, Entity& e) {
     ++e.tick_count;
     // What water held it at the end of its last tick.
-    const bool in_water = e.in_water;
+    const bool in_water = e.minecart().in_water;
     auto v = e.velocity;
     v.y -= in_water ? 0.005 : 0.04;
     const auto start = e.position;
@@ -403,8 +403,8 @@ void run_minecart(RuleContext& ctx, EntityId id, Entity& e) {
         }
     }
     e.velocity = v;
-    e.in_water = water_at(ctx, physics::box_at(p, static_cast<double>(0.98f), static_cast<double>(0.7f))).inside;
-    const float yaw_before = e.yaw;
+    e.minecart().in_water = water_at(ctx, physics::box_at(p, static_cast<double>(0.98f), static_cast<double>(0.7f))).inside;
+    const float yaw_before = e.minecart().yaw;
     relocate(ctx, id, start, p);
     after_move(ctx, id, start, yaw_before);
 }
@@ -427,11 +427,11 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
     const auto start = e.position;
     auto p = start;
     // A boat just summoned or loaded has no state before (0).
-    if (e.status == static_cast<std::uint8_t>(BoatStatus::in_air) && status != BoatStatus::in_air && status != BoatStatus::on_land) {
+    if (e.boat().status == static_cast<std::uint8_t>(BoatStatus::in_air) && status != BoatStatus::in_air && status != BoatStatus::on_land) {
         // Out of the air into water: it stands on the surface.
-        p.y = surface_above(ctx, box, e.last_dy) - boat_height + 0.101;
+        p.y = surface_above(ctx, box, e.boat().last_dy) - boat_height + 0.101;
         v.y = 0.0;
-        e.last_dy = 0.0;
+        e.boat().last_dy = 0.0;
         status = BoatStatus::in_water;
     } else {
         double gravity = -0.04, buoyancy = 0.0, friction = static_cast<double>(0.9f);
@@ -449,9 +449,9 @@ void run_boat(RuleContext& ctx, EntityId id, Entity& e) {
     }
     const auto before = p;
     e.on_ground = move_entity(ctx, p, v, 1.375, boat_height, &e);
-    e.last_dy = p.y - before.y;
+    e.boat().last_dy = p.y - before.y;
     e.velocity = v;
-    e.status = static_cast<std::uint8_t>(status);
+    e.boat().status = static_cast<std::uint8_t>(status);
     relocate(ctx, id, start, p);
     push_apart(ctx, id);
 }

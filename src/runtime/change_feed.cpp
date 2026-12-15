@@ -45,7 +45,7 @@ auto vector_bits(contracts::Vec3 v) {
 bool same_entity(const gameplay::Entity& a, const gameplay::Entity& b) {
     const auto bits = [](const gameplay::Entity& e) {
         return std::tuple{vector_bits(e.position), vector_bits(e.velocity), vector_bits(e.piston_push),
-                          contracts::double_bits(e.fall_distance), contracts::double_bits(e.last_dy), float_bits(e.yaw)};
+                          contracts::double_bits(e.fall_distance), contracts::double_bits(e.saved_last_dy()), float_bits(e.saved_yaw())};
     };
     return a == b && bits(a) == bits(b);
 }

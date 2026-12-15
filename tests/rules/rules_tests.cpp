@@ -153,7 +153,7 @@ int main() {
             const auto d = s.oracle.dump();
             require(d.overworld().entities.size() == 2, "both items rest");
             for (const auto& e : d.overworld().entities)
-                require(e.position.y == (e.stack.item == items::redstone ? 1.0 : 0.0), std::format("item rests at {}", e.position.y));
+                require(e.position.y == (e.saved_stack().item == items::redstone ? 1.0 : 0.0), std::format("item rests at {}", e.position.y));
         }
         // Breaking follows the block's hardness, tool and tier.
         using circuit::gameplay::destroy_progress;
@@ -576,8 +576,8 @@ int main() {
                 place({0, 1, 5}, blocks::redstone_block()), place({0, 1, 6}, blocks::redstone_block())});
         const auto d = s.oracle.dump();
         require(d.overworld().entities.size() == 4, std::format("four drops, got {}", d.overworld().entities.size()));
-        require(d.overworld().entities[0].stack == ItemStack{items::redstone, 1} && d.overworld().entities[1].stack == ItemStack{items::comparator, 1}
-                    && d.overworld().entities[2].stack == ItemStack{items::wheat, 1} && d.overworld().entities[3].stack == ItemStack{items::wheat_seeds, 1},
+        require(d.overworld().entities[0].item().stack == ItemStack{items::redstone, 1} && d.overworld().entities[1].item().stack == ItemStack{items::comparator, 1}
+                    && d.overworld().entities[2].item().stack == ItemStack{items::wheat, 1} && d.overworld().entities[3].item().stack == ItemStack{items::wheat_seeds, 1},
                 "drops in event order");
         // Each drop within 0.25 of its block's center (lowered by 0.125), moving 0.2 up, from the level random.
         const auto positions = of_kind(s.last, TraceKind::entity_spawn_position);
@@ -883,15 +883,15 @@ int main() {
         s.tick({circuit::contracts::PlayerBreak{alex, {0, 0, 0}, false, 36}});
         auto d = s.oracle.dump();
         const auto& drops = d.overworld().entities;
-        require(drops.size() >= 4 && drops[0].stack == ItemStack{items::iron_ingot, 5, 0}, "the first slot's stack first, in one part");
+        require(drops.size() >= 4 && drops[0].item().stack == ItemStack{items::iron_ingot, 5, 0}, "the first slot's stack first, in one part");
         unsigned redstone = 0;
         for (std::size_t i = 1; i < drops.size(); ++i) {
-            require(drops[i].stack.item == items::redstone && drops[i].stack.count <= 30 && (drops[i].stack.count >= 10 || i + 1 == drops.size()),
+            require(drops[i].item().stack.item == items::redstone && drops[i].item().stack.count <= 30 && (drops[i].item().stack.count >= 10 || i + 1 == drops.size()),
                     "then the redstone, in parts of 10 to 30");
-            redstone += drops[i].stack.count;
+            redstone += drops[i].item().stack.count;
         }
         require(redstone == 64, "nothing lost");
-        require(std::ranges::all_of(drops, [](const auto& e) { return e.pickup_delay == 0 && e.velocity.y > 0.0; }), "launched, at once collectable");
+        require(std::ranges::all_of(drops, [](const auto& e) { return e.item().pickup_delay == 0 && e.velocity.y > 0.0; }), "launched, at once collectable");
         auto replay = circuit::gameplay::LevelRandom::from_state(before);
         for (int slot = 0; slot < 27 * 3; ++slot) (void)replay.next_double();          // a point in the cell for each slot
         for (std::size_t part = 0; part < drops.size(); ++part) {                   // per part: its size, the default velocity,
@@ -904,7 +904,7 @@ int main() {
         // pickaxe (131 uses) breaks on its last use.
         s.tick({circuit::contracts::PlayerBreak{alex, {2, 0, 0}, true, 36}});
         d = s.oracle.dump();
-        require(d.overworld().entities.size() == scattered + 1 && d.overworld().entities.back().stack.item == items::cobblestone, "cobblestone");
+        require(d.overworld().entities.size() == scattered + 1 && d.overworld().entities.back().item().stack.item == items::cobblestone, "cobblestone");
         require(d.players.empty(), "the pickaxe broke");
         s.tick({circuit::contracts::PlayerBreak{alex, {4, 0, 0}, true, 36}});
         require(s.oracle.dump().overworld().entities.size() == scattered + 1 && s.at({4, 0, 0}).is_air(), "obsidian by hand drops nothing");
@@ -992,7 +992,7 @@ int main() {
             }
             for (const auto& [pos, be] : d.overworld().block_entities)
                 for (const auto& st : be.slots) n[st.item] += st.count;
-            for (const auto& e : d.overworld().entities) n[e.stack.item] += e.stack.count;
+            for (const auto& e : d.overworld().entities) n[e.item().stack.item] += e.item().stack.count;
             n.erase(0);
             return n;
         };
@@ -1051,8 +1051,8 @@ int main() {
                                               {items::diamond_helmet, 1, 30}, {items::shield, 1, 0}};
         require(d.overworld().entities.size() == expected.size(), std::format("{} entities", d.overworld().entities.size()));
         for (std::size_t i = 0; i < expected.size(); ++i) {
-            require(d.overworld().entities[i].stack == expected[i], std::format("drop {} in order", i));
-            require(d.overworld().entities[i].pickup_delay > 30, "with the thrown pickup delay");
+            require(d.overworld().entities[i].item().stack == expected[i], std::format("drop {} in order", i));
+            require(d.overworld().entities[i].item().pickup_delay > 30, "with the thrown pickup delay");
         }
         require(d.players.size() == 1 && d.players[0].slots[2] == ItemStack{items::wheat, 3, 0} && d.players[0].cursor == ItemStack{items::lever, 7, 0}
                     && std::ranges::all_of(d.players[0].slots | std::views::drop(5), &ItemStack::empty),
@@ -1065,8 +1065,8 @@ int main() {
         s.tick({circuit::contracts::CloseContainer{alex, at_block(1.5, 2.5, 1.5), {}, true}});
         d = s.oracle.dump();
         require(d.players.empty() && d.overworld().entities.size() == expected.size() + 2
-                    && d.overworld().entities[expected.size()].stack == ItemStack{items::lever, 7, 0}
-                    && d.overworld().entities[expected.size() + 1].stack == ItemStack{items::wheat, 3, 0},
+                    && d.overworld().entities[expected.size()].item().stack == ItemStack{items::lever, 7, 0}
+                    && d.overworld().entities[expected.size() + 1].item().stack == ItemStack{items::wheat, 3, 0},
                 "the carried stack, then the grid's, thrown");
         // Below the world nothing can drop: the items are lost, as in the void.
         s.tick({SetPlayerSlot{alex, 36, {items::stone, 2, 0}}});
@@ -1092,11 +1092,11 @@ int main() {
             for (std::size_t i = from; i < d.overworld().entities.size(); ++i) {
                 const auto& e = d.overworld().entities[i];
                 if (e.kind == EntityKind::experience_orb) {
-                    require(std::abs(e.position.x - feet.x) < 0.25 && std::abs(e.position.z - feet.z) < 0.25 && std::abs(e.position.y - feet.y) < 0.5 && e.orbs == 1,
-                            std::format("an orb where the player stood: {} {} {} ({})", e.position.x, e.position.y, e.position.z, e.orbs));
-                    out.push_back(std::format("orb {}", e.experience));
+                    require(std::abs(e.position.x - feet.x) < 0.25 && std::abs(e.position.z - feet.z) < 0.25 && std::abs(e.position.y - feet.y) < 0.5 && e.orb().orbs == 1,
+                            std::format("an orb where the player stood: {} {} {} ({})", e.position.x, e.position.y, e.position.z, e.orb().orbs));
+                    out.push_back(std::format("orb {}", e.orb().experience));
                 } else {
-                    out.push_back(std::format("item {}", e.stack.count));
+                    out.push_back(std::format("item {}", e.item().stack.count));
                 }
             }
             return out;
@@ -1631,7 +1631,7 @@ int main() {
             int n = 0;
             const auto d = s.oracle.dump();
             for (const auto& e : d.overworld().entities)
-                if (e.kind == circuit::gameplay::EntityKind::item && e.stack.item == *circuit::gameplay::items::by_name(name)) n += e.stack.count;
+                if (e.kind == circuit::gameplay::EntityKind::item && e.item().stack.item == *circuit::gameplay::items::by_name(name)) n += e.item().stack.count;
             return n;
         };
         // Used from above by a player facing east: the carved face looks west.
@@ -1741,7 +1741,7 @@ int main() {
         s.tick(fill);
         s.tick({eat(38, honey, false)});
         const auto d = s.oracle.dump();
-        require(slot(38) == ItemStack{honey, 1} && d.overworld().entities.size() == 1 && d.overworld().entities[0].stack == ItemStack{bottle, 1},
+        require(slot(38) == ItemStack{honey, 1} && d.overworld().entities.size() == 1 && d.overworld().entities[0].item().stack == ItemStack{bottle, 1},
                 "the bottle dropped");
         // The table: what each gives and how long it takes.
         const auto* cooked = food::of(beef);
@@ -2249,7 +2249,7 @@ int main() {
         s.tick({orb(0.8, 0.0, 0.5, 3), orb(0.5, 0.0, 1.0, 3)});
         const auto now = orbs();
         const auto merged = std::ranges::find(now, first_id + 40, [](const auto& e) { return e.id.value; });
-        require(merged != now.end() && merged->orbs == 2 && now.size() == 40
+        require(merged != now.end() && merged->orb().orbs == 2 && now.size() == 40
                     && std::ranges::find(now, first_id, [](const auto& e) { return e.id.value; }) == now.end(),
                 "the orb 40 ids on took in the first; the next one did not");
     });
@@ -2654,7 +2654,7 @@ int main() {
         const auto d = s.oracle.dump();
         std::vector<ItemStack> dropped;
         for (const auto& e : d.overworld().entities)
-            if (e.kind == EntityKind::item) dropped.push_back(e.stack);
+            if (e.kind == EntityKind::item) dropped.push_back(e.item().stack);
         require(dropped == std::vector<ItemStack>{{items::stone, 5}, {items::redstone, 3}, book, with("minecraft:iron_leggings", {{2, 1}}),
                                                   {item("minecraft:iron_chestplate"), 1}},
                 std::format("the plain and bound stacks dropped in order ({})", dropped.size()));
@@ -2689,7 +2689,7 @@ int main() {
         bool centered = true;
         for (const auto& e : d.overworld().entities)
             if (e.kind == EntityKind::experience_orb) {
-                total += e.experience * e.orbs;
+                total += e.orb().experience * e.orb().orbs;
                 centered = centered && e.position.x > 2.0 && e.position.x < 3.0 && e.seeded;
             }
         require(total >= 3 && total <= 7 && centered, std::format("3 to 7 experience from the plain pickaxe's diamond ore: {}", total));
@@ -2732,13 +2732,13 @@ int main() {
         s.tick({ContainerClick{alex, std::optional(BlockPos{0, 0, 0}), 2, 0, 1, false, at_block(3.5, 1.6, 3.5), {}}});
         auto now = orbs();
         std::int32_t taken = 0;
-        for (const auto& o : now) taken += std::abs(o.position.x - 3.5) < 0.5 ? o.experience * o.orbs : 0;
+        for (const auto& o : now) taken += std::abs(o.position.x - 3.5) < 0.5 ? o.fields().experience * o.fields().orbs : 0;
         const auto after = s.oracle.dump();
         require(taken == 3 && block_entity_at(after, {0, 0, 0})->recipes_used.empty(), "3 at the player, the recipes cleared");
         s.tick({PlayerBreak{alex, {6, 0, 0}, true, 36}});
         now = orbs();
         std::int32_t broken = 0;
-        for (const auto& o : now) broken += std::abs(o.position.x - 6.5) < 0.5 ? o.experience * o.orbs : 0;
+        for (const auto& o : now) broken += std::abs(o.position.x - 6.5) < 0.5 ? o.fields().experience * o.fields().orbs : 0;
         require(broken == 2, std::format("2 from the broken furnace: {}", broken));
     });
 
@@ -2793,7 +2793,7 @@ int main() {
         require(second[1].item == items::lingering_potion && potion(second[1]) == "minecraft:swiftness" && second[3].count == 1,
                 "dragon's breath made a lingering potion of the same potion");
         const auto d = s.oracle.dump();
-        require(d.overworld().entities.size() == entities + 1 && d.overworld().entities.back().stack.item == items::glass_bottle,
+        require(d.overworld().entities.size() == entities + 1 && d.overworld().entities.back().item().stack.item == items::glass_bottle,
                 "and threw out its glass bottle");
         // Awkward potions take no nether wart: the stand does not brew again.
         s.until(s.oracle.time() + 401);
@@ -2878,8 +2878,8 @@ int main() {
         s.tick({place({8, 0, 1}, blocks::redstone_block())});
         s.until(s.oracle.time() + 4);
         const auto d = s.oracle.dump();
-        require(d.overworld().entities.size() == before + 2 && d.overworld().entities[before].stack.item == item("minecraft:sugar") &&
-                    d.overworld().entities[before + 1].stack.item == items::bucket && slots({8, 0, 0})[0].empty(),
+        require(d.overworld().entities.size() == before + 2 && d.overworld().entities[before].item().stack.item == item("minecraft:sugar") &&
+                    d.overworld().entities[before + 1].item().stack.item == items::bucket && slots({8, 0, 0})[0].empty(),
                 "sugar, then the bucket");
         // A hopper fills the grid evenly: empty slots first (around a stick),
         // then the smallest stacks of its kind.
@@ -2988,7 +2988,7 @@ int main() {
         const auto removed = of_kind(s.last, TraceKind::entity_removed);
         require(removed.size() == 1 && removed[0].b == static_cast<std::uint64_t>(circuit::gameplay::RemovalReason::despawned), "despawned");
         const auto d = s.oracle.dump();
-        require(d.overworld().entities.size() == 1 && d.overworld().entities[0].age == -32768 && d.overworld().entities[0].pickup_delay == 32767
+        require(d.overworld().entities.size() == 1 && d.overworld().entities[0].item().age == -32768 && d.overworld().entities[0].item().pickup_delay == 32767
                     && d.overworld().entities[0].tick_count == 5,
                 "never ages, never picked up; the tick count still runs");
     });
@@ -3005,7 +3005,7 @@ int main() {
         require(s.at({2, 0, 0}) == sand && s.at({2, 4, 0}).is_air(), "landed on stone");
         require(s.at({0, 0, 0}) == registry_block("snow", {{"layers", "2"}}), "the snow stays");
         require(std::ranges::count_if(d.overworld().entities, [](const auto& e) {
-                    return e.kind == circuit::gameplay::EntityKind::item && e.stack.item == items::by_name("minecraft:sand");
+                    return e.kind == circuit::gameplay::EntityKind::item && e.item().stack.item == items::by_name("minecraft:sand");
                 }) == 1,
                 "broke into one sand item");
         // Sand at the bottom of the world falls out of it: after 100 ticks
@@ -3043,7 +3043,7 @@ int main() {
                 "primed with a fuse of 80");
         require(s.at({0, 0, 0}).is_air() && s.at({4, 0, 0}) == tnt, "the powered block went, the other stays");
         auto p = primed(s);
-        require(p.size() == 1 && p[0].fuse == 79 && p[0].position.y > 0.0, "launched upwards and counting");
+        require(p.size() == 1 && p[0].tnt().fuse == 79 && p[0].position.y > 0.0, "launched upwards and counting");
         // An unpowered update leaves TNT alone; a lever beside it primes it.
         s.tick({place({4, 0, 1}, blocks::stone())});
         require(s.at({4, 0, 0}) == tnt, "no signal");
@@ -3090,16 +3090,16 @@ int main() {
         const auto d = s.oracle.dump();
         int cobblestone = 0, stacks = 0, primed = 0;
         for (const auto& e : d.overworld().entities) {
-            if (e.kind == circuit::gameplay::EntityKind::item && e.stack.item == items::cobblestone) {
-                cobblestone += e.stack.count;
+            if (e.kind == circuit::gameplay::EntityKind::item && e.item().stack.item == items::cobblestone) {
+                cobblestone += e.item().stack.count;
                 ++stacks;
-                require(e.stack.count <= 16, "drops merge into stacks of at most 16");
+                require(e.item().stack.count <= 16, "drops merge into stacks of at most 16");
             }
             if (e.kind == circuit::gameplay::EntityKind::primed_tnt) {
                 ++primed;
-                require(e.fuse >= 9 && e.fuse <= 28, std::format("an explosion's fuse: {}", e.fuse));
+                require(e.tnt().fuse >= 9 && e.tnt().fuse <= 28, std::format("an explosion's fuse: {}", e.tnt().fuse));
             }
-            require(!(e.kind == circuit::gameplay::EntityKind::item && e.stack.item == items::stone), "the item in the open is destroyed");
+            require(!(e.kind == circuit::gameplay::EntityKind::item && e.item().stack.item == items::stone), "the item in the open is destroyed");
         }
         require(cobblestone > 16 && stacks == (cobblestone + 15) / 16, std::format("{} cobblestone in {} stacks", cobblestone, stacks));
         require(primed == 1 && s.at({-2, 0, 0}).is_air(), "the other TNT is primed");
@@ -3134,7 +3134,7 @@ int main() {
         auto arrows = of(circuit::gameplay::EntityKind::arrow);
         require(arrows.size() == 3, "three arrows");
         const auto wall = std::ranges::find_if(arrows, [](const auto& e) { return std::abs(e.position.z - 0.5) < 0.1; });
-        require(wall != arrows.end() && wall->in_ground && wall->position.x == 10.0 - static_cast<double>(0.05f) && wall->velocity == Vec3{},
+        require(wall != arrows.end() && wall->arrow().in_ground && wall->position.x == 10.0 - static_cast<double>(0.05f) && wall->velocity == Vec3{},
                 "stuck 0.05 short of the wall");
         require(s.at({10, 0, 2}).is_air() && s.at({10, 0, -2}) == tnt, "the burning arrow primed its TNT, the cold one did not");
         require(of(circuit::gameplay::EntityKind::primed_tnt).size() == 1, "one primed TNT");
@@ -3146,7 +3146,7 @@ int main() {
         for (int i = 0; i < 30; ++i) s.tick();
         arrows = of(circuit::gameplay::EntityKind::arrow);
         const auto fell = std::ranges::find_if(arrows, [](const auto& e) { return std::abs(e.position.z - 0.5) < 0.1; });
-        require(fell != arrows.end() && fell->in_ground && fell->position.y == static_cast<double>(0.05f) && fell->life > 0, "fell to the floor");
+        require(fell != arrows.end() && fell->arrow().in_ground && fell->position.y == static_cast<double>(0.05f) && fell->arrow().life > 0, "fell to the floor");
     });
 
     suite.run("minecarts slide off rails, boats float and push each other", [] {
@@ -3173,8 +3173,8 @@ int main() {
         require(cart.position.x == 1.1 && cart.velocity.x == 0.2, "on the ground it keeps half");
         for (int i = 0; i < 40; ++i) s.tick();
         const auto boats = of(circuit::gameplay::EntityKind::boat);
-        require(boats.size() == 2 && boats[0].variant != boats[1].variant, "two kinds of boats");
-        for (const auto& b : boats) require(b.position.y > 0.5 && b.position.y < 1.0 && b.status == 1, std::format("afloat at {}", b.position.y));
+        require(boats.size() == 2 && boats[0].boat().variant != boats[1].boat().variant, "two kinds of boats");
+        for (const auto& b : boats) require(b.position.y > 0.5 && b.position.y < 1.0 && b.boat().status == 1, std::format("afloat at {}", b.position.y));
         require(std::abs(boats[0].position.x - boats[1].position.x) > 1.2, "pushed apart");
     });
 
@@ -3282,7 +3282,7 @@ int main() {
         require(s.at({8, 0, 6}) == blocks::torch(), "a floor torch");
         s.tick({circuit::contracts::PlayerBreak{alex, {7, 0, 5}, true, 38}});
         const auto d = s.oracle.dump();
-        require(std::ranges::any_of(d.overworld().entities, [](const auto& e) { return e.stack.item == items::stone_button; }),
+        require(std::ranges::any_of(d.overworld().entities, [](const auto& e) { return e.saved_stack().item == items::stone_button; }),
                 "a stone button drops by hand");
     });
 
@@ -3364,7 +3364,7 @@ int main() {
         s.tick({place({0, 1, 0}, blocks::air())});
         require(s.at({0, 0, 0}).is_air(), "the lower half broke");
         const auto d = s.oracle.dump();
-        require(std::ranges::count_if(d.overworld().entities, [](const auto& e) { return e.stack.item == items::oak_door; }) == 1,
+        require(std::ranges::count_if(d.overworld().entities, [](const auto& e) { return e.saved_stack().item == items::oak_door; }) == 1,
                 "one door dropped");
         // Players place a door with its upper half.
         const circuit::contracts::PlayerKey alex{1, 2};
@@ -3393,7 +3393,7 @@ int main() {
                 SpawnItem{at_block(4.5, 0.9375, 8.5), {0.0, 0.0, 0.2}, {items::dirt, 1}}});
         const auto item = [&](std::uint16_t kind) {
             const auto d = s.oracle.dump();
-            return *std::ranges::find_if(d.overworld().entities, [&](const auto& e) { return e.stack.item == kind; });
+            return *std::ranges::find_if(d.overworld().entities, [&](const auto& e) { return e.saved_stack().item == kind; });
         };
         require(std::abs(item(items::dirt).velocity.z - 0.2 * 0.4 * 0.6 * 0.98) < 1e-6, "honey slows a sliding item to 40% a tick");
         for (int i = 0; i < 3; ++i) s.tick();
@@ -3579,8 +3579,8 @@ int main() {
         s.tick({SummonEntity{"minecraft:minecart", {5.5, 0.0, 2.5}, {0.0, 0.0, 0.8}, 0, 0}, SummonEntity{"minecraft:minecart", {5.5, 0.0, 6.5}, {}, 0, 0}});
         for (int i = 0; i < 8; ++i) s.tick();
         const auto now = carts();
-        require(std::fmod(std::abs(now[2].yaw), 180.0f) == 90.0f && now[3].position.z > 6.5,
-                std::format("the runner's yaw {}, the other's {} at z={}", now[2].yaw, now[3].yaw, now[3].position.z));
+        require(std::fmod(std::abs(now[2].minecart().yaw), 180.0f) == 90.0f && now[3].position.z > 6.5,
+                std::format("the runner's yaw {}, the other's {} at z={}", now[2].minecart().yaw, now[3].minecart().yaw, now[3].position.z));
     });
 
     suite.run("detector rails sense minecarts and look again every 20 ticks", [] {
@@ -3646,7 +3646,7 @@ int main() {
         const auto ejected = [&] {
             std::size_t n = 0;
             const auto d = s.oracle.dump();
-            for (const auto& e : d.overworld().entities) n += e.kind == EntityKind::item ? e.stack.count : 0;
+            for (const auto& e : d.overworld().entities) n += e.kind == EntityKind::item ? e.item().stack.count : 0;
             return n;
         };
         s.tick({place({-1, 0, 0}, blocks::redstone_block())});
@@ -3735,8 +3735,8 @@ int main() {
                 require(e.position.x == 1.625 && e.position.z == 12.5, "the minecart is set 1.125 out on the rail");
             }
             if (e.kind == EntityKind::primed_tnt) tnt += std::abs(e.position.x - 1.5) < 0.1 && std::abs(e.position.z - 14.5) < 0.1;
-            if (e.kind == EntityKind::item && e.stack.item == items::water_bucket) ++buckets;
-            if (e.kind == EntityKind::item && e.stack.item == items::redstone) ++redstone;
+            if (e.kind == EntityKind::item && e.item().stack.item == items::water_bucket) ++buckets;
+            if (e.kind == EntityKind::item && e.item().stack.item == items::redstone) ++redstone;
         }
         require(carts == 1 && tnt == 1 && buckets == 1 && redstone == 1, std::format("{} carts, {} TNT, {} buckets, {} dust", carts, tnt, buckets, redstone));
     });
@@ -3760,7 +3760,7 @@ int main() {
         const auto d = s.oracle.dump();
         for (std::size_t i = 0; i < lanes.size(); ++i) {
             bool ejected = false;
-            for (const auto& e : d.overworld().entities) ejected = ejected || (e.kind == EntityKind::item && e.stack.item == lanes[i].first);
+            for (const auto& e : d.overworld().entities) ejected = ejected || (e.kind == EntityKind::item && e.item().stack.item == lanes[i].first);
             require(ejected == lanes[i].second, std::format("item {} ejected: {}", lanes[i].first, ejected));
         }
         Sim t;
@@ -4239,7 +4239,7 @@ int main() {
         require(s.at({2, 0, 4}).is_air(), "the fan away from its wall broke");
         std::size_t rails = 0;
         const auto d = s.oracle.dump();
-        for (const auto& e : d.overworld().entities) rails += e.kind == EntityKind::item && e.stack.item == items::rail;
+        for (const auto& e : d.overworld().entities) rails += e.kind == EntityKind::item && e.item().stack.item == items::rail;
         require(rails == 1, std::format("the broken rail dropped itself ({} rail items)", rails));
     });
 
@@ -4319,7 +4319,7 @@ int main() {
         std::multiset<std::uint16_t> drops;
         const auto dump = s.oracle.dump();
         for (const auto& e : dump.overworld().entities)
-            if (e.kind == EntityKind::item) drops.insert(e.stack.item);
+            if (e.kind == EntityKind::item) drops.insert(e.item().stack.item);
         require(drops == std::multiset<std::uint16_t>{items::torch, items::ladder, items::poppy, items::white_carpet}, "each dropped itself");
     });
 
@@ -4351,8 +4351,8 @@ int main() {
         // Broken in survival, it drops itself with its name; its deactivate sound plays.
         s.tick({circuit::contracts::PlayerBreak{alex, {4, 0, 0}, true, 39}});
         const auto after = s.oracle.dump();
-        const auto dropped = std::ranges::find_if(after.overworld().entities, [](const auto& e) { return e.kind == EntityKind::item && e.stack.item == items::beacon; });
-        require(s.at({4, 0, 0}).is_air() && dropped != after.overworld().entities.end() && dropped->stack == named(items::beacon, 1, "Light"),
+        const auto dropped = std::ranges::find_if(after.overworld().entities, [](const auto& e) { return e.kind == EntityKind::item && e.item().stack.item == items::beacon; });
+        require(s.at({4, 0, 0}).is_air() && dropped != after.overworld().entities.end() && dropped->item().stack == named(items::beacon, 1, "Light"),
                 "the broken named beacon drops with its name");
         require(of_kind(s.last, TraceKind::sound_played).size() == 1, "the deactivate sound");
     });
@@ -4375,7 +4375,7 @@ int main() {
         s.tick({circuit::contracts::PlayerBreak{alex, {0, 0, 0}, true, 37}});
         const auto d = s.oracle.dump();
         const auto dropped = std::ranges::find_if(d.overworld().entities, [](const auto& e) { return e.kind == EntityKind::item; });
-        require(dropped != d.overworld().entities.end() && dropped->stack == named(items::beacon, 1, "Only"), "the drop takes what the copy gives");
+        require(dropped != d.overworld().entities.end() && dropped->item().stack == named(items::beacon, 1, "Only"), "the drop takes what the copy gives");
         require(asked == std::vector<std::string>{"custom_name"}, "only the name is copied");
     });
 
@@ -4558,7 +4558,7 @@ int main() {
         s.tick({place({4, -1, 4}, blocks::stone()), SpawnItem{at_block(4.5, 0.0, 4.5), {}, {items::stone, 3}}}); // 2
         s.until(5);
         const auto before = s.oracle.dump().overworld().entities.at(0);
-        require(before.age == 4 && before.tick_count == 4, "ticking");
+        require(before.item().age == 4 && before.tick_count == 4, "ticking");
         s.tick({RemoveTicket{1}}); // 6: the chunk unloads, its item leaves with it
         const auto removed = of_kind(s.last, TraceKind::entity_removed);
         require(removed.size() == 1 && removed[0].a == before.id.value
@@ -4574,11 +4574,11 @@ int main() {
         d = s.oracle.dump();
         const auto& back = d.overworld().entities.at(0);
         require(loaded.size() == 1 && loaded[0].b == before.id.value && loaded[0].a == back.id.value && back.id.value > before.id.value
-                    && back.returns == 0 && back.tick_count == 0 && back.age == 4 && back.stack == before.stack,
+                    && back.returns == 0 && back.tick_count == 0 && back.item().age == 4 && back.item().stack == before.item().stack,
                 "under a new id, with its tick count starting again");
         s.tick(); // 12: the chunk's entities tick again two ticks after the reload
         d = s.oracle.dump();
-        require(d.overworld().entities.at(0).tick_count == 1 && d.overworld().entities.at(0).age == 5, "ticking again");
+        require(d.overworld().entities.at(0).tick_count == 1 && d.overworld().entities.at(0).item().age == 5, "ticking again");
     });
 
     suite.run("entities migrate once per tick and fall out of the world", [] {
@@ -4595,7 +4595,7 @@ int main() {
         }
         const auto d = s.oracle.dump();
         const auto* e = entity_in(d, EntityId{1});
-        require(e && e->age == 41 && e->last_tick == s.oracle.time(), "advanced exactly once per tick");
+        require(e && e->item().age == 41 && e->last_tick == s.oracle.time(), "advanced exactly once per tick");
         require(block_of(e->position).x == 16 && e->on_ground, "came to rest in chunk 1");
         require(moved.size() == 1 && moved[0].a == 1 && moved[0].c == pack_chunk({1, 0}), "one chunk change");
         s.until(400);
@@ -4865,7 +4865,7 @@ int main() {
                 const auto d = s.oracle.dump();
                 std::vector<ItemStack> out;
                 for (auto i = before; i < d.overworld().entities.size(); ++i)
-                    if (d.overworld().entities[i].kind == circuit::gameplay::EntityKind::item) out.push_back(d.overworld().entities[i].stack);
+                    if (d.overworld().entities[i].kind == circuit::gameplay::EntityKind::item) out.push_back(d.overworld().entities[i].item().stack);
                 drops.push_back(out);
             }
             return drops;
@@ -5056,7 +5056,7 @@ int main() {
         const auto before = s.oracle.dump().overworld().entities.size();
         s.tick({click(0, 0, 4)});
         const auto d = s.oracle.dump();
-        require(d.overworld().entities.size() == before + 1 && d.overworld().entities.back().stack == named(items::red_shulker_box, 1, "Box") &&
+        require(d.overworld().entities.size() == before + 1 && d.overworld().entities.back().item().stack == named(items::red_shulker_box, 1, "Box") &&
                     slot(1).empty() && slot(4) == ItemStack{items::red_dye, 1} && slot(0).empty(),
                 "thrown from the result");
         // Closing the window returns the grid and clears the result.
@@ -5617,7 +5617,7 @@ int main() {
         s.until(s.oracle.time() + 4);
         const auto d = s.oracle.dump();
         std::vector<ItemStack> thrown;
-        for (std::size_t k = before; k < d.overworld().entities.size(); ++k) thrown.push_back(d.overworld().entities[k].stack);
+        for (std::size_t k = before; k < d.overworld().entities.size(); ++k) thrown.push_back(d.overworld().entities[k].item().stack);
         require(std::ranges::count(thrown, ItemStack{items::written_book, 1, 0, copy}) == 1 && std::ranges::count(thrown, ItemStack{items::written_book, 1, 0, original}) == 1
                     && std::ranges::count(thrown, ItemStack{items::tipped_arrow, 8, 0, swift}) == 1 && thrown.size() == 3,
                 "the copy and the original; eight tipped arrows");
@@ -5774,7 +5774,7 @@ int main() {
             const auto before = s.oracle.dump().overworld().entities.size();
             s.tick({click(table, 0, 0, 4)});
             const auto d = s.oracle.dump();
-            require(d.overworld().entities.size() == before + 1 && d.overworld().entities.back().stack == filled(9) && d.last_map_id == 9,
+            require(d.overworld().entities.size() == before + 1 && d.overworld().entities.back().item().stack == filled(9) && d.last_map_id == 9,
                     "thrown: map 9");
         }
         // A locked map (locked at the cartography table: 0 the map, 1 the pane, 2 the result, 3-38 the inventory) is extended.
@@ -5882,7 +5882,7 @@ int main() {
         s.until(s.oracle.time() + 4);
         const auto d = s.oracle.dump();
         std::vector<ItemStack> thrown;
-        for (std::size_t k = before; k < d.overworld().entities.size(); ++k) thrown.push_back(d.overworld().entities[k].stack);
+        for (std::size_t k = before; k < d.overworld().entities.size(); ++k) thrown.push_back(d.overworld().entities[k].item().stack);
         // Powered in order A, B, C: A's tick first.
         require((thrown == std::vector<ItemStack>{filled(2), filled(3)}), "A threw map 2, C map 3; B nothing");
         auto zoomed = circuit::gameplay::zoomed_map(d.maps.at(1));
@@ -6370,8 +6370,8 @@ int main() {
         s.until(s.oracle.time() + 4);
         const auto d = s.oracle.dump();
         const auto& be = *block_entity_at(d, {0, 0, 0});
-        require(d.overworld().entities.size() == before + 2 && d.overworld().entities[before].stack == ItemStack{white, 1, 0, patterned} &&
-                    d.overworld().entities[before + 1].stack == ItemStack{white, 1, 0, patterned} && be.slots[0].empty() && be.slots[1].empty(),
+        require(d.overworld().entities.size() == before + 2 && d.overworld().entities[before].item().stack == ItemStack{white, 1, 0, patterned} &&
+                    d.overworld().entities[before + 1].item().stack == ItemStack{white, 1, 0, patterned} && be.slots[0].empty() && be.slots[1].empty(),
                 "the copy, then the patterned banner as a remainder");
     });
 
@@ -6454,7 +6454,7 @@ int main() {
         const auto d = s.oracle.dump();
         const auto& be = *block_entity_at(d, {0, 0, 0});
         require(d.overworld().entities.size() == before + 1 &&
-                    d.overworld().entities[before].stack == ItemStack{rockets, 3, 0, ComponentPatch::make(772, {{6, {std::byte{2}}}}, {}, {})} &&
+                    d.overworld().entities[before].item().stack == ItemStack{rockets, 3, 0, ComponentPatch::make(772, {{6, {std::byte{2}}}}, {}, {})} &&
                     be.slots[0].empty() && be.slots[1].empty() && be.slots[2].empty(),
                 "three rockets flying 2, the grid used (client/crafter_fireworks)");
     });
@@ -7031,7 +7031,7 @@ int main() {
         s.tick({SetPlayerSlot{alex, 38, book(1)}, use(38)});
         s.tick({PlayerBreak{alex, lectern, true}});
         const auto d = s.oracle.dump();
-        const auto popped = std::ranges::find_if(d.overworld().entities, [&](const Entity& e) { return e.kind == EntityKind::item && e.stack == book(1); });
+        const auto popped = std::ranges::find_if(d.overworld().entities, [&](const Entity& e) { return e.kind == EntityKind::item && e.item().stack == book(1); });
         // (It has made its first move, of at most 0.1 to each side.)
         require(s.at(lectern).is_air() && popped != d.overworld().entities.end() && std::abs(popped->position.x - 0.5) <= 0.1
                     && std::abs(popped->position.z - 0.25) <= 0.1 && popped->position.y > 2.0,
@@ -7172,7 +7172,7 @@ int main() {
         require(s.at(composter) == blocks::composter(8) && s.at({0, 1, 2}).level() == 8, "ready 20 ticks after; the comparator reads 8");
         s.tick({use()});
         const auto d = s.oracle.dump();
-        const auto meal = std::ranges::find_if(d.overworld().entities, [](const Entity& e) { return e.stack.item == items::bone_meal; });
+        const auto meal = std::ranges::find_if(d.overworld().entities, [](const Entity& e) { return e.saved_stack().item == items::bone_meal; });
         require(s.at(composter) == blocks::composter() && meal != d.overworld().entities.end() && meal->position.y > 1.65,
                 "a use pops the bone meal out on top");
         // A hopper below takes the bone meal of a ready composter; a dropper
@@ -7297,11 +7297,11 @@ int main() {
         // Broken, it drops one item that keeps the iron; placed, it gives it back.
         s.tick({PlayerBreak{alex, open_box, true}});
         const auto after = s.oracle.dump();
-        const auto dropped = std::ranges::find_if(after.overworld().entities, [&](const Entity& e) { return e.stack.item == box; });
-        require(dropped != after.overworld().entities.end() && dropped->stack.count == 1 && !dropped->stack.components.empty()
-                    && std::ranges::none_of(after.overworld().entities, [](const Entity& e) { return e.stack.item == items::iron_ingot; }),
+        const auto dropped = std::ranges::find_if(after.overworld().entities, [&](const Entity& e) { return e.saved_stack().item == box; });
+        require(dropped != after.overworld().entities.end() && dropped->item().stack.count == 1 && !dropped->item().stack.components.empty()
+                    && std::ranges::none_of(after.overworld().entities, [](const Entity& e) { return e.saved_stack().item == items::iron_ingot; }),
                 "one box item with the iron in it, nothing scattered");
-        s.tick({SetPlayerSlot{alex, 39, dropped->stack}});
+        s.tick({SetPlayerSlot{alex, 39, dropped->item().stack}});
         s.tick({PlayerUse{alex, 39, {1, 0, 0}, Direction::up, Direction::north, Direction::north, false, true, 3, 3}});
         const auto again = s.oracle.dump();
         const auto* refilled = block_entity_at(again, {1, 1, 0});
@@ -7509,12 +7509,12 @@ int main() {
         s.tick({click(37, 0, 1)});
         s.tick({circuit::contracts::PlayerDeath{alex, at_block(0.5, 2, 0.5)}});
         require(player().table[1] == ItemStack{items::oak_log, 2}
-                    && std::ranges::count(s.oracle.dump().overworld().entities, ItemStack{items::oak_log, 2}, &circuit::gameplay::Entity::stack) == 0,
+                    && std::ranges::count(s.oracle.dump().overworld().entities, ItemStack{items::oak_log, 2}, &circuit::gameplay::Entity::saved_stack) == 0,
                 "the log stays in the grid at death");
         s.tick({CloseContainer{alex, at_block(0.5, 2, 0.5), {}, true}});
         const auto d = s.oracle.dump();
         require(std::ranges::find(d.players, alex, &PlayerInventory::player) == d.players.end() &&
-                    std::ranges::count(d.overworld().entities, ItemStack{items::oak_log, 2}, &circuit::gameplay::Entity::stack) == 1,
+                    std::ranges::count(d.overworld().entities, ItemStack{items::oak_log, 2}, &circuit::gameplay::Entity::saved_stack) == 1,
                 "the log thrown when the body goes");
     });
 

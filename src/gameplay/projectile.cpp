@@ -152,44 +152,44 @@ void arrow_in_fire(RuleContext& ctx, Vec3 at, std::int32_t& fire, bool with_lava
 void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     ++e.tick_count;
     // An arrow inside the collision shape of its cell's block is stuck in it.
-    if (const auto cell = contracts::block_of(e.position); !e.in_ground && ctx.world().contains_y(cell.y)) {
+    if (const auto cell = contracts::block_of(e.position); !e.arrow().in_ground && ctx.world().contains_y(cell.y)) {
         const auto s = ctx.block(cell);
         if (!s.is_unloaded())
             for (const auto& b : physics::collision_boxes(s, ctx.bundle().schema.content_release)) {
                 const auto& p = e.position;
                 if (p.x >= cell.x + b.min_x && p.x < cell.x + b.max_x && p.y >= cell.y + b.min_y && p.y < cell.y + b.max_y
                     && p.z >= cell.z + b.min_z && p.z < cell.z + b.max_z)
-                    e.in_ground = true;
+                    e.arrow().in_ground = true;
             }
     }
-    if (e.in_ground) {
+    if (e.arrow().in_ground) {
         const auto& p = e.position;
         if (!touches_blocks(ctx, physics::Aabb{p.x, p.y, p.z, p.x, p.y, p.z}.inflate(0.06, 0.06, 0.06))) {
             // Its block is gone: it falls from the next tick on.
-            e.in_ground = false;
-            e.life = 0;
+            e.arrow().in_ground = false;
+            e.arrow().life = 0;
             return;
         }
-        arrow_in_fire(ctx, e.position, e.fire, true);
-        if (++e.life >= arrow_despawn_life) remove(ctx, id, e.position, RemovalReason::despawned);
+        arrow_in_fire(ctx, e.position, e.arrow().fire, true);
+        if (++e.arrow().life >= arrow_despawn_life) remove(ctx, id, e.position, RemovalReason::despawned);
         return;
     }
     const bool in_water = water_at(ctx, entity_box(e)).inside;
     const bool lava_first = ctx.bundle().rules->lava == contracts::LavaContact::after_move;
     // After the move: fire, lava on 1.21.8, the count, lava on 1.21.4.
     const auto burn = [&](Vec3 at) {
-        arrow_in_fire(ctx, at, e.fire, lava_first);
-        if (e.fire > 0) --e.fire;
-        if (!lava_first && in_lava(ctx, physics::box_at(at, 0.5, 0.5))) e.fire = std::max(e.fire, 300);
+        arrow_in_fire(ctx, at, e.arrow().fire, lava_first);
+        if (e.arrow().fire > 0) --e.arrow().fire;
+        if (!lava_first && in_lava(ctx, physics::box_at(at, 0.5, 0.5))) e.arrow().fire = std::max(e.arrow().fire, 300);
     };
     const auto start = e.position;
     const Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
     if (const auto hit = clip(ctx, start, to)) {
         const Vec3 at{hit->at.x - sign(e.velocity.x) * inset, hit->at.y - sign(e.velocity.y) * inset, hit->at.z - sign(e.velocity.z) * inset};
         e.velocity = {};
-        e.in_ground = true;
-        e.life = 0;
-        const bool burning = e.fire > 0;
+        e.arrow().in_ground = true;
+        e.arrow().life = 0;
+        const bool burning = e.arrow().fire > 0;
         burn(at);
         moved(ctx, id, start, at);
         if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block);
@@ -201,7 +201,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     e.velocity = {e.velocity.x * drag, e.velocity.y * drag - arrow_gravity, e.velocity.z * drag};
     burn(to);
     // Water it ends the tick in puts it out.
-    if (e.fire > 0 && water_at(ctx, physics::box_at(to, 0.5, 0.5)).inside) e.fire = 0;
+    if (e.arrow().fire > 0 && water_at(ctx, physics::box_at(to, 0.5, 0.5)).inside) e.arrow().fire = 0;
     moved(ctx, id, start, to);
 }
 } // namespace

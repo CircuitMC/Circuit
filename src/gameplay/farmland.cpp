@@ -52,8 +52,8 @@ void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on
 bool hurt_item(RuleContext& ctx, EntityId id, int amount) {
     auto* e = ctx.entity(id);
     if (!e || amount <= 0) return false;
-    e->health -= amount;
-    if (e->health > 0) return false;
+    e->health() -= amount;
+    if (e->health() > 0) return false;
     ctx.record(TraceKind::entity_removed, contracts::block_of(e->position), id.value, static_cast<std::uint64_t>(RemovalReason::hurt));
     ctx.remove_entity(id);
     return true;

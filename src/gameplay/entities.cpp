@@ -361,7 +361,7 @@ using detail::water_at;
 
 // Items that may merge: not of the ages and pickup delays meaning "never".
 bool mergeable(const Entity& e) {
-    return e.kind == EntityKind::item && e.pickup_delay != item_pickup_never && e.age != item_age_never;
+    return e.kind == EntityKind::item && e.item().pickup_delay != item_pickup_never && e.item().age != item_age_never;
 }
 // Stacks that merge into one: the same kind, and together within the limit
 // (40 and 40 redstone stay apart, 60 and 4 stone merge; unstackable items
@@ -375,12 +375,12 @@ bool stacks_merge(const ItemStack& a, const ItemStack& b) {
 void absorb(RuleContext& ctx, EntityId into_id, EntityId from_id) {
     auto* into = ctx.entity(into_id);
     auto* from = ctx.entity(from_id);
-    const auto before = into->stack;
-    into->stack.count = static_cast<std::uint8_t>(into->stack.count + from->stack.count);
-    into->age = std::min(into->age, from->age);
-    into->pickup_delay = std::max(into->pickup_delay, from->pickup_delay);
+    const auto before = into->item().stack;
+    into->item().stack.count = static_cast<std::uint8_t>(into->item().stack.count + from->item().stack.count);
+    into->item().age = std::min(into->item().age, from->item().age);
+    into->item().pickup_delay = std::max(into->item().pickup_delay, from->item().pickup_delay);
     ctx.record(TraceKind::entity_stack_changed, contracts::block_of(into->position), into_id.value, contracts::pack_stack(before),
-               contracts::pack_stack(into->stack));
+               contracts::pack_stack(into->item().stack));
     ctx.record(TraceKind::entity_removed, contracts::block_of(from->position), from_id.value, static_cast<std::uint64_t>(RemovalReason::merged));
     ctx.remove_entity(from_id);
 }
@@ -395,8 +395,8 @@ bool merge_with_neighbours(RuleContext& ctx, EntityId id) {
         if (other == id) continue;
         const auto* a = ctx.peek_entity(id);
         const auto* b = ctx.peek_entity(other);
-        if (!b || !mergeable(*b) || !stacks_merge(a->stack, b->stack)) continue;
-        if (b->stack.count < a->stack.count) {
+        if (!b || !mergeable(*b) || !stacks_merge(a->item().stack, b->item().stack)) continue;
+        if (b->item().stack.count < a->item().stack.count) {
             absorb(ctx, id, other);
         } else {
             absorb(ctx, other, id);
@@ -424,25 +424,25 @@ bool enter_hoppers(RuleContext& ctx, EntityId id) {
 
 void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     ++e.tick_count;
-    if (e.pickup_delay > 0 && e.pickup_delay != item_pickup_never) --e.pickup_delay;
+    if (e.item().pickup_delay > 0 && e.item().pickup_delay != item_pickup_never) --e.item().pickup_delay;
     const auto ticks = e.tick_count;
     // Burning first: 1 when its fire ticks are a multiple of 20, out of lava;
     // on 1.21.4 lava then hurts it, but in its first tick (entities_in_lava).
-    const bool resistant = detail::fire_resistant(e.stack);
+    const bool resistant = detail::fire_resistant(e.item().stack);
     double lava_depth = 0.0;
     const bool lava = detail::in_lava(ctx, detail::entity_box(e), &lava_depth);
-    if (water_at(ctx, detail::entity_box(e)).inside) e.fire = 0; // water puts it out
+    if (water_at(ctx, detail::entity_box(e)).inside) e.item().fire = 0; // water puts it out
     int burnt = 0;
-    if (e.fire > 0) {
-        if (resistant) e.fire = std::max(0, e.fire - 4);
+    if (e.item().fire > 0) {
+        if (resistant) e.item().fire = std::max(0, e.item().fire - 4);
         else {
-            if (e.fire % 20 == 0 && !lava) ++burnt;
-            --e.fire;
+            if (e.item().fire % 20 == 0 && !lava) ++burnt;
+            --e.item().fire;
         }
     }
     if (ctx.bundle().rules->lava == contracts::LavaContact::tick_start && ticks > 1 && lava && !resistant) {
         burnt += 4;
-        e.fire = std::max(e.fire, 300);
+        e.item().fire = std::max(e.item().fire, 300);
     }
     if (detail::hurt_item(ctx, id, burnt)) return;
     const auto start = e.position;
@@ -509,11 +509,11 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
             const auto box = detail::entity_box(*self);
             if (const int f = detail::fire_contact(ctx, box); f >= 0) {
                 damage += f;
-                self->fire = std::max(self->fire, 160);
+                self->item().fire = std::max(self->item().fire, 160);
             }
             if (ctx.bundle().rules->lava == contracts::LavaContact::after_move && detail::in_lava(ctx, box)) {
                 damage += 4;
-                self->fire = std::max(self->fire, 300);
+                self->item().fire = std::max(self->item().fire, 300);
             }
             if (detail::hurt_item(ctx, id, damage)) return;
         }
@@ -522,8 +522,8 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     const bool changed_block = contracts::block_of(start) != contracts::block_of(p);
     if ((ticks % 40 == 0 || (changed_block && ticks % 2 == 0)) && !merge_with_neighbours(ctx, id)) return;
     auto* self = ctx.entity(id);
-    if (self->age != item_age_never) ++self->age;
-    if (self->age >= item_despawn_age) {
+    if (self->item().age != item_age_never) ++self->item().age;
+    if (self->item().age >= item_despawn_age) {
         ctx.record(TraceKind::entity_removed, contracts::block_of(self->position), id.value, static_cast<std::uint64_t>(RemovalReason::despawned));
         ctx.remove_entity(id);
     }
@@ -581,17 +581,17 @@ void merge_orbs(RuleContext& ctx, EntityId id) {
         if (other == id) continue;
         const auto* o = ctx.peek_entity(other);
         const auto* me = ctx.peek_entity(id);
-        if (!o || !me || o->kind != EntityKind::experience_orb || o->experience != me->experience) continue;
+        if (!o || !me || o->kind != EntityKind::experience_orb || o->orb().experience != me->orb().experience) continue;
         const auto apart = other.value > id.value ? other.value - id.value : id.value - other.value;
         if (apart % 40 != 0) continue;
-        const auto orbs = o->orbs;
-        const auto age = o->age;
+        const auto orbs = o->orb().orbs;
+        const auto age = o->orb().age;
         const auto cell = contracts::block_of(o->position);
         ctx.record(TraceKind::entity_removed, cell, other.value, static_cast<std::uint64_t>(RemovalReason::merged));
         ctx.remove_entity(other);
         auto* into = ctx.entity(id);
-        into->orbs = static_cast<std::int32_t>(std::min<std::int64_t>(std::int64_t{into->orbs} + orbs, INT32_MAX));
-        into->age = std::min(into->age, age);
+        into->orb().orbs = static_cast<std::int32_t>(std::min<std::int64_t>(std::int64_t{into->orb().orbs} + orbs, INT32_MAX));
+        into->orb().age = std::min(into->orb().age, age);
     }
 }
 
@@ -659,7 +659,7 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     }
     if (ctx.peek_entity(id)->tick_count % 20 == 1) merge_orbs(ctx, id);
     auto* self = ctx.entity(id);
-    if (++self->age >= orb_despawn_age) {
+    if (++self->orb().age >= orb_despawn_age) {
         ctx.record(TraceKind::entity_removed, contracts::block_of(self->position), id.value, static_cast<std::uint64_t>(RemovalReason::despawned));
         ctx.remove_entity(id);
     }
@@ -696,9 +696,9 @@ void award_experience(RuleContext& ctx, Vec3 at, std::int32_t amount) {
         bool merged = false;
         for (const auto id : entities_intersecting(ctx, area)) {
             auto* o = ctx.entity(id);
-            if (!o || o->kind != EntityKind::experience_orb || o->experience != value || id.value % 40 != slot) continue;
-            o->orbs = static_cast<std::int32_t>(std::min<std::int64_t>(std::int64_t{o->orbs} + 1, INT32_MAX));
-            o->age = 0;
+            if (!o || o->kind != EntityKind::experience_orb || o->orb().experience != value || id.value % 40 != slot) continue;
+            o->orb().orbs = static_cast<std::int32_t>(std::min<std::int64_t>(std::int64_t{o->orb().orbs} + 1, INT32_MAX));
+            o->orb().age = 0;
             merged = true;
             break;
         }
@@ -706,29 +706,20 @@ void award_experience(RuleContext& ctx, Vec3 at, std::int32_t amount) {
         // A new orb's first motion comes from its own random (launch_orb);
         // outside the command phase its id, and so its motion, waits for the
         // commit.
-        Entity e;
-        e.kind = EntityKind::experience_orb;
+        Entity e{EntityKind::experience_orb};
         e.position = at;
-        e.experience = value;
+        e.orb().experience = value;
         const auto id = ctx.spawn_entity(e);
         auto* orb = ctx.entity(id);
         if (ctx.final_ids()) launch_orb(*orb, ctx.bundle().rules->orbs);
-        else orb->launch = true;
+        else orb->orb().launch = true;
         record_spawn(ctx, id, *orb);
     }
 }
 
 physics::Aabb entity_box(const Entity& e) {
-    switch (e.kind) {
-    case EntityKind::item: case EntityKind::snowball: return physics::box_at(e.position, item_size, item_size);
-    case EntityKind::arrow: return physics::box_at(e.position, 0.5, 0.5);
-    case EntityKind::minecart: return physics::box_at(e.position, static_cast<double>(0.98f), static_cast<double>(0.7f));
-    case EntityKind::boat: return physics::box_at(e.position, 1.375, 0.5625);
-    case EntityKind::experience_orb: return physics::box_at(e.position, orb_size, orb_size);
-    default: break;
-    }
-    const double size = static_cast<double>(0.98f);
-    return physics::box_at(e.position, size, size);
+    const auto& d = *entity_descriptor(e.kind);
+    return physics::box_at(e.position, d.width, d.height);
 }
 
 std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids) {
@@ -776,8 +767,34 @@ void launch_orb(Entity& orb, contracts::OrbMotion motion) {
         vz = (r.next_double() * fifth - tenth) * 2.0;
     }
     orb.velocity = {vx, vy, vz};
-    orb.launch = false;
+    orb.orb().launch = false;
     detail::keep_random(orb, r);
+}
+
+const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
+    // The payload version is per kind. Both supported checkpoint envelopes
+    // carry version 1 implicitly, so no extra tag is written to old files.
+    static constexpr EntityDescriptor descriptors[] = {
+        {EntityKind::item, "minecraft:item", 1, item_size, item_size, run_item,
+         [](const Entity& a, const Entity& b) { return a.item() == b.item(); }},
+        {EntityKind::falling_block, "minecraft:falling_block", 1, 0.98f, 0.98f, detail::run_falling_block,
+         [](const Entity& a, const Entity& b) { return a.falling() == b.falling(); }},
+        {EntityKind::primed_tnt, "minecraft:tnt", 1, 0.98f, 0.98f, detail::run_primed_tnt,
+         [](const Entity& a, const Entity& b) { return a.tnt() == b.tnt(); }},
+        {EntityKind::arrow, "minecraft:arrow", 1, 0.5, 0.5, detail::run_arrow,
+         [](const Entity& a, const Entity& b) { return a.arrow() == b.arrow(); }},
+        {EntityKind::snowball, "minecraft:snowball", 1, item_size, item_size, detail::run_snowball,
+         [](const Entity& a, const Entity& b) { return a.snowball() == b.snowball(); }},
+        {EntityKind::minecart, "minecraft:minecart", 1, 0.98f, 0.7f, detail::run_minecart,
+         [](const Entity& a, const Entity& b) { return a.minecart() == b.minecart(); }},
+        {EntityKind::boat, boat_types[0], 1, 1.375, 0.5625, detail::run_boat,
+         [](const Entity& a, const Entity& b) { return a.boat() == b.boat(); }},
+        {EntityKind::experience_orb, "minecraft:experience_orb", 1, orb_size, orb_size, run_orb,
+         [](const Entity& a, const Entity& b) { return a.orb() == b.orb(); }},
+    };
+    static_assert(std::size(descriptors) == entity_kind_count - 1);
+    const auto id = static_cast<unsigned>(k);
+    return id && id < entity_kind_count ? &descriptors[id - 1] : nullptr;
 }
 
 void run_entity(RuleContext& ctx, EntityId id) {
@@ -797,16 +814,7 @@ void run_entity(RuleContext& ctx, EntityId id) {
         return;
     }
     const auto kind = e->kind;
-    switch (kind) {
-    case EntityKind::item: run_item(ctx, id, *e); break;
-    case EntityKind::falling_block: detail::run_falling_block(ctx, id, *e); break;
-    case EntityKind::primed_tnt: detail::run_primed_tnt(ctx, id, *e); break;
-    case EntityKind::arrow: detail::run_arrow(ctx, id, *e); break;
-    case EntityKind::snowball: detail::run_snowball(ctx, id, *e); break;
-    case EntityKind::minecart: detail::run_minecart(ctx, id, *e); break;
-    case EntityKind::boat: detail::run_boat(ctx, id, *e); break;
-    case EntityKind::experience_orb: run_orb(ctx, id, *e); break;
-    }
+    entity_descriptor(kind)->tick(ctx, id, *e);
     // Entities that move every tick press plates and make buttons check
     // where their move ends (items, arrows and snowballs do in their tick).
     switch (kind) {

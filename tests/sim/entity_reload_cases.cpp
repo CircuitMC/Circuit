@@ -53,9 +53,9 @@ void check_item_reload(const VersionBundle& bundle, bool interrupt) {
         if (t < 5) continue;
         require(state.overworld().entities.size() == 1, "the item stays in the dump even while unloaded");
         const auto& item = state.overworld().entities.front();
-        require(item.stack == ItemStack{items::stone, 3}, "the saved stack keeps its contents");
+        require(item.item().stack == ItemStack{items::stone, 3}, "the saved stack keeps its contents");
         if (t == 5)
-            require(engine->entity(overworld, {1}) == item && item.tick_count == 4 && item.age == 4, "visible before unload");
+            require(engine->entity(overworld, {1}) == item && item.tick_count == 4 && item.item().age == 4, "visible before unload");
         if (!interrupt && (t == 6 || t == 7)) {
             const auto floor = engine->block(overworld, {4, -1, 4});
             require(!floor && floor.error() == ErrorCode::unloaded_chunk && !engine->entity(overworld, {1}),
@@ -89,7 +89,7 @@ void check_item_reload(const VersionBundle& bundle, bool interrupt) {
         }
         if (t >= back)
             require(!engine->entity(overworld, {1}) && engine->entity(overworld, {2}) == item && item.id.value == 2 &&
-                        !item.returns && item.tick_count == t - back && item.age == static_cast<std::int32_t>(4 + t - back),
+                        !item.returns && item.tick_count == t - back && item.item().age == static_cast<std::int32_t>(4 + t - back),
                     "only the new id is visible and the counter restarts before the next entity tick");
     }
 }

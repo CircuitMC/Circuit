@@ -654,23 +654,21 @@ public:
             if (it == handles_.end() || removed_.contains(e.id.value)) continue;
             Properties props;
             if (e.kind == gameplay::EntityKind::falling_block) {
-                props.emplace_back("time", std::to_string(e.fall_time));
+                props.emplace_back("time", std::to_string(e.falling().fall_time));
             } else if (e.kind == gameplay::EntityKind::primed_tnt) {
-                props.emplace_back("fuse", std::to_string(e.fuse));
+                props.emplace_back("fuse", std::to_string(e.tnt().fuse));
             } else if (e.kind == gameplay::EntityKind::arrow) {
-                props.emplace_back("in-ground", e.in_ground ? "true" : "false");
-                props.emplace_back("life", std::to_string(e.life));
-                if (e.fire > 0) props.emplace_back("fire", std::to_string(e.fire));
+                props.emplace_back("in-ground", e.arrow().in_ground ? "true" : "false");
+                props.emplace_back("life", std::to_string(e.arrow().life));
+                if (e.arrow().fire > 0) props.emplace_back("fire", std::to_string(e.arrow().fire));
             } else if (e.kind == gameplay::EntityKind::experience_orb) {
-                props.emplace_back("value", std::to_string(e.experience));
-                props.emplace_back("count", std::to_string(e.orbs));
-                props.emplace_back("age", std::to_string(e.age));
-            } else if (e.kind != gameplay::EntityKind::item) {
-                if (e.fire > 0) props.emplace_back("fire", std::to_string(e.fire));
-            } else {
-                props = stack_properties(contracts::pack_stack(e.stack));
-                props.emplace_back("age", std::to_string(e.age));
-                props.emplace_back("pickup-delay", std::to_string(e.pickup_delay));
+                props.emplace_back("value", std::to_string(e.orb().experience));
+                props.emplace_back("count", std::to_string(e.orb().orbs));
+                props.emplace_back("age", std::to_string(e.orb().age));
+            } else if (e.kind == gameplay::EntityKind::item) {
+                props = stack_properties(contracts::pack_stack(e.item().stack));
+                props.emplace_back("age", std::to_string(e.item().age));
+                props.emplace_back("pickup-delay", std::to_string(e.item().pickup_delay));
             }
             props.emplace_back("on-ground", e.on_ground ? "true" : "false");
             out.push_back({number(it->second), {tick, it->second, to_vec(e.position), to_vec(e.velocity), std::move(props), 0}});

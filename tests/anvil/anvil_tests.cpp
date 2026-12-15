@@ -205,8 +205,8 @@ Kept kept(const WorldDump& world) {
         k.ticks.insert({static_cast<int>(t.list), t.tick.pos, static_cast<int>(t.tick.block), t.tick.due, t.tick.priority});
     }
     for (const auto& e : d.entities)
-        k.entities.insert({e.position, e.velocity, e.stack.item, e.stack.count, static_cast<std::uint32_t>(std::min(e.age, 6000)), e.on_ground,
-                           static_cast<int>(e.kind), e.carried.raw(), e.fall_time, e.fuse, e.health});
+        k.entities.insert({e.position, e.velocity, e.fields().stack.item, e.fields().stack.count, static_cast<std::uint32_t>(std::min(e.fields().age, 6000)), e.on_ground,
+                           static_cast<int>(e.kind), e.fields().carried.raw(), e.fields().fall_time, e.fields().fuse, e.fields().health});
     return k;
 }
 std::string describe(const Kept& a, const Kept& b) {
@@ -754,8 +754,8 @@ int main() {
         const auto state = engine->dump();
         const auto primed = std::ranges::find_if(state.overworld().entities, [](const auto& e) { return e.kind == circuit::gameplay::EntityKind::primed_tnt; });
         // Primed in the tick of the placement, which counts too.
-        require(primed != state.overworld().entities.end() && primed->fuse == 69,
-                std::format("primed, eleven ticks into its fuse: {}", primed == state.overworld().entities.end() ? -1 : primed->fuse));
+        require(primed != state.overworld().entities.end() && primed->tnt().fuse == 69,
+                std::format("primed, eleven ticks into its fuse: {}", primed == state.overworld().entities.end() ? -1 : primed->tnt().fuse));
         const auto target = root / "tnt";
         require(anvil::export_world(state, bundle(), target, {.level_name = "tnt", .seed = 5}).has_value(), "export");
         const auto back = anvil::import_world(target, bundle());
@@ -786,7 +786,7 @@ int main() {
                               SummonEntity{"minecraft:arrow", {2.5, 5.5, 3.5}, {0.2, 0.3, 0.0}, 80, 0}}));
         for (int i = 0; i < 8; ++i) engine->advance({});
         const auto state = engine->dump();
-        const auto stuck = std::ranges::count_if(state.overworld().entities, [](const auto& e) { return e.kind == circuit::gameplay::EntityKind::arrow && e.in_ground; });
+        const auto stuck = std::ranges::count_if(state.overworld().entities, [](const auto& e) { return e.kind == circuit::gameplay::EntityKind::arrow && e.arrow().in_ground; });
         require(stuck == 1, "one arrow stuck, one in flight");
         const auto target = root / "arrows";
         require(anvil::export_world(state, bundle(), target, {.level_name = "arrows", .seed = 5}).has_value(), "export");
@@ -794,11 +794,83 @@ int main() {
         require(back.has_value(), back ? "" : back.error());
         const auto lost = [](const WorldDump& w) {
             std::vector<std::tuple<Vec3, Vec3, bool, std::int32_t, std::int32_t>> out;
-            for (const auto& e : w.overworld().entities) out.emplace_back(e.position, e.velocity, e.in_ground, e.life, e.fire);
+            for (const auto& e : w.overworld().entities) out.emplace_back(e.position, e.velocity, e.fields().in_ground, e.fields().life, e.fields().fire);
             std::ranges::sort(out);
             return out;
         };
         require(lost(state) == lost(back->state), "arrows kept with their state");
+    });
+
+    suite.run("persistent entity UUIDs follow their source entry, independent of the new logical id", [&] {
+        using circuit::entity::Uuid;
+        constexpr Uuid ns{1, 2}, first{0xffffffff12345678ULL, 0x80000000aaaaaaaaULL}, second{0, 3};
+        const auto dir = hand_made_world(root / "uuid-source", {{{0, 0}, chunk({}, {block("minecraft:air")})}});
+        const auto source = [&](std::optional<Tag> other) {
+            auto data = Tag::compound();
+            data.set("DataVersion", Tag::int_(anvil::supported_data_version));
+            data.set("Position", Tag::int_array({0, 0}));
+            auto list = Tag::list(TagType::compound);
+            for (int i = 0; i < 2; ++i) {
+                auto entry = Tag::compound();
+                entry.set("id", Tag::string("minecraft:snowball"));
+                auto pos = Tag::list(TagType::double_);
+                for (auto v : {3.5 + i, 12.0, 3.5}) pos.push(Tag::double_(v));
+                entry.set("Pos", std::move(pos));
+                if (i == 0) entry.set("UUID", Tag::int_array({-1, 0x12345678, INT32_MIN, -1431655766}));
+                else if (other) entry.set("UUID", *other);
+                list.push(std::move(entry));
+            }
+            data.set("Entities", std::move(list));
+            write(dir / "entities" / "r.0.0.mca", region({{{0, 0}, std::move(data)}}));
+        };
+        const anvil::ImportOptions input{.entity_namespace = ns};
+        const anvil::ExportOptions output{.expected_entity_namespace = ns};
+        source(Tag::int_array({0, 0, 0, 3}));
+        auto state = anvil::import_world(dir, bundle(), input).value().state;
+        auto& entities = state.level(DimensionId::overworld).entities;
+        require(state.entity_namespace == ns && entities.size() == 2 && entities[0].uuid == first && entities[1].uuid == second,
+                "the high bit of each signed NBT integer survives");
+        require(!anvil::import_world(dir, bundle(), {.entity_namespace = ns, .reserved_players = {{0, 3}}}),
+                "reserved player collision");
+        require(!anvil::import_world(dir, bundle(), {.entity_namespace = Uuid{}}), "zero namespace");
+        require(!anvil::export_world(state, bundle(), root / "no-ns") &&
+                !anvil::export_world(state, bundle(), root / "wrong-ns", {.expected_entity_namespace = Uuid{2, 1}}),
+                "identity export must be explicit");
+        // Return under fresh logical ids in the opposite order.
+        std::ranges::reverse(entities);
+        for (auto& e : entities) e.id = EntityId{state.next_entity_id++};
+        for (auto kind : {EntityKind::item, EntityKind::falling_block, EntityKind::primed_tnt, EntityKind::arrow,
+                          EntityKind::minecart, EntityKind::boat, EntityKind::experience_orb}) {
+            auto& e = entities.emplace_back(kind);
+            e.position = {1, 4, 2};
+            e.id = EntityId{state.next_entity_id++};
+            e.uuid = {7, e.id.value};
+            if (kind == EntityKind::item) e.item().stack = {items::stone, 2};
+            if (kind == EntityKind::falling_block) e.falling().carried = blocks::stone();
+            if (kind == EntityKind::boat) e.boat().variant = 2;
+        }
+        const auto target = root / "uuid-result";
+        require(anvil::export_world(state, bundle(), target, output).value().entities == entities.size(), "eight kinds exported");
+        const auto restored = anvil::import_world(target, bundle(), input).value();
+        const auto& back = restored.state.overworld().entities;
+        require(back.size() == entities.size() && back[0].id != entities[0].id, "logical ids reassigned");
+        for (std::size_t i = 0; i < back.size(); ++i)
+            require(back[i].uuid == entities[i].uuid && back[i].position == entities[i].position && back[i].kind == entities[i].kind,
+                    "UUID stays attached after reordering");
+        entities[0].uuid = first;
+        const auto bad = root / "duplicate-export";
+        require(!anvil::export_world(state, bundle(), bad, output) && !fs::exists(bad), "invalid state produces no export");
+        const auto refuse = [&](std::optional<Tag> other, std::string_view why) {
+            source(std::move(other));
+            const auto result = anvil::import_world(dir, bundle(), input);
+            require(!result && result.error().contains("entry 1") && result.error().contains(why), "bad identity names its source");
+        };
+        refuse(std::nullopt, "missing");
+        refuse(Tag::string("invalid"), "malformed");
+        refuse(Tag::int_array({1, 2, 3}), "malformed");
+        refuse(Tag::int_array({0, 0, 0, 0}), "zero");
+        refuse(Tag::int_array({-1, 0x12345678, INT32_MIN, -1431655766}), "entry 0");
+        require(!anvil::import_world(dir, bundle()).value().state.has_entity_identity(), "legacy import still ignores UUIDs");
     });
 
     suite.run("experience orbs round-trip through Anvil with their value, orbs and age", [&] {
@@ -819,7 +891,7 @@ int main() {
         const auto orbs = [](const WorldDump& w) {
             std::vector<std::tuple<Vec3, Vec3, std::int32_t, std::int32_t, std::int32_t, std::int32_t>> out;
             for (const auto& e : w.overworld().entities)
-                if (e.kind == circuit::gameplay::EntityKind::experience_orb) out.emplace_back(e.position, e.velocity, e.experience, e.orbs, e.age, e.health);
+                if (e.kind == circuit::gameplay::EntityKind::experience_orb) out.emplace_back(e.position, e.velocity, e.orb().experience, e.orb().orbs, e.orb().age, e.orb().health);
             std::ranges::sort(out);
             return out;
         };
@@ -832,7 +904,7 @@ int main() {
         const auto values = [](const WorldDump& w) {
             std::vector<std::int32_t> out;
             for (const auto& e : w.overworld().entities)
-                if (e.kind == circuit::gameplay::EntityKind::experience_orb) out.push_back(e.experience);
+                if (e.kind == circuit::gameplay::EntityKind::experience_orb) out.push_back(e.orb().experience);
             std::ranges::sort(out);
             return out;
         };
@@ -878,12 +950,12 @@ int main() {
         require(back.has_value(), back ? "" : back.error());
         const auto kept = [](const WorldDump& w) {
             std::vector<std::tuple<int, Vec3, Vec3, int, float>> out;
-            for (const auto& e : w.overworld().entities) out.emplace_back(static_cast<int>(e.kind), e.position, e.velocity, e.variant, e.yaw);
+            for (const auto& e : w.overworld().entities) out.emplace_back(static_cast<int>(e.kind), e.position, e.velocity, e.fields().variant, e.fields().yaw);
             std::ranges::sort(out);
             return out;
         };
         require(kept(state) == kept(back->state) && kept(state).size() == 2, "kinds, positions, velocities, the boat's wood and the yaw");
-        require(std::ranges::any_of(state.overworld().entities, [](const auto& e) { return e.kind == circuit::gameplay::EntityKind::minecart && e.yaw == -90.0f; }),
+        require(std::ranges::any_of(state.overworld().entities, [](const auto& e) { return e.kind == circuit::gameplay::EntityKind::minecart && e.minecart().yaw == -90.0f; }),
                 "the minecart's yaw");
     });
 
@@ -1179,9 +1251,9 @@ int main() {
         require(h && h->cooldown == 3 && h->components.added().size() == 1, "hopper cooldown and name");
         const auto* sign_be = block_entity_at(r->state, {3, 0, 0});
         require(sign_be && sign_be->kind == BlockType::other && !sign_be->saved.empty(), "the sign keeps its saved data");
-        require(r->state.overworld().entities.size() == 1 && r->state.overworld().entities[0].stack == ItemStack{items::wheat, 3} &&
+        require(r->state.overworld().entities.size() == 1 && r->state.overworld().entities[0].item().stack == ItemStack{items::wheat, 3} &&
                     r->state.overworld().entities[0].position == Vec3{4.5, 1.25, 4.5} &&
-                    r->state.overworld().entities[0].age == 20,
+                    r->state.overworld().entities[0].item().age == 20,
                 "item entity");
         require(r->state.overworld().block_entities.size() == 3, "the sign's block entity is kept");
     });

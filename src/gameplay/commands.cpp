@@ -119,9 +119,9 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
         Entity e;
         e.position = c.position;
         e.velocity = c.velocity;
-        e.stack = c.stack;
-        e.pickup_delay = c.pickup_delay;
-        e.age = c.age;
+        e.item().stack = c.stack;
+        e.item().pickup_delay = c.pickup_delay;
+        e.item().age = c.age;
         detail::record_spawn(ctx, ctx.spawn_entity(e), e);
     };
 }
@@ -136,13 +136,13 @@ Plan plan(RuleContext& ctx, const contracts::SummonEntity& c) {
     if ((c.value != 0 || c.count != 1 || c.age != 0) && !orb) return std::unexpected(ErrorCode::invalid_argument);
     if (orb && (c.value < -32768 || c.count < 1 || c.age < -32768 || c.age > 32767)) return std::unexpected(ErrorCode::invalid_argument);
     Entity e;
-    if (c.type == "minecraft:tnt") e.kind = EntityKind::primed_tnt, e.fuse = c.fuse;
-    else if (c.type == "minecraft:arrow") e.kind = EntityKind::arrow, e.fire = c.fire;
-    else if (c.type == "minecraft:snowball") e.kind = EntityKind::snowball;
-    else if (c.type == "minecraft:minecart") e.kind = EntityKind::minecart;
-    else if (orb) e.kind = EntityKind::experience_orb, e.experience = c.value, e.orbs = c.count, e.age = c.age;
+    if (c.type == "minecraft:tnt") e.set_kind(EntityKind::primed_tnt), e.tnt().fuse = c.fuse;
+    else if (c.type == "minecraft:arrow") e.set_kind(EntityKind::arrow), e.arrow().fire = c.fire;
+    else if (c.type == "minecraft:snowball") e.set_kind(EntityKind::snowball);
+    else if (c.type == "minecraft:minecart") e.set_kind(EntityKind::minecart);
+    else if (orb) e.set_kind(EntityKind::experience_orb), e.orb().experience = c.value, e.orb().orbs = c.count, e.orb().age = c.age;
     else if (const auto boat = std::ranges::find(boat_types, c.type); boat != boat_types.end())
-        e.kind = EntityKind::boat, e.variant = static_cast<std::uint8_t>(boat - boat_types.begin());
+        e.set_kind(EntityKind::boat), e.boat().variant = static_cast<std::uint8_t>(boat - boat_types.begin());
     else return std::unexpected(ErrorCode::unknown_command);
     e.position = c.position;
     e.velocity = c.velocity;
@@ -569,7 +569,7 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
             ctx.player(c.player).xp_ready = ctx.now() + 2;
             auto* orb = ctx.entity(c.entity);
             const auto where = contracts::block_of(orb->position);
-            if (const auto left = orb->experience > 0 ? mend(ctx, c.player, c.selected, orb->experience) : 0; left > 0) {
+            if (const auto left = orb->orb().experience > 0 ? mend(ctx, c.player, c.selected, orb->orb().experience) : 0; left > 0) {
                 auto& player = ctx.player(c.player);
                 const auto level = player.xp_level;
                 experience::give_points(player, left);
@@ -579,22 +579,22 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
                     ctx.record(TraceKind::player_level_reached, {}, c.player.hi, c.player.lo, static_cast<std::uint64_t>(reached));
             }
             orb = ctx.entity(c.entity);
-            if (--orb->orbs > 0) return;
+            if (--orb->orb().orbs > 0) return;
             ctx.record(TraceKind::entity_removed, contracts::block_of(orb->position), c.entity.value,
                        static_cast<std::uint64_t>(RemovalReason::picked_up));
             ctx.remove_entity(c.entity);
         };
     }
-    if (!e || e->kind != EntityKind::item || e->stack.empty()) return std::unexpected(ErrorCode::unknown_entity);
-    if (e->pickup_delay > 0) return std::unexpected(ErrorCode::not_usable);
+    if (!e || e->kind != EntityKind::item || e->item().stack.empty()) return std::unexpected(ErrorCode::unknown_entity);
+    if (e->item().pickup_delay > 0) return std::unexpected(ErrorCode::not_usable);
     // Nothing happens when the inventory has no room for any of it.
     if (const auto* inv = ctx.peek_player(c.player); inv && !c.creative) {
-        const bool room = detail::player_has_room(*inv, e->stack, c.selected);
+        const bool room = detail::player_has_room(*inv, e->item().stack, c.selected);
         if (!room) return std::unexpected(ErrorCode::occupied);
     }
     return [&ctx, c] {
         auto* entity = ctx.entity(c.entity);
-        const auto before = entity->stack;
+        const auto before = entity->item().stack;
         const auto where = contracts::block_of(entity->position);
         auto left = detail::add_to_player(ctx, ctx.player(c.player), before, c.selected);
         if (c.creative) left = {};
@@ -603,7 +603,7 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
             ctx.record(TraceKind::entity_removed, where, c.entity.value, static_cast<std::uint64_t>(RemovalReason::picked_up));
             ctx.remove_entity(c.entity);
         } else {
-            entity->stack = left;
+            entity->item().stack = left;
             ctx.record(TraceKind::entity_stack_changed, where, c.entity.value, contracts::pack_stack(before), contracts::pack_stack(left));
         }
     };

@@ -94,7 +94,7 @@ inline unsigned count_items(const WorldDump& d, std::uint16_t item) {
             for (const auto& s : be.slots)
                 if (s.item == item) n += s.count;
         for (const auto& e : l.entities)
-            if (e.stack.item == item) n += e.stack.count;
+            if (e.saved_stack().item == item) n += e.saved_stack().count;
     }
     return n;
 }

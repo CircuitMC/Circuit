@@ -69,7 +69,7 @@ void carve_pumpkin(RuleContext& ctx, BlockPos pos, Direction face, Direction pla
     const double vx = 0.05 * o.dx + ctx.random_double() * 0.02;
     const double vz = 0.05 * o.dz + ctx.random_double() * 0.02;
     e.velocity = {vx, 0.05, vz};
-    e.stack = {*items::by_name("minecraft:pumpkin_seeds"), 4};
+    e.item().stack = {*items::by_name("minecraft:pumpkin_seeds"), 4};
     record_spawn(ctx, ctx.spawn_entity(e), e);
 }
 

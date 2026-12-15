@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <bit>
 #include <format>
+#include <stdexcept>
 
 namespace circuit::gameplay {
 using contracts::ErrorCode;
@@ -174,17 +175,8 @@ void canonicalize(WorldDump& d) {
 }
 
 std::string_view entity_kind_name(EntityKind kind) noexcept {
-    switch (kind) {
-    case EntityKind::item: return "minecraft:item";
-    case EntityKind::falling_block: return "minecraft:falling_block";
-    case EntityKind::primed_tnt: return "minecraft:tnt";
-    case EntityKind::arrow: return "minecraft:arrow";
-    case EntityKind::snowball: return "minecraft:snowball";
-    case EntityKind::minecart: return "minecraft:minecart";
-    case EntityKind::boat: return boat_types[0];
-    case EntityKind::experience_orb: return "minecraft:experience_orb";
-    }
-    return "?";
+    const auto* descriptor = entity_descriptor(kind);
+    return descriptor ? descriptor->wire_type : "?";
 }
 
 std::string_view entity_type_name(EntityKind kind, std::uint64_t payload) noexcept {
@@ -211,13 +203,14 @@ std::string text(const std::pair<BlockPos, BlockEntity>& b) {
                        b.second.primary, b.second.secondary, b.second.beam, slots);
 }
 std::string text(const Entity& e) {
+    const auto fields = e.fields();
     return std::format("entity {} {} uuid={:016x}{:016x} pos=({},{},{}) vel=({},{},{}) ticks={} stack={}x{}/{} age={} last_tick={} ground={} pickup_delay={} "
                        "returns={} carried={:#x} fall_time={} fuse={} health={} in_ground={} life={} fire={} variant={} status={} last_dy={} in_water={} piston_tick={} piston_push=({},{},{}) yaw={} flipped={} fall_distance={} "
                        "experience={}x{} own_random={}:{:#x}",
                        e.id.value, entity_kind_name(e.kind), e.uuid.high, e.uuid.low, e.position.x, e.position.y, e.position.z, e.velocity.x, e.velocity.y,
-                       e.velocity.z, e.tick_count, e.stack.item, e.stack.count, e.stack.damage, e.age, e.last_tick, e.on_ground,
-                       e.pickup_delay, e.returns, e.carried.raw(), e.fall_time, e.fuse, e.health, e.in_ground, e.life, e.fire, e.variant, e.status, e.last_dy, e.in_water, e.piston_tick,
-                       e.piston_push.x, e.piston_push.y, e.piston_push.z, e.yaw, e.flipped, e.fall_distance, e.experience, e.orbs,
+                       e.velocity.z, e.tick_count, fields.stack.item, fields.stack.count, fields.stack.damage, fields.age, e.last_tick, e.on_ground,
+                       fields.pickup_delay, e.returns, fields.carried.raw(), fields.fall_time, fields.fuse, fields.health, fields.in_ground, fields.life, fields.fire, fields.variant, fields.status, fields.last_dy, fields.in_water, e.piston_tick,
+                       e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
                        e.seeded, e.own_random);
 }
 std::string text(const LevelDump::PendingTick& t) {
@@ -430,17 +423,18 @@ std::uint64_t digest(const WorldDump& d) {
         }
         h.add(l.entities.size());
         for (const auto& e : l.entities) {
+            const auto fields = e.fields();
             h.add(e.id.value);
             if (d.entity_namespace) { h.add(e.uuid.high); h.add(e.uuid.low); }
-            h.add(static_cast<std::uint64_t>(e.kind)); h.add(e.position); h.add(e.velocity); h.add(contracts::pack_stack(e.stack));
-            h.add(e.stack.components.hash());
-            h.add(e.tick_count); h.add(static_cast<std::uint32_t>(e.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(e.pickup_delay);
-            h.add(e.returns); h.add(e.carried.raw()); h.add(e.fall_time); h.add(static_cast<std::uint32_t>(e.fuse)); h.add(static_cast<std::uint32_t>(e.health));
-            h.add(e.in_ground); h.add(static_cast<std::uint32_t>(e.life)); h.add(static_cast<std::uint32_t>(e.fire));
-            h.add(e.variant); h.add(e.status); h.add(contracts::double_bits(e.last_dy)); h.add(e.in_water);
+            h.add(static_cast<std::uint64_t>(e.kind)); h.add(e.position); h.add(e.velocity); h.add(contracts::pack_stack(fields.stack));
+            h.add(fields.stack.components.hash());
+            h.add(e.tick_count); h.add(static_cast<std::uint32_t>(fields.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(fields.pickup_delay);
+            h.add(e.returns); h.add(fields.carried.raw()); h.add(fields.fall_time); h.add(static_cast<std::uint32_t>(fields.fuse)); h.add(static_cast<std::uint32_t>(fields.health));
+            h.add(fields.in_ground); h.add(static_cast<std::uint32_t>(fields.life)); h.add(static_cast<std::uint32_t>(fields.fire));
+            h.add(fields.variant); h.add(fields.status); h.add(contracts::double_bits(fields.last_dy)); h.add(fields.in_water);
             h.add(e.piston_tick); h.add(e.piston_push);
-            h.add(std::bit_cast<std::uint32_t>(e.yaw)); h.add(e.flipped); h.add(contracts::double_bits(e.fall_distance));
-            h.add(static_cast<std::uint32_t>(e.experience)); h.add(static_cast<std::uint32_t>(e.orbs));
+            h.add(std::bit_cast<std::uint32_t>(fields.yaw)); h.add(fields.flipped); h.add(contracts::double_bits(e.fall_distance));
+            h.add(static_cast<std::uint32_t>(fields.experience)); h.add(static_cast<std::uint32_t>(fields.orbs));
             h.add(e.seeded); h.add(e.own_random);
         }
         h.add(l.ticks.size());
@@ -507,66 +501,169 @@ std::uint64_t digest(const WorldDump& d) {
     return h.value();
 }
 
-std::optional<std::string_view> entity_payload_fault(const Entity& e) {
-    // Each kind's own fields, valid; the fields of other kinds at their
-    // defaults.
-    auto rest = e;
-    switch (e.kind) {
+struct Entity::Legacy {
+    // Older readers accepted an "empty" stack (zero id or zero count)
+    // with other fields still populated, and compared signed zeros by value.
+    ItemStack stack;
+    double last_dy;
+    float yaw;
+};
+
+void Entity::set_kind(EntityKind k) {
+    switch (k) {
+    case EntityKind::item: payload_.emplace<ItemPayload>(); break;
+    case EntityKind::falling_block: payload_.emplace<FallingPayload>(); break;
+    case EntityKind::primed_tnt: payload_.emplace<TntPayload>(); break;
+    case EntityKind::arrow: payload_.emplace<ArrowPayload>(); break;
+    case EntityKind::snowball: payload_.emplace<SnowballPayload>(); break;
+    case EntityKind::minecart: payload_.emplace<MinecartPayload>(); break;
+    case EntityKind::boat: payload_.emplace<BoatPayload>(); break;
+    case EntityKind::experience_orb: payload_.emplace<OrbPayload>(); break;
+    default: throw std::invalid_argument("entity kind");
+    }
+    kind = k;
+    legacy_.reset();
+}
+
+const ItemStack& Entity::saved_stack() const {
+    static const ItemStack empty;
+    if (kind == EntityKind::item) return item().stack;
+    return legacy_ ? legacy_->stack : empty;
+}
+
+double Entity::saved_last_dy() const {
+    if (kind == EntityKind::boat) return boat().last_dy;
+    return legacy_ ? legacy_->last_dy : 0.0;
+}
+
+float Entity::saved_yaw() const {
+    if (kind == EntityKind::minecart) return minecart().yaw;
+    return legacy_ ? legacy_->yaw : 0.0f;
+}
+
+bool Entity::operator==(const Entity& b) const {
+    if (static_cast<const EntityHeader&>(*this) != static_cast<const EntityHeader&>(b)) return false;
+    if (!matches_kind() || !b.matches_kind()) return payload_ == b.payload_;
+    return entity_descriptor(kind)->equal_payload(*this, b)
+        && ((!legacy_ && !b.legacy_) || saved_stack() == b.saved_stack());
+}
+
+EntityFields Entity::fields() const {
+    if (!matches_kind()) throw std::invalid_argument("entity payload kind");
+    EntityFields f;
+    f.stack = saved_stack();
+    f.last_dy = saved_last_dy();
+    f.yaw = saved_yaw();
+    switch (kind) {
     case EntityKind::item:
-        if (!items::valid(e.stack.item) || e.stack.count < 1 || e.stack.count > items::max_stack(e.stack)
-            || e.stack.damage > items::max_damage(e.stack) || e.pickup_delay > item_pickup_never)
-            return "entity stack";
-        if (!valid_item_age(e.age)) return "entity age";
-        if (e.health < 1 || e.health > 32767) return "item health"; // a short, as saved
-        if (e.fire < 0 || e.fire > 32767) return "item fire";
-        rest.stack = {};
-        rest.fire = 0;
-        rest.age = 0;
-        rest.pickup_delay = 0;
-        rest.health = item_health;
-        break;
-    case EntityKind::falling_block:
-        if (!BlockState::decode(e.carried.raw()) || e.carried.is_air() || e.carried.is_unloaded()) return "falling block state";
-        rest.carried = {};
-        rest.fall_time = 0;
-        break;
-    case EntityKind::primed_tnt:
-        if (e.fuse < -32768 || e.fuse > 32767) return "primed TNT fuse"; // a short, as saved
-        rest.fuse = 0;
-        break;
-    case EntityKind::arrow:
-        if (e.life < 0 || e.life > 32767 || e.fire < -32768 || e.fire > 32767) return "arrow state";
-        rest.in_ground = false;
-        rest.life = 0;
-        rest.fire = 0;
-        break;
-    case EntityKind::boat:
-        if (e.variant >= boat_types.size() || e.status > 5 || !std::isfinite(e.last_dy) || std::abs(e.last_dy) > 64.0) return "boat state";
-        rest.variant = 0;
-        rest.status = 0;
-        rest.last_dy = 0.0;
+        f.age = item().age;
+        f.health = item().health;
+        f.fire = item().fire;
+        f.pickup_delay = item().pickup_delay;
         break;
     case EntityKind::experience_orb:
-        // 1.21.4 saves an orb's health as 0.
-        if (e.experience < -32768 || e.orbs < 1 || e.age < -32768 || e.age > 32767 || e.health < 0 || e.health > 32767)
-            return "experience orb state";
-        rest.experience = 0;
-        rest.orbs = 1;
-        rest.age = 0;
-        rest.health = item_health;
+        f.experience = orb().experience;
+        f.orbs = orb().orbs;
+        f.age = orb().age;
+        f.health = orb().health;
         break;
+    case EntityKind::falling_block:
+        f.carried = falling().carried;
+        f.fall_time = falling().fall_time;
+        break;
+    case EntityKind::primed_tnt: f.fuse = tnt().fuse; break;
+    case EntityKind::arrow:
+        f.in_ground = arrow().in_ground;
+        f.life = arrow().life;
+        f.fire = arrow().fire;
+        break;
+    case EntityKind::snowball: break;
     case EntityKind::minecart:
-        if (!std::isfinite(e.yaw) || std::abs(e.yaw) >= 360.0f) return "minecart yaw";
-        rest.in_water = false;
-        rest.yaw = 0.0f;
-        rest.flipped = false;
+        f.in_water = minecart().in_water;
+        f.flipped = minecart().flipped;
         break;
-    default: break;
+    case EntityKind::boat:
+        f.variant = boat().variant;
+        f.status = boat().status;
+        break;
     }
-    if (!rest.stack.empty() || rest.age != 0 || rest.pickup_delay != 0 || rest.health != item_health || rest.carried != BlockState{}
-        || rest.fall_time != 0 || rest.fuse != 0 || rest.in_ground || rest.life != 0 || rest.fire != 0 || rest.variant != 0 || rest.status != 0
-        || rest.last_dy != 0.0 || rest.in_water || rest.yaw != 0.0f || rest.flipped || rest.experience != 0 || rest.orbs != 1)
-        return "entity state of another kind";
+    return f;
+}
+
+bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
+    if (!entity_descriptor(k)) return false;
+    Entity next(k);
+    switch (k) {
+    case EntityKind::item: next.item() = {f.stack, f.age, f.health, f.fire, f.pickup_delay}; break;
+    case EntityKind::experience_orb: next.orb() = {f.experience, f.orbs, f.age, f.health}; break;
+    case EntityKind::falling_block: next.falling() = {f.carried, f.fall_time}; break;
+    case EntityKind::primed_tnt: next.tnt() = {f.fuse}; break;
+    case EntityKind::arrow: next.arrow() = {f.in_ground, f.life, f.fire}; break;
+    case EntityKind::snowball: break;
+    case EntityKind::minecart: next.minecart() = {f.in_water, f.yaw, f.flipped}; break;
+    case EntityKind::boat: next.boat() = {f.variant, f.status, f.last_dy}; break;
+    }
+    // An inactive stack with actual contents or a nonzero foreign field
+    // cannot be represented by this kind. Reject it before discarding data.
+    auto projected = next.fields();
+    if (f.stack.empty()) projected.stack = f.stack;
+    if (projected != f) return false;
+    if ((k != EntityKind::item && f.stack != ItemStack{}) ||
+        (k != EntityKind::boat && std::signbit(f.last_dy)) ||
+        (k != EntityKind::minecart && std::signbit(f.yaw))) {
+        next.legacy_ = std::make_shared<Legacy>(k == EntityKind::item ? ItemStack{} : f.stack,
+                                               k == EntityKind::boat ? 0.0 : f.last_dy,
+                                               k == EntityKind::minecart ? 0.0f : f.yaw);
+    }
+    kind = k;
+    payload_ = std::move(next.payload_);
+    legacy_ = std::move(next.legacy_);
+    return true;
+}
+
+std::optional<std::string_view> entity_payload_fault(const Entity& e) {
+    if (!e.matches_kind()) return "entity state of another kind";
+    switch (e.kind) {
+    case EntityKind::item: {
+        const auto& it = e.item();
+        if (!items::valid(it.stack.item) || it.stack.count < 1 || it.stack.count > items::max_stack(it.stack)
+            || it.stack.damage > items::max_damage(it.stack) || it.pickup_delay > item_pickup_never)
+            return "entity stack";
+        if (!valid_item_age(it.age)) return "entity age";
+        if (it.health < 1 || it.health > 32767) return "item health";
+        if (it.fire < 0 || it.fire > 32767) return "item fire";
+        break;
+    }
+    case EntityKind::falling_block: {
+        const auto block = e.falling().carried;
+        if (!BlockState::decode(block.raw()) || block.is_air() || block.is_unloaded()) return "falling block state";
+        break;
+    }
+    case EntityKind::primed_tnt:
+        if (e.tnt().fuse < -32768 || e.tnt().fuse > 32767) return "primed TNT fuse";
+        break;
+    case EntityKind::arrow: {
+        const auto& a = e.arrow();
+        if (a.life < 0 || a.life > 32767 || a.fire < -32768 || a.fire > 32767) return "arrow state";
+        break;
+    }
+    case EntityKind::boat: {
+        const auto& b = e.boat();
+        if (b.variant >= boat_types.size() || b.status > 5 || !std::isfinite(b.last_dy) || std::abs(b.last_dy) > 64.0) return "boat state";
+        break;
+    }
+    case EntityKind::experience_orb: {
+        const auto& o = e.orb();
+        // 1.21.4 saves an orb's health as 0.
+        if (o.experience < -32768 || o.orbs < 1 || o.age < -32768 || o.age > 32767 || o.health < 0 || o.health > 32767)
+            return "experience orb state";
+        break;
+    }
+    case EntityKind::minecart:
+        if (!std::isfinite(e.minecart().yaw) || std::abs(e.minecart().yaw) >= 360.0f) return "minecart yaw";
+        break;
+    case EntityKind::snowball: break;
+    }
     return std::nullopt;
 }
 

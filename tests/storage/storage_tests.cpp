@@ -86,7 +86,7 @@ bool legacy_reads_as(const Checkpoint& legacy, const Checkpoint& current) {
     // (pistons now push items across a chunk edge a tick later).
     const auto same_entity = [](const circuit::gameplay::Entity& x, const circuit::gameplay::Entity& y) {
         const auto whole = [](double v) { return v * 4096.0 == std::floor(v * 4096.0); };
-        return x.id == y.id && x.kind == y.kind && x.stack == y.stack && std::abs(x.age - y.age) <= 1 && x.pickup_delay == y.pickup_delay
+        return x.id == y.id && x.kind == y.kind && x.fields().stack == y.fields().stack && std::abs(x.fields().age - y.fields().age) <= 1 && x.fields().pickup_delay == y.fields().pickup_delay
                && whole(x.position.x) && whole(x.position.y) && whole(x.position.z) && whole(x.velocity.x) && whole(x.velocity.y);
     };
     if (la.entities.size() != lb.entities.size() || !std::ranges::equal(la.entities, lb.entities, same_entity)) return false;
@@ -419,68 +419,68 @@ int main() {
         circuit::gameplay::Entity item;
         item.id = circuit::contracts::EntityId{never.state.next_entity_id++};
         item.position = {0.5, 1.0, 0.5};
-        item.stack = {circuit::gameplay::items::stone, 1};
-        item.age = circuit::gameplay::item_age_never;
+        item.item().stack = {circuit::gameplay::items::stone, 1};
+        item.item().age = circuit::gameplay::item_age_never;
         item.tick_count = 4000000000U;
-        item.health = 3; // hurt by an explosion
+        item.item().health = 3; // hurt by an explosion
         never.state.level(circuit::contracts::DimensionId::overworld).entities.push_back(item);
         // A falling block, with its block and fall time.
         circuit::gameplay::Entity falling;
         falling.id = circuit::contracts::EntityId{never.state.next_entity_id++};
-        falling.kind = circuit::gameplay::EntityKind::falling_block;
+        falling.set_kind(circuit::gameplay::EntityKind::falling_block);
         falling.position = {2.5, 4.0, 2.5};
         falling.velocity = {0.0, -0.5, 0.0};
-        falling.carried = registry_block("red_sand");
-        falling.fall_time = 42;
+        falling.falling().carried = registry_block("red_sand");
+        falling.falling().fall_time = 42;
         never.state.level(circuit::contracts::DimensionId::overworld).entities.push_back(falling);
         // Primed TNT, with its fuse.
         circuit::gameplay::Entity primed;
         primed.id = circuit::contracts::EntityId{never.state.next_entity_id++};
-        primed.kind = circuit::gameplay::EntityKind::primed_tnt;
+        primed.set_kind(circuit::gameplay::EntityKind::primed_tnt);
         primed.position = {4.5, 1.0, 4.5};
         primed.velocity = {0.01, 0.2, -0.01};
-        primed.fuse = 37;
+        primed.tnt().fuse = 37;
         never.state.level(circuit::contracts::DimensionId::overworld).entities.push_back(primed);
         // A burning arrow stuck in the ground.
         circuit::gameplay::Entity arrow;
         arrow.id = circuit::contracts::EntityId{never.state.next_entity_id++};
-        arrow.kind = circuit::gameplay::EntityKind::arrow;
+        arrow.set_kind(circuit::gameplay::EntityKind::arrow);
         arrow.position = {6.5, 1.05, 6.5};
-        arrow.in_ground = true;
-        arrow.life = 345;
-        arrow.fire = 12;
+        arrow.arrow().in_ground = true;
+        arrow.arrow().life = 345;
+        arrow.arrow().fire = 12;
         never.state.level(circuit::contracts::DimensionId::overworld).entities.push_back(arrow);
         // A boat afloat after a fall, and a minecart in water.
         circuit::gameplay::Entity boat;
         boat.id = circuit::contracts::EntityId{never.state.next_entity_id++};
-        boat.kind = circuit::gameplay::EntityKind::boat;
+        boat.set_kind(circuit::gameplay::EntityKind::boat);
         boat.position = {8.5, 1.5385, 8.5};
-        boat.variant = 9;
-        boat.status = 1;
-        boat.last_dy = -0.0012501467973757997;
+        boat.boat().variant = 9;
+        boat.boat().status = 1;
+        boat.boat().last_dy = -0.0012501467973757997;
         never.state.level(circuit::contracts::DimensionId::overworld).entities.push_back(boat);
         circuit::gameplay::Entity cart;
         cart.id = circuit::contracts::EntityId{never.state.next_entity_id++};
-        cart.kind = circuit::gameplay::EntityKind::minecart;
+        cart.set_kind(circuit::gameplay::EntityKind::minecart);
         cart.position = {10.5, 1.0, 8.5};
-        cart.in_water = true;
+        cart.minecart().in_water = true;
         never.state.level(circuit::contracts::DimensionId::overworld).entities.push_back(cart);
         // An experience orb that took in two others.
         circuit::gameplay::Entity orb;
         orb.id = circuit::contracts::EntityId{never.state.next_entity_id++};
-        orb.kind = circuit::gameplay::EntityKind::experience_orb;
+        orb.set_kind(circuit::gameplay::EntityKind::experience_orb);
         orb.position = {12.5, 1.0, 8.5};
-        orb.experience = 37;
-        orb.orbs = 3;
-        orb.age = 120;
+        orb.orb().experience = 37;
+        orb.orb().orbs = 3;
+        orb.orb().age = 120;
         orb.seeded = true;
         orb.own_random = 0x123456789ABCULL;
         never.state.level(circuit::contracts::DimensionId::overworld).entities.push_back(orb);
         // And one of the least value a summoned orb keeps (client/ench_mending).
         auto negative = orb;
         negative.id = circuit::contracts::EntityId{never.state.next_entity_id++};
-        negative.experience = -32768;
-        negative.orbs = 1;
+        negative.orb().experience = -32768;
+        negative.orb().orbs = 1;
         never.state.level(circuit::contracts::DimensionId::overworld).entities.push_back(negative);
         // And one waiting to come back with its reloaded chunk.
         auto returning = item;
@@ -610,8 +610,8 @@ int main() {
         refused([](circuit::gameplay::Entity& e) { e.velocity.y = std::nan(""); }, "velocity");
         refused([](circuit::gameplay::Entity& e) { e.position.y = 1e18; }, "height");
         refused([](circuit::gameplay::Entity& e) { e.kind = static_cast<circuit::gameplay::EntityKind>(0); }, "kind");
-        refused([](circuit::gameplay::Entity& e) { e.stack.count = 0; }, "stack");
-        refused([](circuit::gameplay::Entity& e) { e.stack.item = 9999; }, "stack");
+        refused([](circuit::gameplay::Entity& e) { e.item().stack.count = 0; }, "stack");
+        refused([](circuit::gameplay::Entity& e) { e.item().stack.item = 9999; }, "stack");
         auto fine = restore_engine(bundle(), h.seed, h.dumps[t]);
         fine->advance({});
     });
