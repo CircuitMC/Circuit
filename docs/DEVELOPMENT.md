@@ -83,7 +83,7 @@ xmake run anvil_tests       # Anvil import and export, unsupported-content polic
 
 Set `CIRCUIT_ENGINE_RUNS=1` to inspect the selected engine's inputs in a focused run. Full gates reconcile these rows with the [reviewed matrix](../tools/gate/README.md#engine-matrix). Cases that read the official jars skip without them, unless `CIRCUIT_REQUIRE_JARS=1` makes them fail.
 
-The default bundle uses v12. For a persistent history, call `BundleRegistry::select_for_replay` with the recorded rule set and restore a checkpoint with the expected namespace. See [persistence formats](PERSISTENCE.md#status). The engine matrix exercises four persistent histories on each version. Their initial states are explicit checkpoints, so each history reports zero fresh starts and counts the initial restore. Player movement, game mode, damage and effects use replay tags 49 through 52 only in v14.
+The default bundle uses v12. For a persistent history, call `BundleRegistry::select_for_replay` with the recorded rule set and restore a checkpoint with the expected namespace. See [persistence formats](PERSISTENCE.md#status). The engine matrix exercises four persistent histories on each version. Their initial states are explicit checkpoints, so each history reports zero fresh starts and counts the initial restore. Player movement, game mode, damage, effects and session resumption use replay tags 49 through 53 only in v14.
 
 `evidence_tests` re-records every skeleton in `tests/fixtures/skeletons/` and compares the result with `tests/fixtures/reference/`. When a rule change is intended, re-record with `circuit-fixture --record-fixture`, review the diff, and commit both. See [the trace fixture format](TRACE_FORMAT.md).
 

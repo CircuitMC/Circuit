@@ -92,9 +92,9 @@ CIRCUIT_TEST("avatar history drives a lamp, leaves and teleports, then restores 
         require(avatar().living.dead && server->player(key)->slots[38].empty() && server->entity(ow, {1}).value().item().stack.count == 3,
                 "single death drop");
         const auto dead = avatar();
-        step({PlayerPresence{key, spawn}, PlayerHurt{key, 3}});
+        step({PlayerPresence{key, spawn}, PlayerResume{key, 0}, PlayerHurt{key, 3}});
         require(dead == avatar() && target.state.next_entity_id == 2 &&
-                of_kind(server->events(), TraceKind::command_rejected).size() == 2, "no repeated death");
+                of_kind(server->events(), TraceKind::command_rejected).size() == 3, "no repeated death");
         {
             storage::WorldDirectory dir(fs, "/players", id, rules, ns);
             dir.checkpoint(saved).value();
@@ -158,6 +158,58 @@ CIRCUIT_TEST("avatar history rejects mismatched players and accounts for signed 
         bool failed = false;
         try { (void)storage::encode_checkpoint(c); } catch (const std::invalid_argument&) { failed = true; }
         require(failed, "no legacy checkpoint with avatars");
+    }
+}
+
+CIRCUIT_TEST("avatar selection and rejoin use the latest accepted movement in the same batch") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto rules = std::string(player_rules);
+        for (const bool accepted : {false, true}) {
+            auto state = initial();
+            auto actual = runtime::strict_engine_factory()(bundle, 7, {}, &state);
+            auto reference = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &state);
+            Admissions admit;
+            const auto first = admit({ticket(1, {}, 0), PlayerPresence{key, spawn}, PlayerMode{key, 0}});
+            actual->advance(first);
+            reference->advance(first);
+            const storage::Checkpoint base{id, rules, 7, actual->dump(), {}};
+            const Vec3 destination{accepted ? 8.5 : 22.5, 1., 1.5};
+            const auto expected = accepted ? destination : spawn;
+            const PlayerPresence leave{key, {}, false, false};
+            const TickInput input{2, admit({PlayerMove{key, destination, 90, 15, true}, PlayerResume{key, 2},
+                                            leave, PlayerResume{key, 2}, PlayerResume{key, 12}, PlayerResume{{4, 99}, 0}})};
+            MemoryFilesystem fs;
+            {
+                storage::WorldDirectory dir(fs, "/players", id, rules, ns);
+                dir.checkpoint(base).value();
+                dir.append(input, true).value();
+            }
+            const auto history = storage::WorldDirectory(fs, "/players", id, rules, ns).recover().value().value();
+            require(history.inputs == std::vector{input}, "resume survives WAL");
+            ReplayLog log{id, rules, 7, {input}, std::string(bundle.rules->block_registry)};
+            require(decode_replay(encode_replay(log).value()).value() == log, "player resume replay");
+            log.rules_id = identity_rules;
+            log.ticks = {{2, admit({PlayerResume{key, 0}})}};
+            require(!encode_replay(log), "resume requires player rules");
+            actual = runtime::strict_engine_factory()(bundle, 7, {}, &history.checkpoint.state);
+            actual->advance(history.inputs.front().commands);
+            reference->advance(input.commands);
+            require(actual->dump() == reference->dump() && actual->trace() == reference->trace() &&
+                    actual->changes() == reference->changes() && actual->persistence() == reference->persistence() &&
+                    actual->events() == reference->events(), "restored resume");
+            auto avatar = actual->player(key).value().avatar.value();
+            require(avatar.position == expected && avatar.yaw == (accepted ? 90 : 0) && avatar.pitch == (accepted ? 15 : 0) &&
+                    avatar.held == 2 && avatar.game_mode == 0 && avatar.living.ticks_alive == 2, "resume authoritative state");
+            require(!actual->player({4, 99}) && of_kind(actual->events(), TraceKind::command_rejected).size() ==
+                    (accepted ? 2u : 3u), "no creation or invalid slot");
+            actual->advance(admit({PlayerResume{key, 4}, leave}));
+            avatar.held = 4;
+            require(actual->player(key)->avatar == avatar, "selection persists across leave even without a rejoin");
+            actual->advance(admit({PlayerResume{key, 1}}, [](auto) { return nether; }));
+            require(actual->player(key)->avatar == avatar && of_kind(actual->events(), TraceKind::command_rejected).size() == 1,
+                    "resume cannot teleport to a different dimension");
+        }
     }
 }
 
