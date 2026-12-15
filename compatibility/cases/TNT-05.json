@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "trace/tnt_reload; server_tests (rule-set migration of a world with primed TNT, restart survival); storage_tests, anvil_tests",
+  "location": "trace/tnt_reload, trace/tnt_reload_pending, tests/anvil/anvil_tests.cpp",
   "status": "passing",
-  "description": "Live fuses across save, reload and unload"
+  "description": "Official traces cover chunk unload and reload. The Anvil test on each version saves redstone-primed TNT with 69 ticks left, checks its position, motion and fuse on import, and observes one explosion on tick 71 after reloading the chunk."
 }
