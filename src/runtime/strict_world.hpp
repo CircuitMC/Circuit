@@ -85,6 +85,7 @@ public:
     [[nodiscard]] const gameplay::LightField& field(DimensionId id, ChunkPos chunk) const;
     [[nodiscard]] std::pair<std::uint8_t, std::uint8_t> sample(DimensionId id, BlockPos pos) const;
 
+    bool full_trace{true};
     std::vector<contracts::TraceRecord> records;
     WorldDump previous;
     WorldDump current;

@@ -46,6 +46,9 @@ Tick StrictWorld::now() const {
 }
 
 std::uint32_t StrictWorld::record(contracts::TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) {
+    // Hidden records still consume their sequence numbers, including
+    // those used by later rule operations in the same root.
+    if (!full_trace && !visible(kind)) return sequence++;
     const auto rank = phase == Phase::commands ? std::uint8_t{} : static_cast<std::uint8_t>(dimension());
     records.push_back({{header.time, phase, root_index, sequence, rank}, kind, pos, a, b, c, dimension()});
     return sequence++;

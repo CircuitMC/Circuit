@@ -8,4 +8,8 @@ namespace circuit::runtime {
 // and owns its state. No test executor is linked into the runtime.
 [[nodiscard]] EngineFactory strict_engine_factory();
 
+// Same strict rules and outputs, retaining only the ordered events needed
+// by the server. trace() is empty even on ticks with visible events.
+[[nodiscard]] EngineFactory server_engine_factory();
+
 } // namespace circuit::runtime

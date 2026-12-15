@@ -71,7 +71,9 @@ constexpr auto by_pos = [](const auto& entry) { return entry.first; };
 constexpr auto by_id = [](const gameplay::Entity& e) { return e.id; };
 constexpr auto by_chunk = [](const LevelDump::Chunk& c) { return c.pos; };
 
-bool visible(contracts::TraceKind kind) {
+} // namespace
+
+bool detail::visible(contracts::TraceKind kind) {
     using enum contracts::TraceKind;
     switch (kind) {
     case command_applied: case command_rejected:
@@ -89,7 +91,16 @@ bool visible(contracts::TraceKind kind) {
     }
     return false;
 }
-} // namespace
+
+std::optional<gameplay::PlayerInventory> detail::inventory(const gameplay::WorldDump& state, contracts::PlayerKey key) {
+    const auto it = std::ranges::lower_bound(state.players, key, {}, &gameplay::PlayerInventory::player);
+    if (it == state.players.end() || it->player != key) return std::nullopt;
+    return *it;
+}
+
+std::optional<gameplay::PlayerInventory> Engine::player(contracts::PlayerKey key) const {
+    return detail::inventory(dump(), key);
+}
 
 ChangeFeed changes_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
     return detail::project_changes(before, after, {});
@@ -164,7 +175,7 @@ PersistenceChanges detail::project_persistence(const gameplay::WorldDump& before
 std::vector<contracts::TraceRecord> visible_events(std::span<const contracts::TraceRecord> trace) {
     std::vector<contracts::TraceRecord> events;
     for (const auto& record : trace)
-        if (visible(record.kind)) events.push_back(record);
+        if (detail::visible(record.kind)) events.push_back(record);
     return events;
 }
 
