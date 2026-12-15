@@ -4,6 +4,7 @@
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/light.hpp>
@@ -14,6 +15,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <span>
 #include <vector>
 
 // Independent sequential reference executor. It applies every effect
@@ -33,7 +35,8 @@ public:
     // reference harness's worlds have the seed 0); empty: `seed`.
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data = {},
            std::optional<std::int64_t> level_random_seed = {}, std::optional<std::int64_t> sequence_seed = {},
-           std::optional<std::int32_t> floor_y = {}, bool live_columns = false);
+           std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
+           std::span<const gameplay::FlatLayer> layers = {});
     // Continues from a state as dump() gives it. A state the rules never
     // produce (out-of-range values, duplicates, blocks in unknown columns)
     // throws std::invalid_argument naming what is wrong.
@@ -42,7 +45,8 @@ public:
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const gameplay::WorldDump& state,
            std::shared_ptr<const gameplay::GameData> data = {}, std::optional<std::int64_t> level_random_seed = {},
            std::optional<std::int64_t> sequence_seed = {},
-           std::optional<std::int32_t> floor_y = {}, bool live_columns = false);
+           std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
+           std::span<const gameplay::FlatLayer> layers = {});
     ~Oracle();
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
@@ -57,9 +61,11 @@ public:
 private:
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const gameplay::WorldDump* state,
            std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
-           std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y, bool live_columns);
+           std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y, bool live_columns,
+           std::span<const gameplay::FlatLayer> layers);
     std::optional<entity::IdentityIndex> identities_;
-    std::optional<std::int32_t> floor_y_;
+    std::int32_t terrain_base_;
+    std::vector<gameplay::BlockState> terrain_;
     bool live_columns_;
     class Context;
     friend class Context;

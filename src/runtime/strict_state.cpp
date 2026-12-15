@@ -81,11 +81,23 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
 
 StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t world_seed,
                          const EngineOptions& options, const WorldDump* initial)
-    : RuleContext(bundle, options.data.get()), floor_y(options.overworld_floor_y),
+    : RuleContext(bundle, options.data.get()),
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
-    if (floor_y && !bundle.shape(DimensionId::overworld).contains_y(*floor_y)) invalid("overworld floor height");
+    if (const auto floor = options.overworld_floor_y) {
+        if (!options.flat_layers.empty()) invalid("conflicting overworld generators");
+        if (!bundle.shape(DimensionId::overworld).contains_y(*floor)) invalid("overworld floor height");
+        terrain.emplace_back(*floor, gameplay::blocks::stone());
+    } else if (!options.flat_layers.empty()) {
+        const auto rows = gameplay::expand_flat_layers(bundle, options.flat_layers);
+        if (!rows) invalid(rows.error());
+        auto y = bundle.world.min_y;
+        for (const auto state : *rows) {
+            if (!state.is_air()) terrain.emplace_back(y, state);
+            ++y;
+        }
+    }
     header.next_entity_id = 1;
     if (initial) restore(*initial);
     else if (contracts::persistent_rules(bundle.rules->id)) invalid("missing persistent world namespace");

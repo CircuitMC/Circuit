@@ -244,19 +244,27 @@ private:
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data,
                std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
-               bool live_columns)
-    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns) {}
+               bool live_columns, std::span<const FlatLayer> layers)
+    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers) {}
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump* state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
-               bool live_columns)
-    : floor_y_(floor_y), live_columns_(live_columns), bundle_(bundle), seed_(seed),
+               bool live_columns, std::span<const FlatLayer> layers)
+    : terrain_base_(floor_y.value_or(bundle.world.min_y)), live_columns_(live_columns), bundle_(bundle), seed_(seed),
       sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
       ctx_(std::make_unique<Context>(*this)) {
     if (!bundle.rules) throw std::invalid_argument("oracle: bundle has no executable rules");
-    if (floor_y_ && !bundle.shape(DimensionId::overworld).contains_y(*floor_y_))
-        throw std::invalid_argument("oracle: overworld floor height");
+    if (floor_y) {
+        if (!layers.empty()) throw std::invalid_argument("oracle: conflicting overworld generators");
+        if (!bundle.shape(DimensionId::overworld).contains_y(*floor_y))
+            throw std::invalid_argument("oracle: overworld floor height");
+        terrain_.push_back(blocks::stone());
+    } else if (!layers.empty()) {
+        auto rows = expand_flat_layers(bundle, layers);
+        if (!rows) throw std::invalid_argument("oracle: " + rows.error());
+        terrain_ = std::move(*rows);
+    }
     for (const auto level : contracts::level_order) {
         at(level).random = gameplay::initial_level_random(seed, level, level_random_seed);
         at(level).random_tick = gameplay::initial_random_tick(seed, level, level_random_seed);
@@ -268,8 +276,8 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump& state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
-               bool live_columns)
-    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns) {}
+               bool live_columns, std::span<const FlatLayer> layers)
+    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers) {}
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
@@ -639,9 +647,17 @@ void Oracle::apply_levels(DimensionId level) {
                 // Its entities come back in the next tick.
                 for (auto& [id, e] : lv.entities)
                     if (contracts::chunk_of(contracts::block_of(e.position)) == c) e.returns = time_ + gameplay::entity_return;
-            } else if (floor_y_ && level == DimensionId::overworld) {
-                for (int i = 0; i < 256; ++i)
-                    lv.blocks[{origin.x + (i & 15), *floor_y_, origin.z + (i >> 4)}] = blocks::stone();
+            } else if (level == DimensionId::overworld) {
+                auto y = terrain_base_;
+                for (const auto state : terrain_) {
+                    if (!state.is_air()) {
+                        for (int i = 0; i < 256; ++i)
+                            lv.blocks[{origin.x + (i & 15), y, origin.z + (i >> 4)}] = state;
+                        if (ticks_section_randomly(state))
+                            lv.random_ticking[{c, (y - bundle_.world.min_y) >> 4}] += 256;
+                    }
+                    ++y;
+                }
             }
             lv.chunks[c] = {generation, want, levels, 0, resumes};
             ++lv.light_version;
