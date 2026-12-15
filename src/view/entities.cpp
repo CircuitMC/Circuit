@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "entities.hpp"
+#include <algorithm>
 #include <stdexcept>
 
 namespace circuit::view {
@@ -106,8 +107,16 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const bool spawn = !c.visible;
     if (spawn) {
         if (!c.number) {
+            const Target target{observer.camera.dimension, e.id};
+            // The extra update belongs to the orb's first appearance. A
+            // later observer of an already tracked orb only gets its spawn.
+            if (e.kind == EntityKind::experience_orb && wire_.orbs_are_entities() && e.orb().experience != 0) {
+                const bool tracked = shared_last_ ? shared_numbers_.contains(target)
+                    : std::ranges::any_of(subscribers_.at(target), [&](ConnId id) { return network_id(id, target).has_value(); });
+                if (!tracked) pending_orb_values_.emplace(target, e.orb().experience);
+            }
             if (shared_last_) {
-                auto [it, added] = shared_numbers_.try_emplace({observer.camera.dimension, e.id});
+                auto [it, added] = shared_numbers_.try_emplace(target);
                 if (added) it->second = allocate_shared();
                 c.number = it->second;
             } else {
@@ -148,9 +157,22 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     }
 }
 
-void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const Events& events) {
+void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const Blocks& blocks,
+                         const std::function<void()>& events) {
     auto changes = chunks_.publish(engine, out);
-    if (events) events(changes);
+    if (blocks) blocks(changes);
+    if (!pending_orb_values_.empty() && published_ != engine.time()) {
+        if (published_ && engine.time() == *published_ + 1) {
+            for (const auto& [target, value] : pending_orb_values_) {
+                const auto audience = subscribers_.find(target);
+                if (audience == subscribers_.end()) continue;
+                for (auto id : audience->second)
+                    if (auto number = network_id(id, target)) out.send(id, wire_.orb_metadata(*number, value));
+            }
+        }
+        pending_orb_values_.clear();
+    }
+    if (events) events();
     if (observers_.empty()) {
         published_ = engine.time();
         return;

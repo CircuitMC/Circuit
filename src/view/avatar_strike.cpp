@@ -9,11 +9,25 @@
 namespace circuit::view {
 using namespace contracts;
 
-// A strike has two identities, each with its own observer-local number.
-// An observer need not have both entities in its tracking set.
-void Sessions::avatar_strike(const TraceRecord& attacker, const TraceRecord& target,
-                             const TraceRecord* impulse, net::Outbox& out) {
+// The rules put an attack and all its sweeps and reflections under one
+// admission. Their sounds and motion wrap each other in the protocol.
+void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& out) {
     using Sound = server::Wire::PlayerSound;
+    const auto& attacker = group[0];
+    const auto& target = group[1];
+    const auto* impulse = group.size() > 2 && group[2].kind == TraceKind::player_impulse ? &group[2] : nullptr;
+    group = group.subspan(impulse ? 3 : 2);
+    while (!group.empty() && group.front().kind != TraceKind::player_attack &&
+           group.front().kind != TraceKind::command_applied && group.front().kind != TraceKind::command_rejected)
+        group = group.subspan(1);
+    const auto next = [&](std::uint64_t kind) {
+        return group.size() >= 2 && group[0].kind == TraceKind::player_attack && group[0].c == attacker.c &&
+               group[1].kind == TraceKind::player_strike && (group[1].c & kind);
+    };
+    const auto reflect = [&] {
+        while (next(strike::thorns) && group[0].a == target.a && group[0].b == target.b)
+            avatar_strike(group, out);
+    };
     const auto from = online_.find({attacker.a, attacker.b});
     const auto to = online_.find({target.a, target.b});
     if (to == online_.end()) return;
@@ -70,11 +84,27 @@ void Sessions::avatar_strike(const TraceRecord& attacker, const TraceRecord& tar
                                                        actor->position.z - victim.position.z, victim.yaw);
         out.send(victim.id, wire_.hurt_animation(victim.number, angle));
     }
-    if (fresh || blocked) sound(victim, has(strike::killed) ? Sound::death : thorns ? Sound::thorns_hit : Sound::hurt, false);
+    if (fresh || blocked) {
+        const bool later = thorns && bundle_.protocol >= 772;
+        sound(victim, has(strike::killed) ? Sound::death : thorns && !later ? Sound::thorns_hit : Sound::hurt, false);
+        if (later) sound(victim, Sound::thorns_hit, true);
+    }
+    if (has(strike::killed))
+        avatar_death(victim, thorns ? gameplay::Harm::thorns : gameplay::Harm::player_attack, false, actor, out);
+    if (primary && has(strike::sweep) && has(strike::hit)) {
+        while (next(strike::secondary)) avatar_strike(group, out);
+        if (actor) {
+            sound(*actor, Sound::attack_sweep, true);
+            const auto angle = actor->yaw * std::numbers::pi / 180.0;
+            const Vec3 origin{actor->position.x - std::sin(angle), actor->position.y + 0.9, actor->position.z + std::cos(angle)};
+            out.send(nearby(origin, 32), out.share(wire_.particles(server::Wire::Particle::sweep_attack, origin,
+                                                       {-std::sin(angle), 0, std::cos(angle)}, 0, 0)));
+        }
+    }
     if (impulse) {
         const Vec3 velocity{bits_double(impulse->a), bits_double(impulse->b), bits_double(impulse->c)};
         auto& a = AvatarView::of(clients_.at(victim.id).avatar);
-        if (primary && !blocked) {
+        if (primary && !blocked && fresh) {
             out.send(victim.id, wire_.entity_motion(victim.number, velocity));
             a.impulse = Vec3{0, -0.0784, 0};
         } else {
@@ -82,19 +112,16 @@ void Sessions::avatar_strike(const TraceRecord& attacker, const TraceRecord& tar
             a.hurt_velocity = !blocked && fresh;
         }
     }
-    if (!actor || !primary) return;
+    if (!actor || !primary) {
+        if (!thorns) reflect();
+        return;
+    }
     if (!has(strike::hit)) {
         sound(*actor, Sound::attack_nodamage, true);
         return;
     }
     if (has(strike::sprint)) clients_.at(actor->id).sprinting = false;
-    if (has(strike::sweep)) {
-        sound(*actor, Sound::attack_sweep, true);
-        const auto angle = actor->yaw * std::numbers::pi / 180.0;
-        const Vec3 origin{actor->position.x - std::sin(angle), actor->position.y + 0.9, actor->position.z + std::cos(angle)};
-        out.send(nearby(origin, 32), out.share(wire_.particles(server::Wire::Particle::sweep_attack, origin,
-                                                   {-std::sin(angle), 0, std::cos(angle)}, 0, 0)));
-    } else {
+    if (!has(strike::sweep)) {
         sound(*actor, has(strike::critical) ? Sound::attack_crit :
                       has(strike::strong) ? Sound::attack_strong : Sound::attack_weak, true);
     }
@@ -104,6 +131,7 @@ void Sessions::avatar_strike(const TraceRecord& attacker, const TraceRecord& tar
             if (has(strike::enchanted)) out.send(id, wire_.animate(n, 5));
         });
     }
+    reflect();
     if (const auto count = static_cast<int>(target.c >> 32); count > 0) {
         auto middle = victim.position;
         middle.y += 0.9;

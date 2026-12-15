@@ -236,12 +236,16 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return true;
         };
         const auto cursor = [](float v) { return std::isfinite(v) ? std::clamp(v, 0.0f, 1.0f) : 0.5f; };
-        const auto front = horizontal(p.yaw);
-        const auto look = p.pitch < -45 ? Direction::up : p.pitch > 45 ? Direction::down : front;
+        // A rotation can precede this use in the same input batch. A pending
+        // position change still fails the reach check above.
+        const auto yaw = client.motion ? client.motion->yaw : p.yaw;
+        const auto pitch = client.motion ? client.motion->pitch : p.pitch;
+        const auto front = horizontal(yaw);
+        const auto look = pitch < -45 ? Direction::up : pitch > 45 ? Direction::down : front;
         const auto mask = [](bool a, bool b) { return static_cast<std::uint8_t>((a ? 1 : 0) | (b ? 2 : 0)); };
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
-                          cursor(use->cursor_y), cursor(use->cursor_z), p.yaw};
+                          cursor(use->cursor_y), cursor(use->cursor_z), yaw};
         client.hit = {use->hand, {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
         admit(command, {id, {at, beside}});
         return;
@@ -279,8 +283,10 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
     const double width = orb ? 0.5 : 0.25;
     if (std::abs(pos.x - p->position.x) >= 1.3 + width / 2 || std::abs(pos.z - p->position.z) >= 1.3 + width / 2 ||
         pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + 2.3) return false;
+    Action action{id, {}, entity.id, orb ? 1 : entity.item().stack.count};
+    action.orb = orb;
     admit(PickUp{p->key(), entity.id, static_cast<std::uint8_t>(hotbar_first + p->held), p->profile.game_mode == 1},
-          {id, {}, entity.id, orb ? 1 : entity.item().stack.count});
+          std::move(action));
     return true;
 }
 

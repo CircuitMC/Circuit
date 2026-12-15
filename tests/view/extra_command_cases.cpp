@@ -55,6 +55,110 @@ CIRCUIT_TEST("loopback experience publishes level-only changes and validates uni
     }
 }
 
+CIRCUIT_TEST("play batching uses a preceding rotation for piston placement in the same tick") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.give(36, items::by_name("minecraft:piston").value());
+        h.tick();
+        h.input(h.play("move_player_rot").f32(90).f32(30).u8(1).take());
+        h.input(h.play("use_item_on").varint(0).position({-3, -1, 0}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                    .boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        require(h.engine->block(level, {-3, 0, 0}) == blocks::piston(Direction::east), "piston faces the player");
+    }
+}
+
+CIRCUIT_TEST("play batching sends collected experience before changed slots only on the pickup tick") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.command("summon experience_orb 0.5 0 0.5 {Value:3,Motion:[0.0d,0.0d,0.0d]}");
+        h.tick();
+        const auto slot = h.packet("container_set_slot"), xp = h.packet("set_experience");
+        h.selected({});
+        h.tick({SetPlayerSlot{player, 36, {items::oak_log, 1}}});
+        const auto collected = h.selected({slot, xp});
+        require(collected.size() == 2 && protocol::open_packet(collected[0])->id == xp &&
+                protocol::open_packet(collected[1])->id == slot, "points before repaired slots");
+        h.command("xp add @s 1 points");
+        h.tick({SetPlayerSlot{player, 36, {items::oak_log, 2}}});
+        const auto ordinary = h.selected({slot, xp});
+        require(ordinary.size() == 2 && protocol::open_packet(ordinary[0])->id == slot &&
+                protocol::open_packet(ordinary[1])->id == xp, "normal inventory order restored");
+    }
+}
+
+CIRCUIT_TEST("play batching chooses a loaded spawn column and preserves the world spawn when the radius changes") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 0, true, {}, true);
+        h.join();
+        h.tick();
+        bool moved = false;
+        for (int i = 0; i < 3; ++i) {
+            if (i == 2) h.command("gamerule spawnRadius 0");
+            h.command("kill");
+            h.tick();
+            h.selected({});
+            h.input(h.play("client_command").varint(0).take());
+            h.tick();
+            h.confirm(i + 2);
+            const auto at = h.engine->player(player)->avatar->position;
+            require(at.y == 0 && at.x >= -9.5 && at.x <= 10.5 && at.z >= -9.5 && at.z <= 10.5, "spawn range");
+            if (i == 2) require(at == spawn && moved, "zero radius selects the center");
+            else moved |= at != spawn;
+            const auto home = h.wire.spawn_position({0, 0, 0}, 0);
+            require(h.selected({h.packet("set_default_spawn_position")}) == std::vector{home, home},
+                    "the advertised center is independent of the chosen column");
+        }
+    }
+}
+
+CIRCUIT_TEST("death clears slots before health and respawn repeats experience on either side of the new menu") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool away : {false, true}) {
+            Host h(version, player_rules, nullptr, 1, true);
+            h.join();
+            h.tick();
+            if (away) {
+                h.command("tp 40.5 0 0.5");
+                h.tick();
+                h.confirm(2);
+            }
+            h.give(36, items::oak_log, 16);
+            h.tick();
+            h.command("gamemode survival");
+            h.command("xp add @s 3 levels");
+            h.tick();
+            require(h.engine->player(player)->xp_level == 3, "levels before death");
+            const auto slot = h.packet("container_set_slot"), health = h.packet("set_health");
+            const auto xp = h.packet("set_experience"), menu = h.packet("container_set_content");
+            const auto ids = [](const auto& packets) {
+                std::vector<int> result;
+                for (const auto& packet : packets) result.push_back(protocol::open_packet(packet)->id);
+                return result;
+            };
+            h.selected({});
+            h.command("kill");
+            h.tick();
+            require(ids(h.selected({slot, health, xp})) == std::vector{slot, health}, "drop slots before zero health");
+            h.input(h.play("client_command").varint(0).take());
+            h.tick();
+            const auto home = h.packet("set_default_spawn_position");
+            const std::vector order{h.packet("respawn"), h.packet("player_position"), home, xp, home,
+                                    h.packet("game_event"), h.packet("entity_event"), h.packet("commands"),
+                                    h.packet("set_chunk_cache_center"), menu, health, xp};
+            const auto packets = h.selected(order);
+            require(ids(packets) == order, "respawn packet sequence");
+            require(packets[3] == h.wire.set_experience(0, 0, 0) && packets[3] == packets.back(), "reset XP twice");
+            h.tick();
+            require(h.selected({health, xp, menu}).empty(), "no repeated first vitals");
+        }
+    }
+}
+
 CIRCUIT_TEST("loopback effect commands keep rule order and clear lingering levels on each protocol") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules, nullptr, 1, true);

@@ -2,6 +2,7 @@
 #include "sessions.hpp"
 #include "avatar.hpp"
 #include "../server/server_data.hpp"
+#include <circuit/gameplay/physics.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
 #include <charconv>
@@ -99,6 +100,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     const auto uuid = p.profile.uuid;
     if (avatars()) {
         const auto& client = clients_.at(id);
+        if (client.avatar && !client.avatar->known.empty()) known_attributes_[uuid] = client.avatar->known;
         departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), client.motion.has_value() || client.awaiting_resume};
     }
     online_.erase(uuid);
@@ -120,6 +122,34 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     const auto removed = wire_.player_info_remove({uuid});
     for (const auto& [other, _] : players_) out.send(other, removed);
     if (announce) broadcast(wire_.system_chat(protocol::nbt::colored_text(name + " left the game", "yellow")), out);
+}
+
+// Draw from the same bounded square for new bodies and respawns. The
+// resolved position is recorded in the command, so replay never draws.
+Vec3 Sessions::spawn_point(Vec3 home, const runtime::Engine& engine) {
+    const auto radius = std::clamp(spawn_radius_, 0, 64);
+    if (!radius || !valid_position(home)) return home;
+    const auto offset = [&] { return static_cast<int>(spawn_rng_.bounded(2 * radius + 1)) - radius; };
+    const auto base = block_of(home);
+    for (int attempt = 0; attempt < 16; ++attempt) {
+        const auto x = base.x + offset();
+        const auto z = base.z + offset();
+        for (auto y = bundle_.world.min_y + bundle_.world.height - 1; y >= bundle_.world.min_y; --y) {
+            const auto state = engine.block(level, {x, y, z});
+            if (!state) break;
+            if (state->is(gameplay::BlockType::air)) continue;
+            const auto shape = gameplay::physics::collision_boxes(*state, bundle_.schema.content_release);
+            if (shape.empty()) continue;
+            const auto full_top = [](const auto& b) {
+                return b.min_x <= 0 && b.max_x >= 1 && b.min_z <= 0 && b.max_z >= 1 && b.max_y >= 1;
+            };
+            const Vec3 point{x + 0.5, y + 1.0, z + 0.5};
+            if (std::ranges::any_of(shape, full_top) && !gameplay::waterlogged_block(*state) &&
+                fits_tickets(point, config_.view_distance, config_.simulation_distance)) return point;
+            break;
+        }
+    }
+    return home;
 }
 
 void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine) {
@@ -155,7 +185,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         }
     }
     const auto home = config_.spawn(identity);
-    const auto spawn = saved ? saved->position : home;
+    const auto spawn = saved ? saved->position : engine && avatars() ? spawn_point(home, *engine) : home;
     const auto radius = std::clamp<std::uint8_t>(request.view_distance, 2, config_.view_distance);
     if (!fits_tickets(spawn, radius, config_.simulation_distance)) {
         out.kick(id, "Invalid session spawn");
@@ -180,7 +210,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.number = view_.allocate_shared();
         if (fits_tickets(home, radius, config_.simulation_distance)) AvatarView::of(client.avatar).spawn = home;
         if (saved) {
-            AvatarView::of(client.avatar).returning = true;
+            auto& a = AvatarView::of(client.avatar);
+            a.returning = true;
+            if (auto past = known_attributes_.extract(*uuid)) a.known = std::move(past.mapped());
             p.held = saved->held;
             p.yaw = std::fmod(saved->yaw, 360.0f);
             p.pitch = saved->pitch;
@@ -282,6 +314,7 @@ void Sessions::request_move(Player& p, const server::intent::Move& move) {
 
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
     departures_.clear();
+    avatar_events(engine.events());
     std::vector<ConnId> lost;
     for (auto& [id, p] : players_) {
         const auto inventory = engine.player(p.key());
@@ -291,6 +324,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
+        const auto* previous = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
+        const bool respawn = previous && previous->living.dead && !avatar.living.dead;
+        const bool died = previous && !previous->living.dead && avatar.living.dead;
         avatar_publish(p, *inventory, engine, out);
         if (c.first_vitals && has_book()) book_tick(p, c, out, engine);
         const auto status = std::tuple{avatar.living.health, avatar.food, avatar.saturation};
@@ -299,7 +335,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                              (std::get<2>(*c.health) == 0) != (avatar.saturation == 0);
         if (changed && !c.avatar->hold_health) {
             c.health = status;
-            out.send(id, wire_.set_health(avatar.living.health, avatar.food, avatar.saturation));
+            // Death clears the dropped stacks before showing zero health.
+            // On respawn the new menu precedes health and the second XP update.
+            if (died || respawn) c.health_after_slots = true;
+            else out.send(id, wire_.set_health(avatar.living.health, avatar.food, avatar.saturation));
         }
         if (c.first_vitals) first_vitals(p, c, *inventory, engine, out);
         if (avatar.living.dead) continue;
@@ -333,6 +372,18 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         if (c.correction) {
             c.correction = false;
             send_position(p, out);
+        }
+        if (respawn) {
+            const auto base = block_of(c.avatar->spawn.value_or(avatar.position));
+            const auto spawn = wire_.spawn_position({base.x, base.y, base.z}, 0);
+            out.send(id, spawn);
+            out.send(id, wire_.set_experience(inventory->xp_progress, inventory->xp_level, inventory->xp_total));
+            out.send(id, spawn);
+            out.send(id, wire_.game_event(13, 0));
+            if (config_.allow_local_commands) out.send(id, wire_.entity_event(p.number, 28));
+            out.send(id, wire_.empty_commands());
+            // Respawn can discard the client chunk cache even at the same center.
+            view_.resend_chunks(id);
         }
     }
     for (auto id : lost) {

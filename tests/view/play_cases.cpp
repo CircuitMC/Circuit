@@ -143,6 +143,31 @@ CIRCUIT_TEST("play stream handles a transient entity and delivers a pickup befor
     }
 }
 
+CIRCUIT_TEST("orb value precedes next-tick pickup and removal for both players") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play s(version);
+        const auto a = s.join(1, "alice"), b = s.join(2, "bob");
+        s.tick();
+        s.packets(a);
+        s.packets(b);
+        s.tick({SummonEntity{"minecraft:experience_orb", {0.5, 0.2, 0.5}, {}, 80, 0, 5, 1, 0}});
+        for (auto id : {a, b}) {
+            std::vector<Bytes> expected;
+            if (s.wire.orbs_are_entities()) expected.push_back(s.wire.orb_metadata(3, 5));
+            require(s.packets(id, {s.id("set_entity_data")}) == expected, "initial orb metadata");
+        }
+        s.tick();
+        for (auto id : {a, b}) {
+            std::vector<Bytes> expected;
+            if (s.wire.orbs_are_entities()) expected.push_back(s.wire.orb_metadata(3, 5));
+            expected.push_back(s.wire.take_item_entity(3, id == a ? 1 : 2, 1));
+            expected.push_back(s.wire.remove_entities({3}));
+            const auto packets = s.packets(id, {s.id("set_entity_data"), s.id("take_item_entity"), s.id("remove_entities")});
+            require(packets == expected, "each observer sees the orb update before collection");
+        }
+    }
+}
+
 CIRCUIT_TEST("play stream sends beacon data after its block and after a late observer's column") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Play s(version);
@@ -300,6 +325,44 @@ struct Effects final : runtime::Engine {
     const runtime::PersistenceChanges& persistence() const override { throw std::logic_error("persistence"); }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId, BlockPos) const override { throw std::logic_error("light"); }
 };
+
+CIRCUIT_TEST("play stream batches dense block changes by section within the peer frame budget") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play s(version);
+        const auto a = s.join(1, "alice");
+        s.tick();
+        s.packets(a);
+        Effects effects;
+        // Five sections contain more changes than the outbox can stage
+        // as individual frames. Cover negative X, Y and Z and cross Y=0.
+        for (int x = -16; x < 0; ++x)
+            for (int y = -64; y < 16; ++y)
+                for (int z = -16; z < 0; ++z)
+                    effects.feed.blocks.push_back({level, {x, y, z}, blocks::stone()});
+        effects.feed.blocks.push_back({level, {512, 0, 0}, blocks::stone()});
+        effects.feed.blocks.push_back({DimensionId::the_nether, {-1, 0, -1}, blocks::stone()});
+        s.sessions.publish(effects, s.out);
+        s.out.flush();
+
+        const auto id = s.id("section_blocks_update");
+        const auto frames = s.packets(a, {id, s.id("block_update")});
+        require(frames.size() == 5, "send one packet per observed section of this level");
+        const auto stone = protocol::ContentTables::for_protocol(s.bundle.protocol)->state_id("minecraft:stone", {}).value();
+        for (int section = -4; section <= 0; ++section) {
+            auto packet = protocol::open_packet(frames[section + 4]).value();
+            const auto position = packet.fields.i64().value();
+            require(packet.id == id && (position >> 20) == -1 && (position & 0xfffff) == (section & 0xfffff) &&
+                    packet.fields.varint().value() == 4096, "signed section and entry count");
+            for (int x = 0; x < 16; ++x)
+                for (int y = 0; y < 16; ++y)
+                    for (int z = 0; z < 16; ++z) {
+                        const auto entry = packet.fields.varlong().value();
+                        require((entry >> 12) == stone && (entry & 4095) == x * 256 + z * 16 + y, "wire order XZY");
+                    }
+            require(!packet.fields.remaining(), "exactly the section's final states");
+        }
+    }
+}
 
 CIRCUIT_TEST("play stream keeps independent block entity changes, restored chest parameters and sound exclusions") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {

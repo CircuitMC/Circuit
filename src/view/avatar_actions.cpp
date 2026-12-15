@@ -25,8 +25,9 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             a.respawning = true;
             auto eye = p.position;
             eye.y += 1.62;
-            admit(CloseContainer{p.key(), eye, {}, true}, {p.id});
-            admit(PlayerRespawn{p.key(), *a.spawn}, {p.id});
+            admit(CloseContainer{p.key(), eye, {}, true, client.window ? std::optional{client.window->pos} : std::nullopt}, {p.id});
+            client.window.reset();
+            admit(PlayerRespawn{p.key(), spawn_point(*a.spawn, engine)}, {p.id});
         }
         return true;
     }
