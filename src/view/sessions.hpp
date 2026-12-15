@@ -107,6 +107,18 @@ private:
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
 
+    struct Window {
+        std::int32_t id{}, state{};
+        contracts::BlockPos pos;
+        std::int32_t menu{};
+        std::vector<contracts::BlockPos> parts;
+        std::uint8_t leading{};
+        std::vector<std::optional<server::WireStack>> remote{};
+        std::optional<server::WireStack> carried{};
+        std::array<std::optional<std::int32_t>, 10> data{};
+        bool resync{};
+        [[nodiscard]] int size() const { return leading + (menu == 17 ? 0 : 36) + (menu == 7 ? 1 : 0); }
+    };
     struct Client {
         Clock::time_point sent;
         std::shared_ptr<AvatarView> avatar{};
@@ -121,7 +133,20 @@ private:
         std::map<int, std::optional<server::WireStack>> predictions{};
         std::set<int> dirty{};
         std::size_t grid_resends{};
+        std::int32_t next_window{1};
+        std::optional<Window> window{};
+        std::optional<net::ConnId> camera{};
         bool resync{}, experience{}, initialized{};
+        bool first_vitals{};
+        std::size_t advancements{};
+        std::array<contracts::ItemStack, contracts::player_slots - 5> book_items{};
+        std::vector<std::size_t> used{};
+        std::vector<std::uint64_t> returned{};
+        struct SentMap {
+            std::vector<gameplay::MapMarker> markers;
+            std::vector<std::uint8_t> colors;
+        };
+        std::map<int, SentMap> maps{};
         std::optional<contracts::Tick> levelup{};
         std::map<net::ConnId, std::int32_t> others{};
         std::optional<std::pair<contracts::BlockPos, contracts::Tick>> digging{};
@@ -134,8 +159,44 @@ private:
         std::int32_t count{};
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
+        std::optional<std::uint8_t> hand{};
+        bool dropped{}, closing{};
     };
+    static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
+    void open_window(const Player&, contracts::BlockPos, const runtime::Engine&, net::Outbox&);
+    void close_window(const Player&, net::Outbox&, bool notify);
+    bool spectator_action(Player&, const server::Intent&, const runtime::Engine&, net::Outbox&);
+    void follow(const runtime::Engine&, net::Outbox&);
+    bool menu_action(const Player&, const server::Intent&, bool pending, net::Outbox&);
+    void sync_window(const Player&, Client&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
     void pulse(net::Outbox& out);
+    void initial_inventory(const Player&, Client&, const gameplay::PlayerInventory&, net::Outbox&);
+    void first_vitals(const Player&, Client&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
+    const net::Bytes& recipe_data();
+    std::int32_t item_number(std::uint16_t) const;
+    bool has_book() const;
+    void book_start(const Player&, const gameplay::PlayerInventory&, net::Outbox&);
+    void known(const Player&, const std::vector<std::size_t>&, bool add);
+    void unlocks(const Player&, const server::Unlocks&, net::Outbox&);
+    void learn_from_book(const Player&, const contracts::ItemStack&, net::Outbox&);
+    void recipe_command(const Player&, const std::vector<std::string_view>&, net::Outbox&);
+    bool book_action(const Player&, const server::Intent&);
+    void recipe_event(const contracts::TraceRecord&, net::Outbox&);
+    void book_tick(const Player&, Client&, net::Outbox&, const runtime::Engine&);
+    net::Bytes recipes_;
+    std::array<std::vector<std::optional<std::size_t>>, 4> displays_;
+    std::map<std::size_t, std::pair<std::uint8_t, std::uint32_t>> rules_;
+    std::map<protocol::Uuid, server::PlayerBook> books_;
+    void broadcast(const net::Bytes& packet, net::Outbox& out) const;
+    void calendar_command(const Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
+    void clock_sync(const runtime::Engine&, net::Outbox&);
+    void weather(const runtime::Engine&, net::Outbox&);
+    void maps(const runtime::Engine&, net::Outbox&);
+    std::optional<contracts::Tick> last_clock_;
+    std::optional<std::int64_t> day_time_;
+    std::optional<bool> daylight_;
+    gameplay::Weather weather_{};
+
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
                 const runtime::Engine& engine, const Dispatch& fallback);
     void admit(contracts::CommandBody body, Action action);
