@@ -452,7 +452,7 @@ public:
             if (auto ok = read_sequences(file); !ok) return std::unexpected(ok.error());
         if (auto ok = read_maps(source / "data"); !ok) return std::unexpected(ok.error());
         if (fs::exists(source / "data")) note("saved data other than random sequences and maps (raids, scoreboards, world border) is not imported");
-        note("light and heightmaps are not imported; Circuit has no lighting engine");
+        note("light and heightmaps are not imported");
         // Containers that lost their data to unsupported content still need a block entity.
         for (const auto& [pos, raw] : result_.state.level(contracts::DimensionId::overworld).blocks) {
             const auto s = BlockState::decode(raw).value();

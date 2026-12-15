@@ -1,0 +1,86 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "serve.hpp"
+#include "world.hpp"
+#include "../src/net/server.hpp"
+#include "../src/view/sessions.hpp"
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+#include <thread>
+
+namespace circuit::app {
+
+void serve(const Config& config, std::shared_ptr<const server::ServerData> data) {
+    using namespace std::chrono;
+    using view::Sessions;
+    if (!config.offline) throw std::invalid_argument("offline login requires --offline or online-mode=false");
+    const auto& bundle = config.bundle();
+    net::ListenerConfig listener;
+    listener.version = config.version;
+    listener.motd = config.motd;
+    listener.max_players = static_cast<std::uint32_t>(config.players);
+    listener.max_connections = config.connections;
+    listener.timeout = seconds(config.login_timeout);
+    listener.offline_login = true;
+    listener.compression_threshold = config.compression;
+    listener.play_input = true;
+    listener.max_queued_bytes = config.queued_bytes;
+    listener.data = data;
+    net::BoundedInbox inbox({.sessions = config.connections});
+    net::Server server({{config.address, config.port}}, inbox, listener, true);
+    auto out = server.outbox();
+    World world(config, *data, World::Open::play);
+    auto& engine = world.engine();
+    Sessions sessions(bundle, {config.players, config.view, config.simulation, 128, world.next_ticket(),
+                               [&](const auto&) { return world.spawn(); }, config.game_mode,
+                               config.queued_bytes / 2, 10s, seconds(config.keep_alive_timeout), data,
+                               [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); }}, world.commands());
+    sessions.restore(engine.dump());
+    const auto take = [&] {
+        sessions.process(inbox, *out, engine, [&](auto, const Sessions::Player& p, const server::Intent& intent) {
+            const auto* move = std::get_if<server::intent::Move>(&intent);
+            if (!move || !move->position) return;
+            // Basic displacement and world bounds only. Collision and
+            // survival movement validation belong to the player rules.
+            const auto pos = *move->position;
+            if (std::hypot(pos.x - p.position.x, pos.y - p.position.y, pos.z - p.position.z) <= 10)
+                sessions.position(p.id, pos);
+        });
+    };
+    const auto advance = [&] {
+        sessions.prepare_tick(engine);
+        world.advance();
+    };
+
+    std::cerr << "Offline mode accepts unverified player identities.\n";
+    if (config.world.empty()) std::cerr << "No world directory configured. This world will not be saved.\n";
+    server.start();
+    const auto& bound = server.endpoints().front();
+    std::cout << "Serving " << bundle.id << " strict offline at " << bound.address << ":" << bound.port
+              << " tick " << engine.time() << std::endl;
+    auto next = Sessions::Clock::now();
+    auto active = next;
+    while (!server.stop_requested()) {
+        take();
+        const auto now = Sessions::Clock::now();
+        if (sessions.size()) active = now;
+        if (world.commands().size() || config.pause_seconds <= 0 || now - active < seconds(config.pause_seconds)) {
+            advance();
+            if (engine.time() % config.autosave == 0) world.save(sessions.next_ticket());
+        }
+        sessions.publish(engine, *out);
+        out->flush();
+        next = std::max(next + 50ms, Sessions::Clock::now());
+        std::this_thread::sleep_until(next);
+    }
+    // stop() joins every producer. Only then does one last prefix contain
+    // every outstanding disconnect, including those of a paused world.
+    server.stop();
+    take();
+    if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
+    if (world.commands().size()) advance();
+    world.save(sessions.next_ticket());
+    std::cout << "Stopped at tick " << engine.time() << std::endl;
+}
+
+} // namespace circuit::app

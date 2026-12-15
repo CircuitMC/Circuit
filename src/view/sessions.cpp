@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../server/server_data.hpp"
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
 #include <charconv>
@@ -57,8 +58,10 @@ void submit(CommandQueue& queue, std::initializer_list<CommandBody> group) {
 Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& commands)
     : bundle_(bundle), tables_(*protocol::ContentTables::for_protocol(bundle.protocol)),
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
-      config_(std::move(config)), commands_(commands), wire_(bundle.protocol), view_(bundle, self + 1, config_.soft_limit),
-      dimension_type_(server::registry_index(*server::synced_registries(bundle.protocol),
+      config_(std::move(config)), commands_(commands),
+      wire_(config_.data ? server::Wire(bundle.protocol, config_.data->components) : server::Wire(bundle.protocol)),
+      view_(bundle, self + 1, config_.soft_limit),
+      dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
@@ -117,6 +120,10 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out) {
     const auto uuid = player_uuid(identity.uuid);
     if (!uuid || request.main_hand > 1 || request.peer->protocol() != wire_.protocol()) {
         out.kick(id, "Invalid play session");
+        return;
+    }
+    if (config_.entity_occupied && config_.entity_occupied(*uuid)) {
+        out.kick(id, "Player UUID belongs to a world entity");
         return;
     }
     const auto duplicate = online_.find(*uuid);

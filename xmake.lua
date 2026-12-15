@@ -245,18 +245,26 @@ target_end()
 target("content_tests")
     set_kind("binary")
     set_default(false)
-    add_files("tests/content/*.cpp", "tests/view/*.cpp")
+    add_files("tests/content/*.cpp", "tests/view/*.cpp", "app/config.cpp", "app/world.cpp")
     add_deps("circuit_server", "circuit_oracle")
     on_config(function (target)
         target:add("defines", format('CIRCUIT_SOURCE_DIR="%s"', os.projectdir()))
     end)
 target_end()
 
+-- The offline server and its command-line tools always use strict rules.
+target("circuit-server")
+    set_kind("binary")
+    add_files("app/*.cpp")
+    add_deps("circuit_net")
+    add_syslinks("ssl", "crypto")
+target_end()
+
 -- Records, checks and compares circuit-trace fixtures on the oracle
 -- (tools/scenario.py, re-recording tests/fixtures/reference).
 target("circuit-fixture")
     set_kind("binary")
-    add_files("tools/fixture/*.cpp")
+    add_files("tools/fixture/*.cpp", "app/fixtures.cpp")
     add_deps("circuit_server", "circuit_oracle")
 target_end()
 

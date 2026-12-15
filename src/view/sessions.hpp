@@ -6,6 +6,8 @@
 #include <deque>
 #include <functional>
 
+namespace circuit::server { struct ServerData; }
+
 namespace circuit::view {
 
 // Overworld play sessions owned by the simulation thread. The caller owns
@@ -24,6 +26,8 @@ public:
         std::size_t soft_limit{std::numeric_limits<std::size_t>::max()};
         std::chrono::milliseconds keep_alive_interval{10000};
         std::chrono::milliseconds keep_alive_timeout{30000};
+        std::shared_ptr<const server::ServerData> data{};
+        std::function<bool(protocol::Uuid)> entity_occupied{};
     };
 
     struct Player {
@@ -56,6 +60,7 @@ public:
     std::uint64_t process(net::Inbox& inbox, net::Outbox& out, const runtime::Engine& engine,
                           const Dispatch& fallback = {}, Clock::time_point now = Clock::now());
     [[nodiscard]] std::size_t size() const { return players_.size(); }
+    [[nodiscard]] std::uint64_t next_ticket() const { return next_ticket_; }
     [[nodiscard]] const Player* find(net::ConnId id) const;
 
     // Only pass positions accepted by the movement rules. Raw client
