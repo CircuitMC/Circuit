@@ -803,6 +803,7 @@ ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data) 
         options.data = data ? data(bundle) : nullptr;
         options.level_random_seed = 0;
         options.sequence_seed = 0;
+        options.chunk_lifecycle = runtime::ChunkLifecycle::live;
         auto made = engine(bundle, seed, options, nullptr);
         return std::make_unique<EngineExecutor>(std::move(made), options.data);
     };

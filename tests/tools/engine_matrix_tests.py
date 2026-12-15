@@ -38,10 +38,10 @@ open boat_motion 1.21.8 1.21.4
         rows = list(engine_runs.expected_rows(catalogue, "oracle"))
         self.assertEqual(len(rows), len(set(rows)))
         self.assertEqual(Counter(r[0] for r in rows), {
-            "evidence_tests": 698, "content_tests": 489, "simulation_tests": 210,
+            "evidence_tests": 701, "content_tests": 495, "simulation_tests": 210,
             "storage_tests": 49, "anvil_tests": 41})
-        self.assertEqual(Counter(r[6] for r in rows), {"PASS": 1383, "UNSUPPORTED": 96, "KNOWN_MISMATCH": 8})
-        for version, count in [("java-1.21.4", 226), ("java-1.21.8", 231)]:
+        self.assertEqual(Counter(r[6] for r in rows), {"PASS": 1398, "UNSUPPORTED": 96, "KNOWN_MISMATCH": 2})
+        for version, count in [("java-1.21.4", 229), ("java-1.21.8", 234)]:
             traces = [r for r in rows if r[2] == version and r[5].startswith("harness")]
             self.assertEqual(Counter(r[3] for r in traces), {"official": count, "none": count})
             self.assertEqual(sum(r[6] == "UNSUPPORTED" for r in traces), 32)

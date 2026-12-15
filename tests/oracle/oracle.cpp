@@ -55,6 +55,7 @@ public:
         const auto before = block(pos);
         if (before.is_unloaded()) throw std::logic_error("oracle: write to unloaded position");
         if (!(gameplay::light_info(before) == gameplay::light_info(state))) ++lv().light_version;
+        if (o_.live_columns_ && phase_ == Phase::commands) lv().access.write(contracts::chunk_of(pos));
         const std::pair key{contracts::chunk_of(pos), (pos.y - world().min_y) >> 4};
         if (gameplay::ticks_section_randomly(before) && --lv().random_ticking[key] == 0) lv().random_ticking.erase(key);
         if (gameplay::ticks_section_randomly(state)) ++lv().random_ticking[key];
@@ -242,13 +243,16 @@ private:
 };
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data,
-               std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y)
-    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y) {}
+               std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
+               bool live_columns)
+    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns) {}
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump* state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
-               std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y)
-    : floor_y_(floor_y), bundle_(bundle), seed_(seed), sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
+               std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
+               bool live_columns)
+    : floor_y_(floor_y), live_columns_(live_columns), bundle_(bundle), seed_(seed),
+      sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
       ctx_(std::make_unique<Context>(*this)) {
     if (!bundle.rules) throw std::invalid_argument("oracle: bundle has no executable rules");
     if (floor_y_ && !bundle.shape(DimensionId::overworld).contains_y(*floor_y_))
@@ -263,8 +267,9 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump& state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
-               std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y)
-    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y) {}
+               std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
+               bool live_columns)
+    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns) {}
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
@@ -468,6 +473,12 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     if (time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
     failed_ = true; // Cleared only when the whole tick completes.
     if (identities_) identities_->begin(dump());
+    if (live_columns_) {
+        for (auto& lv : levels_) {
+            lv.access = {};
+            for (const auto& [id, e] : lv.entities) lv.access.entity(e, time_);
+        }
+    }
     ++time_;
     appearances_.clear();
     trace_.clear();
@@ -606,7 +617,8 @@ void Oracle::apply_levels(DimensionId level) {
         const auto c = key.pos;
         const auto current = lv.level(c);
         const auto it = desired.find(key);
-        const auto levels = it == desired.end() ? ChunkLevels{} : it->second;
+        auto levels = it == desired.end() ? ChunkLevels{} : it->second;
+        if (it == desired.end() && lv.access.holds(c)) levels = {33, 33};
         const auto want = status_of(levels.load);
         if (const auto known = lv.chunks.find(c); known != lv.chunks.end()) known->second.levels = levels;
         if (current == want) continue;
@@ -645,7 +657,7 @@ void Oracle::apply_levels(DimensionId level) {
                 else ctx_->record(TraceKind::entity_removed, cell, id.value, static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
             }
             lv.chunks[c].level = ChunkLevel::unloaded;
-            lv.chunks[c].saved_at = time_ + 1;
+            lv.chunks[c].saved_at = live_columns_ ? time_ : time_ + 1;
             lv.chunks[c].resumes = 0;
             ++lv.light_version;
         } else {

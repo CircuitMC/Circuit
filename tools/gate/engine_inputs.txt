@@ -54,6 +54,7 @@ fixture anvils_falling_far basic 1.21.8 1.21.4
 fixture anvils_falling_more basic 1.21.8 1.21.4
 fixture arrow_flight basic 1.21.8 1.21.4
 fixture arrow_life basic 1.21.8 1.21.4
+fixture arrow_reload basic 1.21.8 1.21.4
 fixture arrow_tnt basic 1.21.8 1.21.4
 fixture bamboo_growth basic 1.21.8 1.21.4
 fixture barrel_containers basic 1.21.8 1.21.4
@@ -247,6 +248,7 @@ fixture tnt_drops basic 1.21.8 1.21.4
 fixture tnt_duper basic 1.21.8 1.21.4
 fixture tnt_duper_corners basic 1.21.8 1.21.4
 fixture tnt_duper_edges basic 1.21.8 1.21.4
+fixture tnt_duper_reload basic 1.21.8 1.21.4
 fixture tnt_duper_turns basic 1.21.8 1.21.4
 fixture tnt_duper_wall basic 1.21.8 1.21.4
 fixture tnt_entity_order basic 1.21.8 1.21.4
@@ -259,6 +261,7 @@ fixture tnt_obsidian basic 1.21.8 1.21.4
 fixture tnt_power basic 1.21.8 1.21.4
 fixture tnt_redstone_ignition basic 1.21.8 1.21.4
 fixture tnt_reload basic 1.21.8 1.21.4
+fixture tnt_reload_pending basic 1.21.8 1.21.4
 fixture tnt_void basic 1.21.8 1.21.4
 fixture tnt_water basic 1.21.8 1.21.4
 fixture tnt_water_current basic 1.21.8 1.21.4
@@ -282,7 +285,4 @@ fixture xp_merge_more loot 1.21.8 1.21.4
 fixture xp_ores loot 1.21.8 1.21.4
 
 # First mismatches in the open directories. These are never passes.
-open arrow_reload 1.21.8 1.21.4
 open boat_motion 1.21.8 1.21.4
-open tnt_duper_reload 1.21.8 1.21.4
-open tnt_reload_pending 1.21.8 1.21.4

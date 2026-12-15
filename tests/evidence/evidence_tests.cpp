@@ -1838,6 +1838,7 @@ int main(int argc, char** argv) {
             }
             for (const auto& entry : fs::directory_iterator(fixtures / "open-skeletons")) {
                 const auto name = entry.path().filename().string();
+                if (name == "README.md") continue;
                 const bool traced = fs::exists(fixtures / directory / name);
                 require(traced != refused.contains(name),
                         std::format("{}: {} needs a trace or a NOT_APPLICABLE entry, not both", directory, name));

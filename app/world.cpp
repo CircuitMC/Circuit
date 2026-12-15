@@ -48,12 +48,14 @@ void disjoint(const fs::path& a, const fs::path& b) {
         throw std::invalid_argument("source and destination must be separate directories");
 }
 
-// Version 3 uses typed tickets. In version 1 there were no data packs.
+// Version 4 records the live chunk lifecycle. Versions 1-3 and worlds
+// without server metadata replay under the original lifecycle. Version 3
+// introduced typed tickets, version 2 data packs.
 std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t admission, std::uint64_t ticket,
                               const std::string& fingerprint) {
     if (admission > INT64_MAX || ticket > INT32_MAX) throw std::overflow_error("world counters exhausted");
     protocol::Writer w;
-    w.varint(3).i32(floor).i32(spawn.x).i32(spawn.y).i32(spawn.z)
+    w.varint(4).i32(floor).i32(spawn.x).i32(spawn.y).i32(spawn.z)
         .i64(static_cast<std::int64_t>(admission)).i32(static_cast<std::int32_t>(ticket)).string(fingerprint, 64);
     return w.take();
 }
@@ -88,6 +90,7 @@ void check_items(const server::Wire& wire, const storage::Recovery& recovery) {
 runtime::EngineOptions World::options() const {
     runtime::EngineOptions result;
     result.data = data_.game;
+    result.chunk_lifecycle = lifecycle_;
     result.overworld_floor_y = config_.floor_y;
     return result;
 }
@@ -122,12 +125,13 @@ void World::restore(storage::Recovery& recovery) {
     extras_ = std::move(recovery.checkpoint.extras);
     std::uint64_t admission = 1;
     std::string fingerprint = "none";
+    lifecycle_ = runtime::ChunkLifecycle::legacy;
     if (const auto it = extras_.find(metadata); it != extras_.end()) {
         protocol::Reader r(it->second);
         const auto v = r.varint(), floor = r.i32(), x = r.i32(), y = r.i32(), z = r.i32();
         const auto counter = r.i64();
         const auto ticket = r.i32();
-        if (!v || *v < 1 || *v > 3 || !floor || !bundle_.world.contains_y(*floor) || !x || !y || !z ||
+        if (!v || *v < 1 || *v > 4 || !floor || !bundle_.world.contains_y(*floor) || !x || !y || !z ||
             !counter || *counter < 1 || !ticket || *ticket < 2)
             throw std::runtime_error("invalid server metadata");
         if (*v >= 2) {
@@ -137,6 +141,7 @@ void World::restore(storage::Recovery& recovery) {
         }
         if (r.remaining()) throw std::runtime_error("trailing server metadata");
         typed_ = *v >= 3;
+        if (*v >= 4) lifecycle_ = runtime::ChunkLifecycle::live;
         config_.floor_y = *floor;
         spawn_ = {*x, *y, *z};
         ticket_ = static_cast<std::uint32_t>(*ticket);
@@ -159,6 +164,14 @@ void World::restore(storage::Recovery& recovery) {
 
 void World::initialize() {
     const auto state = engine_->dump();
+    if (lifecycle_ == runtime::ChunkLifecycle::legacy) {
+        // Finish replay with the recorded rules before switching. Publish
+        // a first live checkpoint here so the startup save below also has
+        // a live fallback if its header is lost after the next log append.
+        lifecycle_ = runtime::ChunkLifecycle::live;
+        engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+        save(ticket_);
+    }
     auto enqueue = [&](CommandBody body, DimensionId level = overworld) {
         if (!commands_.admit(std::move(body), level)) throw std::runtime_error("cannot initialize server commands");
     };
@@ -184,6 +197,7 @@ void World::initialize() {
 
 void World::save(std::uint64_t next_ticket) {
     if (!directory_) return;
+    if (lifecycle_ != runtime::ChunkLifecycle::live) throw std::logic_error("cannot save a historical replay");
     extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket, data_.fingerprint());
     require(directory_->checkpoint_columns({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
                                             engine_->dump(), extras_}));
@@ -246,6 +260,7 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     if (!imported) throw std::runtime_error(imported.error());
     runtime::EngineOptions options;
     options.data = data.game;
+    options.chunk_lifecycle = runtime::ChunkLifecycle::live;
     options.overworld_floor_y = config.floor_y;
     runtime::server_engine_factory()(bundle, imported->report.seed, options, &imported->state);
     auto extra = encode(config.floor_y, imported->report.spawn, 1, 1000, data.fingerprint());

@@ -41,6 +41,7 @@ private:
     contracts::BlockPos spawn_;
     std::uint32_t ticket_{1000};
     bool typed_{true};
+    runtime::ChunkLifecycle lifecycle_{runtime::ChunkLifecycle::live};
     std::optional<contracts::Tick> checked_{};
     std::set<protocol::Uuid> occupied_;
 };

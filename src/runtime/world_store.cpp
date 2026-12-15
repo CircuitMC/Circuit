@@ -293,7 +293,8 @@ std::vector<ScheduledTick> ColumnStore::drain(TickList list, Tick now, std::size
     return due;
 }
 
-void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick now, const std::function<void()>& drop_cursor) {
+void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick now,
+                             const std::function<void()>& drop_cursor, bool live_columns) {
     visit(pos);
     const auto next = gameplay::status_of(levels.load);
     auto it = columns_.find(pos);
@@ -335,7 +336,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         returning_.erase(pos);
         if (column.payload)
             for (auto& entity : column.payload->entities) entity->returns = 0;
-        record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, now + 1, 0};
+        record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, live_columns ? now : now + 1, 0};
     } else {
         record.level = next;
         record.load = levels.load;
