@@ -6,6 +6,10 @@
     "WG6"
   ],
   "impl": "partial",
-  "evidence": "none",
-  "note": "A one-layer stone floor only"
+  "evidence": "documented",
+  "note": "The legacy stone floor and explicit, feature-free plains flat layers have separate save representations. Layers start at the overworld minimum Y. See docs/SERVER.md and docs/PERSISTENCE.md.",
+  "deviations": [
+    "Flat terrain is limited to supported default block states and a solid top with room for the player.",
+    "Other presets, structure generation, decoration and custom biome selection are not implemented."
+  ]
 }

@@ -26,9 +26,11 @@ public:
                  const gameplay::WorldDump* state)
         : bundle_(bundle),
           oracle_(state ? std::make_unique<Oracle>(bundle, seed, *state, options.data, options.level_random_seed, options.sequence_seed,
-                                                  options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live)
+                                                  options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
+                                                  options.flat_layers)
                         : std::make_unique<Oracle>(bundle, seed, options.data, options.level_random_seed, options.sequence_seed,
-                                                  options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live)),
+                                                  options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
+                                                  options.flat_layers)),
           after_(oracle_->dump()), before_(after_) {}
 
     void advance(const std::vector<contracts::Command>& commands) override {

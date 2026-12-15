@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/runtime/strict.hpp>
+
+namespace {
+using namespace circuit::test;
+namespace runtime = circuit::runtime;
+constexpr auto versions = {"java-1.21.4", "java-1.21.8"};
+constexpr auto surface = DimensionId::overworld;
+
+// A level-33 ticket loads exactly this column, without simulation.
+AddTicket border(std::uint32_t id, ChunkPos pos) { return {id, pos, 0, TicketType::unknown, 33}; }
+
+struct Terrain {
+    const VersionBundle& bundle;
+    runtime::EngineOptions options;
+    std::unique_ptr<runtime::Engine> strict, oracle;
+    Admissions admit;
+
+    Terrain(const VersionBundle& b, FlatLayers layers, const WorldDump* saved = nullptr) : bundle(b) {
+        options.chunk_lifecycle = runtime::ChunkLifecycle::live;
+        options.flat_layers = std::move(layers);
+        open(saved);
+    }
+
+    void open(const WorldDump* saved) {
+        strict = runtime::strict_engine_factory()(bundle, 7, options, saved);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, options, saved);
+        require(strict->dump() == oracle->dump(), "matching terrain at startup");
+    }
+
+    WorldDump step(std::vector<Command> commands = {}) {
+        strict->advance(commands);
+        oracle->advance(commands);
+        auto state = strict->dump();
+        require(state == oracle->dump(), "matching blocks, levels and random tick state");
+        require(strict->trace() == oracle->trace() && strict->events() == oracle->events(), "matching ordered effects");
+        require(strict->changes() == oracle->changes() && strict->persistence() == oracle->persistence(),
+                "matching net changes and dirty columns");
+        require(strict->light_candidates() == oracle->light_candidates(), "matching light candidates");
+        return state;
+    }
+};
+
+CIRCUIT_TEST("flat layers span sections and columns with next-tick skylight across the seam") {
+    constexpr ChunkKey left{surface, {-1, -1}}, right{surface, {0, -1}};
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        const auto y = b.world.min_y;
+        Terrain t(b, {{"minecraft:bedrock", 1}, {"minecraft:dirt", 2}, {"minecraft:air", 29},
+                      {"minecraft:obsidian", 1}, {"minecraft:glass", 1}});
+        const auto first = t.step(t.admit({border(1, left.pos), border(2, right.pos), border(3, left.pos), border(4, left.pos)},
+            [](auto i) { return i == 3 ? DimensionId::the_end : i == 2 ? DimensionId::the_nether : surface; }));
+        require(first.overworld().blocks.size() == 2 * 5 * 256 && first.level(DimensionId::the_nether).blocks.empty() &&
+                first.level(DimensionId::the_end).blocks.empty(), "non-air rows in only the overworld");
+        const auto registered = [&](std::string_view name) {
+            const auto block = registry::find_block(b.schema.content_release, name).value();
+            return BlockState::registered(registry::block(block).default_state);
+        };
+        require(state_at(first, {-16, y, -16}) == registered("minecraft:bedrock") &&
+                state_at(first, {15, y + 2, -1}) == registered("minecraft:dirt"), "release-specific bottom rows");
+        require(t.strict->changes().blocks.size() == first.overworld().blocks.size() &&
+                t.strict->persistence().columns.size() == 4 && of_kind(t.strict->trace(), TraceKind::block_changed).empty(),
+                "generation publishes columns without placement reactions");
+        const BlockPos roof{-1, y + 32, -1}, below{-1, y + 31, -1}, across{0, y + 31, -1};
+        for (const auto& engine : {t.strict.get(), t.oracle.get()}) {
+            const auto column = engine->column(left).value();
+            require(column.min_y == y && column.sections[0] && !column.sections[1] && column.sections[2],
+                    "an entire air section stays sparse");
+            require(!column.light_tick && column.light.empty() && engine->light(surface, roof).second == 0,
+                    "no light baseline before the first load");
+            require(engine->block(surface, roof) == blocks::obsidian() && engine->block(surface, below) == blocks::air() &&
+                    engine->block(surface, {0, y + 33, -1}) == blocks::glass(), "ordered rows across zero");
+        }
+        t.step(t.admit({place(roof, blocks::air())}));
+        require(t.strict->light(surface, below).second == 0 && t.oracle->light(surface, below).second == 0,
+                "opening the roof still samples the previous opaque layer");
+        const auto lit = t.step();
+        for (const auto& key : {left, right}) {
+            require(std::ranges::contains(t.strict->light_candidates(), key), "relight both sides of the boundary");
+            const auto column = t.strict->column(key).value();
+            require(column.light_tick == 2 && column.light == t.oracle->column(key)->light,
+                    "all sky and block light nibbles match");
+        }
+        require(t.strict->light(surface, below).second == 15 && t.strict->light(surface, across).second == 14,
+                "sky through glass and a hole reaches the adjacent column");
+        const auto seam = t.strict->column(right)->light;
+        t.open(&lit);
+        for (const auto& engine : {t.strict.get(), t.oracle.get()}) {
+            const auto restored = engine->column(right).value();
+            require(restored.light_tick == lit.time && restored.light == seam && engine->light_candidates().empty(),
+                    "restored terrain supplies a fresh light baseline without a new edit");
+        }
+    }
+}
+
+CIRCUIT_TEST("flat layers keep imported empty columns and edits through reload and generate independently of order") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        const auto y = b.world.min_y;
+        const FlatLayers layers{{"minecraft:stone", 1}, {"minecraft:air", b.world.height - 4}, {"minecraft:glass", 1}};
+        WorldDump imported;
+        imported.next_entity_id = 1;
+        imported.level(surface).chunks.push_back({{-2, 0}, 0, ChunkLevel::unloaded});
+        Terrain a(b, layers, &imported), reverse(b, layers, &imported);
+        const auto old = border(1, {-2, 0}), first = border(2, {-1, 0}), second = border(3, {0, 0});
+        a.step(a.admit({old, first}));
+        reverse.step(reverse.admit({old, second}));
+        const auto loaded = a.step(a.admit({second}));
+        require(loaded == reverse.step(reverse.admit({first})), "opposite load orders produce identical state");
+        const BlockPos hole{-1, y, 0}, top{0, y + b.world.height - 3, 0};
+        require(loaded.overworld().blocks.size() == 2 * 2 * 256 && state_at(loaded, {-17, y, 0}) == blocks::air() &&
+                state_at(loaded, hole) == blocks::stone() && state_at(loaded, top) == blocks::glass(),
+                "the oldest empty column stays empty, new ones retain two blocks of headroom");
+        a.step(a.admit({place(hole, blocks::air())}));
+        const auto saved = a.step(a.admit({RemoveTicket{2}}));
+        require(!a.strict->column({surface, first.center}), "the edited column unloaded");
+        a.open(&saved);
+        const auto resumed = a.step(a.admit({first, border(4, {1, 0})}));
+        require(a.strict->block(surface, hole) == blocks::air() && state_at(resumed, {-17, y, 0}) == blocks::air() &&
+                state_at(resumed, top) == blocks::glass() && state_at(resumed, {16, y, 0}) == blocks::stone() &&
+                a.strict->changes().blocks.size() == 2 * 256, "only the newly reached column generates after recovery");
+    }
+}
+
+CIRCUIT_TEST("flat layers register grass for random ticks on first load and after restore") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        Terrain grass(b, {{"minecraft:grass_block", 1}}), dirt(b, {{"minecraft:dirt", 1}});
+        const auto first = grass.step(grass.admit({ticket(1, {}, 0)}));
+        const auto inert = dirt.step(dirt.admit({ticket(1, {}, 0)}));
+        require((first.overworld().random_tick != inert.overworld().random_tick) ==
+                (b.rules->random_ticks == RandomTickRange::entity_ticking), "release-specific activation without a player");
+        const PlayerPresence near{{1, 2}, {1.5, 2, 1.5}};
+        const auto active = grass.step(grass.admit({near}));
+        const auto control = dirt.step(dirt.admit({near}));
+        require(active.overworld().random_tick != control.overworld().random_tick, "nearby grass consumes position draws");
+        Terrain resumed(b, grass.options.flat_layers, &active);
+        require(grass.step() == resumed.step(), "restoring grass preserves the active sections and random sequence");
+    }
+}
+
+CIRCUIT_TEST("flat layers reject conflicting or invalid generators at construction and recovery") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        Terrain valid(b, {{"minecraft:stone", 1}});
+        const auto saved = valid.step(valid.admit({border(1, {})}));
+        for (const auto& factory : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+            for (bool restore : {false, true}) {
+                const auto reject = [&](runtime::EngineOptions options) {
+                    try { factory(b, 7, options, restore ? &saved : nullptr); }
+                    catch (const std::invalid_argument&) { return; }
+                    require(false, "invalid terrain must be rejected before use");
+                };
+                auto mixed = valid.options;
+                mixed.overworld_floor_y = b.world.min_y;
+                reject(mixed);
+                auto invalid = valid.options;
+                invalid.flat_layers.push_back({"minecraft:air", 1});
+                reject(invalid);
+            }
+        }
+    }
+}
+} // namespace

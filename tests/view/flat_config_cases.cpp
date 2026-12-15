@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../app/config.hpp"
+#include "../support/check.hpp"
+
+namespace {
+using namespace circuit;
+using test::require;
+
+const std::string type = "level-type=minecraft:flat\n";
+const std::string grass =
+    R"({"biome":"minecraft:plains","lakes":false,"features":false,"structure_overrides":[],)"
+    R"("layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},)"
+    R"({"block":"minecraft:grass_block","height":1}]})";
+const std::string gap =
+    R"({ "layers" : [{"height":1,"block":"minecraft:bedrock"},{"height":13,"block":"minecraft:stone"},)"
+    R"({"height":3,"block":"minecraft:air"},{"block":"minecraft:sandstone","height":2},)"
+    R"({"block":"minecraft:glass","height":1}], "features": false, "structure_overrides": [],)"
+    R"("lakes":false, "biome":"minecraft:plains" })";
+
+std::string generator(const std::string& json) { return "generator-settings=" + json + "\n"; }
+
+void reject(const std::string& input) {
+    try {
+        (void)app::parse_config(input).bundle();
+    } catch (const std::invalid_argument&) {
+        return;
+    }
+    require(false, input);
+}
+
+CIRCUIT_TEST("server config selects explicit flat layers after reading all version and generator options") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto release = std::string("game-version=") + version + "\n";
+        const auto old = app::parse_config(release);
+        const auto floor = app::parse_config(release + "floor-y=-61\n");
+        require(!old.explicit_floor && !old.flat_type && old.flat_layers.empty() && floor.explicit_floor &&
+                !floor.flat_type && floor.flat_layers.empty() && floor.floor_y == old.floor_y, "opt-in only");
+        const auto a = app::parse_config(release + type + generator(grass));
+        const auto b = app::parse_config(generator(gap) + type + release);
+        require(a.flat_type && b.flat_type && !a.explicit_floor && !b.explicit_floor &&
+                a.bundle().protocol == old.bundle().protocol && b.bundle().protocol == old.bundle().protocol,
+                "the final game version selects the registry");
+        require(a.flat_layers == gameplay::FlatLayers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 2},
+                                                       {"minecraft:grass_block", 1}}, "grass surface");
+        require(b.flat_layers == gameplay::FlatLayers{{"minecraft:bedrock", 1}, {"minecraft:stone", 13},
+                {"minecraft:air", 3}, {"minecraft:sandstone", 2}, {"minecraft:glass", 1}}, "gap spans sections");
+    }
+}
+
+CIRCUIT_TEST("server config bounds generator settings while allowing escaped JSON strings") {
+    auto json = grass;
+    json.replace(json.find("height"), 6, R"(h\u0065ight)");
+    json.replace(json.find("minecraft:bedrock"), 17, R"(minecraft:bedro\u0063k)");
+    json.resize(128 * 1024, ' ');
+    const auto settings = app::parse_config(type + generator(json));
+    require(settings.flat_layers == app::parse_config(type + generator(grass)).flat_layers &&
+            settings.bundle().protocol == 772, "valid escapes and inclusive input limit");
+    reject(type + generator(json + " "));
+    reject(type + generator(R"({"layers":[[[[null]]]]})"));
+}
+
+CIRCUIT_TEST("server config rejects ambiguous terrain and unsupported generator options") {
+    const auto settings = generator(grass);
+    reject(type);
+    reject(settings);
+    reject("level-type=flat\n" + settings);
+    reject("level-type=minecraft:normal\n" + settings);
+    reject(type + settings + "floor-y=-61\n");
+    reject("floor-y=0\n" + settings + type);
+    reject(type + type + settings);
+    reject(type + settings + generator(gap));
+    for (auto json : {"null", "{}", "[]", "{", "false", "1"}) reject(type + generator(json));
+    reject(type + generator(grass + " true"));
+    const auto invalid = [](std::string_view find, std::string_view replacement) {
+        auto json = grass;
+        json.replace(json.find(find), find.size(), replacement);
+        reject(type + generator(json));
+    };
+    invalid(R"("lakes":false,)", "");
+    invalid(R"("lakes":false)", R"("lakes":0)");
+    invalid(R"("lakes":false)", R"("lakes":true)");
+    invalid(R"("features":false)", R"("features":"false")");
+    invalid(R"("features":false)", R"("features":true)");
+    invalid(R"("features":false)", R"("features":false,"features":true)");
+    invalid("features", "lakes");
+    invalid("minecraft:plains", "minecraft:desert");
+    invalid("[]", "null");
+    invalid("[]", R"(["minecraft:villages"])");
+    invalid("structure_overrides", "structures");
+    invalid("{", R"({"extra":false,)");
+    invalid("layers", "other");
+    invalid(R"("height":1)", R"("height":1,"extra":false)");
+    invalid(R"("height":1)", R"("height":1,"height":2)");
+    invalid(R"("height":1)", R"("block":"minecraft:stone")");
+    invalid(R"("minecraft:bedrock")", "false");
+}
+
+CIRCUIT_TEST("server config validates flat layer heights, names and spawn clearance for both versions") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto input = [&](const std::string& layers) {
+            auto json = grass;
+            const auto at = json.rfind('[') + 1;
+            json.replace(at, json.rfind(']') - at, layers);
+            return type + generator(json) + "game-version=" + version + "\n";
+        };
+        reject(input(""));
+        reject(input("null"));
+        reject(input("{}"));
+        const auto stone = [](const std::string& height) { return R"({"block":"minecraft:stone","height":)" + height + "}"; };
+        for (auto height : {"0", "-1", "1.2", "1.0000000000000000001", "1e2", "2147483648", "1e999",
+                            "true", "null", R"("1")", "[]", "{}"})
+            reject(input(stone(height)));
+        for (auto block : {"stone", "minecraft:air", "minecraft:water", "minecraft:chest", "minecraft:grass_block[snowy=true]"})
+            reject(input(std::string(R"({"height":1,"block":")") + block + R"("})"));
+        const auto max = app::parse_config(input(stone("1"))).bundle().world.height - 2;
+        (void)app::parse_config(input(stone(std::to_string(max)))).bundle();
+        auto rows = stone("1");
+        for (int i = 1; i < max; ++i) rows += "," + stone("1");
+        const auto repeated = app::parse_config(input(rows));
+        require(repeated.flat_layers.size() == static_cast<std::size_t>(max), "one layer per row");
+        (void)repeated.bundle();
+        reject(input(rows + "," + stone("1")));
+        reject(input(stone(std::to_string(max)) + "," + stone("1")));
+    }
+}
+} // namespace

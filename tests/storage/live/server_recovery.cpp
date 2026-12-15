@@ -672,4 +672,98 @@ CIRCUIT_TEST("server world bounds reserve a recoverable admission after the fina
         }
     }
 }
+
+CIRCUIT_TEST("layered worlds retain the generator through a journal and reject configuration drift") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        app::Config c;
+        c.version = version;
+        c.world = temp.path;
+        c.rules["spawnChunkRadius"] = 0;
+        c.flat_type = true;
+        c.flat_layers = {{"minecraft:bedrock", 1}, {"minecraft:air", 17}, {"minecraft:stone", 1}};
+        const auto& bundle = c.bundle();
+        const auto data = server::load_server_data(bundle, {}).value();
+        const auto top = bundle.world.min_y + 18;
+        {
+            World w(c, data, World::Open::play);
+            require(w.spawn().y == top + 1., "new spawn stands on the last layer");
+            w.advance();
+            w.save(1010);
+            w.commands().admit(ticket(1040, {-1, 0}, 0)).value();
+            w.advance();
+        }
+        storage::PosixFilesystem fs;
+        {
+            storage::WorldDirectory directory(fs, c.world, c.version, std::string(bundle.rules->id));
+            const auto recovered = directory.recover().value().value();
+            const auto& metadata = recovered.checkpoint.extras.at("circuit:server");
+            require(metadata.front() == std::byte{5} && recovered.inputs.size() == 1, "v5 plus one journal tick");
+        }
+        const auto before = fs.read_file(c.world / "manifest").value();
+        auto bare = c;
+        bare.flat_type = false;
+        bare.flat_layers.clear();
+        {
+            World w(bare, data, World::Open::existing);
+            require(w.spawn().y == top + 1. && w.engine().time() == 2, "recover before another writable open");
+        }
+        auto changed = c;
+        changed.flat_layers.front().block = "minecraft:obsidian";
+        auto legacy = bare;
+        legacy.explicit_floor = true;
+        legacy.floor_y = top;
+        for (const auto* other : {&changed, &legacy}) {
+            bool refused = false;
+            try { World invalid(*other, data, World::Open::play); } catch (const std::invalid_argument&) { refused = true; }
+            require(refused && fs.read_file(c.world / "manifest").value() == before, "reject edits before publishing");
+        }
+        { World w(bare, data, World::Open::play); w.advance(); w.save(1050); }
+        World w(c, data, World::Open::existing);
+        require(w.spawn().y == top + 1. && w.engine().time() == 3, "save the recovered layers even without config");
+    }
+}
+
+CIRCUIT_TEST("layer metadata is bounded and cannot silently replace a legacy floor") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        app::Config c;
+        c.version = version;
+        c.rules["spawnChunkRadius"] = 0;
+        const auto& b = c.bundle();
+        const auto data = server::load_server_data(b, {}).value();
+        for (int failure = 0; failure != 6; ++failure) {
+            Temp temp;
+            c.world = temp.path;
+            { World w(c, data, World::Open::play); }
+            storage::PosixFilesystem fs;
+            if (failure > 0) {
+                storage::WorldDirectory dir(fs, c.world, c.version, std::string(b.rules->id));
+                auto saved = dir.recover().value().value().checkpoint;
+                auto& bytes = saved.extras.at("circuit:server");
+                require(bytes.front() == std::byte{4}, "legacy config retains its previous encoding");
+                bytes[0] = std::byte{5};
+                protocol::Writer extra;
+                if (failure == 1) extra.varint(0);
+                if (failure == 2) extra.varint(b.world.height + 1);
+                if (failure == 3) extra.varint(1).string("minecraft:stone", 64);
+                if (failure == 4) extra.varint(1).string("minecraft:stone", 64).varint(1);
+                if (failure == 5) extra.varint(1).string("minecraft:unknown", 64).varint(4);
+                const auto suffix = extra.take();
+                bytes.insert(bytes.end(), suffix.begin(), suffix.end());
+                dir.checkpoint_columns(std::move(saved)).value();
+            }
+            auto settings = c;
+            if (!failure) {
+                settings.flat_type = true;
+                settings.flat_layers = {{"minecraft:bedrock", 1}};
+            }
+            const auto before = fs.read_file(c.world / "manifest").value();
+            bool refused = false;
+            try { World invalid(settings, data, World::Open::play); }
+            catch (const std::invalid_argument&) { refused = true; }
+            catch (const std::runtime_error&) { refused = true; }
+            require(refused && fs.read_file(c.world / "manifest").value() == before, "no generator substitution");
+        }
+    }
+}
 } // namespace

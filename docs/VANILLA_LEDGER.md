@@ -225,7 +225,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Biome allocation | C7 | missing, none | missing, none | Every column is plains |
 | Caves, carvers and aquifers | C7 | missing, none | missing, none |  |
 | Surface rules | C7 | missing, none | missing, none |  |
-| World presets (default, flat, large biomes, amplified, single biome, debug) | C7 | partial, none | partial, none | A one-layer stone floor only |
+| World presets (default, flat, large biomes, amplified, single biome, debug) | C7 | partial, documented | partial, documented | Flat terrain is limited to supported default block states and a solid top with room for the player.; Other presets, structure generation, decoration and custom biome selection are not implemented.; The legacy stone floor and explicit, feature-free plains flat layers have separate save representations. Layers start at the overworld minimum Y. See docs/SERVER.md and docs/PERSISTENCE.md. |
 
 ### V09 Structures and decoration
 
