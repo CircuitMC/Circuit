@@ -129,9 +129,16 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
     }
     for (auto id : batch.forgot)
         for (const auto& [subject, _] : clients_.at(id).others) pending[id].insert(subject);
+    decltype(moved_) deferred;
     for (const auto& [id, subjects] : pending) {
         auto& client = clients_.at(id);
         if (!client.initialized) continue;
+        // The new body must receive its inventory and vitals before
+        // tracking other players again.
+        if (client.avatar && client.avatar->new_body) {
+            deferred.insert(id);
+            continue;
+        }
         const auto here = players_.at(id).position;
         for (auto subject : subjects) {
             if (id == subject) continue;
@@ -168,7 +175,7 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
             out.send(id, wire_.player_data(it->second, data));
         }
     }
-    moved_.clear();
+    moved_ = std::move(deferred);
 }
 
 server::WireStack Sessions::stack(const ItemStack& item) const {
@@ -202,6 +209,9 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             if (c.advancements != count) c.experience = true;
             c.advancements = count;
         }
+        // A completed fruit waits one command verdict for its destination.
+        // Publish the debit after the teleport, together with the hand.
+        if (c.avatar && c.avatar->fruit) continue;
         const bool orb = std::exchange(c.collected_orb, false);
         if (!c.window && !c.resync && !c.experience && !c.health_after_slots &&
             c.dirty.empty() && c.predictions.empty()) continue;
@@ -290,7 +300,8 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (avatars()) {
             for (const auto& [id, client] : clients_) {
                 if (!client.avatar) continue;
-                if (auto release = std::exchange(client.avatar->released, {})) {
+                if (const auto release = client.avatar->released; release && !client.avatar->fruit) {
+                    client.avatar->released.reset();
                     server::Wire::PlayerData data{};
                     data.living = *release;
                     const auto packet = wire_.player_data(players_.at(id).number, data);

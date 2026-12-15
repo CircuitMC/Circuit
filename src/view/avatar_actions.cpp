@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar.hpp"
 #include "sessions.hpp"
+#include "../server/server_data.hpp"
 #include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
@@ -86,8 +87,6 @@ void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
     auto& client = clients_.at(p.id);
     auto& a = AvatarView::of(client.avatar);
     if (a.charge < INT32_MAX) ++a.charge;
-    if (a.shield_wait) --a.shield_wait;
-    if (a.fruit_wait) --a.fruit_wait;
     if (!a.use || a.use->admission) return;
     auto& use = *a.use;
     const auto& stack = client.items[use.slot];
@@ -103,7 +102,11 @@ void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
     if (use.left > 0) return;
     auto eye = p.position;
     eye.y += p.sneaking ? 1.27 : 1.62;
-    const auto result = commands_.admit(ConsumeItem{p.key(), use.slot, stack, p.profile.game_mode == 1, eye},
+    const auto* game = config_.data ? config_.data->game.get() : nullptr;
+    using enum gameplay::food::Special;
+    const auto special = gameplay::food::of(stack.item)->special;
+    use.with_components = game && game->item_effects_of && (special == stew || special == potion || special == ominous);
+    const auto result = commands_.admit(ConsumeItem{p.key(), use.slot, stack, p.profile.game_mode == 1, eye, use.with_components},
                                         DimensionId::overworld);
     if (!result) throw std::overflow_error("item use admission failed");
     use.admission = *result;

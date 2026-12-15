@@ -6,7 +6,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/physics.hpp>
-#include <circuit/gameplay/potions.hpp>
+#include "../server/consumption.hpp"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -91,26 +91,38 @@ std::uint8_t flags(const effects::Level& level, bool added) {
                                      (level.icon ? 4 : 0) | (added ? 8 : 0));
 }
 
-void commanded_effects(const Sessions::Player& p, AvatarView& view, const Wire& wire, net::Outbox& out,
-                       LivingState& visible, Changed& changed) {
-    for (const auto& effect : view.effect_commands) {
-        if (effect.player != p.key() || effect.id >= effects::count || visible.dead) continue;
-        if (!effect.duration) {
-            if (living::clear(visible, effect.id)) {
-                changed.insert(effect.id);
-                out.send(p.id, wire.remove_mob_effect(p.number, effect.id));
+// Keep the last visible state until there is an actual command or
+// completed use. The final state is reconciled after the tick countdown.
+struct EffectUpdates {
+    const Sessions::Player& p;
+    const Wire& wire;
+    net::Outbox& out;
+    const LivingState& previous;
+    std::optional<LivingState> shown;
+    Changed changed;
+
+    void apply(std::uint8_t id, effects::Level level, const auto& sound) {
+        if (id >= effects::count || previous.dead) return;
+        if (!shown) shown = previous;
+        if (!level.duration) {
+            if (living::clear(*shown, id)) {
+                changed.insert(id);
+                out.send(p.id, wire.remove_mob_effect(p.number, id));
             }
-            continue;
+            return;
         }
-        const auto added = !living::amplifier(visible, effect.id);
-        if (!living::give(visible, effect.id, {effect.amplifier, effect.duration, effect.ambient,
-                                              !effect.hidden, !effect.hidden})) continue;
-        changed.insert(effect.id);
-        const auto& level = std::ranges::find(visible.effects, effect.id, &effects::Effect::id)->levels.front();
-        out.send(p.id, wire.update_mob_effect(p.number, effect.id, level.amplifier, level.duration, flags(level, added)));
+        const auto added = !living::amplifier(*shown, id);
+        if (!living::give(*shown, id, level)) return;
+        changed.insert(id);
+        const auto& active = std::ranges::find(shown->effects, id, &effects::Effect::id)->levels.front();
+        out.send(p.id, wire.update_mob_effect(p.number, id, active.amplifier, active.duration, flags(active, added)));
+        if (!added) return;
+        static const auto bad = effects::id("bad_omen"), trial = effects::id("trial_omen"), raid = effects::id("raid_omen");
+        if (id == bad) sound(Sound::bad_omen);
+        else if (id == trial) sound(Sound::trial_omen);
+        else if (id == raid) sound(Sound::raid_omen);
     }
-    view.effect_commands.clear();
-}
+};
 
 void effects_changed(const Sessions::Player& p, const Wire& wire, net::Outbox& out,
                      const std::vector<effects::Effect>& before, const std::vector<effects::Effect>& now,
@@ -184,7 +196,8 @@ void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t 
     auto& view = AvatarView::of(clients_.at(subject.id).avatar);
     if (!view.previous) return;
     view.observed.insert(viewer);
-    if (const auto d = difference(initial(), view.data)) out.send(viewer, wire_.player_data(number, *d));
+    const auto data = difference(initial(), view.data);
+    if (data) out.send(viewer, wire_.player_data(number, *data));
     equip slots;
     for (std::uint8_t i = 0; i < view.equipment.size(); ++i)
         if (!view.equipment[i].empty()) slots.emplace_back(i, stack(view.equipment[i]));
@@ -192,6 +205,9 @@ void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t 
     for (const auto type : view.known) current.push_back(view.attributes[static_cast<unsigned>(type)]);
     if (!current.empty()) out.send(viewer, wire_.update_attributes(number, current));
     if (!slots.empty()) out.send(viewer, wire_.set_equipment(number, slots));
+    // The first update is also broadcast to players already tracking
+    // the newcomer. Later observers get only the initial snapshot.
+    if (view.fresh && data) out.send(viewer, wire_.player_data(number, *data));
 }
 
 void Sessions::avatar_finish(Player& p, net::Outbox& out) {
@@ -229,6 +245,7 @@ void Sessions::avatar_finish(Player& p, net::Outbox& out) {
         a.changed.clear();
     }
     a.observed.clear();
+    a.fresh = a.new_body = false;
     if (std::exchange(a.pending_death, false)) {
         if (const auto seen = followers_.find(p.id); seen != followers_.end())
             for (const auto viewer : seen->second) out.send(viewer, wire_.entity_event(p.number, 3));
@@ -296,15 +313,29 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         out.send(p.id, wire_.respawn({p.number, config_.max_players, p.view_distance, config_.simulation_distance,
                                       dimension_type_, avatar.game_mode}));
     }
+    a.fresh = fresh;
+    a.new_body = respawn;
+    a.hurt_velocity |= std::exchange(a.next_velocity, false);
     a.respawning = false;
     if (life.dead) a.use.reset();
-    if (const auto fruit = std::exchange(a.fruit, std::nullopt); fruit && fruit->second == avatar.position && !life.dead) {
-        client.awaiting_resume = true;
-        out.send(p.id, wire_.entity_event(p.number, 46));
-        viewers([&](auto id, int n) { out.send(id, wire_.entity_event(n, 46)); });
-        out.send(nearby(fruit->first, 16), out.share(wire_.player_sound(Sound::chorus_teleport, fruit->first, 1, 1,
-                                                                      static_cast<std::int64_t>(sound_seed_++))));
+    if (a.shield_wait && !--a.shield_wait) out.send(p.id, wire_.cooldown("minecraft:shield", 0));
+    if (a.fruit_wait && !--a.fruit_wait) out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", 0));
+    if (const auto fruit = std::exchange(a.fruit, std::nullopt); fruit && !life.dead) {
+        if (fruit->second == avatar.position) {
+            client.awaiting_resume = true;
+            a.fruit_origin = fruit->first;
+        } else out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", a.fruit_wait));
     }
+    const LivingState empty;
+    const auto& previous = fresh ? empty : a.previous->living;
+    EffectUpdates updates{p, wire_, out, previous, {}, {}};
+    for (const auto& effect : a.effect_commands) {
+        if (effect.player != p.key()) continue;
+        updates.apply(effect.id, {effect.amplifier, effect.duration, effect.ambient, !effect.hidden, !effect.hidden}, sound);
+    }
+    a.effect_commands.clear();
+    for (const auto& packet : a.effect_feedback) out.send(p.id, packet);
+    a.effect_feedback.clear();
     if (a.use && !a.use->shield) {
         auto& use = *a.use;
         const auto* c = food::of(use.stack.item);
@@ -315,33 +346,29 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             });
             if (applied) {
                 out.send(p.id, wire_.entity_event(p.number, 9));
+                // The settled command, never a client prediction, drives
+                // presentation. Data-less hosts retain tag 42 and its
+                // individual follow-up inputs.
+                using enum food::Special;
+                if (c->special == potion || c->special == stew || c->special == ominous) {
+                    const auto levels = use.with_components ? config_.data->game->item_effects_of(use.stack)
+                                                            : server::consumed_effects(wire_.components(), use.stack);
+                    for (const auto& [id, level] : levels) {
+                        if (!use.with_components)
+                            admit(PlayerEffect{p.key(), id, level.amplifier, level.duration, !level.particles, level.ambient}, {p.id});
+                        else if (c->special != potion || !effects::instant(id))
+                            updates.apply(id, level, sound);
+                    }
+                    if (c->special == ominous) sound(Sound::ominous_bottle);
+                }
                 if (c->food()) {
                     sound(eating(*c), true, 1, Wire::SoundCategory::neutral);
                     sound(Sound::burp, true, 0.5f);
-                }
-                // Only use the stack's version-specific components after the
-                // matching consumption succeeded. Effects are ordinary inputs.
-                const auto& codec = wire_.components();
-                const auto& patch = use.stack.components;
-                const auto give = [&](const protocol::ComponentCodec::ItemEffect& e) {
-                    if (e.effect < 0 || e.effect >= static_cast<int>(effects::count) || e.amplifier < 0 ||
-                        e.amplifier > 255 || !e.duration || e.duration < effects::infinite) return;
-                    const auto effect = static_cast<std::uint8_t>(e.effect);
-                    admit(PlayerEffect{p.key(), effect, e.amplifier, effects::instant(effect) ? 1 : e.duration,
-                                       !e.particles, e.ambient}, {p.id});
-                };
-                if (c->special == food::Special::stew)
-                    for (const auto& e : codec.stew_effects_of(patch)) give(e);
-                if (c->special == food::Special::potion) {
-                    if (const auto potion = codec.potion_of(patch))
-                        for (const auto& e : potions::effects(*potion))
-                            if (const auto id = effects::id(e.effect)) give({*id, e.amplifier, e.duration});
-                    for (const auto& e : codec.potion_effects_of(patch)) give(e);
-                }
-                if (c->special == food::Special::ominous) {
-                    const auto amplifier = std::clamp(codec.varint_of(patch, "ominous_bottle_amplifier").value_or(0), 0, 4);
-                    give({effects::id("bad_omen").value(), amplifier, 120000, false, false, true});
-                    sound(Sound::ominous_bottle);
+                    // Guaranteed effects use the item's order. Conditional
+                    // ones come solely from the observed tick below.
+                    for (const auto& e : c->effects)
+                        if (e.probability == 1)
+                            if (const auto id = effects::id(e.effect)) updates.apply(*id, {e.amplifier, e.duration}, sound);
                 }
                 if (c->special == food::Special::teleport) {
                     const auto destination = chorus_destination(bundle_, engine, avatar.position,
@@ -350,26 +377,16 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
                         admit(PlayerPresence{p.key(), *destination, false, true, p.held}, {p.id});
                         a.fruit = {avatar.position, *destination};
                     }
-                    a.fruit_wait = 20;
-                    out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", 20));
+                    a.fruit_wait = destination ? 21 : 20;
+                    if (!destination) out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", 20));
                 }
             }
             a.use.reset();
         }
     }
 
-    Changed changes;
-    const LivingState empty;
-    const auto& previous = fresh ? empty : a.previous->living;
-    LivingState presented;
-    const auto* before = &previous;
-    if (!a.effect_commands.empty()) {
-        presented = previous;
-        commanded_effects(p, a, wire_, out, presented, changes);
-        before = &presented;
-    }
-    for (const auto& packet : a.effect_feedback) out.send(p.id, packet);
-    a.effect_feedback.clear();
+    auto& changes = updates.changed;
+    const auto* before = updates.shown ? &*updates.shown : &previous;
     const auto tick = std::exchange(a.events, {});
     a.hold_health = tick.attacked;
     const auto key = p.key();
@@ -407,7 +424,8 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     if (!fresh && data.living != a.data.living && !(data.living.value_or(0) & 1))
         a.released = a.data.living = data.living;
     if (auto d = difference(fresh ? initial() : a.data, data, repeat)) {
-        out.send(p.id, wire_.player_data(p.number, *d));
+        if (respawn) a.respawn_data.push_back(wire_.player_data(p.number, *d));
+        else out.send(p.id, wire_.player_data(p.number, *d));
         viewers([&](auto id, int n) { out.send(id, wire_.player_data(n, *d)); });
     }
     a.data = std::move(data);
@@ -480,6 +498,14 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         else std::erase(speed, attributes::sprinting);
     }
     a.changed = std::exchange(a.next_attributes, {});
+    // A reduced health cap must reach the player before the vitals it
+    // clamped. Other delayed changes keep their end-of-tick ordering.
+    if (!fresh && client.health && std::get<0>(*client.health) > life.health &&
+        std::ranges::find(a.changed, Attribute::max_health, &attributes::Instance::attribute) != a.changed.end()) {
+        out.send(p.id, wire_.update_attributes(p.number, a.changed));
+        viewers([&](auto id, int n) { out.send(id, wire_.update_attributes(n, a.changed)); });
+        a.changed.clear();
+    }
     for (std::size_t i = 0; i < attrs.size(); ++i) {
         auto& prop = attrs[i];
         const auto type = prop.attribute;
@@ -511,7 +537,10 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             (fresh ? a.changed : a.next_attributes).push_back(prop);
         }
     }
-    if (fresh && a.returning && !a.changed.empty()) out.send(p.id, wire_.update_attributes(p.number, a.changed));
+    if (fresh && a.returning && !a.changed.empty()) {
+        if (respawn) a.respawn_data.push_back(wire_.update_attributes(p.number, a.changed));
+        else out.send(p.id, wire_.update_attributes(p.number, a.changed));
+    }
     a.attributes = std::move(attrs);
     a.previous = avatar;
 }

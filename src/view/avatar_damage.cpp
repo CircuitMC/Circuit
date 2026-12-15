@@ -138,7 +138,7 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, net:
         if (const auto seen = followers_.find(p.id); seen != followers_.end())
             for (const auto viewer : seen->second) out.send(viewer, packet);
         sound(killed ? Sound::death : pain(harm));
-        a.hurt_velocity = !killed && harm != Harm::drown;
+        a.next_velocity |= harm != Harm::drown;
         a.hold_health |= harm == Harm::fall;
     }
     if (killed) avatar_death(p, harm, flags & hurt_event::long_fall, nullptr, out);
