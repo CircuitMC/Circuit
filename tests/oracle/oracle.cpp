@@ -472,10 +472,18 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     appearances_.clear();
     trace_.clear();
     gameplay::Ignitions ignitions;
+    gameplay::AvatarPoses poses;
     auto weather_rng = weather_stream(seed_, time_);
     // Light during this tick follows the blocks as they are now, at its start.
     for (const auto level : contracts::level_order) {
         auto& lv = at(level);
+        // Client/drown: a ceiling placed this tick still meets standing
+        // eyes once. The following tick begins in the smaller space.
+        if (bundle_.rules->id == contracts::player_rules && !lv.presences.empty()) {
+            ctx_->use_level(level);
+            for (const auto& [key, p] : lv.presences)
+                if (!p.spectator) poses.sample(*ctx_, key, p.position);
+        }
         auto& snap = light_[static_cast<std::size_t>(level)];
         if (snap && snap->version == lv.light_version) continue;
         if (!snap) snap = std::make_unique<LightSnapshot>();
@@ -505,7 +513,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
             if (!dead) ticket_result = std::unexpected(dead.error());
             else for (const auto& key : *dead) at(c.dimension).presences.erase(key);
         } else if (gameplay::avatar_input(c.body)) {
-            const auto presence = gameplay::apply_avatar(*ctx_, c.body);
+            const auto presence = gameplay::apply_avatar(*ctx_, c.body, poses);
             if (!presence) ticket_result = std::unexpected(presence.error());
             else {
                 if (std::holds_alternative<contracts::PlayerRespawn>(c.body)) ignitions.erase(presence->player);
@@ -566,7 +574,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         run_block_events(level);
         if (awake && bundle_.rules->id == contracts::player_rules && !at(level).presences.empty()) {
             ctx_->begin_root(Phase::entities, 0);
-            gameplay::tick_avatars(*ctx_, at(level).presences);
+            gameplay::tick_avatars(*ctx_, at(level).presences, poses);
         }
         if (awake) run_entities(level);
         if (awake) run_block_entities(level);

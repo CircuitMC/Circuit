@@ -69,6 +69,7 @@ inline constexpr std::uint64_t hit = 1, fresh = 2, killed = 4, critical = 8, str
 // requires presentation, including a lethal second hit in the cooldown.
 namespace hurt_event {
 inline constexpr std::uint64_t fresh = 1 << 8, killed = 1 << 9, long_fall = 1 << 10, big_fall = 1 << 11;
+inline constexpr std::uint64_t sound_only = 1 << 12; // a landing with fallDamage disabled
 } // namespace hurt_event
 
 // Sounds the rules play (sound_played), whatever the protocol's sound ids.
