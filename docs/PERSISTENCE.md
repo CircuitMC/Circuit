@@ -18,6 +18,10 @@ Before changing builds, stop the old server cleanly and back up the complete dir
 
 The `circuit:server` checkpoint extension has its own version. Versions 1–3 and worlds without that extension replay their journal with the original immediate unload policy. On the first writable startup, Circuit validates the recovered ticket counter and publishes two generations of version 4 metadata before accepting new live journal records. This keeps the fallback on the correct lifecycle. A flag after the pack fingerprint records whether untyped tickets still need startup cleanup. Reopening before the first live tick preserves pending cleanup. Read-only recovery leaves the old metadata in place.
 
+A custom [flat generator](SERVER.md) uses version 5 of the same extension. It appends a layer count and the bottom-to-top list of block resource locations and heights. A new world starts the player above the last layer. The spawn coordinates of an imported world are stored separately. Circuit checks the layer names, total height, surface and player clearance before replaying the journal. A column first reached during replay uses the saved generator. Loading an existing column preserves its edits, including blocks that were removed.
+
+You can omit the generator settings when reopening a layered world. A different layer list or an explicit legacy `floor-y` on that world is rejected. You also cannot apply a new layer list to an existing single-floor save. Older servers that read only versions 1–4 cannot open the layered format. New single-floor worlds still use version 4.
+
 Anvil import and writable startup check that the entire start ticket, including its border ring, fits inside the world border before publishing a checkpoint. A zero `spawnChunkRadius` needs no ticket. If a stored radius would extend beyond the border, the world remains available for read-only recovery and export. A live radius change must pass the same check before Circuit logs the tick or removes the previous ticket.
 
 ## Column generations
@@ -231,6 +235,8 @@ A world directory written by an earlier release (version 6 checkpoints, format 1
 
 ## Anvil import and export
 
+For a supported, feature-free plains [superflat generator](https://minecraft.wiki/w/Superflat), Circuit uses the layers from `level.dat` when generating previously unexplored columns. The generator settings must be explicit and use the [supported blocks and options](SERVER.md). Import rejects conflicting settings supplied by the caller. A single stone layer above optional air can use the earlier floor representation. Other generators are outside this conversion. The existing columns of such a world can still be imported subject to the content limits below. New columns in that case use Circuit's floor generator, so exploration will diverge from the original world.
+
 ```bash
 xmake run circuit-server --import-anvil /path/to/java-world --world "$PWD/worlds/imported"
 xmake run circuit-server --export-anvil /path/to/new-java-world --world "$PWD/worlds/imported"
@@ -284,7 +290,7 @@ The report lists every replacement. Substitution changes behavior: for example, 
 - the order of creation of block entities and entities in the source world. Circuit orders them by chunk position.
 
 Positions and motion are kept as the doubles they are; motion is limited to 64 blocks per tick on each axis. Item ages are kept, -32768 (never) included; an entity's tick count, which the format does not save, starts again at 0. Export writes the following and leaves light and heightmaps to the game:
-- `level.dat`, with a superflat generator that matches the server's floor height;
+- `level.dat`, with a superflat generator matching the saved layer stack or single stone floor;
 - `data/random_sequences.dat`;
 - region files, written with zlib compression, and entity region files;
 - `minecraft:plains` as the biome of every section.
