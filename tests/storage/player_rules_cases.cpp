@@ -8,7 +8,9 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/world_directory.hpp>
+#include <algorithm>
 #include <limits>
+#include <span>
 
 namespace {
 using namespace circuit::test;
@@ -209,6 +211,86 @@ CIRCUIT_TEST("avatar selection and rejoin use the latest accepted movement in th
             actual->advance(admit({PlayerResume{key, 1}}, [](auto) { return nether; }));
             require(actual->player(key)->avatar == avatar && of_kind(actual->events(), TraceKind::command_rejected).size() == 1,
                     "resume cannot teleport to a different dimension");
+        }
+    }
+}
+
+CIRCUIT_TEST("avatar resume uses tag 53 in replay 25 and WAL 18 only") {
+    constexpr PlayerKey who{0x8786858483828180ULL, 0x1716151413121110ULL};
+    const TickInput input{1, {{0x2726252423222120ULL, PlayerResume{who, 8}, nether}}};
+    // A round trip alone cannot detect a tag or field order change in both codecs.
+    constexpr std::uint8_t record[]{
+        1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, // Tick and command count.
+        0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 53, 1, // Admission, tag, dimension.
+        0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87,
+        0x10, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16, 0x17, 8};
+    const auto expected = std::as_bytes(std::span{record});
+    require(std::ranges::equal(encode_tick_input(input), expected) && decode_tick_input(expected).value() == input,
+            "tag 53 and exact player key and slot");
+    require(!decode_tick_input(expected, {}, true, true, true, false), "legacy tick decoder refuses resume");
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        const std::string rules(player_rules);
+        const ReplayLog log{id, rules, 7, {input}, std::string(bundle.rules->block_registry)};
+        const auto bytes = encode_replay(log).value();
+        require(bytes.size() >= expected.size() && bytes.at(4) == std::byte{25} &&
+                std::ranges::equal(std::span(bytes).last(expected.size()), expected) && decode_replay(bytes).value() == log,
+                "replay 25 player payload");
+
+        MemoryFilesystem fs;
+        {
+            storage::WorldDirectory dir(fs, "/wal", id, rules, ns);
+            dir.checkpoint({id, rules, 7, initial(), {}}).value();
+            dir.append(input, true).value();
+        }
+        auto durable = fs.crashed();
+        const auto files = durable.list("/wal").value();
+        const auto segment = std::ranges::find_if(files, [](const auto& name) { return name.starts_with("wal-"); });
+        require(segment != files.end(), "durable segment");
+        const auto wal = durable.read_file(Path("/wal") / *segment).value();
+        constexpr std::size_t offset = 16 + 8; // Segment header, then record length and checksum.
+        require(wal.size() == offset + expected.size() && wal.at(7) == std::byte{18} &&
+                std::ranges::equal(std::span(wal).subspan(offset), expected), "WAL 18 player payload");
+        const auto recovered = storage::WorldDirectory(durable, "/wal", id, rules, ns).recover().value().value();
+        require(recovered.inputs == std::vector{input} && recovered.notes.empty(), "synced command survives a crash");
+
+        const std::string legacy(identity_rules);
+        storage::WorldDirectory old(fs, "/legacy", id, legacy, ns);
+        old.checkpoint({id, legacy, 7, initial(), {}}).value();
+        require(!old.append(input, true) && !old.last_tick(), "v13 refuses resume without advancing the log");
+        old.append({1, {}}, true).value();
+    }
+}
+
+CIRCUIT_TEST("avatar resume restores spectator presence from the last accepted move after a restart") {
+    const Vec3 last{4.25, 1, 2.5};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto state = initial();
+        for (const auto& factory : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory(),
+                                    runtime::server_engine_factory()}) {
+            auto engine = factory(bundle, 7, {}, &state);
+            Admissions admit;
+            engine->advance(admit({ticket(1, {}, 0), PlayerPresence{key, spawn, true}}));
+            const auto mixed = admit({PlayerMove{key, last, 80, -29, true, true}, PlayerMove{key, {199, 1, 1}, 37, 2},
+                                      PlayerResume{key, 8}, PlayerResume{key, 9}, PlayerPresence{key, {}, false, false}});
+            engine->advance(mixed);
+            const auto bad = of_kind(engine->events(), TraceKind::command_rejected);
+            require(bad.size() == 2 && bad[0].a == mixed[1].admission && bad[0].b == static_cast<unsigned>(ErrorCode::out_of_reach) &&
+                    bad[1].a == mixed[3].admission && bad[1].b == static_cast<unsigned>(ErrorCode::invalid_argument),
+                    "reject the invalid move and slot in order");
+            auto expected = engine->player(key).value().avatar.value();
+            require(expected.position == last && expected.held == 8 && expected.yaw == 80 && expected.pitch == -29 &&
+                    expected.on_ground && expected.sprinting && expected.game_mode == 3 && engine->dump().level(ow).presences.empty(),
+                    "offline spectator pose");
+            const storage::Checkpoint base{id, std::string(player_rules), 7, engine->dump(), {}};
+            const auto saved = storage::decode_checkpoint(storage::encode_checkpoint(base), {.expected_entity_namespace = ns}).value();
+            engine = factory(bundle, 7, {}, &saved.state);
+            engine->advance(admit({PlayerResume{key, 8}}));
+            ++expected.living.ticks_alive;
+            const auto presence = engine->dump().level(ow).presences.at(0);
+            require(engine->player(key)->avatar == expected && presence.player == key && presence.position == last &&
+                    presence.spectator && presence.held == 8, "resume preserves spectator mode and pose");
         }
     }
 }
