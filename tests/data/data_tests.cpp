@@ -181,6 +181,62 @@ int main() {
         require(!r && r.error().find("is not the official 1.21.8 server jar") != std::string::npos, r ? "loaded" : r.error());
     });
 
+    suite.run("built-in experiments require an official jar and a plain name", [] {
+        TempDir dir;
+        write(dir.path / "pack.mcmeta", meta(81));
+        const auto no_jar = data::DataPacks::load(bundle(), {{}, {dir.path}}, lookup, "trade_rebalance");
+        require(!no_jar && no_jar.error().contains("requires the official server jar"), "external pack cannot stand in for jar");
+        const auto invalid = data::DataPacks::load(bundle(), {dir.path, {}}, lookup, "../trade_rebalance");
+        require(!invalid && invalid.error().contains("invalid built-in pack name"), "refuse paths before reading the jar");
+    });
+
+    suite.run("built-in experiments isolate each release and preserve pack precedence", [] {
+        for (const auto& [id, variable] : {std::pair{"java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8"}, std::pair{"java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4"}}) {
+            const char* jar = circuit::test::official_jar(variable);
+            if (!jar) continue;
+            const auto& b = **circuit::contracts::BundleRegistry::find(id);
+            const auto all = [](std::string_view, std::string_view) -> std::optional<bool> { return true; };
+            const auto base = data::DataPacks::load(b, {jar, {}}, all).value();
+            require(base.packs().size() == 1 && !base.resources("datapacks"), "nested packs are not vanilla resources");
+            require(!base.tag("enchantment", "trades/desert_common"), "vanilla has no experimental trade tag");
+            const auto* village = base.tag("worldgen/structure", "on_desert_village_maps");
+            require(bool(village) == (b.game_version == "1.21.8"), "structure tag moved to vanilla after 1.21.4");
+            const auto* chest = "minecraft:chests/abandoned_mineshaft";
+            const auto& loot = base.resources("loot_table")->at(chest);
+            std::set<std::string> fingerprints{base.fingerprint()};
+            std::set<std::string> digests;
+            for (std::string_view name : {"minecart_improvements", "redstone_experiments", "trade_rebalance"}) {
+                const auto packs = data::DataPacks::load(b, {jar, {}}, all, name);
+                require(packs.has_value(), packs ? "" : packs.error());
+                require(packs->packs().size() == 2 && packs->packs()[0].sha256 == base.packs()[0].sha256 &&
+                            packs->packs()[1].name == name, "exactly one selected built-in pack after vanilla");
+                require(digests.insert(packs->packs()[1].sha256).second && fingerprints.insert(packs->fingerprint()).second,
+                        "identity includes the feature declaration even without data files");
+                if (name == "trade_rebalance") {
+                    require(packs->tag("enchantment", "trades/desert_common") && packs->tag("worldgen/structure", "on_desert_village_maps"),
+                            "trade tags visible in both versions");
+                    const auto* providers = packs->resources("enchantment_provider");
+                    require(providers && providers->contains("minecraft:trades/desert_armorer_boots_4"), "trade provider");
+                    require(packs->resources("loot_table")->at(chest) != loot, "trade pack overrides vanilla loot");
+                } else {
+                    require(packs->packs()[1].files == 0 && packs->tags() == base.tags() &&
+                                *packs->resources("loot_table") == *base.resources("loot_table"), "feature-only experiment");
+                }
+            }
+            TempDir dir;
+            write(dir.path / "pack.mcmeta", meta(b.schema.data_pack_format));
+            write(dir.path / "data/minecraft/loot_table/chests/abandoned_mineshaft.json", "{}");
+            write(dir.path / "data/minecraft/tags/enchantment/trades/desert_common.json", R"({"replace":true,"values":[]})");
+            const auto user = data::DataPacks::load(b, {jar, {dir.path}}, all, "trade_rebalance").value();
+            require(user.packs().size() == 3 && user.packs()[1].name == "trade_rebalance" && user.packs()[2].name == dir.path.filename(),
+                    "external pack follows the built-in experiment");
+            const auto* tag = user.tag("enchantment", "trades/desert_common");
+            require(tag && tag->empty() && user.resources("loot_table")->at(chest) == "{}", "external pack has the last word");
+            const auto missing = data::DataPacks::load(b, {jar, {}}, all, "unknown");
+            require(!missing && missing.error().contains("unknown built-in pack"), "unknown pack refused");
+        }
+    });
+
     // With the operator's official jars (optional: CIRCUIT_VANILLA_JAR_1_21_8,
     // CIRCUIT_VANILLA_JAR_1_21_4), the built-in pack loads.
     suite.run("the official built-in pack, when a jar is given", [] {

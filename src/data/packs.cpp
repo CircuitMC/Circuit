@@ -50,9 +50,23 @@ struct PackFiles {
     std::string language; // the jar's English language file (JSON), when it has one
 };
 
+// Digest a pack directory in path order. Built-in experiments include
+// pack.mcmeta so two feature-only experiments cannot share a digest.
+std::string digest(const std::map<std::string, std::string>& files) {
+    std::vector<std::byte> all;
+    for (const auto& [path, text] : files) {
+        for (const auto c : path) all.push_back(static_cast<std::byte>(c));
+        all.push_back(std::byte{0});
+        for (const auto c : text) all.push_back(static_cast<std::byte>(c));
+        all.push_back(std::byte{0});
+    }
+    return hex_digest(all, EVP_sha256());
+}
+
 // pack.mcmeta must declare the bundle's data pack format, or a supported
 // range that includes it; filters and overlays are not supported yet.
-std::expected<void, std::string> check_meta(std::string_view text, const contracts::VersionBundle& bundle, const std::string& origin) {
+std::expected<void, std::string> check_meta(std::string_view text, const contracts::VersionBundle& bundle,
+                                             const std::string& origin, std::string_view experiment = {}) {
     const auto meta = Json::parse(text);
     if (!meta || meta->kind() != Json::Kind::object) return std::unexpected(std::format("{}: invalid pack.mcmeta", origin));
     const auto* pack = meta->find("pack");
@@ -60,6 +74,14 @@ std::expected<void, std::string> check_meta(std::string_view text, const contrac
     if (!format || format->kind() != Json::Kind::number) return std::unexpected(std::format("{}: pack.mcmeta has no pack_format", origin));
     for (const auto* field : {"filter", "overlays"})
         if (meta->find(field)) return std::unexpected(std::format("{}: pack {} are not supported yet", origin, field == std::string_view("filter") ? "filters" : "overlays"));
+    if (!experiment.empty()) {
+        const auto* features = meta->find("features");
+        const auto* enabled = features ? features->find("enabled") : nullptr;
+        if (!enabled || enabled->kind() != Json::Kind::array || enabled->items().size() != 1 ||
+            enabled->items()[0].kind() != Json::Kind::string ||
+            enabled->items()[0].as_string() != std::format("minecraft:{}", experiment))
+            return std::unexpected(std::format("{}: pack.mcmeta does not enable minecraft:{}", origin, experiment));
+    }
     const int want = bundle.schema.data_pack_format;
     bool ok = static_cast<int>(format->as_number()) == want;
     if (const auto* range = pack->find("supported_formats")) {
@@ -84,7 +106,10 @@ std::expected<void, std::string> check_meta(std::string_view text, const contrac
     return {};
 }
 
-std::expected<PackFiles, std::string> vanilla_pack(const fs::path& jar, const contracts::VersionBundle& bundle) {
+constexpr std::string_view experiments = "data/minecraft/datapacks/";
+
+std::expected<std::vector<PackFiles>, std::string> vanilla_packs(const fs::path& jar, const contracts::VersionBundle& bundle,
+                                                                 std::string_view experiment) {
     auto bytes = read_file(jar);
     if (!bytes) return std::unexpected(bytes.error());
     const auto sha1 = hex_digest(*bytes, EVP_sha1());
@@ -116,18 +141,40 @@ std::expected<PackFiles, std::string> vanilla_pack(const fs::path& jar, const co
     if (!id || *id != bundle.game_version || number("protocol_version") != bundle.protocol || number("world_version") != bundle.data_version
         || !data_format || static_cast<int>(data_format->as_number()) != bundle.schema.data_pack_format)
         return std::unexpected(std::format("{}: version.json does not describe {}", jar.string(), bundle.id));
-    PackFiles out;
-    out.info = {"vanilla", jar.string(), hex_digest(*bytes, EVP_sha256()), 0};
+    std::vector<PackFiles> out(1);
+    out.front().info = {"vanilla", jar.string(), hex_digest(*bytes, EVP_sha256()), 0};
+    std::string prefix;
+    if (!experiment.empty()) {
+        prefix = std::format("{}{}/", experiments, experiment);
+        const auto* entry = inner->find(prefix + "pack.mcmeta");
+        if (!entry) return std::unexpected(std::format("{}: unknown built-in pack '{}'", bundle.id, experiment));
+        const auto metadata = inner->read(*entry, 1 << 20);
+        if (!metadata) return std::unexpected(metadata.error());
+        auto& selected = out.emplace_back();
+        selected.info.name = experiment;
+        selected.info.origin = jar.string() + "!/" + prefix;
+        auto text = text_of(*metadata);
+        if (auto ok = check_meta(text, bundle, selected.info.origin, experiment); !ok) return std::unexpected(ok.error());
+        selected.files.emplace("pack.mcmeta", std::move(text));
+    }
     for (const auto& e : inner->entries()) {
-        // The built-in pack; the experimental packs inside it are profiles.
-        if (!e.name.starts_with("data/") || e.name.starts_with("data/minecraft/datapacks/") || !e.name.ends_with(".json")) continue;
+        if (!e.name.starts_with("data/") || !e.name.ends_with(".json")) continue;
+        const bool nested = e.name.starts_with(experiments);
+        if (nested && (prefix.empty() || !e.name.starts_with(prefix))) continue;
+        const auto path = std::string_view(e.name).substr(nested ? prefix.size() : 0);
+        if (!path.starts_with("data/")) continue;
         auto content = inner->read(e, std::size_t{16} << 20);
         if (!content) return std::unexpected(content.error());
-        out.files.emplace(e.name, text_of(*content));
+        (nested ? out.back() : out.front()).files.emplace(path, text_of(*content));
     }
-    out.info.files = out.files.size();
+    if (!experiment.empty()) {
+        auto& selected = out.back();
+        selected.info.sha256 = digest(selected.files);
+        selected.files.erase("pack.mcmeta");
+    }
+    for (auto& pack : out) pack.info.files = pack.files.size();
     if (const auto* lang = inner->find("assets/minecraft/lang/en_us.json"))
-        if (auto content = inner->read(*lang, std::size_t{16} << 20)) out.language = text_of(*content);
+        if (auto content = inner->read(*lang, std::size_t{16} << 20)) out.front().language = text_of(*content);
     return out;
 }
 
@@ -167,15 +214,7 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
             out.files.emplace(fs::relative(it->path(), root).generic_string(), text_of(*content));
         }
     if (ec) return std::unexpected(std::format("{}: {}", root.string(), ec.message()));
-    // A directory's digest covers its files in path order.
-    std::vector<std::byte> all;
-    for (const auto& [path, text] : out.files) {
-        for (const auto c : path) all.push_back(static_cast<std::byte>(c));
-        all.push_back(std::byte{0});
-        for (const auto c : text) all.push_back(static_cast<std::byte>(c));
-        all.push_back(std::byte{0});
-    }
-    out.info = {root.filename().string(), root.string(), hex_digest(all, EVP_sha256()), out.files.size()};
+    out.info = {root.filename().string(), root.string(), digest(out.files), out.files.size()};
     return out;
 }
 
@@ -241,12 +280,17 @@ std::expected<std::pair<bool, std::vector<TagValue>>, std::string> parse_tag(con
 std::span<const std::string_view> tag_registries() noexcept { return known_tag_registries; }
 
 std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBundle& bundle, const PackOptions& options,
-                                                      const RegistryLookup& registries) {
+                                                      const RegistryLookup& registries, std::string_view experiment) {
     std::vector<PackFiles> packs;
+    if (!experiment.empty()) {
+        if (options.vanilla_jar.empty()) return std::unexpected("a built-in experiment requires the official server jar");
+        if (experiment.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string_view::npos)
+            return std::unexpected("invalid built-in pack name");
+    }
     if (!options.vanilla_jar.empty()) {
-        auto v = vanilla_pack(options.vanilla_jar, bundle);
+        auto v = vanilla_packs(options.vanilla_jar, bundle, experiment);
         if (!v) return std::unexpected(v.error());
-        packs.push_back(std::move(*v));
+        packs = std::move(*v);
     }
     for (const auto& p : options.packs) {
         std::error_code ec;
