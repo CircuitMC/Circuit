@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/enchantments.hpp>
 #include <circuit/gameplay/loot.hpp>
 #include <circuit/gameplay/recipes.hpp>
@@ -93,6 +94,10 @@ struct GameData {
                                                             const std::vector<std::pair<std::uint32_t, std::int32_t>>& levels, bool keep_empty,
                                                             std::int32_t repair_cost)>
         with_enchantments;
+    // Effects in consumption order for suspicious stew, potions and
+    // ominous bottles. The codec belongs to the loaded protocol version.
+    using ItemEffects = std::vector<std::pair<std::uint8_t, effects::Level>>;
+    std::function<ItemEffects(const contracts::ItemStack&)> item_effects_of;
     // A stack's potion (an id of the built-in potion registry, potions.hpp)
     // and its components with the potion set (their other potion contents
     // kept); set by the server, which knows the components' encoding.

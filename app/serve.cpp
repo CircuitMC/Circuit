@@ -34,7 +34,8 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
     Sessions sessions(bundle, {config.players, config.view, config.simulation, 128, world.next_ticket(),
                                [&](const auto&) { return world.spawn(); }, config.game_mode,
                                config.queued_bytes / 2, 10s, seconds(config.keep_alive_timeout), data,
-                               [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); }, config.allow_local_commands}, world.commands());
+                               [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); }, config.allow_local_commands,
+                               config.player_rules}, world.commands());
     sessions.restore(engine.dump());
     const auto take = [&] {
         sessions.process(inbox, *out, engine, [&](auto, const Sessions::Player& p, const server::Intent& intent) {

@@ -69,6 +69,7 @@ struct Fight {
 CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attack bytes in the replay and WAL") {
     const TickInput respawn{1, {{1, PlayerRespawn{alice, {1, 0, -2}}}}};
     const TickInput attack{1, {{1, PlayerAttack{alice, bob, 0x4030201, 45, true}}}};
+    const TickInput drink{1, {{1, ConsumeItem{alice, 36, ItemStack{1, 1}, false, {}, true}}}};
     const std::uint8_t reborn[]{
         1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, 54,0,
         1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0,
@@ -77,9 +78,19 @@ CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attac
         1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, 55,0,
         1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0,
         2,0,0,0,0,0,0,0, 2,0,0,0,0,0,0,0, 1,2,3,4,45,1};
-    for (const auto& input : {respawn, attack}) {
-        const std::span<const std::uint8_t> frozen = input == respawn ? std::span<const std::uint8_t>(reborn)
-                                                                     : std::span<const std::uint8_t>(hit);
+    const std::uint8_t potion[]{
+        1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, 57,0,
+        1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0,
+        36, 1,0, 1, 0,0, 0,0,0,0, 0,
+        0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0};
+    auto old = std::to_array(potion);
+    old[20] = 42;
+    const TickInput separate{1, {{1, ConsumeItem{alice, 36, ItemStack{1, 1}, false, {}}}}};
+    const auto legacy = std::as_bytes(std::span(old));
+    require(std::ranges::equal(encode_tick_input(separate), legacy) &&
+            decode_tick_input(legacy, {}, true, true, true, false).value() == separate, "tag 42 retains its original encoding");
+    using Fixture = std::pair<TickInput, std::span<const std::uint8_t>>;
+    for (const auto& [input, frozen] : {Fixture{respawn, reborn}, Fixture{attack, hit}, Fixture{drink, potion}}) {
         const auto bytes = std::as_bytes(frozen);
         require(std::ranges::equal(encode_tick_input(input), bytes) && decode_tick_input(bytes).value() == input, "fixed tick bytes");
         require(!decode_tick_input(bytes, {}, true, true, true, false) && !decode_tick_input(bytes.first(bytes.size() - 1)),
@@ -117,6 +128,39 @@ CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attac
     auto bad = encode_tick_input(attack);
     bad.back() = std::byte{2};
     require(!decode_tick_input(bad), "reserved attack flags");
+}
+
+CIRCUIT_TEST("player combat resolves only a matching held potion, with effects and the bottle on one tick") {
+    const auto speed = effects::id("speed").value();
+    const auto heal = effects::id("instant_health").value();
+    const auto potion = item("minecraft:potion");
+    const auto bottle = item("minecraft:glass_bottle");
+    const auto stone = item("minecraft:stone");
+    auto data = std::make_shared<GameData>();
+    data->item_effects_of = [=](const ItemStack& held) {
+        require(held == potion, "read the actual held potion");
+        return GameData::ItemEffects{{heal, {0, 1}}, {speed, {2, 50, true, false, true}}};
+    };
+    const ConsumeItem drink{alice, 36, potion, false, west, true};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight unavailable(id);
+        unavailable.step({SetPlayerSlot{alice, 36, potion}, drink});
+        require(unavailable.inv(alice).slots[36] == potion, "no effects codec does not consume");
+        Fight f(id, data);
+        f.step({PlayerHurt{alice, 10, static_cast<std::uint8_t>(Harm::fall)}, SetPlayerSlot{alice, 36, stone}, drink,
+                ConsumeItem{alice, 36, stone, false, west, true}});
+        require(f.health(alice) == 10 && f.inv(alice).slots[36] == stone, "stale and non-food commands rejected");
+        f.step({SetPlayerSlot{alice, 36, potion}, ConsumeItem{alice, 36, potion, false, west}});
+        require(f.health(alice) == 10 && f.inv(alice).avatar->living.effects.empty() && f.inv(alice).slots[36] == bottle,
+                "historical tag 42 still relies on a separate effect command");
+        f.step({SetPlayerSlot{alice, 36, potion}, drink, drink});
+        const auto inv = f.inv(alice);
+        require(inv.slots[36] == bottle && f.health(alice) == 14, "one debit and one instant heal");
+        require(inv.avatar->living.effects == std::vector<effects::Effect>{{speed, {{2, 49, true, false, true}}}},
+                "ambient, particle and icon flags are independent");
+        f.step({PlayerMode{alice, 1}, SetPlayerSlot{alice, 45, potion}, ConsumeItem{alice, 45, potion, true, west, true}});
+        require(f.inv(alice).slots[45] == potion && f.health(alice) == 18, "creative offhand keeps the potion");
+    }
 }
 
 CIRCUIT_TEST("player combat rejects unavailable targets and stale or malformed actions without creating a player") {

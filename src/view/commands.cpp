@@ -145,6 +145,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         } else if (!number(args[2], set.value)) return;
         if (gameplay::check_game_rule(bundle_, set)) {
             if (set.name == "doDaylightCycle") daylight_ = set.value != 0;
+            if (config_.use_spawn_radius && set.name == "spawnRadius") spawn_radius_ = set.value;
             admit(std::move(set), {sender.id});
         }
     } else if (args[0] == "difficulty" && args.size() == 2) {

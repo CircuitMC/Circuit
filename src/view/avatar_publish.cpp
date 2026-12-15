@@ -114,7 +114,7 @@ void commanded_effects(const Sessions::Player& p, AvatarView& view, const Wire& 
 
 void effects_changed(const Sessions::Player& p, const Wire& wire, net::Outbox& out,
                      const std::vector<effects::Effect>& before, const std::vector<effects::Effect>& now,
-                     Changed& changed, bool returning) {
+                     Changed& changed, bool returning, bool& periodic) {
     for (const auto& old : before) {
         if (std::ranges::find(now, old.id, &effects::Effect::id) == now.end()) {
             auto prior = old;
@@ -143,6 +143,7 @@ void effects_changed(const Sessions::Player& p, const Wire& wire, net::Outbox& o
         // Presentation precedes countdown for an addition or refresh.
         if (!stepped && duration >= 0 && duration < INT32_MAX) ++duration;
         if (refresh) changed.insert(e.id);
+        else periodic = true;
         out.send(p.id, wire.update_mob_effect(p.number, e.id, level.amplifier, duration, flags(level, added && !returning)));
     }
 }
@@ -187,14 +188,25 @@ void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t 
     equip slots;
     for (std::uint8_t i = 0; i < view.equipment.size(); ++i)
         if (!view.equipment[i].empty()) slots.emplace_back(i, stack(view.equipment[i]));
-    if (!slots.empty()) out.send(viewer, wire_.set_equipment(number, slots));
     std::vector<attributes::Instance> current;
     for (const auto type : view.known) current.push_back(view.attributes[static_cast<unsigned>(type)]);
     if (!current.empty()) out.send(viewer, wire_.update_attributes(number, current));
+    if (!slots.empty()) out.send(viewer, wire_.set_equipment(number, slots));
 }
 
 void Sessions::avatar_finish(Player& p, net::Outbox& out) {
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
+    if (!a.changed_equipment.empty() || a.swapped) {
+        if (const auto seen = followers_.find(p.id); seen != followers_.end()) {
+            for (const auto viewer : seen->second) {
+                if (a.observed.contains(viewer)) continue;
+                if (a.swapped) out.send(viewer, wire_.entity_event(p.number, 55));
+                if (!a.changed_equipment.empty()) out.send(viewer, wire_.set_equipment(p.number, a.changed_equipment));
+            }
+        }
+        a.swapped = false;
+        a.changed_equipment.clear();
+    }
     if (!a.changed.empty()) {
         const bool returning = std::exchange(a.returning, false);
         if (!returning) out.send(p.id, wire_.update_attributes(p.number, a.changed));
@@ -203,20 +215,46 @@ void Sessions::avatar_finish(Player& p, net::Outbox& out) {
             for (const auto viewer : seen->second)
                 if (returning || !a.observed.contains(viewer))
                     out.send(viewer, wire_.update_attributes(clients_.at(viewer).others.at(p.id), a.changed));
+        if (returning && p.profile.game_mode == 1) {
+            auto& block = a.attributes[static_cast<unsigned>(Attribute::block_interaction_range)];
+            auto& entity = a.attributes[static_cast<unsigned>(Attribute::entity_interaction_range)];
+            block.modifiers.push_back(attributes::creative_block_range);
+            entity.modifiers.push_back(attributes::creative_entity_range);
+            const std::array mode{block, entity};
+            out.send(p.id, wire_.update_attributes(p.number, mode));
+            if (seen != followers_.end())
+                for (const auto viewer : seen->second)
+                    out.send(viewer, wire_.update_attributes(clients_.at(viewer).others.at(p.id), mode));
+        }
         a.changed.clear();
     }
     a.observed.clear();
+    if (std::exchange(a.pending_death, false)) {
+        if (const auto seen = followers_.find(p.id); seen != followers_.end())
+            for (const auto viewer : seen->second) out.send(viewer, wire_.entity_event(p.number, 3));
+    }
+    if (!a.impulse && a.hurt_velocity) avatar_velocity(p, out);
+}
+
+void Sessions::avatar_velocity(Player& p, net::Outbox& out) {
+    auto& a = AvatarView::of(clients_.at(p.id).avatar);
     if (a.impulse || a.hurt_velocity) {
         const auto v = a.impulse.value_or(Vec3{0, -0.0784, 0});
         const auto dx = v.x - a.told_velocity.x, dy = v.y - a.told_velocity.y, dz = v.z - a.told_velocity.z;
         const auto change = dx * dx + dy * dy + dz * dz;
         const auto seen = followers_.find(p.id);
-        if (a.hurt_velocity) out.send(p.id, wire_.entity_motion(p.number, v));
-        if (a.hurt_velocity || change > 1e-7 || (change && v == Vec3{})) {
+        const auto motion = wire_.entity_motion(p.number, v);
+        const auto nearby = [&] {
             if (seen != followers_.end())
-                for (const auto viewer : seen->second)
-                    out.send(viewer, wire_.entity_motion(clients_.at(viewer).others.at(p.id), v));
-            if (a.impulse) a.told_velocity = v;
+                for (const auto viewer : seen->second) out.send(viewer, motion);
+        };
+        if (a.impulse && (change > 1e-7 || (change && v == Vec3{}))) {
+            nearby();
+            a.told_velocity = v;
+        }
+        if (a.hurt_velocity) {
+            out.send(p.id, motion);
+            nearby();
         }
         a.hurt_velocity = false;
         a.impulse.reset();
@@ -241,18 +279,22 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     };
     if (respawn) {
         const auto spawn = a.spawn;
+        auto known = std::move(a.known);
         a = AvatarView{};
         a.spawn = spawn;
+        a.known = std::move(known);
+        a.returning = true;
+        avatar_hide(p, false, out);
+        moved_.insert(p.id);
         client.sprinting = p.sneaking = false;
         client.health.reset();
         client.resync = client.experience = true;
         client.correction = client.awaiting_resume = true;
         client.motion.reset();
         p.yaw = p.pitch = 0;
+        out.send(p.id, wire_.player_abilities(avatar.game_mode == 1 ? 0x0d : avatar.game_mode == 3 ? 7 : 0, 0.05f, 0.1f));
         out.send(p.id, wire_.respawn({p.number, config_.max_players, p.view_distance, config_.simulation_distance,
                                       dimension_type_, avatar.game_mode}));
-        out.send(p.id, wire_.player_abilities(avatar.game_mode == 1 ? 0x0d : avatar.game_mode == 3 ? 7 : 0, 0.05f, 0.1f));
-        out.send(p.id, wire_.set_held_slot(avatar.held));
     }
     a.respawning = false;
     if (life.dead) a.use.reset();
@@ -328,44 +370,43 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     }
     for (const auto& packet : a.effect_feedback) out.send(p.id, packet);
     a.effect_feedback.clear();
-    if (life.dead && (fresh || !a.previous->living.dead)) {
-        out.send(p.id, wire_.combat_kill(p.number, protocol::nbt::Tag::string(p.profile.name + " died")));
-        out.send(p.id, wire_.entity_event(p.number, 3));
-        viewers([&](auto id, int n) { out.send(id, wire_.entity_event(n, 3)); });
+    const auto tick = std::exchange(a.events, {});
+    a.hold_health = tick.attacked;
+    const auto key = p.key();
+    const bool died = life.dead && !previous.dead;
+    if (died) {
+        a.pending_death = tick.emptied;
+    } else if (life.dead && a.dead_ticks < 20 && ++a.dead_ticks == 20) {
+        avatar_hide(p, true, out);
+        auto eye = p.position;
+        eye.y += 1.62;
+        admit(CloseContainer{key, eye, {}, true, client.window ? std::optional{client.window->pos} : std::nullopt}, {p.id});
+        client.window.reset();
     }
-    a.hold_health = false;
-    if (!fresh && (life.health < previous.health || life.absorption < previous.absorption)) {
-        const auto key = p.key();
-        const bool struck = std::ranges::any_of(engine.events(), [&](const TraceRecord& e) {
-            return e.kind == TraceKind::player_strike && e.a == key.hi && e.b == key.lo;
-        });
-        a.hold_health = struck || living::attribute(previous, Attribute::max_health) > living::attribute(life, Attribute::max_health);
-        if (!struck && previous.hurt_cooldown <= 10 && life.hurt_cooldown > 10) {
-            const bool fall = avatar.on_ground && a.previous->fall_distance > 0;
-            const auto active = [&](std::string_view name) {
-                return living::amplifier(*before, effects::id(name).value()).has_value();
-            };
-            const bool drowning = life.air == 0 && a.previous->living.air < 0;
-            const auto type = fall ? "minecraft:fall" : drowning ? "minecraft:drown" :
-                              active("instant_damage") || active("poison") ? "minecraft:magic" :
-                              active("wither") ? "minecraft:wither" :
-                              life.fire_ticks > 0 ? "minecraft:on_fire" : "minecraft:generic";
-            a.hurt_velocity = !drowning;
-            const auto index = config_.data ? server::registry_index(config_.data->registries, "minecraft:damage_type", type).value_or(0) : 0;
-            out.send(p.id, wire_.damage_event(p.number, index));
-            viewers([&](auto id, int n) { out.send(id, wire_.damage_event(n, index)); });
-            if (fall) sound(life.last_hurt > 4 ? Sound::big_fall : Sound::small_fall);
-            sound(life.dead ? Sound::death : Sound::hurt, false);
-        }
-    }
+    for (const auto flags : tick.injuries) avatar_damage(p, avatar.position, flags, out);
+    if (died && !tick.lethal) avatar_death(p, Harm::kill, false, nullptr, out);
+    if (life.health < previous.health)
+        a.hold_health |= living::attribute(previous, Attribute::max_health) > living::attribute(life, Attribute::max_health);
+    if (life.dead) a.hold_health = false;
     for (const auto& packet : a.kill_feedback) out.send(p.id, packet);
     a.kill_feedback.clear();
-    effects_changed(p, wire_, out, before->effects, life.effects, changes, fresh && a.returning);
+    bool periodic{};
+    if (!life.dead || before->effects != life.effects)
+        effects_changed(p, wire_, out, before->effects, life.effects, changes, fresh && a.returning, periodic);
+    for (const auto& packet : a.beacon_sounds) out.send(p.id, packet);
+    a.beacon_sounds.clear();
     // The preceding tick's effect, air and health metadata follows the
     // direct effect packets. A refresh can resend identical particles.
     auto data = describe(p, fresh ? avatar : *a.previous, a, client.sprinting);
-    const bool repeat = std::exchange(a.repeat_particles, !fresh && !changes.empty());
-    if (const auto d = difference(fresh ? initial() : a.data, data, repeat)) {
+    if (fresh && a.returning) {
+        data.particles.emplace();
+        data.ambient = false;
+    }
+    const bool repeat = std::exchange(a.repeat_particles, !fresh && (periodic || !changes.empty()));
+    // Releasing use comes after vitals and before inventory slots.
+    if (!fresh && data.living != a.data.living && !(data.living.value_or(0) & 1))
+        a.released = a.data.living = data.living;
+    if (auto d = difference(fresh ? initial() : a.data, data, repeat)) {
         out.send(p.id, wire_.player_data(p.number, *d));
         viewers([&](auto id, int n) { out.send(id, wire_.player_data(n, *d)); });
     }
@@ -374,40 +415,65 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     equip slots;
     const ItemStack hidden{};
     static const auto shield = items::by_name("minecraft:shield").value();
-    const auto equipped_by = [&](int index, bool fallback) {
-        // Only accepted placements and offhand swaps can change the
-        // sound of an otherwise identical piece of equipment.
-        for (const auto& e : engine.events()) {
-            if (e.kind != TraceKind::command_applied) continue;
-            const auto it = actions_.find(e.a);
-            if (it == actions_.end() || it->second.id != p.id) continue;
-            const auto& action = it->second;
-            if (action.creative_slot && action.creative_slot->first == index) return true;
-            if (index == offhand_slot && action.click && action.click->mode == 2 && action.click->button == 40) return false;
-        }
-        return fallback;
-    };
+    const bool swapped = a.equipment[0] != a.equipment[1] && avatar.game_mode != 3 &&
+                         inventory.slots[offhand_slot] == a.equipment[0] &&
+                         inventory.slots[hotbar_first + avatar.held] == a.equipment[1];
+    std::vector<std::string_view> replaced, enchanted_slots;
+    const auto worn = std::exchange(a.worn_slots, 0);
     for (std::uint8_t i = 0; i < a.equipment.size(); ++i) {
         auto& last = a.equipment[i];
         const auto slot = static_cast<equipment::Slot>(i);
         const auto& item = avatar.game_mode == 3 ? hidden : inventory.slots[equipment::inventory_slot(slot, avatar.held)];
-        if (last == item) continue;
-        if (slot == equipment::Slot::mainhand && last.item != item.item) a.charge = 0;
+        const bool changed = last != item;
+        if (!changed && !(worn & (1u << i))) continue;
+        if (changed && tick.wear && !last.empty() && (item.empty() || item.item == last.item)) {
+            // Show wear after the strike. Re-evaluate unchanged item
+            // modifiers on the following tick, after sprint ends.
+            a.worn_slots |= 1u << i;
+            if (item.empty() && !life.dead) {
+                const auto event = static_cast<std::int8_t>(47 + (i < 2 ? i : 7 - i));
+                out.send(p.id, wire_.entity_event(p.number, event));
+                viewers([&](auto id, int n) { out.send(id, wire_.entity_event(n, event)); });
+            }
+            slots.emplace_back(i, stack(item));
+            last = item;
+            continue;
+        }
+        enchanted_slots.push_back(equipment::slot_name(slot));
+        if (slot == equipment::Slot::mainhand) {
+            if (last.item != item.item) a.charge = 0;
+            replaced.push_back("base_attack_speed");
+        }
+        if (slot >= equipment::Slot::feet)
+            replaced.push_back(equipment::armor_modifier(slot));
+        if (!changed) continue;
         if (!fresh && a.previous->game_mode != 3 && !item.empty()) {
             const auto index = equipment::inventory_slot(slot, avatar.held);
-            if (slot == equipment::Slot::offhand && item.item == shield && equipped_by(index, item.item != last.item)) sound(Sound::equip_generic);
+            if (slot == equipment::Slot::offhand && item.item == shield && !tick.hand_swap &&
+                (item.item != last.item || tick.placed[index])) sound(Sound::equip_generic);
             const auto* piece = equipment::wearable(item.item);
-            if (piece && slot == piece->slot && (last.item != item.item || last.components != item.components || equipped_by(index, false))) {
+            if (piece && slot == piece->slot && (last.item != item.item || last.components != item.components || tick.placed[index])) {
                 const auto effect = static_cast<Sound>(static_cast<unsigned>(Sound::equip_generic) + static_cast<unsigned>(piece->sound));
                 sound(effect);
             }
         }
-        slots.emplace_back(i, stack(item));
+        if (!swapped || i > 1) slots.emplace_back(i, stack(item));
         last = item;
     }
-    if (!slots.empty()) viewers([&](auto id, int n) { out.send(id, wire_.set_equipment(n, slots)); });
+    a.swapped = swapped;
+    a.changed_equipment = std::move(slots);
 
-    auto attrs = player::attributes(inventory, config_.data ? config_.data->game.get() : nullptr);
+    // On re-entry the server first sends learned attributes with active
+    // effects. Reach and equipment are applied after the player appears.
+    const auto attributes_now = [&] {
+        if (!fresh || !a.returning)
+            return player::attributes(inventory, config_.data ? config_.data->game.get() : nullptr);
+        PlayerInventory base{};
+        base.avatar = avatar;
+        base.avatar->game_mode = 0;
+        return player::attributes(base);
+    };
+    auto attrs = attributes_now();
     if (client.sprinting != avatar.sprinting) {
         auto& speed = attrs[static_cast<unsigned>(Attribute::movement_speed)].modifiers;
         if (client.sprinting) speed.push_back(attributes::sprinting);
@@ -422,7 +488,12 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         auto& old = a.attributes[i].modifiers;
         // Unchanged modifiers keep their insertion order. Renewed effects
         // are removed and appended even for the same amplifier.
-        bool refreshed = false;
+        bool refreshed = std::erase_if(old, [&](const auto& mod) {
+            if (std::ranges::find(replaced, mod.id) != replaced.end()) return true;
+            const auto suffix = mod.id.rfind('/');
+            return suffix != std::string_view::npos &&
+                   std::ranges::find(enchanted_slots, mod.id.substr(suffix + 1)) != enchanted_slots.end();
+        }) != 0;
         for (auto id : changes) {
             const auto effect = attributes::effect_modifier(id, 0);
             if (!effect || effect->attribute != type) continue;
@@ -433,7 +504,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             const auto rank = [&](const auto& mod) { return std::ranges::find(old, mod) - old.begin(); };
             std::stable_sort(prop.modifiers.begin(), prop.modifiers.end(), [&](const auto& x, const auto& y) { return rank(x) < rank(y); });
         }
-        const bool known = reach || type == Attribute::movement_speed;
+        const bool known = reach || type == Attribute::movement_speed || a.known.contains(type);
         if (fresh ? (known || !prop.modifiers.empty()) :
                     refreshed || prop.modifiers != old) {
             a.known.insert(type);

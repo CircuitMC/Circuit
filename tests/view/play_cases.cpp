@@ -143,6 +143,31 @@ CIRCUIT_TEST("play stream handles a transient entity and delivers a pickup befor
     }
 }
 
+CIRCUIT_TEST("orb value precedes next-tick pickup and removal for both players") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play s(version);
+        const auto a = s.join(1, "alice"), b = s.join(2, "bob");
+        s.tick();
+        s.packets(a);
+        s.packets(b);
+        s.tick({SummonEntity{"minecraft:experience_orb", {0.5, 0.2, 0.5}, {}, 80, 0, 5, 1, 0}});
+        for (auto id : {a, b}) {
+            std::vector<Bytes> expected;
+            if (s.wire.orbs_are_entities()) expected.push_back(s.wire.orb_metadata(3, 5));
+            require(s.packets(id, {s.id("set_entity_data")}) == expected, "initial orb metadata");
+        }
+        s.tick();
+        for (auto id : {a, b}) {
+            std::vector<Bytes> expected;
+            if (s.wire.orbs_are_entities()) expected.push_back(s.wire.orb_metadata(3, 5));
+            expected.push_back(s.wire.take_item_entity(3, id == a ? 1 : 2, 1));
+            expected.push_back(s.wire.remove_entities({3}));
+            const auto packets = s.packets(id, {s.id("set_entity_data"), s.id("take_item_entity"), s.id("remove_entities")});
+            require(packets == expected, "each observer sees the orb update before collection");
+        }
+    }
+}
+
 CIRCUIT_TEST("play stream sends beacon data after its block and after a late observer's column") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Play s(version);

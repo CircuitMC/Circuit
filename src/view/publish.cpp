@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <utility>
 
 namespace circuit::view {
 using namespace contracts;
@@ -81,6 +82,19 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         }
         out.send(ids, out.share(packet.bytes()));
     }
+    // Persistent play updates the menu properties when the levels
+    // change. The block entity packet accompanies placement and entry.
+    if (avatars()) {
+        if (engine.changes().block_entities.empty()) return;
+        for (const auto& change : engine.changes().blocks) {
+            if (change.level != level || !change.state.is(gameplay::BlockType::beacon)) continue;
+            const auto ids = old(change.pos);
+            if (ids.empty()) continue;
+            const auto entity = engine.block_entity(level, change.pos);
+            if (entity && *entity) out.send(ids, beacon(change.pos, (*entity)->levels));
+        }
+        return;
+    }
     for (const auto& [dimension, pos] : engine.changes().block_entities) {
         if (dimension != level) continue;
         const auto ids = old(pos);
@@ -125,7 +139,9 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
             const auto dx = p.position.x - here.x, dz = p.position.z - here.z;
             const double limit = config_.tracking_distance;
             auto it = client.others.find(subject);
-            if ((p.profile.game_mode == 3 && players_.at(id).profile.game_mode != 3) ||
+            const auto& body = clients_.at(subject).avatar;
+            if ((body && body->dead_ticks == 20) || (client.avatar && client.avatar->dead_ticks == 20) ||
+                (p.profile.game_mode == 3 && players_.at(id).profile.game_mode != 3) ||
                 dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {level, chunk_of(block_of(p.position))})) {
                 if (it != client.others.end()) {
                     out.send(id, wire_.remove_entities({it->second}));
@@ -186,11 +202,19 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             if (c.advancements != count) c.experience = true;
             c.advancements = count;
         }
-        if (!c.window && !c.resync && !c.experience && c.dirty.empty() && c.predictions.empty()) continue;
+        const bool orb = std::exchange(c.collected_orb, false);
+        if (!c.window && !c.resync && !c.experience && !c.health_after_slots &&
+            c.dirty.empty() && c.predictions.empty()) continue;
         const auto current = engine.player(players_.at(id).key());
         const gameplay::PlayerInventory empty{};
         const auto& inventory = current ? *current : empty;
         c.items = inventory.slots;
+        // The points left after mending are published before the repaired items.
+        const auto experience = [&] {
+            if (c.experience && (!inventory.avatar || !inventory.avatar->living.dead))
+                out.send(id, wire_.set_experience(inventory.xp_progress, inventory.xp_level, inventory.xp_total));
+        };
+        if (orb) experience();
         // Each insertion made while closing a menu is a separate packet.
         // It uses the player's inventory numbering, independent of the
         // window number and its monotonically increasing state.
@@ -227,7 +251,12 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
                 else out.send(id, wire_.container_slot(0, next(), static_cast<std::int16_t>(slot), correct));
             }
         }
-        if (c.experience) out.send(id, wire_.set_experience(inventory.xp_progress, inventory.xp_level, inventory.xp_total));
+        if (c.health_after_slots) {
+            const auto& [health, food, saturation] = *c.health;
+            out.send(id, wire_.set_health(health, food, saturation));
+            c.health_after_slots = false;
+        }
+        if (!orb) experience();
         c.grid_resends = 0;
         c.predictions.clear();
         c.dirty.clear();
@@ -253,18 +282,33 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     view_.publish(engine, out, [&](const auto& batch) {
         blocks(engine, out, batch);
         participants(batch, out);
+    }, [&] {
         if (published_ == engine.time()) return;
         ordered(engine, out, observe);
         // The arm animation follows the interaction it accompanies, and
         // precedes the next velocity update regardless of client order.
         if (avatars()) {
             for (const auto& [id, client] : clients_) {
-                if (!client.avatar || !client.avatar->animation) continue;
+                if (!client.avatar) continue;
+                if (auto release = std::exchange(client.avatar->released, {})) {
+                    server::Wire::PlayerData data{};
+                    data.living = *release;
+                    const auto packet = wire_.player_data(players_.at(id).number, data);
+                    out.send(id, packet);
+                    if (const auto it = followers_.find(id); it != followers_.end())
+                        for (const auto viewer : it->second)
+                            if (!client.avatar->observed.contains(viewer)) out.send(viewer, packet);
+                }
+                if (!client.avatar->animation) continue;
                 const auto hand = std::exchange(client.avatar->animation, {});
                 if (const auto it = followers_.find(id); it != followers_.end())
                     for (const auto viewer : it->second)
                         out.send(viewer, wire_.animate(clients_.at(viewer).others.at(id), *hand));
             }
+        }
+        if (avatars()) {
+            for (auto& [id, client] : clients_)
+                if (client.avatar && client.avatar->impulse) avatar_velocity(players_.at(id), out);
         }
         published_ = engine.time();
     });

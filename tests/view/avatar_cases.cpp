@@ -72,7 +72,10 @@ CIRCUIT_TEST("avatar presentation resends long levels without duplicating attrib
         h.tick();
         require(h.selected(effects) == std::vector<Bytes>{h.wire.update_mob_effect(1, speed, 0, 600, 6)}, "periodic refresh");
         h.tick();
-        require(h.selected({h.packet("update_attributes"), h.packet("set_entity_data")}).empty(), "no second attribute or metadata");
+        server::Wire::PlayerData particles{};
+        particles.particles.emplace().push_back(effects::particle(speed));
+        require(h.selected({h.packet("update_attributes"), h.packet("set_entity_data")}) ==
+                    std::vector<Bytes>{h.wire.player_data(1, particles)}, "repeat only the particles on periodic refresh");
         h.tick({PlayerEffect{player, speed, 0, 0}});
         h.tick({PlayerEffect{player, speed, 0, 4}});
         h.tick({PlayerEffect{player, speed, 1, 2}});
@@ -239,4 +242,55 @@ CIRCUIT_TEST("avatar presentation agrees on player and item numbers for late vie
     }
 }
 } // namespace
+CIRCUIT_TEST("avatar presentation preserves learned attribute types across re-entry without retaining expired modifiers") {
+    using attributes::Attribute;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick();
+        const auto haste = effects::id("haste").value();
+        h.tick({PlayerEffect{player, haste, 0, 2}});
+        h.tick();
+        h.tick();
+        h.network.leave(h.id);
+        h.tick();
+        h.join();
+        h.read = 0;
+        h.tick();
+        const std::array expected{attributes::Instance{Attribute::attack_speed, {}},
+                                  attributes::Instance{Attribute::block_interaction_range, {}},
+                                  attributes::Instance{Attribute::entity_interaction_range, {}},
+                                  attributes::Instance{Attribute::movement_speed, {}}};
+        require(h.selected({h.packet("update_attributes"), h.packet("set_health")}) ==
+                std::vector<Bytes>{h.wire.update_attributes(2, expected), h.wire.set_health(20, 20, 5)},
+                "stored attribute without its expired modifier precedes health");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation reports a lethal environmental impact in both name formats and retires the body") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick();
+        const auto events = std::vector{h.packet("damage_event"), h.packet("player_combat_kill"), h.packet("system_chat"),
+                                        h.packet("entity_event"), h.packet("set_health")};
+        h.selected(events);
+        h.tick({PlayerHurt{player, 30, static_cast<std::uint8_t>(Harm::drown)}});
+        const auto died = h.selected(events);
+        const auto contains = [](const Bytes& packet, std::string_view text) {
+            return std::ranges::search(packet, std::as_bytes(std::span{text})).begin() != packet.end();
+        };
+        require(died.size() == 5 && died[0] == h.wire.damage_event(1, 0) &&
+                contains(died[1], "death.attack.drown") && contains(died[2], "death.attack.drown") &&
+                contains(died[2], h.bundle.protocol >= 772 ? "hover_event" : "hoverEvent") &&
+                contains(died[2], "/tell Alice ") && died[3] == h.wire.entity_event(1, 3) &&
+                died[4] == h.wire.set_health(0, 20, 5), "death screen, announcement, status and vitals");
+        for (int i = 0; i < 19; ++i) h.tick();
+        require(h.selected(events).empty(), "body remains visible");
+        h.tick();
+        require(h.selected(events) == std::vector<Bytes>{h.wire.entity_event(1, 60)}, "body disappears on tick twenty");
+        h.tick();
+        require(h.selected(events).empty(), "body only removed once");
+    }
+}
 } // namespace circuit::test::avatar

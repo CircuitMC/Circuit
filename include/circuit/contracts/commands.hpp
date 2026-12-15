@@ -453,6 +453,9 @@ struct ConsumeItem {
     ItemStack stack;
     bool creative{};
     Vec3 eye;
+    // Tag 57 resolves the held item's components during consumption. Tag
+    // 42 retains separate follow-up effect commands in existing histories.
+    bool with_components{};
     bool operator==(const ConsumeItem&) const = default;
 };
 

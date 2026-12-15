@@ -658,6 +658,7 @@ Plan plan(RuleContext& ctx, const contracts::SwapHands& c) {
 // goes into the inventory (thrown from below the eyes without room, as a
 // bucket's fill is).
 Plan plan(RuleContext& ctx, const contracts::ConsumeItem& c) {
+    if (c.with_components && ctx.bundle().rules->id != contracts::player_rules) return std::unexpected(ErrorCode::unknown_command);
     if (!(c.slot == contracts::offhand_slot || (c.slot >= contracts::hotbar_first && c.slot < contracts::hotbar_first + 9)))
         return std::unexpected(ErrorCode::invalid_slot);
     const auto* inventory = ctx.peek_player(c.player);
@@ -665,13 +666,28 @@ Plan plan(RuleContext& ctx, const contracts::ConsumeItem& c) {
     const auto& held = inventory->slots[c.slot];
     if (held.empty() || held.item != c.stack.item || held.damage != c.stack.damage || !(held.components == c.stack.components))
         return std::unexpected(ErrorCode::not_usable);
+    GameData::ItemEffects levels;
+    if (c.with_components) {
+        const auto* data = ctx.data();
+        const auto* consumable = food::of(held.item);
+        using enum food::Special;
+        if (!data || !data->item_effects_of || !inventory->avatar || inventory->avatar->living.dead || !consumable ||
+            (consumable->special != potion && consumable->special != stew && consumable->special != ominous))
+            return std::unexpected(ErrorCode::not_usable);
+        levels = data->item_effects_of(held);
+    }
     // What it leaves goes to the selected hotbar slot first.
     auto selected = c.slot == contracts::offhand_slot ? contracts::hotbar_first : c.slot;
     for (const auto& presence : ctx.presences())
         if (presence.player == c.player && presence.held < 9) selected = static_cast<std::uint8_t>(contracts::hotbar_first + presence.held);
-    return [&ctx, c, selected] {
+    return [&ctx, c, selected, levels = std::move(levels)] {
         auto& inv = ctx.player(c.player);
         if (inv.avatar) player::consume(ctx, *inv.avatar, c.stack.item);
+        if (!levels.empty()) {
+            auto& life = inv.avatar->living;
+            for (const auto& [id, level] : levels) living::give(life, id, level);
+            living::finish_tick(life);
+        }
         if (c.creative) return;
         auto& slot = inv.slots[c.slot];
         const auto left = food::remainder(c.stack.item);
