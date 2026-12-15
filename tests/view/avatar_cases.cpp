@@ -130,6 +130,226 @@ CIRCUIT_TEST("avatar presentation eating needs a full use, cancels on release an
     }
 }
 
+CIRCUIT_TEST("avatar presentation publishes every swing in a batch and suppresses early restarts") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        const auto bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{other.hi, other.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob, h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        h.move(0.5);
+        h.tick();
+        const auto events = std::vector{h.packet("animate"), h.packet("set_entity_motion")};
+        std::size_t offset{};
+        h.selected(bob, offset, events);
+        const auto swing = [&](int hand) { h.input(h.play("swing").varint(hand).take()); };
+        swing(0);
+        swing(1);
+        h.tick();
+        require(h.selected(bob, offset, events) == std::vector<Bytes>{h.wire.animate(1, 0), h.wire.animate(1, 3)},
+                "both swings precede the start of the animation");
+        for (int i = 0; i < 3; ++i) {
+            swing(1);
+            h.tick();
+        }
+        require(h.selected(bob, offset, events).empty(), "swing already in progress");
+        swing(0);
+        h.input(h.play("move_player_pos").f64(0.5).f64(0.4).f64(0.5).u8(0).take());
+        h.tick();
+        require(h.selected(bob, offset, events) == std::vector<Bytes>{
+                    h.wire.animate(1, 0), h.wire.entity_motion(1, {0, static_cast<double>(0.42f), 0})},
+                "swing restarts and an accepted jump has the observed initial velocity");
+        require(h.selected({h.packet("set_entity_motion")}).empty(), "jump is predicted by the sender");
+        for (int i = 0; i < 4; ++i) h.tick();
+        h.tick({PlayerHurt{player, 30, static_cast<std::uint8_t>(Harm::kill)}});
+        h.selected(bob, offset, events);
+        swing(0);
+        h.tick();
+        require(h.selected(bob, offset, {h.packet("animate")}) == std::vector<Bytes>{h.wire.animate(1, 0)},
+                "late swing remains visible after the attacker dies");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation associates swings with hits within and across input batches") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        const auto bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{other.hi, other.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob, h.play("accept_teleportation").varint(1).take());
+        h.tick({SetGameRule{"naturalRegeneration", 0}});
+        const auto move = [&](double x) {
+            h.network.receive(bob, h.play("move_player_pos").f64(x).f64(0).f64(0.5).u8(1).take());
+            h.tick();
+        };
+        move(2.5);
+        for (int i = 0; i < 20; ++i) h.tick();
+        const auto hit = [&] { h.input(h.play("interact").varint(2).varint(1).boolean(false).take()); };
+        const auto swing = [&](int hand) { h.input(h.play("swing").varint(hand).take()); };
+        const auto sound = h.packet("sound");
+        const auto events = std::vector{h.packet("damage_event"), h.packet("animate"), h.packet("set_health"), sound};
+        std::size_t offset{};
+        h.selected(bob, offset, events);
+        hit();
+        swing(0);
+        hit();
+        swing(1);
+        h.tick();
+        const auto first = h.selected(bob, offset, events);
+        require(first.size() == 5 && first[0] == h.wire.damage_event(2, 0, 1, 1) &&
+                protocol::open_packet(first[1])->id == sound && first[2] == h.wire.animate(1, 0) &&
+                protocol::open_packet(first[3])->id == sound && first[4] == h.wire.animate(1, 3),
+                "hit and swing before the next hit and swing");
+        for (int i = 0; i < 20; ++i) h.tick();
+        hit();
+        h.tick();
+        h.selected(bob, offset, events);
+        swing(0);
+        h.tick();
+        require(h.selected(bob, offset, events) == std::vector<Bytes>{h.wire.animate(1, 0), h.wire.set_health(18, 20, 5)},
+                "a swing arriving next tick precedes health");
+        move(8.5);
+        for (int i = 0; i < 4; ++i) h.tick();
+        h.selected({h.packet("container_set_content")});
+        hit();
+        swing(0);
+        h.tick();
+        require(h.selected(bob, offset, events) == std::vector<Bytes>{h.wire.animate(1, 0)} &&
+                h.selected({h.packet("container_set_content")}).empty(), "out of reach swings without a menu refresh");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation keeps sneak held across ticks and gives a low ceiling precedence") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick();
+        const auto block = registry::find_block(h.bundle.schema.content_release, "magma_block").value();
+        const auto magma = BlockState::registered(registry::block(block).default_state);
+        const auto events = std::vector{h.packet("set_entity_data"), h.packet("damage_event")};
+        h.selected(events);
+        const auto sneak = [&](bool held) {
+            if (h.bundle.protocol < 770) h.input(h.play("player_command").varint(1).varint(held ? 0 : 1).varint(0).take());
+            else h.input(h.play("player_input").u8(held ? 0x20 : 0).take());
+        };
+        sneak(true);
+        h.move(0.5);
+        h.tick({place({0, -1, 0}, magma)});
+        server::Wire::PlayerData data{};
+        data.flags = 2;
+        data.pose = 5;
+        require(h.selected(events) == std::vector<Bytes>{h.wire.player_data(1, data)}, "sneak without a hit on landing");
+        for (int i = 0; i < 21; ++i) h.tick();
+        require(h.selected(events).empty() && h.engine->player(player)->avatar->living.health == 20,
+                "a stationary player still holds the key");
+        sneak(false);
+        h.tick();
+        data.flags = 0;
+        data.pose = 0;
+        require(h.selected(events) == std::vector<Bytes>{h.wire.player_data(1, data), h.wire.damage_event(1, 0)} &&
+                h.engine->player(player)->avatar->living.health == 19, "releasing sneak takes effect in this tick");
+        h.tick({place({0, -1, 0}, blocks::stone())});
+        h.selected(events);
+        sneak(true);
+        h.tick({place({0, 1, 0}, blocks::stone())});
+        data.flags = 2;
+        data.pose = 5;
+        require(h.selected(events) == std::vector<Bytes>{h.wire.player_data(1, data)}, "key before forced pose");
+        h.tick();
+        data = {};
+        data.pose = 3;
+        require(h.selected(events) == std::vector<Bytes>{h.wire.player_data(1, data)}, "crawl supersedes crouch");
+        h.tick({place({0, 1, 0}, blocks::air())});
+        h.tick();
+        data = {};
+        data.pose = 5;
+        require(h.selected(events) == std::vector<Bytes>{h.wire.player_data(1, data)}, "ceiling gone but key still held");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation sends drowning bubbles in protocol 772 even with damage disabled") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host before(version, player_rules);
+        before.join();
+        before.tick();
+        before.tick({place({0, 1, 0}, blocks::water_source())});
+        auto saved = before.engine->dump();
+        saved.players.at(0).avatar->living.air = -18;
+        for (bool enabled : {false, true}) {
+            Host h(version, player_rules, &saved);
+            h.join();
+            h.tick({SetGameRule{"drowningDamage", enabled}});
+            const auto events = std::vector{h.packet("entity_event"), h.packet("damage_event")};
+            h.selected(events);
+            h.tick();
+            std::vector<Bytes> expected;
+            if (h.bundle.protocol >= 772) expected.push_back(h.wire.entity_event(1, 67));
+            if (enabled) expected.push_back(h.wire.damage_event(1, 0));
+            require(h.selected(events) == expected && h.engine->player(player)->avatar->living.air == 0,
+                    "air depletion precedes any damage");
+        }
+    }
+}
+
+CIRCUIT_TEST("avatar presentation releases the eaten item before the first poison hit") {
+    const auto poison = effects::id("poison").value();
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host before(version, player_rules);
+        before.join();
+        before.tick();
+        auto saved = before.engine->dump();
+        auto& hungry = *saved.players.at(0).avatar;
+        hungry.food = 10;
+        hungry.saturation = 0;
+        Host h(version, player_rules, &saved);
+        h.join();
+        h.tick({SetDifficulty{2}, SetPlayerSlot{player, 36, item("minecraft:spider_eye")}});
+        h.input(h.play("use_item").varint(0).varint(2).f32(0).f32(0).take());
+        for (int i = 0; i < 31; ++i) h.tick();
+        const auto events = std::vector{h.packet("entity_event"), h.packet("set_health"), h.packet("update_mob_effect"),
+                                        h.packet("set_entity_data"), h.packet("damage_event")};
+        h.selected(events);
+        h.tick();
+        server::Wire::PlayerData lowered{};
+        lowered.living = 0;
+        require(h.engine->player(player)->avatar->living.health == 19, "poison already applied to authoritative state");
+        require(h.selected(events) == std::vector<Bytes>{
+                    h.wire.entity_event(1, 9), h.wire.update_mob_effect(1, poison, 0, 100, 14),
+                    h.wire.set_health(20, 12, 3.2f), h.wire.player_data(1, lowered)},
+                "food and release first");
+        h.tick();
+        require(h.selected({h.packet("damage_event"), h.packet("set_health")}) ==
+                std::vector<Bytes>{h.wire.damage_event(1, 0), h.wire.set_health(19, 12, 3.2f)},
+                "poison impact and health follow release");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation removes an expiring hunger effect before the starvation hit") {
+    const auto hunger = effects::id("hunger").value();
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host before(version, player_rules);
+        before.join();
+        before.tick();
+        auto saved = before.engine->dump();
+        auto& hungry = *saved.players.at(0).avatar;
+        hungry.food = 0;
+        hungry.saturation = 0;
+        hungry.food_timer = 78;
+        Host h(version, player_rules, &saved);
+        h.join();
+        h.tick({PlayerEffect{player, hunger, 0, 2}});
+        const auto events = std::vector{h.packet("remove_mob_effect"), h.packet("damage_event"), h.packet("set_health")};
+        h.selected(events);
+        h.tick();
+        require(h.selected(events) == std::vector<Bytes>{
+                    h.wire.remove_mob_effect(1, hunger), h.wire.damage_event(1, 0), h.wire.set_health(19, 0, 0)},
+                "expiry, starvation and health");
+    }
+}
+
 CIRCUIT_TEST("avatar presentation resolves shared attack numbers, shield delay and axe cooldown") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules);
@@ -172,6 +392,11 @@ CIRCUIT_TEST("avatar presentation resolves shared attack numbers, shield delay a
         h.tick();
         require(h.selected(bob, offset, {h.packet("set_health")}) == std::vector<Bytes>{h.wire.set_health(11, 20, 5)},
                 "health follows the attack");
+        for (int i = 0; i < 72; ++i) h.tick();
+        require(h.selected(bob, offset, events).empty(), "cooldown still active");
+        h.tick();
+        require(h.selected(bob, offset, events) == std::vector<Bytes>{h.wire.cooldown("minecraft:shield", 0)},
+                "shield ready after one hundred ticks");
     }
 }
 

@@ -60,6 +60,7 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
             auto& a = AvatarView::of(clients_.at(victim.id).avatar);
             a.shield_wait = 100;
             a.use.reset();
+            a.released = a.data.living = a.data.living.value_or(0) & 2;
             out.send(victim.id, wire_.cooldown("minecraft:shield", 100));
         }
         if (bundle_.protocol >= 772) {
@@ -104,6 +105,7 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
     if (impulse) {
         const Vec3 velocity{bits_double(impulse->a), bits_double(impulse->b), bits_double(impulse->c)};
         auto& a = AvatarView::of(clients_.at(victim.id).avatar);
+        if (!blocked && fresh && velocity.y > 0) a.lifted = true;
         if (primary && !blocked && fresh) {
             out.send(victim.id, wire_.entity_motion(victim.number, velocity));
             a.impulse = Vec3{0, -0.0784, 0};
@@ -120,7 +122,6 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
         sound(*actor, Sound::attack_nodamage, true);
         return;
     }
-    if (has(strike::sprint)) clients_.at(actor->id).sprinting = false;
     if (!has(strike::sweep)) {
         sound(*actor, has(strike::critical) ? Sound::attack_crit :
                       has(strike::strong) ? Sound::attack_strong : Sound::attack_weak, true);

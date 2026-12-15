@@ -4,6 +4,7 @@
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <bitset>
+#include <map>
 #include <memory>
 #include <set>
 #include <circuit/net/link.hpp>
@@ -30,13 +31,25 @@ struct AvatarView {
     std::optional<Use> use;
     std::optional<contracts::Vec3> spawn;
     std::optional<contracts::Tick> swing;
-    std::optional<std::uint8_t> animation, released;
-    std::vector<std::pair<std::uint8_t, server::WireStack>> changed_equipment;
+    std::optional<std::uint8_t> released;
+    std::optional<std::uint64_t> attack_admission;
+    std::map<std::uint64_t, std::vector<std::uint8_t>> swings;
+    std::optional<std::size_t> effects_before_attack;
+    std::vector<protocol::Bytes> after_attack;
+    bool lifted{}, burning{}, sneak_submitted{};
+    [[nodiscard]] bool needs_sneak(bool sneaking, bool spectator) const {
+        return sneaking && !spectator && !sneak_submitted && !respawning && previous && !previous->living.dead;
+    }
+    std::optional<float> completion_health;
+    std::optional<protocol::Bytes> respawn_attributes;
+    std::int32_t forced_pose{};
+    double impact_y{-0.0784};
+    std::vector<std::pair<std::uint8_t, server::WireStack>> changed_equipment, pending_wear;
     bool swapped{};
     struct TickEvents {
         std::vector<std::uint64_t> injuries;
         std::bitset<contracts::player_slots> placed;
-        bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{};
+        bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{};
     } events;
     bool returning{}, hold_health{}, pending_death{};
     std::uint8_t dead_ticks{}, worn_slots{};
