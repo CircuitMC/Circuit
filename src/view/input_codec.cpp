@@ -278,6 +278,25 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
     }
     if (id == i.sb_chat_command || id == i.sb_chat_command_signed) {
         TRY(text, r.string(32767));
+        if (id == i.sb_chat_command_signed) {
+            // Validate the entire payload before dispatching a local command.
+            // Signatures and the message chain remain unverified.
+            TRY(timestamp, r.i64());
+            TRY(salt, r.i64());
+            constexpr std::size_t signature_bytes = 256;
+            TRY(count, r.length(r.remaining(), 1 + signature_bytes));
+            for (std::size_t k = 0; k < *count; ++k) {
+                TRY(name, r.string());
+                TRY(signature, r.raw(signature_bytes));
+            }
+            TRY(messages, r.varint());
+            if (*messages < 0) return std::unexpected(CodecError::malformed);
+            TRY(acknowledged, r.raw(3));
+            if (protocol_ == 772) {
+                TRY(checksum, r.u8());
+            }
+            if (r.remaining()) return std::unexpected(CodecError::malformed);
+        }
         return done(intent::Command{std::move(*text)});
     }
     if (id == i.sb_chat) {

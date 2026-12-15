@@ -207,6 +207,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     tickets(p, chunk_of(block_of(spawn)), false);
     next_ticket_ += 2;
     Client client{now_};
+    // A returning player may be far from the world's start ticket.
+    if (within_border(home)) client.world_spawn_column = chunk_of(block_of({home.x, 0, home.z}));
     if (avatars()) {
         p.number = view_.allocate_shared();
         if (fits_tickets(home, radius, config_.simulation_distance)) AvatarView::of(client.avatar).spawn = home;

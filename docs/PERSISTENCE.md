@@ -18,6 +18,8 @@ Before changing builds, stop the old server cleanly and back up the complete dir
 
 The `circuit:server` checkpoint extension has its own version. Versions 1–3 and worlds without that extension replay their journal with the original immediate unload policy. On the first writable startup, Circuit validates the recovered ticket counter and publishes two generations of version 4 metadata before accepting new live journal records. This keeps the fallback on the correct lifecycle. A flag after the pack fingerprint records whether untyped tickets still need startup cleanup. Reopening before the first live tick preserves pending cleanup. Read-only recovery leaves the old metadata in place.
 
+Anvil import and writable startup check that the entire start ticket, including its border ring, fits inside the world border before publishing a checkpoint. A zero `spawnChunkRadius` needs no ticket. If a stored radius would extend beyond the border, the world remains available for read-only recovery and export. A live radius change must pass the same check before Circuit logs the tick or removes the previous ticket.
+
 ## Column generations
 
 Opening a world for play reads the original `circuit-world 1` directory, replays its log and publishes a `circuit-world 2` manifest in place. Export reads either layout without changing the manifest. Anvil import starts a new column generation. Keep a copy of the complete stopped directory for use with earlier builds. A successful switch keeps the game version, rule set, entity namespace and WAL format. It is one-way for that directory.
@@ -35,7 +37,7 @@ The header holds world and level data, including the entity allocator, random st
 
 At a tick boundary the writer syncs the old WAL, stages immutable columns, the new index and a fresh WAL, then syncs the directory. It replaces and syncs the manifest before removing files unused by either generation. Recovery selects a complete generation and replays its WAL in order. If the current checkpoint is damaged it can fall back to the previous checkpoint and the retained logs. Damage to a column needed by both prevents opening the directory. An incomplete WAL tail is reported and discarded. A new checkpoint starts a fresh segment before further appends.
 
-Each WAL record holds at most 1,048,576 commands and 64 MiB of encoded input. The writer rejects larger inputs before appending and leaves the tick available for retry. Recovery stops with an error if a required segment is missing or unreadable, if the next segment starts at the wrong tick, or if a complete record with a valid checksum cannot be decoded or skips a tick. Keep the original files for diagnosis. A short write or a failed checksum still ends the readable prefix of a segment.
+Each WAL record holds at most 1,048,576 commands and 64 MiB of encoded input. The writer rejects larger inputs before appending and leaves the tick available for retry. The server also checks the next command admission number after including any derived ticket commands. It must fit the signed 64-bit checkpoint field, so the last admission a server can log is `2^63 − 2`. Recovery stops with an error if a required segment is missing or unreadable, if the next segment starts at the wrong tick, or if a complete record with a valid checksum cannot be decoded or skips a tick. Keep the original files for diagnosis. A short write or a failed checksum still ends the readable prefix of a segment.
 
 ## Historical behavior
 

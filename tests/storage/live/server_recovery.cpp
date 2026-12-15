@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <format>
 #include <fstream>
+#include <optional>
 
 namespace {
 using namespace circuit;
@@ -249,7 +250,8 @@ CIRCUIT_TEST("server live ticket metadata rejects missing and malformed cleanup 
 // import columns at generation zero with no saved clock and never called
 // World::initialize. Recreate those fields independently of today's importer.
 storage::Checkpoint anvil_checkpoint(const app::Config& c, Tick time = 100, int version = 3,
-                                     std::int64_t admission = 1, std::int32_t ticket_id = 1000) {
+                                     std::int64_t admission = 1, std::int32_t ticket_id = 1000,
+                                     std::optional<BlockPos> spawn = {}) {
     WorldDump state;
     state.time = time;
     state.next_entity_id = 1;
@@ -264,7 +266,8 @@ storage::Checkpoint anvil_checkpoint(const app::Config& c, Tick time = 100, int 
     l.ticks = {{TickList::block, {repeater, BlockType::repeater, time + 7, -1, 1}},
                {TickList::fluid, {source, BlockType::water, time + 5, 0, 0}}};
     protocol::Writer metadata;
-    metadata.varint(version).i32(c.floor_y).i32(0).i32(c.floor_y).i32(0).i64(admission).i32(ticket_id).string("none", 64);
+    const auto pos = spawn.value_or(BlockPos{0, c.floor_y, 0});
+    metadata.varint(version).i32(c.floor_y).i32(pos.x).i32(pos.y).i32(pos.z).i64(admission).i32(ticket_id).string("none", 64);
     if (version == 4) metadata.boolean(true);
     return {c.version, std::string(c.bundle().rules->id), c.seed, std::move(state), {{"circuit:server", metadata.take()}}};
 }
@@ -530,11 +533,7 @@ CIRCUIT_TEST("server spawnChunkRadius leaves old rule-only journals intact and u
         {
             storage::PosixFilesystem fs;
             storage::WorldDirectory dir(fs, c.world, c.version, std::string(c.bundle().rules->id));
-            auto snapshot = anvil_checkpoint(c);
-            protocol::Writer metadata;
-            metadata.varint(3).i32(c.floor_y).i32(-17).i32(10).i32(81).i64(2).i32(1000).string("none", 64);
-            snapshot.extras.at("circuit:server") = metadata.take();
-            dir.checkpoint_columns(std::move(snapshot)).value();
+            dir.checkpoint_columns(anvil_checkpoint(c, 100, 3, 2, 1000, BlockPos{-17, 10, 81})).value();
             dir.append({101, {{2, spawn_radius(3)}}}, true).value();
         }
         {
@@ -549,6 +548,128 @@ CIRCUIT_TEST("server spawnChunkRadius leaves old rule-only journals intact and u
         upgraded.commands().admit(spawn_radius(1), DimensionId::the_nether).value();
         upgraded.advance();
         check_start(upgraded.engine().dump(), 1, {-2, 5});
+    }
+}
+
+CIRCUIT_TEST("server world bounds reject an unreachable start ring before changing a live ticket or its log") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (const BlockPos spawn : {BlockPos{world_border - 64, 10, 0}, BlockPos{0, 10, -world_border + 63}}) {
+            Temp temp;
+            app::Config c;
+            c.version = game;
+            c.world = temp.path;
+            const auto data = server::load_server_data(c.bundle(), {}).value();
+            write_snapshot(c, anvil_checkpoint(c, 100, 3, 2, 1000, spawn));
+            WorldDump expected;
+            bool refused = false;
+            {
+                World w(c, data, World::Open::play);
+                w.advance();
+                check_start(w.engine().dump(), 0);
+                w.commands().admit(spawn_radius(2)).value();
+                w.advance();
+                expected = w.engine().dump();
+                check_start(expected, 2, chunk_of(spawn));
+                w.commands().admit(spawn_radius(3)).value();
+                try { w.advance(); } catch (const std::invalid_argument&) { refused = true; }
+                require(w.engine().dump() == expected, "failed enlargement preserves the old rule, ticket and tick");
+            }
+            World reader(c, data, World::Open::existing);
+            require(refused && reader.engine().dump() == expected, "reject before logging any part of the tick");
+        }
+    }
+}
+
+CIRCUIT_TEST("server world bounds keep an unplayable save readable and refuse an upgrade before publication") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        app::Config c;
+        c.version = game;
+        c.world = temp.path / "world";
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        const BlockPos spawn{world_border, 10, 0};
+        auto snapshot = anvil_checkpoint(c, 100, 3, 2, 1000, spawn);
+        snapshot.state.game_rules.at("spawnChunkRadius") = 15;
+        write_snapshot(c, std::move(snapshot));
+        storage::PosixFilesystem fs;
+        const auto manifest = fs.read_file(c.world / "manifest").value();
+        bool refused = false;
+        try { World w(c, data, World::Open::play); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused && fs.read_file(c.world / "manifest").value() == manifest,
+                "no metadata upgrade with an out-of-bounds start ring");
+        const auto output = temp.path / "export";
+        World reader(c, data, World::Open::existing);
+        reader.export_to(output);
+        const auto imported = server::anvil::import_world(output, c.bundle()).value();
+        require(imported.report.spawn == spawn && imported.state.game_rules.at("spawnChunkRadius") == 15,
+                "read-only recovery still exports the original spawn and radius");
+    }
+}
+
+CIRCUIT_TEST("server world bounds validate an Anvil spawn before creating the destination") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        app::Config c;
+        c.version = game;
+        c.world = temp.path / "world";
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        const auto source = temp.path / "source";
+        auto state = anvil_checkpoint(c).state;
+        state.game_rules.clear(); // The default radius of two also needs a border ring.
+        server::anvil::ExportOptions options;
+        options.spawn = {0, 10, -world_border + 47};
+        server::anvil::export_world(state, c.bundle(), source, options).value();
+        bool refused = false;
+        try { app::import_from(c, data, source, false); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused && !std::filesystem::exists(c.world), "refuse the invalid import before creating a world");
+    }
+}
+
+CIRCUIT_TEST("server world bounds reserve a recoverable admission after the final derived ticket command") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool fits : {true, false}) {
+            Temp temp;
+            app::Config c;
+            c.version = game;
+            c.world = temp.path;
+            const auto data = server::load_server_data(c.bundle(), {}).value();
+            // Startup needs two admissions. Changing the radius needs the
+            // rule itself, a removal and an addition, in that order.
+            auto snapshot = anvil_checkpoint(c, 100, 3, INT64_MAX - (fits ? 5 : 4));
+            snapshot.state.game_rules.clear();
+            write_snapshot(c, std::move(snapshot));
+            WorldDump expected;
+            bool refused = false;
+            {
+                World w(c, data, World::Open::play);
+                w.advance();
+                expected = w.engine().dump();
+                check_start(expected, 2);
+                w.commands().admit(spawn_radius(3)).value();
+                try { w.advance(); } catch (const std::overflow_error&) { refused = true; }
+                if (fits) {
+                    expected = w.engine().dump();
+                    check_start(expected, 3);
+                }
+            }
+            const std::uint64_t next = fits ? INT64_MAX : INT64_MAX - 2;
+            {
+                World reader(c, data, World::Open::existing);
+                require(refused == !fits && reader.engine().dump() == expected, "only complete replayable batches reach disk");
+                require(reader.commands().next_admission() == next, "the next admission still fits signed server metadata");
+            }
+            // Restart needs a removal, LevelsStarted and a new start ticket.
+            // Neither counter has space for all three.
+            storage::PosixFilesystem fs;
+            const auto manifest = fs.read_file(c.world / "manifest").value();
+            bool exhausted = false;
+            try { World w(c, data, World::Open::play); } catch (const std::overflow_error&) { exhausted = true; }
+            require(exhausted && fs.read_file(c.world / "manifest").value() == manifest,
+                    "refused startup leaves the old generations and journal available");
+            World reader(c, data, World::Open::existing);
+            require(reader.engine().dump() == expected && reader.commands().next_admission() == next,
+                    "a failed startup cannot invalidate the last usable admission");
+        }
     }
 }
 } // namespace
