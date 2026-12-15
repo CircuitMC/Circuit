@@ -35,7 +35,8 @@ void check_directory(const fs::path& root, bool creating) {
     }
     std::ifstream manifest(root / "manifest", std::ios::binary);
     char header[16]{};
-    if (!manifest.read(header, sizeof header) || std::string_view(header, sizeof header) != "circuit-world 1\n")
+    const std::string_view version(header, sizeof header);
+    if (!manifest.read(header, sizeof header) || (version != "circuit-world 1\n" && version != "circuit-world 2\n"))
         throw std::invalid_argument("world directory must be empty or contain a Circuit manifest");
 }
 
@@ -184,8 +185,8 @@ void World::initialize() {
 void World::save(std::uint64_t next_ticket) {
     if (!directory_) return;
     extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket, data_.fingerprint());
-    require(directory_->checkpoint({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
-                                    engine_->dump(), extras_}));
+    require(directory_->checkpoint_columns({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
+                                            engine_->dump(), extras_}));
 }
 
 // A persistent Anvil entity can have the UUID of an offline player. Check
@@ -207,6 +208,7 @@ void World::advance() {
     TickInput input{engine_->time() + 1, commands_.drain()};
     if (directory_) require(directory_->append(input, input.tick % config_.sync == 0));
     engine_->advance(input.commands);
+    if (directory_) directory_->mark_dirty(input.tick, engine_->persistence().columns);
 }
 
 void check_export_paths(const fs::path& world, const fs::path& target) {
@@ -252,8 +254,8 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     storage::WorldDirectory directory(files, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);
     require(directory.acquire());
     if (files.exists(config.world / "manifest")) throw std::invalid_argument("destination already holds a world");
-    require(directory.checkpoint({std::string(bundle.id), std::string(bundle.rules->id), imported->report.seed,
-                                  std::move(imported->state), {{metadata, std::move(extra)}}}));
+    require(directory.checkpoint_columns({std::string(bundle.id), std::string(bundle.rules->id), imported->report.seed,
+                                          std::move(imported->state), {{metadata, std::move(extra)}}}));
     return std::move(imported->report);
 }
 } // namespace circuit::app
