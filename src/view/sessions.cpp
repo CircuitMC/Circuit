@@ -92,6 +92,10 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     const auto& p = it->second;
     submit(commands_, {RemoveTicket{p.ticket}, RemoveTicket{p.ticket + 1}, PlayerPresence{key(p), {}, false, false}});
     const auto uuid = p.profile.uuid;
+    if (avatars()) {
+        const auto& client = clients_.at(id);
+        departures_[uuid] = {p.held, client.motion.has_value() || client.awaiting_resume};
+    }
     online_.erase(uuid);
     view_.leave(id);
     relocate(id, p.position, std::nullopt);
@@ -159,14 +163,23 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.profile.properties.push_back({std::move(property.name), std::move(property.value), std::move(property.signature)});
     tickets(p, chunk_of(block_of(spawn)), false);
     next_ticket_ += 2;
+    Client client{now_};
     if (avatars()) {
         if (saved) {
             p.held = saved->held;
             p.yaw = std::fmod(saved->yaw, 360.0f);
             p.pitch = saved->pitch;
         }
-        submit(commands_, {PlayerPresence{key(p), spawn, false, true, p.held}});
-        if (!saved) submit(commands_, {PlayerMode{key(p), mode}});
+        // A reconnect in the same prefix still sees the old snapshot.
+        // Apply its slot after the earlier generation's commands and
+        // obtain the actual coordinates from the simulation at publish.
+        const auto previous = departures_.find(*uuid);
+        if (previous != departures_.end()) {
+            p.held = previous->second.held;
+            client.awaiting_resume = previous->second.movement;
+        }
+        if (saved || previous != departures_.end()) submit(commands_, {PlayerResume{key(p), p.held}});
+        else submit(commands_, {PlayerPresence{key(p), spawn, false, true, p.held}, PlayerMode{key(p), mode}});
         p.presence_dirty = false;
     }
 
@@ -188,16 +201,20 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     }
     online_.emplace(*uuid, id);
     cameras_[chunk_of(block_of(spawn))].insert(id);
-    clients_.emplace(id, Client{now_});
+    clients_.emplace(id, std::move(client));
     moved_.insert(id);
     players_.emplace(id, std::move(p));
 }
 
 bool Sessions::position(ConnId id, Vec3 accepted) {
     const auto it = players_.find(id);
-    if (it == players_.end()) return false;
-    auto& p = it->second;
-    if (p.awaiting_position || !fits_tickets(accepted, p.view_distance, config_.simulation_distance)) return false;
+    if (it == players_.end() || it->second.awaiting_position) return false;
+    return relocate_camera(it->second, accepted);
+}
+
+bool Sessions::relocate_camera(Player& p, Vec3 accepted) {
+    if (!fits_tickets(accepted, p.view_distance, config_.simulation_distance)) return false;
+    const auto id = p.id;
     if (accepted == p.position) return true;
     const auto center = chunk_of(block_of(accepted));
     if (center != chunk_of(block_of(p.position))) tickets(p, center, true);
@@ -232,6 +249,7 @@ void Sessions::request_move(Player& p, const server::intent::Move& move) {
 }
 
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
+    departures_.clear();
     std::vector<ConnId> lost;
     for (auto& [id, p] : players_) {
         const auto inventory = engine.player(p.key());
@@ -250,13 +268,17 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             lost.push_back(id);
             continue;
         }
-        if (c.motion) {
-            if (!position(id, avatar.position)) throw std::logic_error("accepted position outside session bounds");
+        if (c.motion || c.awaiting_resume) {
+            if (!relocate_camera(p, avatar.position)) {
+                lost.push_back(id);
+                continue;
+            }
             p.presence_dirty = false;
             if (avatar.yaw != p.yaw || avatar.pitch != p.pitch) moved_.insert(id);
             p.yaw = std::fmod(avatar.yaw, 360.0f);
             p.pitch = avatar.pitch;
-            c.correction |= c.motion->position != p.position;
+            c.correction |= c.awaiting_resume || (c.motion && c.motion->position != p.position);
+            c.awaiting_resume = false;
             c.motion.reset();
             c.moving = false;
         }
@@ -265,13 +287,6 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
             p.awaiting_position = true;
             out.send(id, wire_.player_position(++c.teleport, p.position, p.yaw, p.pitch));
-        }
-        // An authoritative held-slot update includes the player's position.
-        // Submit it only once the preceding move has resolved.
-        if (c.deferred_slot) {
-            p.held = *c.deferred_slot;
-            c.deferred_slot.reset();
-            submit(commands_, {PlayerPresence{key(p), p.position, false, true, p.held}});
         }
     }
     for (auto id : lost) {
@@ -304,6 +319,9 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     const auto& intent = **decoded;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {
         if (fields.remaining()) return malformed();
+        // The first teleport is provisional until a same-tick handoff
+        // observes the last move. Only the later correction can unlock play.
+        if (clients_.at(event.from).awaiting_resume) return;
         if (confirmation->id == clients_.at(event.from).teleport) p.awaiting_position = false;
         return;
     }

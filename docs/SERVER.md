@@ -80,7 +80,7 @@ For a new world, pass **both** `--player-rules` and `--entity-namespace` to sele
 
 The server restores a living overworld player's position, rotation, selected hotbar slot, game mode, inventory, health and hunger. The configured game mode applies to new players. A saved creative player keeps creative mode even if you later change the configuration to survival. Offline identities can be impersonated, so use only trusted connections.
 
-Movement goes through the simulation's distance, loaded-column and collision checks. A rejected position sends the player back to the last accepted location. A block action submitted together with a position change may need a retry after the move resolves.
+Movement goes through the simulation's distance, loaded-column and collision checks. A rejected position sends the player back to the last accepted location. A block action submitted together with a position change may need a retry after the move resolves. If a player reconnects before the last movement has been checked, the new session waits for confirmation of the final position before accepting movement or block interactions. The chosen hotbar slot survives disconnects even when a move is rejected.
 
 Death ends the session and the world retains the dead character. Respawn, dimension changes and spectator sessions are unavailable. Login refuses dead players, spectators and players saved outside the overworld. Use a separate trial world and keep backups.
 

@@ -82,12 +82,11 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     const auto id = p.id;
     auto& client = clients_.at(id);
     const bool creative = p.profile.game_mode == 1;
-    const auto slot_in_hand = client.deferred_slot.value_or(p.held);
-    const auto hand = static_cast<std::uint8_t>(hotbar_first + slot_in_hand);
+    const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
     // Never use a proposed position for a reach check. If the move changes
     // the player's origin, leave the prediction to the correction path until
     // the rules have committed a position.
-    const bool pending = client.correction || client.moving;
+    const bool pending = client.correction || client.moving || (avatars() && p.awaiting_position);
     const auto allowed = [&](BlockPos pos) {
         return !pending && !p.awaiting_position && gameplay::in_world(bundle_, pos) && reachable(p, pos) &&
                view_.columns().watching(id, {level, chunk_of(pos)});
@@ -113,11 +112,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         p.sneaking = sneak->sneaking;
         return;
     } else if (const auto* held = std::get_if<input::HeldSlot>(&intent)) {
-        if (held->slot < 0 || held->slot >= 9) out.send(id, wire_.set_held_slot(slot_in_hand));
-        else if (avatars() && client.moving) client.deferred_slot = static_cast<std::uint8_t>(held->slot);
+        if (held->slot < 0 || held->slot >= 9) out.send(id, wire_.set_held_slot(p.held));
         else if (held->slot != p.held) {
             p.held = static_cast<std::uint8_t>(held->slot);
-            if (avatars()) admit(PlayerPresence{p.key(), p.position, false, true, p.held}, {id});
+            if (avatars()) admit(PlayerResume{p.key(), p.held}, {id});
             else p.presence_dirty = true;
         }
         return;
