@@ -14,6 +14,10 @@ constexpr auto metadata = "circuit:server";
 constexpr auto overworld = DimensionId::overworld;
 constexpr std::uint32_t spawn_ticket = 1;
 
+bool retained_on_startup(const gameplay::Ticket& ticket, bool typed) {
+    return typed && ticket.id != spawn_ticket && (ticket.type == TicketType::forced || ticket.type == TicketType::portal);
+}
+
 std::optional<AddTicket> start_ticket(const VersionBundle& bundle, BlockPos spawn, std::int32_t radius) {
     if (!radius) return {};
     const AddTicket ticket{spawn_ticket, chunk_of(spawn), 0, TicketType::start, static_cast<std::uint8_t>(32 - radius)};
@@ -231,6 +235,13 @@ void World::restore(storage::Recovery& recovery) {
     commands_ = CommandQueue(65536, admission);
 }
 
+gameplay::WorldDump World::session_state() const {
+    // A session can query tickets before the first tick runs the queued removals.
+    auto state = engine_->dump();
+    std::erase_if(state.tickets, [this](const auto& t) { return !retained_on_startup(t, typed_); });
+    return state;
+}
+
 void World::initialize() {
     const auto state = engine_->dump();
     const bool upgrade = lifecycle_ == runtime::ChunkLifecycle::legacy;
@@ -244,8 +255,7 @@ void World::initialize() {
     // Connections do not survive recovery. Keep durable tickets, including
     // those created after the last checkpoint and only present in the log.
     for (const auto& t : state.tickets) {
-        if (!typed_ || t.id == spawn_ticket || (t.type != TicketType::forced && t.type != TicketType::portal))
-            enqueue(RemoveTicket{t.id}, t.dimension);
+        if (!retained_on_startup(t, typed_)) enqueue(RemoveTicket{t.id}, t.dimension);
         else if (t.id >= ticket_) {
             if (t.id >= INT32_MAX) throw std::overflow_error("ticket numbers exhausted");
             ticket_ = t.id + 1;

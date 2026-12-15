@@ -17,6 +17,8 @@ public:
     enum class Open { play, existing };
     World(const Config& config, const server::ServerData& data, Open mode);
     runtime::Engine& engine() { return *engine_; }
+    // Startup view for sessions before queued ticket cleanup takes effect.
+    [[nodiscard]] gameplay::WorldDump session_state() const;
     contracts::CommandQueue& commands() { return commands_; }
     [[nodiscard]] std::uint32_t next_ticket() const { return ticket_; }
     [[nodiscard]] contracts::Vec3 spawn() const { return {spawn_.x + 0.5, spawn_.y + 1.0, spawn_.z + 0.5}; }
