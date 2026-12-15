@@ -26,7 +26,7 @@ void ChunkWatchers::validate(ChunkKey center, int radius) const {
         throw std::invalid_argument("invalid chunk view");
 }
 
-bool ChunkWatchers::join(std::shared_ptr<net::Peer> peer, ChunkKey center, std::uint8_t radius) {
+bool ChunkWatchers::join(std::shared_ptr<net::Peer> peer, ChunkKey center, std::uint8_t radius, net::Outbox* initial) {
     if (!peer || peer->protocol() != protocol_) return false;
     const auto id = peer->id();
     const auto slot = std::pair{id.reactor, id.slot};
@@ -35,7 +35,8 @@ bool ChunkWatchers::join(std::shared_ptr<net::Peer> peer, ChunkKey center, std::
     validate(center, radius);
     if (previous != latest_.end()) leave({id.reactor, id.slot, previous->second});
     latest_[slot] = id.generation;
-    observers_.emplace(id, Observer{std::move(peer), center, radius});
+    if (initial) initial->send(id, wire_.chunk_center(center.pos.x, center.pos.z));
+    observers_.emplace(id, Observer{std::move(peer), center, radius, !initial});
     return true;
 }
 

@@ -57,7 +57,7 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
     for (const auto& c : state.chunks) {
         if (c.level != gameplay::ChunkLevel::unloaded) {
             if (c.saved_at) invalid("save tick on loaded column");
-            loaded.push_back({c.pos, {c.load, c.simulation}});
+            loaded.emplace(c.pos, gameplay::ChunkLevels{c.load, c.simulation});
             update_activity(c.pos);
         } else if (c.resumes) invalid("resume tick on saved column");
         if (auto* data = store.payload(c.pos)) {
@@ -71,7 +71,6 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
     }
     for (const auto& [pos, entries] : store.awaiting_first_load())
         for (const auto& e : entries) by_id.emplace(e->id, e.get());
-    std::ranges::sort(loaded, {}, &Loaded::pos);
     for (const auto& event : events)
         if (!gameplay::in_world(shape, event.pos) || !store.record(chunk_of(event.pos))) invalid("event position");
     for (const auto& [name, s] : state.sequences)

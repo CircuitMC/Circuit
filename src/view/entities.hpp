@@ -23,7 +23,8 @@ public:
         std::uint32_t tracking_distance;
         bool operator==(const Camera&) const = default;
     };
-    bool join(std::shared_ptr<net::Peer> peer, Camera camera);
+    // A login can stage the center before its first position correction.
+    bool join(std::shared_ptr<net::Peer> peer, Camera camera, net::Outbox* initial = nullptr);
     void move(net::ConnId id, Camera camera);
     void leave(net::ConnId id);
 

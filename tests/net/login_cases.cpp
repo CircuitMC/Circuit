@@ -934,7 +934,7 @@ CIRCUIT_TEST("bounded inbox isolates paused TCP peers and cancels both waits on 
 
 CIRCUIT_TEST("bounded inbox rejects impossible TCP input and limits unconsumed reconnects") {
     net::BoundedInbox inbox({.sessions = 1, .bytes = 4});
-    with_listener({.offline_login = true, .compression_threshold = 0, .play_input = true}, inbox,
+    with_listener({.offline_login = true, .compression_threshold = 0, .play_input = true, .max_connections = 1}, inbox,
                   [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
         const auto start = [&](bool oversize) -> pace::task<Client> {
             Client client{co_await pace::tcp::connect(io, endpoint), 0};
@@ -1037,6 +1037,101 @@ pace::task<void> left(net::BoundedInbox& inbox, const std::shared_ptr<net::Peer>
             std::holds_alternative<net::Leave>(batch.events.at(0).payload), "closed once with zero queued bytes");
 }
 } // namespace
+
+CIRCUIT_TEST("connection limit permits login and coordinated stop under half-open load on one or two reactors") {
+    constexpr unsigned stalled = 40; // beyond one accept turn
+    constexpr unsigned packets = 33; // beyond one play turn
+    const net::ListenerConfig config{.offline_login = true, .compression_threshold = -1,
+                                     .play_input = true, .max_connections = stalled + 1};
+    for (const unsigned count : {1u, 2u}) {
+        net::BoundedInbox inbox({.packets = packets});
+        pace::io_context other_io;
+        std::optional<net::Listener> other;
+        pace::tcp::endpoint remote;
+        std::exception_ptr failure;
+        std::jthread worker;
+        if (count == 2) {
+            auto second = config;
+            second.version = "java-1.21.4";
+            other.emplace(other_io, pace::tcp::endpoint{}, inbox, second);
+            remote = other->local_endpoint();
+            other->start();
+            worker = std::jthread([&](std::stop_token token) {
+                std::stop_callback stop(token, [&] { other_io.stop(); });
+                try { other_io.run(); }
+                catch (...) { failure = std::current_exception(); }
+            });
+        }
+
+        with_listener(config, inbox, [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+            const std::array endpoints{endpoint, remote};
+            const std::array versions{772, 769};
+            std::vector<Client> pending;
+            std::vector<Joined> active;
+            for (unsigned i = 0; i < count; ++i) {
+                const auto start = hello(versions[i]);
+                const std::array<std::size_t, 4> lengths{0, 1, 3, start.size() - 1};
+                for (unsigned n = 0; n < stalled; ++n) {
+                    Client client{co_await pace::tcp::connect(io, endpoints[i]), -1};
+                    const auto length = lengths[n % lengths.size()];
+                    if (length) co_await client.socket.write_all(std::span(start).first(length));
+                    pending.push_back(std::move(client));
+                }
+                Client last{co_await pace::tcp::connect(io, endpoints[i]), -1};
+                Client excess{co_await pace::tcp::connect(io, endpoints[i]), -1};
+                co_await excess.closed();
+                const auto invalid = bytes({0});
+                co_await last.socket.write_all(invalid);
+                co_await last.closed();
+                auto joined = co_await join_play(io, endpoints[i], inbox, -1, versions[i]);
+                require(joined.peer->protocol() == versions[i], "login takes the single released permit");
+                active.push_back(std::move(joined));
+            }
+
+            for (unsigned i = 0; i < count; ++i) {
+                const auto frame = protocol::encode_frame(play_settings(versions[i], 0));
+                Writer burst;
+                for (unsigned n = 0; n < packets; ++n) burst.raw(frame);
+                co_await active[i].client.socket.write_all(burst.bytes());
+                co_await wait_pending(inbox, (i + 1) * packets);
+                Client excess{co_await pace::tcp::connect(io, endpoints[i]), -1};
+                co_await excess.closed(); // play still holds its permit in the next coroutine
+                auto out = (i ? *other : server).outbox();
+                out->send(active[i].peer->id(), keep_alive(versions[i], 19));
+                out->flush();
+                require(co_await active[i].client.next() == keep_alive(versions[i], 19), "play output at capacity");
+            }
+
+            // Both readers are paused on inbox capacity. Require cancellation
+            // and socket closure before stopping either io_context.
+            if (other) other_io.post([&] { other->stop(); });
+            server.stop();
+            for (auto& client : pending) co_await client.closed();
+            for (auto& joined : active) co_await joined.client.closed();
+            co_await wait_pending(inbox, count * (packets + 1));
+            const auto batch = inbox.take_batch();
+            require(batch.cutoff == count * (packets + 2), "only admitted peers published events");
+            for (unsigned i = 0; i < count; ++i) {
+                const auto& peer = active[i].peer;
+                const auto expected = play_settings(versions[i], 0);
+                for (unsigned n = 0; n < packets; ++n) {
+                    const auto& event = batch.events.at(i * packets + n);
+                    require(event.from == peer->id() && std::get<Bytes>(event.payload) == expected, "ordered play input");
+                }
+                require(peer->closed() && !peer->queued_bytes() &&
+                        std::ranges::count_if(batch.events, [&](const auto& event) {
+                            return event.from == peer->id() && std::holds_alternative<net::Leave>(event.payload);
+                        }) == 1, "one leave and no queued bytes per admitted peer");
+            }
+        });
+        if (worker.joinable()) {
+            other_io.stop();
+            worker.join();
+            if (failure) std::rethrow_exception(failure);
+        }
+        require(!inbox.pending(), "no late publications after shutdown");
+    }
+}
 
 CIRCUIT_TEST("reactor listeners share one inbox while reusing identical slots on different threads") {
     net::BoundedInbox inbox({.packets = 1});

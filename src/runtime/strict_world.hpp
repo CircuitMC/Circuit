@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "projection.hpp"
+#include "ticket_levels.hpp"
 #include "world_store.hpp"
 #include <circuit/gameplay/light.hpp>
 #include <circuit/runtime/strict.hpp>
@@ -35,11 +36,8 @@ using gameplay::WorldDump;
 struct StrictLevel {
     StrictLevel(contracts::WorldShape shape, const LevelDump& state);
     ColumnStore store;
-    struct Loaded {
-        ChunkPos pos;
-        gameplay::ChunkLevels levels;
-    };
-    std::vector<Loaded> loaded;
+    ColumnLevels loaded;
+    bool reconcile{true};
     bool tickets_changed{true};
     std::optional<std::vector<ChunkPos>> random_order;
     std::set<ChunkPos> entity_columns, block_entity_columns;

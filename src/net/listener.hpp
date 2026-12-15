@@ -39,6 +39,8 @@ struct ListenerConfig {
     std::chrono::milliseconds write_timeout{5'000}; // each write and the final drain after kick
     // Request an exclusive process-wide number or take the first available.
     std::optional<std::uint16_t> reactor{};
+    // Per listener, including status, login, configuration and play.
+    std::size_t max_connections{256};
 };
 
 // Start and stop on the owning reactor. Both calls are idempotent and
@@ -60,7 +62,8 @@ public:
 
 private:
     pace::task<void> accept();
-    pace::task<void> connection(pace::tcp::stream socket, pace::deadline deadline);
+    struct Permit;
+    pace::task<void> connection(Permit permit, pace::tcp::stream socket, pace::deadline deadline);
     pace::task<std::optional<JoinRequest>> negotiate(PacketStream& stream);
     struct Session;
     pace::task<void> play(std::shared_ptr<Session> session);
@@ -76,6 +79,7 @@ private:
     BoundedInbox* inbox_;
     std::unique_ptr<Login> login_;
     std::shared_ptr<Output> output_;
+    std::size_t available_;
     std::chrono::milliseconds timeout_;
     std::int32_t intention_, request_, ping_, pong_;
     Bytes response_;

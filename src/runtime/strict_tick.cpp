@@ -44,8 +44,12 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs) {
         } else if (auto* remove = std::get_if<contracts::RemoveTicket>(&body)) {
             // IDs are global. The command can remove a different level's ticket.
             result = tickets.remove(remove->ticket);
-            if (result)
-                for (auto& lv : levels) lv->tickets_changed = true;
+            if (result) {
+                // A ticket added in this batch already marked its own level.
+                const auto prior = std::ranges::lower_bound(previous.tickets, remove->ticket, {}, &gameplay::Ticket::id);
+                if (prior != previous.tickets.end() && prior->id == remove->ticket)
+                    level(prior->dimension).tickets_changed = true;
+            }
         } else if (auto* p = std::get_if<contracts::PlayerPresence>(&body)) {
             if (p->held > 8) result = invalid;
             else {
@@ -113,17 +117,16 @@ void StrictWorld::scheduled(TickList list) {
 
 void StrictWorld::update_levels() {
     auto& lv = active();
-    lv.random_order.reset();
-    const auto desired = tickets.levels(dimension());
-    // Merge the two sorted streams. Changes, removals and arrivals must
-    // interleave in coordinate order even when a ticket moves in one tick.
-    std::vector<StrictLevel::Loaded> next;
-    next.reserve(desired.size());
-    auto old = lv.loaded.begin();
-    auto target = desired.begin();
-    while (old != lv.loaded.end() || target != desired.end()) {
-        if (target == desired.end() || (old != lv.loaded.end() && old->pos < target->first.pos)) {
-            const auto pos = old++->pos;
+    const auto affected = affected_levels(dimension(), previous.tickets, tickets.list(),
+                                          std::exchange(lv.reconcile, false) ? &lv.loaded : nullptr);
+    // Coordinate order interleaves departures, status changes and arrivals.
+    for (const auto& [pos, target] : affected) {
+        auto old = lv.loaded.find(pos);
+        const auto prior = old == lv.loaded.end() ? gameplay::ChunkLevels{} : old->second;
+        if (prior == target) continue;
+        if (prior.simulation != target.simulation) lv.random_order.reset();
+        const auto status = gameplay::status_of(target.load);
+        if (status == ChunkLevel::unloaded) {
             record(TraceKind::chunk_unloaded, chunk_origin(pos), lv.store.record(pos)->generation, 0, 0);
             if (const auto* data = lv.store.payload(pos)) {
                 std::vector<const Entity*> leaving;
@@ -134,32 +137,22 @@ void StrictWorld::update_levels() {
                     record(TraceKind::entity_removed, block_of(e->position), e->id.value,
                            static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
             }
-            lv.store.set_levels(pos, {}, header.time, [this] { drop_cursor(); });
-            lv.update_activity(pos);
+            lv.loaded.erase(old);
             lv.light_changed = true;
-            continue;
+        } else {
+            lv.loaded.insert_or_assign(pos, target);
         }
-        const auto pos = target->first.pos;
-        const auto levels = target->second;
-        const auto status = gameplay::status_of(levels.load);
-        const bool known = old != lv.loaded.end() && old->pos == pos;
-        if (!known || old->levels != levels) {
-            lv.store.set_levels(pos, levels, header.time, [this] { drop_cursor(); });
-            lv.update_activity(pos);
-        }
-        if (!known) {
+        lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); });
+        lv.update_activity(pos);
+        if (status == ChunkLevel::unloaded) continue;
+        const auto before = gameplay::status_of(prior.load);
+        if (before == ChunkLevel::unloaded) {
             lv.light_changed = true;
             record(TraceKind::chunk_loaded, chunk_origin(pos), lv.store.record(pos)->generation, static_cast<unsigned>(status), 0);
-        } else {
-            const auto before = gameplay::status_of(old->levels.load);
-            ++old;
-            if (before != status)
-                record(TraceKind::chunk_level_changed, chunk_origin(pos), static_cast<unsigned>(before), static_cast<unsigned>(status), 0);
+        } else if (before != status) {
+            record(TraceKind::chunk_level_changed, chunk_origin(pos), static_cast<unsigned>(before), static_cast<unsigned>(status), 0);
         }
-        next.push_back({pos, levels});
-        ++target;
     }
-    lv.loaded = std::move(next);
 }
 
 void StrictWorld::chunks() {
