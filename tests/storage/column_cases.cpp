@@ -5,7 +5,7 @@
 #include "../support/scenario.hpp"
 #include "memory_fs.hpp"
 #include <circuit/gameplay/items.hpp>
-#include <circuit/protocol/codec.hpp>
+#include <circuit/protocol/framing.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/world_directory.hpp>
 #include <format>
@@ -36,6 +36,97 @@ auto saves(const MemoryFilesystem& fs) {
 void check_state(const Checkpoint& got, const Checkpoint& expected) {
     require(got == expected && storage::encode_checkpoint(got) == storage::encode_checkpoint(expected),
             std::format("column state at {} must also agree bit for bit", expected.state.time));
+}
+
+Checkpoint map_world(const char* id, std::string_view rules, std::string_view scales) {
+    Checkpoint c{id, std::string(rules), 7, {}, {}};
+    if (persistent_rules(rules)) {
+        c.state.entity_namespace = ns;
+        c.state.next_entity_id = 1;
+    }
+    for (const char scale : scales) {
+        auto& m = c.state.maps.emplace_back();
+        m.id = ++c.state.last_map_id;
+        m.scale = static_cast<std::uint8_t>(scale - '0');
+        m.x_center = map_center(-240, m.scale);
+        m.z_center = map_center(501, m.scale);
+        m.locked = m.id == 5;
+        m.colors.front() = static_cast<std::uint8_t>(m.id + 1);
+        m.colors.back() = 4;
+    }
+    return c;
+}
+
+CIRCUIT_TEST("map checkpoint counts fit even without holders or extras") {
+    for (const auto* id : versions) {
+        const auto v12 = (*BundleRegistry::select_for_simulation(id))->rules->id;
+        for (const auto rules : {v12, identity_rules, player_rules}) {
+            for (const auto* scales : {"0", "00", "0011223344", "001101010100", "0011001011110110"}) {
+                auto c = map_world(id, rules, scales);
+                if (c.state.maps.size() == 16) c.state.maps.front().holders.push_back({{3, 9}, 27});
+                const auto decoded = storage::decode_checkpoint(storage::encode_checkpoint(c));
+                require(decoded.has_value(), decoded ? "" : decoded.error());
+                check_state(*decoded, c);
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("map checkpoint formats 49 and 50 differ by the holder counts") {
+    for (const auto* id : versions) {
+        const auto c = map_world(id, (*BundleRegistry::select_for_simulation(id))->rules->id, "00");
+        // No players, presences or block entities. The format 53 body matches 50 through 52 here.
+        auto body = storage::checkpoint_body(c);
+        const auto decode = [&](int format) {
+            const auto compressed = circuit::protocol::deflate_bytes(body);
+            circuit::protocol::Writer w;
+            w.raw(circuit::protocol::as_bytes(std::string_view("CIRCKPT\0", 8))).i32(format);
+            w.string(c.bundle_id, 64).string(c.rules_id, 128).string(registry::id(), 64).i64(7).i64(0);
+            w.i64(static_cast<std::int64_t>(body.size())).i64(static_cast<std::int64_t>(compressed.size())).raw(compressed);
+            auto file = w.take();
+            const auto hex = storage::sha256_hex(file);
+            for (std::size_t i = 0; i < 32; ++i) file.push_back(static_cast<std::byte>(std::stoi(hex.substr(2 * i, 2), nullptr, 16)));
+            return storage::decode_checkpoint(file);
+        };
+        for (const auto format : {50, 51, 52}) check_state(decode(format).value(), c);
+        // Two single-byte map IDs, no holders and one final zero byte for the extras table.
+        body.erase(body.end() - 2);
+        body.erase(body.end() - 2 - (map_pixels + 12));
+        check_state(decode(49).value(), c);
+        body.resize(body.size() - 3);
+        require(!decode(49), "even with a valid digest the second map must have all of its pixels");
+    }
+}
+
+CIRCUIT_TEST("map checkpoint survives column shutdown and player command recovery after map extensions") {
+    constexpr PlayerKey player{3, 9};
+    for (const auto* id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        auto c = map_world(id, player_rules, "0011001011110110");
+        // Opaque server metadata with a 21-byte data pack fingerprint adds 68 bytes after the maps.
+        c.extras["circuit:server"] = Bytes(51);
+        auto engine = runtime::server_engine_factory()(bundle, c.seed, {}, &c.state);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 0), PlayerPresence{player, {2.5, 1, 1.5}}, PlayerMode{player, 0}}));
+        c.state = engine->dump();
+        const TickInput next{2, admit({PlayerResume{player, 1}})};
+        MemoryFilesystem fs;
+        {
+            WorldDirectory dir(fs, root, id, c.rules_id, ns);
+            const auto saved = dir.checkpoint_columns(c);
+            require(saved.has_value(), saved ? "" : saved.error());
+            dir.append(next, true).value();
+            engine->advance(next.commands);
+        }
+        auto disk = fs.crashed();
+        WorldDirectory dir(disk, root, id, c.rules_id, ns);
+        const auto recovered = dir.recover().value().value();
+        check_state(recovered.checkpoint, c);
+        require(recovered.inputs.size() == 1 && recovered.inputs.front() == next, "resume command preserved");
+        auto reopened = runtime::server_engine_factory()(bundle, c.seed, {}, &recovered.checkpoint.state);
+        reopened->advance(recovered.inputs.front().commands);
+        require(reopened->dump() == engine->dump() && reopened->dump().maps.size() == 16, "maps survive replay");
+    }
 }
 
 CIRCUIT_TEST("column generations save consumed ticks without a visible update and skip unchanged columns") {

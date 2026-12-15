@@ -1038,7 +1038,10 @@ bool decode_body(BodyReader& b, Checkpoint& c) {
         }
     }
     if (b.version >= 49) {
-        if (!b.get(b.r.varint(), s.last_map_id) || !b.count(n, 22 + gameplay::map_pixels)) return false;
+        // One-byte ID, two centers, scale, dimension, flags and the pixels.
+        // Format 50 added a holder count, which can be a single zero byte.
+        const auto min_map_bytes = gameplay::map_pixels + (b.version >= 50 ? 13u : 12u);
+        if (!b.get(b.r.varint(), s.last_map_id) || !b.count(n, min_map_bytes)) return false;
         for (std::size_t i = 0; i < n; ++i) {
             gameplay::MapData m;
             std::uint8_t dimension{}, flags{};
