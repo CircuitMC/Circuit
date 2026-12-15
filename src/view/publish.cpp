@@ -104,7 +104,7 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
                 continue;
             }
             if (it == client.others.end()) {
-                it = client.others.emplace(subject, view_.allocate(id)).first;
+                it = client.others.emplace(subject, avatars() ? p.number : view_.allocate(id)).first;
                 followers_[subject].insert(id);
                 out.send(id, wire_.spawn_entity(it->second, p.profile.uuid, tables_.entity_type("minecraft:player").value(),
                                                 p.position, p.pitch, p.yaw, p.yaw, 0));

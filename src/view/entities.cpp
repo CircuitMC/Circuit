@@ -36,6 +36,12 @@ EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, s
     if (first_entity < 2) throw std::invalid_argument("reserve a network ID for the player");
 }
 
+std::int32_t EntityView::allocate_shared() {
+    if (!shared_last_ && !observers_.empty()) throw std::logic_error("cannot change an active network ID sequence");
+    if (shared_last_ >= INT32_MAX) throw std::overflow_error("shared network IDs exhausted");
+    return static_cast<std::int32_t>(++shared_last_);
+}
+
 bool EntityView::join(std::shared_ptr<net::Peer> peer, Camera camera, net::Outbox* initial) {
     if (!chunks_.join(peer, center(camera), camera.view_distance, initial)) return false;
     const auto id = peer->id();
@@ -100,8 +106,14 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const bool spawn = !c.visible;
     if (spawn) {
         if (!c.number) {
-            if (observer.next > INT32_MAX) throw std::overflow_error("entity network IDs exhausted");
-            c.number = static_cast<std::int32_t>(observer.next++);
+            if (shared_last_) {
+                auto [it, added] = shared_numbers_.try_emplace({observer.camera.dimension, e.id});
+                if (added) it->second = allocate_shared();
+                c.number = it->second;
+            } else {
+                if (observer.next > INT32_MAX) throw std::overflow_error("entity network IDs exhausted");
+                c.number = static_cast<std::int32_t>(observer.next++);
+            }
         }
         const auto type = tables_.entity_type(gameplay::entity_type_name(e.kind, gameplay::entity_payload(e))).value();
         if (e.kind == EntityKind::experience_orb) {

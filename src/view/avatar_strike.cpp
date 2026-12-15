@@ -20,13 +20,13 @@ void Sessions::avatar_strike(const TraceRecord& attacker, const TraceRecord& tar
     const auto& victim = players_.at(to->second);
     const auto* actor = from == online_.end() ? nullptr : &players_.at(from->second);
     const auto number = [&](net::ConnId observer, const Player& p) {
-        if (observer == p.id) return 1;
+        if (observer == p.id) return p.number;
         const auto& others = clients_.at(observer).others;
         const auto it = others.find(p.id);
         return it == others.end() ? -1 : it->second;
     };
     const auto audience = [&](auto send) {
-        send(victim.id, 1);
+        send(victim.id, victim.number);
         const auto viewers = followers_.find(victim.id);
         if (viewers != followers_.end())
             for (const auto id : viewers->second) send(id, number(id, victim));
@@ -68,7 +68,7 @@ void Sessions::avatar_strike(const TraceRecord& attacker, const TraceRecord& tar
     if (actor && fresh) {
         const auto angle = gameplay::damage::hurt_angle(actor->position.x - victim.position.x,
                                                        actor->position.z - victim.position.z, victim.yaw);
-        out.send(victim.id, wire_.hurt_animation(1, angle));
+        out.send(victim.id, wire_.hurt_animation(victim.number, angle));
     }
     if (fresh || blocked) sound(victim, has(strike::killed) ? Sound::death : thorns ? Sound::thorns_hit : Sound::hurt, false);
     if (impulse) {

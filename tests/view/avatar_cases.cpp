@@ -80,7 +80,7 @@ CIRCUIT_TEST("avatar presentation eating needs a full use, cancels on release an
     }
 }
 
-CIRCUIT_TEST("avatar presentation resolves peer-local attack numbers, shield delay and axe cooldown") {
+CIRCUIT_TEST("avatar presentation resolves shared attack numbers, shield delay and axe cooldown") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules);
         h.join();
@@ -114,7 +114,7 @@ CIRCUIT_TEST("avatar presentation resolves peer-local attack numbers, shield del
         require(victim.avatar->living.health == 11 && victim.slots[45].damage == 10 &&
                 h.engine->player(player)->slots[36].damage == 2, "cooldown prevents blocking");
         const auto hit = h.selected(bob, offset, {h.packet("damage_event"), h.packet("hurt_animation"), h.packet("set_entity_motion")});
-        require(hit.size() == 3 && hit.front() == h.wire.damage_event(1, 0, 2, 2), "target sees its own id and peer's local id");
+        require(hit.size() == 3 && hit.front() == h.wire.damage_event(2, 0, 1, 1), "target sees its own id and peer's shared id");
     }
 }
 
@@ -142,6 +142,46 @@ CIRCUIT_TEST("avatar presentation drinks component potions and only teleports fo
         require(moved != spawn && h.sessions.find(h.id)->position == moved && moved.y == 0, "grounded teleport");
         require(h.selected(events) == std::vector<Bytes>{h.wire.cooldown("minecraft:chorus_fruit", 20),
                                                        h.wire.player_position(2, moved, 0, 0)}, "teleport and cooldown");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation agrees on player and item numbers for late viewers and replacement sessions") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick();
+        const auto stone = item("minecraft:stone");
+        const auto metadata = [&](int number) {
+            return h.wire.item_metadata(number, {h.item(stone.item), 1});
+        };
+        const auto kind = std::vector{h.packet("set_entity_data")};
+        (void)h.selected(kind);
+        h.tick({SpawnItem{{4.5, 1., 4.5}, {}, stone, 32767}});
+        require(h.selected(kind) == std::vector<Bytes>{metadata(2)}, "first item follows first player");
+        const auto late = [&] {
+            auto peer = h.network.connect(h.bundle.protocol);
+            h.network.admit({peer, {protocol::Uuid{other.hi, other.lo}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+            h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+            h.tick();
+            return peer->id();
+        };
+        const auto bob = late();
+        require(h.sessions.find(h.id)->number == 1 && h.sessions.find(bob)->number == 3, "distinct shared numbers");
+        std::size_t offset{};
+        const auto showed = h.selected(bob, offset, kind);
+        require(std::ranges::find(showed, metadata(2)) != showed.end(), "same previously spawned item for late viewer");
+        h.tick({RemoveEntity{{1}}});
+        const auto removed = std::vector{h.packet("remove_entities")};
+        const auto frame = h.wire.remove_entities({2});
+        require(h.selected(removed) == std::vector<Bytes>{frame} && h.selected(bob, offset, removed) == std::vector<Bytes>{frame},
+                "retirement agrees");
+        h.network.leave(bob);
+        h.tick();
+        const auto again = late();
+        require(h.sessions.find(again)->number == 4, "new generation does not recycle a retired number");
+        h.tick({SpawnItem{{4.5, 1., 4.5}, {}, stone, 32767}});
+        const auto latest = h.selected(kind);
+        require(std::ranges::find(latest, metadata(5)) != latest.end(), "retired item number remains unused");
     }
 }
 } // namespace

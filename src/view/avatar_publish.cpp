@@ -19,7 +19,6 @@ using Data = Wire::PlayerData;
 using attributes::Attribute;
 using Sound = Wire::PlayerSound;
 using equip = std::vector<std::pair<std::uint8_t, server::WireStack>>;
-constexpr int self = 1;
 
 Data describe(const Sessions::Player& p, const PlayerAvatar& avatar, const AvatarView& view, bool sprinting) {
     const auto& life = avatar.living;
@@ -87,7 +86,7 @@ void commanded_effects(const Sessions::Player& p, AvatarView& view, const Wire& 
     for (const auto& effect : view.effect_commands) {
         if (effect.player != p.key() || effect.id >= effects::count || visible.dead) continue;
         if (!effect.duration) {
-            if (living::clear(visible, effect.id)) out.send(p.id, wire.remove_mob_effect(self, effect.id));
+            if (living::clear(visible, effect.id)) out.send(p.id, wire.remove_mob_effect(p.number, effect.id));
             continue;
         }
         const auto added = !living::amplifier(visible, effect.id);
@@ -96,16 +95,16 @@ void commanded_effects(const Sessions::Player& p, AvatarView& view, const Wire& 
         const auto& level = std::ranges::find(visible.effects, effect.id, &effects::Effect::id)->levels.front();
         const auto flags = static_cast<std::uint8_t>((level.ambient ? 1 : 0) | (level.particles ? 2 : 0) |
                                                      (level.icon ? 4 : 0) | (added ? 8 : 0));
-        out.send(p.id, wire.update_mob_effect(self, effect.id, level.amplifier, level.duration, flags));
+        out.send(p.id, wire.update_mob_effect(p.number, effect.id, level.amplifier, level.duration, flags));
     }
     view.effect_commands.clear();
 }
 
-void effects_changed(net::ConnId id, const Wire& wire, net::Outbox& out,
+void effects_changed(const Sessions::Player& p, const Wire& wire, net::Outbox& out,
                      const std::vector<effects::Effect>& before, const std::vector<effects::Effect>& now) {
     for (const auto& old : before) {
         if (std::ranges::find(now, old.id, &effects::Effect::id) == now.end())
-            out.send(id, wire.remove_mob_effect(self, old.id));
+            out.send(p.id, wire.remove_mob_effect(p.number, old.id));
     }
     for (const auto& e : now) {
         const auto it = std::ranges::find(before, e.id, &effects::Effect::id);
@@ -123,7 +122,7 @@ void effects_changed(net::ConnId id, const Wire& wire, net::Outbox& out,
         if (!stepped && duration >= 0 && duration < INT32_MAX) ++duration;
         const auto flags = static_cast<std::uint8_t>((level.ambient ? 1 : 0) | (level.particles ? 2 : 0) |
                                                      (level.icon ? 4 : 0) | (added ? 8 : 0));
-        out.send(id, wire.update_mob_effect(self, e.id, level.amplifier, duration, flags));
+        out.send(p.id, wire.update_mob_effect(p.number, e.id, level.amplifier, duration, flags));
     }
 }
 
@@ -176,7 +175,7 @@ void Sessions::avatar_observe(Player& subject, net::ConnId viewer, std::int32_t 
 void Sessions::avatar_finish(Player& p, net::Outbox& out) {
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
     if (!a.changed.empty()) {
-        out.send(p.id, wire_.update_attributes(self, a.changed));
+        out.send(p.id, wire_.update_attributes(p.number, a.changed));
         const auto seen = followers_.find(p.id);
         if (seen != followers_.end())
             for (const auto viewer : seen->second)
@@ -213,7 +212,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         client.correction = client.awaiting_resume = true;
         client.motion.reset();
         p.yaw = p.pitch = 0;
-        out.send(p.id, wire_.respawn({self, config_.max_players, p.view_distance, config_.simulation_distance,
+        out.send(p.id, wire_.respawn({p.number, config_.max_players, p.view_distance, config_.simulation_distance,
                                       dimension_type_, avatar.game_mode}));
         out.send(p.id, wire_.player_abilities(avatar.game_mode == 1 ? 0x0d : avatar.game_mode == 3 ? 7 : 0, 0.05f, 0.1f));
         out.send(p.id, wire_.set_held_slot(avatar.held));
@@ -222,7 +221,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     if (life.dead) a.use.reset();
     if (const auto fruit = std::exchange(a.fruit, std::nullopt); fruit && fruit->second == avatar.position && !life.dead) {
         client.awaiting_resume = true;
-        out.send(p.id, wire_.entity_event(self, 46));
+        out.send(p.id, wire_.entity_event(p.number, 46));
         viewers([&](auto id, int n) { out.send(id, wire_.entity_event(n, 46)); });
         out.send(nearby(fruit->first, 16), out.share(wire_.player_sound(Sound::chorus_teleport, fruit->first, 1, 1,
                                                                       static_cast<std::int64_t>(sound_seed_++))));
@@ -236,7 +235,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
                 return e.kind == TraceKind::command_applied && e.a == *use.admission;
             });
             if (applied) {
-                out.send(p.id, wire_.entity_event(self, 9));
+                out.send(p.id, wire_.entity_event(p.number, 9));
                 if (c->food()) {
                     sound(eating(*c), true, 1, Wire::SoundCategory::neutral);
                     sound(Sound::burp, true, 0.5f);
@@ -281,8 +280,8 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     }
 
     if (life.dead && (fresh || !a.previous->living.dead)) {
-        out.send(p.id, wire_.combat_kill(self, protocol::nbt::Tag::string(p.profile.name + " died")));
-        out.send(p.id, wire_.entity_event(self, 3));
+        out.send(p.id, wire_.combat_kill(p.number, protocol::nbt::Tag::string(p.profile.name + " died")));
+        out.send(p.id, wire_.entity_event(p.number, 3));
         viewers([&](auto id, int n) { out.send(id, wire_.entity_event(n, 3)); });
     }
     if (!fresh && a.previous->living.hurt_cooldown <= 10 && life.hurt_cooldown > 10 &&
@@ -296,7 +295,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             const auto type = fall ? "minecraft:fall" : life.air == 0 && a.previous->living.air < 0 ? "minecraft:drown" :
                               life.fire_ticks > 0 ? "minecraft:on_fire" : "minecraft:generic";
             const auto index = config_.data ? server::registry_index(config_.data->registries, "minecraft:damage_type", type).value_or(0) : 0;
-            out.send(p.id, wire_.damage_event(self, index));
+            out.send(p.id, wire_.damage_event(p.number, index));
             viewers([&](auto id, int n) { out.send(id, wire_.damage_event(n, index)); });
             if (fall) sound(life.last_hurt > 4 ? Sound::big_fall : Sound::small_fall);
             sound(life.dead ? Sound::death : Sound::hurt, false);
@@ -313,12 +312,12 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         commanded_effects(p, a, wire_, out, presented);
         before = &presented;
     }
-    effects_changed(p.id, wire_, out, before->effects, life.effects);
+    effects_changed(p, wire_, out, before->effects, life.effects);
     for (const auto& packet : a.effect_feedback) out.send(p.id, packet);
     a.effect_feedback.clear();
     auto data = describe(p, avatar, a, client.sprinting);
     if (const auto d = difference(fresh ? initial() : a.data, data)) {
-        out.send(p.id, wire_.player_data(self, *d));
+        out.send(p.id, wire_.player_data(p.number, *d));
         viewers([&](auto id, int n) { out.send(id, wire_.player_data(n, *d)); });
     }
     a.data = std::move(data);

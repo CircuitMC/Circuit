@@ -14,8 +14,7 @@ using net::ConnId;
 
 namespace {
 constexpr auto level = DimensionId::overworld;
-// Only the player's own entity is represented in this connection's player range.
-constexpr std::int32_t self = 1;
+constexpr std::int32_t first_legacy_entity = 2;
 constexpr std::int32_t initial_position = 1;
 
 std::optional<protocol::Uuid> player_uuid(const std::string& text) {
@@ -62,7 +61,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
       config_(std::move(config)), commands_(commands),
       wire_(config_.data ? server::Wire(bundle.protocol, config_.data->components) : server::Wire(bundle.protocol)),
-      view_(bundle, self + 1, config_.soft_limit),
+      view_(bundle, first_legacy_entity, config_.soft_limit),
       dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
@@ -168,6 +167,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     next_ticket_ += 2;
     Client client{now_};
     if (avatars()) {
+        p.number = view_.allocate_shared();
         if (fits_tickets(home, radius, config_.simulation_distance)) AvatarView::of(client.avatar).spawn = home;
         if (saved) {
             p.held = saved->held;
@@ -188,7 +188,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.presence_dirty = false;
     }
 
-    out.send(id, wire_.join_game({self, config_.max_players, radius, config_.simulation_distance,
+    out.send(id, wire_.join_game({p.number, config_.max_players, radius, config_.simulation_distance,
                                   dimension_type_, mode}));
     std::vector<server::PlayerListEntry> entries;
     for (const auto& [_, other] : players_) entries.push_back(other.profile);

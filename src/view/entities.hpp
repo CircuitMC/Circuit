@@ -4,9 +4,10 @@
 
 namespace circuit::view {
 
-// One simulation-thread view of a world, recreated on restore. The caller
-// reserves the positive IDs below first_entity for players. Other network
-// IDs increase independently for each connection and never wrap.
+// One simulation-thread view of a world, recreated on restore. Legacy
+// sessions reserve positive IDs below first_entity and number other
+// actors per connection. Persistent players share one sequence with all
+// actors, so observers agree on each living entity's network ID.
 class EntityView {
 public:
     using Target = std::pair<contracts::DimensionId, contracts::EntityId>;
@@ -37,6 +38,8 @@ public:
     [[nodiscard]] const ChunkWatchers& columns() const { return chunks_; }
     [[nodiscard]] std::vector<contracts::EntityId> visible(net::ConnId id) const;
     std::int32_t allocate(net::ConnId id);
+    // Call before joining the first persistent player, then once per join.
+    std::int32_t allocate_shared();
     void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out);
     void retire(Target target, net::Outbox& out);
     void stack(Target target, std::uint64_t packed, net::Outbox& out);
@@ -75,7 +78,8 @@ private:
     const protocol::ContentTables& tables_;
     const evidence::ContentMapping& mapping_;
     std::optional<server::BlockPalette> falling_blocks_;
-    std::uint32_t first_;
+    std::uint32_t first_, shared_last_{};
+    std::map<Target, std::int32_t> shared_numbers_;
     std::map<Slot, Observer> observers_;
     // Also track out-of-range candidates in sent columns. A camera change
     // can reveal them even with no engine changes and no new chunk data.

@@ -11,7 +11,6 @@ using gameplay::EntityKind;
 using net::ConnId;
 namespace {
 constexpr auto level = DimensionId::overworld;
-constexpr std::int32_t self = 1;
 
 Vec3 unpack(const TraceRecord& e) { return {bits_double(e.a), bits_double(e.b), bits_double(e.c)}; }
 protocol::WirePosition wire_pos(BlockPos pos) { return {pos.x, pos.y, pos.z}; }
@@ -56,7 +55,7 @@ std::optional<Entity> appearance(const runtime::Engine& engine, const TraceRecor
 std::int32_t EntityView::allocate(ConnId id) {
     auto& observer = observers_.at(slot(id));
     if (observer.id != id || observer.next > INT32_MAX) throw std::overflow_error("no player network ID");
-    return static_cast<std::int32_t>(observer.next++);
+    return shared_last_ ? allocate_shared() : static_cast<std::int32_t>(observer.next++);
 }
 
 std::vector<EntityId> EntityView::visible(ConnId id) const {
@@ -81,6 +80,7 @@ void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outb
 }
 
 void EntityView::retire(Target target, net::Outbox& out) {
+    shared_numbers_.erase(target);
     const auto audience = subscribers_.find(target);
     if (audience == subscribers_.end()) return;
     for (auto id : audience->second) {
@@ -144,7 +144,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 for (const auto& [id, other] : clients_) {
                     const auto number = view_.network_id(id, {level, *a.collected});
                     if (!number || (a.id != id && !other.others.contains(a.id))) continue;
-                    out.send(id, wire_.take_item_entity(*number, a.id == id ? self : other.others.at(a.id), a.count));
+                    out.send(id, wire_.take_item_entity(*number, a.id == id ? players_.at(a.id).number : other.others.at(a.id), a.count));
                 }
             } else if (a.creative_slot) {
                 // The sender already displays the accepted creative slot.
@@ -255,7 +255,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     if (avatars()) {
                         if (p.profile.game_mode != 3)
                             admit(PlayerEffect{p.key(), static_cast<std::uint8_t>(effect - 1), amplifier, duration, false, true}, {id});
-                    } else out.send(id, wire_.update_mob_effect(self, static_cast<int>(effect - 1), amplifier, duration, 7));
+                    } else out.send(id, wire_.update_mob_effect(p.number, static_cast<int>(effect - 1), amplifier, duration, 7));
                 };
                 apply(e.b, e.a >= 4 && e.b == e.c);
                 if (e.a >= 4 && e.c && e.c != e.b) apply(e.c, 0);
