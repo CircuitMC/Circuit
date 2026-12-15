@@ -338,7 +338,7 @@ def stop(process):
         return
     process.terminate()
     try:
-        process.wait(timeout=30)
+        process.wait(timeout=180)
     except subprocess.TimeoutExpired:
         # Not reaped yet, so the process group id is still its own.
         os.killpg(process.pid, signal.SIGKILL)
@@ -418,6 +418,9 @@ def run_one(entry, arguments, configs, port, summary):
     finally:
         stop(server)
         subprocess.run(["rm", "-rf", str(world)], check=False)
+    if server.returncode != 0:
+        summary.record("FAIL", entry.step, f"server shutdown exited with status {server.returncode}")
+        return
     before = len(summary.lines)
     judge(entry, arguments.references, output, summary)
     if len(summary.lines) > before:
