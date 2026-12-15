@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "component_schema.hpp"
+#include <circuit/auth/json.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <algorithm>
@@ -457,6 +458,13 @@ constexpr std::string_view save_mirrors_772[] = {
     "block_entity_data",
 };
 
+// Directly mirrored values observed in 1.21.4 saves. Text and tooltip
+// options have distinct encodings and are handled below.
+constexpr std::string_view save_mirrors_769[] = {
+    "custom_data", "max_stack_size", "max_damage", "item_model", "rarity", "repair_cost", "enchantment_glint_override",
+    "map_color", "map_id", "ominous_bottle_amplifier",
+};
+
 const SchemaNode& resolve(const ComponentSchema& s, std::uint32_t index) {
     while (s.nodes[index].op == SchemaOp::ref_) index = s.nodes[index].a;
     return s.nodes[index];
@@ -473,12 +481,17 @@ std::optional<std::int32_t> dye_id(std::string_view name) {
     return std::nullopt;
 }
 
-// Components of protocol 772 whose save form names registry entries.
-enum class Named { none, trim, banner_patterns, base_color, enchantments };
+enum class Named { none, trim, banner_patterns, base_color, enchantments, text_769, lore_769, dye_769, unbreakable_769 };
 Named named_form(const ComponentSchema& s, std::uint16_t type) {
-    if (s.protocol != 772) return Named::none;
     const std::string_view name = schema_string(s.components[type].name);
     if (name == "enchantments" || name == "stored_enchantments") return Named::enchantments;
+    if (s.protocol == 769) {
+        if (name == "item_name" || name == "custom_name") return Named::text_769;
+        if (name == "lore") return Named::lore_769;
+        if (name == "unbreakable") return Named::unbreakable_769;
+        if (name == "dyed_color") return Named::dye_769;
+    }
+    if (s.protocol != 772) return Named::none;
     if (name == "trim") return Named::trim;
     if (name == "banner_patterns") return Named::banner_patterns;
     if (name == "base_color") return Named::base_color;
@@ -501,9 +514,94 @@ std::optional<std::int32_t> holder_id(const nbt::Tag& t, std::string_view regist
 }
 
 bool mirrors(const ComponentSchema& s, std::uint16_t type) {
-    if (s.protocol != 772) return false;
     const std::string_view name = schema_string(s.components[type].name);
-    return std::ranges::find(save_mirrors_772, name) != std::end(save_mirrors_772);
+    if (s.protocol == 769) return std::ranges::find(save_mirrors_769, name) != std::end(save_mirrors_769);
+    return s.protocol == 772 && std::ranges::find(save_mirrors_772, name) != std::end(save_mirrors_772);
+}
+
+// In 1.21.4 a saved text is an NBT string containing JSON. Network
+// values are NBT strings or compounds. Keep supported styles and extra
+// text intact and reject richer structures instead of flattening them.
+using auth::Json;
+using nbt::Tag;
+using nbt::TagType;
+
+bool text_string(std::string_view key) {
+    return key == "text" || key == "color" || key == "font" || key == "insertion";
+}
+bool text_flag(std::string_view key) {
+    return key == "bold" || key == "italic" || key == "underlined" || key == "strikethrough" || key == "obfuscated";
+}
+
+std::optional<Tag> parse_text_769(const Json& text) {
+    if (text.kind() == Json::Kind::string) return Tag::string(text.as_string());
+    if (text.kind() != Json::Kind::object || !text.string("text")) return std::nullopt;
+    auto out = Tag::compound();
+    for (const auto& [key, value] : text.members()) {
+        if (out.find(key)) return std::nullopt;
+        if (text_string(key) && value.kind() == Json::Kind::string) out.set(key, Tag::string(value.as_string()));
+        else if (text_flag(key) && value.kind() == Json::Kind::boolean) out.set(key, Tag::boolean(value.as_bool()));
+        else if (key == "extra" && value.kind() == Json::Kind::array && !value.items().empty()) {
+            auto extra = Tag::list(TagType::end);
+            for (const auto& part : value.items()) {
+                auto child = parse_text_769(part);
+                if (!child || (extra.element() != TagType::end && extra.element() != child->type())) return std::nullopt;
+                extra.push(std::move(*child));
+            }
+            out.set(key, std::move(extra));
+        } else return std::nullopt;
+    }
+    return out;
+}
+
+void quote_text(std::string& out, std::string_view text) {
+    out += '"';
+    for (const unsigned char c : text) {
+        if (c == '"' || c == '\\') out += '\\';
+        if (c < 32) out += std::format("\\u{:04x}", c);
+        else out += static_cast<char>(c);
+    }
+    out += '"';
+}
+
+bool append_text_769(std::string& out, const Tag& text, int depth = 0) {
+    if (depth > 32) return false;
+    if (text.type() == TagType::string) {
+        quote_text(out, text.text());
+        return true;
+    }
+    if (text.type() != TagType::compound || !text.find("text")) return false;
+    out += '{';
+    for (std::size_t i = 0; i < text.keys().size(); ++i) {
+        const auto& key = text.keys()[i];
+        const auto& value = text.items()[i];
+        if (i) out += ',';
+        quote_text(out, key);
+        out += ':';
+        if (text_string(key) && value.type() == TagType::string) quote_text(out, value.text());
+        else if (text_flag(key) && value.type() == TagType::byte_ && (value.integer() == 0 || value.integer() == 1))
+            out += value.integer() ? "true" : "false";
+        else if (key == "extra" && value.type() == TagType::list && !value.items().empty()) {
+            out += '[';
+            for (std::size_t j = 0; j < value.items().size(); ++j) {
+                if (j) out += ',';
+                if (!append_text_769(out, value.items()[j], depth + 1)) return false;
+            }
+            out += ']';
+        } else return false;
+    }
+    out += '}';
+    return true;
+}
+
+std::optional<bool> tooltip_769(const Tag& value, std::string_view field) {
+    if (value.type() != TagType::compound) return std::nullopt;
+    const auto* flag = value.find("show_in_tooltip");
+    if (value.keys().size() != std::size_t(!field.empty()) + std::size_t(flag != nullptr)) return std::nullopt;
+    if (!field.empty() && !value.find(field)) return std::nullopt;
+    if (!flag) return true;
+    if (flag->type() != TagType::byte_ || (flag->integer() != 0 && flag->integer() != 1)) return std::nullopt;
+    return flag->integer() != 0;
 }
 
 std::optional<std::int64_t> whole(const nbt::Tag& t) {
@@ -525,7 +623,38 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
         return t;
     };
     const auto failed = [&](const std::string& why) { return std::unexpected(std::format("{}: {}", name, why)); };
-    switch (named_form(s, type)) {
+    const auto with_tooltip = [&](Tag out) -> std::expected<Tag, std::string> {
+        const auto show = r.u8();
+        if (!show || *show > 1) return failed("invalid tooltip flag");
+        if (!*show) out.set("show_in_tooltip", Tag::boolean(false));
+        return done(std::move(out));
+    };
+    const auto form = named_form(s, type);
+    switch (form) {
+    case Named::text_769:
+    case Named::lore_769: {
+        const bool lore = form == Named::lore_769;
+        const auto count = lore ? r.varint() : Decoded<std::int32_t>(1);
+        if (!count || *count < 0 || *count > max_entries) return failed("invalid text list");
+        auto lines = Tag::list(TagType::string);
+        for (std::int32_t i = 0; i < *count; ++i) {
+            const auto text = nbt::read_network(r);
+            std::string json;
+            if (!text || !append_text_769(json, *text) || nbt::to_modified_utf8(json).size() > 65535)
+                return failed("invalid or unsupported 1.21.4 text");
+            if (!lore) return done(Tag::string(std::move(json)));
+            lines.push(Tag::string(std::move(json)));
+        }
+        return done(std::move(lines));
+    }
+    case Named::unbreakable_769: return with_tooltip(Tag::compound());
+    case Named::dye_769: {
+        auto out = Tag::compound();
+        const auto color = r.i32();
+        if (!color) return failed("missing color");
+        out.set("rgb", Tag::int_(*color));
+        return with_tooltip(std::move(out));
+    }
     case Named::trim: {
         // {material: "minecraft:gold", pattern: "minecraft:coast"}
         auto out = nbt::Tag::compound();
@@ -570,7 +699,13 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
             if (!id || !level) return failed("truncated");
             const auto entry = ctx.name_of ? ctx.name_of("enchantment", static_cast<std::uint32_t>(*id)) : std::nullopt;
             if (!entry) return failed(std::format("enchantment id {} has no name", *id));
+            if (s.protocol == 769 && (*level < 1 || *level > 255 || levels.find(*entry))) return failed("invalid enchantment");
             levels.set(std::string(*entry), nbt::Tag::int_(*level));
+        }
+        if (s.protocol == 769) {
+            auto out = Tag::compound();
+            out.set("levels", std::move(levels));
+            return with_tooltip(std::move(out));
         }
         return done(std::move(levels));
     }
@@ -582,7 +717,7 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     case SchemaOp::void_: return done(nbt::Tag::compound());
     case SchemaOp::nbt_: {
         auto t = nbt::read_network(r);
-        if (!t) return std::unexpected(name + ": invalid NBT");
+        if (!t || (s.protocol == 769 && t->type() != TagType::compound)) return failed("invalid NBT");
         return done(std::move(*t));
     }
     case SchemaOp::varint_: {
@@ -603,6 +738,7 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     case SchemaOp::boolean_: {
         const auto v = r.u8();
         if (!v) return std::unexpected(name + ": truncated");
+        if (s.protocol == 769 && *v > 1) return failed("invalid flag");
         return done(nbt::Tag::boolean(*v != 0));
     }
     case SchemaOp::string_: {
@@ -641,7 +777,39 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     const std::string name = std::format("item component minecraft:{}", schema_string(s.components[type].name));
     Writer w;
     const auto bad = [&] { return std::unexpected(name + " with an invalid value"); };
-    switch (named_form(s, type)) {
+    const auto form = named_form(s, type);
+    switch (form) {
+    case Named::text_769:
+    case Named::lore_769: {
+        const auto write_text = [&](const Tag& line) {
+            if (line.type() != TagType::string || nbt::to_modified_utf8(line.text()).size() > 65535) return false;
+            const auto json = Json::parse(line.text());
+            const auto text = json ? parse_text_769(*json) : std::nullopt;
+            if (!text) return false;
+            nbt::write_network(w, *text);
+            return true;
+        };
+        if (form == Named::lore_769) {
+            if (value.type() != TagType::list || value.items().size() > max_entries) return bad();
+            w.varint(static_cast<std::int32_t>(value.items().size()));
+            for (const auto& line : value.items())
+                if (!write_text(line)) return bad();
+        } else if (!write_text(value)) return bad();
+        return canonical_value(type, w.bytes(), ctx);
+    }
+    case Named::unbreakable_769:
+    case Named::dye_769: {
+        const bool dye = form == Named::dye_769;
+        const auto show = tooltip_769(value, dye ? "rgb" : "");
+        if (!show) return bad();
+        if (dye) {
+            const auto* color = value.find("rgb");
+            if (color->type() != TagType::int_) return bad();
+            w.i32(static_cast<std::int32_t>(color->integer()));
+        }
+        w.boolean(*show);
+        return canonical_value(type, w.bytes(), ctx);
+    }
     case Named::trim: {
         const auto* material = value.find("material");
         const auto* pattern = value.find("pattern");
@@ -673,25 +841,33 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     case Named::enchantments: {
         if (!ctx.synced || !ctx.synced("enchantment"))
             return std::unexpected(name + ": the enchantment registry is not synchronized without the official data pack");
-        if (value.type() != nbt::TagType::compound) return bad();
-        w.varint(static_cast<std::int32_t>(value.keys().size()));
-        for (std::size_t i = 0; i < value.keys().size(); ++i) {
-            const auto id = ctx.id_of ? ctx.id_of("enchantment", value.keys()[i]) : std::nullopt;
-            const auto level = whole(value.items()[i]);
+        const bool legacy = s.protocol == 769;
+        const auto show = legacy ? tooltip_769(value, "levels") : std::optional(true);
+        if (!show) return bad();
+        const auto& levels = legacy ? *value.find("levels") : value;
+        if (levels.type() != nbt::TagType::compound) return bad();
+        w.varint(static_cast<std::int32_t>(levels.keys().size()));
+        for (std::size_t i = 0; i < levels.keys().size(); ++i) {
+            const auto id = ctx.id_of ? ctx.id_of("enchantment", levels.keys()[i]) : std::nullopt;
+            const auto level = whole(levels.items()[i]);
             if (!id || !level || *level < 1 || *level > 255) return bad();
             w.varint(static_cast<std::int32_t>(*id)).varint(static_cast<std::int32_t>(*level));
         }
+        if (legacy) w.boolean(*show);
         return canonical_value(type, w.bytes(), ctx);
     }
     case Named::none: break;
     }
-    if (!mirrors(s, type)) return std::unexpected(name);
+    if (!mirrors(s, type)) return std::unexpected(s.protocol == 769 ? name + " has no 1.21.4 save form in Circuit yet" : name);
     const auto& n = resolve(s, s.components[type].node);
     switch (n.op) {
     case SchemaOp::void_:
         if (value.type() != nbt::TagType::compound) return bad();
         break;
-    case SchemaOp::nbt_: nbt::write_network(w, value); break;
+    case SchemaOp::nbt_:
+        if (s.protocol == 769 && value.type() != TagType::compound) return bad();
+        nbt::write_network(w, value);
+        break;
     case SchemaOp::varint_: case SchemaOp::i32_: {
         const auto v = whole(value);
         if (!v || *v < INT32_MIN || *v > INT32_MAX) return bad();
@@ -706,7 +882,7 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
         break;
     case SchemaOp::boolean_: {
         const auto v = whole(value);
-        if (!v) return bad();
+        if (!v || (s.protocol == 769 && (value.type() != TagType::byte_ || (*v != 0 && *v != 1)))) return bad();
         w.boolean(*v != 0);
         break;
     }
