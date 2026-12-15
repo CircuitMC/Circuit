@@ -211,6 +211,15 @@ private:
     std::map<protocol::Uuid, server::PlayerBook> books_;
     void broadcast(const net::Bytes& packet, net::Outbox& out) const;
     std::map<std::string, std::int32_t> game_rules_;
+    void forceload_command(const Player&, std::string_view input, net::Outbox&);
+    // Query order is the signed packed column key, with Z in the high half.
+    struct ForcedOrder {
+        bool operator()(contracts::ChunkPos a, contracts::ChunkPos b) const {
+            if (a.z != b.z) return a.z < b.z;
+            return static_cast<std::uint32_t>(a.x) < static_cast<std::uint32_t>(b.x);
+        }
+    };
+    std::map<contracts::ChunkPos, std::vector<std::uint32_t>, ForcedOrder> forced_;
     void gamerule_command(const Player&, std::string_view input, net::Outbox&);
     void calendar_command(const Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     void clock_sync(const runtime::Engine&, net::Outbox&);

@@ -37,7 +37,7 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
                                config.queued_bytes / 2, 10s, seconds(config.keep_alive_timeout), data,
                                [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); }, config.allow_local_commands,
                                config.player_rules}, world.commands());
-    sessions.restore(engine.dump());
+    sessions.restore(world.session_state());
     const auto take = [&] {
         sessions.process(inbox, *out, engine, [&](auto, const Sessions::Player& p, const server::Intent& intent) {
             const auto* move = std::get_if<server::intent::Move>(&intent);

@@ -706,10 +706,20 @@ private:
                     note("overworld generator settings were omitted because they do not describe supported feature-free plains layers");
             }
         }
-        // SpawnY is where players' feet are; Circuit keeps the block below.
-        report().spawn = {static_cast<std::int32_t>(integer(*level, "SpawnX").value_or(0)),
-                          static_cast<std::int32_t>(integer(*level, "SpawnY").value_or(1)) - 1,
-                          static_cast<std::int32_t>(integer(*level, "SpawnZ").value_or(0))};
+        // Missing coordinates have defaults. A supplied coordinate must fit
+        // both the Int written to level.dat and the stored ground position.
+        const auto coordinate = [&](std::string_view key, std::int32_t fallback) -> std::optional<std::int32_t> {
+            const auto* field = level->find(key);
+            if (!field) return fallback;
+            if (!is_integral(field->type()) || field->integer() < INT32_MIN || field->integer() > INT32_MAX)
+                return std::nullopt;
+            return static_cast<std::int32_t>(field->integer());
+        };
+        const auto x = coordinate("SpawnX", 0), feet = coordinate("SpawnY", 1), z = coordinate("SpawnZ", 0);
+        if (!x) return std::unexpected("level.dat: invalid SpawnX");
+        if (!feet || *feet == INT32_MIN) return std::unexpected("level.dat: invalid SpawnY");
+        if (!z) return std::unexpected("level.dat: invalid SpawnZ");
+        report().spawn = {*x, *feet - 1, *z};
         return {};
     }
 
@@ -1281,7 +1291,11 @@ public:
                                                    contracts::dimension_name(l.dimension)));
         if (!state_.block_events.empty())
             return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
-        if (!options_.flat_layers.empty()) {
+        // SpawnY counts from the player's feet, one block above the ground.
+        if (options_.spawn.y == INT32_MAX) return std::unexpected("SpawnY exceeds the signed Int range");
+        if (options_.flat_layers.empty()) {
+            if (!bundle_.world.contains_y(options_.floor_y)) return std::unexpected("floor height outside the overworld");
+        } else {
             const auto valid = gameplay::expand_flat_layers(bundle_, options_.flat_layers);
             if (!valid) return std::unexpected(valid.error());
         }

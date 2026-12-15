@@ -181,9 +181,11 @@ CIRCUIT_TEST("server live upgrade retains pending cleanup across restarts before
             {
                 World upgraded(c, data, World::Open::play);
                 require(upgraded.engine().dump().tickets.size() == 1, "startup cleanup is queued");
+                require(upgraded.session_state().tickets.empty(), "untyped tickets stay out of the session view");
             }
             {
                 World restarted(c, data, World::Open::play);
+                require(restarted.session_state().tickets.empty(), "pending untyped cleanup survives the early restart");
                 restarted.commands().admit(ticket(1090, {7, 0}, 0)).value();
                 restarted.advance();
                 const auto after = restarted.engine().dump();
@@ -191,10 +193,59 @@ CIRCUIT_TEST("server live upgrade retains pending cleanup across restarts before
                         "remove the old untyped ticket and retain the newly admitted forced ticket");
             }
             World resumed(c, data, World::Open::play);
+            require(resumed.session_state().tickets == resumed.engine().dump().tickets && resumed.next_ticket() == 1091,
+                    "replayed cleanup makes later forced tickets visible to sessions");
             resumed.advance();
             const auto state = resumed.engine().dump();
             require(state.tickets.size() == 1 && state.tickets.front().id == 1090, "replay consumes cleanup only once");
         }
+    }
+}
+
+CIRCUIT_TEST("server session startup restores only durable typed tickets after journal additions and removals") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config("log-sync-ticks=1\n");
+        c.version = game;
+        c.world = temp.path;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        constexpr auto nether = DimensionId::the_nether;
+        old_server_world(c, 3, 1040);
+        const std::vector<Ticket> original{{1040, {}, 0, TicketType::forced, 31, 0, level}};
+        WorldDump before_crash;
+        {
+            World w(c, data, World::Open::play);
+            require(w.session_state().tickets == original && w.next_ticket() == 1041,
+                    "version three retains typed tickets and advances the allocator");
+            w.commands().admit(ticket(1030, {}, 0), nether).value();
+            w.commands().admit(AddTicket{1031, {}, 0, TicketType::portal, 30, 300}).value();
+            w.advance();
+            w.save(w.next_ticket());
+
+            // Only the journal knows about this replacement. The old spawn
+            // slot and the client tickets must be free after startup cleanup.
+            w.commands().admit(RemoveTicket{1040}).value();
+            w.commands().admit(ticket(1090, {}, 0)).value();
+            w.commands().admit(ticket(1, {-1, 0}, 0)).value();
+            w.commands().admit(AddTicket{1091, {}, 0, TicketType::player_loading, 31}).value();
+            w.commands().admit(AddTicket{1092, {}, 0, TicketType::start, 33}).value();
+            w.advance();
+            before_crash = w.engine().dump();
+            require(before_crash.tickets.size() == 6, "journal batch applied before the stop without a checkpoint");
+        }
+        World w(c, data, World::Open::play);
+        require(w.engine().dump() == before_crash, "startup leaves full replay state in the engine until the first tick");
+        auto expected = before_crash;
+        expected.tickets = {{1030, {}, 0, TicketType::forced, 31, 0, nether},
+                            {1031, {}, 0, TicketType::portal, 30, 302, level},
+                            {1090, {}, 0, TicketType::forced, 31, 0, level}};
+        require(w.session_state() == expected && w.next_ticket() == 1091,
+                "the startup view keeps other dimensions and portal expiry but excludes retired IDs");
+        require(w.engine().dump() == before_crash, "preparing session state cannot mutate the engine");
+        w.commands().admit(ticket(w.next_ticket(), {1, 0}, 0)).value();
+        w.advance();
+        expected.tickets.push_back({1091, {1, 0}, 0, TicketType::forced, 31, 0, level});
+        require(w.engine().dump().tickets == expected.tickets, "the first tick retires the old ID before its reuse");
     }
 }
 
