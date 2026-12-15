@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/version.hpp>
+#include <circuit/gameplay/flat.hpp>
 #include <circuit/data/packs.hpp>
 #include <circuit/entity/uuid.hpp>
 #include <filesystem>
@@ -20,6 +21,8 @@ struct Config {
     std::uint32_t login_timeout{30}, keep_alive_timeout{30}, autosave{6000}, sync{20};
     std::uint64_t seed{1};
     std::int32_t floor_y{-61};
+    gameplay::FlatLayers flat_layers{};
+    bool flat_type{}, explicit_floor{};
     std::filesystem::path world{};
     data::PackOptions packs{};
     std::optional<entity::Uuid> entity_namespace{};
