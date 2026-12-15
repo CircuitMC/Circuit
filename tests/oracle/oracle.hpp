@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/entity/identity_index.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
@@ -50,6 +51,10 @@ public:
     [[nodiscard]] contracts::Tick time() const noexcept { return time_; }
 
 private:
+    Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const gameplay::WorldDump* state,
+           std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
+           std::optional<std::int64_t> sequence_seed);
+    std::optional<entity::IdentityIndex> identities_;
     class Context;
     friend class Context;
     struct ChunkInfo {

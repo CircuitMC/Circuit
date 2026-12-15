@@ -132,9 +132,12 @@ public:
     Entity* entity(EntityId id) override { return find_entity(id); }
     EntityId spawn_entity(const Entity& prototype) override {
         // Entity ids are counted over all levels.
-        const EntityId id{o_.next_entity_id_++};
+        if (o_.next_entity_id_ == UINT64_MAX) throw std::overflow_error("oracle: entity ids exhausted");
+        const EntityId id{o_.next_entity_id_};
         auto e = prototype;
         e.id = id;
+        if (o_.identities_) e.uuid = o_.identities_->birth(id);
+        ++o_.next_entity_id_;
         lv().entities[id] = e;
         return id;
     }
@@ -143,7 +146,10 @@ public:
             throw std::logic_error("oracle: relocation into an unloaded chunk");
         lv().entities.at(id).position = position;
     }
-    void remove_entity(EntityId id) override { lv().entities.erase(id); }
+    void remove_entity(EntityId id) override {
+        auto node = lv().entities.extract(id);
+        if (node && o_.identities_) o_.identities_->remove(node.mapped().uuid);
+    }
 
     // Serial: every phase may use them (the engine's other phases only in the
     // region holding the level's random, which runs its roots in this order).
@@ -235,6 +241,11 @@ private:
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data,
                std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed)
+    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed) {}
+
+Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump* state,
+               std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
+               std::optional<std::int64_t> sequence_seed)
     : bundle_(bundle), seed_(seed), sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
       ctx_(std::make_unique<Context>(*this)) {
     if (!bundle.rules) throw std::invalid_argument("oracle: bundle has no executable rules");
@@ -242,18 +253,19 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::
         at(level).random = gameplay::initial_level_random(seed, level, level_random_seed);
         at(level).random_tick = gameplay::initial_random_tick(seed, level, level_random_seed);
     }
+    if (state) restore(*state);
+    else if (bundle.rules->id == contracts::identity_rules) throw std::invalid_argument("oracle: missing persistent world namespace");
 }
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump& state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed)
-    : Oracle(bundle, seed, std::move(data), level_random_seed, sequence_seed) {
-    restore(state);
-}
+    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed) {}
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
-    if (state.has_entity_identity()) bad("persistent entity identities require newer rules");
+    if (bundle_.rules->id == contracts::identity_rules) identities_.emplace(state);
+    else if (state.has_entity_identity()) bad("persistent entity identities require newer rules");
     time_ = state.time;
     next_entity_id_ = state.next_entity_id;
     started_ = state.started;
@@ -450,6 +462,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     if (failed_) throw std::logic_error("oracle: previous tick failed");
     if (time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
     failed_ = true; // Cleared only when the whole tick completes.
+    if (identities_) identities_->begin(dump());
     ++time_;
     trace_.clear();
     auto weather_rng = weather_stream(seed_, time_);
@@ -477,6 +490,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         contracts::Result<void> ticket_result;
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(c.dimension)))
             ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
+        else if (identities_ && !identities_->admit(c.body)) ticket_result = std::unexpected(contracts::ErrorCode::occupied);
         else if (const auto* add = std::get_if<contracts::AddTicket>(&c.body)) ticket_result = tickets_.add(*add, c.dimension, time_, bundle_.limits);
         else if (const auto* rem = std::get_if<contracts::RemoveTicket>(&c.body)) ticket_result = tickets_.remove(rem->ticket);
         else if (const auto* presence = std::get_if<contracts::PlayerPresence>(&c.body); presence && presence->held > 8)
@@ -621,6 +635,7 @@ void Oracle::apply_levels(DimensionId level) {
     for (const auto& [chunk, old] : back) {
         auto node = lv.entities.extract(old);
         auto& e = node.mapped();
+        if (next_entity_id_ == UINT64_MAX) throw std::overflow_error("oracle: entity ids exhausted");
         e.id = EntityId{next_entity_id_++};
         e.returns = 0;
         e.tick_count = 0;
@@ -736,6 +751,7 @@ WorldDump Oracle::dump() const {
     WorldDump d;
     d.time = time_;
     d.next_entity_id = next_entity_id_;
+    if (identities_) d.entity_namespace = identities_->world_namespace();
     d.started = started_;
     d.game_rules = game_rules_;
     d.day_time = day_time_;

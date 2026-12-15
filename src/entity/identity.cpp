@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include <circuit/entity/identity.hpp>
+#include <circuit/entity/identity_index.hpp>
+#include <stdexcept>
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <openssl/sha.h>
@@ -44,16 +45,7 @@ std::expected<Uuid, std::string> candidate(Uuid world_namespace, contracts::Enti
     return uuid;
 }
 
-std::expected<std::set<Uuid>, std::string> collect_occupied(
-    const gameplay::WorldDump& world, std::span<const Identity> identities,
-    std::span<const contracts::PlayerKey> reserved_players) {
-    if (!world.next_entity_id) return std::unexpected("invalid next entity id");
-    if (world.entity_namespace == Uuid{}) return std::unexpected("missing world namespace");
-    struct Saved {
-        contracts::DimensionId dimension;
-        Uuid uuid;
-    };
-    std::map<contracts::EntityId, Saved> pending;
+std::set<Uuid> player_reservations(const gameplay::WorldDump& world, std::span<const contracts::PlayerKey> reserved_players) {
     std::set<Uuid> players;
     const auto reserve = [&](contracts::PlayerKey key) { players.insert({key.hi, key.lo}); };
     for (auto player : reserved_players) reserve(player);
@@ -64,6 +56,22 @@ std::expected<std::set<Uuid>, std::string> collect_occupied(
         for (const auto& presence : level.presences) reserve(presence.player);
         for (const auto& block : level.block_entities)
             for (auto viewer : block.second.viewers) reserve(viewer);
+    }
+    return players;
+}
+
+std::expected<std::set<Uuid>, std::string> collect_occupied(
+    const gameplay::WorldDump& world, std::span<const Identity> identities,
+    std::span<const contracts::PlayerKey> reserved_players) {
+    if (!world.next_entity_id) return std::unexpected("invalid next entity id");
+    if (world.entity_namespace == Uuid{}) return std::unexpected("missing world namespace");
+    struct Saved {
+        contracts::DimensionId dimension;
+        Uuid uuid;
+    };
+    std::map<contracts::EntityId, Saved> pending;
+    auto players = player_reservations(world, reserved_players);
+    for (const auto& level : world.levels) {
         for (const auto& entity : level.entities) {
             const auto id = entity.id;
             if (!id.value || id.value >= world.next_entity_id)
@@ -169,6 +177,42 @@ std::expected<IdentityPlan, std::string> plan_format_53(const gameplay::WorldDum
     if (auto valid = validate_identities(world, plan.identities, reserved_players); !valid)
         return std::unexpected(valid.error());
     return plan;
+}
+
+IdentityIndex::IdentityIndex(const gameplay::WorldDump& state) {
+    auto occupied = restore_occupied_uuids(state);
+    if (!occupied) throw std::invalid_argument(occupied.error());
+    namespace_ = *state.entity_namespace;
+    entities_ = std::move(*occupied);
+    for (auto uuid : player_reservations(state, {})) entities_.erase(uuid);
+}
+
+void IdentityIndex::begin(const gameplay::WorldDump& state) {
+    players_ = player_reservations(state, {});
+}
+
+bool IdentityIndex::admit(const contracts::CommandBody& body) {
+    return std::visit([this](const auto& command) {
+        if constexpr (requires { command.player.hi; command.player.lo; }) {
+            const Uuid uuid{command.player.hi, command.player.lo};
+            if (entities_.contains(uuid)) return false;
+            players_.insert(uuid);
+        }
+        return true;
+    }, body);
+}
+
+Uuid IdentityIndex::birth(contracts::EntityId id) {
+    const auto born = birth_identity(namespace_, id, [this](Uuid u) {
+        return entities_.contains(u) || players_.contains(u);
+    });
+    if (!born) throw std::overflow_error(born.error());
+    entities_.insert(born->uuid);
+    return born->uuid;
+}
+
+void IdentityIndex::remove(Uuid uuid) {
+    if (!entities_.erase(uuid)) throw std::logic_error("removing an unknown entity UUID");
 }
 
 } // namespace circuit::entity

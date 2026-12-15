@@ -38,6 +38,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs) {
         const auto invalid = std::unexpected(contracts::ErrorCode::invalid_argument);
         const auto& body = input.body;
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(input.dimension))) result = invalid;
+        else if (identities && !identities->admit(body)) result = std::unexpected(contracts::ErrorCode::occupied);
         else if (auto* add = std::get_if<contracts::AddTicket>(&body)) {
             result = tickets.add(*add, dimension(), header.time, bundle().limits);
             if (result) active().tickets_changed = true;
@@ -257,6 +258,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                 cache->refresh(id, changes, level(id).store, previous.time);
     }
     for (auto& lv : levels) lv->store.resume(header.time);
+    if (identities) identities->begin(previous);
     records.clear();
     commands(inputs);
     for (auto id : contracts::level_order) {

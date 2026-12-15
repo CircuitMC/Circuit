@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/entity/identity_index.hpp>
 #include "projection.hpp"
 #include "ticket_levels.hpp"
 #include "world_store.hpp"
@@ -156,6 +157,7 @@ private:
     const std::uint64_t seed;
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;
+    std::optional<entity::IdentityIndex> identities;
     WorldDump header; // Scalar fields and game rules only.
     std::uint8_t darken{};
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
