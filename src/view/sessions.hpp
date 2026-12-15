@@ -209,6 +209,8 @@ private:
     std::map<std::size_t, std::pair<std::uint8_t, std::uint32_t>> rules_;
     std::map<protocol::Uuid, server::PlayerBook> books_;
     void broadcast(const net::Bytes& packet, net::Outbox& out) const;
+    std::map<std::string, std::int32_t> game_rules_;
+    void gamerule_command(const Player&, std::string_view input, net::Outbox&);
     void calendar_command(const Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     void clock_sync(const runtime::Engine&, net::Outbox&);
     void weather(const runtime::Engine&, net::Outbox&);

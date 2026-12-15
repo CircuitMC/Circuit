@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "external: circuit-clienttest/gamerule-compare.js; Circuit's side also in tests/server/server_tests.cpp",
+  "location": "tests/view/gamerule_cases.cpp and external circuit-clienttest/gamerule-compare.js",
   "status": "passing",
-  "description": "45 /gamerule commands (queries, sets, bounds, malformed integers and booleans, quoted values, unknown and experimental rules, extra arguments and spaces) sent by a protocol client; Circuit's replies, as text components, are identical with each official server's, error context lines included"
+  "description": "Both versions were observed with 45 /gamerule inputs covering queries, updates, bounds, quoting, unknown and experimental rules, separators and extra arguments. The session tests check the translated replies and 27 error contexts per version, including the suggested command."
 }
