@@ -3,6 +3,7 @@
 #include <circuit/protocol/framing.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/server/anvil.hpp>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -31,6 +32,104 @@ struct TemporaryDirectory {
 };
 
 constexpr const char* versions[]{"java-1.21.4", "java-1.21.8"};
+
+void write_level(const fs::path& path, const VersionBundle& bundle, Tag data) {
+    data.set("DataVersion", Tag::int_(bundle.data_version));
+    auto root = Tag::compound();
+    root.set("Data", std::move(data));
+    circuit::protocol::Writer w;
+    circuit::protocol::nbt::write_named(w, "", root);
+    const auto bytes = circuit::protocol::deflate_bytes(w.bytes());
+    std::ofstream(path / "level.dat", std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+}
+
+CIRCUIT_TEST("Anvil level accepts missing and integral spawn coordinates without narrowing") {
+    using circuit::contracts::BlockPos;
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        const auto check = [&](Tag data, BlockPos expected) {
+            write_level(dir.path, bundle, std::move(data));
+            const auto read = anvil::import_world(dir.path, bundle);
+            require(read && read->report.spawn == expected, "subtract one from the feet coordinate only");
+        };
+        auto data = Tag::compound();
+        check(data, {0, 0, 0});
+        data.set("SpawnX", Tag::byte(-9));
+        data.set("SpawnZ", Tag::short_(32000));
+        check(data, {-9, 0, 32000});
+        data.set("SpawnY", Tag::long_(-60));
+        check(data, {-9, -61, 32000});
+
+        for (auto ground : {INT32_MIN, INT32_MAX - 1}) {
+            const BlockPos spawn{INT32_MIN, ground, INT32_MAX};
+            const auto target = dir.path / std::to_string(ground);
+            require(anvil::export_world({}, bundle, target, {.spawn = spawn}).has_value(), "write extreme ground");
+            const auto read = anvil::import_world(target, bundle);
+            require(read && read->report.spawn == spawn, "round trip signed coordinate limits");
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil level rejects malformed and out-of-range spawn coordinates") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        const auto reject = [&](const char* key, Tag value) {
+            auto data = Tag::compound();
+            data.set(key, std::move(value));
+            write_level(dir.path, bundle, std::move(data));
+            for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                const auto read = anvil::import_world(dir.path, bundle, {.unsupported = policy});
+                require(!read && read.error().contains(key), "invalid coordinate identified in both import modes");
+            }
+        };
+        for (auto key : {"SpawnX", "SpawnY", "SpawnZ"}) {
+            reject(key, Tag::long_(4294967296LL));
+            reject(key, Tag::long_(2147483648LL));
+            reject(key, Tag::long_(-2147483649LL));
+            reject(key, Tag::long_(INT64_MIN));
+            reject(key, Tag::double_(1.0));
+            reject(key, Tag::string("0"));
+        }
+        reject("SpawnY", Tag::int_(INT32_MIN));
+    }
+}
+
+CIRCUIT_TEST("Anvil level refuses an unrepresentable spawn before export") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        for (const auto& layers : {FlatLayers{}, FlatLayers{{"minecraft:stone", 1}}}) {
+            const auto saved = anvil::export_world({}, bundle, dir.path / "bad",
+                                                    {.spawn = {1, INT32_MAX, -2}, .flat_layers = layers});
+            require(!saved && saved.error().contains("SpawnY") && fs::is_empty(dir.path), "no partial world");
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil level bounds the legacy floor only when it is used") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        const auto bottom = bundle.world.min_y;
+        const auto top = bottom + bundle.world.height - 1;
+        for (auto floor : {INT32_MAX, INT32_MIN, bottom - 1, top + 1}) {
+            const auto saved = anvil::export_world({}, bundle, dir.path / "bad", {.floor_y = floor});
+            require(!saved && saved.error().contains("floor") && fs::is_empty(dir.path), "reject before creating a partial world");
+        }
+        for (auto floor : {bottom, top - 1, top})
+            require(anvil::export_world({}, bundle, dir.path / std::to_string(floor), {.floor_y = floor}).has_value(),
+                    "the entire old floor range remains writable");
+        const FlatLayers layers{{"minecraft:stone", 1}};
+        const auto target = dir.path / "layers";
+        require(anvil::export_world({}, bundle, target, {.floor_y = INT32_MAX, .flat_layers = layers}).has_value(),
+                "explicit layers ignore floor height");
+        const auto read = anvil::import_world(target, bundle);
+        require(read && read->report.flat_layers == layers, "no legacy floor in explicit layers");
+    }
+}
 
 CIRCUIT_TEST("Anvil flat layers preserve gaps, layer boundaries and independent spawn positions") {
     for (auto id : versions) {
@@ -121,15 +220,9 @@ CIRCUIT_TEST("Anvil flat layers require explicit feature and structure settings 
         TemporaryDirectory dir;
         const auto check = [&](Tag gen, const FlatLayers& layers, bool warn) {
             gen.set("seed", Tag::long_(41));
-            auto root = Tag::compound();
-            auto& data = root.set("Data", Tag::compound());
-            data.set("DataVersion", Tag::int_(bundle.data_version));
+            auto data = Tag::compound();
             data.set("WorldGenSettings", std::move(gen));
-            circuit::protocol::Writer w;
-            circuit::protocol::nbt::write_named(w, "", root);
-            const auto bytes = circuit::protocol::deflate_bytes(w.bytes());
-            std::ofstream(dir.path / "level.dat", std::ios::binary)
-                .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+            write_level(dir.path, bundle, std::move(data));
             const auto read = anvil::import_world(dir.path, bundle);
             require(read && read->report.seed == 41 && read->report.unsupported.empty() &&
                     read->report.flat_layers == layers, "generator recognition does not reject saved terrain");

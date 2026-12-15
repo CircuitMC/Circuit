@@ -45,7 +45,7 @@ Each WAL record holds at most 1,048,576 commands and 64 MiB of encoded input. Th
 
 ## Historical behavior
 
-The rest of this guide documents the first generation (`pre-refactor`). Use the [current command reference](SERVER.md) for supported options and player state. In particular, the old `--migrate-world` command and first-generation player session saves are unavailable in this executable.
+The sections from [World directory](#world-directory) through [Checkpoint format](#checkpoint-format) document the first generation (`pre-refactor`). Use the [current command reference](SERVER.md) for supported options and player state. In particular, the old `--migrate-world` command and first-generation player session saves are unavailable in this executable.
 
 The first generation's server saved its world in a world directory: checkpoints of the engine state plus a write-ahead log of the inputs admitted after them. After a crash, the server restarts from the latest durable checkpoint and replays the logged inputs, so it continues exactly where the durable history ends.
 
@@ -235,7 +235,15 @@ A world directory written by an earlier release (version 6 checkpoints, format 1
 
 ## Anvil import and export
 
-For a supported, feature-free plains [superflat generator](https://minecraft.wiki/w/Superflat), Circuit uses the layers from `level.dat` when generating previously unexplored columns. The generator settings must be explicit and use the [supported blocks and options](SERVER.md). Import rejects conflicting settings supplied by the caller. A single stone layer above optional air can use the earlier floor representation. Other generators are outside this conversion. The existing columns of such a world can still be imported subject to the content limits below. New columns in that case use Circuit's floor generator, so exploration will diverge from the original world.
+Circuit can use [superflat](https://minecraft.wiki/w/Superflat) layers from `level.dat` to generate unexplored overworld columns. The following requirements apply to both supported versions.
+
+- In `Data.WorldGenSettings`, both `generate_features` and `bonus_chest` must be present as Byte tags set to 0.
+- In `dimensions`, the `minecraft:overworld` entry must have type `minecraft:overworld` and its generator must have type `minecraft:flat`.
+- The generator's `settings` compound must contain exactly the five [supported settings](SERVER.md#layered-flat-overworld). The biome must be `minecraft:plains`, `features` and `lakes` must be Byte tags set to 0, and `structure_overrides` must be an empty list. Each entry in `layers` must contain only a supported String `block` and an Int `height`. The stack must leave at least two blocks of headroom.
+
+Import rejects conflicting settings supplied by the caller. A single stone layer above optional air can use the earlier floor representation. The conversion API can export a legacy floor anywhere from Y −64 through 319. Floors at 318 and 319 lack the headroom required to restore the generator on import. With an unsupported generator, existing columns can still be imported subject to the content limits below. New columns then use Circuit's floor generator and may diverge from the original terrain.
+
+`SpawnX`, `SpawnY` and `SpawnZ` in `Data` default individually to 0, 1 and 0. Both import policies require each supplied coordinate to be a Byte, Short, Int or Long within the signed 32-bit range. Anvil records the height of the player's feet. Circuit stores the ground one block lower. Both heights must fit in that range, so import rejects `SpawnY` of −2147483648 and export rejects ground Y of 2147483647.
 
 ```bash
 xmake run circuit-server --import-anvil /path/to/java-world --world "$PWD/worlds/imported"
