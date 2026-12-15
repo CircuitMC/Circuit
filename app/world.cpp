@@ -14,8 +14,13 @@ constexpr auto metadata = "circuit:server";
 constexpr auto overworld = DimensionId::overworld;
 constexpr std::uint32_t spawn_ticket = 1;
 
-AddTicket start_ticket(BlockPos spawn, std::int32_t radius) {
-    return {spawn_ticket, chunk_of(spawn), 0, TicketType::start, static_cast<std::uint8_t>(32 - radius)};
+std::optional<AddTicket> start_ticket(const VersionBundle& bundle, BlockPos spawn, std::int32_t radius) {
+    if (!radius) return {};
+    const AddTicket ticket{spawn_ticket, chunk_of(spawn), 0, TicketType::start, static_cast<std::uint8_t>(32 - radius)};
+    // Validate the entire ring before removing an existing start ticket.
+    if (!gameplay::TicketSet{}.add(ticket, overworld, 0, bundle.limits))
+        throw std::invalid_argument("spawnChunkRadius would load columns outside the world border");
+    return ticket;
 }
 
 void require(storage::Status status) {
@@ -216,7 +221,7 @@ void World::initialize() {
     enqueue(LevelsStarted{});
     if (state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
     spawn_chunk_radius_ = gameplay::game_rule_value(bundle_, state.game_rules, "spawnChunkRadius");
-    if (spawn_chunk_radius_ > 0) enqueue(start_ticket(spawn_, spawn_chunk_radius_));
+    if (const auto start = start_ticket(bundle_, spawn_, spawn_chunk_radius_)) enqueue(*start);
     // Only publish after validating every startup command and counter.
     // A second generation on upgrade leaves a live fallback for the first
     // WAL segment written with the new lifecycle.
@@ -260,13 +265,18 @@ void World::advance() {
             radius = rule->value;
     }
     if (radius != spawn_chunk_radius_) {
+        const auto start = start_ticket(bundle_, spawn_, radius);
         if (spawn_chunk_radius_ > 0 && !commands_.admit(RemoveTicket{spawn_ticket}))
             throw std::overflow_error("cannot remove the start ticket");
-        if (radius > 0 && !commands_.admit(start_ticket(spawn_, radius)))
+        if (start && !commands_.admit(*start))
             throw std::overflow_error("cannot add the start ticket");
         for (auto& extra : commands_.drain()) input.commands.push_back(std::move(extra));
     }
-    if (directory_) require(directory_->append(input, input.tick % config_.sync == 0));
+    if (directory_) {
+        // Recovery must be able to store the next admission in signed metadata.
+        if (commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
+        require(directory_->append(input, input.tick % config_.sync == 0));
+    }
     engine_->advance(input.commands);
     spawn_chunk_radius_ = radius;
     typed_ = true;
@@ -311,6 +321,8 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     options.chunk_lifecycle = runtime::ChunkLifecycle::live;
     options.overworld_floor_y = config.floor_y;
     runtime::server_engine_factory()(bundle, imported->report.seed, options, &imported->state);
+    const auto radius = gameplay::game_rule_value(bundle, imported->state.game_rules, "spawnChunkRadius");
+    (void)start_ticket(bundle, imported->report.spawn, radius);
     auto extra = encode(config.floor_y, imported->report.spawn, 1, 1000, data.fingerprint(), true);
     check_directory(config.world, true);
     storage::PosixFilesystem files;
