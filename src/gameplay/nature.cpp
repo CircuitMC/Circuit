@@ -59,8 +59,25 @@ int lava_level(BlockState s) {
 }
 BlockState lava_state(int level) { return BlockState::registered(lava_states().by_level[static_cast<std::size_t>(level)]); }
 
-// A waterlogged block holds a source of water (waterlogged_flow).
-bool water_in_block(BlockState s) { return !s.is(BlockType::water) && waterlogged(s); }
+struct BubbleStates {
+    BlockState rising, dragging, sand, magma;
+};
+
+const BubbleStates& bubbles() {
+    static const BubbleStates states = [] {
+        const auto release = registry::releases().front();
+        const auto find = [&](std::string_view name) { return *registry::find_block(release, name); };
+        const auto column = [&](const char* drag) {
+            return BlockState::registered(*registry::state_of(find("bubble_column"), std::array{registry::Property{"drag", drag}}));
+        };
+        return BubbleStates{column("false"), column("true"), BlockState::registered(registry::block(find("soul_sand")).default_state),
+                            BlockState::registered(registry::block(find("magma_block")).default_state)};
+    }();
+    return states;
+}
+
+// Water cannot wash away the source inside a bubble column.
+bool water_in_block(BlockState s) { return is_bubble_column(s) || waterlogged(s); }
 bool is_of(const Fluid& f, BlockState s) { return f.lava ? lava_level(s) >= 0 : s.is(BlockType::water) || water_in_block(s); }
 bool is_source(const Fluid& f, BlockState s) {
     return f.lava ? lava_level(s) == 0 : (s.is(BlockType::water) && s.level() == 0 && !s.flag()) || water_in_block(s);
@@ -100,7 +117,7 @@ bool washed(BlockState s) {
             const auto info = registry::block(b);
             const auto name = info.name;
             if (name == "nether_portal" || name == "end_portal" || name == "end_gateway" || name == "structure_void" || name == "kelp"
-                || name == "kelp_plant" || name == "seagrass" || name == "tall_seagrass" || name == "lava" || name == "water")
+                || name == "kelp_plant" || name == "bubble_column" || name == "seagrass" || name == "tall_seagrass" || name == "lava" || name == "water")
                 continue;
             for (std::uint32_t state = info.first_state; state < info.first_state + info.state_count; ++state) {
                 if (registry::solid(state) && name != "cobweb" && name != "bamboo_sapling") continue;
@@ -245,6 +262,48 @@ bool washed_away(BlockType t) noexcept {
 // Entities' currents do not see the water of waterlogged blocks yet.
 bool holds_water(BlockState s) { return holds(water, s) && !water_in_block(s); }
 
+bool is_bubble_column(BlockState s) {
+    return s.is(BlockType::other) && (s == bubbles().rising || s == bubbles().dragging);
+}
+
+bool bubble_drags(BlockState s) { return s == bubbles().dragging; }
+
+bool is_bubble_base(BlockState s) {
+    return s.is(BlockType::other) && (s == bubbles().sand || s == bubbles().magma);
+}
+
+// Newly placed bases check the water after 20 ticks. Existing columns
+// react in 5 ticks, reading their support again when the check runs.
+void bubble_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction side) {
+    const auto above = pos.relative(Direction::up);
+    if (is_bubble_base(s)) {
+        if (side == Direction::up && ctx.block(above) == blocks::water_source())
+            schedule(ctx, TickList::block, pos, s.type(), 20, 0);
+        return;
+    }
+    schedule(ctx, TickList::fluid, pos, BlockType::water, 5, 0);
+    const auto support = ctx.block(pos.relative(Direction::down));
+    if (side == Direction::down || (!is_bubble_column(support) && !is_bubble_base(support)) ||
+        (side == Direction::up && ctx.block(above) == blocks::water_source()))
+        schedule(ctx, TickList::block, pos, s.type(), 5, 0);
+}
+
+void tick_bubble_column(RuleContext& ctx, BlockPos pos, BlockState s) {
+    const bool base = is_bubble_base(s);
+    const auto support = base ? s : ctx.block(pos.relative(Direction::down));
+    const auto& b = bubbles();
+    const auto next = is_bubble_column(support) ? support : support == b.sand ? b.rising :
+                      support == b.magma ? b.dragging : blocks::water_source();
+    // Update one contiguous stack in bottom-to-top order. A flowing
+    // water block, a waterlogged block or a solid lid stops propagation.
+    if (base) pos = pos.relative(Direction::up);
+    for (; ctx.world().contains_y(pos.y); ++pos.y) {
+        const auto here = ctx.block(pos);
+        if (here != blocks::water_source() && !is_bubble_column(here)) break;
+        set_block_quiet(ctx, pos, next);
+    }
+}
+
 void tick_water(RuleContext& ctx, BlockPos pos, BlockState s) { tick_fluid(ctx, water, pos, s); }
 void tick_lava(RuleContext& ctx, BlockPos pos, BlockState s) { tick_fluid(ctx, lava, pos, s); }
 
@@ -271,7 +330,7 @@ void lava_changed(RuleContext& ctx, BlockPos pos, BlockState s) {
 } // namespace circuit::gameplay::detail
 
 namespace circuit::gameplay {
-bool waterlogged_block(BlockState s) { return detail::water_in_block(s); }
+bool waterlogged_block(BlockState s) { return detail::waterlogged(s); }
 bool fluid_flows_into(BlockState s, bool lava) { return detail::holds(lava ? detail::lava : detail::water, s) && !detail::is_of(lava ? detail::lava : detail::water, s); }
 bool is_lava(BlockState s) { return detail::lava_level(s) >= 0; }
 bool is_lava_source(BlockState s) { return detail::lava_level(s) == 0; }

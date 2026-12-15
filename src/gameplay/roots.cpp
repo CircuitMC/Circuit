@@ -6,8 +6,10 @@ using namespace detail;
 
 void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& tick) {
     const auto s = ctx.block(tick.pos);
-    // A fluid tick of a registry block is lava's or a waterlogged block's.
-    const bool matches = s.type() == tick.block && (list != TickList::fluid || tick.block != BlockType::other || is_lava(s) || waterlogged(s));
+    // A water tick remains valid across a change between a source and a
+    // bubble column. Other registry fluids use their block's type.
+    const bool matches = (list == TickList::fluid && tick.block == BlockType::water && is_bubble_column(s)) ||
+                         (s.type() == tick.block && (list != TickList::fluid || tick.block != BlockType::other || is_lava(s) || waterlogged(s)));
     ctx.record(TraceKind::tick_executed, tick.pos, tick_code(list, tick.block), matches);
     if (!matches) return;
     if (list == TickList::fluid) {
@@ -32,7 +34,8 @@ void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& ti
     case BlockType::chest: case BlockType::barrel: case BlockType::ender_chest: tick_viewers(ctx, tick.pos); break;
     case BlockType::composter: tick_composter(ctx, tick.pos, s); break;
     case BlockType::other:
-        if (checks_later(s)) support_tick(ctx, tick.pos, s);
+        if (is_bubble_column(s) || is_bubble_base(s)) tick_bubble_column(ctx, tick.pos, s);
+        else if (checks_later(s)) support_tick(ctx, tick.pos, s);
         else if (is_big_dripleaf(s)) tick_dripleaf(ctx, tick.pos, s);
         else if (is_farmland(s)) tick_farmland(ctx, tick.pos);
         else if (is_fire(s)) tick_fire(ctx, tick.pos, s);

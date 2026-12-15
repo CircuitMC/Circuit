@@ -3,7 +3,10 @@
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/contracts/version.hpp>
+#include <algorithm>
 #include <format>
+#include <iterator>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -42,4 +45,132 @@ void check_buoyancy(const char* id) {
 
 CIRCUIT_TEST("boat buoyancy retains the exact vertical speed on 1.21.4") { check_buoyancy("java-1.21.4"); }
 CIRCUIT_TEST("boat buoyancy retains the exact vertical speed on 1.21.8") { check_buoyancy("java-1.21.8"); }
+
+BlockState tank_block(const VersionBundle& bundle, std::string_view name, std::vector<registry::Property> props = {}) {
+    const auto block = registry::find_block(bundle.schema.content_release, name).value();
+    return BlockState::registered(registry::state_of(block, props).value());
+}
+
+// The two official servers agree on the motion in these covered tanks.
+// Opposing currents expose the order of contacts down to the last bit.
+void check_submerged_columns(const char* id) {
+    const auto& bundle = **BundleRegistry::select_for_simulation(id);
+    circuit::oracle::Oracle world(bundle, 0);
+    Admissions admit;
+    world.advance(admit({ticket(1, {}, 1), SetGameRule{"randomTickSpeed", 0}}));
+    const auto up = tank_block(bundle, "bubble_column", {{"drag", "false"}});
+    const auto down = tank_block(bundle, "bubble_column", {{"drag", "true"}});
+    const auto soul_sand = tank_block(bundle, "soul_sand");
+    const auto magma = tank_block(bundle, "magma_block");
+    enum class Column { rise, sink, single_rise, single_sink, opposite_x, opposite_z, water };
+    using enum Column;
+    struct Sample {
+        Column column;
+        const char* type;
+        double height, speed, first, final_height, final_speed;
+    };
+    constexpr Sample samples[]{
+        {rise, "minecraft:oak_boat", 2, 0, 0.7, 6.4375, 0.7},
+        {sink, "minecraft:spruce_boat", 4, 0, -0.3, 1, -0.3},
+        {single_rise, "minecraft:bamboo_raft", 2, 0, 0.21046153845122226, 6.4375, 0.12},
+        {single_sink, "minecraft:oak_boat", 4, 0, -0.14953846154877773, 1, -0.06},
+        {opposite_x, "minecraft:spruce_boat", 2, 0, -0.029538461548777734, 1, 0},
+        {opposite_z, "minecraft:spruce_boat", 2.5, 0.4, 0.2704615384512219, 1, 0},
+        {water, "minecraft:bamboo_raft", 2, 0, -0.02953846154877773, 1, 0},
+    };
+    std::vector<CommandBody> pool;
+    for (std::size_t i = 0; i < std::size(samples); ++i) {
+        const auto [column, type, height, speed, first, final_height, final_speed] = samples[i];
+        const int cx = 2 + 4 * static_cast<int>(i % 4), cz = 2 + 4 * static_cast<int>(i / 4);
+        for (int x = -2; x <= 2; ++x)
+            for (int z = -2; z <= 2; ++z) {
+                const bool edge = x == -2 || x == 2 || z == -2 || z == 2;
+                const bool single = column == single_rise || column == single_sink;
+                const bool bubble = !edge && column != water && (!single || (x == 0 && z == 0));
+                const bool rising = column == rise || column == single_rise ||
+                                    (column == opposite_x && x == 0) || (column == opposite_z && z == -1);
+                pool.push_back(place({cx + x, 0, cz + z}, bubble ? (rising ? soul_sand : magma) : blocks::obsidian()));
+                const auto fluid = bubble ? (rising ? up : down) : blocks::water_source();
+                for (int y = 1; y <= 6; ++y)
+                    pool.push_back(place({cx + x, y, cz + z}, edge ? blocks::obsidian() : fluid));
+                if (!edge) pool.push_back(place({cx + x, 7, cz + z}, blocks::glass()));
+            }
+        pool.push_back(SummonEntity{type, {cx + 0.5, height, cz + 0.5}, {0, speed, 0}});
+    }
+    world.advance(admit(std::move(pool)));
+    const auto start = world.dump();
+    while (world.time() < 5) world.advance({});
+    const auto mixed = world.dump();
+    require(mixed.overworld().entities.at(4).velocity.y == -0.0807692307974391 &&
+            mixed.overworld().entities.at(5).velocity.y == 0.04579326920256044, "mixed columns apply in contact order");
+    while (world.time() < 92) world.advance({});
+    const auto end = world.dump();
+    require(start.overworld().entities.size() == std::size(samples) && end.overworld().entities.size() == std::size(samples),
+            "one boat in each covered tank");
+    for (std::size_t i = 0; i < std::size(samples); ++i) {
+        const auto& s = samples[i];
+        const auto& first = start.overworld().entities[i];
+        const auto& last = end.overworld().entities[i];
+        require(first.velocity.y == s.first, std::format("tank {} initial speed {}, expected {}", i, first.velocity.y, s.first));
+        require(last.position.y == s.final_height && last.velocity.y == s.final_speed && last.on_ground == (s.final_height == 1),
+                std::format("tank {} after contact with the lid or floor", i));
+    }
+}
+
+CIRCUIT_TEST("submerged boat and raft bubble contacts on 1.21.4") { check_submerged_columns("java-1.21.4"); }
+CIRCUIT_TEST("submerged boat and raft bubble contacts on 1.21.8") { check_submerged_columns("java-1.21.8"); }
+
+// Compare a supported column, interrupted support, and an unsupported
+// column next to source water on the two observed block tick boundaries.
+void check_column_updates(const char* id) {
+    const auto& bundle = **BundleRegistry::select_for_simulation(id);
+    circuit::oracle::Oracle world(bundle, 0);
+    Admissions admit;
+    world.advance(admit({ticket(1, {}, 1), SetGameRule{"randomTickSpeed", 0}}));
+    const auto up = tank_block(bundle, "bubble_column", {{"drag", "false"}});
+    const auto down = tank_block(bundle, "bubble_column", {{"drag", "true"}});
+    const auto soul = tank_block(bundle, "soul_sand");
+    const auto magma = tank_block(bundle, "magma_block");
+    const auto water = blocks::water_source();
+    const auto stone = blocks::obsidian();
+    std::vector<CommandBody> tank;
+    for (int x = 0; x <= 12; ++x)
+        for (int z = 0; z <= 4; ++z) {
+            const bool wall = x % 4 == 0 || z == 0 || z == 4;
+            const bool center = x % 4 == 2 && z == 2;
+            const auto base = x == 2 ? soul : x == 6 ? magma : stone;
+            tank.push_back(place({x, 0, z}, center ? base : stone));
+            const auto column = x == 6 ? down : up;
+            for (int y = 1; y <= 3; ++y)
+                tank.push_back(place({x, y, z}, wall ? stone : center ? column : water));
+        }
+    world.advance(admit(std::move(tank)));
+    const auto check = [&](Tick t, BlockState a, BlockState b, BlockState c) {
+        while (world.time() < t) world.advance({});
+        const auto dump = world.dump();
+        for (int y = 1; y <= 3; ++y)
+            require(state_at(dump, {2, y, 2}) == a && state_at(dump, {6, y, 2}) == b && state_at(dump, {10, y, 2}) == c,
+                    std::format("column states at tick {}, layer {}", t, y));
+    };
+    // The command phase precedes the level clock increment.
+    check(5, up, down, up);
+    check(6, up, down, water);
+    check(22, up, down, water);
+    world.advance(admit({place({2, 0, 2}, stone), place({6, 0, 2}, soul), place({10, 0, 2}, magma)}));
+    const auto pending = world.dump();
+    for (int x : {2, 6})
+        require(std::ranges::count_if(pending.overworld().ticks, [x](const auto& row) {
+            return row.list == TickList::block && row.tick.pos == BlockPos{x, 1, 2} && row.tick.due == 27;
+        }) == 1, "one support check remains pending when the base changes");
+    check(26, up, down, water);
+    check(27, water, up, water);
+    check(41, water, up, water);
+    check(42, water, up, down);
+    world.advance(admit({place({10, 0, 2}, stone)}));
+    world.advance(admit({place({10, 0, 2}, magma)}));
+    check(48, water, up, down);
+}
+
+CIRCUIT_TEST("bubble columns follow support and adjacent source water on 1.21.4") { check_column_updates("java-1.21.4"); }
+CIRCUIT_TEST("bubble columns follow support and adjacent source water on 1.21.8") { check_column_updates("java-1.21.8"); }
 } // namespace

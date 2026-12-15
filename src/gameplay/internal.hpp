@@ -706,6 +706,12 @@ void tick_comparator(RuleContext& ctx, BlockPos pos, BlockState state);
 void refresh_comparator(RuleContext& ctx, BlockPos pos, BlockState state);
 
 void tick_water(RuleContext& ctx, BlockPos pos, BlockState state);
+// A submerged boat receives an impulse for each bubble cell it touches.
+bool is_bubble_column(BlockState s);
+bool bubble_drags(BlockState s);
+bool is_bubble_base(BlockState s);
+void bubble_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction side);
+void tick_bubble_column(RuleContext& ctx, BlockPos pos, BlockState s);
 // Buckets (buckets.cpp): the state with water in it or without, for blocks
 // that hold water as a property (nullopt for the others); a filled bucket
 // emptied into a cell (whether it took it); what an empty bucket takes from
