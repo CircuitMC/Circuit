@@ -114,3 +114,5 @@ The server's fixture commands exercise the strict runtime. The separate `circuit
 "$server" --record-fixture tests/fixtures/skeletons/hopper_chain.ctrace --output /tmp/hopper.ctrace
 "$server" --diff-fixtures /tmp/hopper.ctrace tests/fixtures/reference/hopper_chain.ctrace
 ```
+
+The local command handler also accepts absolute and relative block coordinates for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept the player's name, `@s`, `@p` or the online player set. These test-world controls do not implement a complete operator console or general selector language.

@@ -63,6 +63,7 @@ void Sessions::local_command(Player& p, std::string_view text, net::Outbox& out,
     // Use complete tokens and never interpret an arbitrary target as the sender.
     if (text.size() > 1024) return;
     const auto args = split(text);
+    if (extra_command(p, args, out, engine)) return;
     if (args.empty()) return;
     const auto self = [&](std::string_view name) { return name == p.profile.name || name == "@s"; };
     if (args[0] == "tp" || args[0] == "teleport") {
