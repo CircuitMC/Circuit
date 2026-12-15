@@ -4,6 +4,7 @@
 #include <circuit/contracts/errors.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <array>
@@ -43,6 +44,8 @@ struct EngineOptions {
     // Persist the lifecycle with the world. Replay a journal with the
     // lifecycle of its checkpoint before changing this setting.
     ChunkLifecycle chunk_lifecycle{ChunkLifecycle::legacy};
+    // Exclusive with overworld_floor_y. Empty keeps the existing generator.
+    gameplay::FlatLayers flat_layers{};
 };
 
 // Small, owned projection of the last completed tick for client updates.

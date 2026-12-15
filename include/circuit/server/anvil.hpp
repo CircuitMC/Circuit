@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/version.hpp>
+#include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -68,6 +69,8 @@ struct ImportReport {
     // means the import failed.
     std::map<std::string, std::size_t> unsupported;
     std::vector<std::string> notes; // data that is ignored or regenerated
+    // A supported feature-free plains generator, if found in level.dat.
+    gameplay::FlatLayers flat_layers{};
 };
 
 struct ImportResult {
@@ -90,6 +93,8 @@ struct ExportOptions {
     // Required for an identity-bearing dump. Anvil stores the UUID on the
     // entity, but carries neither Circuit's namespace nor its logical ids.
     std::optional<entity::Uuid> expected_entity_namespace{};
+    // When nonempty, encode these layers instead of the legacy floor_y.
+    gameplay::FlatLayers flat_layers{};
 };
 
 struct ExportReport {
