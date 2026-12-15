@@ -5,11 +5,14 @@
 #include <chrono>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <tuple>
 
 namespace circuit::server { struct ServerData; }
 
 namespace circuit::view {
+
+struct AvatarView;
 
 // Overworld play sessions owned by the simulation thread. The caller owns
 // the command queue, chooses when to advance, and flushes the outbox.
@@ -90,6 +93,14 @@ private:
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
     void leave(net::ConnId id, net::Outbox& out);
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
+    bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
+    bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
+    void avatar_prepare(Player&, const runtime::Engine&);
+    void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
+    void avatar_finish(Player&, net::Outbox&);
+    void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox&);
+    void avatar_strike(const contracts::TraceRecord& attacker, const contracts::TraceRecord& target,
+                       const contracts::TraceRecord* impulse, net::Outbox&);
     void send_position(Player& p, net::Outbox& out);
     void change_mode(Player& p, std::uint8_t mode, net::Outbox& out);
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
@@ -97,6 +108,7 @@ private:
 
     struct Client {
         Clock::time_point sent;
+        std::shared_ptr<AvatarView> avatar{};
         std::optional<std::int64_t> challenge{};
         std::int32_t teleport{1};
         bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{};
