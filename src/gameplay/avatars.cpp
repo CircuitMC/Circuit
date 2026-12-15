@@ -82,18 +82,24 @@ bool avatar_input(const CommandBody& b) {
            std::holds_alternative<PlayerRespawn>(b) || std::holds_alternative<PlayerSneak>(b);
 }
 
-void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet) {
-    const auto pose = player::forced_pose(feet, [&](BlockPos cell) -> std::span<const registry::Box> {
+void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet, bool spectator) {
+    const auto pose = spectator ? 0 : player::forced_pose(feet, [&](BlockPos cell) -> std::span<const registry::Box> {
         if (!within_border(cell) || !ctx.world().contains_y(cell.y)) return {};
         return physics::collision_boxes(ctx.block(cell), ctx.bundle().schema.content_release);
     });
-    if (pose) poses_[key] = {pose};
+    const auto* inv = ctx.peek_player(key);
+    const bool shell = inv && player::wears_turtle_shell(*inv);
+    if (pose || shell) poses_[key] = {{pose}, shell};
     else forget(key);
 }
 
-player::Pose AvatarPoses::get(PlayerKey key) const {
+void AvatarPoses::reset_pose(PlayerKey key) {
+    if (const auto it = poses_.find(key); it != poses_.end()) it->second.pose = {};
+}
+
+player::TickState AvatarPoses::get(PlayerKey key) const {
     const auto it = poses_.find(key);
-    return it == poses_.end() ? player::Pose{} : it->second;
+    return it == poses_.end() ? player::TickState{} : it->second;
 }
 
 Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, AvatarPoses& poses, AttackHands& hands) {
@@ -102,7 +108,8 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         if (result && enabled(ctx)) {
             const auto prior = ctx.presence_of(p->player);
             if (!p->present || !prior || p->spectator) hands.erase(p->player);
-            if (!p->present || !prior || prior->position != p->position || p->spectator) poses.forget(p->player);
+            if (!p->present || !prior) poses.forget(p->player);
+            else if (prior->position != p->position || p->spectator) poses.reset_pose(p->player);
         }
         return result;
     }
@@ -136,13 +143,11 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         auto& a = inventory.avatar.value();
         // The same command selects a hotbar slot during play. A slot
         // change must not move the tick's collision snapshot forward.
-        if (a.game_mode != 3) {
-            if (!ctx.presence_of(p->player)) {
-                hands.erase(p->player);
-                poses.sample(ctx, p->player, a.position);
-            } else if (a.held != p->held) {
-                hands.try_emplace(p->player, inventory.slots[hotbar_first + a.held]);
-            }
+        if (!ctx.presence_of(p->player)) {
+            hands.erase(p->player);
+            poses.sample(ctx, p->player, a.position, a.game_mode == 3);
+        } else if (a.game_mode != 3 && a.held != p->held) {
+            hands.try_emplace(p->player, inventory.slots[hotbar_first + a.held]);
         }
         a.held = p->held;
         return PlayerPresence{p->player, a.position, a.game_mode == 3, true, p->held};
@@ -156,12 +161,12 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     if (!ctx.presence_of(key)) return std::unexpected(ErrorCode::not_usable);
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
-    if (auto r = update(ctx, inv, a, body, poses.get(key)); !r) return std::unexpected(r.error());
-    if (a.living.dead || a.game_mode == 3) {
+    if (auto r = update(ctx, inv, a, body, poses.get(key).pose); !r) return std::unexpected(r.error());
+    if (a.living.dead || a.game_mode == 3) hands.erase(key);
+    if (a.living.dead) {
         poses.forget(key);
-        hands.erase(key);
-    }
-    if (a.living.dead) player_death(ctx, key, a);
+        player_death(ctx, key, a);
+    } else if (a.game_mode == 3) poses.reset_pose(key);
     return PlayerPresence{key, a.position, a.game_mode == 3, !a.living.dead, a.held};
 }
 

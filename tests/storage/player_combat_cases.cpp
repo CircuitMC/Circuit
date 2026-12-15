@@ -193,6 +193,40 @@ CIRCUIT_TEST("visible rain extinguishes a burning player on the threshold tick, 
     }
 }
 
+CIRCUIT_TEST("a turtle shell refreshes from equipment at the tick boundary in creative and survival") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        const auto shell = item("minecraft:turtle_helmet");
+        const auto effect = effects::id("water_breathing").value();
+        const auto remaining = [&] {
+            const auto inv = f.inv(alice);
+            const auto& active = inv.avatar->living.effects;
+            if (active.empty()) return 0;
+            require(active.size() == 1 && active.front().id == effect, "only water breathing");
+            return active.front().levels.front().duration;
+        };
+        f.step({PlayerMode{alice, 1}, SetPlayerSlot{alice, 5, shell}});
+        require(remaining() == 0, "new equipment takes effect next tick");
+        f.step({});
+        require(remaining() == 199, "a creative player out of water receives the effect");
+        f.step({PlayerMode{alice, 0}});
+        require(remaining() == 199, "the effect refreshes in survival");
+        f.step({PlayerMode{alice, 1}, SetPlayerSlot{alice, 5, {}}});
+        require(remaining() == 199, "one final refresh before removal");
+        f.step({PlayerMode{alice, 0}, SetPlayerSlot{alice, 5, shell}});
+        require(remaining() == 198, "equipping in survival does not refresh immediately");
+        f.step({SetPlayerSlot{alice, 5, {}}, SetPlayerSlot{alice, 5, shell}});
+        require(remaining() == 199, "a same-tick swap keeps the prior equipment");
+        constexpr BlockPos eyes{1, 2, 1};
+        f.step({place(eyes, blocks::water_source())});
+        require(remaining() == 198, "immersed eyes stop the refresh");
+        f.step({place(eyes, blocks::air()), SetPlayerSlot{alice, 5, {}}});
+        require(remaining() == 199, "the water is current but the shell was already worn");
+        f.step({});
+        require(remaining() == 198, "the effect runs down after removal");
+    }
+}
+
 CIRCUIT_TEST("player combat resolves only a matching held potion, with effects and the bottle on one tick") {
     const auto speed = effects::id("speed").value();
     const auto heal = effects::id("instant_health").value();

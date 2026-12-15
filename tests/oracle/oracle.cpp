@@ -483,7 +483,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         if (bundle_.rules->id == contracts::player_rules && !lv.presences.empty()) {
             ctx_->use_level(level);
             for (const auto& [key, p] : lv.presences)
-                if (!p.spectator) poses.sample(*ctx_, key, p.position);
+                poses.sample(*ctx_, key, p.position, p.spectator);
         }
         auto& snap = light_[static_cast<std::size_t>(level)];
         if (snap && snap->version == lv.light_version) continue;

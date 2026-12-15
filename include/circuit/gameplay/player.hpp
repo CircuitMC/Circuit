@@ -23,6 +23,14 @@ struct Pose {
     [[nodiscard]] std::int32_t id() const;
 };
 
+// The shell worn at the end of the last tick can refresh breathing
+// once more on removal. Body position and immersion are current.
+struct TickState {
+    Pose pose;
+    bool turtle_shell{};
+};
+[[nodiscard]] bool wears_turtle_shell(const PlayerInventory&);
+
 // Indexed by attributes::Attribute, before filtering with attributes::synced.
 // Modifier names from enchantments borrow the supplied game data.
 using Attributes = std::array<attributes::Instance, attributes::count>;
@@ -42,6 +50,6 @@ using Attributes = std::array<attributes::Instance, attributes::count>;
 // Once per completed use. The inventory command owns the remainder. Only
 // effects defined by the item itself are available from its numeric id.
 void consume(RuleContext&, PlayerAvatar&, std::uint16_t item);
-void tick(RuleContext&, PlayerInventory&, PlayerAvatar&, Pose pose = {}, bool raining = false);
+void tick(RuleContext&, PlayerInventory&, PlayerAvatar&, TickState, bool raining = false);
 } // namespace player
 } // namespace circuit::gameplay
