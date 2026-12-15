@@ -15,10 +15,11 @@ Circuit targets Minecraft Java Edition 1.21.4 and 1.21.8, one version per server
 Only the simulation thread advances the world. PACE handles network I/O on separate threads. The sequential oracle checks the runtime against the same ordered inputs.
 
 - [x] Verify that the complete test suite runs and exercises the selected engine. Compare strict mode with the oracle every tick, including recovery, random state and ordered events.
-- [ ] Build a C++23 world store with a hashed column index, paletted sections and compact storage for entities and scheduled ticks. Measure active sets, time-ordered queues and incremental chunk and light updates separately.
+- [x] Store world data in a hashed column index with paletted sections and compact storage for entities and scheduled ticks. Compare the baseline with active columns and ordered tick queues, then with incremental chunk and light updates.
 - [x] Verify storage recovery and existing Anvil interchange on the strict runtime.
 - [x] Implement PACE login, compression, encryption and session verification components. Test batched writes, shared frames, multiple reactors, connection limits and failure handling. The runnable server uses offline login.
-- [ ] Move players into the rule tick. Share health, effects, attributes and equipment with mobs, with versioned data for each entity kind.
+- [x] Give eight entity kinds versioned data and share health, effects, attributes and equipment rules between players and mobs.
+- [x] Run [persistent players](docs/SERVER.md#persistent-player-trial) in the simulation tick with movement checks, hunger, damage, effects and saved state. New worlds can opt in with v14.
 - [x] Track viewers by chunk and publish light, entities, state changes and ordered events to each player.
 - [x] Run an [offline strict server](docs/SERVER.md) for either version. Verify local protocol clients, restart and replay, fixture commands, data reports and the supported 1.21.8 Anvil conversions.
 
