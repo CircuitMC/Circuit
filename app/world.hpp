@@ -6,6 +6,7 @@
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/world_directory.hpp>
 #include <set>
+#include <vector>
 
 namespace circuit::app {
 
@@ -24,7 +25,9 @@ public:
     [[nodiscard]] contracts::Vec3 spawn() const { return {spawn_.x + 0.5, spawn_.y + 1.0, spawn_.z + 0.5}; }
     [[nodiscard]] bool entity_occupied(protocol::Uuid uuid);
     void advance();
-    void save(std::uint64_t next_ticket);
+    // A shutdown checkpoint is terminal. Its ticket list can differ from the live one.
+    enum class SavePoint { checkpoint, shutdown };
+    void save(std::uint64_t next_ticket, SavePoint point = SavePoint::checkpoint, bool save_forced_chunks = true);
     server::anvil::ExportReport export_to(const std::filesystem::path& target) const;
 
 private:
@@ -43,7 +46,8 @@ private:
     contracts::BlockPos spawn_;
     std::uint32_t ticket_{1000};
     std::int32_t spawn_chunk_radius_{}; // rebuilt from the recovered rules at startup
-    bool typed_{true};
+    bool typed_{true}, stopped_{};
+    std::vector<gameplay::Ticket> saved_forced_; // last 1.21.4 list selected for clean shutdown
     runtime::ChunkLifecycle lifecycle_{runtime::ChunkLifecycle::live};
     std::optional<contracts::Tick> checked_{};
     std::set<protocol::Uuid> occupied_;

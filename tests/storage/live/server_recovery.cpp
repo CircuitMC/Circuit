@@ -817,4 +817,86 @@ CIRCUIT_TEST("layer metadata is bounded and cannot silently replace a legacy flo
         }
     }
 }
+
+CIRCUIT_TEST("forceload clean stop keeps the previous marks without rewinding the journal or ticket IDs") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config("allow-local-commands=true\nonline-mode=false\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+        c.version = game;
+        c.world = temp.path;
+        const bool classic = c.bundle().data_version == 4189;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        WorldDump running;
+        std::vector<Ticket> prior;
+        {
+            World w(c, data, World::Open::play);
+            w.commands().admit(ticket(1000, {}, 0)).value();
+            w.commands().admit(ticket(1001, {}, 0)).value();
+            w.advance();
+            w.save(1002);
+            prior = w.engine().dump().tickets;
+            require(prior.size() == 2, "multiple marks on one column");
+            w.commands().admit(RemoveTicket{1000}).value();
+            w.commands().admit(RemoveTicket{1001}).value();
+            w.commands().admit(ticket(1002, {2, 0}, 0)).value();
+            w.commands().admit(ticket(1003, {}, 0), DimensionId::the_nether).value();
+            w.commands().admit(AddTicket{1004, {}, 0, TicketType::portal, 30, 300}).value();
+            w.advance();
+            w.save(1005, World::SavePoint::checkpoint, false);
+            w.commands().admit(ticket(1005, {3, 0}, 0)).value();
+            w.advance();
+            running = w.engine().dump();
+            w.save(1006, World::SavePoint::shutdown, false);
+            require(w.engine().dump() == running, "shutdown does not alter the engine");
+            bool refused = false;
+            try { w.advance(); } catch (const std::logic_error&) { refused = true; }
+            require(refused && w.engine().dump() == running, "no new journal segment after the clean stop");
+            refused = false;
+            try { w.save(1006); } catch (const std::logic_error&) { refused = true; }
+            require(refused, "a later checkpoint cannot overwrite the shutdown decision");
+        }
+        auto expected = running;
+        if (classic) {
+            prior.push_back(running.tickets.at(1));
+            prior.push_back(running.tickets.at(2));
+            expected.tickets = prior;
+        }
+        {
+            World saved(c, data, World::Open::existing);
+            require(saved.engine().dump() == expected && saved.next_ticket() == 1006,
+                    "only managed overworld marks can differ from the running state");
+        }
+        if (classic) {
+            std::filesystem::path newest;
+            for (const auto& entry : std::filesystem::directory_iterator(c.world))
+                if (entry.path().filename().string().starts_with("gen-")) newest = std::max(newest, entry.path());
+            require(!newest.empty(), "shutdown generation exists");
+            std::ofstream(newest, std::ios::binary | std::ios::trunc) << "damaged";
+        }
+        World resumed(c, data, World::Open::play);
+        require(resumed.session_state().tickets == expected.tickets && resumed.next_ticket() == 1006,
+                "recovered session uses the clean-stop list, including after fallback");
+        resumed.advance();
+        require(resumed.engine().dump().tickets == expected.tickets, "restored tickets survive startup");
+    }
+}
+
+CIRCUIT_TEST("forceload recovery keeps live marks from a checkpoint and later journal after an unclean stop") {
+    Temp temp;
+    auto c = app::parse_config("game-version=java-1.21.4\nonline-mode=false\nallow-local-commands=true\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+    c.world = temp.path;
+    const auto data = server::load_server_data(c.bundle(), {}).value();
+    WorldDump expected;
+    {
+        World w(c, data, World::Open::play);
+        w.commands().admit(ticket(1000, {}, 0)).value();
+        w.advance();
+        w.save(1001, World::SavePoint::checkpoint, false);
+        w.commands().admit(ticket(1001, {1, 0}, 0)).value();
+        w.advance();
+        expected = w.engine().dump();
+    }
+    World w(c, data, World::Open::play);
+    require(w.engine().dump() == expected && w.next_ticket() == 1002, "crash recovery uses all durable commands");
+}
 } // namespace

@@ -70,7 +70,8 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
         if (sessions.size()) active = now;
         if (world.commands().size() || config.pause_seconds <= 0 || now - active < seconds(config.pause_seconds)) {
             advance();
-            if (engine.time() % config.autosave == 0) world.save(sessions.next_ticket());
+            if (engine.time() % config.autosave == 0)
+                world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.save_forced_chunks());
         }
         sessions.publish(engine, *out);
         out->flush();
@@ -82,7 +83,7 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
     take();
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     if (world.commands().size()) advance();
-    world.save(sessions.next_ticket());
+    world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.save_forced_chunks());
     std::cout << "Stopped at tick " << engine.time() << std::endl;
 }
 

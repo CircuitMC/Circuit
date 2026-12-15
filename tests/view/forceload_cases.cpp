@@ -321,5 +321,39 @@ CIRCUIT_TEST("forceload bounds a combined list without capping individual querie
         replies(h, {"local", "commands.forceload.query.success [1062500, 1062500] minecraft:overworld"});
     }
 }
+
+CIRCUIT_TEST("forceload save decision follows the last visited column on 1.21.4") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        connect(h);
+        const bool modern = h.bundle.data_version == 4440;
+        const auto check = [&](const char* args, bool changed) {
+            h.command(std::string("forceload ") + args);
+            h.tick();
+            h.selected({});
+            require(h.sessions.save_forced_chunks() == (modern || changed), args);
+        };
+        check("add 0 0", true);
+        check("add 0 0", false);
+        check("query", false);
+        check("add 16 0", true);
+        check("remove 32 0", false);
+        check("add 0 0 4096 0", false);
+        check("remove all", true);
+        check("add 0 0", true);
+        check("add -1 0 0 0", false);
+        check("add 0 0 16 0", true);
+        check("query 48 0", true);
+        check("add 1.5 0", true);
+        check("remove 0 0 32 0", false);
+        check("remove all", true);
+        check("remove all", true);
+        check("add 0 0 4096 0", true);
+        check("add 0 0", true);
+        check("add 0 0 -1 -1", false);
+        check("add 16 16 0 0", true);
+        check("remove 32 0 16 0", false);
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar
