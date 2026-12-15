@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/net/listener.hpp"
 #include "../support/check.hpp"
-#include <pace/operation.hpp>
-#include <pace/run.hpp>
+#include <pace/runtime/operation.hpp>
+#include <pace/runtime/run.hpp>
 #include <array>
 #include <barrier>
 #include <chrono>
@@ -160,7 +160,7 @@ CIRCUIT_TEST("reactor listeners exclusively bind their endpoints and recover fro
         require(busy([&] { net::Listener duplicate(io, endpoint, host, config); }), "second listener refused");
         require(busy([&] { pace::tcp::listener other(io, endpoint, {.reuse_port = true}); }),
                 "a foreign reuse-port listener cannot share the endpoint");
-        auto socket = co_await pace::tcp::connect(io, endpoint);
+        auto socket = co_await pace::tcp::connect(endpoint);
         const auto probe = Writer().raw(handshake(772)).raw(ping(72)).take();
         co_await socket.write_all(probe);
         co_await expect_reply(socket, ping(72));
@@ -176,7 +176,7 @@ CIRCUIT_TEST("status advertises the configured release and echoes a signed ping 
         const auto release = version == 769 ? "1.21.4" : "1.21.8";
         net::ListenerConfig config{.version = std::format("java-{}", release), .motd = "A \"server\"\n\\\x01", .max_players = 42};
         loopback(config, [&](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
-            auto socket = co_await pace::tcp::connect(io, endpoint);
+            auto socket = co_await pace::tcp::connect(endpoint);
             auto hello = handshake(version);
             co_await socket.write_all(std::span(hello).first(1));
             co_await io.yield();
@@ -195,11 +195,11 @@ CIRCUIT_TEST("status advertises the configured release and echoes a signed ping 
 }
 
 CIRCUIT_TEST("a stalled handshake does not block direct ping and stopping closes the stalled connection") {
-    loopback({}, [](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
-        auto stalled = co_await pace::tcp::connect(io, endpoint);
+    loopback({}, [](pace::io_context&, auto endpoint, net::Listener& server) -> pace::task<void> {
+        auto stalled = co_await pace::tcp::connect(endpoint);
         const auto prefix = Writer().u8(6).take();
         co_await stalled.write_all(prefix);
-        auto other = co_await pace::tcp::connect(io, endpoint);
+        auto other = co_await pace::tcp::connect(endpoint);
         const auto probe = Writer().raw(handshake(-1)).raw(ping(123456789)).take();
         co_await other.write_all(probe);
         co_await expect_reply(other, ping(123456789));
@@ -210,7 +210,7 @@ CIRCUIT_TEST("a stalled handshake does not block direct ping and stopping closes
 }
 
 CIRCUIT_TEST("status rejects invalid states and malformed fields without disturbing the next connection") {
-    loopback({}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
+    loopback({}, [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
         const auto hello = handshake(772);
         const auto extra = protocol::encode_frame(Writer().varint(0).varint(772).string("localhost").u16(25565).varint(1).u8(1).bytes());
         const std::array invalid{
@@ -221,11 +221,11 @@ CIRCUIT_TEST("status rejects invalid states and malformed fields without disturb
             Writer().raw(hello).raw(protocol::encode_frame(Writer().varint(1).i64(12).u8(1).bytes())).take(),
         };
         for (const auto& bytes : invalid) {
-            auto socket = co_await pace::tcp::connect(io, endpoint);
+            auto socket = co_await pace::tcp::connect(endpoint);
             co_await socket.write_all(bytes);
             co_await expect_closed(socket);
         }
-        auto socket = co_await pace::tcp::connect(io, endpoint);
+        auto socket = co_await pace::tcp::connect(endpoint);
         const auto probe = Writer().raw(hello).raw(ping(9)).take();
         co_await socket.write_all(probe);
         co_await expect_reply(socket, ping(9));
@@ -234,11 +234,11 @@ CIRCUIT_TEST("status rejects invalid states and malformed fields without disturb
 }
 
 CIRCUIT_TEST("invalid lengths close before the client has sent a body") {
-    loopback({}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
+    loopback({}, [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
         const std::array invalid{Writer().varint(0).take(), Writer().varint(2097152).take(), Writer().varint(1025).take(),
                                  Writer().u8(0x81).u8(0x80).u8(0x80).u8(0).u8(0).take()};
         for (const auto& bytes : invalid) {
-            auto socket = co_await pace::tcp::connect(io, endpoint);
+            auto socket = co_await pace::tcp::connect(endpoint);
             co_await socket.write_all(bytes);
             co_await expect_closed(socket);
         }
@@ -253,19 +253,19 @@ CIRCUIT_TEST("connection limit counts idle and status sockets before reading and
     catch (const std::invalid_argument&) { rejected = true; }
     require(rejected, "zero connection limit rejected");
 
-    loopback({.max_connections = 2}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
-        auto idle = co_await pace::tcp::connect(io, endpoint);
-        auto status = co_await pace::tcp::connect(io, endpoint);
+    loopback({.max_connections = 2}, [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+        auto idle = co_await pace::tcp::connect(endpoint);
+        auto status = co_await pace::tcp::connect(endpoint);
         const auto probe = Writer().raw(handshake(772)).raw(request()).take();
         co_await status.write_all(probe);
         protocol::FrameDecoder decoder;
         const auto response = co_await net::read_packet(status, decoder);
         require(response.has_value(), "status admitted alongside idle socket");
-        auto excess = co_await pace::tcp::connect(io, endpoint);
+        auto excess = co_await pace::tcp::connect(endpoint);
         co_await expect_closed(excess); // no client bytes sent, well before the 30-second deadline
 
         co_await idle.close_gracefully();
-        auto replacement = co_await pace::tcp::connect(io, endpoint);
+        auto replacement = co_await pace::tcp::connect(endpoint);
         const auto echo = Writer().raw(handshake(769)).raw(ping(17)).take();
         co_await replacement.write_all(echo);
         co_await expect_reply(replacement, ping(17));
@@ -279,10 +279,10 @@ CIRCUIT_TEST("connection limit counts idle and status sockets before reading and
 
 CIRCUIT_TEST("connection limit releases timed out handshakes") {
     loopback({.timeout = 100ms, .max_connections = 1},
-             [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
-        auto idle = co_await pace::tcp::connect(io, endpoint);
+             [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+        auto idle = co_await pace::tcp::connect(endpoint);
         co_await expect_closed(idle);
-        auto replacement = co_await pace::tcp::connect(io, endpoint);
+        auto replacement = co_await pace::tcp::connect(endpoint);
         const auto echo = Writer().raw(handshake(772)).raw(ping(23)).take();
         co_await replacement.write_all(echo);
         co_await expect_reply(replacement, ping(23));
@@ -290,10 +290,10 @@ CIRCUIT_TEST("connection limit releases timed out handshakes") {
 }
 
 CIRCUIT_TEST("a partial frame times out both before and after the handshake") {
-    loopback({.timeout = 50ms}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
+    loopback({.timeout = 50ms}, [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
         for (const bool handshaken : {false, true}) {
             const auto start = std::chrono::steady_clock::now();
-            auto socket = co_await pace::tcp::connect(io, endpoint);
+            auto socket = co_await pace::tcp::connect(endpoint);
             Writer bytes;
             if (handshaken) bytes.raw(handshake(772));
             bytes.u8(2).u8(1);
@@ -306,7 +306,7 @@ CIRCUIT_TEST("a partial frame times out both before and after the handshake") {
 
 CIRCUIT_TEST("additional input does not renew the connection deadline") {
     loopback({.timeout = 800ms}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
-        auto socket = co_await pace::tcp::connect(io, endpoint);
+        auto socket = co_await pace::tcp::connect(endpoint);
         const auto probe = Writer().raw(handshake(772)).raw(request()).take();
         co_await socket.write_all(probe);
         protocol::FrameDecoder decoder;
@@ -324,9 +324,9 @@ CIRCUIT_TEST("additional input does not renew the connection deadline") {
 }
 
 CIRCUIT_TEST("starting twice keeps a single accept operation and stop is idempotent") {
-    loopback({}, [](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+    loopback({}, [](pace::io_context&, auto endpoint, net::Listener& server) -> pace::task<void> {
         server.start();
-        auto socket = co_await pace::tcp::connect(io, endpoint);
+        auto socket = co_await pace::tcp::connect(endpoint);
         const auto probe = Writer().raw(handshake(772)).raw(ping(17)).take();
         co_await socket.write_all(probe);
         co_await expect_reply(socket, ping(17));
@@ -346,7 +346,7 @@ CIRCUIT_TEST("a listener stopped before the reactor starts stays closed") {
     server.start();
     auto check = [&]() -> pace::task<void> {
         try {
-            auto unexpected = co_await pace::tcp::connect(io, endpoint);
+            auto unexpected = co_await pace::tcp::connect(endpoint);
             throw std::runtime_error("connected after stop");
         } catch (const std::system_error& e) {
             require(e.code() == std::errc::connection_refused, "closed port refused connection");
@@ -361,14 +361,14 @@ CIRCUIT_TEST("a listener stopped before the reactor starts stays closed") {
 }
 
 CIRCUIT_TEST("the listener keeps accepting across batches after clients abandon a frame") {
-    loopback({}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
+    loopback({}, [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
         const auto prefix = Writer().u8(6).take();
         for (int i = 0; i < 40; ++i) {
-            auto socket = co_await pace::tcp::connect(io, endpoint);
+            auto socket = co_await pace::tcp::connect(endpoint);
             co_await socket.write_all(prefix);
             socket.close();
         }
-        auto socket = co_await pace::tcp::connect(io, endpoint);
+        auto socket = co_await pace::tcp::connect(endpoint);
         const auto probe = Writer().raw(handshake(769)).raw(ping(41)).take();
         co_await socket.write_all(probe);
         co_await expect_reply(socket, ping(41));
@@ -377,8 +377,8 @@ CIRCUIT_TEST("the listener keeps accepting across batches after clients abandon 
 }
 
 CIRCUIT_TEST("a repeated status request yields only one reply") {
-    loopback({}, [](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
-        auto socket = co_await pace::tcp::connect(io, endpoint);
+    loopback({}, [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+        auto socket = co_await pace::tcp::connect(endpoint);
         const auto probe = Writer().raw(handshake(-1)).raw(request()).raw(request()).take();
         co_await socket.write_all(probe);
         protocol::FrameDecoder decoder;
@@ -393,7 +393,7 @@ CIRCUIT_TEST("the connection reader applies the decompressed limit only after co
     // the same reader across a threshold change with frames already in flight.
     pace::run(pace::with_deadline(pace::deadline::after(5s), [](pace::io_context& io) -> pace::task<void> {
         auto listener = pace::tcp::listen(io, {"127.0.0.1", 0});
-        auto client = co_await pace::tcp::connect(io, listener.local_endpoint());
+        auto client = co_await pace::tcp::connect(listener.local_endpoint());
         auto socket = co_await listener.accept();
         protocol::FrameDecoder decoder({.max_uncompressed = 64});
         const Bytes exact(64, std::byte{7}), oversized(65, std::byte{8});

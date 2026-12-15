@@ -157,7 +157,7 @@ pace::task<Result> read_response(pace::tls::stream& stream, std::string_view nam
     std::array<char, 8192> buffer{};
     for (std::size_t i = 0; i <= max_response; ++i) {
         if (i && i % 16 == 0) co_await stream.context().yield();
-        const auto count = co_await stream.read_some(buffer);
+        const auto count = co_await stream.read_some(pace::as_writable_bytes(buffer));
         response.raw.append(buffer.data(), count);
         if (auto result = response.advance(!count)) {
             if (*result && !equal_ascii((*result)->name, name)) co_return invalid;

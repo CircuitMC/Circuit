@@ -3,6 +3,7 @@
 #include "../support/check.hpp"
 #include <arpa/inet.h>
 #include <array>
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
@@ -14,6 +15,34 @@
 #include <sys/wait.h>
 #include <thread>
 #include <unistd.h>
+
+// PACE handles descriptor exhaustion within accept(). Count the real
+// failures on the target port without replacing any socket operation.
+namespace {
+std::atomic<unsigned> exhausted{};
+std::atomic<in_port_t> watched_port{};
+
+int observe_accept(int fd, int result) {
+    if (result < 0 && (errno == EMFILE || errno == ENFILE)) {
+        const auto saved = errno;
+        sockaddr_in local{};
+        socklen_t size = sizeof(local);
+        if (getsockname(fd, reinterpret_cast<sockaddr*>(&local), &size) == 0 && local.sin_port == watched_port.load())
+            ++exhausted;
+        errno = saved;
+    }
+    return result;
+}
+} // namespace
+
+extern "C" int __real_accept(int, sockaddr*, socklen_t*);
+extern "C" int __real_accept4(int, sockaddr*, socklen_t*, int);
+extern "C" int __wrap_accept(int fd, sockaddr* address, socklen_t* size) {
+    return observe_accept(fd, __real_accept(fd, address, size));
+}
+extern "C" int __wrap_accept4(int fd, sockaddr* address, socklen_t* size, int flags) {
+    return observe_accept(fd, __real_accept4(fd, address, size, flags));
+}
 
 namespace {
 using namespace circuit;
@@ -55,15 +84,16 @@ struct Client {
         peer.sin_family = AF_INET;
         peer.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         peer.sin_port = htons(server.endpoints().at(index).port);
+        watched_port = peer.sin_port;
         Shortage shortage;
         require(::connect(fd, reinterpret_cast<const sockaddr*>(&peer), sizeof(peer)) == 0, "queue pending connection");
         const auto start = std::chrono::steady_clock::now();
         // Other listeners may hit the process descriptor limit too.
-        const auto before = server.accept_retries(index);
+        const auto before = exhausted.load();
         const auto until = start + 3s;
-        while (server.accept_retries(index) < before + 2 && !server.stop_requested() && std::chrono::steady_clock::now() < until)
+        while (exhausted.load() < before + 2 && !server.stop_requested() && std::chrono::steady_clock::now() < until)
             std::this_thread::sleep_for(2ms);
-        require(server.accept_retries(index) >= before + 2 && !server.stop_requested(), "temporary accept error retried");
+        require(exhausted.load() >= before + 2 && !server.stop_requested(), "temporary accept error retried");
         require(std::chrono::steady_clock::now() - start >= 20ms, "accept retries yield under resource pressure");
         if (stop) server.stop();
     }

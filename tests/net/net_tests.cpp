@@ -8,6 +8,7 @@
 #include <openssl/opensslv.h>
 #include <pace/pace.hpp>
 #include <pace/tls.hpp>
+#include <pace/version.hpp>
 #include <array>
 #include <exception>
 #include <format>
@@ -21,8 +22,8 @@ using circuit::test::Suite;
 namespace {
 pace::task<void> echo(pace::tcp::stream socket) {
     try {
-        std::array<char, 1024> buffer{};
-        while (const auto count = co_await socket.read_some(buffer)) co_await socket.write_all(std::string_view(buffer.data(), count));
+        std::array<std::byte, 1024> buffer{};
+        while (const auto count = co_await socket.read_some(buffer)) co_await socket.write_all(std::span(buffer).first(count));
     } catch (const std::system_error&) {
         // The client closing ends the connection.
     }
@@ -40,9 +41,10 @@ pace::task<void> accept_one(pace::tcp::listener& listener) {
 pace::task<void> client(pace::io_context& io, pace::tcp::endpoint endpoint, std::string message, std::string& reply,
                         std::exception_ptr& failure) {
     try {
-        auto socket = co_await pace::tcp::connect(io, std::move(endpoint));
+        auto socket = co_await pace::tcp::connect(std::move(endpoint));
         co_await pace::write(socket, message);
-        reply = co_await pace::read_exact(socket, message.size());
+        const auto bytes = co_await pace::read_exact(socket, message.size());
+        reply.assign(reinterpret_cast<const char*>(bytes.data()), bytes.size());
         co_await socket.close_gracefully();
     } catch (...) {
         failure = std::current_exception();
@@ -82,15 +84,14 @@ int main(int argc, char** argv) {
     });
 
     suite.run("a TLS client context loads the system trust store", [] {
-        // Throws when the trust paths cannot be loaded; with the system
-        // OpenSSL they are the distribution's.
-        pace::tls::context context(pace::tls::role::client, pace::tls::trust_source::system);
+        require(pace::crypto::trust_store::system_default() != nullptr, "load system roots");
+    });
+
+    suite.run("the PACE runtime matches the pinned headers", [] {
+        require(pace::version() == pace::header_version && pace::version().string == "1.2.0", "PACE release");
     });
 
     suite.run("PACE and Circuit run on the OpenSSL whose headers they were compiled with", [] {
-        // One OpenSSL in the process: the system library. If the package's
-        // own OpenSSL were linked, Circuit's -lssl -lcrypto would resolve to
-        // it and the running version would differ from the headers'.
         require(OpenSSL_version_num() == OPENSSL_VERSION_NUMBER,
                 std::format("compiled against {:#x}, running {:#x} ({})", static_cast<unsigned long>(OPENSSL_VERSION_NUMBER),
                             OpenSSL_version_num(), OpenSSL_version(OPENSSL_VERSION)));

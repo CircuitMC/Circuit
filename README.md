@@ -24,7 +24,7 @@ Strict mode remains the single-threaded reference. Each parallel mode must docum
 
 ## Build
 
-Requires Linux, xmake 3.0+ and a C++23 compiler with `std::expected` (GCC 13 verified), zlib and OpenSSL. xmake fetches PACE, the network library, at the release `xmake.lua` pins.
+Requires Linux, xmake 3.0+ and a C++23 compiler with `std::expected` (GCC 13 verified), zlib, Perl and make. xmake fetches the pinned PACE and OpenSSL packages.
 
 ```bash
 xmake f -m debug -y

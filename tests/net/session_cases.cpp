@@ -4,7 +4,7 @@
 #include <openssl/evp.h>
 #include <openssl/pem.h>
 #include <openssl/x509v3.h>
-#include <pace/task_group.hpp>
+#include <pace/runtime/task_group.hpp>
 #include <array>
 #include <chrono>
 #include <cstdio>
@@ -49,7 +49,7 @@ SessionServer::SessionServer(pace::io_context& io) : listener(io, {"127.0.0.1", 
     Pem chain, secret;
     require(PEM_write_X509(chain.file, x) &&
             PEM_write_PrivateKey(secret.file, key.get(), nullptr, nullptr, 0, nullptr, nullptr), "encode credentials");
-    tls.use_certificate_chain(chain.path(), secret.path());
+    pace::tls::use_certificate_chain(tls, chain.path(), secret.path());
     std::rewind(chain.file);
     std::array<char, 4096> pem{};
     const auto size = std::fread(pem.data(), 1, pem.size(), chain.file);
@@ -72,7 +72,7 @@ pace::task<std::string> SessionServer::request(pace::tls::stream& client) {
     std::array<char, 1024> buffer{};
     std::string get;
     for (unsigned i = 0; i < 16; ++i) {
-        const auto count = co_await client.read_some(buffer);
+        const auto count = co_await client.read_some(pace::as_writable_bytes(buffer));
         if (!count) break;
         get.append(buffer.data(), count);
         if (get.ends_with("\r\n\r\n")) co_return get;
@@ -83,10 +83,10 @@ pace::task<std::string> SessionServer::request(pace::tls::stream& client) {
 pace::task<std::string> SessionServer::reply(std::string response) {
     auto client = co_await accept();
     auto get = co_await request(client);
-    co_await client.write_all(response);
+    co_await client.write_all(pace::as_bytes(response));
     std::array<char, 1> byte{};
-    require(co_await client.read_some(byte) == 0, "client sent close_notify first");
-    co_await client.shutdown();
+    require(co_await client.read_some(pace::as_writable_bytes(byte)) == 0, "client sent close_notify first");
+    co_await client.close_gracefully();
     co_return get;
 }
 
@@ -108,8 +108,8 @@ template<class Test>
 void sessions(Test test) {
     pace::run([&](pace::io_context& io) -> pace::task<void> {
         SessionServer server(io);
-        co_await pace::with_task_group([&](pace::task_group& group) { return test(server, group); },
-                                      {.deadline = pace::deadline::after(5s)});
+        co_await pace::with_task_group({.deadline = pace::deadline::after(5s)},
+                                      [&](pace::task_group& group) { return test(server, group); });
     });
 }
 } // namespace
@@ -133,14 +133,14 @@ CIRCUIT_TEST("HTTPS session resolves localhost and reads fragmented chunked and 
                                                   body.substr(0, 2), body.size() - 2, body.substr(2));
                 for (std::size_t i = 0; i < response.size(); i += 3) {
                     if (i % 24 == 0) co_await client.context().yield();
-                    co_await client.write_all(std::string_view(response).substr(i, 3));
+                    co_await client.write_all(pace::as_bytes(std::string_view(response).substr(i, 3)));
                 }
             } else {
-                co_await client.write_all("HTTP/1.0 200 OK\r\n\r\n");
-                co_await client.write_all(body);
+                co_await client.write_all(pace::as_bytes("HTTP/1.0 200 OK\r\n\r\n"));
+                co_await client.write_all(pace::as_bytes(body));
             }
-            co_await client.shutdown();
-            const auto result = co_await pending;
+            co_await client.close_gracefully();
+            const auto result = co_await std::move(pending);
             require(result && result->name == "Claimed" && result->verified && result->properties.size() == 2,
                     "verified profile with the service's canonical spelling");
         }
@@ -157,7 +157,7 @@ CIRCUIT_TEST("HTTPS session concurrent system lookups never borrow a temporary p
         for (std::size_t i = 0; i < pending.size(); ++i)
             (void)co_await server.reply(SessionServer::ok(SessionServer::profile));
         for (auto& handle : pending) {
-            const auto result = co_await handle;
+            const auto result = co_await std::move(handle);
             require(result && result->verified, "all localhost waiters made progress");
         }
     });
@@ -173,11 +173,11 @@ CIRCUIT_TEST("HTTPS session rejects wrong peer names and untrusted roots before 
             try {
                 auto client = co_await server.accept();
                 std::array<char, 1> byte{};
-                require(co_await client.read_some(byte) == 0, "no request to an unauthenticated server");
+                require(co_await client.read_some(pace::as_writable_bytes(byte)) == 0, "no request to an unauthenticated server");
             } catch (const std::system_error&) {
                 // TLS verification failed while the server was handshaking.
             }
-            const auto result = co_await pending;
+            const auto result = co_await std::move(pending);
             require(!result && result.error() == error::unavailable, "failed peer authentication");
         }
     });
@@ -211,30 +211,30 @@ CIRCUIT_TEST("HTTPS session refuses malformed replies, wrong identities, ambiguo
             auto reply = group.spawn(server.reply(response));
             const auto result = co_await verify(login);
             require(!result && result.error() == error::upstream_failure, "invalid response");
-            (void)co_await reply;
+            (void)co_await std::move(reply);
         }
         for (const auto& partial : {"HTTP/1.1 200 OK\r\nContent-Length: 900\r\n\r\n" + valid,
                                    chunked + std::format("\r\n{:x}\r\n{}\r\n0\r\n", valid.size(), valid)}) {
             auto pending = group.spawn(verify(login));
             auto client = co_await server.accept();
             (void)co_await SessionServer::request(client);
-            co_await client.write_all(partial);
-            co_await client.shutdown();
-            require(!(co_await pending), "clean TLS EOF cannot repair incomplete framing");
+            co_await client.write_all(pace::as_bytes(partial));
+            co_await client.close_gracefully();
+            require(!(co_await std::move(pending)), "clean TLS EOF cannot repair incomplete framing");
         }
         {
             auto pending = group.spawn(verify(login));
             auto client = co_await server.accept();
             (void)co_await SessionServer::request(client);
             const auto unframed = "HTTP/1.1 200 OK\r\n\r\n" + valid;
-            co_await client.write_all(unframed);
+            co_await client.write_all(pace::as_bytes(unframed));
             client.close();
-            require(!(co_await pending), "a missing close_notify cannot complete an unframed body");
+            require(!(co_await std::move(pending)), "a missing close_notify cannot complete an unframed body");
         }
         auto reply = group.spawn(server.reply("HTTP/1.1 503 Busy\r\nContent-Length: 0\r\n\r\n"));
         const auto result = co_await verify(login);
         require(!result && result.error() == error::unavailable, "service unavailable");
-        (void)co_await reply;
+        (void)co_await std::move(reply);
     });
 }
 
@@ -256,15 +256,15 @@ CIRCUIT_TEST("HTTPS session permits parallel logins and shares the cap and TLS c
         const auto third = co_await verify(login);
         require(!third && third.error() == error::unavailable, "excess login failed before connecting");
         const auto ok = SessionServer::ok(SessionServer::profile);
-        co_await second.write_all(ok);
-        co_await second.shutdown();
-        require((co_await b).has_value(), "second login finished before first");
+        co_await second.write_all(pace::as_bytes(ok));
+        co_await second.close_gracefully();
+        require((co_await std::move(b)).has_value(), "second login finished before first");
         auto reply = group.spawn(server.reply(ok));
         require((co_await copy(login)).has_value(), "returned capacity usable by either copy");
-        (void)co_await reply;
-        co_await first.write_all("HTTP/1.1 204 No Content\r\n\r\n");
-        co_await first.shutdown();
-        const auto result = co_await a;
+        (void)co_await std::move(reply);
+        co_await first.write_all(pace::as_bytes("HTTP/1.1 204 No Content\r\n\r\n"));
+        co_await first.close_gracefully();
+        const auto result = co_await std::move(a);
         require(!result && result.error() == error::rejected, "a 204 rejects only its caller");
     });
 }
@@ -284,12 +284,12 @@ CIRCUIT_TEST("HTTPS session uses one deadline across resolution, handshake, tran
         co_await client.context().sleep_for(180ms);
         try {
             const auto response = SessionServer::ok(SessionServer::profile);
-            co_await client.write_all(response);
-            co_await client.shutdown();
+            co_await client.write_all(pace::as_bytes(response));
+            co_await client.close_gracefully();
         } catch (const std::system_error&) {
             // The verification deadline already expired.
         }
-        const auto result = co_await pending;
+        const auto result = co_await std::move(pending);
         require(!result && result.error() == error::unavailable, "a fresh clock for the response would allow this login");
     });
 }

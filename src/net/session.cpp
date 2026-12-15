@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "session.hpp"
 #include "session_response.hpp"
-#include <pace/operation.hpp>
+#include <pace/runtime/operation.hpp>
 #include <array>
 #include <atomic>
 #include <condition_variable>
@@ -23,13 +23,13 @@ constexpr auto unavailable = std::unexpected(auth::error::unavailable);
 
 struct Service {
     explicit Service(SessionOptions config)
-        : options(std::move(config)), tls(pace::tls::role::client, options.trust_pem.empty()
-              ? pace::tls::trust_source::system : pace::tls::trust_source::application) {
-        if (!options.trust_pem.empty()) tls.load_verify_pem(options.trust_pem);
+        : options(std::move(config)) {
+        if (options.trust_pem.empty()) tls.trust = pace::crypto::trust_store::system_default();
+        else pace::tls::load_verify_pem(tls, options.trust_pem);
     }
 
     const SessionOptions options;
-    pace::tls::context tls;
+    pace::tls::config tls;
     std::atomic_size_t pending{};
 };
 
@@ -85,7 +85,7 @@ public:
         try {
             co_await pace::with_cancellation(ready, wait_for_lookup());
         } catch (const std::system_error& error) {
-            if (error.code() != std::errc::operation_canceled || !ready.stop_requested()) throw;
+            if (error.code() != std::errc::operation_canceled || !ready.cancelled()) throw;
         }
         (co_await pace::this_task::cancellation()).throw_if_cancelled();
         std::lock_guard lock(mutex_);
@@ -150,19 +150,19 @@ pace::task<Result> exchange(const Service& service, const auth::login_request& r
         pace::tcp::endpoint endpoint{addresses[i], config.port};
         std::optional<pace::tcp::stream> socket;
         try {
-            socket.emplace(co_await pace::tcp::connect(io, endpoint));
+            socket.emplace(co_await pace::tcp::connect(endpoint));
         } catch (const std::system_error&) {
             continue;
         } catch (const std::invalid_argument&) {
             // Skip a resolver entry the numeric endpoint parser cannot use.
             continue;
         }
-        pace::tls::stream stream(std::move(*socket), service.tls);
+        pace::tls::stream stream(std::move(*socket), service.tls, pace::tls::role::client);
         co_await stream.handshake(config.host);
-        co_await stream.write_all(get);
+        co_await stream.write_all(pace::as_bytes(get));
         auto result = co_await session::read_response(stream, request.claimed_name);
         try {
-            co_await stream.shutdown();
+            co_await stream.close_gracefully();
         } catch (const std::system_error&) {
             // An oversized or malformed reply can leave unread TLS data.
             // Preserve that failure if the peer also fails to close cleanly.

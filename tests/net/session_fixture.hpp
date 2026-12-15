@@ -9,7 +9,7 @@ struct SessionServer {
     explicit SessionServer(pace::io_context& io);
 
     pace::tcp::listener listener;
-    pace::tls::context tls{pace::tls::role::server};
+    pace::tls::config tls;
     std::string certificate;
 
     [[nodiscard]] net::SessionOptions options() const;
