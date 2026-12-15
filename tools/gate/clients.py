@@ -202,7 +202,8 @@ def run_protocol(case, entry, server, folder, port):
                               probes=require_env("CIRCUIT_PROBE_DIR"), references=require_env("CIRCUIT_REFERENCE_DIR"),
                               start_timeout=60, settle=2, probe_command=os.environ.get("CIRCUIT_PROBE_COMMAND", "node"))
     results = scenarios.Summary()
-    with tempfile.TemporaryDirectory(prefix="circuit-probe-") as work:
+    scratch = os.environ.get("CIRCUIT_PROBE_WORKDIR") or None
+    with tempfile.TemporaryDirectory(prefix="circuit-probe-", dir=scratch) as work:
         args.work = Path(work)
         scenarios.run_one(entry, args, {case.version: config}, port, results)
     check(len(results.lines) == 1 and results.lines[0][:2] == ("PASS", entry.step), str(results.lines))

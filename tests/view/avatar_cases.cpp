@@ -197,8 +197,12 @@ CIRCUIT_TEST("avatar presentation drinks component potions and only teleports fo
         use();
         const auto moved = h.engine->player(player)->avatar->position;
         require(moved != spawn && h.sessions.find(h.id)->position == moved && moved.y == 0, "grounded teleport");
-        require(h.selected(events) == std::vector<Bytes>{h.wire.cooldown("minecraft:chorus_fruit", 20),
-                                                       h.wire.player_position(2, moved, 0, 0)}, "teleport and cooldown");
+        require(h.selected(events) == std::vector<Bytes>{h.wire.player_position(2, moved, 0, 0),
+                                                       h.wire.cooldown("minecraft:chorus_fruit", 20)}, "teleport before cooldown");
+        for (int i = 0; i < 19; ++i) h.tick();
+        require(h.selected(events).empty(), "cooldown active");
+        h.tick();
+        require(h.selected(events) == std::vector<Bytes>{h.wire.cooldown("minecraft:chorus_fruit", 0)}, "cooldown ended");
     }
 }
 
@@ -293,4 +297,55 @@ CIRCUIT_TEST("avatar presentation reports a lethal environmental impact in both 
         require(h.selected(events).empty(), "body only removed once");
     }
 }
+CIRCUIT_TEST("avatar presentation applies potion and bottle effects in the tick of consumption with loaded game data") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        Host h(version, player_rules, nullptr, 0, false, data);
+        h.join();
+        auto potion = item("minecraft:potion");
+        potion.components = h.wire.components().with_potion({}, 24, {}).value();
+        h.tick({SetGameRule{"naturalRegeneration", 0}, SetPlayerSlot{player, 36, potion},
+                PlayerHurt{player, 9, static_cast<std::uint8_t>(Harm::fall)}});
+        const auto events = std::vector{h.packet("entity_event"), h.packet("update_mob_effect"), h.packet("set_health")};
+        const auto drink = [&](int sequence) {
+            h.input(h.play("use_item").varint(0).varint(sequence).f32(0).f32(0).take());
+            for (int i = 0; i < 31; ++i) h.tick();
+            h.selected(events);
+            h.tick();
+        };
+        drink(3);
+        require(h.selected(events) == std::vector<Bytes>{h.wire.entity_event(1, 9), h.wire.set_health(15, 20, 5)} &&
+                h.engine->player(player)->slots[36] == item("minecraft:glass_bottle"), "potion heals without a lingering effect");
+        const auto omen = effects::id("bad_omen").value();
+        h.tick({SetPlayerSlot{player, 36, item("minecraft:ominous_bottle")}});
+        drink(4);
+        require(h.selected(events) == std::vector<Bytes>{h.wire.entity_event(1, 9), h.wire.update_mob_effect(1, omen, 0, 120000, 12)},
+                "hidden particles keep the icon");
+        h.tick();
+        require(h.selected(events).empty(), "no queued duplicate effect");
+    }
+}
+
+CIRCUIT_TEST("avatar presentation publishes impact velocity after the next metadata update even for a lethal hit") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick();
+        const auto events = std::vector{h.packet("set_entity_data"), h.packet("set_entity_motion"), h.packet("set_health")};
+        h.selected(events);
+        h.tick({PlayerHurt{player, 25, static_cast<std::uint8_t>(Harm::magic)}});
+        require(h.selected(events) == std::vector<Bytes>{h.wire.set_health(0, 20, 5)}, "death vitals without immediate velocity");
+        h.tick();
+        server::Wire::PlayerData data{};
+        data.health = 0;
+        require(h.selected(events) == std::vector<Bytes>{h.wire.player_data(1, data), h.wire.entity_motion(1, {0, -0.0784, 0})},
+                "metadata followed by impact velocity");
+        h.tick();
+        require(h.selected(events).empty(), "single impact velocity");
+    }
+}
+
 } // namespace circuit::test::avatar

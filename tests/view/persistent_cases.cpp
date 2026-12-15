@@ -217,6 +217,52 @@ CIRCUIT_TEST("persistent view snapshots the complete transient stack at birth an
     }
 }
 
+CIRCUIT_TEST("bucket use pairs across one inbox cutoff only for the same uninterrupted hand") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.give(36, items::water_bucket);
+        h.give(45, items::water_bucket);
+        h.tick();
+        h.command("gamemode survival");
+        h.tick();
+        int sequence{};
+        const auto click = [&] {
+            h.input(h.play("use_item_on").varint(0).position({0, -1, 2}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                         .boolean(false).boolean(false).varint(++sequence).take());
+            h.tick();
+        };
+        const auto use = [&](int hand) {
+            h.input(h.play("use_item").varint(hand).varint(++sequence).f32(0).f32(0).take());
+            h.tick();
+        };
+        click();
+        h.tick();
+        use(0);
+        require(h.engine->block(level, {0, 0, 2}) == blocks::air(), "an old hit cannot pour water");
+        click();
+        use(1);
+        require(h.engine->block(level, {0, 0, 2}) == blocks::air(), "the other hand cannot reuse the hit");
+        click();
+        h.input(h.play("set_carried_item").i16(1).take());
+        h.input(h.play("set_carried_item").i16(0).take());
+        use(0);
+        require(h.engine->block(level, {0, 0, 2}) == blocks::air(), "intervening selection cancels the hit");
+        click();
+        h.move(0.5);
+        use(0);
+        require(h.engine->block(level, {0, 0, 2}) == blocks::air(), "turning away cancels the hit");
+        click();
+        h.input(h.play("move_player_pos").f64(0.5).f64(0).f64(0.5).u8(1).take());
+        use(0);
+        const auto inv = h.engine->player(player);
+        require(h.engine->block(level, {0, 0, 2})->is(BlockType::water) &&
+                inv->slots[36].item == items::bucket && inv->slots[45].item == items::water_bucket,
+                "a paired use still pours when it arrives in the following tick");
+    }
+}
+
 CIRCUIT_TEST("persistent view waits for the movement verdict before reach checks and confirms corrections by number") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules, nullptr, 1);
@@ -591,6 +637,63 @@ CIRCUIT_TEST("play menus isolate named command targets and track clock changes a
         h.network.leave(bob->id());
         h.tick();
         require(h.selected({h.packet("system_chat")}).size() == 1, "departure message");
+    }
+}
+
+CIRCUIT_TEST("retiring a body drops the old grid and cursor without updating a vanished menu") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.give(9, items::stone, 4);
+        h.give(10, items::stone);
+        h.tick();
+        h.command("gamemode survival");
+        h.tick();
+        h.tick({ContainerClick{player, {}, 9, 0, 0, false, {}, {}},
+                ContainerClick{player, {}, 1, 1, 0, false, {}, {}}});
+        const auto menus = std::vector{h.packet("container_set_content"), h.packet("container_set_slot"),
+                                       h.packet("set_cursor_item")};
+        require(h.engine->player(player)->slots[1].count == 1 && h.engine->player(player)->cursor.count == 3 &&
+                !h.selected(menus).empty(), "live inventory updates include the grid and cursor");
+        h.tick({PlayerHurt{player, 30, static_cast<std::uint8_t>(Harm::drown)}});
+        const auto death = h.selected(menus);
+        require(death.size() == 1 && protocol::open_packet(death[0])->id == h.packet("container_set_slot") &&
+                h.engine->player(player)->slots[10].empty(), "the initial death still clears ordinary slots");
+        for (int tick = 0; tick < 20; ++tick) h.tick();
+        require(h.engine->player(player)->cursor.count == 3, "the menu remains until body removal");
+        h.tick();
+        require(h.engine->player(player)->slots[1].empty() && h.engine->player(player)->cursor.empty() &&
+                h.selected(menus).empty(), "the discarded grid and cursor do not reach a closed menu");
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        const auto fresh = h.selected(menus);
+        require(fresh.size() == 1 && protocol::open_packet(fresh[0])->id == h.packet("container_set_content"),
+                "respawn sends one fresh menu with its empty cursor");
+    }
+}
+
+CIRCUIT_TEST("spectator digging corrects only the start and acknowledges later inputs") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 0, true);
+        h.join();
+        h.tick();
+        h.command("gamemode spectator");
+        h.tick();
+        const std::vector<int> kinds{h.packet("block_update"), h.packet("block_changed_ack")};
+        h.selected(kinds);
+        const auto dig = [&](int status, int sequence) {
+            h.input(h.play("player_action").varint(status).position({0, -1, 0}).i8(1).varint(sequence).take());
+            h.tick();
+            return h.selected(kinds);
+        };
+        const auto before = h.engine->block(level, {0, -1, 0});
+        const auto start = dig(0, 1);
+        require(start.size() == 2 && protocol::open_packet(start.front())->id == kinds.front() &&
+                start.back() == h.wire.block_changed_ack(1), "initial prediction corrected");
+        require(dig(2, 2) == std::vector<Bytes>{h.wire.block_changed_ack(2)} &&
+                dig(1, 3) == std::vector<Bytes>{h.wire.block_changed_ack(3)} &&
+                h.engine->block(level, {0, -1, 0}) == before, "stop and abort cannot break or duplicate a correction");
     }
 }
 

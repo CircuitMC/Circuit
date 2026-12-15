@@ -137,7 +137,13 @@ private:
         std::optional<contracts::PlayerMove> motion{};
         std::optional<std::tuple<float, std::int32_t, float>> health{};
         std::vector<std::int32_t> acknowledgements{};
-        std::optional<std::pair<int, contracts::BlockHit>> hit{};
+        struct Hit {
+            contracts::Tick tick;
+            std::uint8_t slot;
+            std::uint16_t item;
+            contracts::BlockHit block;
+        };
+        std::optional<Hit> hit{};
         std::int32_t state{};
         std::map<int, std::optional<server::WireStack>> predictions{};
         std::set<int> dirty{};

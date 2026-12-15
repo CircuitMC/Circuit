@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "chunks.hpp"
 #include <circuit/gameplay/light.hpp>
+#include <algorithm>
 #include <bit>
 #include <numeric>
 #include <stdexcept>
@@ -110,9 +111,22 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column) const {
     out.i32(column.key.pos.x).i32(column.key.pos.z);
     maps.write(out, static_cast<unsigned>(shape.height), modern);
     out.prefixed_bytes(data.bytes());
-    // The first server sent an empty block entity list here. Client-visible
-    // data such as beacon properties travels separately from the chunk.
-    out.varint(0);
+    // Persistent player sessions include existing beacons with the
+    // column. Only a newly placed beacon needs a later block entity packet.
+    if (bundle_.rules && bundle_.rules->id == contracts::player_rules && !column.block_entities.empty()) {
+        const auto count = std::ranges::count_if(column.block_entities, [](const auto& entry) {
+            return entry.second.kind == gameplay::BlockType::beacon;
+        });
+        out.varint(static_cast<std::int32_t>(count));
+        for (const auto& [pos, block] : column.block_entities) {
+            if (block.kind != gameplay::BlockType::beacon) continue;
+            const auto local = static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15));
+            out.u8(local).i16(static_cast<std::int16_t>(pos.y)).varint(15);
+            auto tag = protocol::nbt::Tag::compound();
+            tag.set("Levels", protocol::nbt::Tag::int_(block.levels));
+            protocol::nbt::write_network(out, tag);
+        }
+    } else out.varint(0);
     std::vector<std::int32_t> all(column.sections.size() + 2);
     std::iota(all.begin(), all.end(), -1);
     server::write_light(out, column.light_tick ? &column.light : nullptr, shape, all);
@@ -134,8 +148,9 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
     ChunkPacket packet{key, column->generation, std::move(bytes)};
     packet.entities.reserve(column->entities.size());
     for (const auto& entity : column->entities) packet.entities.push_back(entity.id);
-    for (const auto& [pos, block] : column->block_entities)
-        if (block.kind == gameplay::BlockType::beacon) packet.beacons.emplace_back(pos, block.levels);
+    if (!bundle_.rules || bundle_.rules->id != contracts::player_rules)
+        for (const auto& [pos, block] : column->block_entities)
+            if (block.kind == gameplay::BlockType::beacon) packet.beacons.emplace_back(pos, block.levels);
     return packet;
 }
 

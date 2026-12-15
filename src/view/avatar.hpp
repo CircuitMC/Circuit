@@ -22,7 +22,7 @@ struct AvatarView {
         contracts::ItemStack stack;
         std::uint8_t slot;
         std::int32_t ticks, left;
-        bool shield;
+        bool shield, with_components{};
         std::optional<std::uint64_t> admission{};
     };
     std::vector<contracts::PlayerEffect> effect_commands;
@@ -45,8 +45,12 @@ struct AvatarView {
     bool flying{};
     bool played_use{}, respawning{};
     std::optional<std::pair<contracts::Vec3, contracts::Vec3>> fruit;
+    std::optional<contracts::Vec3> fruit_origin;
     std::vector<gameplay::attributes::Instance> changed, next_attributes;
-    bool repeat_particles{}, hurt_velocity{};
+    // Respawn metadata follows the position and command tree. Environmental
+    // impacts publish their velocity with the following metadata update.
+    std::vector<protocol::Bytes> respawn_data;
+    bool repeat_particles{}, hurt_velocity{}, next_velocity{}, fresh{}, new_body{};
     contracts::Vec3 told_velocity{};
     std::optional<contracts::Vec3> impulse;
     std::set<net::ConnId> observed;

@@ -62,13 +62,14 @@ enum class TraceKind : std::uint8_t {
 namespace strike {
 inline constexpr std::uint64_t hit = 1, fresh = 2, killed = 4, critical = 8, strong = 16, sprint = 32, sweep = 64,
                                secondary = 128, enchanted = 256, blocked = 512, disabled = 1024, thorns = 2048,
-                               impulse = 4096;
+                               impulse = 4096, knockback = 8192; // a primary hit applied extra knockback, ending the sprint
 } // namespace strike
 
 // The low byte is gameplay::Harm. Only a fresh impact or a death
 // requires presentation, including a lethal second hit in the cooldown.
 namespace hurt_event {
 inline constexpr std::uint64_t fresh = 1 << 8, killed = 1 << 9, long_fall = 1 << 10, big_fall = 1 << 11;
+inline constexpr std::uint64_t sound_only = 1 << 12; // a landing with fallDamage disabled
 } // namespace hurt_event
 
 // Sounds the rules play (sound_played), whatever the protocol's sound ids.

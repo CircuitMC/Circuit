@@ -134,6 +134,30 @@ CIRCUIT_TEST("view chunks distinguish special air, heightmaps and local and dire
     }
 }
 
+CIRCUIT_TEST("view chunks embed existing beacons for persistent player sessions without a duplicate update") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        WorldDump initial{};
+        initial.entity_namespace = {1, 7};
+        initial.next_entity_id = 1;
+        auto engine = restore_engine(bundle, 1, initial);
+        Admissions admit;
+        engine->advance(admit({ticket(1, source.pos, 0)}));
+        engine->advance(admit({place({-18, -60, -12}, blocks::beacon()),
+                               place({-19, -60, -12}, blocks::chest())}));
+        view::ChunkView view(bundle);
+        const auto packet = view.chunk(*engine, source).value();
+        require(packet.beacons.empty(), "no second copy after the batch");
+        Reader in(packet.bytes);
+        header(in, bundle, source.pos);
+        in.prefixed_bytes(65536).value();
+        require(in.varint() == 1 && in.u8() == 0xe4 && in.i16() == -60 && in.varint() == 15, "packed XZ, signed Y and beacon type");
+        auto expected = protocol::nbt::Tag::compound();
+        expected.set("Levels", protocol::nbt::Tag::int_(0));
+        require(protocol::nbt::read_network(in).value() == expected, "beacon levels only");
+    }
+}
+
 CIRCUIT_TEST("view chunks use dimension heights and full sky before the first light sample") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);

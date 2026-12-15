@@ -105,6 +105,12 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                       net::Outbox& out, const runtime::Engine& engine, const Dispatch& fallback) {
     const auto id = p.id;
     auto& client = clients_.at(id);
+    // A block click and its item use may straddle the inbox cutoff.
+    // An idle movement heartbeat is not a new interaction.
+    if (client.hit && !std::holds_alternative<input::Use>(intent)) {
+        const auto* move = std::get_if<input::Move>(&intent);
+        if (!move || move->rotation || (move->position && *move->position != p.position)) client.hit.reset();
+    }
     const bool creative = p.profile.game_mode == 1;
     const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
     // Never use a proposed position for a reach check. If the move changes
@@ -216,7 +222,6 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         return;
     } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {
         client.acknowledgements.push_back(use->sequence);
-        client.hit.reset();
         const auto at = block(use->pos);
         const bool valid = use->face >= 0 && use->face < 6;
         const auto face = valid ? static_cast<Direction>(use->face) : Direction::up;
@@ -246,7 +251,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
                           cursor(use->cursor_y), cursor(use->cursor_z), yaw};
-        client.hit = {use->hand, {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
+        client.hit = Client::Hit{engine.time(), command.slot, client.items[command.slot].item,
+                                 {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
         admit(command, {id, {at, beside}});
         return;
     } else if (const auto* use = std::get_if<input::Use>(&intent)) {
@@ -265,8 +271,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         action.hand = slot;
         const auto yaw = std::isfinite(use->yaw) ? std::fmod(use->yaw, 360.0f) : p.yaw;
         const auto pitch = std::isfinite(use->pitch) ? std::clamp(use->pitch, -90.0f, 90.0f) : p.pitch;
-        admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, reach(p), !creative,
-                            hit && hit->first == use->hand ? std::optional{hit->second} : std::nullopt}, std::move(action));
+        std::optional<BlockHit> target;
+        if (hit && hit->slot == slot && hit->item == used.item && engine.time() - hit->tick <= 1 && allowed(hit->block.pos))
+            target = hit->block;
+        admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, reach(p), !creative, target}, std::move(action));
         return;
     }
     if (fallback) fallback(arrival, p, intent);

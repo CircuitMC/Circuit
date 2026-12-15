@@ -233,6 +233,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
 
     out.send(id, wire_.join_game({p.number, config_.max_players, radius, config_.simulation_distance,
                                   dimension_type_, mode}));
+    // Deliver the new player's identity before introducing the body to
+    // clients already tracking its column.
+    if (avatars() && !players_.empty()) out.flush();
     if (synchronize) {
         out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
@@ -385,6 +388,18 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
         }
+        if (const auto from = std::exchange(c.avatar->fruit_origin, {})) {
+            const auto particle = wire_.entity_event(p.number, 46);
+            out.send(id, particle);
+            if (const auto seen = followers_.find(id); seen != followers_.end())
+                for (auto viewer : seen->second) out.send(viewer, particle);
+            const auto sound = wire_.player_sound(server::Wire::PlayerSound::chorus_teleport, *from, 1, 1,
+                                                   static_cast<std::int64_t>(sound_seed_++));
+            out.send(nearby(*from, 16), out.share(sound));
+            out.send(id, wire_.cooldown("minecraft:chorus_fruit", c.avatar->fruit_wait));
+        }
+        for (const auto& packet : c.avatar->respawn_data) out.send(id, packet);
+        c.avatar->respawn_data.clear();
     }
     for (auto id : lost) {
         out.kick(id, "Saved player unavailable in the overworld");
@@ -454,7 +469,6 @@ std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch
 std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now,
                                 const runtime::Engine* engine) {
     now_ = now;
-    for (auto& [_, client] : clients_) client.hit.reset();
     auto batch = inbox.take_batch();
     auto expected = cutoff_;
     for (const auto& event : batch.events) {

@@ -554,6 +554,12 @@ struct PlayerMove {
     bool on_ground{}, sprinting{};
     bool operator==(const PlayerMove&) const = default;
 };
+// Sent once per tick while holding sneak. Applies to subsequent moves
+// in this batch and to this tick's environment, never to a later tick.
+struct PlayerSneak {
+    PlayerKey player;
+    bool operator==(const PlayerSneak&) const = default;
+};
 // Resume or change selection using the latest accepted position. An
 // earlier movement in this batch may still be pending when submitted.
 struct PlayerResume {
@@ -601,7 +607,7 @@ using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, Remo
                                  PlayerDeath, PlayerPresence, LevelsStarted, SetGameRule, SetDayTime, SetWeather, SummonEntity, PlayerUseItem,
                                  SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
                                  SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
-                                 PlayerResume, PlayerRespawn, PlayerAttack>;
+                                 PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak>;
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.

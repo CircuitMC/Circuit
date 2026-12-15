@@ -80,6 +80,29 @@ class Coverage(unittest.TestCase):
         with self.assertRaises(ValueError):
             clients.audit([case], self.work, server, {})
 
+    def test_protocol_scratch_lifetime(self):
+        case = clients.Case("protocol/test", "1.21.4", 1, sha("input"), sha("correct"))
+        manifest = self.work / "manifest"
+        manifest.write_text(f"test {case.version} expected {case.expected} probe.js\n")
+        entry = scenarios.load_manifest(manifest, [case.version])["test", case.version]
+        scratch = self.work / "scratch"
+        scratch.mkdir()
+        folder = self.work / "evidence"
+
+        def interrupted(_, args, *rest):
+            self.assertEqual(args.work.parent, scratch)
+            self.assertTrue(args.work.is_dir())
+            (args.work / "world").mkdir()
+            raise ValueError("probe interrupted")
+
+        with patch.dict(os.environ, CIRCUIT_PROBE_WORKDIR=str(scratch), CIRCUIT_PROBE_DIR=str(self.work),
+                        CIRCUIT_REFERENCE_DIR=str(self.work), CIRCUIT_VANILLA_JAR_1_21_4=str(manifest)):
+            with patch.object(scenarios, "run_one", interrupted), self.assertRaisesRegex(ValueError, "probe interrupted"):
+                clients.run_protocol(case, entry, self.work / "server", folder, 25565)
+        self.assertEqual(list(scratch.iterdir()), [])
+        self.assertTrue((folder / "server.properties").is_file())
+        self.assertFalse((folder / "result.json").exists())
+
     def test_protocol_rechecks_reference(self):
         version = "1.21.4"
         case = clients.Case("protocol/test", version, 1, sha("input"), sha("correct"))

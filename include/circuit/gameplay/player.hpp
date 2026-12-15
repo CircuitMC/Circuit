@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/errors.hpp>
 #include <circuit/gameplay/living.hpp>
+#include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/survival.hpp>
 
 namespace circuit::gameplay {
@@ -10,6 +11,17 @@ struct PlayerInventory;
 
 namespace player {
 [[nodiscard]] std::string_view damage_type(Harm) noexcept;
+// The tallest pose that fits. Zero means no forced pose, including
+// complete obstruction. Client/drown observes 3 for a one-block opening.
+[[nodiscard]] std::int32_t forced_pose(contracts::Vec3 feet, const physics::ShapeAt& shapes);
+
+// A low ceiling can force a crouch even with the key up. It changes
+// the collision box but does not protect a player on a magma block.
+struct Pose {
+    std::int32_t forced{};
+    bool sneaking{};
+    [[nodiscard]] std::int32_t id() const;
+};
 
 // Indexed by attributes::Attribute, before filtering with attributes::synced.
 // Modifier names from enchantments borrow the supplied game data.
@@ -21,7 +33,7 @@ using Attributes = std::array<attributes::Instance, attributes::count>;
 // presence after an accepted move and handles the transition to dead (drops,
 // removal). Rejected commands leave the avatar, slots and RNG unchanged.
 [[nodiscard]] contracts::Result<void> move(RuleContext&, PlayerInventory&, PlayerAvatar&, contracts::Vec3 destination,
-                                          float yaw, float pitch, bool on_ground, bool sprinting);
+                                          float yaw, float pitch, bool on_ground, bool sprinting, Pose pose = {});
 [[nodiscard]] contracts::Result<void> hurt(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount);
 // Duration in ticks, -1 for indefinite, 0 to clear the given effect.
 [[nodiscard]] contracts::Result<void> effect(RuleContext&, PlayerInventory&, PlayerAvatar&, std::uint8_t id,
@@ -30,6 +42,6 @@ using Attributes = std::array<attributes::Instance, attributes::count>;
 // Once per completed use. The inventory command owns the remainder. Only
 // effects defined by the item itself are available from its numeric id.
 void consume(RuleContext&, PlayerAvatar&, std::uint16_t item);
-void tick(RuleContext&, PlayerInventory&, PlayerAvatar&);
+void tick(RuleContext&, PlayerInventory&, PlayerAvatar&, Pose pose = {}, bool raining = false);
 } // namespace player
 } // namespace circuit::gameplay

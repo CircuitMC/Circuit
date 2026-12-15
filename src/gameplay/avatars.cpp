@@ -35,9 +35,9 @@ Result<PlayerPresence> join(RuleContext& ctx, PlayerPresence p) {
     return p;
 }
 
-Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, const CommandBody& body) {
+Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, const CommandBody& body, player::Pose pose) {
     if (auto* m = std::get_if<PlayerMove>(&body))
-        return player::move(ctx, inv, a, m->position, m->yaw, m->pitch, m->on_ground, m->sprinting);
+        return player::move(ctx, inv, a, m->position, m->yaw, m->pitch, m->on_ground, m->sprinting, pose);
     if (auto* m = std::get_if<PlayerMode>(&body)) {
         if (m->mode != 0 && m->mode != 1 && m->mode != 3) return std::unexpected(ErrorCode::invalid_argument);
         if (a.game_mode != m->mode) {
@@ -79,12 +79,40 @@ bool avatar_input(const CommandBody& b) {
     return std::holds_alternative<PlayerPresence>(b) || std::holds_alternative<PlayerMove>(b) ||
            std::holds_alternative<PlayerMode>(b) || std::holds_alternative<PlayerHurt>(b) ||
            std::holds_alternative<PlayerEffect>(b) || std::holds_alternative<PlayerResume>(b) ||
-           std::holds_alternative<PlayerRespawn>(b);
+           std::holds_alternative<PlayerRespawn>(b) || std::holds_alternative<PlayerSneak>(b);
 }
 
-Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body) {
-    if (const auto* p = std::get_if<PlayerPresence>(&body)) return join(ctx, *p);
+void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet) {
+    const auto pose = player::forced_pose(feet, [&](BlockPos cell) -> std::span<const registry::Box> {
+        if (!within_border(cell) || !ctx.world().contains_y(cell.y)) return {};
+        return physics::collision_boxes(ctx.block(cell), ctx.bundle().schema.content_release);
+    });
+    if (pose) poses_[key] = {pose};
+    else forget(key);
+}
+
+player::Pose AvatarPoses::get(PlayerKey key) const {
+    const auto it = poses_.find(key);
+    return it == poses_.end() ? player::Pose{} : it->second;
+}
+
+Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, AvatarPoses& poses, AttackHands& hands) {
+    if (const auto* p = std::get_if<PlayerPresence>(&body)) {
+        const auto result = join(ctx, *p);
+        if (result && enabled(ctx)) {
+            const auto prior = ctx.presence_of(p->player);
+            if (!p->present || !prior || p->spectator) hands.erase(p->player);
+            if (!p->present || !prior || prior->position != p->position || p->spectator) poses.forget(p->player);
+        }
+        return result;
+    }
     if (!enabled(ctx)) return std::unexpected(ErrorCode::unknown_command);
+    if (const auto* p = std::get_if<PlayerSneak>(&body)) {
+        const auto prior = ctx.presence_of(p->player);
+        if (!prior || prior->spectator) return std::unexpected(ErrorCode::not_usable);
+        poses.sneak(p->player);
+        return PlayerPresence{p->player, prior->position, false, true, prior->held};
+    }
     if (const auto* p = std::get_if<PlayerRespawn>(&body)) {
         if (ctx.dimension() != DimensionId::overworld) return std::unexpected(ErrorCode::not_usable);
         const auto* inv = ctx.peek_player(p->player);
@@ -95,6 +123,8 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body) {
         fresh.held = inv->avatar->held;
         if (!living::valid(fresh)) return std::unexpected(ErrorCode::out_of_bounds);
         ctx.player(p->player).avatar = fresh;
+        hands.erase(p->player);
+        poses.forget(p->player);
         return PlayerPresence{p->player, fresh.position, fresh.game_mode == 3, true, fresh.held};
     }
     if (const auto* p = std::get_if<PlayerResume>(&body)) {
@@ -102,7 +132,18 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body) {
         const auto* inv = ctx.peek_player(p->player);
         if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->dimension != ctx.dimension())
             return std::unexpected(ErrorCode::not_usable);
-        auto& a = ctx.player(p->player).avatar.value();
+        auto& inventory = ctx.player(p->player);
+        auto& a = inventory.avatar.value();
+        // The same command selects a hotbar slot during play. A slot
+        // change must not move the tick's collision snapshot forward.
+        if (a.game_mode != 3) {
+            if (!ctx.presence_of(p->player)) {
+                hands.erase(p->player);
+                poses.sample(ctx, p->player, a.position);
+            } else if (a.held != p->held) {
+                hands.try_emplace(p->player, inventory.slots[hotbar_first + a.held]);
+            }
+        }
         a.held = p->held;
         return PlayerPresence{p->player, a.position, a.game_mode == 3, true, p->held};
     }
@@ -115,16 +156,20 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body) {
     if (!ctx.presence_of(key)) return std::unexpected(ErrorCode::not_usable);
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
-    if (auto r = update(ctx, inv, a, body); !r) return std::unexpected(r.error());
+    if (auto r = update(ctx, inv, a, body, poses.get(key)); !r) return std::unexpected(r.error());
+    if (a.living.dead || a.game_mode == 3) {
+        poses.forget(key);
+        hands.erase(key);
+    }
     if (a.living.dead) player_death(ctx, key, a);
     return PlayerPresence{key, a.position, a.game_mode == 3, !a.living.dead, a.held};
 }
 
-bool tick_avatars(RuleContext& ctx, std::map<PlayerKey, Presence>& players) {
+bool tick_avatars(RuleContext& ctx, std::map<PlayerKey, Presence>& players, const AvatarPoses& poses, bool raining) {
     return std::erase_if(players, [&](const auto& entry) {
         auto& inv = ctx.player(entry.first);
         auto& a = inv.avatar.value();
-        player::tick(ctx, inv, a);
+        player::tick(ctx, inv, a, poses.get(entry.first), raining);
         if (!a.living.dead) return false;
         player_death(ctx, entry.first, a);
         return true;

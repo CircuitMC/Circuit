@@ -14,6 +14,7 @@ using circuit::test::require;
 using contracts::ErrorCode;
 
 struct Scene final : test::rules::RuleStub {
+    using RuleContext::enter;
     explicit Scene(const contracts::VersionBundle& version, const GameData* data = nullptr)
         : RuleStub(version, data) {
         p.position = {0.5, 64, 0.5};
@@ -58,6 +59,57 @@ struct Scene final : test::rules::RuleStub {
 template<class F>
 void both(F run) {
     for (const auto id : {"java-1.21.4", "java-1.21.8"}) run(**contracts::BundleRegistry::select_for_simulation(id));
+}
+
+CIRCUIT_TEST("avatar: the tallest fitting pose respects partial ceilings and face contact") {
+    const auto pose = [](double ceiling) {
+        const registry::Box obstruction{0, ceiling - 1, 0, 1, 1, 1};
+        return player::forced_pose({0.5, 64, 0.5}, [&](BlockPos cell) -> std::span<const registry::Box> {
+            if (cell == BlockPos{0, 65, 0}) return {&obstruction, 1};
+            return {};
+        });
+    };
+    require(pose(1.8) == 0 && pose(1.5) == 5 && pose(1) == 3, "standing, crouching and crawling");
+    const registry::Box solid{0, 0, 0, 1, 1, 1};
+    require(player::forced_pose({0.5, 64, 0.5}, [&](BlockPos) -> std::span<const registry::Box> {
+        return {&solid, 1};
+    }) == 0, "fully obstructed feet cannot crawl");
+}
+
+CIRCUIT_TEST("avatar: a low ceiling and a held sneak key have different effects on a hot floor") {
+    require(player::Pose{3, true}.id() == 3 && player::Pose{0, true}.id() == 5, "a forced crawl takes priority");
+    both([](const auto& b) {
+        Scene s(b);
+        s.blocks[{0, 63, 0}] = s.block_named("magma_block");
+        s.p.on_ground = true;
+        player::tick(s, s.inv, s.p, {3, true});
+        player::tick(s, s.inv, s.p, {5, true});
+        require(s.p.living.health == 20, "holding sneak protects even while crawling");
+        player::tick(s, s.inv, s.p, {5, false});
+        require(s.p.living.health == 19, "a forced crouch alone does not protect");
+    });
+}
+
+CIRCUIT_TEST("avatar: rain follows a due burn and falls only in exposed overworld columns") {
+    both([](const auto& b) {
+        Scene s(b);
+        const auto wet = [&] {
+            s.p.living.fire_ticks = 40;
+            player::tick(s, s.inv, s.p, {}, true);
+            return s.p.living.fire_ticks <= 0;
+        };
+        s.blocks[{1, 66, 0}] = blocks::stone();
+        require(wet() && s.p.living.health == 19, "beside the eave, the due burn lands before extinguishing");
+        for (const auto cover : {blocks::stone(), s.block_named("glass"), blocks::water_source(), lava_source()}) {
+            s.blocks[{0, 66, 0}] = cover;
+            require(!wet(), "an opaque roof, transparent collision or fluid shelters the player");
+        }
+        s.blocks.clear();
+        s.enter(contracts::DimensionId::the_nether);
+        require(!wet(), "rain does not reach the nether");
+        s.enter(contracts::DimensionId::the_end);
+        require(!wet(), "rain does not reach the end");
+    });
 }
 
 CIRCUIT_TEST("avatar: movement rejects transit through walls and unloaded destinations without partial changes") {

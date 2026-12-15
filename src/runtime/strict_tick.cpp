@@ -29,7 +29,9 @@ void StrictLevel::update_activity(ChunkPos pos) {
     update(block_entity_columns, data && gameplay::block_ticking(record->simulation) && !data->block_entities.empty());
 }
 
-void StrictWorld::commands(const std::vector<contracts::Command>& inputs, gameplay::Ignitions& ignitions) {
+void StrictWorld::commands(const std::vector<contracts::Command>& inputs, gameplay::Ignitions& ignitions,
+                           gameplay::AvatarPoses& poses) {
+    gameplay::AttackHands hands;
     auto weather = gameplay::weather_stream(seed, header.time);
     std::uint64_t index = 0;
     for (const auto& input : inputs) {
@@ -53,14 +55,14 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, gamepl
                     level(prior->dimension).tickets_changed = true;
             }
         } else if (const auto* a = std::get_if<contracts::PlayerAttack>(&body)) {
-            const auto dead = gameplay::apply_attack(*this, *a, input.admission, ignitions);
+            const auto dead = gameplay::apply_attack(*this, *a, input.admission, ignitions, hands);
             if (!dead) result = std::unexpected(dead.error());
             else if (!dead->empty()) {
                 for (const auto& key : *dead) active().players.erase(key);
                 active().random_order.reset();
             }
         } else if (gameplay::avatar_input(body)) {
-            const auto p = gameplay::apply_avatar(*this, body);
+            const auto p = gameplay::apply_avatar(*this, body, poses, hands);
             if (!p) result = std::unexpected(p.error());
             else {
                 if (std::holds_alternative<contracts::PlayerRespawn>(body)) ignitions.erase(p->player);
@@ -281,7 +283,16 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
     appearances.clear();
     records.clear();
     gameplay::Ignitions ignitions;
-    commands(inputs, ignitions);
+    gameplay::AvatarPoses poses;
+    if (bundle().rules->id == contracts::player_rules) {
+        for (auto id : contracts::level_order) {
+            if (level(id).players.empty()) continue;
+            enter(id);
+            for (const auto& [key, p] : active().players)
+                if (!p.spectator) poses.sample(*this, key, p.position);
+        }
+    }
+    commands(inputs, ignitions, poses);
     for (auto id : contracts::level_order) {
         enter(id);
         scheduled(TickList::block);
@@ -296,7 +307,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         if (gameplay::level_awake(busy, header.time, lv.last_active, header.started)) {
             if (bundle().rules->id == contracts::player_rules && !lv.players.empty()) {
                 root(Phase::entities, 0);
-                if (gameplay::tick_avatars(*this, lv.players)) lv.random_order.reset();
+                if (gameplay::tick_avatars(*this, lv.players, poses, header.weather.rain_visible())) lv.random_order.reset();
             }
             tick_entities();
             tick_block_entities();

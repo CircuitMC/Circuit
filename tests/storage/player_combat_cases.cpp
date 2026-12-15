@@ -66,10 +66,14 @@ struct Fight {
     auto strikes() const { return of_kind(server->events(), TraceKind::player_strike); }
 };
 
-CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attack bytes in the replay and WAL") {
+CIRCUIT_TEST("player combat retains rejected commands and pins player input bytes in the replay and WAL") {
     const TickInput respawn{1, {{1, PlayerRespawn{alice, {1, 0, -2}}}}};
     const TickInput attack{1, {{1, PlayerAttack{alice, bob, 0x4030201, 45, true}}}};
     const TickInput drink{1, {{1, ConsumeItem{alice, 36, ItemStack{1, 1}, false, {}, true}}}};
+    const TickInput sneak{1, {{1, PlayerSneak{alice}}}};
+    const std::uint8_t crouch[]{
+        1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, 58,0,
+        1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0};
     const std::uint8_t reborn[]{
         1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, 54,0,
         1,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0,
@@ -90,7 +94,7 @@ CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attac
     require(std::ranges::equal(encode_tick_input(separate), legacy) &&
             decode_tick_input(legacy, {}, true, true, true, false).value() == separate, "tag 42 retains its original encoding");
     using Fixture = std::pair<TickInput, std::span<const std::uint8_t>>;
-    for (const auto& [input, frozen] : {Fixture{respawn, reborn}, Fixture{attack, hit}, Fixture{drink, potion}}) {
+    for (const auto& [input, frozen] : {Fixture{respawn, reborn}, Fixture{attack, hit}, Fixture{drink, potion}, Fixture{sneak, crouch}}) {
         const auto bytes = std::as_bytes(frozen);
         require(std::ranges::equal(encode_tick_input(input), bytes) && decode_tick_input(bytes).value() == input, "fixed tick bytes");
         require(!decode_tick_input(bytes, {}, true, true, true, false) && !decode_tick_input(bytes.first(bytes.size() - 1)),
@@ -123,11 +127,70 @@ CIRCUIT_TEST("player combat retains rejected commands and pins respawn and attac
             old.checkpoint({id, log.rules_id, 7, initial(), {}}).value();
             require(!old.append(input, true) && !old.last_tick(), "v13 log refuses player input");
             old.append({1, {}}, true).value();
+            log.rules_id = (*BundleRegistry::select_for_simulation(id))->rules->id;
+            require(!encode_replay(log), "no player inputs in v12");
+            storage::WorldDirectory first(fs, "/v12", id, log.rules_id);
+            first.checkpoint({id, log.rules_id, 7, {}, {}}).value();
+            require(!first.append(input, true) && !first.last_tick(), "v12 log refuses player input");
+            first.append({1, {}}, true).value();
         }
     }
     auto bad = encode_tick_input(attack);
     bad.back() = std::byte{2};
     require(!decode_tick_input(bad), "reserved attack flags");
+}
+
+CIRCUIT_TEST("sneaking on magma applies only to the active player and only to this tick") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        const auto block = registry::find_block(f.bundle.schema.content_release, "magma_block").value();
+        const auto magma = BlockState::registered(registry::block(block).default_state);
+        constexpr Vec3 left{1.5, 2, 1.5}, right{3.5, 2, 1.5};
+        f.step({place({1, 1, 1}, magma), place({3, 1, 1}, magma),
+                PlayerPresence{alice, left}, PlayerPresence{bob, right},
+                PlayerMove{alice, left, 0, 0, true}, PlayerMove{bob, right, 0, 0, true},
+                PlayerSneak{alice}, PlayerSneak{alice}, PlayerResume{alice, 1}});
+        require(f.health(alice) == 20 && f.health(bob) == 19 && f.inv(alice).avatar->held == 1,
+                "the key does not affect other players or a slot selection");
+        for (int t = 0; t < 40; ++t) {
+            f.step({PlayerSneak{alice}, PlayerSneak{bob}});
+            require(f.health(alice) == 20 && f.health(bob) == 19 &&
+                    of_kind(f.server->events(), TraceKind::player_hurt).empty(), "client/fire, two seconds crouching");
+        }
+        f.step({PlayerSneak{bob}});
+        require(f.health(alice) == 19 && f.health(bob) == 19 &&
+                of_kind(f.server->events(), TraceKind::player_hurt).size() == 1, "standing up hurts at once");
+        f.step({PlayerSneak{bob}, PlayerPresence{bob, {}, false, false}, PlayerSneak{bob}, PlayerResume{bob, 0},
+                PlayerMove{bob, right, 0, 0, true}, PlayerMode{carol, 3}, PlayerSneak{carol}});
+        require(f.health(bob) == 18 && of_kind(f.server->events(), TraceKind::command_rejected).size() == 2,
+                "no sneak from an earlier connection, an offline player or a spectator");
+
+        constexpr Vec3 high{1.5, 9, 1.5};
+        f.step({place({1, 1, 1}, blocks::slime()), PlayerPresence{alice, high}, PlayerMove{alice, left},
+                PlayerMove{alice, left, 0, 0, true}});
+        require(f.health(alice) == 19, "slime cushions a normal landing");
+        for (int t = 0; t < 10; ++t) f.step({});
+        f.step({PlayerPresence{alice, high}, PlayerMove{alice, left}, PlayerSneak{alice}, PlayerMove{alice, left, 0, 0, true}});
+        require(f.health(alice) == 15, "sneaking at landing bypasses the slime cushion");
+    }
+}
+
+CIRCUIT_TEST("visible rain extinguishes a burning player on the threshold tick, including after restore") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        constexpr BlockPos a{1, 1, 1}, b{3, 1, 1}, roof{3, 3, 1};
+        f.step({place(a, lava_source()), place(b, lava_source()), place(roof, blocks::stone())});
+        f.step({place(a, blocks::air()), place(b, blocks::air()), SetWeather{WeatherKind::rain, 200}});
+        const auto burning = [&](PlayerKey player) { return f.inv(player).avatar->living.fire_ticks > 0; };
+        for (int i = 1; i <= 20; ++i) {
+            if (i != 1) f.step({});
+            const auto& weather = f.before.state.weather;
+            require(weather.raining && (weather.rain_level > 0.2f) == (i == 20), "rain crosses the visible threshold");
+            require(burning(alice) == (i < 20) && burning(bob), "only the exposed player goes out");
+        }
+        f.step({place(roof, blocks::air())});
+        require(!burning(bob), "removing the roof admits rain in the same tick");
+    }
 }
 
 CIRCUIT_TEST("player combat resolves only a matching held potion, with effects and the bottle on one tick") {
@@ -176,6 +239,31 @@ CIRCUIT_TEST("player combat rejects unavailable targets and stale or malformed a
     }
 }
 
+CIRCUIT_TEST("player combat applies held attributes only after the switch tick") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        const auto sword = item("minecraft:iron_sword");
+        f.step({SetPlayerSlot{alice, 37, sword}, PlayerAttack{alice, bob, 20}});
+        for (int i = 0; i < 5; ++i) f.step({});
+        f.step({PlayerResume{alice, 1}, PlayerAttack{alice, bob, 6}});
+        require(f.health(bob) == 19 && !(f.strikes().at(0).c & strike::hit) &&
+                !f.inv(alice).slots[37].damage, "same-tick attack has fist attributes during hurt cooldown");
+        f.step({PlayerAttack{alice, carol, 20}});
+        require(f.health(carol) == 14 && f.inv(alice).slots[37].damage == 1, "sword active next tick");
+
+        Fight switch_twice(id);
+        switch_twice.step({SetPlayerSlot{alice, 36, sword}});
+        switch_twice.step({PlayerResume{alice, 1}, SetPlayerSlot{alice, 36, {}}, PlayerResume{alice, 2},
+                           PlayerAttack{alice, bob, 20}});
+        require(switch_twice.health(bob) == 14, "the original item's attributes survive a second switch and removal");
+
+        Fight rejoin(id);
+        rejoin.step({SetPlayerSlot{alice, 36, sword}, PlayerResume{alice, 1}, PlayerPresence{alice, {}, false, false},
+                     PlayerResume{alice, 2}, PlayerAttack{alice, bob, 20}});
+        require(rejoin.health(bob) == 19, "an offline player retains no hotbar snapshot");
+    }
+}
+
 CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve order on each version") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Fight f(id);
@@ -185,6 +273,7 @@ CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve orde
         const auto blows = f.strikes();
         require(blows.size() == 2 && blows[0].a == bob.hi && (blows[0].c & strike::sweep) && blows[0].c >> 32 == 3 &&
                 blows[1].a == carol.hi && (blows[1].c & strike::secondary), "primary before sweep");
+        require(!((blows[0].c | blows[1].c) & strike::knockback), "standing hit and sweep leave sprint unchanged");
         require(f.health(bob) == 14 && f.health(carol) == 19 && f.inv(alice).slots[36].damage == 1, "sword cost once");
         require(of_kind(f.server->events(), TraceKind::player_hurt).empty(), "melee already has strike records");
         const auto impulses = of_kind(f.server->events(), TraceKind::player_impulse);
@@ -198,7 +287,8 @@ CIRCUIT_TEST("player combat sword sweep, reach and attack cooldown preserve orde
                 "cooldown rejects the weak second swing");
         for (int i = 0; i < 10; ++i) f.step({});
         f.step({PlayerPresence{bob, {6.2, 1, 1.5}}, PlayerAttack{alice, bob, 100, 255, true}});
-        require(f.health(bob) == 8 && (f.strikes().at(0).c & strike::sprint), "charged sprint within observed reach");
+        require(f.health(bob) == 8 && (f.strikes().at(0).c & strike::sprint) && (f.strikes().at(0).c & strike::knockback),
+                "charged sprint within observed reach");
     }
 }
 
@@ -208,8 +298,9 @@ CIRCUIT_TEST("player combat checks shield hand and facing before wear, axe disab
             Fight f(id);
             f.step({SetPlayerSlot{alice, 36, item(axe ? "minecraft:iron_axe" : "minecraft:iron_sword")},
                     SetPlayerSlot{bob, 45, item("minecraft:shield")}, PlayerMove{bob, east, 90, 0, true},
-                    PlayerAttack{alice, bob, 30, 45}});
+                    PlayerAttack{alice, bob, 30, 45, true}});
             const auto flags = f.strikes().at(0).c;
+            require((flags & strike::sprint) && !(flags & strike::knockback), "blocking a sprint does not end it");
             require((flags & strike::blocked) && bool(flags & strike::disabled) == axe && !(flags & strike::hit), "blocked");
             require(f.health(bob) == 20 && f.inv(bob).slots[45].damage == (axe ? 10 : 7) &&
                     !f.inv(alice).slots[36].damage, "shield wear and no weapon wear");
@@ -295,6 +386,11 @@ CIRCUIT_TEST("player combat resolves enchanted damage, unbreaking, thorns, fire 
     cost.kind = EntityEffect::Kind::wear;
     cost.a.a = 2;
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight weak(id, data);
+        weak.step({SetPlayerSlot{alice, 36, item("minecraft:iron_sword")}, PlayerAttack{alice, bob, 0, 255, true}});
+        const auto result = weak.strikes().at(0).c;
+        require((result & strike::hit) && (result & strike::knockback) && !(result & strike::sprint),
+                "a weak hit can still use enchanted knockback");
         for (const bool lethal : {false, true}) {
             Fight f(id, data);
             if (lethal) {
@@ -306,6 +402,7 @@ CIRCUIT_TEST("player combat resolves enchanted damage, unbreaking, thorns, fire 
             const auto hits = f.strikes();
             require(hits.size() == 2 && (hits[0].c & strike::enchanted) && (hits[1].c & strike::thorns) &&
                     hits[1].a == alice.hi && bool(hits[1].c & strike::killed) == lethal, "thorns after damage");
+            require((hits[0].c & strike::knockback) && !(hits[1].c & strike::knockback), "no extra knockback on reflection");
             const auto received = damage::after_enchantments(damage::after_armor(9, 2, 0), 5);
             require(f.health(alice) == (lethal ? 0 : 18) && f.health(bob) == 20 - received, "melee protection");
             require(f.inv(bob).slots[5].damage == 4 && f.inv(alice).slots[36].empty() == lethal &&
@@ -338,6 +435,30 @@ CIRCUIT_TEST("player combat reports non-melee cause and distinguishes fresh impa
         require(landed.size() == 1 && landed[0].a == carol.hi &&
                 landed[0].c == (cause(Harm::fall) | hurt_event::fresh | hurt_event::long_fall | hurt_event::big_fall),
                 "supported landing decides fall message and sound");
+    }
+}
+
+CIRCUIT_TEST("player mining charges only successful survival breaks and preserves the cost on restore") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Fight f(id);
+        constexpr BlockPos at{1, 1, 3};
+        const auto block = [&] { return f.server->block(DimensionId::overworld, at).value(); };
+        const auto cost = [&] { return f.inv(alice).avatar->exhaustion; };
+        f.step({place(at, blocks::stone()), PlayerBreak{alice, at, true, 37}});
+        require(block() == blocks::stone() && cost() == 0, "a stale hand cannot mine or spend exhaustion");
+        f.step({PlayerBreak{alice, at, true}, PlayerBreak{alice, at, true}});
+        require(block().is_air() && cost() == 0.005f, "one bare-handed break, then air");
+        const auto pick = item("minecraft:iron_pickaxe");
+        f.step({SetPlayerSlot{alice, 36, pick}, place(at, blocks::stone()), PlayerBreak{alice, at, true, 36, true}});
+        require(block().is_air() && cost() == 0.010f && f.inv(alice).slots[36] == pick,
+                "mining still costs exhaustion when unbreaking spares the tool");
+        f.step({PlayerMode{alice, 1}, place(at, blocks::stone()), PlayerBreak{alice, at, true}});
+        require(block() == blocks::stone() && cost() == 0.010f, "stale survival action rejected");
+        f.step({PlayerBreak{alice, at, false}});
+        require(block().is_air() && cost() == 0.010f && f.inv(bob).avatar->exhaustion == 0,
+                "creative mining is free and another player is unaffected");
+        f.step({});
+        require(cost() == 0.010f, "the next tick retains the fractional cost");
     }
 }
 

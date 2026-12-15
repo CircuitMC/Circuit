@@ -31,9 +31,11 @@ using contracts::ErrorCode;
 using contracts::Result;
 using physics::Aabb;
 constexpr std::uint8_t survival = 0, spectator = 3;
-constexpr double eye_height = 1.62;
-
-Aabb body(Vec3 feet) { return physics::box_at(feet, 0.6, 1.8); }
+constexpr std::int32_t crawling = 3, crouching = 5;
+double eye_height(std::int32_t pose) { return pose == crawling ? 0.4 : pose == crouching ? 1.27 : 1.62; }
+Aabb body(Vec3 feet, std::int32_t pose = 0) {
+    return physics::box_at(feet, 0.6, pose == crawling ? 0.6 : pose == crouching ? 1.5 : 1.8);
+}
 double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
 bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
 void exhaust(PlayerAvatar& p, float amount) {
@@ -91,19 +93,19 @@ Vec3 resolve(const Aabb& from, Vec3 delta, bool grounded, const physics::ShapeAt
 
 // Do not trap a player already inside a block. Reject new collisions in
 // creative too, and a horizontal discrepancy over 1/4 block in survival.
-bool blocked(RuleContext& ctx, const PlayerAvatar& p, Vec3 to, Vec3 delta) {
+bool blocked(RuleContext& ctx, const PlayerAvatar& p, Vec3 to, Vec3 delta, std::int32_t pose) {
     if (p.game_mode == spectator) return false;
     const physics::ShapeAt shapes = [&](BlockPos b) {
         return physics::collision_boxes(read(ctx, b), ctx.bundle().schema.content_release);
     };
-    const auto from = body(p.position);
+    const auto from = body(p.position, pose);
     if (p.game_mode == survival) {
         const auto moved = resolve(from, delta, p.on_ground, shapes);
         const auto dx = to.x - (p.position.x + moved.x), dz = to.z - (p.position.z + moved.z);
         if (dx * dx + dz * dz > 0.0625 && physics::colliders(from, shapes).empty()) return true;
     }
     const auto old = from.deflate(1e-5);
-    for (const auto& c : physics::colliders(body(to).deflate(1e-5), shapes))
+    for (const auto& c : physics::colliders(body(to, pose).deflate(1e-5), shapes))
         if (std::ranges::none_of(c.boxes, [&](const Aabb& b) { return b.intersects(old); })) return true;
     return false;
 }
@@ -113,9 +115,9 @@ struct Contact {
     int fire{};
 };
 
-Contact contact(RuleContext& ctx, Vec3 feet) {
+Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
     Contact out;
-    cells(body(feet).deflate(1e-5), [&](BlockPos cell) {
+    cells(body(feet, pose).deflate(1e-5), [&](BlockPos cell) {
         const auto s = read(ctx, cell);
         if (s.is_air()) return;
         const auto name = name_of(s);
@@ -130,7 +132,7 @@ Contact contact(RuleContext& ctx, Vec3 feet) {
         }
     });
     // The fluid test uses a larger inset than fire and cactus contacts.
-    const auto box = body(feet).deflate(0.001);
+    const auto box = body(feet, pose).deflate(0.001);
     cells(box, [&](BlockPos cell) {
         const auto s = read(ctx, cell);
         if (s.is_air()) return;
@@ -139,15 +141,15 @@ Contact contact(RuleContext& ctx, Vec3 feet) {
         if (reaches(fluid_height(s, above))) out.water = true;
         if (reaches(lava_height(s, above))) out.lava = true;
     });
-    const auto y = feet.y + eye_height - 1.0 / 9.0;
+    const auto y = feet.y + eye_height(pose) - 1.0 / 9.0;
     const auto eye = contracts::block_of({feet.x, y, feet.z});
     const auto height = fluid_height(read(ctx, eye), read(ctx, eye.relative(contracts::Direction::up)));
     out.submerged = height > 0 && eye.y + static_cast<double>(height) > y;
     return out;
 }
 
-bool suffocates(RuleContext& ctx, Vec3 pos) {
-    const Vec3 eye{pos.x, pos.y + eye_height, pos.z};
+bool suffocates(RuleContext& ctx, Vec3 pos, std::int32_t pose) {
+    const Vec3 eye{pos.x, pos.y + eye_height(pose), pos.z};
     const auto cell = contracts::block_of(eye);
     const auto state = read(ctx, cell);
     if (state.is_air() || !redstone_conductor(state)) return false;
@@ -213,6 +215,29 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
 
 } // namespace
 
+std::int32_t Pose::id() const {
+    if (forced) return forced;
+    return sneaking ? crouching : 0;
+}
+
+std::int32_t forced_pose(Vec3 feet, const physics::ShapeAt& shapes) {
+    // All three boxes share a base. Only shapes touching the standing
+    // box can obstruct either shorter pose.
+    const auto standing = body(feet).deflate(1e-7);
+    const auto low = body(feet, crouching).deflate(1e-7);
+    const auto crawl = body(feet, crawling).deflate(1e-7);
+    const auto obstacles = physics::colliders(standing, shapes);
+    if (obstacles.empty()) return 0;
+    auto pose = crouching;
+    for (const auto& cell : obstacles) {
+        for (const auto& box : cell.boxes) {
+            if (box.intersects(crawl)) return 0;
+            if (box.intersects(low)) pose = crawling;
+        }
+    }
+    return pose;
+}
+
 bool can_crit(RuleContext& ctx, const PlayerAvatar& p) {
     static const auto blindness = effects::id("blindness").value();
     if (p.on_ground || p.fall_distance <= 0 || living::amplifier(p.living, blindness)) return false;
@@ -246,12 +271,13 @@ std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount)
 }
 
 static void record_hurt(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm,
-                        bool fresh, bool lethal, double distance = 0, float amount = 0) {
-    if ((!fresh && !lethal) || ctx.bundle().rules->id != contracts::player_rules) return;
+                        bool fresh, bool lethal, double distance = 0, float amount = 0, bool sound_only = false) {
+    if ((!fresh && !lethal && !sound_only) || ctx.bundle().rules->id != contracts::player_rules) return;
     auto flags = static_cast<std::uint64_t>(harm);
     if (fresh) flags |= contracts::hurt_event::fresh;
     if (lethal) flags |= contracts::hurt_event::killed;
     if (harm == Harm::fall) {
+        if (sound_only) flags |= contracts::hurt_event::sound_only;
         if (distance > 5) flags |= contracts::hurt_event::long_fall;
         if (amount > 4) flags |= contracts::hurt_event::big_fall;
     }
@@ -264,7 +290,12 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
     const auto protection = defense(ctx, inv, p, harm, direct);
     const auto result = living::hurt(p.living, harm, amount, living::equipped(inv.slots, p.held), protection);
     // Direct attacks carry both identities in their own strike records.
-    if (!direct) record_hurt(ctx, inv, p, harm, result.fresh, result.lethal, fall_distance, amount);
+    if (!direct) {
+        // Client/drown: landing still sounds to nearby players when the
+        // rule suppresses the hit. An explicit damage command is no landing.
+        const bool landing = harm == Harm::fall && fall_distance > 0 && !protection.enabled;
+        record_hurt(ctx, inv, p, harm, result.fresh, result.lethal, fall_distance, amount, landing);
+    }
     exhaust(p, result.exhaustion);
     if (!result.armor_wear) return result;
     for (std::uint8_t slot = 5; slot <= 8; ++slot) {
@@ -308,9 +339,25 @@ void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
     }
 }
 
-void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
+// A motion-blocking roof or a fluid above the player shelters them.
+// Check the column at the top of the box. If that path is blocked,
+// the path up from their feet is blocked too.
+bool exposed_to_rain(RuleContext& ctx, Vec3 feet, std::int32_t pose) {
+    if (ctx.dimension() != contracts::DimensionId::overworld) return false;
+    auto cell = contracts::block_of({feet.x, body(feet, pose).max_y, feet.z});
+    cell.y = std::max(cell.y, ctx.world().min_y);
+    for (; cell.y < ctx.world().min_y + ctx.world().height; ++cell.y) {
+        const auto b = read(ctx, cell);
+        if (b.is_air()) continue;
+        if (b.is(BlockType::water) || is_lava(b) || waterlogged_block(b) ||
+            !physics::collision_boxes(b, ctx.bundle().schema.content_release).empty()) return false;
+    }
+    return true;
+}
+
+void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool raining) {
     auto& s = p.living;
-    const auto c = contact(ctx, p.position);
+    const auto c = contact(ctx, p.position, pose.id());
     const auto burn = [&] {
         const auto b = damage::burn(s.fire_ticks);
         s.fire_ticks = b.ticks;
@@ -324,7 +371,8 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
             hit(ctx, inv, p, c.fire == 2 ? Harm::soul_fire : Harm::in_fire, static_cast<float>(c.fire));
         } else s.fire_ticks = damage::out_of_fire(s.fire_ticks);
         if (c.cactus) hit(ctx, inv, p, Harm::cactus, 1);
-        if (p.on_ground && name_of(support(ctx, p.position)) == "magma_block") hit(ctx, inv, p, Harm::hot_floor, 1);
+        if (p.on_ground && !pose.sneaking && name_of(support(ctx, p.position)) == "magma_block")
+            hit(ctx, inv, p, Harm::hot_floor, 1);
     };
     const auto lava = [&] {
         if (!c.lava || s.dead) return;
@@ -347,9 +395,12 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
         blocks();
     }
     if (s.dead) return;
+    // Client/fire: rain puts the player out after any burn due this
+    // tick, as soon as the rain becomes visible.
+    if (raining && s.fire_ticks > 0 && exposed_to_rain(ctx, p.position, pose.id())) s.fire_ticks = damage::not_burning;
     if (c.lava) p.fall_distance *= 0.5;
     if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
-    if (suffocates(ctx, p.position)) hit(ctx, inv, p, Harm::in_wall, 1);
+    if (suffocates(ctx, p.position, pose.id())) hit(ctx, inv, p, Harm::in_wall, 1);
     if (s.dead) return;
 
     static const auto breathing = effects::id("water_breathing").value(), conduit = effects::id("conduit_power").value();
@@ -377,7 +428,7 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
 } // namespace
 
 Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 to, float yaw, float pitch,
-                  bool on_ground, bool sprinting) {
+                  bool on_ground, bool sprinting, Pose pose) {
     if (p.living.dead || ctx.dimension() != p.dimension) return std::unexpected(ErrorCode::not_usable);
     if (!contracts::within_border(to) || std::abs(to.y) > 4096)
         return std::unexpected(ErrorCode::out_of_bounds);
@@ -386,7 +437,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     const auto squared = delta.x * delta.x + delta.y * delta.y + delta.z * delta.z;
     if (squared > 100) return std::unexpected(ErrorCode::out_of_reach);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(to)))) return std::unexpected(ErrorCode::unloaded_chunk);
-    if (blocked(ctx, p, to, delta)) return std::unexpected(ErrorCode::occupied);
+    if (blocked(ctx, p, to, delta, pose.id())) return std::unexpected(ErrorCode::occupied);
 
     if (p.on_ground && !on_ground && delta.y > 0) exhaust(p, sprinting ? 0.2f : 0.05f);
     p.position = to;
@@ -398,7 +449,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
         p.fall_distance = 0;
         return {};
     }
-    const auto c = contact(ctx, to);
+    const auto c = contact(ctx, to, pose.id());
     const auto cm = [](double d) { return static_cast<float>(std::lround(std::sqrt(d) * 100.0)); };
     if (c.submerged) exhaust(p, 0.01f * cm(squared) * 0.01f);
     else if (c.water) exhaust(p, 0.01f * cm(horizontal(delta)) * 0.01f);
@@ -415,7 +466,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (delta.y < 0 && (!on_ground || newer(ctx))) p.fall_distance -= delta.y;
     if (on_ground) {
         const auto distance = std::exchange(p.fall_distance, 0.0);
-        if (distance <= 0 || read(ctx, below(to)).is(BlockType::slime_block)) return {};
+        if (distance <= 0 || (!pose.sneaking && read(ctx, below(to)).is(BlockType::slime_block))) return {};
         const auto beyond = distance - living::attribute(p.living, Attribute::safe_fall_distance);
         const auto amount = newer(ctx) ? std::floor(beyond) : std::ceil(beyond);
         if (amount > 0) hit(ctx, inv, p, Harm::fall,
@@ -459,11 +510,11 @@ void consume(RuleContext& ctx, PlayerAvatar& p, std::uint16_t item) {
     living::finish_tick(p.living);
 }
 
-void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
+void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool raining) {
     auto& s = p.living;
     if (s.dead) return;
     living::begin_tick(s);
-    if (p.game_mode == survival) environment(ctx, inv, p);
+    if (p.game_mode == survival) environment(ctx, inv, p, pose, raining);
     else {
         s.fire_ticks = damage::not_burning;
         s.air = damage::breathe(s.air, false).air;
