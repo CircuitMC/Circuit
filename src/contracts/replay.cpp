@@ -7,7 +7,7 @@
 namespace circuit::contracts {
 namespace {
 constexpr std::uint8_t magic[4]{'C', 'R', 'P', 'L'};
-// 25: player movement, mode, damage, effects, resume, respawn, melee and effect flags (tags 49 to 56);
+// 25: player movement, mode, damage, effects, resume, respawn, melee, effect flags and item effects (tags 49 to 57);
 // 24: closed windows that name their block (tag 35);
 // 23: window buttons of creative players (tag 34);
 // 22: names typed into anvils (tag 32) and experience changes (tag 33);
@@ -144,7 +144,7 @@ private:
 // 45 LoseExperience, 46 PlayerBreak whose tool's wear is spared (tag 8's
 // is not), 47 PlayerUse whose held item's wear is spared (tag 25's is
 // not), 48 WearArmor with the points spared each piece (tag 43 spares none).
-// Tags 49 to 56 belong only to explicit player histories.
+// Tags 49 to 57 belong only to explicit player histories.
 std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerMove>(body)) return 49;
     if (std::holds_alternative<PlayerMode>(body)) return 50;
@@ -159,7 +159,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<LoseExperience>(body)) return 45;
     if (std::holds_alternative<WearHeld>(body)) return 44;
     if (std::holds_alternative<WearArmor>(body)) return 43;
-    if (std::holds_alternative<ConsumeItem>(body)) return 42;
+    if (const auto* c = std::get_if<ConsumeItem>(&body)) return c->with_components ? 57 : 42;
     if (std::holds_alternative<SetBeacon>(body)) return 41;
     if (std::holds_alternative<SwapHands>(body)) return 40;
     if (std::holds_alternative<EditBook>(body)) return 39;
@@ -813,8 +813,9 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = b;
         return true;
     }
-    case 42: {
+    case 42: case 57: {
         ConsumeItem b;
+        b.with_components = tag == 57;
         std::uint8_t creative{};
         if (!r.player(b.player) || !r.get(b.slot) || !(b.slot == offhand_slot || (b.slot >= hotbar_first && b.slot < hotbar_first + 9)))
             return false;
