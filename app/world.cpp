@@ -14,6 +14,10 @@ constexpr auto metadata = "circuit:server";
 constexpr auto overworld = DimensionId::overworld;
 constexpr std::uint32_t spawn_ticket = 1;
 
+AddTicket start_ticket(BlockPos spawn, std::int32_t radius) {
+    return {spawn_ticket, chunk_of(spawn), 0, TicketType::start, static_cast<std::uint8_t>(32 - radius)};
+}
+
 void require(storage::Status status) {
     if (!status) throw std::runtime_error(status.error());
 }
@@ -211,9 +215,8 @@ void World::initialize() {
         for (const auto& p : level.presences) enqueue(PlayerPresence{p.player, {}, false, false}, level.dimension);
     enqueue(LevelsStarted{});
     if (state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
-    const auto radius = gameplay::game_rule_value(bundle_, state.game_rules, "spawnChunkRadius");
-    if (radius > 0)
-        enqueue(AddTicket{spawn_ticket, chunk_of(spawn_), 0, TicketType::start, static_cast<std::uint8_t>(32 - radius)});
+    spawn_chunk_radius_ = gameplay::game_rule_value(bundle_, state.game_rules, "spawnChunkRadius");
+    if (spawn_chunk_radius_ > 0) enqueue(start_ticket(spawn_, spawn_chunk_radius_));
     // Only publish after validating every startup command and counter.
     // A second generation on upgrade leaves a live fallback for the first
     // WAL segment written with the new lifecycle.
@@ -246,8 +249,26 @@ bool World::entity_occupied(protocol::Uuid uuid) {
 
 void World::advance() {
     TickInput input{engine_->time() + 1, commands_.drain()};
+    // Tickets take effect together in the chunk stage. Keep every rule
+    // command in admission order and append only the net ticket change
+    // to this live tick. Replay uses the recorded commands verbatim.
+    auto radius = spawn_chunk_radius_;
+    for (const auto& command : input.commands) {
+        const auto* rule = std::get_if<SetGameRule>(&command.body);
+        if (rule && rule->name == "spawnChunkRadius" && valid_dimension(static_cast<std::uint8_t>(command.dimension)) &&
+            gameplay::check_game_rule(bundle_, *rule))
+            radius = rule->value;
+    }
+    if (radius != spawn_chunk_radius_) {
+        if (spawn_chunk_radius_ > 0 && !commands_.admit(RemoveTicket{spawn_ticket}))
+            throw std::overflow_error("cannot remove the start ticket");
+        if (radius > 0 && !commands_.admit(start_ticket(spawn_, radius)))
+            throw std::overflow_error("cannot add the start ticket");
+        for (auto& extra : commands_.drain()) input.commands.push_back(std::move(extra));
+    }
     if (directory_) require(directory_->append(input, input.tick % config_.sync == 0));
     engine_->advance(input.commands);
+    spawn_chunk_radius_ = radius;
     typed_ = true;
     if (directory_) directory_->mark_dirty(input.tick, engine_->persistence().columns);
 }

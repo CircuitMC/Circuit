@@ -389,4 +389,166 @@ CIRCUIT_TEST("server legacy Anvil leaves old server checkpoints and logged input
         unchanged(mixed);
     }
 }
+
+SetGameRule spawn_radius(std::int32_t value) { return {"spawnChunkRadius", value}; }
+
+void check_start(const WorldDump& state, int radius, ChunkPos center = {}) {
+    const auto& tickets = state.tickets;
+    const auto starts = std::ranges::count(tickets, TicketType::start, &Ticket::type);
+    require(starts == (radius > 0 ? 1 : 0), "exactly one start ticket at a positive radius");
+    if (radius == 0) return;
+    const auto start = std::ranges::find(tickets, TicketType::start, &Ticket::type);
+    require(start->id == 1 && start->center == center && start->dimension == level &&
+            start->radius == 0 && start->level == 32 - radius && start->expires == 0, "start ticket at the saved spawn");
+}
+
+CIRCUIT_TEST("server spawnChunkRadius changes the ticket that tick and matches the observed settled rings") {
+    // c22-e2_spawn_radius on both official releases. The ticket changes in
+    // the command tick. On 1.21.4 the radius-three rings finished loading
+    // one tick later. These counts compare the settled states only.
+    struct Sample {
+        Tick tick;
+        int radius, entities, blocks, border;
+    };
+    constexpr Sample observations[]{{1, 0, 0, 0, 0}, {40, 3, 25, 24, 32}, {80, 1, 1, 8, 16}, {120, 2, 9, 16, 24}};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        app::Config c;
+        c.version = game;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        World w(c, data, World::Open::play);
+        for (const auto& sample : observations) {
+            while (w.engine().time() + 1 < sample.tick) w.advance();
+            w.commands().admit(spawn_radius(sample.radius)).value();
+            w.advance();
+            check_start(w.engine().dump(), sample.radius);
+            if (sample.tick == 40 && c.bundle().data_version == 4189) w.advance();
+            const auto state = w.engine().dump();
+            const auto& chunks = state.overworld().chunks;
+            for (const auto& chunk : chunks) {
+                const auto distance = chebyshev_distance(chunk.pos, {});
+                const auto expected = sample.radius == 0 || distance > sample.radius + 1 ? ChunkLevel::unloaded
+                                    : distance == sample.radius + 1 ? ChunkLevel::border
+                                    : distance == sample.radius ? ChunkLevel::block_ticking
+                                    : ChunkLevel::entity_ticking;
+                require(chunk.level == expected, "settled level at each observed distance from spawn");
+            }
+            require(std::ranges::count(chunks, ChunkLevel::entity_ticking, &WorldDump::Chunk::level) == sample.entities &&
+                    std::ranges::count(chunks, ChunkLevel::block_ticking, &WorldDump::Chunk::level) == sample.blocks &&
+                    std::ranges::count(chunks, ChunkLevel::border, &WorldDump::Chunk::level) == sample.border,
+                    std::format("{} radius {} settled ring counts", game, sample.radius));
+        }
+    }
+}
+
+CIRCUIT_TEST("server spawnChunkRadius ignores rejected, cancelled and unchanged requests and keeps other tickets") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        app::Config c;
+        c.version = game;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        World w(c, data, World::Open::play);
+        auto& queue = w.commands();
+        queue.admit(ticket(1040, {50, 3}, 0)).value();
+        w.advance();
+        const auto initial = w.engine().dump();
+        check_start(initial, 2);
+        queue.admit(spawn_radius(-1)).value();
+        queue.admit(spawn_radius(33)).value();
+        queue.admit(SetGameRule{"spawnRadius", 0}).value();
+        queue.admit(spawn_radius(0)).value();
+        queue.admit(spawn_radius(2)).value();
+        require(queue.cancel(queue.admit(spawn_radius(0)).value()), "cancel pending change");
+        const auto next = queue.next_admission();
+        w.advance();
+        require(queue.next_admission() == next && w.engine().dump().tickets == initial.tickets, "no extra ticket commands");
+        queue.admit(spawn_radius(1)).value();
+        queue.admit(spawn_radius(3)).value();
+        queue.admit(spawn_radius(33)).value();
+        w.advance();
+        check_start(w.engine().dump(), 3);
+        queue.admit(spawn_radius(0)).value();
+        w.advance();
+        const auto disabled = w.engine().dump();
+        check_start(disabled, 0);
+        require(disabled.tickets.size() == 1 && disabled.tickets.front() == initial.tickets.back() &&
+                disabled.tickets.front().id == 1040, "retain the forced ticket");
+    }
+}
+
+CIRCUIT_TEST("server spawnChunkRadius journals effective changes once and replays them before startup") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config("game-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+        c.version = game;
+        c.world = temp.path;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        WorldDump expected;
+        std::uint64_t first{};
+        {
+            World w(c, data, World::Open::play);
+            w.advance();
+            w.save(1000);
+            first = w.commands().next_admission();
+            w.commands().admit(spawn_radius(1)).value();
+            w.advance();
+            w.commands().admit(spawn_radius(0)).value();
+            w.commands().admit(spawn_radius(3)).value();
+            w.advance();
+            expected = w.engine().dump();
+        }
+        {
+            storage::PosixFilesystem fs;
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(c.bundle().rules->id));
+            const auto recovered = dir.recover().value().value();
+            const std::vector<TickInput> inputs{
+                {2, {{first, spawn_radius(1)}, {first + 1, AddTicket{1, {}, 0, TicketType::start, 31}}}},
+                {3, {{first + 2, spawn_radius(0)}, {first + 3, spawn_radius(3)}, {first + 4, RemoveTicket{1}},
+                     {first + 5, AddTicket{1, {}, 0, TicketType::start, 29}}}},
+            };
+            require(recovered.inputs == inputs, "original admissions followed by the final ticket update in each tick");
+        }
+        {
+            World reader(c, data, World::Open::existing);
+            require(reader.engine().dump() == expected && reader.commands().next_admission() == first + 6,
+                    "read-only recovery consumes every logged command once");
+        }
+        World reopened(c, data, World::Open::play);
+        reopened.advance();
+        check_start(reopened.engine().dump(), 3);
+        reopened.commands().admit(spawn_radius(0)).value();
+        reopened.advance();
+        check_start(reopened.engine().dump(), 0);
+    }
+}
+
+CIRCUIT_TEST("server spawnChunkRadius leaves old rule-only journals intact and uses the saved spawn on play") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        app::Config c;
+        c.version = game;
+        c.world = temp.path;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        {
+            storage::PosixFilesystem fs;
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(c.bundle().rules->id));
+            auto snapshot = anvil_checkpoint(c);
+            protocol::Writer metadata;
+            metadata.varint(3).i32(c.floor_y).i32(-17).i32(10).i32(81).i64(2).i32(1000).string("none", 64);
+            snapshot.extras.at("circuit:server") = metadata.take();
+            dir.checkpoint_columns(std::move(snapshot)).value();
+            dir.append({101, {{2, spawn_radius(3)}}}, true).value();
+        }
+        {
+            World old(c, data, World::Open::existing);
+            const auto state = old.engine().dump();
+            require(state.game_rules.at("spawnChunkRadius") == 3 && state.tickets.empty(),
+                    "old logs have no derived command to replay");
+        }
+        World upgraded(c, data, World::Open::play);
+        upgraded.advance();
+        check_start(upgraded.engine().dump(), 3, {-2, 5});
+        upgraded.commands().admit(spawn_radius(1), DimensionId::the_nether).value();
+        upgraded.advance();
+        check_start(upgraded.engine().dump(), 1, {-2, 5});
+    }
+}
 } // namespace
