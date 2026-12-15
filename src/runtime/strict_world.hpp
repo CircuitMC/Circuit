@@ -42,6 +42,8 @@ struct StrictLevel {
     ColumnLevels loaded;
     bool reconcile{true};
     bool tickets_changed{true};
+    std::vector<ChunkPos> command_writes;
+    std::vector<ChunkPos> temporary_borders;
     std::optional<std::vector<ChunkPos>> random_order;
     std::set<ChunkPos> entity_columns, block_entity_columns;
     void update_activity(ChunkPos pos);
@@ -159,6 +161,7 @@ private:
     std::uint32_t& random_tick_state() override { return active().random_tick; }
 
     const std::optional<std::int32_t> floor_y;
+    const bool live_columns;
     const std::uint64_t seed;
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;

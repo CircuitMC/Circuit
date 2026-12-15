@@ -115,7 +115,7 @@ public:
     // Called by the chunk phase with the levels computed from the tickets.
     // The caller handles unload notifications before changing access.
     void set_levels(contracts::ChunkPos pos, gameplay::ChunkLevels levels, contracts::Tick now,
-                    const std::function<void()>& drop_cursor);
+                    const std::function<void()>& drop_cursor, bool live_columns = false);
 
     // Each list merges the heads of runnable column heaps. A suspended
     // column keeps its remaining ticks locally until it can run again.

@@ -670,7 +670,7 @@ DataVersion 4189; entities with UUIDs, biomes, POI, player data and ender invent
 | `V16.ender_chests` Ender chests | C5 | partial | partial | BL2, CI1 |
 | `V16.shulker_boxes` Shulker boxes | C5 | partial | partial | BL3 |
 | `V34.anvil_1_21_8` Anvil import and export of DataVersion 4440 | C11 | not_applicable | partial | — |
-| `V34.anvil_1_21_4` Anvil import and export of DataVersion 4189 | C11 | missing | not_applicable | — |
+| `V34.anvil_1_21_4` Anvil import and export of DataVersion 4189 | C11 | partial | not_applicable | — |
 | `V34.player_data` Vanilla player data, statistics and advancements | C11 | missing | missing | — |
 | `V34.other_saved_data` POIs, maps, raids, scoreboards and other saved data | C11 | missing | missing | — |
 | `V34.upgrades` Upgrades from older DataVersions | C11 | missing | missing | — |

@@ -246,6 +246,85 @@ int main() {
         require(!linked && linked.error().contains("symlink in overlay"), "refuse symlinks in overlays");
     });
 
+    suite.run("pack filters search namespaces and paths independently across lower packs", [] {
+        TempDir dir;
+        const auto before = dir.path / "before", by_name = dir.path / "name", by_path = dir.path / "path.zip";
+        const auto middle = dir.path / "joint", after = dir.path / "after";
+        const auto header = R"({"pack":{"pack_format":61,"supported_formats":[61,81]},
+            "overlays":{"entries":[{"directory":"layer","formats":[61,81]}]})";
+        write(before / "pack.mcmeta", std::string(header) + "}");
+        write(after / "pack.mcmeta", std::string(header) + "}");
+        const auto filter = [&](std::string_view rules) {
+            return std::string(header) + R"(,"filter":{"block":[)" + std::string(rules) + "]}}";
+        };
+        write(by_name / "pack.mcmeta", filter(R"({"namespace":"^hide$"})"));
+        const auto zip = make_zip({{"pack.mcmeta", filter(R"({"path":"tags/block/only\\.json$"})")}}, true);
+        std::ofstream(by_path, std::ios::binary).write(reinterpret_cast<const char*>(zip.data()), static_cast<std::streamsize>(zip.size()));
+        write(middle / "pack.mcmeta", filter(R"(
+            {"namespace":"probe","path":"^tags/block/c.t\\.json$"},
+            {"namespace":"other","path":"^loot_table/ot.+\\.json$"},
+            {"namespace":"other","path":"part"},
+            {"namespace":"other","path":".*/simm?\\.json$"}
+        )"));
+        for (auto name : {"probe", "probeextra", "other", "hide", "outside"}) {
+            for (auto key : {"cut", "other", "partial", "sim", "simm", "only", "keep"}) {
+                const auto base = before / "layer/data" / name;
+                write(base / "tags/block" / std::format("{}.json", key), R"({"values":["stone"]})");
+                write(base / "loot_table" / std::format("{}.json", key), "{}");
+            }
+        }
+        write(middle / "layer/data/probe/tags/block/sim.json", R"({"values":["dirt"]})");
+        write(after / "layer/data/probe/tags/block/sim.json", R"({"values":["sand"]})");
+        write(before / "data/probe/tags/block/part.json", "invalid hidden tag");
+        for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **circuit::contracts::BundleRegistry::find(id);
+            const auto load = [&] { return data::DataPacks::load(b, {{}, {before, by_name, by_path, middle, after}}, lookup); };
+            const auto packs = load();
+            require(packs.has_value(), packs ? "" : packs.error());
+            require(packs->resources("loot_table") != nullptr, "unfiltered loot resources remain");
+            const auto& loot = *packs->resources("loot_table");
+            for (std::string name : {"probe:", "probeextra:", "other:"}) {
+                require(!packs->tag("block", name + "cut") && loot.contains(name + "cut"), "path starts after namespace");
+                require(!loot.contains(name + "other") && packs->tag("block", name + "other"), "matches may cross rules");
+                require(!packs->tag("block", name + "partial") && !loot.contains(name + "partial"), "unanchored substring search");
+                require(!packs->tag("block", name + "simm") && !loot.contains(name + "sim"), "optional and repeated terms");
+            }
+            require(packs->tag("block", "outside:cut") && loot.contains("outside:other"), "unmatched namespace");
+            require(!packs->tag("block", "hide:keep") && !loot.contains("hide:keep"), "omitted path matches all paths");
+            require(!packs->tag("block", "outside:only") && loot.contains("outside:only"), "omitted namespace in ZIP filter");
+            const auto* sim = packs->ordered_tag("block", "probe:sim");
+            require(sim && *sim == std::vector<std::string>{"minecraft:dirt", "minecraft:sand"}, "own and later tag layers survive");
+            write(by_name / "pack.mcmeta", filter("")); // Empty rule list does nothing.
+            const auto again = load().value();
+            require(again.tag("block", "hide:keep") && again.fingerprint() != packs->fingerprint(), "filter-only pack affects the fingerprint");
+            write(by_name / "pack.mcmeta", filter(R"({"namespace":"^hide$"})"));
+        }
+    });
+
+    suite.run("pack filters reject malformed rules, unsupported expressions and excess work", [] {
+        TempDir dir;
+        const auto lower = dir.path / "lower.zip", upper = dir.path / "upper";
+        const auto zip = make_zip({{"pack.mcmeta", meta(81)}, {"data/test/loot_table/" + std::string(2300, 'a') + ".json", "{}"}}, false);
+        std::ofstream(lower, std::ios::binary).write(reinterpret_cast<const char*>(zip.data()), static_cast<std::streamsize>(zip.size()));
+        const auto refused = [&](std::string rules, std::string_view why) {
+            write(upper / "pack.mcmeta", R"({"pack":{"pack_format":81},"filter":{"block":)" + rules + "}}");
+            const auto r = data::DataPacks::load(bundle(), {{}, {lower, upper}}, lookup);
+            require(!r && r.error().contains(why), r ? "unexpected filter acceptance" : r.error());
+        };
+        refused("{}", "must be an array");
+        refused("[null]", "must be an object");
+        refused(R"([{"typo":"a"}])", "unknown filter.block field");
+        refused(R"([{"path":42}])", "pattern must be a string");
+        const auto rule = [](std::string expr) { return R"({"path":")" + expr + R"("})"; };
+        for (auto pattern : {"[a-z]", "a{2}", "a**", "(a+)+", "a|b", R"(\\1)", "(?=a)"})
+            refused("[" + rule(pattern) + "]", "unsupported filter pattern");
+        refused("[" + rule(std::string(257, 'x')) + "]", "exceeds 256 bytes");
+        std::string rules = "[";
+        for (int i = 0; i < 128; ++i) rules += (i ? "," : "") + rule(std::string(256, 'x'));
+        refused(rules + ",{}]", "exceeds 128 entries");
+        refused(rules + "]", "filter matching budget exceeded");
+    });
+
     suite.run("invalid packs are refused", [] {
         TempDir dir;
         const auto refused = [&](std::string_view what, const std::vector<std::pair<std::string, std::string>>& files) {
@@ -256,7 +335,6 @@ int main() {
         };
         refused("no pack.mcmeta", {{"data/minecraft/tags/block/x.json", R"({"values": []})"}});
         refused("does not include 1.21.8's format 81", {{"pack.mcmeta", meta(61)}});
-        refused("filters are not supported", {{"pack.mcmeta", R"({"pack": {"pack_format": 81}, "filter": {"block": []}})"}});
         refused("overlays.entries must be an array", {{"pack.mcmeta", R"({"pack":{"pack_format":81},"overlays":{}})"}});
         for (auto name : {"", ".", "..", "../x", "/absolute", "sub/path"})
             refused("invalid overlay directory", {{"pack.mcmeta", std::format(

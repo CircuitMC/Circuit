@@ -96,7 +96,7 @@
     "trace_format": "circuit-trace 1 and 2",
     "replay_format": 3,
     "checkpoint_format": 4,
-    "anvil_data_version": null,
+    "anvil_data_version": 4189,
     "reference_traces": "tests/fixtures/harness-1.21.4",
     "open_traces": "tests/fixtures/open-1.21.4"
   },

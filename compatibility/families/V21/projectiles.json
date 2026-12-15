@@ -19,7 +19,6 @@
     "projectiles pass through entities",
     "bows, crossbows, dispensers and players do not shoot",
     "currents do not push arrows",
-    "tridents, thrown potions, eggs, ender pearls, fireworks, wind charges and fishing bobbers are missing",
-    "after an unload the official servers remove a chunk's arrows a tick later than Circuit in trace/arrow_reload (their unload timing varies)"
+    "tridents, thrown potions, eggs, ender pearls, fireworks, wind charges and fishing bobbers are missing"
   ]
 }

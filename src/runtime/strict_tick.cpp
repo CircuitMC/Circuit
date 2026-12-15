@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/avatars.hpp>
 #include "strict_world.hpp"
+#include "../gameplay/column_access.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/sky.hpp>
 
@@ -130,12 +131,27 @@ void StrictWorld::scheduled(TickList list) {
 
 void StrictWorld::update_levels() {
     auto& lv = active();
-    const auto affected = affected_levels(dimension(), previous.tickets, tickets.list(),
-                                          std::exchange(lv.reconcile, false) ? &lv.loaded : nullptr);
+    auto affected = affected_levels(dimension(), previous.tickets, tickets.list(),
+                                    std::exchange(lv.reconcile, false) ? &lv.loaded : nullptr);
+    // A temporary border had no surviving load ticket. A new ticket, if
+    // any, already contributed its footprint above. Restore reconciles
+    // every loaded column, including borders without a ticket.
+    for (auto pos : lv.temporary_borders) affected.try_emplace(pos);
+    lv.temporary_borders.clear();
+    gameplay::ColumnAccess access;
+    if (live_columns && !affected.empty()) {
+        for (const auto& e : std::as_const(previous).level(dimension()).entities) access.entity(e, previous.time);
+        for (auto pos : lv.command_writes) access.write(pos);
+    }
     // Coordinate order interleaves departures, status changes and arrivals.
-    for (const auto& [pos, target] : affected) {
+    for (auto& [pos, target] : affected) {
         auto old = lv.loaded.find(pos);
         const auto prior = old == lv.loaded.end() ? gameplay::ChunkLevels{} : old->second;
+        if (old != lv.loaded.end() && target.load == contracts::unloaded_level && access.holds(pos)) {
+            target = {33, 33};
+            lv.temporary_borders.push_back(pos);
+            lv.tickets_changed = true;
+        }
         if (prior == target) continue;
         if (prior.simulation != target.simulation) lv.random_order.reset();
         const auto status = gameplay::status_of(target.load);
@@ -155,7 +171,7 @@ void StrictWorld::update_levels() {
             lv.loaded.insert_or_assign(pos, target);
         }
         const bool generate = floor_y && dimension() == DimensionId::overworld && !lv.store.record(pos);
-        lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); });
+        lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, live_columns);
         if (generate && status != ChunkLevel::unloaded) {
             // Initial terrain has no placement reactions or admission event.
             const auto origin = chunk_origin(pos, *floor_y);
@@ -179,6 +195,7 @@ void StrictWorld::chunks() {
     auto& lv = active();
     if (!tickets.expire(header.time, dimension()).empty()) lv.tickets_changed = true;
     if (std::exchange(lv.tickets_changed, false)) update_levels();
+    lv.command_writes.clear();
     lv.store.return_entities(header.time, header.next_entity_id, [&](EntityId prior, const Entity& e) {
         auto node = lv.by_id.extract(prior);
         node.key() = e.id;

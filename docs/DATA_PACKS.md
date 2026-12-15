@@ -43,7 +43,9 @@ This option is for inspection only. It does not enable experimental game rules, 
 
 Circuit reads the bundled game jar under `META-INF/versions/` in memory. The default pack includes its `data/` JSON resources, excluding the nested experimental packs. Circuit also reads `assets/minecraft/lang/en_us.json` for item names used in anvil comparisons.
 
-Other packs need a `pack.mcmeta` whose `pack_format` or `supported_formats` range includes the target data pack format (81 for 1.21.8 and 61 for 1.21.4). Circuit rejects packs with a `filter` section.
+Other packs need a `pack.mcmeta` whose `pack_format` or `supported_formats` range includes the target data pack format (81 for 1.21.8 and 61 for 1.21.4).
+
+### Overlays
 
 For directories and ZIP archives, `overlays.entries` in `pack.mcmeta` can supply version-specific files.
 
@@ -60,6 +62,27 @@ For directories and ZIP archives, `overlays.entries` in `pack.mcmeta` can supply
 A layer's `formats` may be one number, a pair of inclusive bounds or an object with `min_inclusive` and `max_inclusive`. Each `directory` names a single folder inside the pack. Use letters, digits, underscores, periods and hyphens. Circuit refuses path traversal and symlinks in active overlay directories.
 
 For each path on 1.21.8 the example searches `newer/data/`, then `common/data/`, then `data/`. On 1.21.4 it skips `newer/`. Only the first file found contributes to the pack, even for tags. Tag merging and `replace` then apply across packs. The file count and directory digest reflect the selected JSON files. A ZIP digest covers the whole archive.
+
+### Filtering earlier packs
+
+A `filter.block` list in `pack.mcmeta` can hide resources from earlier packs, including vanilla and earlier packs' selected overlays. The filter leaves files in its own pack and in later packs visible. For example, this pack hides the block tag `example:ores` from earlier packs.
+
+```json
+{
+  "pack": {"pack_format": 81, "description": "Hide an earlier tag"},
+  "filter": {"block": [
+    {"namespace": "^example$", "path": "^tags/block/ores\\.json$"}
+  ]}
+}
+```
+
+Each filtering pack tests the namespace and the path independently. A file is hidden when some namespace pattern matches and some path pattern matches, even if these patterns come from different entries. An omitted field matches every value, so mixing a namespace-only and a path-only rule in one pack can hide everything below it. An empty list hides nothing.
+
+A path starts after `data/<namespace>/` and includes `.json`. Patterns search for substrings. Circuit supports ASCII letters and digits, `_`, `-`, `/`, the wildcard `.`, escaped punctuation such as `\\.` in JSON, a leading `^`, a trailing `$` and single-character quantifiers `?`, `*` and `+`. It rejects unsupported Java regular expression syntax, including groups, character classes, alternatives, counted repetitions, lookarounds and backreferences.
+
+Circuit accepts up to 128 entries per pack and 256 bytes per pattern. Each search costs (pattern atoms + 1) × (input bytes + 1) against a total budget of 67,108,864 for the stack. Exceeding a limit or filtering paths outside printable ASCII fails the load. A directory digest includes `pack.mcmeta` when its filter list is nonempty, even for a pack without JSON files.
+
+### Resource and tag precedence
 
 Precedence follows the target version:
 - a later pack's file replaces an earlier one with the same path;

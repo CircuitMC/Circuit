@@ -8,6 +8,7 @@
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include "../../src/gameplay/column_access.hpp"
 #include <array>
 #include <deque>
 #include <map>
@@ -32,7 +33,7 @@ public:
     // reference harness's worlds have the seed 0); empty: `seed`.
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data = {},
            std::optional<std::int64_t> level_random_seed = {}, std::optional<std::int64_t> sequence_seed = {},
-           std::optional<std::int32_t> floor_y = {});
+           std::optional<std::int32_t> floor_y = {}, bool live_columns = false);
     // Continues from a state as dump() gives it. A state the rules never
     // produce (out-of-range values, duplicates, blocks in unknown columns)
     // throws std::invalid_argument naming what is wrong.
@@ -41,7 +42,7 @@ public:
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const gameplay::WorldDump& state,
            std::shared_ptr<const gameplay::GameData> data = {}, std::optional<std::int64_t> level_random_seed = {},
            std::optional<std::int64_t> sequence_seed = {},
-           std::optional<std::int32_t> floor_y = {});
+           std::optional<std::int32_t> floor_y = {}, bool live_columns = false);
     ~Oracle();
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
@@ -56,9 +57,10 @@ public:
 private:
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const gameplay::WorldDump* state,
            std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
-           std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y);
+           std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y, bool live_columns);
     std::optional<entity::IdentityIndex> identities_;
     std::optional<std::int32_t> floor_y_;
+    bool live_columns_;
     class Context;
     friend class Context;
     struct ChunkInfo {
@@ -71,6 +73,7 @@ private:
     using TickKey = std::pair<contracts::BlockPos, gameplay::BlockType>;
     // One level's state: plain global containers, as the serial order sees them.
     struct Level {
+        gameplay::ColumnAccess access;
         std::map<contracts::ChunkPos, ChunkInfo> chunks;
         std::map<contracts::BlockPos, gameplay::BlockState> blocks;
         // Per (chunk, section from the lowest), the states that make it random-ticked.

@@ -7,11 +7,14 @@
   "impl": "partial",
   "evidence": "compared",
   "cases": [
-    "trace/unload_reload"
+    "trace/unload_reload",
+    "trace/arrow_reload",
+    "trace/tnt_duper_reload",
+    "trace/tnt_reload_pending"
   ],
-  "note": "A dropped chunk's pending ticks keep their remaining delay, counted from the tick after it dropped; after a reload its scheduled ticks and block entities run again two ticks later and its block events at once (both official servers)",
+  "note": "Live worlds can hold a column at border for one tick and preserve pending delays at the actual unload tick. Historical journals finish replay under their original lifecycle.",
   "deviations": [
-    "the official servers may keep a dropped chunk at border for one or two ticks and restore a cached chunk during the command or in the chunk stage, which moves restored ticks by a tick between runs; Circuit drops chunks at once and restores them in the chunk stage",
+    "The four-column access window covers observed entity steps and block writes. Asynchronous loading, cache hits outside those paths and variable reload timing need further comparison.",
     "entities of unloaded chunks are not reported as unloaded"
   ]
 }

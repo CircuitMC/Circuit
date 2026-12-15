@@ -17,7 +17,7 @@
 // format", "Entity format", "Block entity format" and "Java Edition level
 // format", revisions of August 2025 that describe 1.21.8).
 //
-// Supported: the overworld of a 1.21.8 world (DataVersion 4440): blocks the
+// Supported: the overworld of a matching 1.21.4 (4189) or 1.21.8 (4440) world: blocks the
 // reference rules model, chests, hoppers, comparators and moving pistons with
 // their data, item entities, and scheduled block and fluid ticks. Everything
 // else is unsupported content. By default an import that meets unsupported
@@ -27,6 +27,7 @@
 // entities, reporting each kind. The source world is only read.
 namespace circuit::server::anvil {
 
+// Default for legacy callers. World conversion uses VersionBundle::data_version.
 inline constexpr std::int32_t supported_data_version = 4440; // Java Edition 1.21.8
 
 // The data the block entity of a registry state's block saves when the block

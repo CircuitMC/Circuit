@@ -81,7 +81,8 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
 
 StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t world_seed,
                          const EngineOptions& options, const WorldDump* initial)
-    : RuleContext(bundle, options.data.get()), floor_y(options.overworld_floor_y), seed(world_seed),
+    : RuleContext(bundle, options.data.get()), floor_y(options.overworld_floor_y),
+      live_columns(options.chunk_lifecycle == ChunkLifecycle::live), seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
     if (floor_y && !bundle.shape(DimensionId::overworld).contains_y(*floor_y)) invalid("overworld floor height");

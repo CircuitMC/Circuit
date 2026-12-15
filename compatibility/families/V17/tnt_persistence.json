@@ -15,6 +15,6 @@
   ],
   "note": "Fuse, position and motion kept by checkpoints, Anvil and unloading chunks",
   "deviations": [
-    "after an unload the official servers run a pending tick of the chunk one tick later than Circuit in trace/tnt_reload_pending (their unload timing varies; Circuit unloads dropped chunks at once)"
+    "Timing outside the observed reload schedules, including variable asynchronous loads, remains unverified."
   ]
 }

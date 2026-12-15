@@ -935,6 +935,96 @@ int main() {
         require(back->state.last_map_id == 2 && back->state.maps == state.maps, "the maps and the last id come back");
     });
 
+    suite.run("Anvil follows the legacy Health zero item across a save and reload", [&] {
+        const auto& older = **BundleRegistry::select_for_simulation("java-1.21.4");
+        auto column = chunk({0, 0}, {block("minecraft:air")});
+        column.set("DataVersion", Tag::int_(4189));
+        const auto source = hand_made_world(root / "drop-4189", {{{0, 0}, std::move(column)}}, level_dat(4189));
+        auto entities = Tag::compound();
+        entities.set("DataVersion", Tag::int_(4189));
+        entities.set("Position", Tag::int_array({0, 0}));
+        const auto vector = [](double x, double y, double z) {
+            auto list = Tag::list(TagType::double_);
+            for (auto v : {x, y, z}) list.push(Tag::double_(v));
+            return list;
+        };
+        auto drop = Tag::compound(), stack = Tag::compound();
+        drop.set("id", Tag::string("minecraft:item"));
+        drop.set("Pos", vector(1.5, 67, 4.5));
+        drop.set("Motion", vector(0, 0, 0));
+        drop.set("Age", Tag::short_(14));
+        drop.set("Health", Tag::short_(0));
+        drop.set("PickupDelay", Tag::short_(7));
+        stack.set("id", Tag::string("minecraft:stone"));
+        stack.set("count", Tag::int_(3));
+        drop.set("Item", std::move(stack));
+        auto list = Tag::list(TagType::compound);
+        list.push(std::move(drop));
+        entities.set("Entities", std::move(list));
+        write(source / "entities" / "r.0.0.mca", region({{{0, 0}, std::move(entities)}}));
+        const auto check = [&](const fs::path& dir) {
+            auto result = anvil::import_world(dir, older);
+            require(result.has_value(), result ? "" : result.error());
+            const auto& found = result->state.overworld().entities;
+            require(found.size() == 1 && found.front().kind == circuit::gameplay::EntityKind::item &&
+                    found.front().item().health == 0 && found.front().item().stack.count == 3,
+                    "zero health item is still present with all three stones");
+            return restore_engine(older, 42, result->state);
+        };
+        const auto out = root / "drop-out-4189";
+        auto engine = check(source);
+        require(anvil::export_world(engine->dump(), older, out, {.level_name = "drop", .seed = 42}).has_value(), "export");
+        check(out);
+    });
+
+    suite.run("Anvil follows the selected release in every file and rejects a mixed world", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const bool older = selected.protocol == 769;
+            const auto expected = older ? 4189 : 4440;
+            const auto& other = **BundleRegistry::select_for_simulation(older ? "java-1.21.8" : "java-1.21.4");
+            auto engine = make_engine(selected, 41);
+            Admissions admit;
+            engine->advance(admit({ticket(1, {0, 0}, 1)}));
+            engine->advance(admit({place({1, 0, 1}, blocks::stone()),
+                                   SummonEntity{"minecraft:cherry_boat", {6.5, 15, 6.5}, {}, 80, 0}}));
+            engine->advance({});
+            auto state = engine->dump();
+            require(state.overworld().entities.size() == 1, "one vehicle to store");
+            state.level(circuit::contracts::DimensionId::overworld).entities.front().fall_distance = 4.25;
+            const auto target = root / version;
+            const auto saved = anvil::export_world(state, selected, target, {.level_name = version, .seed = 41});
+            require(saved.has_value(), saved ? "" : saved.error());
+            const auto raw = gunzip_bytes(read(target / "level.dat"));
+            circuit::protocol::Reader r(raw);
+            std::string name;
+            const auto file = nbt::read_named(r, name);
+            const auto* level = file ? file->find("Data") : nullptr;
+            const auto* release = level ? level->find("Version") : nullptr;
+            require(level && level->find("DataVersion") && level->find("DataVersion")->integer() == expected &&
+                    release && release->find("Id") && release->find("Id")->integer() == expected &&
+                    release->find("Name") && release->find("Name")->text() == selected.game_version,
+                    "the metadata names its own format and release");
+            const auto back = anvil::import_world(target, selected);
+            require(back.has_value(), back ? "" : back.error());
+            const auto& columns = back->state.overworld();
+            require(back->report.seed == 41 && back->report.blocks == 1 &&
+                    columns.entities.size() == 1 && columns.entities.front().fall_distance == 4.25,
+                    "chunk and entity use the same version and preserve the fall distance");
+            auto restored = restore_engine(selected, 41, back->state);
+            restored->advance({});
+            const auto wrong = anvil::import_world(target, other);
+            require(!wrong && wrong.error().contains(std::format("DataVersion {}", expected)), "reject the other level format");
+            auto foreign = chunk({0, 0}, {block("minecraft:air")});
+            foreign.set("DataVersion", Tag::int_(other.data_version));
+            const auto mixed = hand_made_world(root / (std::string(version) + "-mixed"),
+                                               {{{0, 0}, std::move(foreign)}}, level_dat(expected));
+            const auto wrong_chunk = anvil::import_world(mixed, selected);
+            require(!wrong_chunk && wrong_chunk.error().contains(std::format("chunk of DataVersion {}", other.data_version)),
+                    "reject a different chunk format even when the level matches");
+        }
+    });
+
     suite.run("minecarts and boats round-trip through Anvil", [&] {
         auto engine = make_engine(bundle(), 5);
         Admissions admit;

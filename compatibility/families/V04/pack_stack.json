@@ -6,9 +6,10 @@
   ],
   "impl": "partial",
   "evidence": "none",
-  "note": "Vanilla from the official jar, followed by configured directories and archives. Format-specific overlays select one file per path inside a pack. Later packs override resources and merge or replace tags.",
+  "note": "Vanilla from the official jar, followed by directories and archives. Format overlays select one file per path. Filters hide earlier resources. Later packs override resources and merge or replace tags.",
   "deviations": [
-    "No runtime pack selection, filters or /reload",
+    "No runtime pack selection or /reload",
+    "Filters support a bounded ASCII subset of Java patterns. Groups, character classes, alternatives, counted repetitions, lookarounds and backreferences are rejected.",
     "Only --data-report can inspect one built-in experiment at a time. Experimental gameplay and client feature negotiation are unavailable."
   ]
 }

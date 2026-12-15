@@ -61,11 +61,17 @@ target("circuit_runtime")
     add_deps("circuit_gameplay", "circuit_entity")
 target_end()
 
+-- Shared JSON reader for component saves and authentication.
+target("circuit_json")
+    set_kind("static")
+    add_files("src/auth/json.cpp")
+target_end()
+
 -- Java Edition wire protocol: data types, NBT, framing and packet ids.
 target("circuit_protocol")
     set_kind("static")
     add_files("src/protocol/*.cpp")
-    add_deps("circuit_contracts")
+    add_deps("circuit_contracts", "circuit_json")
     add_syslinks("z", {public = true})
 target_end()
 
@@ -77,11 +83,13 @@ target("circuit_net")
     add_packages("pace", {public = true})
 target_end()
 
--- Login cryptography, offline identities and the JSON reader. Session
+-- Login cryptography and offline identities. Session
 -- verification returns with the network work on PACE.
 target("circuit_auth")
     set_kind("static")
     add_files("src/auth/*.cpp")
+    remove_files("src/auth/json.cpp")
+    add_deps("circuit_json")
     add_packages("openssl3", {public = true})
 target_end()
 
@@ -248,6 +256,7 @@ target("content_tests")
     set_kind("binary")
     set_default(false)
     add_files("tests/content/*.cpp", "tests/view/*.cpp", "app/config.cpp", "app/fixtures.cpp", "app/world.cpp")
+    add_files("tests/storage/live/server_recovery.cpp")
     add_deps("circuit_server", "circuit_oracle")
     on_config(function (target)
         target:add("defines", format('CIRCUIT_SOURCE_DIR="%s"', os.projectdir()))

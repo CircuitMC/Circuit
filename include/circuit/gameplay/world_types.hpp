@@ -568,9 +568,9 @@ void set_game_rule(const contracts::VersionBundle& bundle, std::map<std::string,
 std::int32_t game_rule_value(const contracts::VersionBundle& bundle, const std::map<std::string, std::int32_t>& set,
                              std::string_view name);
 
-// Chunks that drop out of the loaded set and come back (both official
-// servers): a dropped chunk's pending ticks keep their remaining delay,
-// counted from the tick after it dropped (`saved_at`); reloaded at `now`, a
+// A dropped chunk's pending ticks keep their remaining delay from
+// `saved_at`: the actual unload tick in live worlds, one tick later in
+// historical replay. When the chunk is reloaded at `now`, a
 // tick due at `due` is due at now + (due - saved_at), overdue ones at once.
 // Its scheduled ticks and block entities run again from now + reload_resume;
 // its block events at once. Its entities left the level when it dropped

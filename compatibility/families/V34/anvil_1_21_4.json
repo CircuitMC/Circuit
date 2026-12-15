@@ -5,11 +5,20 @@
     "CI3"
   ],
   "impl": {
-    "java-1.21.4": "missing",
+    "java-1.21.4": "partial",
     "java-1.21.8": "not_applicable"
   },
-  "evidence": "none",
+  "evidence": {
+    "java-1.21.4": "compared"
+  },
   "absent_reason": {
     "java-1.21.8": "DataVersion 4189 is the 1.21.4 format"
-  }
+  },
+  "note": "Matching overworld conversion with the 769 block and item tables. Checks include a vehicle, nonzero fall distance, version stamps and rejection of a mixed world.",
+  "cases": [
+    "anvil/format_4189"
+  ],
+  "deviations": [
+    "Incomplete component and entity support, missing dimensions and additional world data"
+  ]
 }

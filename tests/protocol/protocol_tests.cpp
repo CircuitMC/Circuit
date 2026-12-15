@@ -469,6 +469,134 @@ int main() {
         }
     });
 
+    suite.run("1.21.4 saves name enchantments under levels and keep hidden tooltips", [] {
+        using nbt::Tag;
+        const auto& codec = *ComponentCodec::for_protocol(769);
+        auto ctx = open_context(769);
+        ctx.name_of = [](std::string_view registry, std::uint32_t id) -> std::optional<std::string_view> {
+            if (registry == "enchantment" && id == 7) return "minecraft:efficiency";
+            return std::nullopt;
+        };
+        ctx.id_of = [](std::string_view registry, std::string_view name) -> std::optional<std::uint32_t> {
+            if (registry == "enchantment" && name == "minecraft:efficiency") return 7;
+            return std::nullopt;
+        };
+        auto levels = Tag::compound();
+        levels.set("minecraft:efficiency", Tag::int_(3));
+        for (auto name : {"enchantments", "stored_enchantments"}) {
+            const auto type = *codec.type_id(name);
+            for (bool shown : {true, false}) {
+                auto saved = Tag::compound();
+                saved.set("levels", levels);
+                if (!shown) saved.set("show_in_tooltip", Tag::boolean(false));
+                const auto wire = Writer().varint(1).varint(7).varint(3).boolean(shown).take();
+                require(codec.from_save(type, saved, ctx) == wire && codec.to_save(type, wire, ctx) == saved, "tooltip wire bit");
+                saved.set("show_in_tooltip", Tag::boolean(shown));
+                require(codec.from_save(type, saved, ctx) == wire, "explicit tooltip");
+                saved.set("show_in_tooltip", Tag::byte(2));
+                require(!codec.from_save(type, saved, ctx), "invalid flag");
+                require(!codec.from_save(type, levels, ctx), "refuse 1.21.8 levels on the old version");
+                require(!codec.to_save(type, hex({1, 7, 3}), ctx) && !codec.to_save(type, hex({1, 7, 3, 2}), ctx), "missing or invalid wire flag");
+            }
+            auto invalid = Tag::compound();
+            invalid.set("levels", Tag::int_(1));
+            require(!codec.from_save(type, invalid, ctx), "levels must be a compound");
+            invalid.set("levels", levels);
+            require(!codec.from_save(type, invalid, open_context(769)), "missing registry lookup");
+            invalid.set("unknown", Tag::byte(0));
+            require(!codec.from_save(type, invalid, ctx), "do not discard unknown fields");
+        }
+    });
+
+    suite.run("1.21.4 stores text as JSON strings and each lore line as a separate text", [] {
+        using nbt::Tag;
+        const auto& codec = *ComponentCodec::for_protocol(769);
+        const auto ctx = open_context(769);
+        const auto round_trip = [&](std::string_view name, const Tag& saved) {
+            const auto type = *codec.type_id(name);
+            const auto wire = codec.from_save(type, saved, ctx);
+            require(wire.has_value(), wire ? "" : wire.error());
+            require(codec.to_save(type, *wire, ctx) == saved, std::format("{} save round trip", name));
+            return *wire;
+        };
+        Writer expected;
+        nbt::write_network(expected, Tag::string("Probe"));
+        for (auto name : {"custom_name", "item_name"}) {
+            const auto type = *codec.type_id(name);
+            require(round_trip(name, Tag::string(R"("Probe")")) == expected.bytes(), "remove the JSON quotes on the wire");
+            round_trip(name, Tag::string(R"({"bold":true,"color":"blue","text":"Blue"})"));
+            round_trip(name, Tag::string(R"({"extra":[" there"],"text":"Hi"})"));
+            round_trip(name, Tag::string(R"("测试 \"title\" \\")"));
+            require(!codec.from_save(type, Tag::string("Probe"), ctx), "unquoted text");
+            require(!codec.from_save(type, Tag::string(R"({"text":7})"), ctx), "invalid text");
+            require(!codec.from_save(type, Tag::string(R"({"text":"lost","unknown":1})"), ctx), "unsupported text structure");
+            require(!codec.from_save(type, Tag::string(R"("\ud800")"), ctx), "unpaired surrogate");
+            require(!codec.from_save(type, Tag::compound(), ctx), "save must be a JSON string");
+        }
+        auto lines = Tag::list(nbt::TagType::string);
+        lines.push(Tag::string(R"("note")"));
+        lines.push(Tag::string(R"({"color":"blue","italic":false,"text":"Blue"})"));
+        const auto lore = round_trip("lore", lines);
+        require(lore.front() == std::byte{2}, "wire lore count");
+        lines.push(Tag::string("broken"));
+        require(!codec.from_save(*codec.type_id("lore"), lines, ctx), "no dropping malformed lines");
+        const auto& modern = *ComponentCodec::for_protocol(772);
+        require(modern.to_save(*modern.type_id("custom_name"), expected.bytes(), open_context(772)) == Tag::string("Probe"),
+                "1.21.8 stores native NBT text");
+    });
+
+    suite.run("1.21.4 mirrored save values and supported official component bytes round-trip", [] {
+        using nbt::Tag;
+        const auto& codec = *ComponentCodec::for_protocol(769);
+        const auto ctx = open_context(769);
+        std::set<std::string_view> names{"custom_name", "item_name", "lore"};
+        const auto check = [&](std::string_view name, const Tag& saved) {
+            names.insert(name);
+            const auto type = *codec.type_id(name);
+            const auto wire = codec.from_save(type, saved, ctx);
+            require(wire.has_value(), wire ? "" : wire.error());
+            require(codec.to_save(type, *wire, ctx) == saved, std::format("mirrored {}", name));
+        };
+        auto custom = Tag::compound();
+        custom.set("abc", Tag::int_(2));
+        check("custom_data", custom);
+        require(!codec.from_save(*codec.type_id("custom_data"), Tag::int_(1), ctx), "custom data must be a compound");
+        require(!codec.from_save(*codec.type_id("enchantment_glint_override"), Tag::byte(2), ctx), "invalid boolean");
+        check("max_stack_size", Tag::int_(12));
+        check("max_damage", Tag::int_(560));
+        check("item_model", Tag::string("minecraft:sand"));
+        check("rarity", Tag::string("rare"));
+        check("repair_cost", Tag::int_(3));
+        check("enchantment_glint_override", Tag::boolean(true));
+        check("map_color", Tag::int_(119));
+        check("map_id", Tag::int_(3));
+        check("ominous_bottle_amplifier", Tag::int_(3));
+        auto dye = Tag::compound(), unbreakable = Tag::compound();
+        dye.set("rgb", Tag::int_(123));
+        check("dyed_color", dye);
+        check("unbreakable", unbreakable);
+        dye.set("show_in_tooltip", Tag::boolean(false));
+        unbreakable.set("show_in_tooltip", Tag::boolean(false));
+        check("dyed_color", dye);
+        check("unbreakable", unbreakable);
+        require(!codec.from_save(*codec.type_id("dyed_color"), Tag::int_(123), ctx), "1.21.4 dye has tooltip metadata");
+        require(!codec.from_save(*codec.type_id("trim"), Tag::compound(), ctx), "unmapped trim refused");
+        std::set<std::string_view> observed;
+        for (const auto& [command, bytes] : official_stacks("1.21.4")) {
+            Reader r(bytes);
+            require(r.varint() && r.varint(), "stack header");
+            const auto patch = codec.read(r, ctx).value();
+            for (const auto& component : patch.rest.added()) {
+                const auto name = codec.type_name(component.type);
+                if (!names.contains(name)) continue;
+                observed.insert(name);
+                const auto saved = codec.to_save(component.type, component.value, ctx);
+                require(saved && codec.from_save(component.type, *saved, ctx) == component.value, std::format("{}: {}", command, name));
+            }
+        }
+        require(observed.contains("lore") && observed.contains("dyed_color") && observed.contains("item_name"), "official stack coverage");
+    });
+
     suite.run("save forms name registry entries", [] {
         const auto& codec = *ComponentCodec::for_protocol(772);
         auto ctx = open_context(772);

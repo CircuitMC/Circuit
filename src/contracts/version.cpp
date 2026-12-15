@@ -326,7 +326,9 @@ constexpr std::array reference_v4_mechanisms{
         "Typed tickets with a level, a square and a lifetime; load and simulation levels decide each chunk's "
         "status and what runs; changes take effect in each level's chunk stage after its scheduled ticks; "
         "dropped chunks keep their pending ticks' remaining delay and resume two ticks after a reload "
-        "(ring_blocks, unload_reload). Gaps: new chunks load at once, dropped chunks unload at once."},
+        "(ring_blocks, unload_reload). Live worlds can keep a column at border for one tick after entity "
+        "activity or a block write (arrow_reload, tnt_duper_reload, tnt_reload_pending). New columns load "
+        "immediately. Variable asynchronous loading remains outside the comparison."},
     MechanismEntry{"light", l0_exact, l0_exact, harness_trace,
         "Block light and sky light from each state's emission, dampening and occlusion shape, following the "
         "blocks as they stood at the end of the previous tick, read by rules in every phase (light_spread, sky_light, "
@@ -797,7 +799,7 @@ constexpr std::array bundles{
         .generator = "empty",
         .protocol = 769,
         .data_version = 4189,
-        .save_conversion = false,
+        .save_conversion = true,
         .play_supported = true,
     },
     VersionBundle{

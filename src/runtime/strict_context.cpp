@@ -71,6 +71,11 @@ void StrictWorld::write_block(BlockPos pos, BlockState state) {
     const auto before = block(pos);
     if (before.is_unloaded()) throw std::logic_error("strict: write to unloaded block");
     active().store.write(pos, state, [this] { drop_cursor(); });
+    if (live_columns && phase == Phase::commands) {
+        auto& writes = active().command_writes;
+        const auto column = contracts::chunk_of(pos);
+        if (writes.empty() || writes.back() != column) writes.push_back(column);
+    }
 }
 
 std::int32_t StrictWorld::game_rule(std::string_view name) {
