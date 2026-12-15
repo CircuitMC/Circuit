@@ -16,6 +16,7 @@ struct ChunkPacket {
     protocol::Bytes bytes;
     // Snapshot order for the first visibility check. Empty for light.
     std::vector<contracts::EntityId> entities{};
+    std::vector<std::pair<contracts::BlockPos, std::uint8_t>> beacons{};
 };
 
 // One per world, on the simulation thread. On restore start a new view.

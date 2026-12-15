@@ -212,6 +212,33 @@ public:
 
     [[nodiscard]] std::int32_t protocol() const noexcept { return protocol_; }
     [[nodiscard]] const protocol::PacketIds& ids() const noexcept { return ids_; }
+
+    // Append one unframed packet to a caller-owned output buffer.
+    // For chunks and light, the section encoder writes the rest in place.
+    void begin_chunk(protocol::Writer& out) const;
+    void begin_light(protocol::Writer& out, std::int32_t x, std::int32_t z) const;
+    void chunk_center(protocol::Writer& out, std::int32_t x, std::int32_t z) const;
+    void chunk_batch_finished(protocol::Writer& out, std::int32_t count) const;
+    void block_update(protocol::Writer& out, WirePosition pos, std::int32_t state) const;
+    void block_event(protocol::Writer& out, WirePosition pos, std::uint8_t event, std::uint8_t param, std::int32_t block) const;
+    void level_event(protocol::Writer& out, std::int32_t event, WirePosition pos, std::int32_t data) const;
+    void block_changed_ack(protocol::Writer& out, std::int32_t sequence) const;
+    void keep_alive(protocol::Writer& out, std::int64_t id) const;
+    void take_item_entity(protocol::Writer& out, std::int32_t collected, std::int32_t collector, std::int32_t count) const;
+    void block_entity_data(protocol::Writer& out, WirePosition at, std::int32_t type, const protocol::nbt::Tag& tag) const;
+    void explosion(protocol::Writer& out, Vec3 center) const;
+    void sound(protocol::Writer& out, contracts::SoundEvent sound, contracts::BlockPos at, float pitch, std::int64_t seed) const;
+    void spawn_entity(protocol::Writer& out, std::int32_t id, Uuid uuid, std::int32_t type, Vec3 pos, float pitch,
+                      float yaw, float head_yaw, std::int32_t data, Vec3 velocity = {}) const;
+    void item_metadata(protocol::Writer& out, std::int32_t id, const WireStack& stack) const;
+    void tnt_metadata(protocol::Writer& out, std::int32_t id, std::int32_t fuse) const;
+    void orb_metadata(protocol::Writer& out, std::int32_t id, std::int32_t value) const;
+    void entity_position(protocol::Writer& out, std::int32_t id, Vec3 pos, float yaw, float pitch, bool on_ground) const;
+    void remove_entities(protocol::Writer& out, const std::vector<std::int32_t>& ids) const;
+    void container_content(protocol::Writer& out, std::int32_t window, std::int32_t state_id, const std::vector<WireStack>& slots, const WireStack& carried) const;
+    void container_slot(protocol::Writer& out, std::int32_t window, std::int32_t state_id, std::int16_t index, const WireStack& stack) const;
+    void cursor_item(protocol::Writer& out, const WireStack& stack) const;
+
     // Id of a serverbound packet name, for dispatch.
     [[nodiscard]] std::int32_t serverbound(protocol::State state, std::string_view name) const {
         return ids_.id(state, protocol::Bound::serverbound, name);

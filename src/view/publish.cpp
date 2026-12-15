@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "sessions.hpp"
+#include <circuit/gameplay/rules.hpp>
+#include <algorithm>
+#include <cmath>
+
+namespace circuit::view {
+using namespace contracts;
+using net::ConnId;
+namespace {
+constexpr auto level = DimensionId::overworld;
+protocol::WirePosition wire_pos(BlockPos p) { return {p.x, p.y, p.z}; }
+} // namespace
+
+const server::BlockPalette& Sessions::palette() {
+    if (!palette_) palette_.emplace(tables_, mapping_);
+    return *palette_;
+}
+
+void Sessions::correct(const runtime::Engine& engine, net::Outbox& out, ConnId to, BlockPos at) {
+    if (!gameplay::in_world(bundle_, at) || !view_.columns().watching(to, {level, chunk_of(at)})) return;
+    if (const auto state = engine.block(level, at)) out.send(to, wire_.block_update(wire_pos(at), palette().wire(*state)));
+}
+
+void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch) {
+    const auto beacon = [&](BlockPos pos, int levels) {
+        auto tag = protocol::nbt::Tag::compound();
+        tag.set("Levels", protocol::nbt::Tag::int_(levels));
+        return out.share(wire_.block_entity_data(wire_pos(pos), 15, tag));
+    };
+    for (const auto& [column, beacons] : batch.beacons) {
+        const auto& delivered = batch.delivered.at(column);
+        const std::vector<ConnId> ids(delivered.begin(), delivered.end());
+        for (const auto& [pos, levels] : beacons) out.send(ids, beacon(pos, levels));
+    }
+    if (published_ == engine.time()) return;
+    // Newly introduced columns already contain the final blocks and have
+    // just received any separately encoded beacon data.
+    const auto old = [&](BlockPos at) {
+        const ChunkKey column{level, chunk_of(at)};
+        auto ids = view_.columns().watchers(column);
+        if (auto sent = batch.delivered.find(column); sent != batch.delivered.end())
+            std::erase_if(ids, [&](auto id) { return sent->second.contains(id); });
+        return ids;
+    };
+    for (const auto& change : engine.changes().blocks) {
+        if (change.level != level) continue;
+        const auto ids = old(change.pos);
+        if (ids.empty()) continue;
+        protocol::Writer packet;
+        wire_.block_update(packet, wire_pos(change.pos), palette().wire(change.state));
+        out.send(ids, out.share(packet.bytes()));
+    }
+    for (const auto& [dimension, pos] : engine.changes().block_entities) {
+        if (dimension != level) continue;
+        const auto ids = old(pos);
+        if (ids.empty()) continue;
+        const auto entity = engine.block_entity(level, pos);
+        if (entity && *entity && (*entity)->kind == gameplay::BlockType::beacon)
+            out.send(ids, beacon(pos, (*entity)->levels));
+    }
+}
+
+void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& out) {
+    // Revisit only a changed camera's columns and the old and new
+    // recipients of a moved player. No all-player pair scan.
+    std::map<ConnId, std::set<ConnId>> pending;
+    const auto introduce = [&](ConnId viewer, ChunkPos at) {
+        if (auto it = cameras_.find(at); it != cameras_.end())
+            pending[viewer].insert(it->second.begin(), it->second.end());
+    };
+    for (const auto& [column, ids] : batch.delivered)
+        for (auto id : ids) introduce(id, column.pos);
+    for (auto subject : moved_) {
+        const auto at = chunk_of(block_of(players_.at(subject).position));
+        for (auto id : view_.columns().watchers({level, at})) pending[id].insert(subject);
+        const int radius = players_.at(subject).view_distance + 1;
+        for (int x = -radius; x <= radius; ++x)
+            for (int z = -radius; z <= radius; ++z) introduce(subject, {at.x + x, at.z + z});
+    }
+    for (auto id : moved_) {
+        if (auto it = followers_.find(id); it != followers_.end())
+            for (auto viewer : it->second) pending[viewer].insert(id);
+        for (const auto& [subject, _] : clients_.at(id).others) pending[id].insert(subject);
+    }
+    for (auto id : batch.forgot)
+        for (const auto& [subject, _] : clients_.at(id).others) pending[id].insert(subject);
+    for (const auto& [id, subjects] : pending) {
+        auto& client = clients_.at(id);
+        if (!client.initialized) continue;
+        const auto here = players_.at(id).position;
+        for (auto subject : subjects) {
+            if (id == subject) continue;
+            const auto& p = players_.at(subject);
+            const auto dx = p.position.x - here.x, dz = p.position.z - here.z;
+            const double limit = config_.tracking_distance;
+            auto it = client.others.find(subject);
+            if (dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {level, chunk_of(block_of(p.position))})) {
+                if (it != client.others.end()) {
+                    out.send(id, wire_.remove_entities({it->second}));
+                    followers_.at(subject).erase(id);
+                    client.others.erase(it);
+                }
+                continue;
+            }
+            if (it == client.others.end()) {
+                it = client.others.emplace(subject, view_.allocate(id)).first;
+                followers_[subject].insert(id);
+                out.send(id, wire_.spawn_entity(it->second, p.profile.uuid, tables_.entity_type("minecraft:player").value(),
+                                                p.position, p.pitch, p.yaw, p.yaw, 0));
+            } else if (moved_.contains(subject)) {
+                out.send(id, wire_.entity_position(it->second, p.position, p.yaw, p.pitch, false));
+                out.send(id, wire_.head_rotation(it->second, p.yaw));
+            } else continue;
+            server::Wire::PlayerData data{};
+            data.skin_parts = p.skin_parts;
+            data.main_hand = p.main_hand;
+            data.pose = p.sneaking ? 5 : 0;
+            out.send(id, wire_.player_data(it->second, data));
+        }
+    }
+    moved_.clear();
+}
+
+server::WireStack Sessions::stack(const ItemStack& item) const {
+    if (item.empty()) return {};
+    return {tables_.item_id(mapping_.item_name(item.item)).value(), item.count, item.damage, item.components};
+}
+
+void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
+    // Only the fingerprint of components fits in the ordered slot event.
+    // Read authoritative inventory at most once per affected client.
+    for (auto& [id, c] : clients_) {
+        if (!c.resync && !c.experience && c.dirty.empty() && c.predictions.empty()) continue;
+        const auto current = engine.player(players_.at(id).key());
+        const gameplay::PlayerInventory empty{};
+        const auto& inventory = current ? *current : empty;
+        c.items = inventory.slots;
+        const auto next = [&] { c.state = (c.state + 1) & 32767; return c.state; };
+        if (c.resync) {
+            std::vector<server::WireStack> slots;
+            slots.reserve(player_slots);
+            for (const auto& item : c.items) slots.push_back(stack(item));
+            out.send(id, wire_.container_content(0, next(), slots, stack(inventory.cursor)));
+        } else {
+            for (const auto& [slot, _] : c.predictions) c.dirty.insert(slot);
+            for (auto slot : c.dirty) {
+                const auto correct = stack(slot == player_slots ? inventory.cursor : c.items[slot]);
+                const auto prediction = c.predictions.find(slot);
+                if (prediction != c.predictions.end() && prediction->second == correct) continue;
+                if (slot == player_slots) out.send(id, wire_.cursor_item(correct));
+                else out.send(id, wire_.container_slot(0, next(), static_cast<std::int16_t>(slot), correct));
+            }
+        }
+        if (c.experience) out.send(id, wire_.set_experience(inventory.xp_progress, inventory.xp_level, inventory.xp_total));
+        c.predictions.clear();
+        c.dirty.clear();
+        c.resync = c.experience = false;
+    }
+}
+
+void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
+    view_.publish(engine, out, [&](const auto& batch) {
+        blocks(engine, out, batch);
+        participants(batch, out);
+        if (published_ == engine.time()) return;
+        ordered(engine, out, observe);
+        published_ = engine.time();
+    });
+    inventories(engine, out);
+    for (auto& [id, c] : clients_) {
+        for (auto sequence : c.acknowledgements) out.send(id, wire_.block_changed_ack(sequence));
+        c.acknowledgements.clear();
+    }
+}
+
+} // namespace circuit::view

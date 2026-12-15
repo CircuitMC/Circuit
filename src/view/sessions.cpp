@@ -55,11 +55,14 @@ void submit(CommandQueue& queue, std::initializer_list<CommandBody> group) {
 } // namespace
 
 Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& commands)
-    : config_(std::move(config)), commands_(commands), wire_(bundle.protocol), view_(bundle, self + 1, config_.soft_limit),
+    : bundle_(bundle), tables_(*protocol::ContentTables::for_protocol(bundle.protocol)),
+      mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
+      config_(std::move(config)), commands_(commands), wire_(bundle.protocol), view_(bundle, self + 1, config_.soft_limit),
       dimension_type_(server::registry_index(*server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
-    if (!config_.spawn || config_.initial_game_mode > 1 || config_.max_players < 1 || config_.view_distance < 2 ||
+    if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
+        !config_.spawn || config_.initial_game_mode > 1 || config_.max_players < 1 || config_.view_distance < 2 ||
         config_.view_distance > bundle.limits.max_ticket_radius ||
         config_.simulation_distance > bundle.limits.max_simulation_distance ||
         std::max(config_.view_distance, config_.simulation_distance) + 2 > bundle.limits.max_load_radius)
@@ -87,6 +90,17 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     const auto uuid = p.profile.uuid;
     online_.erase(uuid);
     view_.leave(id);
+    relocate(id, p.position, std::nullopt);
+    for (const auto& [subject, _] : clients_.at(id).others)
+        if (auto old = followers_.find(subject); old != followers_.end()) old->second.erase(id);
+    followers_.erase(id);
+    clients_.erase(id);
+    moved_.erase(id);
+    for (auto& [peer, other] : clients_)
+        if (const auto it = other.others.find(id); it != other.others.end()) {
+            out.send(peer, wire_.remove_entities({it->second}));
+            other.others.erase(it);
+        }
     players_.erase(it);
     const auto removed = wire_.player_info_remove({uuid});
     for (const auto& [other, _] : players_) out.send(other, removed);
@@ -142,6 +156,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out) {
         throw std::logic_error("view rejected an admitted connection");
     out.send(id, wire_.player_position(initial_position, spawn, 0, 0));
     online_.emplace(*uuid, id);
+    cameras_[chunk_of(block_of(spawn))].insert(id);
+    clients_.emplace(id, Client{now_});
+    moved_.insert(id);
     players_.emplace(id, std::move(p));
 }
 
@@ -154,6 +171,8 @@ bool Sessions::position(ConnId id, Vec3 accepted) {
     const auto center = chunk_of(block_of(accepted));
     if (center != chunk_of(block_of(p.position))) tickets(p, center, true);
     view_.move(id, {level, accepted, p.view_distance, config_.tracking_distance});
+    moved_.insert(id);
+    relocate(id, p.position, accepted);
     p.position = accepted;
     p.presence_dirty = true;
     return true;
@@ -170,6 +189,13 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     auto packet = protocol::open_packet(std::get<net::Bytes>(event.payload));
     if (!packet || packet->id < 0) return malformed();
     auto& fields = packet->fields;
+    if (packet->id == wire_.serverbound(protocol::State::play, "keep_alive")) {
+        const auto reply = fields.i64();
+        if (!reply || fields.remaining()) return malformed();
+        auto& client = clients_.at(event.from);
+        if (client.challenge == *reply && now_ - client.sent <= config_.keep_alive_timeout) client.challenge.reset();
+        return;
+    }
     const auto decoded = wire_.parse_play(packet->id, fields);
     if (!decoded) return malformed();
     if (!*decoded) return;
@@ -185,6 +211,7 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         if (!fields.boolean() || !fields.boolean()) return malformed();
         const auto particles = fields.varint();
         if (!particles || *particles < 0 || *particles > 2 || fields.remaining()) return malformed();
+        moved_.insert(p.id);
         p.skin_parts = settings->skin_parts;
         p.main_hand = settings->main_hand;
         return;
@@ -194,10 +221,15 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         if (p.awaiting_position) return;
         if (move->position && !valid_position(*move->position)) return malformed();
     }
-    dispatch(event.arrival, p, intent);
+    if ((std::holds_alternative<server::intent::UseOn>(intent) || std::holds_alternative<server::intent::Use>(intent) ||
+         std::holds_alternative<server::intent::Dig>(intent) || std::holds_alternative<server::intent::HeldSlot>(intent)) &&
+        fields.remaining()) return malformed();
+    if (dispatch) dispatch(event.arrival, p, intent);
 }
 
-std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch) {
+std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now) {
+    now_ = now;
+    for (auto& [_, client] : clients_) client.hit.reset();
     auto batch = inbox.take_batch();
     auto expected = cutoff_;
     for (const auto& event : batch.events) {
@@ -212,14 +244,33 @@ std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch
         else if (std::holds_alternative<net::Leave>(event.payload)) leave(event.from, out);
         else packet(event, out, dispatch);
     }
+    pulse(out);
     cutoff_ = batch.cutoff;
     return cutoff_;
+}
+
+void Sessions::pulse(net::Outbox& out) {
+    std::vector<ConnId> expired;
+    for (auto& [id, client] : clients_) {
+        const auto elapsed = now_ - client.sent;
+        if (client.challenge) {
+            if (elapsed > config_.keep_alive_timeout) expired.push_back(id);
+        } else if (elapsed >= config_.keep_alive_interval) {
+            client.sent = now_;
+            client.challenge = static_cast<std::int64_t>(++nonce_);
+            out.send(id, wire_.keep_alive(*client.challenge));
+        }
+    }
+    for (auto id : expired) {
+        out.kick(id, "Timed out");
+        leave(id, out);
+    }
 }
 
 void Sessions::prepare_tick() {
     for (auto& [_, p] : players_) {
         if (!p.presence_dirty) continue;
-        submit(commands_, {PlayerPresence{key(p), p.position}});
+        submit(commands_, {PlayerPresence{key(p), p.position, false, true, p.held}});
         p.presence_dirty = false;
     }
 }
