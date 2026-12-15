@@ -99,6 +99,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     const auto uuid = p.profile.uuid;
     if (avatars()) {
         const auto& client = clients_.at(id);
+        if (client.avatar && !client.avatar->known.empty()) known_attributes_[uuid] = client.avatar->known;
         departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), client.motion.has_value() || client.awaiting_resume};
     }
     online_.erase(uuid);
@@ -180,7 +181,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.number = view_.allocate_shared();
         if (fits_tickets(home, radius, config_.simulation_distance)) AvatarView::of(client.avatar).spawn = home;
         if (saved) {
-            AvatarView::of(client.avatar).returning = true;
+            auto& a = AvatarView::of(client.avatar);
+            a.returning = true;
+            if (auto past = known_attributes_.extract(*uuid)) a.known = std::move(past.mapped());
             p.held = saved->held;
             p.yaw = std::fmod(saved->yaw, 360.0f);
             p.pitch = saved->pitch;
@@ -282,6 +285,7 @@ void Sessions::request_move(Player& p, const server::intent::Move& move) {
 
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
     departures_.clear();
+    avatar_events(engine.events());
     std::vector<ConnId> lost;
     for (auto& [id, p] : players_) {
         const auto inventory = engine.player(p.key());

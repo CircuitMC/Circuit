@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "entities.hpp"
+#include <circuit/gameplay/attributes.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <chrono>
 #include <deque>
@@ -100,8 +101,12 @@ private:
     void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
     void avatar_finish(Player&, net::Outbox&);
     void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox&);
-    void avatar_strike(const contracts::TraceRecord& attacker, const contracts::TraceRecord& target,
-                       const contracts::TraceRecord* impulse, net::Outbox&);
+    void avatar_strike(std::span<const contracts::TraceRecord>&, net::Outbox&);
+    void avatar_events(std::span<const contracts::TraceRecord>);
+    void avatar_damage(Player&, contracts::Vec3, std::uint64_t, net::Outbox&);
+    void avatar_death(const Player&, gameplay::Harm, bool, const Player*, net::Outbox&);
+    void avatar_hide(Player&, bool expired, net::Outbox&);
+    void avatar_velocity(Player&, net::Outbox&);
     void send_position(Player& p, net::Outbox& out);
     void change_mode(Player& p, std::uint8_t mode, net::Outbox& out);
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
@@ -234,6 +239,7 @@ private:
     // verdict across this boundary, never the proposed coordinates.
     struct Departure { std::uint8_t held, mode; bool movement; };
     std::map<protocol::Uuid, Departure> departures_;
+    std::map<protocol::Uuid, std::set<gameplay::attributes::Attribute>> known_attributes_;
     std::map<net::ConnId, Client> clients_;
     std::set<net::ConnId> moved_;
     std::map<net::ConnId, std::set<net::ConnId>> followers_;

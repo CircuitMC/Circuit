@@ -3,6 +3,7 @@
 #include "../server/wire.hpp"
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/player.hpp>
+#include <bitset>
 #include <memory>
 #include <set>
 #include <circuit/net/link.hpp>
@@ -25,12 +26,20 @@ struct AvatarView {
         std::optional<std::uint64_t> admission{};
     };
     std::vector<contracts::PlayerEffect> effect_commands;
-    std::vector<protocol::Bytes> effect_feedback, kill_feedback;
+    std::vector<protocol::Bytes> effect_feedback, kill_feedback, beacon_sounds;
     std::optional<Use> use;
     std::optional<contracts::Vec3> spawn;
     std::optional<contracts::Tick> swing;
-    std::optional<std::uint8_t> animation;
-    bool returning{}, hold_health{};
+    std::optional<std::uint8_t> animation, released;
+    std::vector<std::pair<std::uint8_t, server::WireStack>> changed_equipment;
+    bool swapped{};
+    struct TickEvents {
+        std::vector<std::uint64_t> injuries;
+        std::bitset<contracts::player_slots> placed;
+        bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{};
+    } events;
+    bool returning{}, hold_health{}, pending_death{};
+    std::uint8_t dead_ticks{}, worn_slots{};
     std::int32_t charge{};
     std::int32_t shield_wait{}, fruit_wait{};
     bool flying{};

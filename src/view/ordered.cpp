@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "avatar.hpp"
 #include <algorithm>
 #include <bit>
 #include <stdexcept>
@@ -122,6 +123,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (!ids.empty()) out.send(ids, out.share(bytes));
     };
     std::optional<ConnId> clicking, closing;
+    std::optional<BlockPos> powering;
     struct HandAction {
         ConnId id;
         std::uint8_t slot;
@@ -215,8 +217,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             auto ids = nearby(center, 16);
             if (auto except = online_.find({e.b, e.c}); except != online_.end()) std::erase(ids, except->second);
             const auto bits = static_cast<std::uint32_t>(e.a >> 32);
-            send(ids, wire_.sound(static_cast<SoundEvent>(e.a & 255), pos, bits ? std::bit_cast<float>(bits) : 1.0f,
-                                  static_cast<std::int64_t>(sound_seed_++)));
+            const auto sound = static_cast<SoundEvent>(e.a & 255);
+            const auto packet = wire_.sound(sound, pos, bits ? std::bit_cast<float>(bits) : 1.0f,
+                                            static_cast<std::int64_t>(sound_seed_++));
+            // The cycle's powers are inputs of the next simulation tick.
+            // Their packets precede the ambient sound of that cycle.
+            if (powering == pos && (sound == SoundEvent::beacon_ambient || sound == SoundEvent::beacon_activate)) {
+                for (const auto id : ids) AvatarView::of(clients_.at(id).avatar).beacon_sounds.push_back(packet);
+            } else send(ids, packet);
             break;
         }
         case block_event_queued:
@@ -248,7 +256,10 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto& target = events[i + 1];
             const auto* impulse = i + 2 < events.size() && events[i + 2].kind == player_impulse ? &events[i + 2] : nullptr;
             if (bool(target.c & strike::impulse) != bool(impulse)) throw std::logic_error("missing impulse");
-            avatar_strike(e, target, impulse, out);
+            if (!(target.c & (strike::secondary | strike::thorns))) {
+                auto group = std::span{events}.subspan(i);
+                avatar_strike(group, out);
+            }
             break;
         }
         case player_slot_changed: case player_experience_changed: case player_level_reached: {
@@ -303,8 +314,10 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 const auto duration = static_cast<int>((9 + e.a * 2) * 20);
                 const auto apply = [&](std::uint64_t effect, int amplifier) {
                     if (avatars()) {
-                        if (p.profile.game_mode != 3)
-                            admit(PlayerEffect{p.key(), static_cast<std::uint8_t>(effect - 1), amplifier, duration, false, true}, {id});
+                        auto& a = AvatarView::of(clients_.at(id).avatar);
+                        if (p.profile.game_mode == 3 || !a.previous || a.previous->living.dead) return;
+                        powering = pos;
+                        admit(PlayerEffect{p.key(), static_cast<std::uint8_t>(effect - 1), amplifier, duration, false, true}, {id});
                     } else out.send(id, wire_.update_mob_effect(p.number, static_cast<int>(effect - 1), amplifier, duration, 7));
                 };
                 apply(e.b, e.a >= 4 && e.b == e.c);
