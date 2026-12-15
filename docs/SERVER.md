@@ -17,7 +17,7 @@ Use `--game-version java-1.21.4` and a separate world directory for 1.21.4. Circ
 
 ## What to expect
 
-New overworld columns have one stone layer. Protocol clients can join, confirm their initial position, receive chunks and light, see nearby entities, use basic inventory actions and place or break supported blocks. Local tests with two simultaneous connections cover block updates, prediction acknowledgements and restart with saved changes on both versions.
+By default, new overworld columns have one stone layer. For a layered surface, configure a [flat overworld](#layered-flat-overworld). Protocol clients can join, confirm their initial position, receive chunks and light, see nearby entities, use basic inventory actions and place or break supported blocks. Local tests with two simultaneous connections cover block updates, prediction acknowledgements and restart with saved changes on both versions.
 
 The default rules check basic movement distance and world boundaries. Players keep their inventory across a saved restart and return to the world spawn on each login. The default mode is survival. Set `game-mode=creative` in a configuration file for creative inventory actions. Players can use their inventory, recipe book and workstations. Full survival gameplay remains under development.
 
@@ -67,12 +67,26 @@ game-rule.spawnChunkRadius=1
 | `allow-local-commands` | `false` | Give every connected player access to the local testing commands. Requires offline login and a literal `127.0.0.1` or `::1` bind address |
 | `difficulty` | `easy` | `peaceful`, `easy`, `normal` or `hard` |
 | `seed`, `floor-y` | 1, −61 | New worlds retain these values across restarts |
+| `level-type`, `generator-settings` | Unset | Set both for a [layered flat overworld](#layered-flat-overworld) |
 | `game-rule.<name>` | Bundle defaults | Initial boolean or integer rule value for a new world |
 | `world-directory` | Unset | Save directory, equivalent to `--world` |
 | `autosave-ticks`, `log-sync-ticks` | 6000, 20 | Checkpoint and input-log synchronization intervals |
 | `entity-namespace` | Unset | Persistent identity UUID, equivalent to `--entity-namespace` |
 | `player-rules` | `false` | Save player state and validate movement. Requires `entity-namespace` |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
+
+### Layered flat overworld
+
+For either supported version, add these lines to a new world's Circuit configuration. Keep the JSON on one line. This example places bedrock at Y −64, dirt at −63 and −62, and a grass block at −61.
+
+```properties
+level-type=minecraft:flat
+generator-settings={"biome":"minecraft:plains","lakes":false,"features":false,"structure_overrides":[],"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}
+```
+
+Provide each setting once and omit `floor-y`. The generator requires the five fields shown, with the same plains biome, disabled features and lakes, and empty structure list. JSON object fields can appear in any order. The value is limited to 128 KiB. Other biomes, noise terrain and structure generation are outside this option.
+
+List layers from bottom to top. Each layer needs a positive integer `height` written in decimal digits and a `block` with the `minecraft:` prefix. The supported names are `air`, `bedrock`, `cobblestone`, `dirt`, `glass`, `grass_block`, `obsidian`, `sandstone` and `stone`. Blocks use their default states. Air layers can create gaps. The top layer must be solid, with at least two blocks of space above it. On both versions the total height limit is 382 blocks.
 
 ## Saves and entity IDs
 

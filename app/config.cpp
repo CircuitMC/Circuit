@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "config.hpp"
+#include <circuit/auth/json.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <algorithm>
@@ -18,6 +19,52 @@ template<class T> T number(std::string_view text, T low, T high) {
     if (error != std::errc{} || p != end || n < low || n > high)
         throw std::invalid_argument("number outside supported range");
     return n;
+}
+
+using auth::Json;
+
+const Json& field(const Json& object, std::string_view name, Json::Kind type) {
+    const auto* value = object.find(name);
+    if (!value || value->kind() != type)
+        throw std::invalid_argument("generator-settings: missing or invalid " + std::string(name));
+    return *value;
+}
+
+gameplay::FlatLayers parse_flat_layers(std::string_view text) {
+    if (text.size() > 128 * 1024) throw std::invalid_argument("generator-settings exceeds 128 KiB");
+    const auto json = Json::parse(text, 3);
+    if (!json) throw std::invalid_argument("generator-settings: " + json.error());
+
+    // Json stores numbers as doubles. Check integer spelling before a rounded
+    // fraction can be mistaken for a whole block. Ignore escaped string data.
+    bool quoted = false;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (quoted && text[i] == '\\') ++i;
+        else if (text[i] == '"') quoted = !quoted;
+        else if (!quoted && text[i] >= '0' && text[i] <= '9' && i + 1 < text.size() &&
+                 (text[i + 1] == '.' || text[i + 1] == 'e' || text[i + 1] == 'E'))
+            throw std::invalid_argument("flat layer heights require integer literals");
+    }
+
+    // Exact member counts plus all required fields exclude duplicate and unknown keys.
+    if (json->members().size() != 5)
+        throw std::invalid_argument("generator-settings needs exactly biome, lakes, features, structure_overrides and layers");
+    if (field(*json, "biome", Json::Kind::string).as_string() != "minecraft:plains" ||
+        field(*json, "lakes", Json::Kind::boolean).as_bool() || field(*json, "features", Json::Kind::boolean).as_bool() ||
+        !field(*json, "structure_overrides", Json::Kind::array).items().empty())
+        throw std::invalid_argument("flat generation requires plains without lakes, features or structures");
+    const auto& layers = field(*json, "layers", Json::Kind::array).items();
+    if (layers.empty()) throw std::invalid_argument("generator-settings needs a nonempty layer list");
+    gameplay::FlatLayers result;
+    result.reserve(layers.size());
+    for (const auto& layer : layers) {
+        if (layer.members().size() != 2) throw std::invalid_argument("a flat layer needs exactly block and height");
+        const auto& block = field(layer, "block", Json::Kind::string).as_string();
+        const auto height = field(layer, "height", Json::Kind::number).as_number();
+        if (height < 1 || height > INT32_MAX) throw std::invalid_argument("flat layer height outside supported range");
+        result.push_back({block, static_cast<std::int32_t>(height)});
+    }
+    return result;
 }
 
 entity::Uuid world_namespace(const std::string& text) {
@@ -69,8 +116,17 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "log-sync-ticks") sync = number(value, 1, 1200);
     else if (key == "vanilla-server-jar") packs.vanilla_jar = value;
     else if (key == "data-pack") packs.packs.emplace_back(value);
-    else if (key == "floor-y") floor_y = number(value, -2048, 2047);
-    else if (key == "seed") seed = number<std::uint64_t>(value, 0, INT64_MAX);
+    else if (key == "floor-y") {
+        floor_y = number(value, -2048, 2047);
+        explicit_floor = true;
+    } else if (key == "level-type") {
+        if (flat_type || value != "minecraft:flat")
+            throw std::invalid_argument("expected a single level-type=minecraft:flat");
+        flat_type = true;
+    } else if (key == "generator-settings") {
+        if (!flat_layers.empty()) throw std::invalid_argument("duplicate generator-settings");
+        flat_layers = parse_flat_layers(value);
+    } else if (key == "seed") seed = number<std::uint64_t>(value, 0, INT64_MAX);
     else if (key.starts_with("game-rule.") && key.size() > 10)
         rules[std::string(key.substr(10))] = value == "true" ? 1 : value == "false" ? 0 : number(value, INT32_MIN, INT32_MAX);
     else throw std::invalid_argument("unknown config key " + std::string(key));
@@ -85,7 +141,14 @@ const contracts::VersionBundle& Config::bundle() const {
                                            : contracts::BundleRegistry::select_for_simulation(version);
     if (!selected) throw std::invalid_argument("no executable rules for " + version);
     const auto& b = **selected;
-    if (!b.world.contains_y(floor_y) || !b.world.contains_y(floor_y + 2))
+    const bool has_layers = !flat_layers.empty();
+    if (flat_type != has_layers)
+        throw std::invalid_argument("level-type=minecraft:flat and generator-settings must be specified together");
+    if (has_layers) {
+        if (explicit_floor) throw std::invalid_argument("flat layers cannot be combined with floor-y");
+        if (auto column = gameplay::expand_flat_layers(b, flat_layers); !column)
+            throw std::invalid_argument(column.error());
+    } else if (!b.world.contains_y(floor_y) || !b.world.contains_y(floor_y + 2))
         throw std::invalid_argument("floor-y must leave room for spawn");
     for (const auto& [name, value] : rules)
         if (!gameplay::check_game_rule(b, {name, value}))
