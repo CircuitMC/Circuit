@@ -131,19 +131,18 @@ struct EffectUpdates {
     }
 };
 
-void effects_changed(const Sessions::Player& p, const Wire& wire, net::Outbox& out,
-                     const std::vector<effects::Effect>& before, const std::vector<effects::Effect>& now,
-                     Changed& changed, bool returning, bool& periodic) {
+void effects_changed(EffectUpdates& updates, const std::vector<effects::Effect>& before,
+                     const std::vector<effects::Effect>& now, bool returning, bool& periodic) {
     for (const auto& old : before) {
         if (std::ranges::find(now, old.id, &effects::Effect::id) == now.end()) {
             auto prior = old;
             const auto expired = effects::tick(prior);
             if (expired.ended && expired.next) {
                 const auto& level = prior.levels.front();
-                out.send(p.id, wire.update_mob_effect(p.number, old.id, level.amplifier, 0, flags(level, false)));
+                updates.send(updates.wire.update_mob_effect(updates.p.number, old.id, level.amplifier, 0, flags(level, false)));
             }
-            changed.insert(old.id);
-            out.send(p.id, wire.remove_mob_effect(p.number, old.id));
+            updates.changed.insert(old.id);
+            updates.send(updates.wire.remove_mob_effect(updates.p.number, old.id));
         }
     }
     for (const auto& e : now) {
@@ -161,9 +160,9 @@ void effects_changed(const Sessions::Player& p, const Wire& wire, net::Outbox& o
         }
         // Presentation precedes countdown for an addition or refresh.
         if (!stepped && duration >= 0 && duration < INT32_MAX) ++duration;
-        if (refresh) changed.insert(e.id);
+        if (refresh) updates.changed.insert(e.id);
         else periodic = true;
-        out.send(p.id, wire.update_mob_effect(p.number, e.id, level.amplifier, duration, flags(level, added && !returning)));
+        updates.send(updates.wire.update_mob_effect(updates.p.number, e.id, level.amplifier, duration, flags(level, added && !returning)));
     }
 }
 
@@ -359,7 +358,8 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     }
     a.effect_commands.clear();
     for (auto& packet : a.effect_feedback) updates.send(std::move(packet));
-    updates.deferred = nullptr;
+    // All subsequent effect transitions share this delivery order. An
+    // instant effect or milk can remove a deferred grant in the same tick.
     a.effect_feedback.clear();
     // Nutrition is shown when use completes. The first periodic action of
     // a newly consumed effect follows the release and the inventory change.
@@ -477,7 +477,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     a.kill_feedback.clear();
     bool periodic{};
     if (!life.dead || before->effects != life.effects)
-        effects_changed(p, wire_, out, before->effects, life.effects, changes, fresh && a.returning, periodic);
+        effects_changed(updates, before->effects, life.effects, fresh && a.returning, periodic);
     for (const auto& packet : a.beacon_sounds) out.send(p.id, packet);
     a.beacon_sounds.clear();
     // The preceding tick's effect, air and health metadata follows the

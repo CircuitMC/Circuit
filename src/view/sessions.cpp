@@ -332,6 +332,14 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
+        // Input processing uses the requested slot and mode immediately.
+        // An earlier command in this batch may already have killed this
+        // player. Restore the accepted values even while awaiting respawn.
+        if (p.held != avatar.held) {
+            p.held = avatar.held;
+            out.send(id, wire_.set_held_slot(p.held));
+        }
+        if (p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
         const auto* previous = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
         const bool respawn = previous && previous->living.dead && !avatar.living.dead;
         const bool died = previous && !previous->living.dead && avatar.living.dead;

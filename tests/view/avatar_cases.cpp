@@ -8,6 +8,169 @@ constexpr PlayerKey other{2, 9};
 
 ItemStack item(std::string_view id) { return {items::by_name(id).value(), 1}; }
 
+net::ConnId join_peer(Host& h, PlayerKey key, const char* name, double x, double z) {
+    auto peer = h.network.connect(h.bundle.protocol);
+    const auto id = peer->id();
+    h.network.admit({peer, {protocol::Uuid{key.hi, key.lo}.text(), name, false, {}}, "en_us", 2, 127, 1});
+    h.network.receive(id, h.play("accept_teleportation").varint(1).take());
+    h.tick();
+    h.network.receive(id, h.play("move_player_pos").f64(x).f64(0).f64(z).u8(1).take());
+    h.tick();
+    return id;
+}
+
+CIRCUIT_TEST("avatar batch keeps sweep deaths and reflected hits when the main target leaves") {
+    constexpr PlayerKey third{3, 12};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {}).value());
+        auto game = std::make_shared<GameData>();
+        game->enchantments_of = [](const auto&, bool) {
+            return std::vector<std::pair<std::uint32_t, int>>{{8, 1}};
+        };
+        auto& helmet = game->enchantment_effects[8];
+        helmet.slots = enchantments::slot_bit(equipment::Slot::head);
+        auto& reflect = helmet.post_attack.emplace_back();
+        reflect.enchanted = enchantments::Party::victim;
+        auto& spikes = reflect.effects.emplace_back();
+        spikes.kind = enchantments::EntityEffect::Kind::damage;
+        spikes.damage_type = "minecraft:thorns";
+        spikes.a.a = spikes.b.a = 2;
+        data->game = game;
+        Host h(version, player_rules, nullptr, 0, false, data, false, 3);
+        h.join();
+        h.tick({SetDifficulty{2}, SetGameRule{"naturalRegeneration", 0}, SetPlayerSlot{player, 36, item("minecraft:iron_sword")}});
+        const auto bob = join_peer(h, other, "Bob", 2.5, 0.5);
+        const auto carol = join_peer(h, third, "Carol", 2.5, 1.5);
+        h.move(0.5);
+        h.tick({SetPlayerSlot{other, 5, item("minecraft:iron_helmet")},
+                PlayerHurt{third, 19, static_cast<std::uint8_t>(Harm::magic)}});
+        for (int i = 0; i < 24; ++i) h.tick();
+        const auto damage = h.packet("damage_event"), motion = h.packet("set_entity_motion");
+        const auto killed = h.packet("player_combat_kill");
+        std::size_t offset{};
+        h.selected(carol, offset, {});
+        h.selected({});
+        h.input(h.play("interact").varint(2).varint(1).boolean(false).take());
+        h.network.leave(bob);
+        h.tick();
+        require(!h.sessions.find(bob), "primary target left this batch");
+        require(h.engine->player(third)->avatar->living.dead, "sweep committed before departure");
+        require(h.engine->player(player)->avatar->living.health == 18, "thorns committed before departure");
+        const auto number = h.sessions.find(carol)->number;
+        const auto belongs = [](const Bytes& frame, int kind, int entity) {
+            auto packet = protocol::open_packet(frame).value();
+            return packet.id == kind && packet.fields.varint().value() == entity;
+        };
+        const auto impact = h.selected(carol, offset, {damage, killed, motion});
+        require(impact.size() >= 3 && belongs(impact[0], damage, number) && belongs(impact[1], killed, number) &&
+                std::ranges::any_of(impact, [&](const auto& frame) { return belongs(frame, motion, number); }),
+                "remaining target sees the damage, death screen and knockback");
+        const auto hits = h.selected({damage});
+        require(hits.size() == 2 && belongs(hits[0], damage, number) &&
+                belongs(hits[1], damage, h.sessions.find(h.id)->number),
+                "attacker observes the sweep and its own reflected damage");
+    }
+}
+
+CIRCUIT_TEST("avatar batch corrects a rejected hotbar selection before respawn") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 0, true);
+        h.join();
+        h.tick();
+        h.input(h.play("set_carried_item").i16(2).take());
+        h.tick();
+        const auto held = h.packet("set_held_slot");
+        h.selected({held});
+        h.command("kill @s");
+        h.input(h.play("set_carried_item").i16(4).take());
+        h.tick();
+        const auto dead = h.engine->player(player)->avatar.value();
+        require(dead.living.dead && dead.held == 2, "selection after death was rejected");
+        require(h.sessions.find(h.id)->held == 2 && h.selected({held}) == std::vector<Bytes>{h.wire.set_held_slot(2)},
+                "correct the displayed and session slot");
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        h.confirm(2);
+        h.tick({SetPlayerSlot{player, 38, item("minecraft:apple")}});
+        h.input(h.play("player_action").varint(6).position({0, 0, 0}).i8(0).varint(2).take());
+        h.tick();
+        require(h.engine->player(player)->slots[offhand_slot] == item("minecraft:apple") && h.selected({held}).empty(),
+                "the authoritative slot works after respawn without a second correction");
+    }
+}
+
+CIRCUIT_TEST("avatar batch restores game mode, abilities and tracking after a rejected mode change") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 0, true);
+        h.join();
+        h.tick();
+        const auto bob = join_peer(h, other, "Bob", 2.5, 0.5);
+        h.command("kill @s");
+        h.tick();
+        require(h.engine->player(player)->avatar->living.dead, "body awaiting respawn");
+        const auto abilities = h.packet("player_abilities"), mode = h.packet("game_event");
+        const auto info = h.packet("player_info_update");
+        std::size_t offset{};
+        h.selected(bob, offset, {});
+        h.selected({});
+        for (const auto name : {"spectator", "creative"}) {
+            h.network.receive(bob, h.play("chat_command").string(std::string("gamemode ") + name + " Alice", 32767).take());
+            h.tick();
+            const auto* actor = h.sessions.find(h.id);
+            require(h.engine->player(player)->avatar->game_mode == 0 && actor->profile.game_mode == 0,
+                    "a dead player's mode remains authoritative");
+            const auto changes = h.selected({abilities, mode});
+            require(changes.size() >= 3 && changes[changes.size() - 2] == h.wire.game_event(3, 0) &&
+                    changes.back() == h.wire.player_abilities(0, 0.05f, 0.1f), "restore game mode and abilities");
+            const auto updates = h.selected(bob, offset, {info, h.packet("add_entity")});
+            require(std::ranges::find(updates, h.wire.player_info_game_mode(actor->profile.uuid, 0)) != updates.end(),
+                    "observer receives corrected game mode");
+            if (std::string_view{name} == "spectator")
+                require(std::ranges::any_of(updates, [&](const auto& frame) {
+                    return protocol::open_packet(frame)->id == h.packet("add_entity");
+                }), "observer tracks the body again");
+            require(h.queue.drain().empty(), "presentation never issues another mode request");
+        }
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        h.confirm(2);
+        h.tick();
+        require(!h.engine->player(player)->avatar->living.dead && h.sessions.find(h.id)->profile.game_mode == 0,
+                "respawn keeps survival");
+    }
+}
+
+CIRCUIT_TEST("avatar batch sends a post-attack effect before its instant or milk removal") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool milk : {false, true}) {
+            Host h(version, player_rules, nullptr, 0, true);
+            h.join();
+            h.tick();
+            join_peer(h, other, "Bob", 2.5, 0.5);
+            if (milk) {
+                h.tick({SetPlayerSlot{player, 36, item("minecraft:milk_bucket")}});
+                h.input(h.play("use_item").varint(0).varint(2).f32(0).f32(0).take());
+                for (int i = 0; i < 31; ++i) h.tick();
+            }
+            const auto kinds = std::vector{h.packet("update_mob_effect"), h.packet("remove_mob_effect")};
+            h.selected(kinds);
+            h.input(h.play("interact").varint(2).varint(1).boolean(false).take());
+            h.command(milk ? "effect give @s speed" : "effect give @s instant_health");
+            h.tick();
+            const auto effect = effects::id(milk ? "speed" : "instant_health").value();
+            const auto state = h.engine->player(player).value();
+            require(state.avatar->living.effects.empty(), "no lasting effect");
+            if (milk) require(state.slots[36] == item("minecraft:bucket"), "milk finished in the grant tick");
+            require(h.selected(kinds) == std::vector<Bytes>{h.wire.update_mob_effect(1, effect, 0, milk ? 600 : 1, 14),
+                                                          h.wire.remove_mob_effect(1, effect)},
+                    "add precedes removal");
+            h.tick();
+            require(h.selected(kinds).empty(), "no delayed ghost effect");
+        }
+    }
+}
+
 CIRCUIT_TEST("avatar presentation sends fresh data before health and only changed attributes after the batch") {
     using attributes::Attribute;
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
