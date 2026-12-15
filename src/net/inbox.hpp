@@ -2,7 +2,7 @@
 #pragma once
 #include <circuit/net/link.hpp>
 #include <circuit/protocol/framing.hpp>
-#include <pace/cancellation.hpp>
+#include <pace/runtime/cancellation.hpp>
 #include <map>
 #include <mutex>
 

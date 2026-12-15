@@ -40,9 +40,9 @@ The first generation is available at the tag `pre-refactor`. The current [offlin
 
 - Linux x86_64.
 - xmake 3.0 or later and a C++23 compiler with `std::expected`; GCC 13 is verified. Clang 18 with libstdc++ 13 does not provide `std::expected`; use GCC, Clang 19 or later, or libc++.
-- zlib and OpenSSL 3 development files.
+- zlib development files and the tools to build OpenSSL, including Perl and make.
 - Bash, Python 3 and standard POSIX utilities for local maintenance.
-- PACE, the network library, comes as the xmake package `pace` at the exact release `xmake.lua` names (0.6.0), with TLS on and HTTP and WebSocket off. Its OpenSSL dependency is resolved to the system library, so the process has one OpenSSL. In the `asan`, `ubsan` and `tsan` modes PACE is built with the same sanitizer, as a separate package build. Several worktrees share one package cache (`XMAKE_GLOBALDIR`); configure each mode once, one at a time, before lanes build in parallel.
+- Circuit pins the official xmake package `pace` to 1.2.0 and builds it with C++23 and TLS. The PACE HTTP client, HTTP protocols, WebSocket and WebTransport are disabled. Circuit and PACE use the same xmake package for OpenSSL 3.5.7. If an existing package index predates PACE 1.2.0, run `xmake repo -u` after setting `XMAKE_GLOBALDIR`. In the `asan`, `ubsan` and `tsan` modes PACE is built with the same sanitizer, as a separate package build. Several worktrees share one package cache (`XMAKE_GLOBALDIR`). Configure each mode once, one at a time, before lanes build in parallel.
 
 ## Build
 

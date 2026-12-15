@@ -14,8 +14,8 @@ set_policy("build.fence", true)
 
 -- PACE, the network library (networking only; the compute scheduler is
 -- Circuit's own). An exact release: only the integrator moves it.
-local pace_version = "0.6.0"
-local pace_configs = {tls = true, http1 = false, websocket = false}
+local pace_version = "1.2.0"
+local pace_configs = {cxxstandard = "cxx23", tls = true, http1 = false, http_client = false, websocket = false, webtransport = false}
 -- The recipe builds release objects whatever the consumer's mode is; the
 -- current mode's sanitizer is passed to PACE so that its objects are
 -- instrumented like Circuit's.
@@ -26,9 +26,10 @@ if pace_sanitizer then
     pace_configs.ldflags = "-fsanitize=" .. pace_sanitizer
 end
 add_requires("pace " .. pace_version, {configs = pace_configs})
--- One OpenSSL in the process: the recipe's openssl3 dependency is the system
--- library that circuit_auth, circuit_data and circuit_storage link.
-add_requireconfs("pace.openssl3", {system = true, version = "3.x", override = true})
+-- Use the same libcrypto for PACE and Circuit. PACE 1.2 requires
+-- APIs absent from the OpenSSL 3.0 headers on some distributions.
+add_requires("openssl3 3.5.7", {system = false})
+add_requireconfs("pace.openssl3", {system = false, version = "3.5.7", override = true})
 
 add_includedirs("include")
 if is_plat("linux") then add_syslinks("pthread") end
@@ -49,7 +50,7 @@ target("circuit_entity")
     set_kind("static")
     add_files("src/entity/*.cpp")
     add_deps("circuit_gameplay")
-    add_syslinks("crypto", {public = true})
+    add_packages("openssl3", {public = true})
 target_end()
 
 -- The engine facade (include/circuit/runtime/engine.hpp) and, as it grows,
@@ -81,7 +82,7 @@ target_end()
 target("circuit_auth")
     set_kind("static")
     add_files("src/auth/*.cpp")
-    add_syslinks("ssl", "crypto", {public = true})
+    add_packages("openssl3", {public = true})
 target_end()
 
 -- Data packs: the official jar's built-in pack, pack directories and archives.
@@ -89,7 +90,8 @@ target("circuit_data")
     set_kind("static")
     add_files("src/data/*.cpp")
     add_deps("circuit_auth", "circuit_contracts")
-    add_syslinks("z", "crypto", {public = true})
+    add_syslinks("z", {public = true})
+    add_packages("openssl3", {public = true})
 target_end()
 
 -- Durable storage: checkpoints, the write-ahead log and the world directory.
@@ -97,7 +99,7 @@ target("circuit_storage")
     set_kind("static")
     add_files("src/storage/*.cpp")
     add_deps("circuit_protocol", "circuit_gameplay", "circuit_entity")
-    add_syslinks("crypto", {public = true})
+    add_packages("openssl3", {public = true})
 target_end()
 
 -- circuit-trace fixtures: format, content mapping, evaluation and recording.
@@ -257,7 +259,6 @@ target("circuit-server")
     set_kind("binary")
     add_files("app/*.cpp")
     add_deps("circuit_net")
-    add_syslinks("ssl", "crypto")
 target_end()
 
 -- Records, checks and compares circuit-trace fixtures on the oracle
@@ -273,6 +274,7 @@ target("net_tests")
     set_kind("binary")
     set_default(false)
     add_files("tests/net/*.cpp")
+    -- Observe descriptor exhaustion inside PACE's accept loop in the test process only.
+    add_ldflags("-Wl,--wrap=accept4", "-Wl,--wrap=accept", {force = true})
     add_deps("circuit_net")
-    add_syslinks("ssl", "crypto")
 target_end()

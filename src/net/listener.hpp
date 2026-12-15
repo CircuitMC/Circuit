@@ -5,8 +5,7 @@
 #include <circuit/auth/crypto.hpp>
 #include <circuit/net/link.hpp>
 #include <circuit/protocol/framing.hpp>
-#include <pace/tcp.hpp>
-#include <atomic>
+#include <pace/net/tcp.hpp>
 #include <chrono>
 #include <cstdint>
 #include <expected>
@@ -67,7 +66,6 @@ public:
     void stop();
     // On the owning loop, give already-admitted clients a final disconnect.
     pace::task<void> shutdown();
-    [[nodiscard]] std::size_t accept_retries() const { return retries_.load(); }
 
 private:
     void end_accept();
@@ -85,7 +83,6 @@ private:
     pace::tcp::listener listener_;
     pace::cancellation_source accepting_, stopping_;
     pace::io_context::timer_handle retry_;
-    std::atomic<std::size_t> retries_{};
     bool started_{};
     PlayHost& host_;
     BoundedInbox* inbox_;

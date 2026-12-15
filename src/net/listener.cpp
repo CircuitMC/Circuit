@@ -5,7 +5,7 @@
 #include "outbox.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/protocol/packets.hpp>
-#include <pace/operation.hpp>
+#include <pace/runtime/operation.hpp>
 #include <array>
 #include <format>
 #include <stdexcept>
@@ -40,7 +40,7 @@ pace::task<void> pause_reader(pace::cancellation_token drained) {
     try {
         co_await pace::with_cancellation(drained, wait_for_drain());
     } catch (const std::system_error& error) {
-        if (error.code() != std::errc::operation_canceled || !drained.stop_requested()) throw;
+        if (error.code() != std::errc::operation_canceled || !drained.cancelled()) throw;
     }
     (co_await pace::this_task::cancellation()).throw_if_cancelled();
 }
@@ -108,7 +108,7 @@ std::unique_ptr<Outbox> Listener::outbox() const {
 }
 
 void Listener::start() {
-    if (started_ || accepting_.token().stop_requested()) return;
+    if (started_ || accepting_.token().cancelled()) return;
     listener_.context().spawn(accept());
     started_ = true;
 }
@@ -138,35 +138,34 @@ pace::task<void> Listener::accept() {
     auto& io = listener_.context();
     // Bound synchronous completions on a busy listener. A fresh root
     // gives other ready tasks a turn and bounds stack use on GCC 13.
-    for (unsigned i = 0; i < 32 && !accepting_.token().stop_requested(); ++i) {
+    for (unsigned i = 0; i < 32 && !accepting_.token().cancelled(); ++i) {
         std::optional<pace::tcp::stream> socket;
         try {
             socket.emplace(co_await listener_.accept());
         } catch (const std::system_error& e) {
-            if (accepting_.token().stop_requested() || io.stopped()) co_return;
+            if (accepting_.token().cancelled() || io.stopped()) co_return;
             if (!transient_accept(e.code())) throw;
-            ++retries_;
             retry_ = io.call_after(25ms, [this] {
-                if (!accepting_.token().stop_requested()) listener_.context().spawn(accept());
+                if (!accepting_.token().cancelled()) listener_.context().spawn(accept());
             });
             co_return;
         }
         if (!available_) continue; // refuse without reading or allocating a connection task
         io.spawn(connection(Permit(available_), std::move(*socket), pace::deadline::after(timeout_)));
     }
-    if (!accepting_.token().stop_requested()) io.spawn(accept());
+    if (!accepting_.token().cancelled()) io.spawn(accept());
 }
 
 pace::task<void> Listener::connection(Permit permit, pace::tcp::stream socket, pace::deadline deadline) {
     PacketStream stream(std::move(socket));
     std::optional<JoinRequest> request;
     try {
-        request = co_await pace::with_options(negotiate(stream), {.cancellation = accepting_.token(), .deadline = deadline});
+        request = co_await pace::with_options({.cancellation = accepting_.token(), .deadline = deadline}, negotiate(stream));
     } catch (const std::system_error&) {
         // Read/write failure, deadline or shutdown affects only this client.
         co_return;
     }
-    if (!request || accepting_.token().stop_requested()) co_return;
+    if (!request || accepting_.token().cancelled()) co_return;
     const auto id = ids_.acquire();
     if (!id) co_return;
     auto peer = std::make_shared<ConnectionPeer>(*id, login_->protocol_number());
@@ -201,22 +200,22 @@ pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id) {
     BoundedInbox::Room room;
     std::size_t bytes = 0;
     for (unsigned i = 0; i < 32 && bytes < 64 * 1024; ++i) {
-        if (stopping_.token().stop_requested()) co_return false;
+        if (stopping_.token().cancelled()) co_return false;
         if (inbox_ && (!room.packets || !room.bytes)) {
             // Once either quota is full, stop before decoding or reading
             // another frame. TCP can then apply back pressure to this peer.
             room = inbox_->room_for(id, 1);
-            if (room.drained.stop_possible()) co_await pause_reader(room.drained);
+            if (room.drained.can_be_cancelled()) co_await pause_reader(room.drained);
         }
         auto packet = co_await stream.read();
-        if (!packet || !protocol::open_packet(*packet) || stopping_.token().stop_requested()) co_return false;
+        if (!packet || !protocol::open_packet(*packet) || stopping_.token().cancelled()) co_return false;
         if (inbox_) {
             // A packet may fit the limit but exceed the remaining room.
             // Keep only this decoded packet until the current prefix is taken.
             if (packet->size() > room.bytes) {
                 if (packet->size() > inbox_->limits_.bytes) co_return false;
                 room = inbox_->room_for(id, packet->size());
-                if (room.drained.stop_possible()) co_await pause_reader(room.drained);
+                if (room.drained.can_be_cancelled()) co_await pause_reader(room.drained);
             }
             --room.packets;
             room.bytes -= packet->size();
@@ -274,8 +273,7 @@ pace::task<void> Listener::write(std::shared_ptr<Session> session) {
     }
     try {
         const auto& frames = batch.count == 1 ? *batch.frames.front() : joined;
-        co_await pace::with_options(session->stream.write(frames),
-                                    {.cancellation = session->closing.token(), .deadline = batch.deadline});
+        co_await pace::with_options({.cancellation = session->closing.token(), .deadline = batch.deadline}, session->stream.write(frames));
     } catch (const std::system_error&) {
         finish(*session);
         co_return;

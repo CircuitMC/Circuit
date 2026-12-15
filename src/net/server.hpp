@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <atomic>
 #include "inbox.hpp"
 #include "listener.hpp"
 #include <vector>
@@ -21,7 +22,6 @@ public:
 
     const std::vector<pace::tcp::endpoint>& endpoints() const { return endpoints_; }
     std::unique_ptr<Outbox> outbox() const;
-    std::size_t accept_retries(std::size_t endpoint_index) const;
     void start();
     // Poll on each service turn, even during a freeze. Signal handling is
     // process-wide and opt-in. Only one server may own SIGINT/SIGTERM.

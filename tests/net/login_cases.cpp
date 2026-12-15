@@ -7,9 +7,9 @@
 #include "../../src/server/server_data.hpp"
 #include "../support/check.hpp"
 #include "session_fixture.hpp"
-#include <pace/operation.hpp>
-#include <pace/run.hpp>
-#include <pace/task_group.hpp>
+#include <pace/runtime/operation.hpp>
+#include <pace/runtime/run.hpp>
+#include <pace/runtime/task_group.hpp>
 #include <algorithm>
 #include <array>
 #include <barrier>
@@ -204,8 +204,8 @@ CIRCUIT_TEST("offline configuration negotiates core and fallback registries on b
             const auto release = version == 769 ? "1.21.4" : "1.21.8";
             net::ListenerConfig config{.version = std::string("java-") + release, .offline_login = true,
                                        .compression_threshold = threshold};
-            probe(config, [=](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
-                Client client{co_await pace::tcp::connect(io, endpoint), threshold};
+            probe(config, [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+                Client client{co_await pace::tcp::connect(endpoint), threshold};
                 co_await client.login(version, threshold == 1);
                 Writer selection;
                 selection.varint(7).varint(threshold == 256 ? 0 : 1);
@@ -246,9 +246,9 @@ CIRCUIT_TEST("official server data sends the configured registries and tags only
         constexpr int threshold = 256;
         net::ListenerConfig config{.version = std::string(bundle.id), .offline_login = true,
                                    .compression_threshold = threshold, .data = data};
-        probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+        probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
             for (const bool core : {true, false}) {
-                Client client{co_await pace::tcp::connect(io, endpoint), threshold};
+                Client client{co_await pace::tcp::connect(endpoint), threshold};
                 co_await client.login(version);
                 Writer selection;
                 selection.varint(7).varint(core ? 1 : 0);
@@ -302,9 +302,9 @@ CIRCUIT_TEST("official server data sends the configured registries and tags only
 }
 
 CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
-    probe({.offline_login = true, .compression_threshold = 0}, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+    probe({.offline_login = true, .compression_threshold = 0}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         for (int stage = 0; stage < 6; ++stage) {
-            Client client{co_await pace::tcp::connect(io, endpoint), 0};
+            Client client{co_await pace::tcp::connect(endpoint), 0};
             co_await client.login(772);
             const auto packs = client.frame(Writer().varint(7).varint(0));
             if (stage == 0) {
@@ -331,10 +331,10 @@ CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
 }
 
 CIRCUIT_TEST("offline mode rejects invalid names and mismatched versions before compression") {
-    probe({.offline_login = true}, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+    probe({.offline_login = true}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         const std::array requests{hello(769), hello(772, "bad name!")};
         for (const auto& request : requests) {
-            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+            Client client{co_await pace::tcp::connect(endpoint), -1};
             co_await client.socket.write_all(request);
             const auto failure = co_await client.next();
             protocol::Reader reader(failure);
@@ -346,8 +346,8 @@ CIRCUIT_TEST("offline mode rejects invalid names and mismatched versions before 
 }
 
 CIRCUIT_TEST("a status-only listener does not silently enable offline identities") {
-    probe({}, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
-        Client client{co_await pace::tcp::connect(io, endpoint), -1};
+    probe({}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+        Client client{co_await pace::tcp::connect(endpoint), -1};
         const auto request = hello(772);
         co_await client.socket.write_all(request);
         co_await client.closed();
@@ -361,7 +361,7 @@ CIRCUIT_TEST("observed client configuration bytes survive a reconnect on both re
     for (const int version : {769, 772}) {
         const auto release = version == 769 ? "java-1.21.4" : "java-1.21.8";
         probe({.version = release, .offline_login = true, .compression_threshold = -1},
-              [=](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+              [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
             const auto information = bytes({15, 0, 5, 'e', 'n', '_', 'u', 's', 3, 0, 1, 127, 1, 0, 1, 0});
             const auto brand = protocol::as_bytes("\x18\x02\x0fminecraft:brand\x06" "fabric");
             const auto packs = protocol::as_bytes(version == 769 ? "\x18\x07\x01\x09minecraft\x04" "core\x06" "1.21.4"
@@ -369,7 +369,7 @@ CIRCUIT_TEST("observed client configuration bytes survive a reconnect on both re
             const auto batch = Writer().raw(brand).raw(information).raw(packs).take();
             const auto ack = bytes({1, 3});
             for (std::size_t i = 0; i < 2; ++i) {
-                Client client{co_await pace::tcp::connect(io, endpoint), -1};
+                Client client{co_await pace::tcp::connect(endpoint), -1};
                 co_await client.login(version);
                 co_await client.socket.write_all(batch);
                 co_await client.registries(version, true);
@@ -387,11 +387,11 @@ CIRCUIT_TEST("observed client configuration bytes survive a reconnect on both re
 }
 
 CIRCUIT_TEST("offline login requires an exact login acknowledgement before configuration") {
-    probe({.offline_login = true, .compression_threshold = -1}, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+    probe({.offline_login = true, .compression_threshold = -1}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         const auto start = hello(772);
         const auto invalid_ack = bytes({2, 3, 1});
         for (const bool send_invalid : {false, true}) {
-            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+            Client client{co_await pace::tcp::connect(endpoint), -1};
             co_await client.socket.write_all(start);
             const auto success = co_await client.next();
             require(!success.empty() && success.front() == std::byte{2}, "login succeeded");
@@ -409,8 +409,8 @@ CIRCUIT_TEST("offline login requires an exact login acknowledgement before confi
 }
 
 CIRCUIT_TEST("the original deadline still applies while the client holds the configuration acknowledgement") {
-    probe({.timeout = 500ms, .offline_login = true}, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
-        Client client{co_await pace::tcp::connect(io, endpoint), 256};
+    probe({.timeout = 500ms, .offline_login = true}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+        Client client{co_await pace::tcp::connect(endpoint), 256};
         co_await client.login(772);
         const auto packs = client.frame(Writer().varint(7).varint(0));
         co_await client.socket.write_all(packs);
@@ -426,7 +426,7 @@ CIRCUIT_TEST("a finish already read with the pack selection cannot acknowledge t
         const auto* bundle = contracts::BundleRegistry::find("java-1.21.8").value();
         net::Login login(*bundle, -1, {});
         auto listener = pace::tcp::listen(io, {"127.0.0.1", 0});
-        auto client = co_await pace::tcp::connect(io, listener.local_endpoint());
+        auto client = co_await pace::tcp::connect(listener.local_endpoint());
         auto socket = co_await listener.accept();
         protocol::FrameDecoder handshake;
         const auto transcript = Writer().raw(hello(772))
@@ -444,7 +444,7 @@ CIRCUIT_TEST("a finish already read with the pack selection cannot acknowledge t
 CIRCUIT_TEST("encrypted reads preserve the ciphertext tail of the final plaintext packet") {
     pace::run(pace::with_deadline(pace::deadline::after(5s), [](pace::io_context& io) -> pace::task<void> {
         auto listener = pace::tcp::listen(io, {"127.0.0.1", 0});
-        auto client = co_await pace::tcp::connect(io, listener.local_endpoint());
+        auto client = co_await pace::tcp::connect(listener.local_endpoint());
         auto socket = co_await listener.accept();
         const auto secret = auth::random_bytes(16);
         const auto ack = bytes({3});
@@ -560,12 +560,12 @@ CIRCUIT_TEST("encrypted login authenticates the server digest and preserves prof
                 observed.push_back({Bytes(request.transport_public_key.begin(), request.transport_public_key.end()), request.server_digest});
                 co_return verified_profile();
             };
-            probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+            probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
                 // Reuse the same listener to check that encrypting the first
                 // connection didn't change its precomputed registry frames.
                 for (const bool pipeline : {false, true}) {
                     const auto previous = host.joins.size();
-                    Client client{co_await pace::tcp::connect(io, endpoint), threshold};
+                    Client client{co_await pace::tcp::connect(endpoint), threshold};
                     const auto expected = co_await exchange(client, version, pipeline);
                     co_await accepted(client, version, pipeline);
                     require(observed.size() == host.joins.size() + 1 && observed.back().der == expected.der &&
@@ -609,9 +609,9 @@ CIRCUIT_TEST("HTTPS session binds encrypted login to the digest and admits only 
                     server.ok(server.profile)};
                 for (std::size_t i = 0; i < responses.size(); ++i) {
                     auto reply = group.spawn(server.reply(responses[i]));
-                    Client client{co_await pace::tcp::connect(io, endpoint), config.compression_threshold};
+                    Client client{co_await pace::tcp::connect(endpoint), config.compression_threshold};
                     const auto key = co_await exchange(client, version);
-                    const auto get = co_await reply;
+                    const auto get = co_await std::move(reply);
                     require(get.starts_with("GET /session/minecraft/hasJoined?username=claimed&serverId=" + key.digest +
                                             " HTTP/1.1\r\n"), "hasJoined uses this connection's digest");
                     if (i < 2) {
@@ -635,7 +635,7 @@ CIRCUIT_TEST("HTTPS session binds encrypted login to the digest and admits only 
                 auto options = server.options();
                 options.timeout = 150ms;
                 provider = net::session_verifier(options);
-                Client stalled{co_await pace::tcp::connect(io, endpoint), config.compression_threshold};
+                Client stalled{co_await pace::tcp::connect(endpoint), config.compression_threshold};
                 (void)co_await exchange(stalled, version);
                 auto session = co_await server.accept();
                 (void)co_await test::SessionServer::request(session);
@@ -653,9 +653,9 @@ CIRCUIT_TEST("invalid encryption responses close before verification or the ciph
         ++calls;
         co_return verified_profile();
     };
-    probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+    probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         for (const auto fault : {KeyFault::wrong_token, KeyFault::short_secret, KeyFault::trailing_data, KeyFault::wrong_packet}) {
-            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+            Client client{co_await pace::tcp::connect(endpoint), -1};
             co_await exchange(client, 772, false, fault);
             co_await disconnected(client, "Invalid encryption");
         }
@@ -678,10 +678,10 @@ CIRCUIT_TEST("failed verification and invalid profiles disconnect under encrypti
         }
         co_return profile;
     };
-    probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+    probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         for (const auto reason : {"Failed to verify", "unavailable", "Failed to verify", "invalid profile",
                                   "invalid profile", "invalid profile"}) {
-            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+            Client client{co_await pace::tcp::connect(endpoint), -1};
             co_await exchange(client, 772);
             co_await disconnected(client, reason);
         }
@@ -709,8 +709,8 @@ CIRCUIT_TEST("verification inherits the connection deadline and never publishes 
         completed = true;
         co_return verified_profile();
     };
-    probe(config, [&](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
-        Client client{co_await pace::tcp::connect(io, endpoint), -1};
+    probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+        Client client{co_await pace::tcp::connect(endpoint), -1};
         co_await exchange(client, 772);
         co_await client.closed();
         require(entered && !completed && host.joins.empty(), "the verifier was cancelled");
@@ -720,8 +720,8 @@ CIRCUIT_TEST("verification inherits the connection deadline and never publishes 
 CIRCUIT_TEST("an encrypted peer that leaves during configuration is never admitted") {
     net::ListenerConfig config{.version = "java-1.21.4", .compression_threshold = 1};
     config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
-    probe(config, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
-        Client client{co_await pace::tcp::connect(io, endpoint), 1};
+    probe(config, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+        Client client{co_await pace::tcp::connect(endpoint), 1};
         co_await exchange(client, 769);
         co_await accepted(client, 769);
         co_await send_encrypted(client, client.frame(Writer().varint(7).varint(0)));
@@ -734,11 +734,11 @@ CIRCUIT_TEST("an encrypted peer that leaves during configuration is never admitt
 CIRCUIT_TEST("interleaved encrypted connections send errors in their own protocol state") {
     net::ListenerConfig config{.compression_threshold = 1};
     config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
-    probe(config, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
-        Client first{co_await pace::tcp::connect(io, endpoint), 1};
+    probe(config, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+        Client first{co_await pace::tcp::connect(endpoint), 1};
         co_await exchange(first, 772);
         co_await accepted(first, 772);
-        Client second{co_await pace::tcp::connect(io, endpoint), 1};
+        Client second{co_await pace::tcp::connect(endpoint), 1};
         co_await exchange(second, 772);
         const auto compression = co_await second.next();
         require(compression == bytes({3, 1}), "second compression threshold");
@@ -795,8 +795,8 @@ CIRCUIT_TEST("play input retains frames arriving with the configuration acknowle
                                        .offline_login = !encrypted, .compression_threshold = threshold, .play_input = true};
             if (encrypted)
                 config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
-            probe(config, [=](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
-                Client client{co_await pace::tcp::connect(io, endpoint), threshold};
+            probe(config, [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+                Client client{co_await pace::tcp::connect(endpoint), threshold};
                 co_await configure(client, version, encrypted);
                 const auto first = play_settings(version, 1);
                 const auto second = play_settings(version, 0);
@@ -826,7 +826,7 @@ CIRCUIT_TEST("play input preserves an encrypted burst across reactor turns and t
     net::ListenerConfig config{.timeout = 500ms, .compression_threshold = 0, .play_input = true};
     config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
     probe(config, [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
-        Client client{co_await pace::tcp::connect(io, endpoint), 0};
+        Client client{co_await pace::tcp::connect(endpoint), 0};
         co_await configure(client, 772, true);
         co_await send_encrypted(client, client.frame(Writer().varint(3)));
         co_await wait_for_count(host.joins, 1);
@@ -854,9 +854,9 @@ CIRCUIT_TEST("play input preserves an encrypted burst across reactor turns and t
 
 CIRCUIT_TEST("play input isolates simultaneous peers and reuses a slot only after leaving") {
     probe({.offline_login = true, .compression_threshold = 256, .play_input = true},
-          [](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
+          [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         const auto start = [&]() -> pace::task<Client> {
-            Client client{co_await pace::tcp::connect(io, endpoint), 256};
+            Client client{co_await pace::tcp::connect(endpoint), 256};
             co_await configure(client, 772, false);
             const auto count = host.joins.size();
             const auto finish = client.frame(Writer().varint(3));
@@ -901,8 +901,8 @@ CIRCUIT_TEST("play input isolates simultaneous peers and reuses a slot only afte
 CIRCUIT_TEST("play input stops at malformed frames and cancelled buffered reads") {
     for (const bool stop : {false, true}) {
         probe({.offline_login = true, .compression_threshold = -1, .play_input = true},
-              [stop](pace::io_context& io, auto endpoint, Host& host) -> pace::task<void> {
-            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+              [stop](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(endpoint), -1};
             co_await configure(client, 772, false);
             host.stop_on_input = stop;
             const auto play = play_settings(772, 1);
@@ -938,8 +938,8 @@ CIRCUIT_TEST("bounded inbox pauses and resumes TCP input across both play protoc
                                        .offline_login = !encrypted, .compression_threshold = 1, .play_input = true};
             if (encrypted)
                 config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
-            with_listener(config, inbox, [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
-                Client client{co_await pace::tcp::connect(io, endpoint), 1};
+            with_listener(config, inbox, [&](pace::io_context&, auto endpoint, net::Listener& server) -> pace::task<void> {
+                Client client{co_await pace::tcp::connect(endpoint), 1};
                 co_await configure(client, version, encrypted);
                 Writer burst;
                 burst.raw(client.frame(Writer().varint(3))).raw(protocol::encode_frame(a, 1)).raw(protocol::encode_frame(b, 1));
@@ -973,9 +973,9 @@ CIRCUIT_TEST("bounded inbox pauses and resumes TCP input across both play protoc
 CIRCUIT_TEST("bounded inbox isolates paused TCP peers and cancels both waits on stop") {
     net::BoundedInbox inbox({.sessions = 2, .packets = 1});
     with_listener({.offline_login = true, .compression_threshold = -1, .play_input = true}, inbox,
-                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+                  [&](pace::io_context&, auto endpoint, net::Listener& server) -> pace::task<void> {
         const auto start = [&](int hand) -> pace::task<Client> {
-            Client client{co_await pace::tcp::connect(io, endpoint), -1};
+            Client client{co_await pace::tcp::connect(endpoint), -1};
             co_await configure(client, 772, false);
             const auto burst = Writer().raw(client.frame(Writer().varint(3)))
                                        .raw(protocol::encode_frame(play_settings(772, hand)))
@@ -1006,9 +1006,9 @@ CIRCUIT_TEST("bounded inbox isolates paused TCP peers and cancels both waits on 
 CIRCUIT_TEST("bounded inbox rejects impossible TCP input and limits unconsumed reconnects") {
     net::BoundedInbox inbox({.sessions = 1, .bytes = 4});
     with_listener({.offline_login = true, .compression_threshold = 0, .play_input = true, .max_connections = 1}, inbox,
-                  [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
+                  [&](pace::io_context&, auto endpoint, net::Listener& server) -> pace::task<void> {
         const auto start = [&](bool oversize) -> pace::task<Client> {
-            Client client{co_await pace::tcp::connect(io, endpoint), 0};
+            Client client{co_await pace::tcp::connect(endpoint), 0};
             co_await configure(client, 772, false);
             Writer burst;
             burst.raw(client.frame(Writer().varint(3)));
@@ -1043,8 +1043,8 @@ CIRCUIT_TEST("bounded inbox stop wins over a simultaneous drain during TCP back 
         const auto packet = play_settings(772, 0);
         net::BoundedInbox inbox({.sessions = 1, .packets = limit, .bytes = packet.size() + 1});
         with_listener({.offline_login = true, .compression_threshold = 1, .play_input = true}, inbox,
-                      [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
-            Client client{co_await pace::tcp::connect(io, endpoint), 1};
+                      [&](pace::io_context&, auto endpoint, net::Listener& server) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(endpoint), 1};
             co_await configure(client, 772, false);
             const auto frame = protocol::encode_frame(packet, 1);
             const auto burst = Writer().raw(client.frame(Writer().varint(3))).raw(frame).raw(frame).take();
@@ -1076,9 +1076,9 @@ struct Joined {
     std::shared_ptr<net::Peer> peer;
 };
 
-pace::task<Joined> join_play(pace::io_context& io, pace::tcp::endpoint endpoint, net::BoundedInbox& inbox,
+pace::task<Joined> join_play(pace::io_context&, pace::tcp::endpoint endpoint, net::BoundedInbox& inbox,
                              int threshold, int version = 772, bool encrypted = false) {
-    Client client{co_await pace::tcp::connect(io, endpoint), threshold};
+    Client client{co_await pace::tcp::connect(endpoint), threshold};
     co_await configure(client, version, encrypted);
     auto finish = client.frame(Writer().varint(3));
     if (client.out) client.out->apply(finish);
@@ -1131,7 +1131,7 @@ CIRCUIT_TEST("network server routes shared frames and finishes play on interrupt
                     std::vector<net::ConnId> targets;
                     auto out = server.outbox();
                     for (const auto& endpoint : server.endpoints()) {
-                        Client pending{co_await pace::tcp::connect(io, endpoint), threshold};
+                        Client pending{co_await pace::tcp::connect(endpoint), threshold};
                         const auto prefix = bytes({0x80});
                         co_await pending.socket.write_all(prefix);
                         idle.push_back(std::move(pending));
@@ -1260,13 +1260,13 @@ CIRCUIT_TEST("connection limit permits login and coordinated stop under half-ope
                 const auto start = hello(versions[i]);
                 const std::array<std::size_t, 4> lengths{0, 1, 3, start.size() - 1};
                 for (unsigned n = 0; n < stalled; ++n) {
-                    Client client{co_await pace::tcp::connect(io, endpoints[i]), -1};
+                    Client client{co_await pace::tcp::connect(endpoints[i]), -1};
                     const auto length = lengths[n % lengths.size()];
                     if (length) co_await client.socket.write_all(std::span(start).first(length));
                     pending.push_back(std::move(client));
                 }
-                Client last{co_await pace::tcp::connect(io, endpoints[i]), -1};
-                Client excess{co_await pace::tcp::connect(io, endpoints[i]), -1};
+                Client last{co_await pace::tcp::connect(endpoints[i]), -1};
+                Client excess{co_await pace::tcp::connect(endpoints[i]), -1};
                 co_await excess.closed();
                 const auto invalid = bytes({0});
                 co_await last.socket.write_all(invalid);
@@ -1282,7 +1282,7 @@ CIRCUIT_TEST("connection limit permits login and coordinated stop under half-ope
                 for (unsigned n = 0; n < packets; ++n) burst.raw(frame);
                 co_await active[i].client.socket.write_all(burst.bytes());
                 co_await wait_pending(inbox, (i + 1) * packets);
-                Client excess{co_await pace::tcp::connect(io, endpoints[i]), -1};
+                Client excess{co_await pace::tcp::connect(endpoints[i]), -1};
                 co_await excess.closed(); // play still holds its permit in the next coroutine
                 auto out = (i ? *other : server).outbox();
                 out->send(active[i].peer->id(), keep_alive(versions[i], 19));
@@ -1399,8 +1399,8 @@ CIRCUIT_TEST("reactor restart advances beyond all old generations with a leave s
         co_await wait_pending(inbox, 1);
         require(second.peer->closed(), "retired peer before restart");
     });
-    with_listener(config, inbox, [&](pace::io_context& io, auto endpoint, net::Listener& server) -> pace::task<void> {
-        Client client{co_await pace::tcp::connect(io, endpoint), -1};
+    with_listener(config, inbox, [&](pace::io_context&, auto endpoint, net::Listener& server) -> pace::task<void> {
+        Client client{co_await pace::tcp::connect(endpoint), -1};
         co_await configure(client, 772, false);
         const auto finish = client.frame(Writer().varint(3));
         co_await client.socket.write_all(finish);

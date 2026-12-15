@@ -120,10 +120,6 @@ std::unique_ptr<Outbox> Server::outbox() const {
     return routes;
 }
 
-std::size_t Server::accept_retries(std::size_t endpoint_index) const {
-    return workers_.at(endpoint_index)->listener.accept_retries();
-}
-
 bool Server::stop_requested() const {
     return stopped_ || failed_.load() || (signals_ && interrupted.load());
 }
