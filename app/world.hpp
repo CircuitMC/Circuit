@@ -40,6 +40,7 @@ private:
     contracts::CommandQueue commands_;
     contracts::BlockPos spawn_;
     std::uint32_t ticket_{1000};
+    std::int32_t spawn_chunk_radius_{}; // rebuilt from the recovered rules at startup
     bool typed_{true};
     runtime::ChunkLifecycle lifecycle_{runtime::ChunkLifecycle::live};
     std::optional<contracts::Tick> checked_{};

@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "trace/tnt_duper_corners",
+  "location": "trace/tnt_duper_edges, trace/tnt_duper_corners",
   "status": "passing",
-  "description": "The duplication machine at chunk edges and corners (official traces), across region layouts and restarts (restored engines continue exactly)"
+  "description": "Official traces of the Mytteri push duper crossing chunk edges and corners moving west and north."
 }

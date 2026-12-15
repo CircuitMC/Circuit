@@ -745,37 +745,51 @@ int main() {
         require(dispenser && dispenser->slots[4] == ItemStack{items::stone, 6}, "one stone dispensed after the import");
     });
 
-    suite.run("primed TNT round-trips through Anvil with its fuse", [&] {
-        auto engine = make_engine(bundle(), 5);
+    const auto check_primed_tnt = [&](const VersionBundle& selected) {
+        const auto tnt = registry::find_block(selected.schema.content_release, "tnt");
+        require(tnt.has_value(), "TNT in the selected block registry");
+        const auto block = BlockState::registered(registry::block(*tnt).default_state);
+        auto engine = make_engine(selected, 5);
         Admissions admit;
         engine->advance(admit({ticket(1, {0, 0}, 1)}));
-        engine->advance(admit({place({3, 0, 3}, registry_block("tnt")), place({4, 0, 3}, blocks::redstone_block())}));
+        engine->advance(admit({place({3, 0, 3}, block), place({4, 0, 3}, blocks::redstone_block())}));
         for (int i = 0; i < 10; ++i) engine->advance({});
         const auto state = engine->dump();
-        const auto primed = std::ranges::find_if(state.overworld().entities, [](const auto& e) { return e.kind == circuit::gameplay::EntityKind::primed_tnt; });
+        const auto& primed = state.overworld().entities;
         // Primed in the tick of the placement, which counts too.
-        require(primed != state.overworld().entities.end() && primed->tnt().fuse == 69,
-                std::format("primed, eleven ticks into its fuse: {}", primed == state.overworld().entities.end() ? -1 : primed->tnt().fuse));
-        const auto target = root / "tnt";
-        require(anvil::export_world(state, bundle(), target, {.level_name = "tnt", .seed = 5}).has_value(), "export");
-        const auto back = anvil::import_world(target, bundle());
+        require(primed.size() == 1 && primed.front().kind == EntityKind::primed_tnt && primed.front().tnt().fuse == 69,
+                "one primed TNT, eleven ticks into its fuse");
+        const auto target = root / std::format("tnt-{}", selected.game_version);
+        const auto saved = anvil::export_world(state, selected, target, {.level_name = "tnt", .seed = 5});
+        require(saved.has_value(), saved ? "" : saved.error());
+        if (keep) fs::copy(target, fs::path(keep) / target.filename(), fs::copy_options::recursive | fs::copy_options::overwrite_existing);
+        const auto back = anvil::import_world(target, selected);
         require(back.has_value(), back ? "" : back.error());
         const auto diff = describe(kept(state), kept(back->state));
         require(diff.empty(), diff);
-        // Its fuse runs on once its chunk is loaded again: it ticks from two
-        // ticks after the load and explodes 69 ticks later.
-        auto resumed = restore_engine(bundle(), 5, back->state);
+        const auto fall = primed.front().fall_distance;
+        const auto expected = selected.data_version == 4189 ? static_cast<float>(fall) : fall;
+        require(fall > 0 && back->state.overworld().entities.front().fall_distance == expected,
+                "the nonzero fall distance uses the selected format's precision");
+        // Count the reload tick and the next tick before the fuse resumes.
+        auto resumed = restore_engine(selected, 5, back->state);
         Admissions again;
         resumed->advance(again({ticket(1, {0, 0}, 1)}));
-        const auto count = [&] {
-            return std::ranges::count_if(resumed->dump().overworld().entities, [](const auto& e) { return e.kind == circuit::gameplay::EntityKind::primed_tnt; });
-        };
-        int ticks = 1;
-        while (count() == 1 && ticks < 100) {
+        for (int tick = 1; tick <= 70; ++tick) {
+            const auto current = resumed->dump();
+            const auto& entities = current.overworld().entities;
+            const int remaining = 69 - std::max(0, tick - 2);
+            require(entities.size() == 1 && entities.front().kind == EntityKind::primed_tnt &&
+                    entities.front().tnt().fuse == remaining && of_kind(resumed->events(), TraceKind::explosion).empty(),
+                    std::format("fuse {} at tick {} after reload", remaining, tick));
             resumed->advance({});
-            ++ticks;
         }
-        require(ticks == 71, std::format("exploded after {} ticks", ticks));
+        require(resumed->dump().overworld().entities.empty() && of_kind(resumed->events(), TraceKind::explosion).size() == 1,
+                "one explosion removes the primed TNT at tick 71");
+    };
+    suite.run("primed TNT round-trips through Anvil with its fuse", [&] { check_primed_tnt(bundle()); });
+    suite.run("primed TNT round-trips through Anvil with its fuse on 1.21.4", [&] {
+        check_primed_tnt(**BundleRegistry::select_for_simulation("java-1.21.4"));
     });
 
     suite.run("arrows round-trip through Anvil", [&] {

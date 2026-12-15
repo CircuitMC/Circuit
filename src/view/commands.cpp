@@ -157,6 +157,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     // Only the explicitly enabled loopback server dispatches these commands.
     // Use complete tokens and never interpret an arbitrary target as the sender.
     if (text.size() > 1024) return;
+    if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
     const auto args = split(text);
     if (extra_command(sender, args, out, engine)) return;
     if (args.empty()) return;
@@ -280,19 +281,6 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         else return;
         if (avatars()) admit(PlayerMode{player->key(), mode}, {player->id});
         publish_mode(*player, mode, out);
-    } else if (args[0] == "gamerule" && args.size() == 3) {
-        const auto* rule = bundle_.schema.game_rule(args[1]);
-        if (!rule) return;
-        SetGameRule set{std::string(args[1]), 0};
-        if (rule->type == GameRuleType::boolean) {
-            if (args[2] != "true" && args[2] != "false") return;
-            set.value = args[2] == "true";
-        } else if (!number(args[2], set.value)) return;
-        if (gameplay::check_game_rule(bundle_, set)) {
-            if (set.name == "doDaylightCycle") daylight_ = set.value != 0;
-            if (config_.use_spawn_radius && set.name == "spawnRadius") spawn_radius_ = set.value;
-            admit(std::move(set), {sender.id});
-        }
     } else if (args[0] == "difficulty" && args.size() == 2) {
         constexpr std::string_view names[]{"peaceful", "easy", "normal", "hard"};
         for (std::uint8_t i = 0; i < std::size(names); ++i)

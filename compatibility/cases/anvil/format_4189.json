@@ -5,5 +5,5 @@
   ],
   "location": "tests/anvil/anvil_tests.cpp",
   "status": "passing",
-  "description": "DataVersion 4189 level, terrain and entities with a nonzero fall distance. Explicit rejection of mixed formats."
+  "description": "DataVersion 4189 overworld level, terrain and entity round trips cover a cherry boat and redstone-primed TNT with a live fuse and nonzero fall distance. The importer rejects a mismatched level or terrain chunk version."
 }
