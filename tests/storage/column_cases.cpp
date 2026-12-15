@@ -10,6 +10,7 @@
 #include <circuit/storage/world_directory.hpp>
 #include <format>
 #include <iostream>
+#include <zlib.h>
 
 namespace {
 using namespace circuit::test;
@@ -266,6 +267,142 @@ struct History {
         return confirmed;
     }
 };
+
+CIRCUIT_TEST("WAL rejects oversized shared stacks without writing or consuming the next tick") {
+    // A single shared patch expands to over 64 MiB on the wire.
+    const auto patch = ComponentPatch::make(769, {{3, Bytes(1u << 20)}}, {}, {});
+    TickInput large{2, {}};
+    for (std::uint64_t i = 0; i < 64; ++i)
+        large.commands.push_back({100 + i, SetPlayerSlot{{4, 9}, 36, {5, 1, 0, patch}}});
+    for (const auto* id : versions) {
+        const History h(**BundleRegistry::select_for_simulation(id));
+        const auto& base = h.snapshots.front();
+        MemoryFilesystem fs;
+        WorldDirectory w(fs, root, id, base.rules_id);
+        w.checkpoint_columns(base).value();
+        w.append(h.inputs[0], true).value();
+        const auto log = root / storage::segment_name(0, 1);
+        const auto before = fs.read_file(log).value();
+        const auto operations = fs.operations();
+        require(!w.append(large, true) && w.logging() && w.last_tick() == 1, "unchanged writer");
+        require(fs.operations() == operations && fs.read_file(log) == before, "no I/O on rejection");
+        w.append(h.inputs[1], true).value();
+        w.append(h.inputs[2], true).value();
+        auto disk = fs.crashed();
+        const auto restored = WorldDirectory(disk, root, id, base.rules_id).recover().value().value();
+        require(restored.notes.empty() && h.replay(restored) == 3, "original, retry and subsequent synced ticks replay");
+    }
+}
+
+CIRCUIT_TEST("WAL distinguishes complete oversized records from short tails") {
+    const History h(**BundleRegistry::select_for_simulation(versions[0]));
+    const auto& base = h.snapshots.front();
+    MemoryFilesystem fs;
+    WorldDirectory w(fs, root, base.bundle_id, base.rules_id);
+    w.checkpoint_columns(base).value();
+    w.append(h.inputs[0], true).value();
+    auto& log = *fs.bytes(root / storage::segment_name(0, 1));
+    const auto start = log.size();
+    // Reconstruct a formerly accepted record directly in the segment.
+    // Repeat one encodable stack without allocating a second 64 MiB payload.
+    const auto patch = ComponentPatch::make(769, {{3, Bytes(1u << 20)}}, {}, {});
+    const auto one = encode_tick_input({2, {{1, SetPlayerSlot{{4, 9}, 36, {5, 1, 0, patch}}}}});
+    constexpr std::size_t header = 12; // tick and count
+    const auto command = std::span(one).subspan(header);
+    const auto length = static_cast<std::uint32_t>(header + command.size() * 64);
+    log.resize(start + 8 + length);
+    auto payload = std::span(log).subspan(start + 8);
+    std::copy_n(one.begin(), header, payload.begin());
+    payload[8] = std::byte{64};
+    for (std::size_t i = 0; i < 64; ++i) {
+        auto body = payload.subspan(header + command.size() * i);
+        std::ranges::copy(command, body.begin());
+        body[0] = static_cast<std::byte>(100 + i); // admission
+    }
+    const auto crc = ::crc32(0L, reinterpret_cast<const Bytef*>(payload.data()), length);
+    for (std::size_t i = 0; i < 4; ++i) {
+        log[start + i] = static_cast<std::byte>((length >> (8 * i)) & 255);
+        log[start + 4 + i] = static_cast<std::byte>((crc >> (8 * i)) & 255);
+    }
+    const auto full = w.recover();
+    require(!full && full.error().contains("oversized"), "complete checksummed record cannot be discarded");
+    log.pop_back();
+    const auto short_tail = w.recover().value().value();
+    require(!short_tail.notes.empty() && h.replay(short_tail) == 1, "incomplete last record preserves prior ticks");
+}
+
+CIRCUIT_TEST("WAL read errors prevent stale writes and preserve synced inputs for retry") {
+    for (const auto* id : versions) {
+        const History h(**BundleRegistry::select_for_simulation(id));
+        const auto& base = h.snapshots.front();
+        for (bool legacy : {false, true}) {
+            MemoryFilesystem fs;
+            const auto log = root / storage::segment_name(0, 1);
+            WorldDirectory w(fs, root, id, base.rules_id);
+            (legacy ? w.checkpoint(base) : w.checkpoint_columns(base)).value();
+            w.append(h.inputs[0], true).value();
+            const auto operations = fs.operations();
+            fs.fail_read_once(log);
+            const auto failed = w.recover();
+            require(!failed && failed.error().contains("simulated read error") && failed.error().contains(log.filename().string()),
+                    "required log reports its read error");
+            require(!w.logging() && !w.append(h.inputs[1], true) && !w.checkpoint_columns(h.snapshots[1]) &&
+                    fs.operations() == operations, "failed recovery leaves history untouched");
+            auto disk = fs.crashed();
+            WorldDirectory reopened(disk, root, id, base.rules_id);
+            require(h.replay(reopened.recover().value().value()) == 1 && h.replay(w.recover().value().value()) == 1,
+                    "reopen and same-owner retry preserve the synced input");
+            reopened.checkpoint_columns(h.snapshots[1]).value();
+            reopened.append(h.inputs[1], true).value();
+            auto continued = disk.crashed();
+            WorldDirectory next(continued, root, id, base.rules_id);
+            require(h.replay(next.recover().value().value()) == 2, "continued history survives restart");
+            const auto active = root / storage::segment_name(1, 2);
+            continued.bytes(active)->at(8) ^= std::byte{1};
+            require(!next.recover(), "complete segment header must match the cut");
+            continued.remove(active).value();
+            require(!next.recover(), "missing current log is fatal");
+        }
+    }
+}
+
+CIRCUIT_TEST("WAL fallback requires an unbroken chain across generations") {
+    for (const auto* id : versions) {
+        const History h(**BundleRegistry::select_for_simulation(id));
+        const auto& base = h.snapshots.front();
+        for (bool legacy : {false, true}) {
+            MemoryFilesystem fs;
+            WorldDirectory w(fs, root, id, base.rules_id);
+            (legacy ? w.checkpoint(base) : w.checkpoint_columns(base)).value();
+            const auto old = root / storage::segment_name(0, 1);
+            w.append(h.inputs[0], true).value();
+            const auto end_first = fs.read_file(old)->size();
+            w.append(h.inputs[1], true).value();
+            w.checkpoint_columns(h.snapshots[2]).value();
+            w.append(h.inputs[2], true).value();
+            fs.fail_read_once(old);
+            require(h.replay(w.recover().value().value()) == 3, "current checkpoint skips fallback-only log");
+
+            auto& index = *fs.bytes(root / "gen-00000000000000000002-0000000002.bin");
+            index.back() ^= std::byte{1};
+            const auto failed = w.recover();
+            require(!failed && failed.error().contains("simulated read error"), "fallback requires older log");
+            auto& log = *fs.bytes(old);
+            const auto intact = log;
+            log.resize(end_first);
+            const auto gap = w.recover();
+            require(!gap && gap.error().contains("does not continue") && !w.checkpoint_columns(h.snapshots[1]),
+                    "a complete shorter prefix cannot replace the missing record");
+            log = intact;
+            log.pop_back();
+            require(!w.recover(), "a torn record cannot bridge the same gap");
+            log = intact;
+            log.push_back(std::byte{1});
+            const auto retry = w.recover().value().value();
+            require(!retry.notes.empty() && h.replay(retry) == 3, "a torn tail permits an exact continuation");
+        }
+    }
+}
 
 CIRCUIT_TEST("column generation crash at every file operation keeps a single cut and a replayable log") {
     for (const auto* id : versions) {
