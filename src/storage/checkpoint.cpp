@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "checkpoint_format.hpp"
+#include "columns.hpp"
 #include <algorithm>
 #include <bit>
 #include <cstdlib>
@@ -168,22 +169,8 @@ void stack(Writer& w, const contracts::ItemStack& s) {
     w.raw(patch);
 }
 
-// Writes one level: counters, the column table, block entities, entities,
-// scheduled ticks and block events. `blocks(i)` gives column i's non-empty
-// sections as (section y, encoding) in ascending y.
 template <class Blocks>
-void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Blocks blocks) {
-    w.u8(static_cast<std::uint8_t>(l.dimension));
-    w.varlong(static_cast<std::int64_t>(l.next_suborder)).varlong(static_cast<std::int64_t>(l.next_block_entity_order));
-    w.varlong(static_cast<std::int64_t>(l.last_active)).varlong(static_cast<std::int64_t>(l.random));
-    w.i32(static_cast<std::int32_t>(l.random_tick));
-    w.varint(static_cast<std::int32_t>(l.sequences.size()));
-    for (const auto& [id, sequence] : l.sequences)
-        w.string(id, 256).i64(static_cast<std::int64_t>(sequence.low())).i64(static_cast<std::int64_t>(sequence.high()));
-    w.varint(static_cast<std::int32_t>(l.presences.size()));
-    for (const auto& p : l.presences)
-        w.i64(static_cast<std::int64_t>(p.player.hi)).i64(static_cast<std::int64_t>(p.player.lo)).f64(p.position.x).f64(p.position.y)
-            .f64(p.position.z).boolean(p.spectator).u8(p.held);
+void encode_chunks(Writer& w, const gameplay::LevelDump& l, Blocks blocks) {
     w.varint(static_cast<std::int32_t>(l.chunks.size()));
     for (std::size_t i = 0; i < l.chunks.size(); ++i) {
         const auto& ch = l.chunks[i];
@@ -193,6 +180,9 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Bloc
         w.varint(static_cast<std::int32_t>(sections.size()));
         for (const auto& [sy, bytes] : sections) w.i32(sy).raw(bytes);
     }
+}
+
+void encode_block_entities(Writer& w, const gameplay::LevelDump& l) {
     w.varint(static_cast<std::int32_t>(l.block_entities.size()));
     for (const auto& [p, be] : l.block_entities) {
         pos(w, p);
@@ -211,6 +201,9 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Bloc
         for (const auto& v : be.viewers) w.i64(static_cast<std::int64_t>(v.hi)).i64(static_cast<std::int64_t>(v.lo));
         w.u8(be.levels).u8(be.primary).u8(be.secondary).u8(be.beam ? 1 : 0);
     }
+}
+
+void encode_entities(Writer& w, const gameplay::LevelDump& l, bool persistent) {
     w.varint(static_cast<std::int32_t>(l.entities.size()));
     for (const auto& e : l.entities) {
         w.varlong(static_cast<std::int64_t>(e.id.value));
@@ -234,6 +227,9 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Bloc
         w.varint(fields.experience).varint(fields.orbs);
         w.boolean(e.seeded).i64(static_cast<std::int64_t>(e.own_random));
     }
+}
+
+void encode_ticks(Writer& w, const gameplay::LevelDump& l) {
     w.varint(static_cast<std::int32_t>(l.ticks.size()));
     for (const auto& t : l.ticks) {
         w.u8(static_cast<std::uint8_t>(t.list));
@@ -241,16 +237,46 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Bloc
         w.u8(static_cast<std::uint8_t>(t.tick.block)).varlong(static_cast<std::int64_t>(t.tick.due)).i8(t.tick.priority);
         w.varlong(static_cast<std::int64_t>(t.tick.suborder));
     }
+}
+
+void encode_block_events(Writer& w, const gameplay::LevelDump& l) {
     w.varint(static_cast<std::int32_t>(l.block_events.size()));
     for (const auto& e : l.block_events) {
         pos(w, e.pos);
         w.u8(static_cast<std::uint8_t>(e.block)).u8(e.event).u8(e.param);
     }
+}
+
+void encode_turn_offs(Writer& w, const gameplay::LevelDump& l) {
     w.varint(static_cast<std::int32_t>(l.turn_offs.size()));
     for (const auto& [p, when] : l.turn_offs) {
         pos(w, p);
         w.varlong(static_cast<std::int64_t>(when));
     }
+}
+
+// Writes one level: counters, the column table, block entities, entities,
+// scheduled ticks and block events. `blocks(i)` gives column i's non-empty
+// sections as (section y, encoding) in ascending y.
+template <class Blocks>
+void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Blocks blocks) {
+    w.u8(static_cast<std::uint8_t>(l.dimension));
+    w.varlong(static_cast<std::int64_t>(l.next_suborder)).varlong(static_cast<std::int64_t>(l.next_block_entity_order));
+    w.varlong(static_cast<std::int64_t>(l.last_active)).varlong(static_cast<std::int64_t>(l.random));
+    w.i32(static_cast<std::int32_t>(l.random_tick));
+    w.varint(static_cast<std::int32_t>(l.sequences.size()));
+    for (const auto& [id, sequence] : l.sequences)
+        w.string(id, 256).i64(static_cast<std::int64_t>(sequence.low())).i64(static_cast<std::int64_t>(sequence.high()));
+    w.varint(static_cast<std::int32_t>(l.presences.size()));
+    for (const auto& p : l.presences)
+        w.i64(static_cast<std::int64_t>(p.player.hi)).i64(static_cast<std::int64_t>(p.player.lo)).f64(p.position.x).f64(p.position.y)
+            .f64(p.position.z).boolean(p.spectator).u8(p.held);
+    encode_chunks(w, l, blocks);
+    encode_block_entities(w, l);
+    encode_entities(w, l, persistent);
+    encode_ticks(w, l);
+    encode_block_events(w, l);
+    encode_turn_offs(w, l);
 }
 
 void encode_avatar(Writer& w, const gameplay::PlayerAvatar& a) {
@@ -402,10 +428,7 @@ struct BodyReader {
     bool pos(contracts::BlockPos& p) { return get(r.i32(), p.x) && get(r.i32(), p.y) && get(r.i32(), p.z); }
 };
 
-// Reads a level's column table, block entities, entities, scheduled ticks,
-// block events and torch turn-offs into `l`.
-bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
-    auto& s = l;
+bool decode_chunks(BodyReader& b, gameplay::LevelDump& s) {
     std::size_t chunks = 0;
     if (!b.count(chunks, 11)) return false;
     for (std::size_t i = 0; i < chunks; ++i) {
@@ -420,7 +443,8 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
         if (!b.count(secs, 6)) return false;
         // Column and section positions stay within the coordinates block
         // positions can express; the engine checks them against the world.
-        if (level > (b.version >= 8 ? 3 : 2) || generation < 0 || std::abs(ch.pos.x) > max_chunk || std::abs(ch.pos.z) > max_chunk) {
+        if (level > (b.version >= 8 ? 3 : 2) || generation < 0 ||
+            ch.pos.x < -max_chunk || ch.pos.x > max_chunk || ch.pos.z < -max_chunk || ch.pos.z > max_chunk) {
             b.error = "invalid column";
             return false;
         }
@@ -438,7 +462,7 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
             std::int32_t sy{};
             std::size_t palette_size = 0;
             if (!b.get(b.r.i32(), sy) || !b.count(palette_size, 1)) return false;
-            if (std::abs(sy) > max_section_y) {
+            if (sy < -max_section_y || sy > max_section_y) {
                 b.error = "invalid section";
                 return false;
             }
@@ -478,6 +502,10 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
             }
         }
     }
+    return true;
+}
+
+bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
     std::size_t n = 0;
     if (!b.count(n, 20)) return false;
     for (std::size_t i = 0; i < n; ++i) {
@@ -624,6 +652,11 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
                 s.block_entities.insert(at, {p, std::move(beacon)});
             }
     }
+    return true;
+}
+
+bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
+    std::size_t n = 0;
     if (!b.count(n, 55)) return false;
     for (std::size_t i = 0; i < n; ++i) {
         gameplay::Entity e;
@@ -691,6 +724,11 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
         }
         s.entities.push_back(e);
     }
+    return true;
+}
+
+bool decode_ticks(BodyReader& b, gameplay::LevelDump& s) {
+    std::size_t n = 0;
     if (!b.count(n, 17)) return false;
     for (std::size_t i = 0; i < n; ++i) {
         WorldDump::PendingTick t;
@@ -706,6 +744,11 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
         t.tick.block = static_cast<gameplay::BlockType>(block);
         s.ticks.push_back(t);
     }
+    return true;
+}
+
+bool decode_block_events(BodyReader& b, gameplay::LevelDump& s) {
+    std::size_t n = 0;
     if (!b.count(n, 15)) return false;
     for (std::size_t i = 0; i < n; ++i) {
         gameplay::BlockEvent e;
@@ -714,6 +757,11 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
         e.block = static_cast<gameplay::BlockType>(block);
         s.block_events.push_back(e);
     }
+    return true;
+}
+
+bool decode_turn_offs(BodyReader& b, gameplay::LevelDump& s) {
+    std::size_t n = 0;
     if (b.version >= 22) {
         if (!b.count(n, 13)) return false;
         for (std::size_t i = 0; i < n; ++i) {
@@ -723,6 +771,11 @@ bool decode_level_lists(BodyReader& b, gameplay::LevelDump& l) {
         }
     }
     return true;
+}
+
+bool decode_level_lists(BodyReader& b, gameplay::LevelDump& s) {
+    return decode_chunks(b, s) && decode_block_entities(b, s) && decode_entities(b, s) && decode_ticks(b, s) &&
+           decode_block_events(b, s) && decode_turn_offs(b, s);
 }
 
 bool decode_avatar(BodyReader& b, gameplay::PlayerAvatar& a) {
@@ -1030,10 +1083,86 @@ bool decode_body(BodyReader& b, Checkpoint& c) {
         b.error = "trailing body data";
         return false;
     }
-    gameplay::canonicalize(s);
     return true;
 }
+
+using SparseSections = std::map<std::int32_t, std::array<std::uint32_t, 4096>>;
+
+std::vector<std::pair<std::int32_t, protocol::Bytes>> packed_sections(const SparseSections& sections) {
+    std::vector<std::pair<std::int32_t, protocol::Bytes>> out;
+    for (const auto& [sy, values] : sections)
+        if (auto bytes = encode_section([&](std::size_t n) { return values[n]; }); !bytes.empty())
+            out.emplace_back(sy, std::move(bytes));
+    return out;
+}
+
+constexpr std::string_view column_magic = "CIRCCOL\x01";
+struct Field {
+    std::string_view tag;
+    bool (*read)(BodyReader&, gameplay::LevelDump&);
+};
+
+constexpr std::array column_fields{
+    Field{"sections", decode_chunks},
+    Field{"block_entities", decode_block_entities},
+    Field{"entities", decode_entities},
+    Field{"ticks", decode_ticks},
+    Field{"torch_turn_offs", decode_turn_offs},
+};
 } // namespace
+
+std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, std::int32_t format) {
+    Writer record;
+    record.raw(protocol::as_bytes(column_magic)).i32(format).u8(static_cast<std::uint8_t>(column.dimension));
+    record.varint(static_cast<std::int32_t>(column_fields.size()));
+    const auto field = [&](std::string_view tag, auto write) {
+        Writer payload;
+        write(payload, column);
+        record.string(tag, 32).prefixed_bytes(payload.bytes());
+    };
+    field("sections", [](Writer& w, const gameplay::LevelDump& c) {
+        encode_chunks(w, c, [&](std::size_t) {
+            SparseSections sections;
+            for (const auto& [p, raw] : c.blocks) sections[p.y >> 4][contracts::section_local_index(p)] = raw;
+            return packed_sections(sections);
+        });
+    });
+    field("block_entities", encode_block_entities);
+    field("entities", [format](Writer& w, const gameplay::LevelDump& c) { encode_entities(w, c, format >= identity_format); });
+    field("ticks", encode_ticks);
+    field("torch_turn_offs", encode_turn_offs);
+    return record.take();
+}
+
+std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<const std::byte> bytes, contracts::ChunkKey key,
+                                                                    std::int32_t format) {
+    Reader r(bytes);
+    const auto magic_bytes = r.raw(column_magic.size());
+    const auto version = r.i32();
+    const auto dimension = r.u8();
+    const auto count = r.length(column_fields.size());
+    if (!magic_bytes || !std::ranges::equal(*magic_bytes, protocol::as_bytes(column_magic)) || version != format ||
+        dimension != static_cast<std::uint8_t>(key.dimension) || count != column_fields.size())
+        return std::unexpected("invalid column header");
+    gameplay::LevelDump column;
+    column.dimension = key.dimension;
+    std::array<bool, column_fields.size()> seen{};
+    for (std::size_t i = 0; i < *count; ++i) {
+        const auto tag = r.string(32);
+        const auto size = r.length(std::size_t{1} << 30);
+        if (!tag || !size) return std::unexpected("invalid column field");
+        const auto it = std::ranges::find(column_fields, *tag, &Field::tag);
+        if (it == column_fields.end() || std::exchange(seen[static_cast<std::size_t>(it - column_fields.begin())], true))
+            return std::unexpected("unknown or duplicate column field");
+        const auto payload = r.raw(*size);
+        if (!payload) return std::unexpected("truncated column field");
+        BodyReader b{Reader(*payload), {}, format};
+        if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
+    }
+    if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
+        return std::unexpected("invalid column table");
+    return column;
+}
 
 std::string sha256_hex(std::span<const std::byte> bytes) {
     std::string out;
@@ -1045,16 +1174,14 @@ namespace {
 // The body of a checkpoint whose blocks are listed in its dump.
 std::vector<std::byte> dump_body(const Checkpoint& checkpoint) {
     const auto& levels = checkpoint.state.levels;
-    std::vector<std::map<contracts::ChunkPos, std::map<std::int32_t, std::array<std::uint32_t, 4096>>>> sections(levels.size());
+    std::vector<std::map<contracts::ChunkPos, SparseSections>> sections(levels.size());
     for (std::size_t k = 0; k < levels.size(); ++k)
         for (const auto& [p, raw] : levels[k].blocks) sections[k][contracts::chunk_of(p)][p.y >> 4][contracts::section_local_index(p)] = raw;
     Writer body;
     encode_body(body, checkpoint, [&](std::size_t k, std::size_t i) {
-        std::vector<std::pair<std::int32_t, std::vector<std::byte>>> out;
-        if (const auto it = sections[k].find(levels[k].chunks[i].pos); it != sections[k].end())
-            for (const auto& [sy, values] : it->second)
-                if (auto bytes = encode_section([&](std::size_t n) { return values[n]; }); !bytes.empty()) out.emplace_back(sy, std::move(bytes));
-        return out;
+        const auto it = sections[k].find(levels[k].chunks[i].pos);
+        static const SparseSections empty;
+        return packed_sections(it == sections[k].end() ? empty : it->second);
     });
     return body.take();
 }
@@ -1138,7 +1265,8 @@ std::vector<std::byte> encode_checkpoint(const Checkpoint& checkpoint, std::span
 }
 
 
-std::expected<Checkpoint, std::string> decode_checkpoint(std::span<const std::byte> bytes, const CheckpointLimits& limits) {
+std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std::byte> bytes, const CheckpointLimits& limits,
+                                                               bool complete) {
     if (bytes.size() > limits.max_bytes) return std::unexpected("checkpoint too large");
     if (bytes.size() < magic.size() + 4 + 32) return std::unexpected("checkpoint truncated");
     const auto content = bytes.first(bytes.size() - 32);
@@ -1173,6 +1301,7 @@ std::expected<Checkpoint, std::string> decode_checkpoint(std::span<const std::by
     if (!body) return std::unexpected("checkpoint body does not inflate");
     BodyReader b{Reader(*body), {}, *v};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
+    if (complete) gameplay::canonicalize(c.state);
     if (!gameplay::valid_avatars(c.state, *v == detail::player_format)) return std::unexpected("invalid checkpoint players");
     if (*v < 13) // no level random saved: each level's starts as in a new world
         for (auto& l : c.state.levels) l.random = gameplay::initial_level_random(c.seed, l.dimension, {}).state();
@@ -1183,6 +1312,10 @@ std::expected<Checkpoint, std::string> decode_checkpoint(std::span<const std::by
         if (const auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
     }
     return c;
+}
+
+std::expected<Checkpoint, std::string> decode_checkpoint(std::span<const std::byte> bytes, const CheckpointLimits& limits) {
+    return detail::decode_header(bytes, limits, true);
 }
 
 std::expected<Checkpoint, std::string> upgrade_format_53(

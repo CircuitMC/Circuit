@@ -94,7 +94,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     const auto uuid = p.profile.uuid;
     if (avatars()) {
         const auto& client = clients_.at(id);
-        departures_[uuid] = {p.held, client.motion.has_value() || client.awaiting_resume};
+        departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), client.motion.has_value() || client.awaiting_resume};
     }
     online_.erase(uuid);
     view_.leave(id);
@@ -145,7 +145,6 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         }
     }
     const auto spawn = saved ? saved->position : config_.spawn(identity);
-    const auto mode = saved ? saved->game_mode : config_.initial_game_mode;
     const auto radius = std::clamp<std::uint8_t>(request.view_distance, 2, config_.view_distance);
     if (!fits_tickets(spawn, radius, config_.simulation_distance)) {
         out.kick(id, "Invalid session spawn");
@@ -157,6 +156,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         out.kick(former, "You logged in from another location");
         leave(former, out);
     }
+    const auto previous = departures_.find(*uuid);
+    const auto mode = previous != departures_.end() ? previous->second.mode : saved ? saved->game_mode : config_.initial_game_mode;
     Player p{id, {*uuid, identity.name, {}, mode}, identity.verified, std::move(request.locale), radius,
              request.skin_parts, request.main_hand, spawn, static_cast<std::uint32_t>(next_ticket_)};
     for (auto& property : request.identity.properties)
@@ -173,7 +174,6 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         // A reconnect in the same prefix still sees the old snapshot.
         // Apply its slot after the earlier generation's commands and
         // obtain the actual coordinates from the simulation at publish.
-        const auto previous = departures_.find(*uuid);
         if (previous != departures_.end()) {
             p.held = previous->second.held;
             client.awaiting_resume = previous->second.movement;
@@ -268,6 +268,15 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             lost.push_back(id);
             continue;
         }
+        if (c.turn_after_load) {
+            // A move cannot set the angles until the new ticket has loaded its
+            // column. The session remains locked until the second verdict.
+            c.turn_after_load = false;
+            if (avatar.position == p.position) {
+                admit(PlayerMove{p.key(), p.position, p.yaw, p.pitch}, {id});
+                continue;
+            }
+        }
         if (c.motion || c.awaiting_resume) {
             if (!relocate_camera(p, avatar.position)) {
                 lost.push_back(id);
@@ -284,9 +293,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         if (c.correction) {
             c.correction = false;
-            if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
-            p.awaiting_position = true;
-            out.send(id, wire_.player_position(++c.teleport, p.position, p.yaw, p.pitch));
+            send_position(p, out);
         }
     }
     for (auto id : lost) {
@@ -344,6 +351,8 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     if ((std::holds_alternative<server::intent::UseOn>(intent) || std::holds_alternative<server::intent::Use>(intent) ||
          std::holds_alternative<server::intent::Dig>(intent) || std::holds_alternative<server::intent::HeldSlot>(intent)) &&
         fields.remaining()) return malformed();
+    if (std::holds_alternative<server::intent::Command>(intent) &&
+        packet->id == wire_.serverbound(protocol::State::play, "chat_command") && fields.remaining()) return malformed();
     if (dispatch) dispatch(event.arrival, p, intent);
 }
 

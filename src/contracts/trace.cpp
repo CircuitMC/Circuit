@@ -33,6 +33,9 @@ std::string_view kind_name(TraceKind kind) {
     case TraceKind::explosion: return "explosion";
     case TraceKind::player_experience_changed: return "player_experience_changed";
     case TraceKind::player_level_reached: return "player_level_reached";
+    case TraceKind::player_attack: return "player_attack";
+    case TraceKind::player_strike: return "player_strike";
+    case TraceKind::player_impulse: return "player_impulse";
     case TraceKind::level_event: return "level_event";
     case TraceKind::recipe_used: return "recipe_used";
     case TraceKind::recipe_ghost: return "recipe_ghost";

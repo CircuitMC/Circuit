@@ -50,7 +50,7 @@ Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, con
     if (auto* h = std::get_if<PlayerHurt>(&body))
         return player::hurt(ctx, inv, a, static_cast<Harm>(h->kind), h->amount);
     const auto& e = std::get<PlayerEffect>(body);
-    return player::effect(ctx, inv, a, e.id, e.amplifier, e.duration);
+    return player::effect(ctx, inv, a, e.id, e.amplifier, e.duration, e.hidden, e.ambient);
 }
 } // namespace
 
@@ -78,12 +78,25 @@ bool valid_avatars(const WorldDump& state, bool players) {
 bool avatar_input(const CommandBody& b) {
     return std::holds_alternative<PlayerPresence>(b) || std::holds_alternative<PlayerMove>(b) ||
            std::holds_alternative<PlayerMode>(b) || std::holds_alternative<PlayerHurt>(b) ||
-           std::holds_alternative<PlayerEffect>(b) || std::holds_alternative<PlayerResume>(b);
+           std::holds_alternative<PlayerEffect>(b) || std::holds_alternative<PlayerResume>(b) ||
+           std::holds_alternative<PlayerRespawn>(b);
 }
 
 Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body) {
     if (const auto* p = std::get_if<PlayerPresence>(&body)) return join(ctx, *p);
     if (!enabled(ctx)) return std::unexpected(ErrorCode::unknown_command);
+    if (const auto* p = std::get_if<PlayerRespawn>(&body)) {
+        if (ctx.dimension() != DimensionId::overworld) return std::unexpected(ErrorCode::not_usable);
+        const auto* inv = ctx.peek_player(p->player);
+        if (!inv || !inv->avatar || !inv->avatar->living.dead) return std::unexpected(ErrorCode::not_usable);
+        PlayerAvatar fresh;
+        fresh.position = p->position;
+        fresh.game_mode = inv->avatar->game_mode;
+        fresh.held = inv->avatar->held;
+        if (!living::valid(fresh)) return std::unexpected(ErrorCode::out_of_bounds);
+        ctx.player(p->player).avatar = fresh;
+        return PlayerPresence{p->player, fresh.position, fresh.game_mode == 3, true, fresh.held};
+    }
     if (const auto* p = std::get_if<PlayerResume>(&body)) {
         if (p->held > 8) return std::unexpected(ErrorCode::invalid_argument);
         const auto* inv = ctx.peek_player(p->player);

@@ -558,6 +558,22 @@ struct PlayerResume {
     std::uint8_t held{};
     bool operator==(const PlayerResume&) const = default;
 };
+// The rules reset only a dead avatar. Server policy supplies the spawn.
+struct PlayerRespawn {
+    PlayerKey player;
+    Vec3 position;
+    bool operator==(const PlayerRespawn&) const = default;
+};
+// Only the session knows the elapsed ticks since the last swing or change
+// of held item, and which shield the target has been using for five ticks.
+// The rule tick validates the slot, stack, direction, modes and positions.
+struct PlayerAttack {
+    PlayerKey player, target;
+    std::int32_t charge_ticks{};
+    std::uint8_t shield_slot{255}; // 255 when not blocking
+    bool sprinting{};
+    bool operator==(const PlayerAttack&) const = default;
+};
 struct PlayerMode {
     PlayerKey player;
     std::uint8_t mode{};
@@ -573,6 +589,7 @@ struct PlayerEffect {
     PlayerKey player;
     std::uint8_t id{};
     std::int32_t amplifier{}, duration{}; // 0 removes, -1 is infinite
+    bool hidden{}, ambient{}; // hidden suppresses both particles and icon
     bool operator==(const PlayerEffect&) const = default;
 };
 
@@ -581,7 +598,7 @@ using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, Remo
                                  PlayerDeath, PlayerPresence, LevelsStarted, SetGameRule, SetDayTime, SetWeather, SummonEntity, PlayerUseItem,
                                  SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
                                  SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
-                                 PlayerResume>;
+                                 PlayerResume, PlayerRespawn, PlayerAttack>;
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.

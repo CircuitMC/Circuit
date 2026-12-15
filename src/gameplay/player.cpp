@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/player.hpp>
 #include "internal.hpp"
+#include "player_internal.hpp"
 #include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -169,21 +170,6 @@ BlockState support(RuleContext& ctx, Vec3 pos) {
     return best;
 }
 
-template <class F>
-void enchanted(const GameData* data, const PlayerInventory& inv, const PlayerAvatar& p, F f) {
-    if (!data || !data->enchantments_of) return;
-    for (std::size_t i = 0; i < equipment::slot_count; ++i) {
-        const auto slot = static_cast<equipment::Slot>(i);
-        const auto& stack = inv.slots[equipment::inventory_slot(slot, p.held)];
-        if (stack.empty()) continue;
-        for (const auto& [id, level] : data->enchantments_of(stack.components, false)) {
-            const auto it = data->enchantment_effects.find(id);
-            if (it != data->enchantment_effects.end() && (it->second.slots & enchantments::slot_bit(slot)))
-                f(i, it->second, level);
-        }
-    }
-}
-
 // Burning time and oxygen bonus have no modifiers from the living state.
 double bonus(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Attribute a) {
     attributes::Instance result{a, {}};
@@ -194,7 +180,7 @@ double bonus(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p
     return attributes::value(result);
 }
 
-living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm) {
+living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm, bool direct = false) {
     constexpr std::string_view names[]{
         "minecraft:fall", "minecraft:out_of_world", "minecraft:starve", "minecraft:generic_kill",
         "minecraft:magic", "minecraft:wither", "minecraft:in_fire", "minecraft:in_fire", "minecraft:on_fire",
@@ -206,15 +192,28 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
     const auto* data = ctx.data();
     if (!out.enabled || !data) return out;
     const auto type = names[static_cast<unsigned>(harm)];
+    enchantments::DamageContext source{type};
+    if (direct) source = {type, true, "minecraft:player", "minecraft:player", "minecraft:player"};
     const bool bypass = std::ranges::binary_search(data->damage_bypassing_enchantments, type);
     enchanted(data, inv, p, [&](std::size_t, const enchantments::Effects& e, std::int32_t level) {
         for (const auto& req : e.immunity)
-            if (!req || req->matches(type)) out.immune = true;
+            if (!req || req->matches(source)) out.immune = true;
         if (bypass) return;
         for (const auto& v : e.protection)
-            if (!v.requirement || v.requirement->matches(type)) out.protection += v.value.at(level);
+            if (!v.requirement || v.requirement->matches(source)) out.protection += v.value.at(level);
     });
     return out;
+}
+
+} // namespace
+
+bool can_crit(RuleContext& ctx, const PlayerAvatar& p) {
+    static const auto blindness = effects::id("blindness").value();
+    if (p.on_ground || p.fall_distance <= 0 || living::amplifier(p.living, blindness)) return false;
+    constexpr std::string_view climbable[]{"ladder", "vine", "scaffolding", "weeping_vines", "weeping_vines_plant",
+                                            "twisting_vines", "twisting_vines_plant", "cave_vines", "cave_vines_plant"};
+    const auto name = name_of(read(ctx, contracts::block_of(p.position)));
+    return std::ranges::find(climbable, name) == std::end(climbable) && !contact(ctx, p.position).water;
 }
 
 // Unbreaking spares individual points. Keep a single traced random use
@@ -240,12 +239,12 @@ std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount)
     return amount;
 }
 
-void hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount) {
-    if (p.living.dead) return;
-    const auto protection = defense(ctx, inv, p, harm);
+living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount, bool direct) {
+    if (p.living.dead) return {};
+    const auto protection = defense(ctx, inv, p, harm, direct);
     const auto result = living::hurt(p.living, harm, amount, living::equipped(inv.slots, p.held), protection);
     exhaust(p, result.exhaustion);
-    if (!result.armor_wear) return;
+    if (!result.armor_wear) return result;
     for (std::uint8_t slot = 5; slot <= 8; ++slot) {
         auto& piece = inv.slots[slot];
         if (!equipment::worn_down(piece, 1, result.fire)) continue;
@@ -254,8 +253,10 @@ void hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, flo
         piece = *after;
         detail::record_slot(ctx, inv, slot);
     }
+    return result;
 }
 
+namespace {
 void hunger(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p) {
     auto& s = p.living;
     const auto difficulty = ctx.difficulty();
@@ -410,12 +411,12 @@ Result<void> hurt(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm 
 }
 
 Result<void> effect(RuleContext& ctx, PlayerInventory&, PlayerAvatar& p, std::uint8_t id,
-                    std::int32_t amplifier, std::int32_t duration) {
+                    std::int32_t amplifier, std::int32_t duration, bool hidden, bool ambient) {
     if (p.living.dead || ctx.dimension() != p.dimension) return std::unexpected(ErrorCode::not_usable);
     if (id >= effects::count || amplifier < 0 || amplifier > 255 || duration < effects::infinite)
         return std::unexpected(ErrorCode::invalid_argument);
     if (!duration) living::clear(p.living, id);
-    else living::give(p.living, id, {amplifier, duration});
+    else living::give(p.living, id, {amplifier, duration, ambient, !hidden, !hidden});
     living::finish_tick(p.living);
     return {};
 }

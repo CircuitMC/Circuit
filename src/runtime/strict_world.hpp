@@ -101,7 +101,7 @@ private:
     void restore(const WorldDump& initial);
     [[nodiscard]] WorldDump snapshot(bool initial = false);
     void root(Phase phase, std::uint64_t index);
-    void commands(const std::vector<contracts::Command>& inputs);
+    void commands(const std::vector<contracts::Command>& inputs, std::map<PlayerKey, std::int32_t>& ignitions);
     void scheduled(TickList list);
     void update_levels();
     void chunks();

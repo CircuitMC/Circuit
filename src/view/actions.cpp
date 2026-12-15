@@ -91,6 +91,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         return !pending && !p.awaiting_position && gameplay::in_world(bundle_, pos) && reachable(p, pos) &&
                view_.columns().watching(id, {level, chunk_of(pos)});
     };
+    if (const auto* command = std::get_if<input::Command>(&intent); command && config_.allow_local_commands) {
+        local_command(p, command->text, out, engine);
+        return;
+    }
     if (const auto* m = std::get_if<input::Move>(&intent)) {
         if (avatars()) {
             request_move(p, *m);
@@ -137,7 +141,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             }
             item = {*mapped, static_cast<std::uint8_t>(set->count), static_cast<std::uint16_t>(set->damage), set->components};
         }
-        admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, {id});
+        Action action{id};
+        action.creative_slot = {slot, stack(item)};
+        admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, std::move(action));
         return;
     } else if (const auto* click = std::get_if<input::ContainerClick>(&intent); click && click->window == 0) {
         if (pending || click->mode < 0 || click->mode > 6 || (click->slot != -999 && (click->slot < 0 || click->slot >= player_slots))) {

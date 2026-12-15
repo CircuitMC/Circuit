@@ -52,7 +52,17 @@ enum class TraceKind : std::uint8_t {
                                 // c = its secondary (each an effect id plus one, 0: none)
     player_level_reached = 32,  // a gain of experience reached a multiple of 5 levels (the level-up sound's occasion):
                                 // a = player key high half, b = low half, c = the level
+    player_attack = 33,         // a and b = attacker's key, c = admission (including reflected damage)
+    player_strike = 34,         // a and b = target key, c = result of the preceding player_attack (strike flags)
+    player_impulse = 35,        // immediately after player_strike with impulse, a/b/c = x/y/z double_bits
 };
+
+// player_strike flags. The high 32 bits carry the damage indicator count.
+namespace strike {
+inline constexpr std::uint64_t hit = 1, fresh = 2, killed = 4, critical = 8, strong = 16, sprint = 32, sweep = 64,
+                               secondary = 128, enchanted = 256, blocked = 512, disabled = 1024, thorns = 2048,
+                               impulse = 4096;
+} // namespace strike
 
 // Sounds the rules play (sound_played), whatever the protocol's sound ids.
 enum class SoundEvent : std::uint8_t {

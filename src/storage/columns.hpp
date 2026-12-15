@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/storage/checkpoint.hpp>
+#include <circuit/storage/filesystem.hpp>
+#include <set>
+
+namespace circuit::storage::detail {
+
+using ColumnIndex = std::map<contracts::ChunkKey, std::string>;
+
+// Header-only levels must survive until their columns are attached.
+// Canonicalizing earlier could erase an idle level and its random state.
+std::expected<Checkpoint, std::string> decode_header(std::span<const std::byte> bytes, const CheckpointLimits& limits,
+                                                      bool complete = false);
+std::vector<std::byte> encode_column(const gameplay::LevelDump& column, std::int32_t format);
+std::expected<gameplay::LevelDump, std::string> decode_column(std::span<const std::byte> bytes, contracts::ChunkKey key,
+                                                            std::int32_t format);
+
+struct Generation {
+    ColumnIndex columns;
+    std::vector<std::byte> bytes;
+};
+
+// Stage immutable columns. The caller syncs the new directory entries and
+// publishes the index with the next segment in a single manifest switch.
+std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation,
+                                                    Checkpoint checkpoint, const ColumnIndex& previous,
+                                                    const std::set<contracts::ChunkKey>* dirty, std::set<std::string>& damaged);
+std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,
+                                                   std::span<const std::byte> bytes, std::int32_t format, ColumnIndex& columns,
+                                                   bool& unsupported, std::set<std::string>& damaged);
+std::string column_name(std::string_view sha);
+
+} // namespace circuit::storage::detail

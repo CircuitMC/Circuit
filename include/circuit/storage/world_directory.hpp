@@ -11,7 +11,9 @@
 // after them.
 //
 //   manifest                  current state, replaced atomically
-//   ckpt-<tick>-<gen>.bin     checkpoint at the end of <tick>
+//   ckpt-<tick>-<gen>.bin     single-file checkpoint (manifest version 1)
+//   gen-<tick>-<gen>.bin      world header and column index (version 2)
+//   col-<sha256>.bin          immutable tagged column payload
 //   wal-<tick>-<gen>.log      inputs of the ticks after <tick>
 //
 // Every checkpoint has a new generation number, so files the durable
@@ -78,6 +80,18 @@ public:
     Status publish_identity(const Upgrade& proof, std::span<const std::byte> replayed,
                             std::span<const contracts::PlayerKey> reserved_players = {});
 
+    // Save a consistent generation of immutable columns, a world header
+    // and its next log segment. After replaying a v1 directory, this
+    // switches to v2 in place without changing the rule set or the WAL.
+    // The old checkpoint remains available for one generation as fallback.
+    Status checkpoint_columns(Checkpoint checkpoint);
+
+    // After each logged tick, supply the complete persistence column set
+    // (including deletions) from Engine::persistence(). If tracking is
+    // absent or a tick was missed, the next save compares all content.
+    void mark_dirty(std::uint64_t tick, std::span<const contracts::ChunkKey> columns);
+
+    // Single-file interface (v1 only).
     // Writes `checkpoint` durably, makes it current and starts a new log
     // segment. The checkpoint must match the directory's bundle and rules and,
     // once the world has history, be taken at the last checkpointed or logged
@@ -130,19 +144,25 @@ private:
     std::expected<std::optional<Recovery>, std::string> recover_locked();
     Status write_manifest(const Manifest& m);
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
-    std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported) const;
+    std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported,
+                                                std::map<contracts::ChunkKey, std::string>& columns,
+                                                std::set<std::string>& damaged) const;
     // Reads the records of one segment that follow `tick`, advancing it. Returns
     // false when the segment is missing or a damaged tail was discarded.
     std::expected<bool, std::string> read_segment(const std::string& name, std::uint64_t& tick,
                                                   std::vector<contracts::TickInput>& out, std::vector<std::string>& notes,
                                                   std::set<std::string>& damaged) const;
-    void remove_unreferenced(const Manifest& m);
+    void remove_unreferenced(const Manifest& m, std::set<std::string> keep = {});
 
     Filesystem& fs_;
     Path root_;
     std::string bundle_id_, rules_id_;
     const std::optional<entity::Uuid> expected_namespace_;
     std::optional<Manifest> manifest_;
+    bool column_layout_{}; // even after a fallback to the imported v1 snapshot
+    std::map<contracts::ChunkKey, std::string> columns_; // the last recovered or written index
+    std::set<contracts::ChunkKey> dirty_;
+    std::optional<std::uint64_t> tracked_through_;
     std::string segment_;          // current log segment; empty while appending is not possible
     std::uint64_t last_tick_{};    // last tick checkpointed or logged
     std::uint64_t generation_{};   // highest generation the manifest refers to

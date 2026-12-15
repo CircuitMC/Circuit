@@ -36,9 +36,12 @@ public:
         fail_message_ = std::move(message);
     }
 
-    MemoryFilesystem crashed(std::mt19937_64* torn = nullptr) const {
+    const std::vector<std::string>& writes() const { return writes_; }
+
+    // Also exercise unsynced directory changes that did reach the disk.
+    MemoryFilesystem crashed(std::mt19937_64* torn = nullptr, bool visible_names = false) const {
         MemoryFilesystem after;
-        for (const auto& [path, file] : durable_) {
+        for (const auto& [path, file] : visible_names ? current_ : durable_) {
             auto copy = std::make_shared<File>();
             copy->durable = file->durable;
             const auto& cur = file->current;
@@ -58,6 +61,7 @@ public:
     Status create_directories(const Path&) override { return step(); }
     Status write_file(const Path& p, std::span<const std::byte> data) override {
         if (auto ok = step(); !ok) return ok;
+        writes_.push_back(p.filename().string());
         auto& slot = current_[p.string()];
         const auto d = durable_.find(p.string());
         // Rewriting an existing file keeps its inode; a new name gets a new one.
@@ -144,6 +148,7 @@ private:
 
     std::map<std::string, std::shared_ptr<File>> current_, durable_;
     std::shared_ptr<std::set<std::string>> locks_ = std::make_shared<std::set<std::string>>();
+    std::vector<std::string> writes_;
     std::size_t ops_{};
     std::size_t crash_at_{std::numeric_limits<std::size_t>::max()};
     std::size_t fail_once_{std::numeric_limits<std::size_t>::max()};

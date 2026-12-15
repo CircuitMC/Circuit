@@ -37,7 +37,13 @@ template<class F> bool fails(F f) {
 
 CIRCUIT_TEST("server config uses explicit offline mode, versioned rules and bounded values") {
     const auto defaults = app::parse_config("");
-    require(!defaults.offline && defaults.address == "127.0.0.1" && !defaults.entity_namespace, "safe defaults");
+    require(!defaults.offline && defaults.address == "127.0.0.1" && !defaults.entity_namespace && !defaults.allow_local_commands, "safe defaults");
+    const auto local = app::parse_config("online-mode=false\nallow-local-commands=true\n");
+    require(local.allow_local_commands && local.bundle().protocol == 772, "explicit loopback commands");
+    for (auto bad : {"allow-local-commands=yes", "allow-local-commands=true",
+                     "online-mode=false\nallow-local-commands=true\nbind-address=0.0.0.0",
+                     "online-mode=false\nallow-local-commands=true\nbind-address=::"})
+        require(fails([&] { (void)app::parse_config(bad).bundle(); }), "do not expose local commands");
     const auto c = app::parse_config("# settings\r\n\n  online-mode=false\r\nport=0\ngame-version=java-1.21.4\n"
         "game-mode=creative\nmotd=one=two\nview-distance=2\nsimulation-distance=1\ncompression-threshold=-1\n"
         "data-pack=first\ndata-pack=second\nseed=9\ngame-rule.doDaylightCycle=false\n");
