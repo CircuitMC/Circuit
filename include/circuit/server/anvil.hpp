@@ -71,6 +71,9 @@ struct ImportReport {
     std::vector<std::string> notes; // data that is ignored or regenerated
     // A supported feature-free plains generator, if found in level.dat.
     gameplay::FlatLayers flat_layers{};
+    // Permanent overworld forced chunks, sorted by (x, z) without duplicates.
+    // The destination assigns its own ticket IDs, even for ungenerated columns.
+    std::vector<contracts::ChunkPos> forced_chunks{};
 };
 
 struct ImportResult {
@@ -95,6 +98,9 @@ struct ExportOptions {
     std::optional<entity::Uuid> expected_entity_namespace{};
     // When nonempty, encode these layers instead of the legacy floor_y.
     gameplay::FlatLayers flat_layers{};
+    // Explicit permanent overworld selection, sorted by (x, z) without
+    // duplicates. A dump alone cannot distinguish legacy session tickets.
+    std::vector<contracts::ChunkPos> forced_chunks{};
 };
 
 struct ExportReport {
