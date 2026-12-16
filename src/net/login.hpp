@@ -28,8 +28,7 @@ private:
 // identity. Registry and tag frames are shared across connections.
 class Login {
 public:
-    Login(const contracts::VersionBundle& bundle, std::int32_t threshold, VerifySession verify,
-          std::shared_ptr<const server::ServerData> tables = {});
+    Login(const contracts::VersionBundle& bundle, const ListenerConfig& config);
     [[nodiscard]] std::int32_t protocol_number() const { return wire_.protocol(); }
     pace::task<std::optional<JoinRequest>> run(PacketStream& stream, protocol::FrameDecoder& handshake,
                                                std::int32_t client_protocol) const;
@@ -42,7 +41,9 @@ private:
     server::Wire wire_;
     std::string_view release_;
     std::int32_t threshold_;
-    Bytes compression_, offer_, shared_core_, with_data_;
+    std::shared_ptr<const std::atomic_uint32_t> online_;
+    std::uint32_t capacity_;
+    Bytes full_, compression_, offer_, shared_core_, with_data_;
 };
 
 } // namespace circuit::net

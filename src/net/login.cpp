@@ -119,9 +119,15 @@ pace::task<void> PacketStream::write(const Bytes& frames) {
     }
 }
 
-Login::Login(const contracts::VersionBundle& bundle, std::int32_t threshold, VerifySession verify,
-             std::shared_ptr<const server::ServerData> tables)
-    : verify_(std::move(verify)), wire_(bundle.protocol), release_(bundle.game_version), threshold_(threshold) {
+Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& config)
+    : verify_(config.verify_session), wire_(bundle.protocol), release_(bundle.game_version),
+      threshold_(config.compression_threshold), online_(config.online_players), capacity_(config.max_players) {
+    auto tables = config.data;
+    if (online_) {
+        const auto id = wire_.ids().id(State::login, protocol::Bound::clientbound, "login_disconnect");
+        const auto reply = Writer().varint(id).string(R"({"translate":"multiplayer.disconnect.server_full"})").take();
+        full_ = protocol::encode_frame(reply);
+    }
     if (verify_) keys_.emplace(auth::RsaKeyPair::generate(key_bits));
     if (!tables) {
         auto loaded = server::load_server_data(bundle, {});
@@ -138,10 +144,10 @@ Login::Login(const contracts::VersionBundle& bundle, std::int32_t threshold, Ver
     }
     const auto* fallback = server::registries_with_data(bundle.schema.registries);
     if (!fallback) throw std::invalid_argument("no fallback registries");
-    if (threshold >= 0) compression_ = protocol::encode_frame(wire_.set_compression(threshold));
+    if (threshold_ >= 0) compression_ = protocol::encode_frame(wire_.set_compression(threshold_));
 
     Writer offer, shared, data;
-    const auto add = [threshold](Writer& out, const Bytes& packet) { out.raw(protocol::encode_frame(packet, threshold)); };
+    const auto add = [this](Writer& out, const Bytes& packet) { out.raw(protocol::encode_frame(packet, threshold_)); };
     add(offer, wire_.config_plugin_message("minecraft:brand", Writer().string("circuit").bytes()));
     add(offer, wire_.feature_flags({"minecraft:vanilla"}));
     add(offer, wire_.known_packs(release_));
@@ -213,6 +219,12 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     if (!frame) {
         const auto disconnect = protocol::encode_frame(wire_.login_disconnect("Authentication returned an invalid profile"));
         co_await stream.write(disconnect);
+        co_return std::nullopt;
+    }
+    // This snapshot does not reserve a slot. Sessions also checks capacity
+    // when several players finish configuration in the same tick.
+    if (online_ && online_->load(std::memory_order_relaxed) >= capacity_) {
+        co_await stream.write(full_);
         co_return std::nullopt;
     }
     if (!compression_.empty()) {

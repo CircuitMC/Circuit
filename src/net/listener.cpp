@@ -83,8 +83,7 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     if (!config.max_queued_bytes || !config.max_staged_bytes || config.write_timeout.count() <= 0)
         throw std::invalid_argument("play output limits must be positive");
     if (config.offline_login && config.verify_session) throw std::invalid_argument("conflicting login modes");
-    if (config.offline_login || config.verify_session)
-        login_ = std::make_unique<Login>(**bundle, config.compression_threshold, config.verify_session, config.data);
+    if (config.offline_login || config.verify_session) login_ = std::make_unique<Login>(**bundle, config);
     if (login_ && config.play_input) output_ = std::make_shared<Output>(io, ids->protocol(), config);
     intention_ = ids->id(State::handshaking, Bound::serverbound, "intention");
     request_ = ids->id(State::status, Bound::serverbound, "status_request");
