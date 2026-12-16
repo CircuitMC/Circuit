@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "external circuit-clienttest/player-data.js and tests/view/respawn_cases.cpp",
+  "status": "passing",
+  "description": "The spawn fields of client/player_data on a flat overworld show the first join within the default radius and away from the center in the sampled runs. Four respawns after instant damage were within the square at Y = -60, with at least one away from the center. With spawnRadius set to zero, the player appeared at offset [0.5, 0, 0.5] from the advertised spawn block. Separate Circuit tests check the selected positions in the session, journal and recovered world."
+}
