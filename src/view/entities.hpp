@@ -43,7 +43,10 @@ public:
     // Call before joining the first persistent player, then once per join.
     std::int32_t allocate_shared();
     void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out);
-    void retire(Target target, net::Outbox& out);
+    // Drop all references now. Return the collector's old network ID
+    // for later publication only if the item was still visible.
+    using Removal = std::pair<net::ConnId, std::int32_t>;
+    [[nodiscard]] std::optional<Removal> retire(Target target, net::Outbox& out, std::optional<net::ConnId> deferred);
     void stack(Target target, std::uint64_t packed, net::Outbox& out);
 
     // Look up only currently visible non-player entities. A subsequent

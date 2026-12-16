@@ -165,6 +165,32 @@ CIRCUIT_TEST("entity view keeps per-connection IDs across distance changes withi
     }
 }
 
+CIRCUIT_TEST("a deferred pickup removal retains the old number across a same-tick reappearance") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        Scene scene(bundle);
+        scene.entities = {item(first, 1.5)};
+        EntityView view(bundle, 50);
+        Client c(bundle);
+        view.allocate_shared();
+        view.join(c.connect(), camera(1.5));
+        view.allocate_shared();
+        view.join(c.connect(), camera(1.5));
+        view.publish(scene, c.out);
+        c.take(a);
+        c.take(b);
+        const EntityView::Target target{world, first};
+        const auto old = view.retire(target, c.out, a);
+        require(old == EntityView::Removal{a, 3} && !view.resolve(a, 3) && !view.resolve(b, 3) && c.take(a).empty() &&
+                c.take(b) == std::vector<Bytes>{c.wire.remove_entities({3})}, "retire both mappings immediately");
+        view.announce(world, scene.entities.front(), c.out);
+        require(view.network_id(a, target) == 4 && view.network_id(b, target) == 4 && !view.resolve(a, old->second),
+                "a new appearance cannot reuse the delayed number");
+        view.leave(a);
+        require(!view.retire(target, c.out, a), "a departed collector cannot acquire another deferred removal");
+    }
+}
+
 CIRCUIT_TEST("entity view follows moves across disjoint and overlapping columns then retires a rekeyed ID") {
     for (auto v : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(v);

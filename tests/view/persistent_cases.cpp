@@ -170,6 +170,82 @@ CIRCUIT_TEST("local commands change modes and drive the own inventory crafting s
     }
 }
 
+CIRCUIT_TEST("item pickup shows the new slot before removing the collected entity") {
+    std::string wrong_order;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1);
+        h.join();
+        h.tick();
+        h.give(36, items::shears);
+        h.tick({SpawnItem{{0.5, 0.2, 0.5}, {}, {items::vine, 1}}});
+        h.selected({});
+        h.tick();
+        const auto packets = h.selected({h.packet("take_item_entity"), h.packet("container_set_slot"),
+                                         h.packet("remove_entities"), h.packet("container_set_content")});
+        const auto take = h.wire.take_item_entity(2, 1, 1);
+        const auto slot = h.wire.container_slot(0, 2, 37, {h.item(items::vine), 1});
+        const auto remove = h.wire.remove_entities({2});
+        require(h.engine->player(player)->slots[37] == ItemStack{items::vine, 1} && !h.engine->entity(level, {1}),
+                "one item transferred");
+        require(packets.size() == 3 && packets.front() == take && std::ranges::count(packets, slot) == 1 &&
+                std::ranges::count(packets, remove) == 1, "one inventory update and one removal for the same pickup");
+        if (packets[1] != slot) wrong_order += std::string(" ") + version;
+        h.sessions.publish(*h.engine, h.out);
+        require(!h.out.pending(), "no repeated removal on a frozen publish");
+    }
+    require(wrong_order.empty(), "removal preceded the slot update on" + wrong_order);
+}
+
+CIRCUIT_TEST("item pickup retains the remainder or rejects a full survival inventory") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick();
+        std::vector<CommandBody> setup;
+        for (std::uint8_t slot = 9; slot < offhand_slot; ++slot)
+            setup.push_back(SetPlayerSlot{player, slot, {items::stone, static_cast<std::uint8_t>(slot == 36 ? 63 : 64)}});
+        setup.push_back(SpawnItem{{0.5, 0.2, 0.5}, {}, {items::stone, 3}});
+        h.tick(std::move(setup));
+        h.selected({});
+        const std::vector<int> types{h.packet("take_item_entity"), h.packet("set_entity_data"), h.packet("remove_entities"),
+                                     h.packet("container_set_slot"), h.packet("container_set_content")};
+        h.tick();
+        const auto packets = h.selected(types);
+        const auto stone = h.item(items::stone);
+        require(packets.size() == 3 && protocol::open_packet(packets[0])->id == h.packet("take_item_entity") &&
+                packets[1] == h.wire.item_metadata(2, {stone, 2}) && packets[2] == h.wire.container_slot(0, 38, 36, {stone, 64}),
+                "the partial stack remains visible");
+        h.tick();
+        require(h.selected(types).empty() && h.engine->entity(level, {1})->item().stack.count == 2,
+                "rejected pickup sends no second animation or removal");
+    }
+}
+
+CIRCUIT_TEST("item pickup keeps the existing container and predicted slot correction paths") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool window : {false, true}) {
+            Host h(version, player_rules, nullptr, 1);
+            h.join();
+            h.tick();
+            if (window) {
+                h.tick({place({1, 0, 2}, blocks::chest())});
+                h.input(h.play("use_item_on").varint(0).position({1, 0, 2}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                            .boolean(false).boolean(false).varint(1).take());
+            }
+            h.tick({SpawnItem{{0.5, 0.2, 0.5}, {}, {items::stone, 1}}});
+            require(h.selected({h.packet("open_screen")}).size() == static_cast<unsigned>(window), "expected window");
+            if (!window) h.give(36, items::stone, 2);
+            h.tick();
+            const auto packets = h.selected({h.packet("take_item_entity"), h.packet("remove_entities"),
+                                             h.packet("container_set_slot"), h.packet("container_set_content")});
+            const auto stone = h.item(items::stone);
+            const auto update = window ? h.wire.container_slot(1, 2, 54, {stone, 1}) : h.wire.container_slot(0, 2, 36, {stone, 3});
+            require(packets == std::vector<Bytes>{h.wire.take_item_entity(2, 1, 1), h.wire.remove_entities({2}), update},
+                    window ? "one chest hotbar update" : "one correction for the predicted creative stack");
+        }
+    }
+}
+
 CIRCUIT_TEST("persistent view snapshots the complete transient stack at birth and return") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host first(version, identity_rules);
