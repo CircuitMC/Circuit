@@ -2,14 +2,20 @@
 #pragma once
 #include "../server/wire.hpp"
 #include "../server/world_codec.hpp"
+#include <circuit/net/link.hpp>
 #include <circuit/runtime/engine.hpp>
+#include <array>
 #include <optional>
 #include <unordered_map>
 
 namespace circuit::view {
 
+constexpr bool valid_registry_layout(net::RegistryLayout layout) {
+    return layout == net::RegistryLayout::standard || layout == net::RegistryLayout::minimal;
+}
+
 // A complete, unframed clientbound packet, shared by watchers of this
-// generation. A light update never introduces a column to a client.
+// generation and registry layout. A light update never introduces a column.
 struct ChunkPacket {
     contracts::ChunkKey key;
     std::uint32_t generation;
@@ -24,9 +30,11 @@ struct ChunkPacket {
 // Forget a column on unload or when its last watcher leaves.
 class ChunkView {
 public:
-    explicit ChunkView(const contracts::VersionBundle& bundle);
+    explicit ChunkView(const contracts::VersionBundle& bundle,
+                       const std::vector<server::RegistryEntries>* standard = nullptr);
 
-    [[nodiscard]] std::optional<ChunkPacket> chunk(const runtime::Engine& engine, contracts::ChunkKey key);
+    [[nodiscard]] std::optional<ChunkPacket> chunk(
+        const runtime::Engine& engine, contracts::ChunkKey key, net::RegistryLayout layout = net::RegistryLayout::standard);
     [[nodiscard]] std::vector<ChunkPacket> light_updates(const runtime::Engine& engine);
     void forget(contracts::ChunkKey key) { sent_.erase(key); }
 
@@ -37,15 +45,18 @@ private:
         server::ColumnLight sections; // trailing full sky sections are implicit
     };
 
-    [[nodiscard]] protocol::Bytes encode(const runtime::ColumnSnapshot& column) const;
+    struct Encoding {
+        std::int32_t plains;
+        protocol::Bytes empty_section;
+    };
+    [[nodiscard]] protocol::Bytes encode(const runtime::ColumnSnapshot& column, const Encoding& encoding) const;
     [[nodiscard]] std::optional<runtime::ColumnSnapshot> read(const runtime::Engine& engine, contracts::ChunkKey key) const;
 
     contracts::VersionBundle bundle_;
     server::Wire wire_;
     server::BlockPalette palette_;
-    std::int32_t biome_;
     std::int32_t direct_bits_;
-    protocol::Bytes empty_section_;
+    std::array<Encoding, 2> encodings_;
     std::unordered_map<contracts::ChunkKey, SentLight> sent_;
 };
 

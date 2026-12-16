@@ -14,10 +14,11 @@ namespace circuit::view {
 class ChunkWatchers {
 public:
     explicit ChunkWatchers(const contracts::VersionBundle& bundle,
-                           std::size_t soft_limit = std::numeric_limits<std::size_t>::max());
+                           std::size_t soft_limit = std::numeric_limits<std::size_t>::max(),
+                           const std::vector<server::RegistryEntries>* standard = nullptr);
 
     bool join(std::shared_ptr<net::Peer> peer, contracts::ChunkKey center, std::uint8_t radius,
-              net::Outbox* initial = nullptr);
+              net::Outbox* initial = nullptr, net::RegistryLayout layout = net::RegistryLayout::standard);
     void move(net::ConnId id, contracts::ChunkKey center, std::uint8_t radius);
     void resend(net::ConnId id);
     void leave(net::ConnId id);
@@ -43,6 +44,7 @@ private:
         std::shared_ptr<net::Peer> peer;
         contracts::ChunkKey center;
         int radius;
+        net::RegistryLayout layout;
         bool recenter{true};
         bool trim{};
         // Index in the shared nearest-first offsets. An exhausted camera
@@ -64,7 +66,9 @@ private:
     void prune(net::ConnId id, Observer& observer, net::Outbox& out, Changes& changes);
 
     struct Delivery {
-        net::Frame frame;
+        // Only the encoded sections vary by layout. Both layouts share
+        // the same column generation, light baseline and entity snapshot.
+        std::array<net::Frame, 2> frames;
         std::vector<contracts::EntityId> entities;
     };
     using Frames = std::unordered_map<contracts::ChunkKey, Delivery>;
