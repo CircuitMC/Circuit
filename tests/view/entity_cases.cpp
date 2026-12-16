@@ -319,8 +319,8 @@ CIRCUIT_TEST("entity view waits for the actual chunk batch and emits both protoc
         require(c.take(a).size() == 35 && !view.resolve(a, 20) && !scene.reads, "nothing before the far corner is sent");
         view.publish(scene, c.out);
         const auto packets = c.take(a);
-        require(packets.at(18) == c.wire.chunk_batch_finished(17), "frozen second batch");
-        std::size_t index = 19;
+        require(packets.at(33) == c.wire.chunk_batch_finished(32), "frozen second batch");
+        std::size_t index = 34;
         const auto& tables = *protocol::ContentTables::for_protocol(bundle.protocol);
         for (const auto& e : scene.entities) {
             const auto id = 20 + static_cast<int>(e.id.value - first.value);
@@ -346,6 +346,10 @@ CIRCUIT_TEST("entity view waits for the actual chunk batch and emits both protoc
                 require(packets.at(index++) == c.wire.orb_metadata(id, 13), "modern orb has a separate value");
         }
         require(index == packets.size(), "no extra packets");
+        view.publish(scene, c.out);
+        const auto final = c.take(a);
+        require(final.size() == 19 && final.back() == c.wire.chunk_batch_finished(17),
+                "finish the 81-column view without duplicating entities");
         scene.entities[2].tnt().fuse = 41;
         scene.changed({scene.entities[2].id});
         view.publish(scene, c.out);
@@ -412,5 +416,105 @@ CIRCUIT_TEST("entity view fails explicitly before network IDs wrap into the rese
         }
         require(refused && !c.out.pending() && !view.network_id(a, {world, scene.entities.back().id}) &&
                 view.resolve(a, INT32_MAX) == EntityView::Target{world, first}, "no wrapped alias or partial spawn");
+    }
+}
+
+CIRCUIT_TEST("view distance sends the measured rows and unloads exactly the expired columns") {
+    // Half widths of consecutive rows at nonnegative Z in the two
+    // releases' settled maps. These include points beyond the nominal
+    // radius, and exclude the (6, 5) boundary at radius 5.
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        Scene scene(bundle);
+        Client c(bundle);
+        view::ChunkWatchers view(bundle);
+        view.join(c.connect(), {world, {}}, 2);
+        std::set<ChunkPos> held;
+        std::optional<ChunkPos> last;
+        auto check = [&](ChunkPos center, std::initializer_list<int> widths) {
+            const auto radius = static_cast<std::uint8_t>(widths.size() - 2);
+            view.move(a, {world, center}, radius);
+            std::set<ChunkPos> wanted;
+            int row = 0;
+            for (int width : widths) {
+                for (int x = -width; x <= width; ++x) {
+                    wanted.insert({center.x + x, center.z + row});
+                    wanted.insert({center.x + x, center.z - row});
+                }
+                ++row;
+            }
+            bool first = true;
+            for (;;) {
+                view.publish(scene, c.out);
+                const auto packets = c.take(a);
+                std::size_t i = 0;
+                if (first && last != center)
+                    require(packets.at(i++) == c.wire.chunk_center(center.x, center.z), "single center before unloads");
+                if (first) {
+                    while (i < packets.size() && packets[i] != c.wire.chunk_batch_start()) {
+                        protocol::Reader in(packets[i++]);
+                        in.varint().value();
+                        const auto z = in.i32().value(), x = in.i32().value();
+                        require(packets[i - 1] == c.wire.forget_chunk(x, z) && !wanted.contains({x, z}) &&
+                                held.erase({x, z}) == 1 && !view.watching(a, {world, {x, z}}), "one expired column");
+                    }
+                }
+                first = false;
+                if (i == packets.size()) break;
+                require(packets[i++] == c.wire.chunk_batch_start(), "one batch per round");
+                const auto n = static_cast<int>(packets.size() - i) - 1;
+                require(n > 0 && n <= 32 && packets.back() == c.wire.chunk_batch_finished(n), "exact batch count");
+                for (int j = 0; j < n; ++j) {
+                    protocol::Reader in(packets[i++]);
+                    require(in.varint() == (bundle.protocol == 769 ? 0x28 : 0x27), "chunk data");
+                    const ChunkPos pos{in.i32().value(), in.i32().value()};
+                    require(wanted.contains(pos) && held.insert(pos).second && view.watching(a, {world, pos}),
+                            "send each new column once");
+                }
+            }
+            require(held == wanted, "complete visible set");
+            last = center;
+        };
+        check({}, {3, 3, 3, 3});
+        for (ChunkPos center : {ChunkPos{}, {1, 0}, {}, {-1, -1}, {}})
+            check(center, {5, 5, 5, 5, 5, 4});
+        check({}, {6, 6, 6, 6, 6, 5, 4});
+        check({}, {11, 11, 11, 11, 11, 11, 11, 10, 9, 9, 7, 6});
+        check({}, {33, 33, 33, 33, 33, 33, 33, 33, 33, 33, 32, 32, 32, 32, 31, 31, 30,
+                   30, 29, 29, 28, 27, 26, 26, 25, 24, 23, 21, 20, 19, 17, 15, 13, 9});
+        check({}, {3, 3, 3, 3});
+        constexpr auto edge = world_border / 16;
+        check({edge - 4, -edge + 3}, {3, 3, 3, 3});
+        check({-edge + 3, edge - 4}, {3, 3, 3, 3});
+    }
+}
+
+CIRCUIT_TEST("view distance retires a hidden item and reintroduces it only after its actual column") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        Scene scene(bundle);
+        scene.entities = {item(first, 80.5)};
+        EntityView view(bundle, 50);
+        Client c(bundle);
+        view.join(c.connect(), camera(0.5, 100, 4));
+        view.join(c.connect(), camera(0.5, 100, 4));
+        for (int i = 0; i < 4; ++i) view.publish(scene, c.out);
+        c.take(a);
+        c.take(b);
+        const EntityView::Target target{world, first};
+        require(view.resolve(a, 50) == target && view.resolve(b, 50) == target, "both clients see the edge item");
+        view.move(a, camera(0.5, 100, 2));
+        view.publish(scene, c.out);
+        const auto gone = c.take(a);
+        require(gone.size() == 69 && gone.back() == c.wire.remove_entities({50}) && !view.resolve(a, 50) &&
+                view.resolve(b, 50) == target && c.take(b).empty(), "only the shrinking camera loses its mapping");
+        view.move(a, camera(0.5, 100, 4));
+        view.publish(scene, c.out);
+        require(c.take(a).size() == 34 && !view.network_id(a, target), "the first new ring stops before column five");
+        view.publish(scene, c.out);
+        const auto again = c.take(a);
+        require(again.size() == 36 && again[33] == c.wire.chunk_batch_finished(32) &&
+                view.resolve(a, 51) == target && !view.resolve(a, 50) && c.take(b).empty(), "a fresh local number");
+        c.spawn(again[34], 51, scene.entities.front(), {saved.high, saved.low});
     }
 }

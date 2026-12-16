@@ -76,21 +76,22 @@ CIRCUIT_TEST("chunk watchers share frames while preserving each recipient's near
                 view.join(std::make_shared<MemoryPeer>(a, bundle.protocol), origin, 3), "same slot on two reactors");
 
         std::map<ConnId, std::set<ChunkPos>> seen;
-        for (int n : {32, 17}) {
+        bool first = true;
+        for (int n : {32, 32, 17}) {
             Recording out;
             view.publish(*engine, out);
             std::map<ChunkPos, Frame> frames;
             for (auto id : {a, b}) {
                 const auto center = (id == a ? origin : east).pos;
                 std::size_t i = 0;
-                if (n == 32) require(out.packet(id, i++) == wire.chunk_center(center.x, center.z), "center before first batch");
+                if (first) require(out.packet(id, i++) == wire.chunk_center(center.x, center.z), "center before first batch");
                 require(out.packet(id, i++) == wire.chunk_batch_start(), "begin batch");
                 std::pair<int, int> prior{};
                 for (int j = 0; j < n; ++j, ++i) {
                     const auto pos = read_chunk(out.packet(id, i), bundle.protocol);
                     const auto rank = std::pair{chebyshev_distance(pos, center), std::abs(pos.x - center.x) + std::abs(pos.z - center.z)};
-                    require(rank.first <= 3 && prior <= rank && seen[id].insert(pos).second, "ordered distinct visible chunks");
-                    if (!j && n == 32) require(pos == center, "each recipient starts at its own center");
+                    require(rank.first <= 4 && prior <= rank && seen[id].insert(pos).second, "ordered distinct visible chunks");
+                    if (!j && first) require(pos == center, "each recipient starts at its own center");
                     prior = rank;
                     auto [it, fresh] = frames.emplace(pos, out.sent.at(id)[i]);
                     require(fresh || it->second == out.sent.at(id)[i], "one immutable frame per shared column");
@@ -98,7 +99,9 @@ CIRCUIT_TEST("chunk watchers share frames while preserving each recipient's near
                 require(out.packet(id, i++) == wire.chunk_batch_finished(n) && i == out.sent.at(id).size(), "actual count");
             }
             require(out.shares == frames.size() && (n == 17 || out.shares < 64), "encode once per column in each round");
+            first = false;
         }
+        require(seen[a].size() == 81 && seen[b].size() == 81, "all measured radius-three columns");
         Recording out;
         view.publish(*engine, out);
         require(out.sent.empty(), "frozen service loops continue batches without duplicating them");
@@ -267,5 +270,54 @@ CIRCUIT_TEST("chunk watchers drop abandoned waits and preserve unchanged generat
         server::Wire wire(bundle.protocol);
         require(out.packet(b, 5) == wire.chunk_batch_start() && out.packet(b, 14) == wire.chunk_batch_finished(8),
                 "expanding at the same center sends only missing chunks");
+    }
+}
+
+CIRCUIT_TEST("view distance cancels stale batches under pressure and keeps other subscribers current") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 1);
+        auto slow = std::make_shared<SlowPeer>(bundle.protocol);
+        view::ChunkWatchers view(bundle, 10);
+        server::Wire wire(bundle.protocol);
+        view.join(slow, origin, 4);
+        view.join(std::make_shared<MemoryPeer>(b, bundle.protocol), origin, 4);
+        Recording cold;
+        view.publish(*engine, cold);
+        require(cold.sent.at(a).size() == 1 && cold.sent.at(b).size() == 1, "wait for a real generation");
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 4)}));
+        Recording first;
+        const auto delivered = view.publish(*engine, first).delivered;
+        require(delivered.size() == 32 && first.shares == 32, "share the first 32 columns after load");
+        std::set<ChunkPos> retained, expired;
+        for (const auto& [key, viewers] : delivered) {
+            require(viewers == std::set<ConnId>{a, b}, "identical first batch");
+            (key.pos.x < -2 ? expired : retained).insert(key.pos);
+        }
+        slow->queued = 11;
+        view.move(a, east, 2);
+        view.move(b, origin, 2);
+        Recording pending;
+        const auto tail = view.publish(*engine, pending).delivered;
+        require(tail.size() == 17 && !expired.empty() && pending.packet(a, 0) == wire.chunk_center(1, 0) &&
+                pending.sent.at(a).size() == 1 + expired.size(), "only center and expired columns under pressure");
+        std::size_t i = 1;
+        for (auto pos : expired)
+            require(pending.packet(a, i++) == wire.forget_chunk(pos.x, pos.z) && view.watchers({level, pos}) == Ids{b},
+                    "unload only columns actually sent to this client");
+        view.move(a, origin, 2);
+        slow->queued = 0;
+        Recording back;
+        const auto missing = view.publish(*engine, back).delivered;
+        require(missing.size() == 49 - retained.size() && back.packet(a, 0) == wire.chunk_center(0, 0) &&
+                !back.sent.contains(b), "resume on the current footprint");
+        for (int x = -3; x <= 3; ++x)
+            for (int z = -3; z <= 3; ++z)
+                require(view.watchers({level, {x, z}}) == Ids{a, b} &&
+                        missing.contains({level, {x, z}}) != retained.contains({x, z}), "exact resumed set");
+        Recording idle;
+        view.publish(*engine, idle);
+        require(idle.sent.empty(), "no stale continuation from the abandoned radius");
     }
 }

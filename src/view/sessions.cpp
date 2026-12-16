@@ -36,12 +36,16 @@ PlayerKey key(const Sessions::Player& player) { return {player.profile.uuid.high
 
 bool valid_position(Vec3 pos) { return within_border(pos) && std::abs(pos.y) <= 4096; }
 
+std::uint8_t camera_radius(int preference, std::uint8_t cap) {
+    return static_cast<std::uint8_t>(std::clamp(preference, 2, static_cast<int>(cap)));
+}
+
 // Both player tickets propagate two levels beyond their nominal radius.
 // Test the full reach before removing the old tickets on a move.
-bool fits_tickets(Vec3 pos, std::uint8_t radius, std::uint8_t simulation) {
+bool fits_tickets(Vec3 pos, const Sessions::Config& config) {
     if (!valid_position(pos)) return false;
     constexpr auto edge = world_border / 16;
-    const auto bound = edge - std::max(radius, simulation) - 2;
+    const auto bound = edge - std::max(config.view_distance, config.simulation_distance) - 2;
     const auto center = chunk_of(block_of(pos));
     return center.x >= -bound && center.x < bound && center.z >= -bound && center.z < bound;
 }
@@ -81,7 +85,7 @@ const Sessions::Player* Sessions::find(ConnId id) const {
 }
 
 void Sessions::tickets(const Player& p, ChunkPos center, bool moving) {
-    const AddTicket load{p.ticket, center, p.view_distance, TicketType::player_loading, 31};
+    const AddTicket load{p.ticket, center, config_.view_distance, TicketType::player_loading, 31};
     const AddTicket simulation{p.ticket + 1, center, 0, TicketType::player_simulation,
                                static_cast<std::uint8_t>(31 - config_.simulation_distance)};
     if (moving) submit(commands_, {RemoveTicket{p.ticket}, RemoveTicket{p.ticket + 1}, load, simulation});
@@ -147,7 +151,7 @@ Vec3 Sessions::spawn_point(Vec3 home, const runtime::Engine& engine) {
             };
             const Vec3 point{x + 0.5, y + 1.0, z + 0.5};
             if (std::ranges::any_of(shape, full_top) && !gameplay::waterlogged_block(*state) &&
-                fits_tickets(point, config_.view_distance, config_.simulation_distance)) return point;
+                fits_tickets(point, config_)) return point;
             break;
         }
     }
@@ -198,8 +202,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     }
     const auto home = config_.spawn(identity);
     const auto spawn = saved ? saved->position : engine && avatars() ? spawn_point(home, *engine) : home;
-    const auto radius = std::clamp<std::uint8_t>(request.view_distance, 2, config_.view_distance);
-    if (!fits_tickets(spawn, radius, config_.simulation_distance)) {
+    const auto radius = camera_radius(request.view_distance, config_.view_distance);
+    if (!fits_tickets(spawn, config_)) {
         out.kick(id, "Invalid session spawn");
         return;
     }
@@ -216,7 +220,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     const auto previous = departures_.find(*uuid);
     const auto mode = previous != departures_.end() ? previous->second.mode : saved ? saved->game_mode : config_.initial_game_mode;
     Player p{id, {*uuid, identity.name, {}, mode}, identity.verified, std::move(request.locale), radius,
-             request.skin_parts, request.main_hand, spawn, static_cast<std::uint32_t>(next_ticket_)};
+             request.skin_parts, request.main_hand, request.allow_server_listings, spawn,
+             static_cast<std::uint32_t>(next_ticket_)};
     for (auto& property : request.identity.properties)
         p.profile.properties.push_back({std::move(property.name), std::move(property.value), std::move(property.signature)});
     tickets(p, chunk_of(block_of(spawn)), false);
@@ -226,7 +231,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     if (within_border(home)) client.world_spawn_column = chunk_of(block_of({home.x, 0, home.z}));
     if (avatars()) {
         p.number = view_.allocate_shared();
-        if (fits_tickets(home, radius, config_.simulation_distance)) AvatarView::of(client.avatar).spawn = home;
+        if (fits_tickets(home, config_)) AvatarView::of(client.avatar).spawn = home;
         if (saved) {
             auto& a = AvatarView::of(client.avatar);
             a.returning = true;
@@ -249,7 +254,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.presence_dirty = false;
     }
 
-    out.send(id, wire_.join_game({p.number, config_.max_players, radius, config_.simulation_distance,
+    out.send(id, wire_.join_game({p.number, config_.max_players, config_.view_distance, config_.simulation_distance,
                                   dimension_type_, mode}));
     // Deliver the new player's identity before introducing the body to
     // clients already tracking its column.
@@ -297,7 +302,7 @@ bool Sessions::position(ConnId id, Vec3 accepted) {
 }
 
 bool Sessions::relocate_camera(Player& p, Vec3 accepted) {
-    if (!fits_tickets(accepted, p.view_distance, config_.simulation_distance)) return false;
+    if (!fits_tickets(accepted, config_)) return false;
     const auto id = p.id;
     if (accepted == p.position) return true;
     const auto center = chunk_of(block_of(accepted));
@@ -324,7 +329,7 @@ void Sessions::request_move(Player& p, const server::intent::Move& move) {
     }
     request.on_ground = move.on_ground;
     request.sprinting = c.sprinting;
-    if (!fits_tickets(request.position, p.view_distance, config_.simulation_distance) ||
+    if (!fits_tickets(request.position, config_) ||
         !std::isfinite(request.yaw) || !std::isfinite(request.pitch)) {
         c.correction = true;
         return;
@@ -472,14 +477,17 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         return;
     }
     if (const auto* settings = std::get_if<server::intent::ClientInformation>(&intent)) {
-        // Wire parses the common prefix. Both supported versions also send
-        // text filtering, server listings and the particle preference.
-        if (!fields.boolean() || !fields.boolean()) return malformed();
-        const auto particles = fields.varint();
-        if (!particles || *particles < 0 || *particles > 2 || fields.remaining()) return malformed();
-        moved_.insert(p.id);
+        // A preference change resizes only the camera at its accepted
+        // position. It can't change the world's loading or simulation.
+        const auto radius = camera_radius(settings->view_distance, config_.view_distance);
+        if (radius != p.view_distance) {
+            view_.move(p.id, {level, p.position, radius, config_.tracking_distance});
+            p.view_distance = radius;
+        }
+        if (p.skin_parts != settings->skin_parts || p.main_hand != settings->main_hand) moved_.insert(p.id);
         p.skin_parts = settings->skin_parts;
         p.main_hand = settings->main_hand;
+        p.allow_server_listings = settings->allow_server_listings;
         return;
     }
     if (const auto* move = std::get_if<server::intent::Move>(&intent)) {
