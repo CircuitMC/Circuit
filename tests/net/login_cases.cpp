@@ -372,6 +372,31 @@ CIRCUIT_TEST("a full server rejects login before compression and accepts new log
     }
 }
 
+CIRCUIT_TEST("a server listing snapshot never changes the admission decision") {
+    for (const int version : {769, 772}) {
+        const auto count = std::make_shared<std::atomic_uint32_t>(1);
+        const auto source = std::make_shared<net::PlayerListingSource>();
+        source->store(std::make_shared<const net::PlayerListing>());
+        probe({.version = version == 769 ? "java-1.21.4" : "java-1.21.8", .max_players = 1, .offline_login = true,
+               .compression_threshold = -1, .online_players = count, .player_listing = source},
+              [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            Client first{co_await pace::tcp::connect(endpoint), -1};
+            const auto request = hello(version);
+            co_await first.socket.write_all(request);
+            const auto reply = co_await first.next();
+            protocol::Reader reader(reply);
+            require(reader.u8() == 0 && reader.string() == R"({"translate":"multiplayer.disconnect.server_full"})" &&
+                    !reader.remaining(), "an empty sample grants no extra slot");
+            co_await first.closed();
+            count->store(0);
+            source->store(std::make_shared<const net::PlayerListing>(net::PlayerListing{1, {std::nullopt}}));
+            Client retry{co_await pace::tcp::connect(endpoint), -1};
+            co_await retry.login(version);
+            require(host.joins.empty(), "login can progress to configuration while the sample still looks full");
+        });
+    }
+}
+
 CIRCUIT_TEST("a status-only listener does not silently enable offline identities") {
     probe({}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         Client client{co_await pace::tcp::connect(endpoint), -1};
@@ -409,6 +434,50 @@ CIRCUIT_TEST("observed client configuration bytes survive a reconnect on both re
                         "observed client settings");
             }
             require(host.leaves.size() == 2 && host.leaves[0] != host.leaves[1], "distinct connection ids on reconnect");
+        });
+    }
+}
+
+CIRCUIT_TEST("configuration keeps the last valid server listing choice and defaults to private on reconnect") {
+    for (const int version : {769, 772}) {
+        const auto release = version == 769 ? "java-1.21.4" : "java-1.21.8";
+        probe({.version = release, .offline_login = true, .compression_threshold = -1},
+              [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            const auto choice = [](bool allow) {
+                return bytes({15, 0, 5, 'e', 'n', '_', 'U', 'S', 2, 0, 1, 127, 1, 0, static_cast<unsigned>(allow), 0});
+            };
+            const std::array<std::optional<bool>, 4> choices{true, false, true, std::nullopt};
+            for (const auto expected : choices) {
+                Client client{co_await pace::tcp::connect(endpoint), -1};
+                co_await client.login(version);
+                Writer batch;
+                if (expected) batch.raw(choice(!*expected));
+                const auto selection = client.frame(Writer().varint(7).varint(0));
+                co_await client.socket.write_all(batch.raw(selection).bytes());
+                co_await client.registries(version, false);
+                Writer finish;
+                if (expected) finish.raw(choice(*expected));
+                const auto ack = client.frame(Writer().varint(3));
+                co_await client.socket.write_all(finish.raw(ack).bytes());
+                co_await client.closed();
+                require(!host.joins.empty() && host.joins.back().allow_server_listings == expected.value_or(false),
+                        "latest completed settings apply to this connection only");
+            }
+            require(host.joins.size() == 4, "all four valid configurations admitted");
+            for (auto field : {14, 15, 16}) {
+                Client client{co_await pace::tcp::connect(endpoint), -1};
+                co_await client.login(version);
+                auto invalid = choice(true);
+                if (field == 16) {
+                    invalid.front() = std::byte{16};
+                    invalid.push_back(std::byte{0});
+                } else invalid[field] = std::byte{3};
+                co_await client.socket.write_all(invalid);
+                const auto reply = co_await client.next();
+                require(!reply.empty() && reply.front() == std::byte{2}, "bad consent, particles or trailing bytes rejected");
+                co_await client.closed();
+            }
+            require(host.joins.size() == 4, "invalid settings publish no new join");
         });
     }
 }

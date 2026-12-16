@@ -98,6 +98,7 @@ bool client_information(protocol::Reader& r, JoinRequest& join) {
     join.view_distance = static_cast<std::uint8_t>(std::max<int>(2, *distance));
     join.skin_parts = *parts;
     join.main_hand = static_cast<std::uint8_t>(*hand);
+    join.allow_server_listings = *listings;
     return true;
 }
 } // namespace

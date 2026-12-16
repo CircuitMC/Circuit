@@ -106,6 +106,8 @@ private:
     std::int32_t response_id_;
     std::string before_online_, after_online_;
     std::shared_ptr<const std::atomic_uint32_t> online_players_;
+    std::shared_ptr<const PlayerListingSource> player_listing_;
+    std::shared_ptr<const PlayerListing> last_listing_;
     std::uint32_t last_online_{};
     std::shared_ptr<const Bytes> response_;
 };
