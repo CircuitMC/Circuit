@@ -144,6 +144,8 @@ runtime::EngineOptions World::options() const {
 
 World::World(const Config& config, const server::ServerData& data, Open mode)
     : config_(config), bundle_(config_.bundle()), data_(data), spawn_{0, config_.floor_y, 0} {
+    if (!config_.autosave || !config_.sync)
+        throw std::invalid_argument("save and log sync intervals must be positive");
     if (mode == Open::existing && (config_.world.empty() || !fs_.exists(config_.world / "manifest")))
         throw std::invalid_argument("a saved --world is required");
     if (!config_.world.empty()) {
@@ -280,6 +282,22 @@ void World::initialize() {
     save(ticket_);
 }
 
+void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
+    if (stopped_) throw std::logic_error("world already stopped");
+    if (!directory_ || !engine_->time()) return;
+    const auto interval = config_.autosave;
+    const auto offset = engine_->time() % interval;
+    if (!offset) return save(next_ticket, SavePoint::checkpoint, save_forced_chunks);
+
+    // Give the writer up to 20 seconds at the normal tick rate. For short
+    // intervals leave half the window for fresh changes to accumulate.
+    const auto lead = std::min<std::uint32_t>(400, interval / 2);
+    if (!changed_columns_ || offset != interval - lead) return;
+    const auto status = directory_->prepare_columns(
+        {std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed, engine_->dump(), {}});
+    if (!status) std::cerr << "Skipping early column writes (" << status.error() << ")\n";
+}
+
 void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_chunks) {
     if (stopped_) throw std::logic_error("world already stopped");
     if (!directory_) {
@@ -312,11 +330,16 @@ void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_ch
         }
     }
     // Keep the fallback generation consistent with a successful clean stop.
-    if (replaced)
-        require(directory_->checkpoint_columns({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
-                                                state, extras_}));
-    require(directory_->checkpoint_columns({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
-                                            std::move(state), extras_}));
+    const auto publish = [&](gameplay::WorldDump snapshot) {
+        std::string warning;
+        auto status = directory_->checkpoint_columns({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
+                                                       std::move(snapshot), extras_}, &warning);
+        if (!warning.empty()) std::cerr << "Early column writes failed (" << warning << ")\n";
+        require(std::move(status));
+    };
+    if (replaced) publish(state);
+    publish(std::move(state));
+    changed_columns_ = false;
     stopped_ = point == SavePoint::shutdown;
 }
 
@@ -364,7 +387,11 @@ void World::advance() {
     engine_->advance(input.commands);
     spawn_chunk_radius_ = radius;
     typed_ = true;
-    if (directory_) directory_->mark_dirty(input.tick, engine_->persistence().columns);
+    if (directory_) {
+        const auto& columns = engine_->persistence().columns;
+        directory_->mark_dirty(input.tick, columns);
+        if (!columns.empty()) changed_columns_ = true;
+    }
 }
 
 void check_export_paths(const fs::path& world, const fs::path& target) {
