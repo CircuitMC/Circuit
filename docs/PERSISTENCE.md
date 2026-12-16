@@ -254,6 +254,17 @@ Import reads the source world and never writes to it. It creates a new world dir
 
 The selected game version determines the block palette, item table, component codec and DataVersion throughout the conversion. Java Edition 1.21.4 uses 4189 and 1.21.8 uses 4440. Both read and write the overworld. The level must match the selected version. With the default policy, chunks and saved data from a different release fail import too.
 
+**Forced chunks.** A save can name permanently forced overworld columns in `data/chunks.dat` before any of them exist in the region files. An absent file means an empty selection. Circuit omits the file when exporting an empty selection. Both formats below were checked against saves from the corresponding official server after `/forceload add` and removal.
+
+| Release | Contents of the gzip-compressed NBT file |
+| --- | --- |
+| 1.21.4 | `DataVersion` 4189 and the Long array `data.Forced`. Each Long holds signed X in the low 32 bits and signed Z in the high 32 bits. The empty array is valid. |
+| 1.21.8 | `DataVersion` 4440 and the list `data.tickets`. Each supported compound has a String `type` of `minecraft:forced`, an Int `level` of 31 and an Int array `chunk_pos` containing X and Z. An empty save can omit the list. |
+
+The conversion API returns the selection in `ImportReport::forced_chunks`. The imported dump contains no tickets. The caller assigns ticket IDs and supplies a unique list sorted by X then Z in `ExportOptions::forced_chunks` to write it back. This keeps transient session tickets out of the exported selection. Both border rings around each forced column must fit within the world. Malformed files, duplicate forced positions and out-of-bounds positions fail under either import policy. Other ticket types, levels and extended ticket payloads require explicit substitution, which reports and drops those entries. Saved tickets in the Nether or End stay separate from the overworld and require substitution to omit.
+
+The file is limited to 16 MiB both before and after decompression. `ImportOptions::max_chunks` limits the number of ticket records per file independently of the number of terrain columns. The default is 65,536. Unsupported tickets count toward this limit. Export checks the default limit, ordering and bounds before creating a world directory.
+
 Earlier 1.21.8 imports stored scheduled ticks at Anvil `Time + delay` but left the unloaded columns' clocks at zero. Circuit restores those clocks to `Time` only for an unstarted import with version 3 server metadata, the original admission and ticket counters, no logged ticks and only untouched, unloaded overworld columns. Export applies this correction in memory. The first startup saves it with the metadata upgrade. Once the old server has started, the original import time may be lost and Circuit retains the stored clocks.
 
 In 1.21.4 the entity field `FallDistance` is a float, empty block entity component maps are omitted, and random sequence settings include explicit flags. In 1.21.8 `fall_distance` is a double. The older release has a smaller set of supported item components. A successful round trip for one palette or item stack does not establish version conversion or full world fidelity.
@@ -272,6 +283,7 @@ Dropped items retain the signed `Health` and `Fire` counters through conversion.
 | Level data | Time, day time, difficulty (`Difficulty`, normal when absent; the server sets its configured difficulty at every start, as the official dedicated server does), weather (flags and timers; the levels follow the flags, as when the official servers load a world), game rules (rules the version lacks, or has only with experiments, are ignored with a note; invalid values are refused), seed, spawn point and level name. An exported world holds every rule of the version; the official 1.21.8 server read the day time and rules of one |
 | Random ticks | The official servers do not save the state random ticks pick positions from (each start gives it a random value); an imported level's starts at 0 |
 | Random sequences | `data/random_sequences.dat`: the loot tables' random sequences (id and 128-bit state) and the settings new ones start with (salt, and the flags, written only when false as the official server writes them). The official 1.21.8 server continued the sequences of an exported world and started new ones with its settings |
+| Forced chunks | Permanent level 31 overworld tickets in `data/chunks.dat` |
 | Maps | `data/map_<id>.dat` (center, scale, dimension, lock, tracking flags and colors; fields at their defaults absent, as the official servers save them) and `data/idcounts.dat` (the last map id given); the players who held a map, with their steps, are not saved, as on the official servers |
 
 Every block property round-trips unchanged, including dust shapes, lever mounting, repeater locks, cave air and properties the rules only store, such as a chest's `waterlogged`.
@@ -294,12 +306,12 @@ The report lists every replacement. Substitution changes behavior: for example, 
 **Not kept.** Import keeps none of the following:
 - light, heightmaps and biomes;
 - structures and pending post-processing;
-- player data, raids, scoreboards and the world border (of the saved data, only random sequences and maps are read), and maps' banners and frames;
+- player data, raids, scoreboards and the world border (of the saved data, only forced chunks, random sequences and maps are read), and maps' banners and frames;
 - the order of creation of block entities and entities in the source world. Circuit orders them by chunk position.
 
 Positions and motion are kept as the doubles they are; motion is limited to 64 blocks per tick on each axis. Item ages are kept, -32768 (never) included; an entity's tick count, which the format does not save, starts again at 0. Export writes the following and leaves light and heightmaps to the game:
 - `level.dat`, with a superflat generator matching the saved layer stack or single stone floor;
-- `data/random_sequences.dat`;
+- `data/random_sequences.dat` and, for a nonempty selection, `data/chunks.dat`;
 - region files, written with zlib compression, and entity region files;
 - `minecraft:plains` as the biome of every section.
 
@@ -323,7 +335,7 @@ Block data sections come from the Chest (3135926), Hopper (3131269), Redstone Co
 | Check | What it covers |
 | --- | --- |
 | `storage_tests` | Includes crash-injection checks: <ul><li>checkpoint round trips of every scenario state, rejection of every flipped byte and truncation, and fuzzed bodies with valid digests;</li><li>the world directory: recovery, previous-checkpoint fallback, torn and damaged log tails;</li><li>a crash at every file operation of three logging policies, with and without torn unsynced data, each recovered and continued;</li><li>a failure at every operation, including short writes.</li></ul> |
-| `anvil_tests` | <ul><li>export and import of the scenario states, with scheduled ticks, item entities and moving pistons, and a falling block in the air; primed TNT exported mid-fuse, imported, exploding on time;</li><li>both policies on hand-made worlds;</li><li>malformed and damaged region files;</li><li>the world tools.</li></ul> |
+| `anvil_tests` | <ul><li>export and import of the scenario states, with scheduled ticks, item entities and moving pistons, and a falling block in the air; primed TNT exported mid-fuse, imported, exploding on time;</li><li>both versions of forced chunk saved data, including empty selections, unsupported tickets and border checks;</li><li>both policies on hand-made worlds;</li><li>malformed and damaged region files;</li><li>the world tools.</li></ul> |
 | First generation (`pre-refactor`) | `server_tests`: a world saved and restored with a player's position, the server binary killed with `SIGKILL` while a player acts and recovered with every synced change, a world of other rules refused; `simulation_tests`: engines restored from a dump continued exactly. Both return with the new runtime and server. |
 
 The official 1.21.8 server also serves as a black-box check of the Anvil code. It runs outside this repository:
