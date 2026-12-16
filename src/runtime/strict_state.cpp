@@ -3,6 +3,8 @@
 #include "strict_world.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/sky.hpp>
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <format>
 
@@ -47,6 +49,29 @@ void validate_entity(const Entity& e, const contracts::WorldShape& shape, const 
         invalid("entity piston push");
     if (!(e.fall_distance >= 0 && e.fall_distance <= ceiling - floor)) invalid("entity fall distance");
     if (const auto fault = gameplay::entity_payload_fault(e)) invalid(*fault);
+}
+
+// Refresh retains untouched columns in canonical order and appends the
+// replacements. Only the latter need sorting when the prefix is long.
+// Leave bulk rebuilds and the other fields to the ordinary full sort.
+void canonicalize_snapshot(WorldDump& state) {
+    std::array<decltype(LevelDump::blocks), contracts::dimension_count> ordered;
+    const auto by_pos = [](const auto& b) { return b.first; };
+    for (auto& level : state.levels) {
+        auto& blocks = level.blocks;
+        const auto tail = std::ranges::is_sorted_until(blocks, {}, by_pos);
+        if (tail - blocks.begin() < blocks.end() - tail) continue;
+        if (tail != blocks.end()) {
+            std::ranges::sort(tail, blocks.end(), {}, by_pos);
+            std::ranges::inplace_merge(blocks, tail, {}, by_pos);
+        }
+        ordered[static_cast<std::size_t>(level.dimension)].swap(blocks);
+    }
+    gameplay::canonicalize(state);
+    for (auto& level : state.levels) {
+        auto& blocks = ordered[static_cast<std::size_t>(level.dimension)];
+        if (!blocks.empty()) level.blocks.swap(blocks);
+    }
 }
 
 } // namespace
@@ -187,7 +212,7 @@ WorldDump StrictWorld::snapshot(bool initial) {
         else if (src.store.modified())
             src.store.refresh(out.level(id), std::as_const(previous).level(id), header.time);
     }
-    gameplay::canonicalize(out);
+    canonicalize_snapshot(out);
     for (auto id : contracts::level_order) {
         auto& src = level(id);
         const auto was_unchanged = std::exchange(unchanged[static_cast<std::size_t>(id)], initial || !src.store.modified());
