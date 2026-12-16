@@ -14,9 +14,10 @@
   "absent_reason": {
     "java-1.21.8": "DataVersion 4189 is the 1.21.4 format"
   },
-  "note": "Matching overworld conversion with the 769 block and item tables. Checks include a vehicle, nonzero fall distance, version stamps and rejection of a mixed world.",
+  "note": "Matching overworld conversion with the 769 block and item tables. Checks include a vehicle, nonzero fall distance, version stamps and rejection of a mixed world. Permanent overworld marks round-trip through the Forced long array.",
   "cases": [
-    "anvil/format_4189"
+    "anvil/format_4189",
+    "anvil/forced_chunks"
   ],
   "deviations": [
     "Incomplete component and entity support, missing dimensions and additional world data"

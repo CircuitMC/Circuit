@@ -19,6 +19,11 @@ bool retained_on_startup(const gameplay::Ticket& ticket, bool typed) {
     return typed && ticket.id != spawn_ticket && (ticket.type == TicketType::forced || ticket.type == TicketType::portal);
 }
 
+bool managed_forced_chunk(const gameplay::Ticket& t, bool typed) {
+    return retained_on_startup(t, typed) && t.dimension == overworld && t.type == TicketType::forced &&
+           !t.radius && t.level == 31 && !t.expires;
+}
+
 std::optional<AddTicket> start_ticket(const VersionBundle& bundle, BlockPos spawn, std::int32_t radius) {
     if (!radius) return {};
     const AddTicket ticket{spawn_ticket, chunk_of(spawn), 0, TicketType::start, static_cast<std::uint8_t>(32 - radius)};
@@ -289,10 +294,7 @@ void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_ch
     if (bundle_.data_version == 4189 && config_.allow_local_commands) {
         // Recovery always needs the live tickets for later WAL removals.
         // Project the last saved list only at a clean stop, after the final tick.
-        const auto managed = [this](const gameplay::Ticket& t) {
-            return retained_on_startup(t, typed_) && t.dimension == overworld && t.type == TicketType::forced &&
-                   !t.radius && t.level == 31 && !t.expires;
-        };
+        const auto managed = [this](const gameplay::Ticket& t) { return managed_forced_chunk(t, typed_); };
         if (save_forced_chunks) {
             saved_forced_.clear();
             for (const auto& t : state.tickets)
@@ -382,8 +384,19 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     out.spawn = spawn_;
     out.components = data_.components;
     out.expected_entity_namespace = config_.entity_namespace;
-    auto report = server::anvil::export_world(engine_->dump(), bundle_, target, out);
+    const auto state = engine_->dump();
+    bool omitted = false;
+    for (const auto& t : state.tickets) {
+        if (managed_forced_chunk(t, typed_)) out.forced_chunks.push_back(t.center);
+        else if (retained_on_startup(t, typed_)) omitted = true;
+    }
+    // Several runtime IDs can represent the same /forceload mark.
+    std::ranges::sort(out.forced_chunks);
+    const auto duplicates = std::ranges::unique(out.forced_chunks);
+    out.forced_chunks.erase(duplicates.begin(), duplicates.end());
+    auto report = server::anvil::export_world(state, bundle_, target, out);
     if (!report) throw std::runtime_error(report.error());
+    if (omitted) report->notes.emplace_back("portal or nonstandard forced tickets are not exported");
     return std::move(*report);
 }
 
@@ -416,10 +429,17 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     if (config.explicit_floor && options.overworld_floor_y != config.floor_y)
         throw std::invalid_argument("floor-y conflicts with the imported generator");
     const auto floor = options.overworld_floor_y ? *options.overworld_floor_y : flat_surface(bundle, layers);
+    // Give marks permanent IDs before validating the checkpoint. The first
+    // live chunk phase reconciles their footprints against the sleeping columns.
+    std::uint32_t next_ticket = 1000;
+    for (const auto pos : imported->report.forced_chunks) {
+        if (next_ticket == INT32_MAX) throw std::overflow_error("ticket numbers exhausted");
+        imported->state.tickets.push_back({next_ticket++, pos, 0, TicketType::forced, 31, 0, overworld});
+    }
     runtime::server_engine_factory()(bundle, imported->report.seed, options, &imported->state);
     const auto radius = gameplay::game_rule_value(bundle, imported->state.game_rules, "spawnChunkRadius");
     (void)start_ticket(bundle, imported->report.spawn, radius);
-    auto extra = encode(floor, imported->report.spawn, 1, 1000, data.fingerprint(), true, layers);
+    auto extra = encode(floor, imported->report.spawn, 1, next_ticket, data.fingerprint(), true, layers);
     check_directory(config.world, true);
     storage::PosixFilesystem files;
     storage::WorldDirectory directory(files, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);

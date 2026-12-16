@@ -29,6 +29,17 @@ struct Temp {
     }
 };
 
+void damage_latest_generation(const std::filesystem::path& world) {
+    std::filesystem::path newest;
+    for (const auto& entry : std::filesystem::directory_iterator(world))
+        if (entry.path().filename().string().starts_with("gen-")) newest = std::max(newest, entry.path());
+    require(!newest.empty(), "published a column generation");
+    std::ofstream output(newest, std::ios::binary | std::ios::trunc);
+    output << "damaged";
+    output.close();
+    require(output.good(), "damaged the newest generation");
+}
+
 WorldDump::Chunk saved_column(const WorldDump& d, ChunkPos pos) {
     const auto& chunks = d.overworld().chunks;
     const auto at = std::ranges::find(chunks, pos, &WorldDump::Chunk::pos);
@@ -94,11 +105,7 @@ CIRCUIT_TEST("server live columns replay old logs before upgrading both recovery
             }
             // Lose the latest index after appending the first live log. The
             // fallback must replay that segment with the same lifecycle.
-            std::filesystem::path newest;
-            for (const auto& entry : std::filesystem::directory_iterator(c.world))
-                if (entry.path().filename().string().starts_with("gen-")) newest = std::max(newest, entry.path());
-            require(!newest.empty(), "published a column generation");
-            std::ofstream(newest, std::ios::binary | std::ios::trunc) << "damaged";
+            damage_latest_generation(c.world);
             {
                 World fallback(c, data, World::Open::play);
                 require(fallback.engine().dump() == held, "fallback reaches exactly the same live border");
@@ -867,11 +874,7 @@ CIRCUIT_TEST("forceload clean stop keeps the previous marks without rewinding th
                     "only managed overworld marks can differ from the running state");
         }
         if (classic) {
-            std::filesystem::path newest;
-            for (const auto& entry : std::filesystem::directory_iterator(c.world))
-                if (entry.path().filename().string().starts_with("gen-")) newest = std::max(newest, entry.path());
-            require(!newest.empty(), "shutdown generation exists");
-            std::ofstream(newest, std::ios::binary | std::ios::trunc) << "damaged";
+            damage_latest_generation(c.world);
         }
         World resumed(c, data, World::Open::play);
         require(resumed.session_state().tickets == expected.tickets && resumed.next_ticket() == 1006,
@@ -898,5 +901,143 @@ CIRCUIT_TEST("forceload recovery keeps live marks from a checkpoint and later jo
     }
     World w(c, data, World::Open::play);
     require(w.engine().dump() == expected && w.next_ticket() == 1002, "crash recovery uses all durable commands");
+}
+
+void export_marked_columns(const app::Config& c, const std::filesystem::path& target,
+                           const server::anvil::ExportOptions& options) {
+    auto state = anvil_checkpoint(c).state;
+    // A current-format snapshot records the freeze time on each column.
+    for (auto& column : state.level(level).chunks) column.saved_at = state.time;
+    server::anvil::export_world(state, c.bundle(), target, options).value();
+}
+
+CIRCUIT_TEST("Anvil forced chunks survive immediate export and load existing and missing columns on the first tick") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        app::Config c;
+        c.version = game;
+        c.world = temp.path / "world";
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        const auto source = temp.path / "source";
+        server::anvil::ExportOptions options;
+        options.forced_chunks = {{-32, 32}, {0, 0}, {63, -65}};
+        export_marked_columns(c, source, options);
+        const auto report = app::import_from(c, data, source, false);
+        require(report.forced_chunks == options.forced_chunks && report.chunks == 2, "keep marks without fabricating terrain");
+        const std::vector<Ticket> expected{{1000, {-32, 32}, 0, TicketType::forced, 31, 0, level},
+                                           {1001, {}, 0, TicketType::forced, 31, 0, level},
+                                           {1002, {63, -65}, 0, TicketType::forced, 31, 0, level}};
+        {
+            World reader(c, data, World::Open::existing);
+            const auto before = reader.engine().dump();
+            require(before.tickets == expected && reader.next_ticket() == 1003, "counter stored at conversion time");
+            require(before.overworld().chunks.size() == 2 && saved_column(before, {}).level == ChunkLevel::unloaded,
+                    "import keeps columns asleep");
+            check_delays(before, 100);
+            const auto copy = temp.path / "copy";
+            reader.export_to(copy);
+            const auto result = server::anvil::import_world(copy, c.bundle()).value();
+            require(result.report.forced_chunks == options.forced_chunks && result.state.tickets.empty() &&
+                    reader.engine().dump() == before, "read-only export preserves marks independently of runtime IDs");
+        }
+        World played(c, data, World::Open::play);
+        require(played.session_state().tickets == expected, "marks are visible before the first command batch");
+        played.advance();
+        const auto live = played.engine().dump();
+        require(live.tickets == expected && live.overworld().chunks.size() == 75, "three disjoint forced footprints");
+        check_delays(live, 101);
+        for (const auto center : options.forced_chunks) {
+            require(saved_column(live, center).level == ChunkLevel::entity_ticking &&
+                    saved_column(live, {center.x, center.z + 1}).level == ChunkLevel::block_ticking &&
+                    saved_column(live, {center.x, center.z + 2}).level == ChunkLevel::border, "load both rings");
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil forced chunks export the replayed permanent selection without transient tickets or duplicate positions") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config("log-sync-ticks=1\n");
+        c.version = game;
+        c.world = temp.path / "world";
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        auto snapshot = anvil_checkpoint(c, 100, 4, 1, 1010);
+        snapshot.state.tickets = {{1, {}, 0}, {1000, {7, -1}, 0}, {1001, {3, -1}, 0}, {1002, {4, -1}, 1},
+                                  {1003, {5, -1}, 0, TicketType::forced, 32}, {1004, {6, -1}, 0, TicketType::forced, 31, 200},
+                                  {1005, {8, -1}, 0, TicketType::portal, 30, 300},
+                                  {1006, {9, -1}, 0, TicketType::player_loading}};
+        write_snapshot(c, std::move(snapshot));
+        {
+            World world(c, data, World::Open::play);
+            world.commands().admit(RemoveTicket{1001}).value();
+            world.commands().admit(ticket(1010, {7, -1}, 0)).value();
+            world.commands().admit(ticket(1011, {-3, 5}, 0)).value();
+            world.advance();
+        }
+        const auto destination = temp.path / "copy";
+        World reader(c, data, World::Open::existing);
+        const auto before = reader.engine().dump();
+        const auto report = reader.export_to(destination);
+        const auto result = server::anvil::import_world(destination, c.bundle()).value();
+        require(result.report.forced_chunks == std::vector<ChunkPos>{{-3, 5}, {7, -1}}, "sorted marks after journal replay");
+        require(std::ranges::any_of(report.notes, [](const auto& note) { return note.contains("tickets"); }),
+                "report durable tickets without an Anvil representation");
+        require(reader.engine().dump() == before, "export leaves the live ticket set intact");
+    }
+}
+
+CIRCUIT_TEST("Anvil forced chunks exclude old untyped tickets even before startup cleanup runs") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (int version : {1, 2}) {
+            Temp temp;
+            app::Config c;
+            c.version = game;
+            c.world = temp.path / "world";
+            const auto data = server::load_server_data(c.bundle(), {}).value();
+            old_server_world(c, version, 1010);
+            const auto copy = temp.path / "copy";
+            World reader(c, data, World::Open::existing);
+            require(reader.engine().dump().tickets.size() == 1, "the historical log has a ticket");
+            reader.export_to(copy);
+            require(!std::filesystem::exists(copy / "data" / "chunks.dat"), "no legacy session mark in the export");
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil forced chunks seed the clean stop selection and its fallback before local commands run") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config("allow-local-commands=true\nonline-mode=false\nlog-sync-ticks=1\n");
+        c.version = game;
+        c.world = temp.path / "world";
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        const auto source = temp.path / "source";
+        server::anvil::ExportOptions options;
+        options.forced_chunks = {{0, 0}};
+        export_marked_columns(c, source, options);
+        app::import_from(c, data, source, false);
+        {
+            World played(c, data, World::Open::play);
+            played.commands().admit(RemoveTicket{1000}).value();
+            played.commands().admit(ticket(1001, {1, 0}, 0)).value();
+            played.advance();
+            played.save(1002, World::SavePoint::checkpoint, false);
+            played.save(1002, World::SavePoint::shutdown, false);
+        }
+        // A repeated final command restores the imported selection on 1.21.4.
+        // The preceding checkpoint on 1.21.8 already has the replacement.
+        const std::vector<ChunkPos> expected{{c.bundle().data_version == 4189 ? 0 : 1, 0}};
+        for (bool fallback : {false, true}) {
+            if (fallback) damage_latest_generation(c.world);
+            const auto copy = temp.path / (fallback ? "fallback" : "clean");
+            {
+                World reader(c, data, World::Open::existing);
+                require(reader.next_ticket() == 1002, "ticket IDs are not reused after shutdown");
+                reader.export_to(copy);
+            }
+            const auto exported = server::anvil::import_world(copy, c.bundle()).value();
+            require(exported.report.forced_chunks == expected, "export the durable version-specific marks");
+        }
+    }
 }
 } // namespace
