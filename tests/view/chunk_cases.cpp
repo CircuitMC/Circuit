@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/view/chunks.hpp"
+#include "../../src/view/sessions.hpp"
+#include "../../src/server/server_data.hpp"
+#include "../support/net_fakes.hpp"
 #include "../support/check.hpp"
 #include "../support/engine_under_test.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <array>
+#include <set>
 
 namespace {
 using namespace circuit;
@@ -243,5 +247,134 @@ CIRCUIT_TEST("view chunks keep dispenser contents out of clientbound chunk data"
         Reader in(updated.bytes);
         header(in, bundle, source.pos);
         require(!in.prefixed_bytes(65536).value().empty() && in.varint() == 0, "the block entity list is empty");
+    }
+}
+
+namespace {
+// Decode the one-layer world without calling the production section encoder.
+void check_plains(const protocol::Bytes& packet, const VersionBundle& bundle, ChunkPos pos, int biome) {
+    Reader in(packet);
+    header(in, bundle, pos);
+    const auto payload = in.prefixed_bytes(65536).value();
+    Reader sections(payload);
+    const bool legacy = bundle.protocol == 769;
+    for (int y = 0; y < bundle.world.sections(); ++y) {
+        if (y == 0) {
+            require(sections.i16() == 256 && sections.u8() == 4 && sections.varint() == 2,
+                    "one stone layer in the bottom section");
+            require(sections.varint() == 0 && sections.varint() == 1 && (!legacy || sections.varint() == 256),
+                    "air and stone in the local palette");
+            sections.raw(256 * 8).value();
+        } else {
+            require(sections.i16() == 0 && sections.u8() == 0 && sections.varint() == 0 &&
+                    (!legacy || sections.varint() == 0), "an empty block section");
+        }
+        require(sections.u8() == 0 && sections.varint() == biome && (!legacy || sections.varint() == 0),
+                "each section uses the receiving connection's biome registry");
+    }
+    require(!sections.remaining() && in.varint() == 0, "exact section boundary and no block entities");
+}
+} // namespace
+
+CIRCUIT_TEST("registry layouts reach every section through admission and paused batches") {
+    using net::RegistryLayout;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {}).value());
+        // The observed standard registry orders biome keys lexically.
+        for (auto& r : data->registries)
+            if (r.registry == "minecraft:worldgen/biome") std::ranges::sort(r.entries);
+        require(server::registry_index(data->registries, "minecraft:worldgen/biome", "minecraft:plains") == 40,
+                "both standard registries place plains at ID 40");
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -61;
+        auto engine = make_engine(bundle, 17, options);
+        CommandQueue queue;
+        view::Sessions::Config config{2, 2, 2, 64, 1000, [](const auto&) { return Vec3{0.5, -60, 0.5}; }};
+        config.data = data;
+        view::Sessions sessions(bundle, config, queue);
+        MemoryNetwork network;
+        MemoryOutbox out(network);
+        const auto add = [&](RegistryLayout layout, unsigned player) {
+            const protocol::Uuid uuid{42, player};
+            auto peer = network.connect(bundle.protocol);
+            net::JoinRequest join{peer, {uuid.text(), "Player" + std::to_string(player), false, {}}, "en_us", 2};
+            join.registry_layout = layout;
+            network.admit(std::move(join));
+            return peer->id();
+        };
+        const auto advance = [&] {
+            sessions.process(network, out, *engine);
+            sessions.prepare_tick(*engine);
+            engine->advance(queue.drain());
+            for (int i = 0; i < 2; ++i) {
+                sessions.publish(*engine, out);
+                out.flush();
+            }
+        };
+        const auto invalid = add(static_cast<RegistryLayout>(99), 3);
+        const auto small = add(RegistryLayout::minimal, 1);
+        const auto full = add(RegistryLayout::standard, 2);
+        advance();
+        require(network.delivered(invalid).kicked == "Invalid play session" && !sessions.find(invalid),
+                "reject an unknown layout before admitting a player");
+        const auto check = [&](net::ConnId id, int biome) {
+            std::set<ChunkPos> seen;
+            for (const auto& frame : network.delivered(id).frames) {
+                protocol::FrameDecoder decoder;
+                decoder.set_compression(network.threshold());
+                decoder.feed(frame).value();
+                const auto packet = decoder.next().value().value();
+                Reader in(packet);
+                if (in.varint() != (bundle.protocol == 769 ? 0x28 : 0x27)) continue;
+                const ChunkPos pos{in.i32().value(), in.i32().value()};
+                require(seen.insert(pos).second, "no duplicate column");
+                check_plains(packet, bundle, pos, biome);
+            }
+            require(seen.size() == 49, "both batches received");
+            return seen;
+        };
+        const auto columns = check(small, 0);
+        require(columns == check(full, 40), "both layouts observe the same world");
+        network.leave(small);
+        const auto replacement = add(RegistryLayout::standard, 1);
+        advance();
+        require(replacement.slot == small.slot && replacement.generation != small.generation &&
+                check(replacement, 40) == columns && check(full, 40) == columns,
+                "the same player and slot can rejoin with a different registry layout");
+    }
+}
+
+CIRCUIT_TEST("registry layouts retain configured biome IDs across a world restore") {
+    using net::RegistryLayout;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -61;
+        auto engine = make_engine(bundle, 19, options);
+        Admissions admit;
+        engine->advance(admit({ticket(1, source.pos, 0)}));
+        // Exercise a two-byte VarInt so a fixed offset patch cannot pass.
+        std::vector<server::RegistryEntries> tables{{"minecraft:worldgen/biome", {}}};
+        std::vector<std::string> names;
+        for (int i = 0; i < 130; ++i) names.push_back("test:biome_" + std::to_string(i));
+        for (const auto& name : names) tables.front().entries.push_back(name);
+        bool rejected = false;
+        try {
+            view::ChunkView missing(bundle, &tables);
+        } catch (const std::invalid_argument&) {
+            rejected = true;
+        }
+        require(rejected, "never guess a standard biome for a missing key");
+        tables.front().entries.push_back("minecraft:plains");
+        for (int pass = 0; pass < 2; ++pass) {
+            if (pass) engine = restore_engine(bundle, 19, engine->dump(), options);
+            view::ChunkView view(bundle, &tables);
+            for (const auto layout : {RegistryLayout::standard, RegistryLayout::minimal, RegistryLayout::standard}) {
+                const auto packet = view.chunk(*engine, source, layout).value();
+                check_plains(packet.bytes, bundle, source.pos, layout == RegistryLayout::minimal ? 0 : 130);
+            }
+            require(view.light_updates(*engine).empty(), "layout selection alone does not dirty the column");
+        }
     }
 }

@@ -17,8 +17,8 @@ struct RegistryEntries {
 };
 
 // A registry sent with entry data, for clients that do not share the vanilla
-// data pack (protocol libraries, bots). Each list is a prefix of the
-// corresponding synchronized registry, so numeric ids agree for all clients.
+// data pack (protocol libraries, bots). IDs are positions in this list,
+// independent of the synchronized registry sent to other clients.
 struct RegistryData {
     std::string_view registry;
     std::vector<std::pair<std::string_view, protocol::nbt::Tag>> entries;

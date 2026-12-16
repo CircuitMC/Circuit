@@ -13,7 +13,8 @@ public:
     using Target = std::pair<contracts::DimensionId, contracts::EntityId>;
 
     EntityView(const contracts::VersionBundle& bundle, std::int32_t first_entity,
-               std::size_t soft_limit = std::numeric_limits<std::size_t>::max());
+               std::size_t soft_limit = std::numeric_limits<std::size_t>::max(),
+               const std::vector<server::RegistryEntries>* standard = nullptr);
 
     // The effective tracking distance is a horizontal radius in blocks.
     // The containing column must also have been sent to this connection.
@@ -25,7 +26,8 @@ public:
         bool operator==(const Camera&) const = default;
     };
     // A login can stage the center before its first position correction.
-    bool join(std::shared_ptr<net::Peer> peer, Camera camera, net::Outbox* initial = nullptr);
+    bool join(std::shared_ptr<net::Peer> peer, Camera camera, net::Outbox* initial = nullptr,
+              net::RegistryLayout layout = net::RegistryLayout::standard);
     void move(net::ConnId id, Camera camera);
     void resend_chunks(net::ConnId id) { chunks_.resend(id); }
     void leave(net::ConnId id);

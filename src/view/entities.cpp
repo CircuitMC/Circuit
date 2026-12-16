@@ -29,8 +29,9 @@ protocol::Uuid display_uuid(const Entity& e) {
 }
 } // namespace
 
-EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, std::size_t soft_limit)
-    : chunks_(bundle, soft_limit), wire_(bundle.protocol),
+EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, std::size_t soft_limit,
+                       const std::vector<server::RegistryEntries>* standard)
+    : chunks_(bundle, soft_limit, standard), wire_(bundle.protocol),
       tables_(*protocol::ContentTables::for_protocol(bundle.protocol)),
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
       first_(static_cast<std::uint32_t>(first_entity)) {
@@ -43,8 +44,8 @@ std::int32_t EntityView::allocate_shared() {
     return static_cast<std::int32_t>(++shared_last_);
 }
 
-bool EntityView::join(std::shared_ptr<net::Peer> peer, Camera camera, net::Outbox* initial) {
-    if (!chunks_.join(peer, center(camera), camera.view_distance, initial)) return false;
+bool EntityView::join(std::shared_ptr<net::Peer> peer, Camera camera, net::Outbox* initial, net::RegistryLayout layout) {
+    if (!chunks_.join(peer, center(camera), camera.view_distance, initial, layout)) return false;
     const auto id = peer->id();
     const auto it = observers_.find(slot(id));
     if (it != observers_.end()) clear(it->second);

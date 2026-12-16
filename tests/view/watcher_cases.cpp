@@ -4,6 +4,7 @@
 #include "../support/engine_under_test.hpp"
 #include "../support/net_fakes.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
 #include <cstdlib>
 
 namespace {
@@ -319,5 +320,131 @@ CIRCUIT_TEST("view distance cancels stale batches under pressure and keeps other
         Recording idle;
         view.publish(*engine, idle);
         require(idle.sent.empty(), "no stale continuation from the abandoned radius");
+    }
+}
+
+namespace {
+std::vector<server::RegistryEntries> ordered_registries(const VersionBundle& bundle) {
+    auto tables = *server::synced_registries(bundle.protocol);
+    for (auto& r : tables)
+        if (r.registry == "minecraft:worldgen/biome") std::ranges::sort(r.entries);
+    return tables;
+}
+} // namespace
+
+CIRCUIT_TEST("registry layouts share frames only within a layout while retaining column metadata") {
+    using net::RegistryLayout;
+    constexpr ConnId c{2, 7, 1}, d{3, 7, 1}, replacement{0, 7, 2};
+    constexpr BlockPos beacon{7, 1, 5};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        const auto tables = ordered_registries(bundle);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 1)}));
+        engine->advance(admit({place(beacon, blocks::beacon()), SpawnItem{{2, 4, 2}, {}, {items::stone, 1}}}));
+        for (bool reverse : {false, true}) {
+            const auto first = reverse ? RegistryLayout::minimal : RegistryLayout::standard;
+            const auto second = reverse ? RegistryLayout::standard : RegistryLayout::minimal;
+            view::ChunkWatchers watchers(bundle, 100, &tables);
+            view::ChunkView reference(bundle, &tables);
+            const auto add = [&](ConnId id, ChunkKey key, RegistryLayout layout) {
+                return watchers.join(std::make_shared<MemoryPeer>(id, bundle.protocol), key, 0, nullptr, layout);
+            };
+            require(add(a, origin, first) && add(b, origin, second) && add(c, origin, first) && add(d, origin, second),
+                    "two observers per layout");
+            Recording out;
+            const auto batch = watchers.publish(*engine, out);
+            require(out.shares == 2 && out.sent.at(a).at(2) == out.sent.at(c).at(2) && out.sent.at(b).at(2) == out.sent.at(d).at(2) &&
+                    out.sent.at(a).at(2) != out.sent.at(b).at(2) && out.packet(a, 2) != out.packet(b, 2),
+                    "one immutable frame for each registry layout");
+            require(batch.delivered.at(origin) == std::set{a, b, c, d} && batch.beacons.size() == 1 &&
+                    batch.beacons.at(origin).size() == 1 && batch.beacons.at(origin).front().first == beacon,
+                    "one set of beacon updates for the whole column");
+            for (auto id : {a, b, c, d}) {
+                const auto layout = (id == a || id == c) ? first : second;
+                require(out.packet(id, 2) == reference.chunk(*engine, origin, layout).value().bytes &&
+                        batch.introduced.at(id) == std::set{EntityId{1}}, "same entity snapshot for every recipient");
+            }
+
+            watchers.resend(a);
+            watchers.resend(b);
+            Recording resend;
+            watchers.publish(*engine, resend);
+            require(resend.sent.size() == 2 && resend.shares == 2 && resend.packet(a, 2) == out.packet(a, 2) &&
+                    resend.packet(b, 2) == out.packet(b, 2), "resend retains each layout");
+            watchers.move(a, east, 0);
+            watchers.move(b, east, 0);
+            Recording moved;
+            watchers.publish(*engine, moved);
+            require(moved.packet(a, 2) == reference.chunk(*engine, east, first).value().bytes &&
+                    moved.packet(b, 2) == reference.chunk(*engine, east, second).value().bytes, "movement retains each layout");
+
+            require(!add(replacement, east, static_cast<RegistryLayout>(255)) && watchers.watching(a, east) &&
+                    add(replacement, east, second) && !add(a, origin, first), "only a valid newer generation replaces a viewer");
+            watchers.leave(a);
+            watchers.resend(b);
+            Recording reused;
+            watchers.publish(*engine, reused);
+            require(reused.sent.size() == 2 && reused.shares == 1 && reused.sent.at(replacement).at(2) == reused.sent.at(b).at(2) &&
+                    reused.packet(replacement, 2) == moved.packet(b, 2), "only the new layout survives slot reuse");
+        }
+    }
+}
+
+CIRCUIT_TEST("registry layouts keep one light baseline through back pressure and a column reload") {
+    using net::RegistryLayout;
+    constexpr ChunkKey neighbor{level, {-1, -1}};
+    constexpr BlockPos emitter{-17, 0, -8};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        const auto tables = ordered_registries(bundle);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        view::ChunkWatchers watchers(bundle, 10, &tables);
+        server::Wire wire(bundle.protocol);
+        auto slow = std::make_shared<SlowPeer>(bundle.protocol);
+        slow->queued = 11;
+        require(watchers.join(slow, neighbor, 0) && watchers.join(std::make_shared<MemoryPeer>(b, bundle.protocol),
+                neighbor, 0, nullptr, RegistryLayout::minimal), "one slow and one minimal observer");
+        Recording out;
+        watchers.publish(*engine, out);
+        engine->advance(admit({ticket(1, chunk_of(emitter), 0)}));
+        watchers.publish(*engine, out);
+        const auto generation = engine->column(neighbor).value().generation;
+        require(watchers.watchers(neighbor, generation) == Ids{b} && out.shares == 1, "only one delivery so far");
+        slow->queued = 0;
+        engine->advance(admit({place(emitter, registry_block("glowstone"))}));
+        watchers.publish(*engine, out);
+        require(out.shares == 2 && out.packet(a, 2) != out.packet(b, 2) &&
+                watchers.watchers(neighbor, generation) == Ids{a, b}, "independent layout on resumed delivery");
+        engine->advance({});
+        watchers.publish(*engine, out);
+        require(out.shares == 3 && out.sent.at(a).at(4) == out.sent.at(b).at(4) &&
+                protocol::open_packet(out.packet(a, 4)).value().id == (bundle.protocol == 769 ? 0x2b : 0x2a),
+                "both layouts receive the same pending light delta");
+
+        engine->advance(admit({RemoveTicket{1}}));
+        watchers.publish(*engine, out);
+        require(watchers.watchers(neighbor, generation).empty() && out.packet(a, 5) == wire.forget_chunk(-1, -1) &&
+                out.packet(b, 5) == out.packet(a, 5), "both subscriptions are retired on unload");
+        engine->advance(admit({ticket(2, chunk_of(emitter), 0)}));
+        watchers.publish(*engine, out);
+        require(watchers.watchers(neighbor, generation + 1) == Ids{a, b} && out.shares == 5 &&
+                out.packet(a, 7) == out.packet(a, 2) && out.packet(b, 7) == out.packet(b, 2),
+                "a fresh generation is encoded for both layouts");
+        engine->advance({});
+        watchers.publish(*engine, out);
+        watchers.publish(*engine, out);
+        require(out.shares == 6 && out.sent.at(a).size() == 10 && out.sent.at(b).size() == 10 &&
+                out.sent.at(a).at(9) == out.sent.at(b).at(9) && out.packet(a, 9) == out.packet(a, 4),
+                "one light frame after reload, no duplicate while paused");
+        watchers.leave(a);
+        engine->advance(admit({place(emitter, blocks::air())}));
+        watchers.publish(*engine, out);
+        engine->advance({});
+        watchers.publish(*engine, out);
+        require(out.shares == 7 && out.sent.at(a).size() == 10 && out.sent.at(b).size() == 11,
+                "leaving one layout preserves the other's baseline");
     }
 }

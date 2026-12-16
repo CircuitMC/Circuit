@@ -5,6 +5,7 @@
 #include <bit>
 #include <numeric>
 #include <stdexcept>
+#include <utility>
 
 namespace circuit::view {
 namespace {
@@ -18,10 +19,15 @@ server::BlockPalette make_palette(const contracts::VersionBundle& bundle) {
     return {*tables, *mapping};
 }
 
-std::int32_t plains_id(const contracts::VersionBundle& bundle) {
-    const auto* registries = server::synced_registries(bundle.schema.registries);
-    if (!registries) throw std::invalid_argument("view: missing chunk registries");
-    return server::registry_index(*registries, "minecraft:worldgen/biome", "minecraft:plains").value();
+std::int32_t minimal_plains(const contracts::VersionBundle& bundle) {
+    const auto* registries = server::registries_with_data(bundle.schema.registries);
+    if (registries)
+        for (const auto& r : *registries) {
+            if (r.registry != "minecraft:worldgen/biome") continue;
+            for (std::size_t i = 0; i < r.entries.size(); ++i)
+                if (r.entries[i].first == "minecraft:plains") return static_cast<std::int32_t>(i);
+        }
+    throw std::invalid_argument("view: missing plains in minimal registries");
 }
 
 // Keep the exact nibbles only through the last non-default section.
@@ -56,12 +62,20 @@ struct Heightmaps {
 };
 } // namespace
 
-ChunkView::ChunkView(const contracts::VersionBundle& bundle)
-    : bundle_(bundle), wire_(bundle.protocol), palette_(make_palette(bundle)), biome_(plains_id(bundle)),
+ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<server::RegistryEntries>* standard)
+    : bundle_(bundle), wire_(bundle.protocol), palette_(make_palette(bundle)),
       direct_bits_(std::bit_width(static_cast<unsigned>(protocol::ContentTables::for_protocol(bundle.protocol)->state_count() - 1))) {
-    Writer empty;
-    server::encode_section(empty, {}, biome_, direct_bits_, bundle.protocol < 770, 0);
-    empty_section_ = empty.take();
+    if (!standard) standard = server::synced_registries(bundle.schema.registries);
+    if (!standard) throw std::invalid_argument("view: missing chunk registries");
+    const auto plains = server::registry_index(*standard, "minecraft:worldgen/biome", "minecraft:plains");
+    if (!plains) throw std::invalid_argument("view: missing plains in standard registries");
+    const auto prepare = [&](net::RegistryLayout layout, std::int32_t id) {
+        Writer empty;
+        server::encode_section(empty, {}, id, direct_bits_, bundle.protocol < 770, 0);
+        encodings_.at(std::to_underlying(layout)) = {id, empty.take()};
+    };
+    prepare(net::RegistryLayout::standard, *plains);
+    prepare(net::RegistryLayout::minimal, minimal_plains(bundle));
 }
 
 std::optional<ColumnSnapshot> ChunkView::read(const runtime::Engine& engine, contracts::ChunkKey key) const {
@@ -77,7 +91,7 @@ std::optional<ColumnSnapshot> ChunkView::read(const runtime::Engine& engine, con
     return column;
 }
 
-protocol::Bytes ChunkView::encode(const ColumnSnapshot& column) const {
+protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& encoding) const {
     const auto shape = bundle_.shape(column.key.dimension);
     const bool modern = bundle_.protocol >= 770;
     Heightmaps maps;
@@ -85,7 +99,7 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column) const {
     for (std::size_t s = 0; s < column.sections.size(); ++s) {
         const auto& blocks = column.sections[s];
         if (!blocks) {
-            data.raw(empty_section_);
+            data.raw(encoding.empty_section);
             continue;
         }
         std::array<std::int32_t, 4096> states{};
@@ -103,7 +117,7 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column) const {
             if (gameplay::motion_blocking(block)) maps.motion[cell] = height;
             if (modern && gameplay::motion_blocking_no_leaves(block)) maps.no_leaves[cell] = height;
         }
-        server::encode_section(data, states, biome_, direct_bits_, !modern, non_air);
+        server::encode_section(data, states, encoding.plains, direct_bits_, !modern, non_air);
     }
 
     Writer out;
@@ -133,13 +147,14 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column) const {
     return out.take();
 }
 
-std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contracts::ChunkKey key) {
+std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contracts::ChunkKey key,
+                                             net::RegistryLayout layout) {
     auto column = read(engine, key);
     if (!column) {
         forget(key);
         return std::nullopt;
     }
-    auto bytes = encode(*column);
+    auto bytes = encode(*column, encodings_.at(std::to_underlying(layout)));
     // Another watcher joining this generation must not advance the
     // baseline of existing watchers, even if light is still pending.
     auto [it, fresh] = sent_.try_emplace(key);

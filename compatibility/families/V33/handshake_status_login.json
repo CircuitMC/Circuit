@@ -5,15 +5,16 @@
   "evidence": "compared",
   "cases": [
     "client/join_message",
-    "observation/server_status"
+    "observation/server_status",
+    "observation/player_listing"
   ],
-  "note": "The offline server accepts versioned login, negotiates compression and reports the number of admitted players across listeners. The status response echoes a signed ping.",
+  "note": "The offline server negotiates compression and reports the number of admitted players. A shared snapshot supplies the count and player sample to each listener. Players who withhold consent appear anonymously. The hide-online-players option omits the sample and retains the count. Ping echoes the signed payload.",
   "packages": [
     "NET1",
     "VIEW1"
   ],
   "deviations": [
-    "The server list leaves the player sample empty. The comparison covers settled counts and version fields, not the official cache interval or every optional field.",
-    "The live server requires offline login. The network library's encrypted handoff and session verifier have separate tests."
+    "The live server requires offline login. The network library's encrypted handoff and session verifier have separate tests.",
+    "The sample comparison checks allowed identities, windows and refresh intervals. It does not establish a particular shuffle sequence or every optional status field."
   ]
 }

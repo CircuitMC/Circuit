@@ -427,6 +427,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     // The same entries in the order the files list them, each at its first place.
     std::map<std::pair<std::string, std::string>, std::vector<std::string>> in_order;
     std::set<std::pair<std::string, std::string>> resolving;
+    const auto* dialogs = out.resources("dialog");
     std::function<std::expected<const std::vector<std::string>*, std::string>(const std::pair<std::string, std::string>&)> resolve;
     resolve = [&](const std::pair<std::string, std::string>& key) -> std::expected<const std::vector<std::string>*, std::string> {
         if (const auto it = resolved.find(key); it != resolved.end()) return &it->second;
@@ -450,7 +451,11 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
             } else {
                 const auto id = with_namespace(v.id);
                 const auto known = registries(key.first, id);
-                if (known && *known) add(id);
+                // A known dialog can still have been removed by a pack
+                // filter. Resolve against the final stack while the tag
+                // still distinguishes optional from required members.
+                const bool present = key.first != "dialog" || (dialogs && dialogs->contains(id));
+                if (known && *known && present) add(id);
                 else if (v.required)
                     return std::unexpected(std::format("tag #{} of {} lists {}, which the registry does not have", key.second, key.first, id));
             }

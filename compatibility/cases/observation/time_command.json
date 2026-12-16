@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "external: circuit-clienttest/packet-probe.js with time-probe.txt and time-compare.txt; Circuit's side also in tests/server/server_tests.cpp",
+  "location": "tests/view/sky_command_cases.cpp and tests/view/command_tree_cases.cpp",
   "status": "passing",
-  "description": "59 /time commands (set, add and query; markers, units, rounding, saturation, malformed times and extra arguments) with the daylight cycle stopped, then resumed, sent by a protocol client; Circuit's 144 reply lines and its sequence of set_time values are identical with each official server's, periodic set_time packets come at the same ages, and time advances again after the cycle resumes"
+  "description": "The paired time and weather script exercised 172 commands per release. For time, it compared set, add and query replies, syntax errors, numeric tag types and 41 immediate clock updates per release. Tests also cover saturation, fractional times, units and multiple updates queued before one tick. Live game age was checked within its surrounding clock updates."
 }

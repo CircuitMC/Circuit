@@ -7,6 +7,7 @@
 #include "../../src/server/server_data.hpp"
 #include "../support/check.hpp"
 #include "session_fixture.hpp"
+#include <circuit/storage/checkpoint.hpp>
 #include <pace/runtime/operation.hpp>
 #include <pace/runtime/run.hpp>
 #include <pace/runtime/task_group.hpp>
@@ -175,8 +176,8 @@ struct Client {
             require(reader.u8() == 13 && reader.varint() == 1 && reader.string() == "minecraft:worldgen/biome" && reader.varint() == 3,
                     "1.21.4 wolf variants need biome tags");
             for (const auto& [name, ids] : std::array{
-                     std::pair{"minecraft:is_badlands", std::array{1, 20, 64}},
-                     std::pair{"minecraft:is_jungle", std::array{2, 29, 50}},
+                     std::pair{"minecraft:is_badlands", std::array{0, 19, 64}},
+                     std::pair{"minecraft:is_jungle", std::array{1, 28, 50}},
                      std::pair{"minecraft:is_savanna", std::array{42, 43, 63}}}) {
                 require(reader.string() == name && reader.varint() == 3, "biome tag");
                 for (const int id : ids) require(reader.varint() == id, "numeric biome id");
@@ -227,6 +228,8 @@ CIRCUIT_TEST("offline configuration negotiates core and fallback registries on b
                 const auto& join = host.joins.front();
                 require(join.peer->protocol() == version && join.identity.name == "Steve" && !join.identity.verified &&
                         join.identity.uuid == "5627dd98-e6be-3c21-b8a8-e92344183641" && join.identity.properties.empty(), "identity");
+                require(join.registry_layout == (threshold == 1 ? net::RegistryLayout::standard : net::RegistryLayout::minimal),
+                        "layout follows the selected pack, including a mismatched release and pipelined settings");
                 require(join.locale == "fr_fr" && join.main_hand == 0 && join.skin_parts == 0x42 && join.view_distance == 12,
                         "initial settings");
             });
@@ -242,13 +245,13 @@ CIRCUIT_TEST("official server data sends the configured registries and tags only
         auto loaded = server::load_server_data(bundle, {jar, {}});
         require(loaded.has_value(), loaded ? "" : loaded.error());
         const auto data = std::make_shared<const server::ServerData>(std::move(*loaded));
-        require(data->packs && data->registries.back().registry == "minecraft:enchantment" && data->tags.size() > 1,
+        require(data->packs && data->registries.size() == (version == 769 ? 12 : 21) && data->tags.size() == 13,
                 "the official pack extends both the registries and the tags");
         constexpr int threshold = 256;
         net::ListenerConfig config{.version = std::string(bundle.id), .offline_login = true,
                                    .compression_threshold = threshold, .data = data};
         probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
-            for (const bool core : {true, false}) {
+            for (const bool core : {true, false, false, true}) {
                 Client client{co_await pace::tcp::connect(endpoint), threshold};
                 co_await client.login(version);
                 Writer selection;
@@ -257,8 +260,10 @@ CIRCUIT_TEST("official server data sends the configured registries and tags only
                 const auto request = client.frame(selection);
                 co_await client.socket.write_all(request);
                 if (core) {
+                    Writer registries;
                     for (const auto& registry : data->registries) {
                         const auto packet = co_await client.next();
+                        registries.raw(packet);
                         protocol::Reader r(packet);
                         require(r.u8() == 7 && r.string() == registry.registry &&
                                 r.varint() == static_cast<int>(registry.entries.size()), "configured registry");
@@ -266,7 +271,18 @@ CIRCUIT_TEST("official server data sends the configured registries and tags only
                             require(r.string() == entry && r.boolean() == false, "named entry in ID order");
                         require(!r.remaining(), "registry ends with the last entry");
                     }
+                    // Observed on both official servers. Concatenate unframed registry packets in wire order.
+                    require(storage::sha256_hex(registries.bytes()) == (version == 769
+                                ? "3f64a81f1e5f8cc07d183165231d767348fb53d531eb59722225b2436777758a"
+                                : "9bab8d70f2c200514b4b0fa0feed08871625978e114a34892e2fbce3efb88fd9"),
+                            "all registry IDs and packet order match the core pack");
                     const auto packet = co_await client.next();
+                    // Registry and tag key order varies across cold boots. Normalize those two maps by key,
+                    // keeping the observed sequence of member IDs (6,609 and 6,775 IDs respectively).
+                    require(storage::sha256_hex(packet) == (version == 769
+                                ? "4e9e411e4c9820d3e64de2eff70c4c2b76b49bf47ae3253d698125519327850f"
+                                : "67787083afe37adfc1d41dbf651b1f670dbcc23a004e49dd654686fbfa277272"),
+                            "all named tags match the official ID sequences in deterministic key order");
                     protocol::Reader r(packet);
                     require(r.u8() == 13 && r.varint() == static_cast<int>(data->tags.size()), "all tag registries");
                     for (const auto& registry : data->tags) {
@@ -274,7 +290,7 @@ CIRCUIT_TEST("official server data sends the configured registries and tags only
                                 "configured tag registry");
                         for (const auto& [name, ids] : registry.tags) {
                             require(r.string() == name && r.varint() == static_cast<int>(ids.size()), "configured tag");
-                            for (const auto id : ids) require(r.varint() == id, "tag entry in ID order");
+                            for (const auto id : ids) require(r.varint() == id, "tag entry in declaration order");
                         }
                     }
                     require(!r.remaining(), "tag packet ends with the last ID");
@@ -284,27 +300,41 @@ CIRCUIT_TEST("official server data sends the configured registries and tags only
                     co_await client.registries(version, false);
                 }
                 const auto count = host.joins.size();
-                const auto ack = client.frame(Writer().varint(3));
+                const auto ack = Writer().raw(protocol::encode_frame(settings(0), threshold))
+                                         .raw(client.frame(Writer().varint(3))).take();
                 co_await client.socket.write_all(ack);
                 co_await client.closed();
-                require(host.joins.size() == count + 1, "handoff on both paths");
+                require(host.joins.size() == count + 1 && host.joins.back().locale == "fr_fr", "settings on both paths");
+                require(host.joins.back().registry_layout == (core ? net::RegistryLayout::standard : net::RegistryLayout::minimal),
+                        "the current connection's choice survives late settings and reconnects");
             }
         });
+        const auto rejected = [&] {
+            try {
+                net::BoundedInbox inbox;
+                net::Server wrong({{}}, inbox, config);
+            } catch (const std::invalid_argument&) {
+                return true;
+            }
+            return false;
+        };
+        auto incomplete = std::make_shared<server::ServerData>();
+        incomplete->registries = data->registries;
+        config.data = incomplete;
+        std::erase_if(incomplete->registries, [](const auto& r) { return r.registry == "minecraft:instrument"; });
+        require(rejected(), "extensions cannot replace a missing final base registry");
+        incomplete->registries = data->registries;
+        std::swap(incomplete->registries.front().entries[0], incomplete->registries.front().entries[1]);
+        require(rejected(), "a reordered base registry is rejected at startup");
+        config.data = data;
         config.version = version == 769 ? "java-1.21.8" : "java-1.21.4";
-        bool rejected = false;
-        try {
-            net::BoundedInbox inbox;
-            net::Server wrong({{}}, inbox, config);
-        } catch (const std::invalid_argument&) {
-            rejected = true;
-        }
-        require(rejected, "a pack loaded for the other registry schema is rejected at startup");
+        require(rejected(), "a pack loaded for the other registry schema is rejected at startup");
     }
 }
 
 CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
     probe({.offline_login = true, .compression_threshold = 0}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
-        for (int stage = 0; stage < 6; ++stage) {
+        for (int stage = 0; stage < 8; ++stage) {
             Client client{co_await pace::tcp::connect(endpoint), 0};
             co_await client.login(772);
             const auto packs = client.frame(Writer().varint(7).varint(0));
@@ -320,6 +350,12 @@ CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
                 if (stage == 3) invalid = protocol::encode_frame(settings(2), 0);
                 if (stage == 4) invalid = client.frame(Writer().varint(7).varint(65));
                 if (stage == 5) invalid = client.frame(Writer().varint(7).varint(1).string("minecraft"));
+                if (stage == 6) invalid = client.frame(Writer().varint(7).varint(1).string("minecraft").string("core").string("1.21.8").u8(0));
+                if (stage == 7) {
+                    co_await client.socket.write_all(packs);
+                    co_await client.registries(772, false);
+                    invalid = client.frame(Writer().varint(7).varint(1).string("minecraft").string("core").string("1.21.8"));
+                }
                 co_await client.socket.write_all(invalid);
                 const auto error = co_await client.next();
                 protocol::Reader reader(error);

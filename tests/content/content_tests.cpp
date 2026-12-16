@@ -89,7 +89,7 @@ int main() {
         // configuration and command trees (tests/fixtures/registries) check them.
         for (const auto* id : {"java-1.21.8", "java-1.21.4"}) {
             const auto& bundle = **contracts::BundleRegistry::find(id);
-            std::map<std::string, std::set<std::string>> observed;
+            std::map<std::string, std::vector<std::string>> observed;
             std::set<std::string> rules;
             std::ifstream in(std::format("{}/tests/fixtures/registries/{}.txt", CIRCUIT_SOURCE_DIR, id));
             for (std::string line; std::getline(in, line);) {
@@ -98,8 +98,8 @@ int main() {
                 words >> kind;
                 if (kind == "registry") {
                     words >> name;
-                    auto& set = observed[name];
-                    while (words >> entry) set.insert(entry);
+                    auto& entries = observed[name];
+                    while (words >> entry) entries.push_back(entry);
                 } else if (kind == "game_rules") {
                     while (words >> entry) rules.insert(entry);
                 }
@@ -108,12 +108,12 @@ int main() {
             const auto* registries = server::synced_registries(bundle.schema.registries);
             std::set<std::string> sent;
             for (const auto& r : *registries) {
-                const std::set<std::string> entries(r.entries.begin(), r.entries.end());
-                require(observed.contains(std::string(r.registry)) && observed.at(std::string(r.registry)) == entries,
-                        std::format("{}: {} matches the official server", id, r.registry));
+                const auto found = observed.find(std::string(r.registry));
+                require(found != observed.end() && std::ranges::equal(r.entries, found->second),
+                        std::format("{}: {} has the observed IDs in order", id, r.registry));
                 sent.insert(std::string(r.registry));
             }
-            // Registries the official server sends that Circuit does not, yet.
+            // These registries require resources from data packs.
             std::set<std::string> missing;
             for (const auto& [name, entries] : observed)
                 if (!sent.contains(name)) missing.insert(name);
@@ -121,6 +121,8 @@ int main() {
                 ? std::set<std::string>{"minecraft:dialog", "minecraft:enchantment", "minecraft:test_environment", "minecraft:test_instance"}
                 : std::set<std::string>{"minecraft:enchantment"};
             require(missing == expected_missing, std::format("{}: {} registries not sent", id, missing.size()));
+            require(server::registry_index(*registries, "minecraft:worldgen/biome", "minecraft:plains") == 40,
+                    "the standard biome registry need not start with plains");
             std::set<std::string> names;
             for (const auto& r : bundle.schema.game_rules)
                 if (!r.experimental) names.insert(std::string(r.name));
@@ -199,6 +201,68 @@ int main() {
         const auto fewer = server::load_server_data(bundle, {{}, {dir / "pack"}});
         require(!fewer && fewer.error().find("add or remove enchantments") != std::string::npos, "changed enchantments refused");
         std::filesystem::remove_all(dir);
+    });
+
+    suite.run("configuration tags follow declarations, references and versioned static IDs", [] {
+        const auto root = temporary_directory();
+        const auto file = [&](const std::filesystem::path& rel, std::string_view text) {
+            std::filesystem::create_directories((root / rel).parent_path());
+            std::ofstream(root / rel) << text;
+        };
+        for (auto pack : {"base", "top"})
+            file(std::filesystem::path(pack) / "pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81]}})");
+        file("base/data/a/tags/cat_variant/cats.json", R"({"values":["tabby","all_black"]})");
+        file("base/data/a/tags/game_event/near.json", R"({"values":["drink","step","drink"]})");
+        file("base/data/a/tags/game_event/seen.json", R"({"values":["eat"]})");
+        file("top/data/a/tags/game_event/seen.json",
+             R"({"replace":true,"values":["swim","#a:near","step","block_activate",{"id":"a:missing","required":false}]})");
+        file("base/data/a/tags/point_of_interest_type/poi.json",
+             R"({"values":["lightning_rod",{"id":"test_instance","required":false},"armorer"]})");
+        for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& bundle = **contracts::BundleRegistry::find(id);
+            const auto data = server::load_server_data(bundle, {{}, {root / "base", root / "top"}});
+            require(data.has_value(), data ? "" : data.error());
+            const bool old = bundle.protocol == 769;
+            require(data->registries.size() == (old ? 11 : 17), "tag-only packs add no named registries");
+            std::map<std::string, std::vector<std::int32_t>> actual;
+            for (const auto& group : data->tags)
+                for (const auto& [name, entries] : group.tags)
+                    actual[group.registry + "/" + name] = entries;
+            require(actual.at("minecraft:cat_variant/a:cats") == (old ? std::vector{0, 10} : std::vector{9, 0}),
+                    "cat variants change from static to synchronized");
+            require(actual.at("minecraft:point_of_interest_type/a:poi") == (old ? std::vector{19, 0} : std::vector{20, 19, 0}),
+                    "test instance is a point of interest only on the newer version");
+            require(actual.at("minecraft:game_event/a:seen") == std::vector{42, 11, 41, 0},
+                    "replace, first occurrence after expansion and optional missing ID");
+        }
+        std::filesystem::remove_all(root);
+    });
+
+    suite.run("configuration tag and registry filters cannot advertise missing or rewritten core resources", [] {
+        const auto* jar = official_jar("CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) return;
+        const auto& bundle = **contracts::BundleRegistry::find("java-1.21.8");
+        const auto root = temporary_directory();
+        std::filesystem::create_directories(root / "data/minecraft/dialog");
+        std::ofstream(root / "pack.mcmeta") << R"({"pack":{"pack_format":81},
+            "filter":{"block":[{"namespace":"minecraft","path":"^dialog/custom_options[.]json$"},
+                               {"namespace":"minecraft","path":"^tags/dialog/"},
+                               {"namespace":"minecraft","path":"^test_instance/"}]}})";
+        const auto filtered = server::load_server_data(bundle, {jar, {root}});
+        require(filtered.has_value(), filtered ? "" : filtered.error());
+        require(!server::registry_index(filtered->registries, "minecraft:test_instance", "minecraft:always_pass")
+                && !server::registry_index(filtered->registries, "minecraft:dialog", "minecraft:custom_options")
+                && server::registry_index(filtered->registries, "minecraft:dialog", "minecraft:quick_actions") == 0
+                && std::ranges::none_of(filtered->tags, [](const auto& group) { return group.registry == "minecraft:dialog"; }),
+                "the effective resource stack decides the transmitted registries, IDs and tags");
+        std::ofstream(root / "data/minecraft/dialog/custom_options.json") << "{}";
+        const auto changed = server::load_server_data(bundle, {jar, {root}});
+        require(!changed && changed.error().contains("custom_options"), "a modified definition cannot use the client's core entry");
+        std::filesystem::remove(root / "data/minecraft/dialog/custom_options.json");
+        std::ofstream(root / "data/minecraft/dialog/new_dialog.json") << "{}";
+        const auto added = server::load_server_data(bundle, {{}, {root}});
+        require(!added && added.error().contains("new_dialog"), "unknown dialog definitions cannot be sent by name");
+        std::filesystem::remove_all(root);
     });
 
     suite.run("format overlays drive both tool checks and synchronized block tags", [&] {

@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "tests/view/command_tree_cases.cpp",
+  "location": "tests/view/command_tree_cases.cpp and tests/view/difficulty_cases.cpp",
   "status": "passing",
-  "description": "The two-branch projection for sessions without a configured difficulty retains the original forceload and gamerule nodes in order, preserving shared arguments. Ten live TCP packets matched byte for byte when this was the full server declaration. Tests still pin those packets (107 nodes in 1.21.4 and 122 in 1.21.8) and the empty root for sessions without declarations. The server's expanded tree is checked in observation/difficulty_command."
+  "description": "The current time, weather, forceload and gamerule projection has 126 nodes on 1.21.4 and 142 on 1.21.8. Adding difficulty gives 131 and 147 nodes. The tests compare official projections including node order, flags and shared arguments. Removing the new branches reproduces the older 107 and 122 node projections. Loopback checks cover join, respawn and the empty tree with local commands disabled."
 }

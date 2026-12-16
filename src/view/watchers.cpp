@@ -42,8 +42,9 @@ std::vector<ChunkPos> view_offsets(int radius) {
 }
 } // namespace
 
-ChunkWatchers::ChunkWatchers(const VersionBundle& bundle, std::size_t soft_limit)
-    : chunks_(bundle), wire_(bundle.protocol), protocol_(bundle.protocol),
+ChunkWatchers::ChunkWatchers(const VersionBundle& bundle, std::size_t soft_limit,
+                             const std::vector<server::RegistryEntries>* standard)
+    : chunks_(bundle, standard), wire_(bundle.protocol), protocol_(bundle.protocol),
       offsets_(bundle.limits.max_ticket_radius + 1), soft_limit_(soft_limit) {}
 
 void ChunkWatchers::validate(ChunkKey center, std::size_t radius) const {
@@ -51,8 +52,9 @@ void ChunkWatchers::validate(ChunkKey center, std::size_t radius) const {
         throw std::invalid_argument("invalid chunk view");
 }
 
-bool ChunkWatchers::join(std::shared_ptr<net::Peer> peer, ChunkKey center, std::uint8_t radius, net::Outbox* initial) {
-    if (!peer || peer->protocol() != protocol_) return false;
+bool ChunkWatchers::join(std::shared_ptr<net::Peer> peer, ChunkKey center, std::uint8_t radius, net::Outbox* initial,
+                         net::RegistryLayout layout) {
+    if (!peer || peer->protocol() != protocol_ || !valid_registry_layout(layout)) return false;
     const auto id = peer->id();
     const auto slot = std::pair{id.reactor, id.slot};
     const auto previous = latest_.find(slot);
@@ -61,7 +63,7 @@ bool ChunkWatchers::join(std::shared_ptr<net::Peer> peer, ChunkKey center, std::
     if (previous != latest_.end()) leave({id.reactor, id.slot, previous->second});
     latest_[slot] = id.generation;
     if (initial) initial->send(id, wire_.chunk_center(center.pos.x, center.pos.z));
-    observers_.emplace(id, Observer{std::move(peer), center, radius, !initial});
+    observers_.emplace(id, Observer{std::move(peer), center, radius, layout, !initial});
     return true;
 }
 
@@ -186,14 +188,17 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
         auto [it, fresh] = columns_.try_emplace(key);
         auto& column = it->second;
         if (fresh || column.generation) {
-            auto& [frame, entities] = frames[key];
+            auto [delivery, first] = frames.try_emplace(key);
+            auto& [variants, entities] = delivery->second;
+            auto& frame = variants.at(std::to_underlying(observer.layout));
             if (!frame) {
-                auto packet = chunks_.chunk(engine, key);
-                if (packet) {
+                if (auto packet = chunks_.chunk(engine, key, observer.layout)) {
                     frame = out.share(packet->bytes);
-                    entities = std::move(packet->entities);
-                    if (!packet->beacons.empty()) changes.beacons.emplace(key, std::move(packet->beacons));
-                    column.generation = packet->generation;
+                    if (first) {
+                        entities = std::move(packet->entities);
+                        if (!packet->beacons.empty()) changes.beacons.emplace(key, std::move(packet->beacons));
+                        column.generation = packet->generation;
+                    }
                 }
             }
             if (frame) {
