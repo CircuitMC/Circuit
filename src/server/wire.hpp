@@ -123,12 +123,14 @@ struct ContainerButton {
 struct SetBeacon {
     std::optional<std::int32_t> primary, secondary;
 };
-// The client's settings changed (client_information): the skin parts it
-// shows (cape, jacket, sleeves, trouser legs, hat: bits 0 to 6) and its main
-// hand (0 left, 1 right).
+// Client information includes the visible skin parts (cape, jacket, sleeves,
+// trouser legs, hat, bits 0 to 6), main hand (0 left, 1 right), and consent
+// to show the player's profile in server status.
 struct ClientInformation {
     std::uint8_t skin_parts{};
     std::uint8_t main_hand{1};
+    bool allow_server_listings{};
+    std::int8_t view_distance{8}; // raw client preference before server limits
 };
 // An attack on an entity (interact, its attack action), by its entity id.
 struct Attack {
