@@ -457,6 +457,76 @@ CIRCUIT_TEST("avatar presentation sends drowning bubbles in protocol 772 even wi
     }
 }
 
+enum class AirUpdate { drown, damage_disabled, direct_hit };
+
+void check_air_update(const char* version, AirUpdate scenario) {
+    const bool enabled = scenario != AirUpdate::damage_disabled;
+    const bool other_damage = scenario == AirUpdate::direct_hit;
+    Host before(version, player_rules);
+    before.join();
+    before.tick();
+    before.tick({place({0, 1, 0}, blocks::water_source())});
+    auto saved = before.engine->dump();
+    saved.players.at(0).avatar->living.air = -14;
+
+    const auto tables = std::make_shared<server::ServerData>(server::load_server_data(before.bundle, {}).value());
+    Host h(version, player_rules, &saved, 0, false, tables);
+    h.join();
+    h.tick({SetGameRule{"drowningDamage", enabled}});
+    const auto bob = join_peer(h, other, "Bob", 4.5, 0.5);
+    h.tick();
+    if (!other_damage) h.tick();
+    const auto air = other_damage ? -18 : -19;
+    require(h.engine->player(player)->avatar->living.air == air, "before the observed air update");
+    const std::vector events{h.packet("set_entity_data"), h.packet("entity_event"),
+                             h.packet("damage_event"), h.packet("set_health")};
+    std::size_t offset{};
+    h.selected({});
+    h.selected(bob, offset, {});
+    if (other_damage) h.tick({PlayerHurt{player, 2, static_cast<std::uint8_t>(Harm::magic)}});
+    else h.tick();
+
+    // Both clients see the preceding air value before bubbles and drowning
+    // damage. A separate direct hit keeps its original delivery order.
+    server::Wire::PlayerData data{};
+    data.air = air;
+    std::vector<Bytes> expected;
+    if (other_damage) {
+        const auto magic = server::registry_index(tables->registries, "minecraft:damage_type", "minecraft:magic").value();
+        expected.push_back(h.wire.damage_event(1, magic));
+    }
+    expected.push_back(h.wire.player_data(1, data));
+    if (!other_damage && h.bundle.protocol >= 772) expected.push_back(h.wire.entity_event(1, 67));
+    if (!other_damage && enabled) expected.push_back(h.wire.damage_event(1, 6));
+    require(h.selected(bob, offset, events) == expected, "observer sees the air and injury in order");
+    if (enabled) expected.push_back(h.wire.set_health(18, 20, 5));
+    require(h.selected(events) == expected, "owner sees the same order before health");
+    if (other_damage) return;
+
+    h.tick();
+    data.air = 0;
+    if (enabled) data.health = 18;
+    const std::vector<Bytes> reset{h.wire.player_data(1, data)};
+    require(h.selected(events) == reset && h.selected(bob, offset, events) == reset,
+            "the next update carries the air reset once");
+}
+
+CIRCUIT_TEST("avatar air update precedes drowning damage in 769") {
+    check_air_update("java-1.21.4", AirUpdate::drown);
+}
+
+CIRCUIT_TEST("avatar air update precedes drowning bubbles and damage in 772") {
+    check_air_update("java-1.21.8", AirUpdate::drown);
+}
+
+CIRCUIT_TEST("avatar air update precedes bubbles even with drowning damage disabled") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) check_air_update(version, AirUpdate::damage_disabled);
+}
+
+CIRCUIT_TEST("avatar air update preserves direct hit ordering") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) check_air_update(version, AirUpdate::direct_hit);
+}
+
 CIRCUIT_TEST("avatar presentation releases the eaten item before the first poison hit") {
     const auto poison = effects::id("poison").value();
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {

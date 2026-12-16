@@ -445,18 +445,25 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
                                 return cause(flags) == Harm::magic || cause(flags) == Harm::wither;
                             });
     if (completing && previous.health != life.health) a.completion_health = previous.health;
-    // Exhausting air produces bubbles even with drowning damage disabled.
-    if (bundle_.protocol >= 772 && !life.air && damage::breathe(previous.air, true).drowns) {
+    // The last negative air value precedes bubbles and a drowning hit.
+    // Keep the existing delivery order for deaths and mixed injuries.
+    const bool exhausted = !life.air && damage::breathe(previous.air, true).drowns;
+    const bool after_air = exhausted && !died && !tick.attacked &&
+                           (tick.injuries.empty() ||
+                            (tick.injuries.size() == 1 && cause(tick.injuries.front()) == Harm::drown));
+    const auto bubbles = [&] {
+        if (!exhausted || bundle_.protocol < 772) return;
         out.send(p.id, wire_.entity_event(p.number, 67));
         viewers([&](auto id, int n) { out.send(id, wire_.entity_event(n, 67)); });
-    }
+    };
+    if (!after_air) bubbles();
     // Standing on a hot floor observes the released shift key, and
     // starvation observes the final hunger effect removal. A death still
     // publishes its cause before the death notice and command feedback.
-    const bool after_metadata = !died && !tick.injuries.empty() &&
-                                std::ranges::all_of(tick.injuries, [&](auto flags) {
-                                    return cause(flags) == Harm::hot_floor || cause(flags) == Harm::starve;
-                                });
+    const bool after_metadata = after_air ||
+        (!died && !tick.injuries.empty() && std::ranges::all_of(tick.injuries, [&](auto flags) {
+            return cause(flags) == Harm::hot_floor || cause(flags) == Harm::starve;
+        }));
     bool early_lava = false;
     for (const auto flags : tick.injuries) {
         early_lava |= cause(flags) == Harm::lava && bundle_.protocol < 772;
@@ -530,6 +537,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         viewers([&](auto id, int n) { out.send(id, wire_.player_data(n, *d)); });
     }
     a.data = std::move(data);
+    if (after_air) bubbles();
     if (after_metadata)
         for (const auto flags : tick.injuries) avatar_damage(p, avatar.position, flags, out);
 
