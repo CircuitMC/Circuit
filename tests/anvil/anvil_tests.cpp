@@ -1113,6 +1113,52 @@ int main() {
         }
     });
 
+    suite.run("Anvil export requires a terrain column for every entity in both identity modes", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto first = anvil::import_world(drop_world(selected.data_version, 5, 0), selected);
+            require(first && first->report.entities == 1, "one item in the origin column");
+            for (const bool persistent : {false, true}) {
+                auto state = first->state;
+                auto& level = state.level(DimensionId::overworld);
+                auto& item = level.entities.front();
+                if (persistent) {
+                    state.entity_namespace = circuit::entity::Uuid{1, 2};
+                    item.uuid = {3, 4};
+                }
+                const anvil::ExportOptions options{.expected_entity_namespace = state.entity_namespace};
+                const auto target = root / (persistent ? "owned-uuid" : "owned") / version;
+                for (const Vec3 pos : {Vec3{-0.2, 67, 0}, Vec3{16.2, 67, 0}, Vec3{0, 67, -0.2}, Vec3{0, 67, 16.2}}) {
+                    item.position = pos;
+                    const auto failed = anvil::export_world(state, selected, target, options);
+                    require(!failed && failed.error().contains("entity outside the exported chunks") &&
+                            !fs::exists(target) && !fs::exists(target.string() + ".partial"), "no partial world or omitted entity");
+                }
+                // A supplied terrain record, even if unloaded, lets the item round-trip.
+                level.chunks.push_back({.pos = {0, 1}, .level = ChunkLevel::unloaded});
+                const auto saved = anvil::export_world(state, selected, target, options);
+                require(saved && saved->entities == 1 && saved->chunks == 2, "export both columns and the item");
+                const auto back = anvil::import_world(target, selected, {.entity_namespace = state.entity_namespace});
+                require(back && back->report.entities == 1 && back->state.overworld().entities.front().position == item.position &&
+                        back->state.overworld().entities.front().uuid == item.uuid, "preserve position and identity mode");
+            }
+        }
+    });
+
+    suite.run("Anvil export cannot hide a missing entity owner with a repeated terrain column", [&] {
+        auto state = anvil::import_world(drop_world(4440, 5, 0), bundle()).value().state;
+        auto& level = state.level(DimensionId::overworld);
+        level.chunks.push_back(level.chunks.front());
+        auto neighbor = level.entities.front();
+        neighbor.position.x = 16.25;
+        neighbor.id.value = state.next_entity_id++;
+        level.entities.push_back(std::move(neighbor));
+        const auto target = root / "duplicate-owner";
+        const auto failed = anvil::export_world(state, bundle(), target);
+        require(!failed && !fs::exists(target) && !fs::exists(target.string() + ".partial"),
+                "two appearances of the first entity cannot stand in for the missing second entity");
+    });
+
     suite.run("Anvil border reports skipped terrain and contents and counts all full chunks", [&] {
         for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
             const auto& selected = **BundleRegistry::select_for_simulation(version);

@@ -1469,19 +1469,27 @@ private:
         std::map<ChunkPos, std::vector<const WorldDump::PendingTick*>> ticks;
         for (const auto& t : state_.ticks) ticks[contracts::chunk_of(t.tick.pos)].push_back(&t);
         std::map<ChunkPos, std::vector<const gameplay::Entity*>> entities;
-        for (const auto& e : state_.entities)
-            entities[contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z}))].push_back(&e);
+        // A newly ejected item can wait just across the column boundary.
+        // An entity region alone cannot restore it without the terrain.
+        for (const auto& c : state_.chunks)
+            if (!entities.try_emplace(c.pos).second) return std::unexpected("duplicate terrain column");
+        for (const auto& e : state_.entities) {
+            const auto owner = contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z}));
+            const auto it = entities.find(owner);
+            if (it == entities.end())
+                return std::unexpected(std::format("entity outside the exported chunks at [{}, {}]", owner.x, owner.z));
+            it->second.push_back(&e);
+        }
         std::map<ChunkPos, std::vector<const std::pair<BlockPos, std::uint32_t>*>> blocks;
         for (const auto& b : state_.blocks) blocks[contracts::chunk_of(b.first)].push_back(&b);
         for (const auto& c : state_.chunks) {
             const auto region = std::pair{c.pos.x >> 5, c.pos.z >> 5};
             regions[region].emplace_back(c.pos, chunk_tag(c, blocks[c.pos], block_entities[c.pos], ticks[c.pos]));
-            if (const auto it = entities.find(c.pos); it != entities.end())
-                entity_regions[region].emplace_back(c.pos, entity_chunk_tag(c.pos, it->second));
+            if (const auto& entries = entities.at(c.pos); !entries.empty())
+                entity_regions[region].emplace_back(c.pos, entity_chunk_tag(c.pos, entries));
             ++report_.chunks;
         }
-        if (world_.entity_namespace && report_.entities != state_.entities.size())
-            return std::unexpected("persistent entity outside the exported chunks");
+        if (report_.entities != state_.entities.size()) return std::unexpected("incomplete entity export");
         // Content the Anvil format of Circuit cannot write yet fails the export.
         if (!refused_.empty()) {
             std::string list;
