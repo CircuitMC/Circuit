@@ -3,6 +3,7 @@
 #include "world_codec.hpp"
 #include <algorithm>
 #include <bit>
+#include <bitset>
 #include <charconv>
 #include <circuit/evidence/content.hpp>
 #include <circuit/entity/identity.hpp>
@@ -210,6 +211,36 @@ std::optional<std::pair<std::int32_t, std::int32_t>> region_coords(const std::st
 bool inside_world(ChunkPos pos) {
     constexpr auto limit = contracts::world_border / 16;
     return pos.x >= -limit && pos.x < limit && pos.z >= -limit && pos.z < limit;
+}
+
+// A new drop can wait just across the edge of a generated column. Keep
+// the storage checks for first-load entities and the tighter Anvil Y range.
+// Only actual terrain can supply the edge, never another waiting item.
+bool waiting_item(const gameplay::Entity& e, const std::set<ChunkPos>& terrain, const contracts::WorldShape& shape,
+                  std::uint64_t time) {
+    if (e.kind != gameplay::EntityKind::item || e.tick_count || e.returns || gameplay::entity_payload_fault(e) ||
+        e.item().age || !gameplay::valid_velocity(e.velocity) || e.piston_tick > time || !contracts::finite(e.piston_push) ||
+        std::max({std::abs(e.piston_push.x), std::abs(e.piston_push.y), std::abs(e.piston_push.z)}) > 0.51)
+        return false;
+    const auto floor = static_cast<double>(shape.min_y) - 131072;
+    const auto ceiling = static_cast<double>(shape.min_y) + shape.height + 4096;
+    if (e.position.y < shape.min_y - 64.0 || e.position.y >= ceiling ||
+        !(e.fall_distance >= 0 && e.fall_distance <= ceiling - floor)) return false;
+    const auto cell = contracts::block_of(e.position);
+    return std::ranges::any_of(contracts::horizontal_directions, [&](auto direction) {
+        return terrain.contains(contracts::chunk_of(cell.relative(direction)));
+    });
+}
+
+std::optional<entity::Uuid> source_uuid(const Tag& e) {
+    const auto* uuid = e.type() == TagType::compound ? child(e, "UUID", TagType::int_array) : nullptr;
+    if (!uuid || uuid->array().size() != 4) return std::nullopt;
+    const auto half = [&](std::size_t pos) {
+        const auto hi = static_cast<std::uint32_t>(uuid->array()[pos]);
+        const auto lo = static_cast<std::uint32_t>(uuid->array()[pos + 1]);
+        return (static_cast<std::uint64_t>(hi) << 32) | lo;
+    };
+    return entity::Uuid{half(0), half(2)};
 }
 
 // ---- region files -----------------------------------------------------------
@@ -838,6 +869,8 @@ private:
             if (const auto rc = region_coords(e.path().filename().string()); rc && e.is_regular_file()) files.push_back({*rc, e.path()});
         if (ec) return std::unexpected(std::format("cannot list {}: {}", dir.string(), ec.message()));
         std::ranges::sort(files);
+        if (std::ranges::adjacent_find(files, [](const auto& a, const auto& b) { return a.first == b.first; }) != files.end())
+            return std::unexpected("duplicate region coordinates in " + dir.string());
         for (const auto& [rc, path] : files) {
             auto chunks = read_region(path, rc.first, rc.second, options_.max_chunk_bytes);
             if (!chunks) return std::unexpected(chunks.error());
@@ -850,13 +883,18 @@ private:
         return {};
     }
 
+    // Keep a bit per slot, including incomplete and unsupported terrain.
+    // An omitted terrain record must never look like an ungenerated slot.
+    static std::size_t slot(ChunkPos pos) { return static_cast<std::size_t>((pos.x & 31) + (pos.z & 31) * 32); }
+
     std::expected<void, std::string> read_chunk(const StoredChunk& c) {
+        terrain_slots_[{c.pos.x >> 5, c.pos.z >> 5}].set(slot(c.pos));
         const auto& root = c.root;
         const auto where = std::format("chunk {} {}", c.pos.x, c.pos.z);
         if (integer(root, "xPos") != c.pos.x || integer(root, "zPos") != c.pos.z)
             return std::unexpected(where + ": stored position does not match its place in the region file");
         const bool full = text(root, "Status") == "minecraft:full";
-        if (full && ++full_chunks_ > options_.max_chunks) return std::unexpected(std::format("more than {} chunks", options_.max_chunks));
+        if (full && ++counted_chunks_ > options_.max_chunks) return std::unexpected(std::format("more than {} chunks", options_.max_chunks));
         const auto version = integer(root, "DataVersion");
         if (version != bundle_.data_version) {
             // Chunks the game has not loaded since an upgrade keep their old version.
@@ -1205,6 +1243,10 @@ private:
         const auto version = integer(c.root, "DataVersion");
         const auto* list = child(c.root, "Entities", TagType::list);
         if (!list || list->items().empty()) return {};
+        const auto region = terrain_slots_.find({c.pos.x >> 5, c.pos.z >> 5});
+        const bool absent = region == terrain_slots_.end() || !region->second.test(slot(c.pos));
+        if (absent && ++counted_chunks_ > options_.max_chunks)
+            return std::unexpected(std::format("more than {} chunks", options_.max_chunks));
         if (version != bundle_.data_version) {
             unsupported(std::format("entity chunk of DataVersion {}", version ? std::to_string(*version) : "none"));
             return {};
@@ -1212,18 +1254,13 @@ private:
         for (std::size_t i = 0; i < list->items().size(); ++i) {
             const auto& e = list->items()[i];
             gameplay::Entity out;
+            const auto uuid = source_uuid(e);
             if (options_.entity_namespace) {
                 // Resolve identity on the original NBT element, before
                 // filtering content or assigning fresh logical ids.
                 const auto origin = std::format("chunk ({},{}) entry {}", c.pos.x, c.pos.z, i);
-                const auto* uuid = e.type() == TagType::compound ? child(e, "UUID", TagType::int_array) : nullptr;
-                if (!uuid || uuid->array().size() != 4) return std::unexpected(origin + ": missing or malformed UUID");
-                const auto half = [&](std::size_t pos) {
-                    const auto hi = static_cast<std::uint32_t>(uuid->array()[pos]);
-                    const auto lo = static_cast<std::uint32_t>(uuid->array()[pos + 1]);
-                    return (static_cast<std::uint64_t>(hi) << 32) | lo;
-                };
-                out.uuid = {half(0), half(2)};
+                if (!uuid) return std::unexpected(origin + ": missing or malformed UUID");
+                out.uuid = *uuid;
                 if (out.uuid == entity::Uuid{}) return std::unexpected(origin + ": zero UUID");
                 const auto [it, inserted] = origins_.emplace(out.uuid, origin);
                 if (!inserted) return std::unexpected("duplicate entity UUID in " + it->second + " and " + origin);
@@ -1241,7 +1278,7 @@ private:
                 continue;
             }
             const auto pos = numbers(e, "Pos", 3);
-            const auto motion = numbers(e, "Motion", 3).value_or(std::vector<double>{0, 0, 0});
+            const auto motion = numbers(e, "Motion", 3);
             const auto* item = child(e, "Item", TagType::compound);
             const auto* state = child(e, "BlockState", TagType::compound);
             if (!pos || (falling && !state) || (id == "minecraft:item" && !item) || !std::isfinite((*pos)[0]) || !std::isfinite((*pos)[1])
@@ -1336,18 +1373,42 @@ private:
                 unsupported("entity outside the world");
                 continue;
             }
-            // Within the rules' speed limit (motion the target versions keep is far below it).
-            const auto speed = [&](double v) { return std::isfinite(v) ? std::clamp(v, -gameplay::max_entity_speed, gameplay::max_entity_speed) : 0.0; };
-            out.velocity = {speed(motion[0]), speed(motion[1]), speed(motion[2])};
-            const auto block = contracts::block_of(out.position);
-            if (!imported_.contains(contracts::chunk_of(block))) {
+            if (motion) out.velocity = {(*motion)[0], (*motion)[1], (*motion)[2]};
+            const auto owner = contracts::chunk_of(contracts::block_of(out.position));
+            if (owner != c.pos && !imported_.contains(c.pos)) {
                 unsupported("entity outside the imported chunks");
                 continue;
             }
+            const bool waiting = !imported_.contains(owner);
+            const auto fall_key = bundle_.protocol == 769 ? "FallDistance" : "fall_distance";
+            const auto fell = real(e, fall_key);
+            if (waiting) {
+                const auto* stored = child(c.root, "Position", TagType::int_array);
+                const auto delay = integer(e, "PickupDelay");
+                out.fall_distance = fell.value_or(0);
+                if (!absent || c.pos != owner || !stored || stored->array().size() != 2 ||
+                    stored->array()[0] != owner.x || stored->array()[1] != owner.z ||
+                    integer(e, "Age") != 0 || !motion || (e.find(fall_key) && !fell) ||
+                    (e.find("PickupDelay") && (!delay || *delay < 0 || *delay > 32767)) ||
+                    !uuid || *uuid == entity::Uuid{} || !waiting_item(out, imported_, bundle_.world, time_)) {
+                    unsupported("entity outside the imported chunks");
+                    continue;
+                }
+            } else {
+                const auto speed = [](double v) {
+                    return std::isfinite(v) ? std::clamp(v, -gameplay::max_entity_speed, gameplay::max_entity_speed) : 0.0;
+                };
+                out.velocity = {speed(out.velocity.x), speed(out.velocity.y), speed(out.velocity.z)};
+                // How far it has fallen (a double since 1.21.5).
+                out.fall_distance = fell && std::isfinite(*fell) ? std::clamp(*fell, 0.0, 65536.0) : 0.0;
+            }
+            // Legacy saves assign fresh identities, but cannot duplicate an
+            // accepted waiting item in the same or another entity record.
+            if (!options_.entity_namespace && uuid) {
+                const auto [it, inserted] = legacy_uuids_.emplace(*uuid, waiting);
+                if (!inserted && (waiting || it->second)) return std::unexpected("duplicate waiting item UUID");
+            }
             out.on_ground = integer(e, "OnGround").value_or(0) != 0;
-            // How far it has fallen (a double since 1.21.5), within what the rules keep.
-            const auto fell = real(e, bundle_.protocol == 769 ? "FallDistance" : "fall_distance").value_or(0.0);
-            out.fall_distance = std::isfinite(fell) ? std::clamp(fell, 0.0, 65536.0) : 0.0;
             out.last_tick = time_;
             entities_.push_back(out);
         }
@@ -1388,13 +1449,15 @@ private:
     ImportResult result_;
     std::uint64_t time_{};
     std::set<ChunkPos> imported_;
+    std::map<ChunkPos, std::bitset<1024>> terrain_slots_;
+    std::map<entity::Uuid, bool> legacy_uuids_;
     std::set<std::string> substituted_;
     std::map<BlockPos, BlockEntity> block_entities_;
     std::vector<gameplay::Entity> entities_;
     std::map<entity::Uuid, std::string> origins_;
     std::set<std::tuple<int, BlockPos, BlockType>> tick_keys_;
     std::uint64_t next_suborder_{};
-    std::size_t full_chunks_{}, proto_chunks_{}, post_processing_{}, approximated_{}, created_block_entities_{};
+    std::size_t counted_chunks_{}, proto_chunks_{}, post_processing_{}, approximated_{}, created_block_entities_{};
 };
 
 // ---- export -------------------------------------------------------------------
@@ -1469,15 +1532,21 @@ private:
         std::map<ChunkPos, std::vector<const WorldDump::PendingTick*>> ticks;
         for (const auto& t : state_.ticks) ticks[contracts::chunk_of(t.tick.pos)].push_back(&t);
         std::map<ChunkPos, std::vector<const gameplay::Entity*>> entities;
-        // A newly ejected item can wait just across the column boundary.
-        // An entity region alone cannot restore it without the terrain.
+        std::set<ChunkPos> terrain;
         for (const auto& c : state_.chunks)
-            if (!entities.try_emplace(c.pos).second) return std::unexpected("duplicate terrain column");
+            if (!terrain.insert(c.pos).second) return std::unexpected("duplicate terrain column");
+        std::set<contracts::EntityId> ids;
+        auto counted = terrain.size();
         for (const auto& e : state_.entities) {
             const auto owner = contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z}));
-            const auto it = entities.find(owner);
-            if (it == entities.end())
-                return std::unexpected(std::format("entity outside the exported chunks at [{}, {}]", owner.x, owner.z));
+            const auto [it, first] = entities.try_emplace(owner);
+            if (!ids.insert(e.id).second) return std::unexpected("duplicate entity id");
+            if (!terrain.contains(owner)) {
+                if (!e.id.value || e.id.value >= world_.next_entity_id || !waiting_item(e, terrain, bundle_.world, world_.time))
+                    return std::unexpected(std::format("entity outside the exported chunks at [{}, {}]", owner.x, owner.z));
+                if (first && ++counted > ImportOptions{}.max_chunks)
+                    return std::unexpected("too many chunks for default import with waiting items");
+            }
             it->second.push_back(&e);
         }
         std::map<ChunkPos, std::vector<const std::pair<BlockPos, std::uint32_t>*>> blocks;
@@ -1485,10 +1554,10 @@ private:
         for (const auto& c : state_.chunks) {
             const auto region = std::pair{c.pos.x >> 5, c.pos.z >> 5};
             regions[region].emplace_back(c.pos, chunk_tag(c, blocks[c.pos], block_entities[c.pos], ticks[c.pos]));
-            if (const auto& entries = entities.at(c.pos); !entries.empty())
-                entity_regions[region].emplace_back(c.pos, entity_chunk_tag(c.pos, entries));
             ++report_.chunks;
         }
+        for (const auto& [pos, entries] : entities)
+            entity_regions[{pos.x >> 5, pos.z >> 5}].emplace_back(pos, entity_chunk_tag(pos, entries));
         if (report_.entities != state_.entities.size()) return std::unexpected("incomplete entity export");
         // Content the Anvil format of Circuit cannot write yet fails the export.
         if (!refused_.empty()) {
