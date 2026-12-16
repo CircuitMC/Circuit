@@ -440,7 +440,7 @@ Grammar, command tree to clients, parse errors, argument types with defaults, ba
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V31.grammar` Command grammar, suggestions and the command tree | C9 | missing | missing | VIEW1 |
+| `V31.grammar` Command grammar, suggestions and the command tree | C9 | partial | partial | VIEW1 |
 | `V31.selectors_and_permissions` Selectors and permission levels | C9 | missing | missing | — |
 | `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | missing | missing | VIEW1, CD5 |
 
@@ -672,7 +672,7 @@ DataVersion 4189; entities with UUIDs, biomes, POI, player data and ender invent
 | `V34.anvil_1_21_8` Anvil import and export of DataVersion 4440 | C11 | not_applicable | partial | — |
 | `V34.anvil_1_21_4` Anvil import and export of DataVersion 4189 | C11 | partial | not_applicable | — |
 | `V34.player_data` Vanilla player data, statistics and advancements | C11 | missing | missing | — |
-| `V34.other_saved_data` POIs, maps, raids, scoreboards and other saved data | C11 | missing | missing | — |
+| `V34.other_saved_data` POIs, maps, raids, scoreboards and other saved data | C11 | partial | partial | — |
 | `V34.upgrades` Upgrades from older DataVersions | C11 | missing | missing | — |
 
 ### CI4 Real-client verbs and tick-stepped scenarios
@@ -754,7 +754,7 @@ A deterministic packet-stream corpus of the first generation's server; the chunk
 | `V04.tags` Tag synchronization and evaluation | C1 | missing | missing | NET1, BL2, CD3, WG4 |
 | `V05.view_and_simulation_distance` View distance and simulation distance | C2 | partial | partial | CH1 |
 | `V19.tracking` Entity tracking ranges, metadata and visibility for clients | C10 | missing | missing | EF3 |
-| `V31.grammar` Command grammar, suggestions and the command tree | C9 | missing | missing | CD1 |
+| `V31.grammar` Command grammar, suggestions and the command tree | C9 | partial | partial | CD1 |
 | `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | missing | missing | CD1, CD5 |
 | `V32.chunks_and_blocks` Chunks, block updates and acknowledgements | C10 | partial | partial | CI1 |
 | `V32.entity_presentation` Entity metadata, equipment, animations and events | C10 | missing | missing | EF3 |

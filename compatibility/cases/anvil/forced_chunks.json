@@ -1,0 +1,10 @@
+{
+  "kind": "round_trip",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/storage/live/server_recovery.cpp",
+  "status": "passing",
+  "description": "Import permanent overworld marks, export before play, load existing and missing terrain, replay journal changes, and exclude transient or untyped tickets. The Anvil tests cover the two native file formats, malformed records and limits."
+}

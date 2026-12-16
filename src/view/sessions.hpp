@@ -15,6 +15,7 @@ namespace circuit::server { struct ServerData; }
 namespace circuit::view {
 
 struct AvatarView;
+[[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle);
 
 // Overworld play sessions owned by the simulation thread. The caller owns
 // the command queue, chooses when to advance, and flushes the outbox.
@@ -38,6 +39,9 @@ public:
         // Enable world spawn selection for a spawn callback that supplies
         // the shared world center instead of a per-player position.
         bool use_spawn_radius{};
+        // Optional declaration framed once by this server's outbox. Embedders
+        // can enable execution without advertising command completions.
+        net::Frame local_command_tree{};
     };
 
     struct Player {
@@ -100,6 +104,7 @@ private:
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
     void leave(net::ConnId id, net::Outbox& out);
     static protocol::nbt::Tag display_name(const Player&, bool modern);
+    void declare_commands(const Player& player, net::Outbox& out) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
     bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);

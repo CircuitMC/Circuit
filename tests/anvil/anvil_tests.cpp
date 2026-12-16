@@ -19,6 +19,7 @@
 #include <optional>
 #include <numeric>
 #include <functional>
+#include <initializer_list>
 #include <format>
 #include <circuit/gameplay/block_registry.hpp>
 #include <fstream>
@@ -120,6 +121,44 @@ Tag level_dat(std::int32_t data_version = anvil::supported_data_version, std::in
     root.set("Data", std::move(data));
     return root;
 }
+Tag forced_ticket(ChunkPos pos) {
+    auto ticket = Tag::compound();
+    ticket.set("chunk_pos", Tag::int_array({pos.x, pos.z}));
+    ticket.set("level", Tag::int_(31));
+    ticket.set("type", Tag::string("minecraft:forced"));
+    return ticket;
+}
+
+Tag ticket_list(std::initializer_list<Tag> tickets) {
+    auto list = Tag::list(TagType::compound);
+    for (const auto& entry : tickets) list.push(entry);
+    return list;
+}
+
+Tag chunks_dat(std::int32_t version, Tag entries) {
+    auto data = Tag::compound();
+    if (entries.type() != TagType::end) data.set(version == 4189 ? "Forced" : "tickets", std::move(entries));
+    auto root = Tag::compound();
+    root.set("data", std::move(data));
+    root.set("DataVersion", Tag::int_(version));
+    return root;
+}
+
+// Three columns saved by both official servers after /forceload add.
+// Keep the signed 1.21.4 Long values independent of the packing code.
+Tag saved_forced_chunks(std::int32_t version, bool reverse = false) {
+    if (version == 4189) {
+        std::vector<std::int64_t> values{141733920736, -279172874177, -279172874176};
+        if (reverse) std::ranges::reverse(values);
+        return chunks_dat(version, Tag::long_array(std::move(values)));
+    }
+    std::vector<ChunkPos> positions{{-32, 32}, {63, -65}, {64, -65}};
+    if (reverse) std::ranges::reverse(positions);
+    auto list = Tag::list(TagType::compound);
+    for (const auto pos : positions) list.push(forced_ticket(pos));
+    return chunks_dat(version, std::move(list));
+}
+
 Tag block(std::string name, std::vector<std::pair<std::string, std::string>> props = {}) {
     auto t = Tag::compound();
     t.set("Name", Tag::string(std::move(name)));
@@ -1070,6 +1109,176 @@ int main() {
             require(simplified && simplified->state.overworld().entities.empty() && simplified->report.unsupported.size() == 1 &&
                     simplified->report.unsupported.begin()->first.contains("minecraft:damage"),
                     "substitution reports the dropped stack instead of silently repairing it");
+        }
+    });
+
+    suite.run("Anvil forced chunks use the original per-version tags without generating terrain", [&] {
+        const std::vector<ChunkPos> expected{{-32, 32}, {63, -65}, {64, -65}};
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dv = selected.data_version;
+            const auto source = hand_made_world(root / version / "forced", {}, level_dat(dv));
+            const auto input = gzip_bytes(named(saved_forced_chunks(dv, true)));
+            const auto file = fs::path("data") / "chunks.dat";
+            write(source / file, input);
+            const auto imported = anvil::import_world(source, selected, {.max_chunks = 3});
+            require(imported && imported->report.forced_chunks == expected && imported->report.unsupported.empty() &&
+                        imported->report.chunks == 0 && imported->state.overworld().chunks.empty() && imported->state.tickets.empty(),
+                    "read and sort the saved selection separately from the runtime");
+            require(read(source / file) == input, "unchanged source");
+            const auto target = root / version / "forced-out";
+            const auto saved = anvil::export_world(imported->state, selected, target, {.forced_chunks = imported->report.forced_chunks});
+            require(saved && saved->chunks == 0 && fs::exists(target / file), "export the selection before loading any chunks");
+            const auto raw = gunzip_bytes(read(target / file));
+            circuit::protocol::Reader reader(raw);
+            std::string name;
+            const auto tag = nbt::read_named(reader, name);
+            require(tag && name.empty() && !reader.remaining() && nbt::canonical(*tag) == nbt::canonical(saved_forced_chunks(dv)),
+                    "native tag types, signed coordinates and canonical order");
+            for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                const auto limited = anvil::import_world(source, selected, {.unsupported = policy, .max_chunks = 2});
+                require(!limited && limited.error().contains("chunks.dat"), "the ticket count has its own chunk limit");
+            }
+        }
+    });
+
+    suite.run("Anvil forced chunks omit empty selections and ignore unclassified runtime tickets", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dv = selected.data_version;
+            const auto target = root / version / "no-forced";
+            WorldDump state;
+            state.tickets.push_back({1000, {5, 7}, 0, TicketType::forced, 31});
+            const auto file = target / "data" / "chunks.dat";
+            require(anvil::export_world(state, selected, target) && !fs::exists(file), "export requires an explicit selection");
+            const auto missing = anvil::import_world(target, selected);
+            require(missing && missing->report.forced_chunks.empty(), "absent file");
+            write(file, gzip_bytes(named(chunks_dat(dv, dv == 4189 ? Tag::long_array({}) : Tag{}))));
+            const auto empty = anvil::import_world(target, selected);
+            require(empty && empty->report.forced_chunks.empty(), "empty native record");
+            const auto other = dv == 4189 ? 4440 : 4189;
+            write(file, gzip_bytes(named(saved_forced_chunks(other))));
+            const auto wrong = anvil::import_world(target, selected);
+            require(!wrong && wrong.error().contains(std::format("DataVersion {}", other)), "foreign saved data");
+            const auto drop = anvil::import_world(target, selected, {.unsupported = anvil::Unsupported::substitute});
+            require(drop && drop->report.forced_chunks.empty() && drop->report.unsupported.size() == 1, "report the omitted file");
+        }
+    });
+
+    suite.run("Anvil forced chunks reject malformed and duplicate entries under either policy", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dv = selected.data_version;
+            const auto source = hand_made_world(root / version / "bad-forced", {}, level_dat(dv));
+            const auto reject = [&](Tag record) {
+                write(source / "data" / "chunks.dat", gzip_bytes(named(record)));
+                for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                    const auto result = anvil::import_world(source, selected, {.unsupported = policy});
+                    require(!result && result.error().contains("chunks.dat"), "reject malformed forced chunk data");
+                }
+            };
+            auto wrong = saved_forced_chunks(dv == 4189 ? 4440 : 4189);
+            wrong.set("DataVersion", Tag::int_(dv));
+            reject(wrong);
+            reject(chunks_dat(dv, Tag::int_array({0, 0})));
+            if (dv == 4189) {
+                reject(chunks_dat(dv, Tag::long_array({0, 1, 0})));
+                reject(chunks_dat(dv, Tag::long_array({INT32_MIN})));
+            } else {
+                const auto entry = forced_ticket({0, 1});
+                reject(chunks_dat(dv, ticket_list({entry, entry})));
+                reject(chunks_dat(dv, ticket_list({forced_ticket({0, INT32_MAX})})));
+                for (const auto& [key, invalid] : std::vector<std::pair<std::string, Tag>>{
+                         {"chunk_pos", Tag::int_array({1})}, {"chunk_pos", Tag::long_array({1, 2})},
+                         {"level", Tag::byte(31)}, {"type", Tag::int_(0)}}) {
+                    auto bad = entry;
+                    bad.set(key, invalid);
+                    reject(chunks_dat(dv, ticket_list({bad})));
+                }
+            }
+        }
+    });
+
+    suite.run("Anvil forced chunks keep other dimensions separate even without region files", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dv = selected.data_version;
+            const auto source = hand_made_world(root / version / "other-level", {}, level_dat(dv));
+            const auto nether = source / "DIM-1" / "data" / "chunks.dat";
+            const auto end = source / "DIM1" / "data" / "chunks.dat";
+            write(nether, gzip_bytes(named(chunks_dat(dv, dv == 4189 ? Tag::long_array({}) : Tag{}))));
+            const auto empty = anvil::import_world(source, selected);
+            require(empty && empty->report.forced_chunks.empty(), "an empty selection has no effect");
+            for (const auto& path : {nether, end}) write(path, gzip_bytes(named(saved_forced_chunks(dv))));
+            const auto strict = anvil::import_world(source, selected);
+            require(!strict && strict.error().contains("minecraft:the_end") && strict.error().contains("minecraft:the_nether"),
+                    "report both dimensions");
+            const auto drop = anvil::import_world(source, selected, {.unsupported = anvil::Unsupported::substitute});
+            require(drop && drop->report.unsupported.size() == 2 && drop->report.forced_chunks.empty(), "no overworld tickets");
+        }
+    });
+
+    suite.run("Anvil forced chunks require one complete gzip file containing one NBT record", [&] {
+        const auto source = hand_made_world(root / "forced-envelope", {});
+        const auto reject = [&](const auto& bytes) {
+            write(source / "data" / "chunks.dat", bytes);
+            for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                const auto result = anvil::import_world(source, bundle(), {.unsupported = policy});
+                require(!result && result.error().contains("chunks.dat"), "reject corrupt saved data");
+            }
+        };
+        auto raw = named(saved_forced_chunks(4440));
+        auto compressed = gzip_bytes(raw);
+        compressed.pop_back();
+        reject(compressed);
+        compressed = gzip_bytes(raw);
+        compressed.push_back(std::byte{0});
+        reject(compressed);
+        raw.push_back(std::byte{0});
+        reject(gzip_bytes(raw));
+    });
+
+    suite.run("Anvil forced chunks distinguish unsupported ticket types, levels and payloads", [&] {
+        const auto source = hand_made_world(root / "ticket-kinds", {});
+        auto portal = Tag::compound();
+        portal.set("type", Tag::string("minecraft:portal"));
+        auto weaker = forced_ticket({11, 22});
+        weaker.set("level", Tag::int_(32));
+        auto temporary = forced_ticket({33, 44});
+        temporary.set("lifetime", Tag::long_(50));
+        auto list = ticket_list({portal, weaker, forced_ticket({7, -6}), temporary, portal});
+        write(source / "data" / "chunks.dat", gzip_bytes(named(chunks_dat(4440, std::move(list)))));
+        const auto strict = anvil::import_world(source, bundle());
+        require(!strict && strict.error().contains("minecraft:portal") && strict.error().contains("level 32"), "describe the losses");
+        const auto drop = anvil::import_world(source, bundle(), {.unsupported = anvil::Unsupported::substitute});
+        require(drop && drop->report.forced_chunks == std::vector<ChunkPos>{{7, -6}} && drop->report.unsupported.size() == 3 &&
+                    std::ranges::any_of(drop->report.unsupported, [](const auto& item) {
+                        return item.first.contains("minecraft:portal") && item.second == 2;
+                    }), "count each dropped kind and keep only the regular forced entry");
+        require(!anvil::import_world(source, bundle(), {.unsupported = anvil::Unsupported::substitute, .max_chunks = 4}),
+                "count unsupported tickets against the limit");
+    });
+
+    suite.run("Anvil forced chunks validate both border rings and export order before creating a world", [&] {
+        constexpr auto limit = world_border / 16;
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto target = root / version / "forced-edge";
+            for (const auto& invalid : std::vector<std::vector<ChunkPos>>{
+                     {{-limit + 1, 0}}, {{0, limit - 2}}, {{0, 0}, {0, 0}}, {{1, 1}, {1, 0}}, {{0, 5}, {-1, 8}}}) {
+                const auto saved = anvil::export_world({}, selected, target, {.forced_chunks = invalid});
+                require(!saved && saved.error().contains("chunks.dat") && !fs::exists(target) && !fs::exists(target.string() + ".partial"),
+                        "invalid selection leaves no world");
+            }
+            anvil::ExportOptions large;
+            for (int x = 0; x <= 65536; ++x) large.forced_chunks.push_back({x, 0});
+            const auto too_many = anvil::export_world({}, selected, target, large);
+            require(!too_many && too_many.error().contains("too many") && !fs::exists(target) && !fs::exists(target.string() + ".partial"),
+                    "refuse selections too large for default import");
+            const std::vector<ChunkPos> edge{{-limit + 2, limit - 3}, {limit - 3, -limit + 2}};
+            require(anvil::export_world({}, selected, target, {.forced_chunks = edge}).has_value(), "both rings fit");
+            const auto read_back = anvil::import_world(target, selected);
+            require(read_back && read_back->report.forced_chunks == edge, "edge preserved");
         }
     });
 

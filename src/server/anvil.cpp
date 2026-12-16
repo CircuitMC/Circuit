@@ -70,9 +70,9 @@ std::expected<void, std::string> write_file(const fs::path& p, std::span<const s
 }
 
 // Inflates a zlib or gzip stream of unknown size, up to `max` bytes.
-std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max) {
+std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max, bool exact_gzip = false) {
     z_stream z{};
-    if (inflateInit2(&z, 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
+    if (inflateInit2(&z, exact_gzip ? 15 + 16 : 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
     std::vector<std::byte> out;
     std::array<std::byte, 65536> buf{};
     z.next_in = reinterpret_cast<Bytef*>(const_cast<std::byte*>(in.data()));
@@ -93,6 +93,7 @@ std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const s
     }
     inflateEnd(&z);
     if (rc != Z_STREAM_END) return std::unexpected("truncated or corrupt compressed data");
+    if (exact_gzip && z.avail_in != 0) return std::unexpected("trailing compressed data");
     return out;
 }
 std::vector<std::byte> gzip(std::span<const std::byte> in) {
@@ -111,11 +112,11 @@ std::vector<std::byte> gzip(std::span<const std::byte> in) {
     return out;
 }
 
-std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes) {
+std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes, bool exact = false) {
     protocol::Reader r(data);
     std::string name;
     auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes});
-    if (!tag || tag->type() != TagType::compound) return std::unexpected("malformed NBT");
+    if (!tag || tag->type() != TagType::compound || (exact && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
 }
 std::vector<std::byte> named_nbt(const Tag& root) {
@@ -463,6 +464,18 @@ gameplay::FlatLayers read_flat_layers(const Tag& gen, const contracts::VersionBu
     return result;
 }
 
+std::expected<void, std::string> check_forced_chunks(std::span<const ChunkPos> positions, const contracts::RuleLimits& limits) {
+    std::optional<ChunkPos> previous;
+    for (const auto pos : positions) {
+        if (previous && *previous >= pos) return std::unexpected("duplicate or unordered forced chunks");
+        previous = pos;
+        // The two rings surrounding a level 31 ticket must fit as well.
+        if (!gameplay::TicketSet{}.add({1, pos, 0, contracts::TicketType::forced, 31}, contracts::DimensionId::overworld, 0, limits))
+            return std::unexpected(std::format("forced chunk [{}, {}] exceeds the ticket bounds", pos.x, pos.z));
+    }
+    return {};
+}
+
 class Importer {
 public:
     Importer(const contracts::VersionBundle& bundle, const ImportOptions& options)
@@ -477,6 +490,12 @@ public:
         if (auto ok = read_regions(source / "region", false); !ok) return std::unexpected(ok.error());
         if (auto ok = read_regions(source / "entities", true); !ok) return std::unexpected(ok.error());
         for (const auto& [dir, name] : {std::pair{"DIM-1", "the_nether"}, std::pair{"DIM1", "the_end"}}) {
+            auto extra = read_forced_chunks(source, fs::path(dir) / "data" / "chunks.dat");
+            if (!extra) return std::unexpected(extra.error());
+            if (!extra->empty()) {
+                unsupported(std::format("dimension minecraft:{}", name));
+                continue;
+            }
             std::error_code ec;
             for (const auto& e : fs::directory_iterator(source / dir / "region", ec))
                 if (e.is_regular_file() && region_coords(e.path().filename().string()) && fs::file_size(e.path(), ec) > 0) {
@@ -484,11 +503,15 @@ public:
                     break;
                 }
         }
+        auto forced = read_forced_chunks(source, "data/chunks.dat");
+        if (!forced) return std::unexpected(forced.error());
+        report().forced_chunks = std::move(*forced);
         if (fs::exists(source / "playerdata")) note("player data is not imported");
         if (const auto file = source / "data" / "random_sequences.dat"; fs::exists(file))
             if (auto ok = read_sequences(file); !ok) return std::unexpected(ok.error());
         if (auto ok = read_maps(source / "data"); !ok) return std::unexpected(ok.error());
-        if (fs::exists(source / "data")) note("saved data other than random sequences and maps (raids, scoreboards, world border) is not imported");
+        if (fs::exists(source / "data"))
+            note("saved data other than forced chunks, random sequences and maps (raids, scoreboards, world border) is not imported");
         note("light and heightmaps are not imported");
         // Containers that lost their data to unsupported content still need a block entity.
         for (const auto& [pos, raw] : result_.state.level(contracts::DimensionId::overworld).blocks) {
@@ -518,6 +541,74 @@ private:
     ImportReport& report() { return result_.report; }
     void note(std::string text) { report().notes.push_back(std::move(text)); }
     void unsupported(const std::string& kind, std::size_t n = 1) { report().unsupported[kind] += n; }
+
+    // The overworld's /forceload records in official 1.21.4 and 1.21.8 saves.
+    // They can refer to columns which have no region data yet.
+    std::expected<std::vector<ChunkPos>, std::string> read_forced_chunks(const fs::path& source, const fs::path& path) {
+        const auto file = source / path;
+        std::vector<ChunkPos> positions;
+        if (!fs::exists(file)) return positions;
+        const auto fail = [&](std::string what) { return std::unexpected(path.string() + ": " + what); };
+        auto data = read_file(file, max_level_bytes);
+        if (!data) return std::unexpected(data.error());
+        auto raw = inflate_any(*data, max_level_bytes, true);
+        if (!raw) return fail(raw.error());
+        auto root = parse_nbt(*raw, max_level_bytes, true);
+        if (!root) return fail(root.error());
+        const auto* version = child(*root, "DataVersion", TagType::int_);
+        if (!version) return fail("missing or invalid DataVersion");
+        if (version->integer() != bundle_.data_version) {
+            unsupported(std::format("{} of DataVersion {}", path.string(), version->integer()));
+            return positions;
+        }
+        const auto* saved = child(*root, "data", TagType::compound);
+        if (!saved) return fail("missing or invalid data compound");
+        const bool legacy = bundle_.data_version == 4189;
+        if (saved->find(legacy ? "tickets" : "Forced")) return fail("ticket format conflicts with DataVersion");
+        for (const auto& key : root->keys())
+            if (key != "DataVersion" && key != "data") unsupported(std::format("{} field {}", path.string(), key));
+        for (const auto& key : saved->keys())
+            if (key != (legacy ? "Forced" : "tickets")) unsupported(std::format("{} data field {}", path.string(), key));
+
+        if (legacy) {
+            const auto* forced = child(*saved, "Forced", TagType::long_array);
+            if (!forced) return fail("missing or invalid Forced array");
+            if (forced->array().size() > options_.max_chunks) return fail("too many forced chunks");
+            for (auto packed : forced->array()) {
+                // The low half is X on disk, the opposite of the trace format.
+                const auto bits = static_cast<std::uint64_t>(packed);
+                positions.push_back({static_cast<std::int32_t>(bits), static_cast<std::int32_t>(bits >> 32)});
+            }
+        } else if (const auto* list = saved->find("tickets")) {
+            // An empty 1.21.8 save omits the list.
+            if (list->type() != TagType::list || (list->element() != TagType::compound && list->element() != TagType::end))
+                return fail("invalid tickets list");
+            if (list->items().size() > options_.max_chunks) return fail("too many tickets");
+            for (const auto& entry : list->items()) {
+                const auto* type = child(entry, "type", TagType::string);
+                if (!type || type->text().empty()) return fail("missing or invalid ticket type");
+                if (type->text() != "minecraft:forced") {
+                    unsupported(std::format("{} ticket {}", path.string(), type->text()));
+                    continue;
+                }
+                const auto* pos = child(entry, "chunk_pos", TagType::int_array);
+                const auto* level = child(entry, "level", TagType::int_);
+                if (!pos || pos->array().size() != 2 || !level) return fail("invalid forced ticket position or level");
+                if (level->integer() != 31) {
+                    unsupported(std::format("{} forced ticket level {}", path.string(), level->integer()));
+                    continue;
+                }
+                if (entry.keys().size() != 3) {
+                    unsupported(std::format("{} forced ticket with additional fields", path.string()));
+                    continue;
+                }
+                positions.push_back({static_cast<std::int32_t>(pos->array()[0]), static_cast<std::int32_t>(pos->array()[1])});
+            }
+        }
+        std::ranges::sort(positions);
+        if (auto valid = check_forced_chunks(positions, bundle_.limits); !valid) return fail(valid.error());
+        return positions;
+    }
 
     // The overworld's random sequences of loot tables and the world's settings
     // for new ones (minecraft.wiki "Random sequence"); the settings' flags are
@@ -1291,6 +1382,10 @@ public:
                                                    contracts::dimension_name(l.dimension)));
         if (!state_.block_events.empty())
             return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
+        if (options_.forced_chunks.size() > ImportOptions{}.max_chunks)
+            return std::unexpected("data/chunks.dat: too many forced chunks for default import");
+        if (auto valid = check_forced_chunks(options_.forced_chunks, bundle_.limits); !valid)
+            return std::unexpected("data/chunks.dat: " + valid.error());
         // SpawnY counts from the player's feet, one block above the ground.
         if (options_.spawn.y == INT32_MAX) return std::unexpected("SpawnY exceeds the signed Int range");
         if (options_.flat_layers.empty()) {
@@ -1364,6 +1459,8 @@ private:
         report_.notes.push_back("light and heightmaps are left for the game to compute");
         report_.notes.push_back("biomes are written as minecraft:plains");
         if (auto ok = write_file(dir / "data" / "random_sequences.dat", gzip(named_nbt(sequences_tag()))); !ok) return ok;
+        if (!options_.forced_chunks.empty())
+            if (auto ok = write_file(dir / "data" / "chunks.dat", gzip(named_nbt(forced_chunks_tag()))); !ok) return ok;
         // Maps as the official servers save them, defaults left out.
         if (world_.last_map_id >= 0) {
             auto counts = Tag::compound();
@@ -1391,6 +1488,32 @@ private:
             if (auto ok = write_file(dir / "data" / std::format("map_{}.dat", map.id), gzip(named_nbt(root))); !ok) return ok;
         }
         return write_file(dir / "level.dat", gzip(named_nbt(level_tag())));
+    }
+
+    Tag forced_chunks_tag() const {
+        auto data = Tag::compound();
+        if (bundle_.data_version == 4189) {
+            std::vector<std::int64_t> forced;
+            for (auto pos : options_.forced_chunks) {
+                const auto bits = (static_cast<std::uint64_t>(pos.z) << 32) | static_cast<std::uint32_t>(pos.x);
+                forced.push_back(std::bit_cast<std::int64_t>(bits));
+            }
+            data.set("Forced", Tag::long_array(std::move(forced)));
+        } else {
+            auto tickets = Tag::list(TagType::compound);
+            for (auto pos : options_.forced_chunks) {
+                auto entry = Tag::compound();
+                entry.set("chunk_pos", Tag::int_array({pos.x, pos.z}));
+                entry.set("level", Tag::int_(31));
+                entry.set("type", Tag::string("minecraft:forced"));
+                tickets.push(std::move(entry));
+            }
+            data.set("tickets", std::move(tickets));
+        }
+        auto root = Tag::compound();
+        root.set("data", std::move(data));
+        root.set("DataVersion", Tag::int_(bundle_.data_version));
+        return root;
     }
 
     // As the official server saves them: the flags only when they are false.

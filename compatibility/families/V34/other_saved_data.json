@@ -4,6 +4,13 @@
   "packages": [
     "CI3"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "anvil/forced_chunks"
+  ],
+  "note": "The overworld forced chunk list survives matching-version conversion and journal replay. Absent and explicitly empty selections produce no marks.",
+  "deviations": [
+    "Other dimensions and nonstandard ticket records are unsupported. Full map, POI, raid and scoreboard persistence is incomplete."
+  ]
 }

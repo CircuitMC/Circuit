@@ -56,10 +56,10 @@ Feature counts per implementation state, then the number of features with compar
 | V28 Villages, raids and trading | C8 | 15 | 0 / 0 | 0 / 0 | 0 / 0 | 15 / 15 | 0 / 0 | 0 / 0 |
 | V29 Bosses and progression | C8 | 11 | 0 / 0 | 0 / 0 | 4 / 4 | 7 / 7 | 0 / 0 | 0 / 0 |
 | V30 Data-pack execution | C1, C5, C9 | 8 | 0 / 0 | 1 / 1 | 0 / 0 | 6 / 7 | 1 / 0 | 0 / 0 |
-| V31 Commands and administration | C9 | 117 | 0 / 0 | 2 / 2 | 16 / 20 | 91 / 95 | 8 / 0 | 2 / 2 |
+| V31 Commands and administration | C9 | 117 | 0 / 0 | 3 / 3 | 16 / 20 | 90 / 94 | 8 / 0 | 3 / 3 |
 | V32 Client-visible world state | C10 | 287 | 0 / 0 | 3 / 3 | 67 / 67 | 210 / 216 | 7 / 1 | 2 / 2 |
 | V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 0 / 0 | 13 / 13 | 64 / 72 | 8 / 0 | 0 / 0 |
-| V34 Save compatibility | C11 | 6 | 1 / 1 | 1 / 1 | 0 / 0 | 3 / 3 | 1 / 1 | 1 / 1 |
+| V34 Save compatibility | C11 | 6 | 1 / 1 | 2 / 2 | 0 / 0 | 2 / 2 | 1 / 1 | 2 / 2 |
 | V35 Version-specific gameplay and optional profiles | C12 | 6 | 0 / 0 | 0 / 0 | 1 / 3 | 3 / 3 | 2 / 0 | 0 / 0 |
 | V36 Integration, endurance and operating limits | C12 | 6 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 |
 
@@ -129,11 +129,11 @@ Their counts are unknown, not zero.
 
 | Kind | Status | Cases |
 | --- | --- | ---: |
-| black_box | passing | 142 |
+| black_box | passing | 143 |
 | black_box | unsupported | 1 |
 | official_trace | passing | 235 |
 | real_client | passing | 2 |
-| round_trip | passing | 3 |
+| round_trip | passing | 4 |
 
 Trace cases are the reference traces in `tests/fixtures/`; the other cases are the files of `compatibility/cases/`, most of them client scripts kept outside this repository.
 
@@ -188,7 +188,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | --- | --- | --- | --- | --- |
 | The overworld dimension | C2 | partial, none | partial, none | Flat floor, plains |
 | The Nether, the End and custom dimensions with dimension-scoped state | C2 | partial, documented | partial, documented | custom dimensions from data packs are not supported; level-specific rules (ultrawarm water and lava, the Nether's roof, the End's void and dragon fight) are not modeled; the Nether and the End are neither generated nor reachable by players; Every level keeps its own columns, scheduled ticks, block events, block entities, entities and per-level counters, and levels tick in the order overworld, Nether, End (minecraft.wiki "Tick"); entity ids are counted over all levels. Commands, tickets, traces, checkpoints, replays and logs name the level. Differential tests prove identical coordinates in two levels independent in the engine and the oracle |
-| Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial, compared | partial, compared | `observation/chunk_levels`, `trace/ring_blocks`, `trace/unload_reload`; Crash recovery uses the live ticket list and durable log. The 1.21.4 save behavior for repeated commands has only been compared across clean stops.; The live command is limited to the overworld and rejects a loading ring outside the border. Anvil conversion does not preserve forced loading.; The settled spawn rings match both observations. Loading is synchronous, while the 1.21.4 observation took an extra tick to finish loading at radius three.; post-teleport, portal, ender pearl and dragon tickets have their types and levels but nothing creates them yet; The start ticket uses level 32 - spawnChunkRadius and is absent at zero. A valid radius change updates the ticket in the same live tick. Each player has a loading ticket over the view distance (level 31) and a simulation ticket (level 31 - simulation distance). Local /forceload commands mark overworld columns with permanent level 31 tickets. A clean stop on 1.21.4 keeps the previously saved list when the last add or remove visited a chunk already in the requested state. On 1.21.8 the current list survives a duplicate request. |
+| Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial, compared | partial, compared | `anvil/forced_chunks`, `observation/chunk_levels`, `trace/ring_blocks`, `trace/unload_reload`; Crash recovery uses the live ticket list and durable log. The 1.21.4 save behavior for repeated commands has only been compared across clean stops.; Settled spawn rings match both observations. Circuit loads synchronously. The observed delay varies within each official release, even when reloading the same columns.; The live command is limited to the overworld. It and the converter reject a loading ring outside the world border.; post-teleport, portal, ender pearl and dragon tickets have their types and levels but nothing creates them yet; The start ticket uses level 32 - spawnChunkRadius and is absent at zero. A valid radius change updates the ticket in the same live tick. Each player has a loading ticket over the view distance (level 31) and a simulation ticket (level 31 - simulation distance). Local /forceload commands mark overworld columns with permanent level 31 tickets. A clean stop on 1.21.4 keeps the previously saved list when the last add or remove visited a chunk already in the requested state. On 1.21.8 the current list survives a duplicate request. Anvil conversion preserves the permanent overworld selection separately from runtime ticket IDs. |
 | Ticket level propagation and entity-ticking versus block-ticking chunks | C2 | partial, compared | partial, compared | `observation/chunk_levels`, `trace/block_event_rings`, `trace/ring_blocks`; entity ticking per ring is observed but not compared, because item physics differ (V07, C3); new chunks load at once; the official servers take 2 to 4 ticks, varying between runs; Load and simulation levels: 31 and lower entity ticking, 32 block ticking, 33 border. Scheduled ticks, block events and block entities run at simulation level 32 and lower, entities at 31 and lower; a level without players or forced chunks stops its entities and block entities after 300 ticks. Ticket changes take effect in each level's chunk stage, after its scheduled ticks |
 | Unload and reload of chunks with pending ticks, block events and entities | C2 | partial, compared | partial, compared | `trace/arrow_reload`, `trace/tnt_duper_reload`, `trace/tnt_reload_pending`, `trace/unload_reload`; The four-column access window covers observed entity steps and block writes. Asynchronous loading, cache hits outside those paths and variable reload timing need further comparison.; entities of unloaded chunks are not reported as unloaded; Live worlds can hold a column at border for one tick and preserve pending delays at the actual unload tick. Historical journals finish replay under their original lifecycle. |
 | View distance and simulation distance | C2 | partial, none | partial, none | `observation/chunk_levels`; Player sessions and view updates are available. Full official comparisons across loading, movement, lighting and restart remain open. |
@@ -485,7 +485,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
-| Command grammar, suggestions and the command tree | C9 | missing, none | missing, none | Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1. First generation: its deviations: a few chat commands with an empty command tree |
+| Command grammar, suggestions and the command tree | C9 | partial, compared | partial, compared | `observation/command_tree`; A declaration describes the syntax available to the client. Some game rules have no gameplay effect yet and /forceload applies only to the overworld.; Other commands are not advertised. General command parsing, server-side suggestions and operator permissions remain incomplete.; With local commands enabled, the server advertises /forceload and /gamerule on join and respawn. The tree includes the selected version's non-experimental rules, integer bounds and column arguments. Without the local command opt-in it contains only the root. |
 | Selectors and permission levels | C9 | missing, none | missing, none |  |
 | Command blocks | C9 | missing, none | missing, none |  |
 | Game rules | C9 | partial, compared | partial, compared | `observation/gamerule_command`, `registries/official`; Circuit reports a local error if the spawn ticket would cross the world border or the command queue cannot accept a change.; Some values have no gameplay effect yet. For example, sendCommandFeedback does not control local command replies.; The command requires the local command opt-in. Operator permissions and the general command tree remain incomplete.; The local /gamerule command queries and sets the non-experimental rules of the selected version (52 in 1.21.4 and 55 in 1.21.8). Valid changes are logged as world state and are visible to later queries in the same batch. Replies include the version-specific suggestion and error context. |
@@ -520,10 +520,10 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
 | Crash-safe checkpoints and input log | C11 | implemented, none | implemented, none | Circuit's own format |
-| Anvil import and export of DataVersion 4440 | C11 | not_applicable, none | partial, compared | `anvil/components`, `anvil/showcase`; Every block state; item components with a save form; container names; block entities of blocks without rules kept as saved; modeled entities and scheduled ticks |
-| Anvil import and export of DataVersion 4189 | C11 | partial, compared | not_applicable, none | `anvil/format_4189`; Incomplete component and entity support, missing dimensions and additional world data; Matching overworld conversion with the 769 block and item tables. Checks include a vehicle, nonzero fall distance, version stamps and rejection of a mixed world. |
+| Anvil import and export of DataVersion 4440 | C11 | not_applicable, none | partial, compared | `anvil/components`, `anvil/forced_chunks`, `anvil/showcase`; Every block state; item components with a save form; container names; block entities of blocks without rules kept as saved; modeled entities and scheduled ticks. Permanent overworld marks round-trip through level 31 minecraft:forced records in the tickets list. |
+| Anvil import and export of DataVersion 4189 | C11 | partial, compared | not_applicable, none | `anvil/forced_chunks`, `anvil/format_4189`; Incomplete component and entity support, missing dimensions and additional world data; Matching overworld conversion with the 769 block and item tables. Checks include a vehicle, nonzero fall distance, version stamps and rejection of a mixed world. Permanent overworld marks round-trip through the Forced long array. |
 | Vanilla player data, statistics and advancements | C11 | missing, none | missing, none |  |
-| POIs, maps, raids, scoreboards and other saved data | C11 | missing, none | missing, none |  |
+| POIs, maps, raids, scoreboards and other saved data | C11 | partial, compared | partial, compared | `anvil/forced_chunks`; Other dimensions and nonstandard ticket records are unsupported. Full map, POI, raid and scoreboard persistence is incomplete.; The overworld forced chunk list survives matching-version conversion and journal replay. Absent and explicitly empty selections produce no marks. |
 | Upgrades from older DataVersions | C11 | missing, none | missing, none |  |
 
 ### V35 Version-specific gameplay and optional profiles
