@@ -290,7 +290,9 @@ struct Decoder {
                 if (!key) return fail(key.error());
                 auto value = payload(static_cast<TagType>(*t), depth + 1);
                 if (!value) return fail(value.error());
+                const auto size = c.keys().size();
                 c.set(std::move(*key), std::move(*value));
+                if (limits.reject_duplicate_keys && c.keys().size() == size) return fail(CodecError::malformed);
                 if (over()) return fail(CodecError::too_large);
             }
         }
