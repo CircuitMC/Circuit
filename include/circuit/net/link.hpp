@@ -97,6 +97,19 @@ struct Identity {
     std::vector<ProfileProperty> properties;
 };
 
+// Only a player who permits server listings may supply a public profile.
+struct ListedPlayer {
+    protocol::Uuid uuid;
+    std::string name;
+};
+
+// The online count and the selected sample come from one simulation batch.
+// Each nullopt represents one anonymous player and carries no identity.
+struct PlayerListing {
+    std::uint32_t online{};
+    std::vector<std::optional<ListedPlayer>> sample;
+};
+
 // A connection that finished login and configuration and enters play.
 struct JoinRequest {
     std::shared_ptr<Peer> peer;
@@ -105,6 +118,7 @@ struct JoinRequest {
     std::uint8_t view_distance{8}; // the client's own setting, before the server's limit
     std::uint8_t skin_parts{};     // cape through hat, bits 0 through 6
     std::uint8_t main_hand{1};     // 0 left, 1 right
+    bool allow_server_listings{};  // explicit consent to show this profile in server status
 };
 
 // Producers publish one join, zero or more raw play packets and one leave

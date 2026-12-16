@@ -298,12 +298,13 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
             }
         }
     }
+    PickupRemovals after_slots;
     view_.publish(engine, out, [&](const auto& batch) {
         blocks(engine, out, batch);
         participants(batch, out);
     }, [&] {
         if (published_ == engine.time()) return;
-        ordered(engine, out, observe);
+        ordered(engine, out, observe, after_slots);
         // The arm animation follows the interaction it accompanies, and
         // precedes the next velocity update regardless of client order.
         if (avatars()) {
@@ -360,6 +361,9 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         published_ = engine.time();
     });
     inventories(engine, out);
+    // The old entity number belongs to this connection generation. A
+    // replacement can already have been announced under a fresh number.
+    for (auto [id, number] : after_slots) out.send(id, wire_.remove_entities({number}));
     if (advanced) {
         if (has_book())
             for (auto& [id, c] : clients_) book_tick(players_.at(id), c, out, engine);

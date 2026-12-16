@@ -28,6 +28,10 @@ class Output;
 // cancellation token. The request is valid until that operation completes.
 using VerifySession = std::function<pace::task<std::expected<Identity, auth::error>>(const auth::login_request&)>;
 
+// One immutable snapshot per publication. Each status request can retain
+// a single load across concurrent updates from the simulation.
+using PlayerListingSource = std::atomic<std::shared_ptr<const PlayerListing>>;
+
 struct ListenerConfig {
     std::string version{"java-1.21.8"};
     std::string motd{"A Circuit server"};
@@ -49,6 +53,8 @@ struct ListenerConfig {
     std::shared_ptr<const server::ServerData> data{};
     // Published by the simulation after processing input and publishing updates.
     std::shared_ptr<const std::atomic_uint32_t> online_players{};
+    // Optional status data. Admission continues to use online_players.
+    std::shared_ptr<const PlayerListingSource> player_listing{};
 };
 
 // Start and stop on the owning reactor. Both calls are idempotent and

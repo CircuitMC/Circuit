@@ -143,6 +143,30 @@ CIRCUIT_TEST("play stream handles a transient entity and delivers a pickup befor
     }
 }
 
+CIRCUIT_TEST("item pickups on one tick retain each viewer's numbers and publish one final stack") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play s(version);
+        const auto a = s.join(1, "alice");
+        s.tick();
+        // Alice sees both drops before Bob joins. Bob sees Alice first.
+        s.tick({SpawnItem{{-0.5, 0.2, 0.5}, {}, {items::stone, 2}, 2},
+                SpawnItem{{1.5, 0.2, 0.5}, {}, {items::stone, 3}, 2}});
+        const auto b = s.join(2, "bob");
+        s.tick();
+        s.packets(a);
+        s.packets(b);
+        s.tick();
+        const std::vector<int> types{s.id("take_item_entity"), s.id("container_set_slot"),
+                                     s.id("remove_entities"), s.id("container_set_content")};
+        require(s.packets(a, types) == std::vector<Bytes>{s.wire.take_item_entity(2, 1, 2), s.wire.take_item_entity(3, 1, 3),
+                    s.wire.container_slot(0, 2, 36, {s.stone(), 5}), s.wire.remove_entities({2}), s.wire.remove_entities({3})},
+                "collector gets the final stack before either removal");
+        require(s.packets(b, types) == std::vector<Bytes>{s.wire.take_item_entity(3, 2, 2), s.wire.remove_entities({3}),
+                    s.wire.take_item_entity(4, 2, 3), s.wire.remove_entities({4})},
+                "observer keeps immediate removals and receives no slot update");
+    }
+}
+
 CIRCUIT_TEST("orb value precedes next-tick pickup and removal for both players") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Play s(version);
@@ -162,7 +186,12 @@ CIRCUIT_TEST("orb value precedes next-tick pickup and removal for both players")
             if (s.wire.orbs_are_entities()) expected.push_back(s.wire.orb_metadata(3, 5));
             expected.push_back(s.wire.take_item_entity(3, id == a ? 1 : 2, 1));
             expected.push_back(s.wire.remove_entities({3}));
-            const auto packets = s.packets(id, {s.id("set_entity_data"), s.id("take_item_entity"), s.id("remove_entities")});
+            if (id == a) {
+                const auto xp = s.engine->player({1, 1}).value();
+                expected.push_back(s.wire.set_experience(xp.xp_progress, xp.xp_level, xp.xp_total));
+            }
+            const auto packets = s.packets(id, {s.id("set_entity_data"), s.id("take_item_entity"), s.id("remove_entities"),
+                                                s.id("set_experience")});
             require(packets == expected, "each observer sees the orb update before collection");
         }
     }

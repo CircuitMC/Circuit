@@ -80,20 +80,23 @@ void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outb
     }
 }
 
-void EntityView::retire(Target target, net::Outbox& out) {
+std::optional<EntityView::Removal> EntityView::retire(Target target, net::Outbox& out, std::optional<ConnId> deferred) {
     shared_numbers_.erase(target);
     const auto audience = subscribers_.find(target);
-    if (audience == subscribers_.end()) return;
+    if (audience == subscribers_.end()) return {};
+    std::optional<Removal> later;
     for (auto id : audience->second) {
         auto& observer = observers_.at(slot(id));
         const auto& c = observer.candidates.at(target.second);
         if (c.visible) {
-            out.send(id, wire_.remove_entities({c.number}));
+            if (id == deferred) later.emplace(id, c.number);
+            else out.send(id, wire_.remove_entities({c.number}));
             observer.visible.erase(c.number);
         }
         observer.candidates.erase(target.second);
     }
     subscribers_.erase(audience);
+    return later;
 }
 
 void EntityView::stack(Target target, std::uint64_t packed, net::Outbox& out) {
@@ -126,7 +129,7 @@ void Sessions::restore(const gameplay::WorldDump& state) {
     weather_ = state.weather;
 }
 
-void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
+void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots) {
     const auto& events = engine.events();
     auto send = [&](const std::vector<ConnId>& ids, const net::Bytes& bytes) {
         if (!ids.empty()) out.send(ids, out.share(bytes));
@@ -139,6 +142,12 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         bool dropped;
     };
     std::optional<HandAction> hand;
+    struct ItemPickup {
+        std::optional<ConnId> collector;
+        EntityId item{};
+        bool changed_slot{};
+    };
+    ItemPickup pickup{};
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
         if (observe) observe(e);
@@ -146,6 +155,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             clicking.reset();
             hand.reset();
             closing.reset();
+            pickup = {};
         }
         if (e.dimension != level) continue;
         const auto pos = e.pos;
@@ -173,6 +183,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     const auto number = view_.network_id(id, {level, *a.collected});
                     if (!number || (a.id != id && !other.others.contains(a.id))) continue;
                     out.send(id, wire_.take_item_entity(*number, a.id == id ? players_.at(a.id).number : other.others.at(a.id), a.count));
+                    if (id == a.id && !a.orb && !client.window && !client.resync && !(client.avatar && client.avatar->fruit))
+                        pickup = ItemPickup{id, *a.collected};
                 }
             } else if (a.creative_slot) {
                 // The sender already displays the accepted creative slot.
@@ -211,9 +223,18 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.announce(level, *entity, out);
             break;
         }
-        case entity_removed:
-            view_.retire({level, {e.a}}, out);
+        case entity_removed: {
+            // Hoppers and orbs use the same removal reason. Only a full
+            // item pickup with an owner slot change delays a packet.
+            std::optional<ConnId> deferred;
+            if (pickup.changed_slot && e.key.phase == Phase::commands && e.a == pickup.item.value &&
+                e.b == static_cast<std::uint64_t>(gameplay::RemovalReason::picked_up)) {
+                deferred = pickup.collector;
+                pickup = {};
+            }
+            if (auto later = view_.retire({level, {e.a}}, out, deferred)) after_slots.push_back(*later);
             break;
+        }
         case entity_stack_changed:
             view_.stack({level, {e.a}}, e.c, out);
             break;
@@ -290,6 +311,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (e.kind == player_slot_changed) {
                 const auto slot = static_cast<int>(e.c >> 48);
                 if (slot <= player_slots) client.dirty.insert(slot);
+                if (pickup.collector == owner->second && slot >= 9 && slot < player_slots &&
+                    !client.predictions.contains(slot)) pickup.changed_slot = true;
                 if (closing == owner->second && e.key.phase == Phase::commands && slot >= 5 && slot < player_slots)
                     client.returned.push_back(e.c);
                 if (hand && hand->id == owner->second && hand->slot == slot) {
