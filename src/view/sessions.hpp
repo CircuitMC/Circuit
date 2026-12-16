@@ -257,7 +257,7 @@ private:
     float dig_progress(const Player&, contracts::BlockPos, const runtime::Engine&) const;
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
                 const runtime::Engine& engine, const Dispatch& fallback);
-    void admit(contracts::CommandBody body, Action action);
+    void admit(contracts::CommandBody body, Action&& action);
     void correct(const runtime::Engine& engine, net::Outbox& out, net::ConnId to, contracts::BlockPos at);
     void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
     void inventories(const runtime::Engine& engine, net::Outbox& out);

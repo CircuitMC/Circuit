@@ -59,7 +59,7 @@ std::vector<ConnId> Sessions::nearby(Vec3 center, double distance) const {
     return result;
 }
 
-void Sessions::admit(CommandBody body, Action action) {
+void Sessions::admit(CommandBody body, Action&& action) {
     const auto admission = commands_.admit(std::move(body), level);
     if (!admission) throw std::overflow_error("play command admission failed");
     actions_.emplace(*admission, std::move(action));
