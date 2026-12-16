@@ -1532,6 +1532,136 @@ int main() {
         }
     });
 
+    const std::array<std::byte, 1> truncated{std::byte{0}};
+    suite.run("Anvil grammar validates both region axes before range checks and preserves aliases", [&] {
+        for (const auto area : {"region", "entities"}) {
+            const auto dir = hand_made_world(root / "region-names" / area, {});
+            const auto files = dir / area;
+            for (const auto name : {"r.mca", "r..0.mca", "r.0.-.mca", "r.+1.2.mca", "r.1.2.mca.bak", "r.1.2.MCA",
+                                    "r.1.2.3.mca", "r.67108864.x.mca", "r.0.67108864x.mca", "r.0.- 3.mca"})
+                write(files / name, truncated);
+            require(anvil::import_world(dir, bundle()).has_value(), "ignore a malformed name even with an overflowing prefix");
+            for (const auto name : {"r.-67108864.67108863.mca", "r.0007.-00.mca"}) {
+                write(files / name, truncated);
+                const auto result = anvil::import_world(dir, bundle());
+                require(!result && result.error().contains("header truncated"), "read every syntactically valid region");
+                fs::remove(files / name);
+            }
+            for (const auto& axis : {std::string("67108864"), std::string("-67108865"), std::string(200, '9')}) {
+                const auto name = "r.0." + axis + ".mca";
+                write(files / name, truncated);
+                const auto result = anvil::import_world(dir, bundle(), {.unsupported = anvil::Unsupported::substitute});
+                require(!result && result.error().contains(name + ": region coordinate outside"), "bad address before region I/O");
+                fs::remove(files / name);
+            }
+            write(files / "r.0.0.mca", region({}));
+            write(files / "r.-0.00.mca", region({}));
+            const auto duplicate = anvil::import_world(dir, bundle());
+            require(!duplicate && duplicate.error().contains("duplicate region coordinates"), "signed and padded zero alias the origin");
+        }
+    });
+
+    suite.run("Anvil grammar distinguishes map id overflow from ignored files", [&] {
+        const auto dir = hand_made_world(root / "map-names", {});
+        auto data = Tag::compound(), map = Tag::compound();
+        data.set("dimension", Tag::string("minecraft:overworld"));
+        data.set("xCenter", Tag::int_(1));
+        data.set("zCenter", Tag::int_(-3));
+        map.set("data", std::move(data));
+        map.set("DataVersion", Tag::int_(bundle().data_version));
+        const auto bytes = gzip_bytes(named(map));
+        write(dir / "data/map_0.dat", bytes);
+        write(dir / "data/map_2147483647.dat", bytes);
+        for (const auto name : {"map_.dat", "map_00.dat", "map_-0.dat", "map_+1.dat", "map_ 1.dat", "map_01.dat",
+                                "map_10000000000.dat", "map_2147483648x.dat", "map_1.dat.tmp", "map_2.DAT"})
+            write(dir / "data" / name, truncated);
+        fs::create_directory(dir / "data/map_9000000000.dat");
+        const auto good = anvil::import_world(dir, bundle());
+        require(good && good->state.maps.size() == 2 && good->state.maps[0].id == 0 &&
+                good->state.maps[1].id == INT32_MAX && good->state.last_map_id == INT32_MAX, "only canonical map names");
+        for (const auto name : {"map_2147483648.dat", "map_9999999999.dat"}) {
+            write(dir / "data" / name, truncated);
+            for (const auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                const auto result = anvil::import_world(dir, bundle(), {.unsupported = policy});
+                require(!result && result.error() == std::format("data/{}: invalid map id", name), "fail before reading the map");
+            }
+            fs::remove(dir / "data" / name);
+        }
+    });
+
+    suite.run("Anvil grammar checks sequence identifiers after accounting for the default namespace", [&] {
+        const auto dir = hand_made_world(root / "sequence-keys", {{{0, 0}, chunk({0, 0}, {block("minecraft:air")})}});
+        const auto put = [&](std::initializer_list<std::string> keys) {
+            auto list = Tag::compound(), data = Tag::compound(), tag = Tag::compound();
+            std::int64_t n = 0;
+            for (const auto& key : keys) {
+                auto entry = Tag::compound();
+                entry.set("source", Tag::long_array({++n, 2}));
+                list.set(key, std::move(entry));
+            }
+            data.set("sequences", std::move(list));
+            tag.set("data", std::move(data));
+            tag.set("DataVersion", Tag::int_(bundle().data_version));
+            write(dir / "data/random_sequences.dat", gzip_bytes(named(tag)));
+        };
+        const auto path = std::string(246, 'a'), qualified = "a:" + std::string(254, 'z');
+        put({"a.b_c-1:foo/bar", qualified, path, "blocks/stone", "minecraft:blocks/stone"});
+        const auto good = anvil::import_world(dir, bundle());
+        require(good.has_value(), good ? "" : good.error());
+        const auto& keys = good->state.overworld().sequences;
+        require(keys.size() == 4 && keys[0].first == "a.b_c-1:foo/bar" && keys[1].first == qualified &&
+                keys[2].first == "minecraft:" + path && keys[3].first == "minecraft:blocks/stone" &&
+                keys[3].second == circuit::gameplay::RandomSequence{5, 2}, "normalize and replace aliases in file order");
+        for (const auto& key : std::vector<std::string>{"", ":path", "ns:", "x:y:z", "ns/a:b", "ns:UP", "a b", "aé",
+                                                        path + "a", qualified + "z"}) {
+            put({key});
+            const auto result = anvil::import_world(dir, bundle(), {.unsupported = anvil::Unsupported::substitute});
+            require(!result && result.error().contains("invalid sequence id"), "a malformed id is always fatal");
+        }
+    });
+
+    suite.run("Anvil grammar retains tick targets, rejection counts and scheduling order", [&] {
+        const auto tick = [](std::string name, int x, int y) {
+            auto t = Tag::compound();
+            t.set("i", Tag::string(std::move(name)));
+            t.set("x", Tag::int_(x));
+            t.set("y", Tag::int_(y));
+            t.set("z", Tag::int_(0));
+            t.set("t", Tag::int_(2));
+            return t;
+        };
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            auto column = chunk({0, 0}, {block("minecraft:gravel")});
+            column.set("DataVersion", Tag::int_(selected.data_version));
+            auto blocks = Tag::list(TagType::compound), fluids = Tag::list(TagType::compound);
+            for (auto name : {"example:unknown", "minecraft:dirt", "minecraft:sand", "minecraft:gravel", "minecraft:gravel"})
+                blocks.push(tick(name, 0, 0));
+            blocks.push(tick("minecraft:stone", 1, 0));
+            blocks.push(tick("minecraft:gravel", 2, 24));
+            fluids.push(tick("minecraft:flowing_water", 0, 0));
+            column.set("block_ticks", std::move(blocks));
+            column.set("fluid_ticks", std::move(fluids));
+            const auto dir = hand_made_world(root / "tick-types" / version, {{{0, 0}, column}}, level_dat(selected.data_version));
+            const auto rejected = anvil::import_world(dir, selected);
+            require(!rejected && rejected.error().contains("scheduled tick of example:unknown"), "unknown scheduled block");
+            const auto result = anvil::import_world(dir, selected, {.unsupported = anvil::Unsupported::substitute});
+            require(result.has_value(), result ? "" : result.error());
+            const auto& bad = result->report.unsupported;
+            require(bad.size() == 3 && bad.at("scheduled tick of example:unknown") == 1 &&
+                    bad.at("scheduled tick of minecraft:dirt") == 1 && bad.at("stale scheduled tick of minecraft:sand") == 1,
+                    "unknown, unscheduled and stale targets have distinct reports");
+            const auto& level = result->state.overworld();
+            const std::vector<WorldDump::PendingTick> expected{
+                {TickList::block, {{0, 0, 0}, BlockType::other, 102, 0, 0}},
+                {TickList::block, {{1, 0, 0}, BlockType::stone, 102, 0, 2}},
+                {TickList::block, {{2, 24, 0}, BlockType::other, 102, 0, 3}},
+                {TickList::fluid, {{0, 0, 0}, BlockType::water, 102, 0, 4}}};
+            require(level.ticks == expected && level.next_suborder == 5 && result->report.scheduled_ticks == 4,
+                    "retain the duplicate's suborder gap, an inert tick after removal and the separate fluid tick");
+        }
+    });
+
     suite.run("Anvil border rejects region names that cannot address signed chunk coordinates", [&] {
         for (const auto pos : {"134217728.0", "0.-134217728", "2147483648.0", "0.-2147483649"}) {
             const auto dir = hand_made_world(root / pos, {});

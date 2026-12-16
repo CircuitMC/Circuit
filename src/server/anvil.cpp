@@ -10,6 +10,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/rules.hpp>
+#include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -18,7 +19,6 @@
 #include <format>
 #include <fstream>
 #include <limits>
-#include <regex>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -200,19 +200,36 @@ Tag state_tag(const protocol::BlockStateInfo& info) {
     return t;
 }
 
+std::optional<std::string_view> file_stem(std::string_view name, std::string_view prefix, std::string_view suffix) {
+    if (!name.starts_with(prefix)) return std::nullopt;
+    name.remove_prefix(prefix.size());
+    if (!name.ends_with(suffix)) return std::nullopt;
+    name.remove_suffix(suffix.size());
+    return name;
+}
+
 std::optional<std::pair<std::int32_t, std::int32_t>> region_coords(const std::string& file) {
-    static const std::regex pattern(R"(r\.(-?\d+)\.(-?\d+)\.mca)");
-    std::smatch m;
-    if (!std::regex_match(file, m, pattern)) return std::nullopt;
+    const auto stem = file_stem(file, "r.", ".mca");
+    if (!stem) return std::nullopt;
+    const auto dot = stem->find('.');
+    if (dot == std::string_view::npos) return std::nullopt;
+    const auto x = stem->substr(0, dot), z = stem->substr(dot + 1);
+    // Ignore unrelated files before reporting overflow on either axis.
+    const auto decimal = [](std::string_view number) {
+        if (number.starts_with('-')) number.remove_prefix(1);
+        return !number.empty() && std::ranges::all_of(number, [](char c) { return c >= '0' && c <= '9'; });
+    };
+    if (!decimal(x) || !decimal(z)) return std::nullopt;
+
     // All 32 slots of each axis must have a signed chunk coordinate.
-    const auto axis = [&](const std::string& number) {
+    const auto axis = [&](std::string_view number) {
         std::int32_t value{};
         const auto parsed = std::from_chars(number.data(), number.data() + number.size(), value);
         if (parsed.ec != std::errc{} || value < INT32_MIN / 32 || value > INT32_MAX / 32)
             throw std::invalid_argument(file + ": region coordinate outside the chunk address range");
         return value;
     };
-    return std::pair{axis(m[1].str()), axis(m[2].str())};
+    return std::pair{axis(x), axis(z)};
 }
 
 bool inside_world(ChunkPos pos) {
@@ -453,13 +470,14 @@ public:
     }
     // The block type a scheduled tick of block `name` refers to.
     std::optional<BlockType> tick_type(const std::string& name) {
-        const auto id = tables_->default_state(name);
-        if (!id) return std::nullopt;
-        // Blocks without rules of their own have no scheduled behavior to
-        // resume, but falling blocks, sugar cane and cacti.
-        const auto s = block(*tables_->notation(*id));
-        if (s && s->is(BlockType::other)) return gameplay::block_ticks_scheduled(*s) ? std::optional(BlockType::other) : std::nullopt;
-        return s ? std::optional<BlockType>(s->type()) : std::nullopt;
+        std::optional<BlockType> type;
+        if (const auto id = tables_->default_state(name)) {
+            const auto state = block(*tables_->notation(*id));
+            // Only some registry blocks have scheduled behavior to resume.
+            if (state && (!state->is(BlockType::other) || gameplay::block_ticks_scheduled(*state)))
+                type = state->type();
+        }
+        return type;
     }
     std::optional<std::uint16_t> item(const std::string& name) const {
         const auto i = mapping_->item(name);
@@ -686,13 +704,14 @@ private:
         settings.salt = static_cast<std::int32_t>(integer(*d, "salt").value_or(0));
         settings.include_world_seed = integer(*d, "include_world_seed").value_or(1) != 0;
         settings.include_sequence_id = integer(*d, "include_sequence_id").value_or(1) != 0;
-        static const std::regex id_pattern{"([a-z0-9_.-]+:)?[a-z0-9_./-]+"};
         std::map<std::string, gameplay::RandomSequence> sequences;
         if (const auto* list = child(*d, "sequences", TagType::compound))
             for (std::size_t i = 0; i < list->keys().size(); ++i) {
                 const auto& key = list->keys()[i];
                 const auto id = key.contains(':') ? key : "minecraft:" + key;
-                if (id.size() > 256 || !std::regex_match(key, id_pattern)) return fail(std::format("invalid sequence id \"{}\"", key));
+                // An explicitly written namespace must be nonempty here.
+                if (id.size() > 256 || key.starts_with(':') || !protocol::valid_identifier(key))
+                    return fail(std::format("invalid sequence id \"{}\"", key));
                 const auto* source = list->items()[i].type() == TagType::compound
                                          ? child(list->items()[i], "source", TagType::long_array) : nullptr;
                 if (!source || source->array().size() != 2) return fail(std::format("sequence {} has no 128-bit source", key));
@@ -735,12 +754,16 @@ private:
                         result_.state.last_map_id = static_cast<std::int32_t>(*last);
                     }
         }
-        static const std::regex name_pattern{"map_(0|[1-9][0-9]{0,9})\\.dat"};
         for (const auto& e : fs::directory_iterator(dir, ec)) {
-            std::smatch m;
+            if (!e.is_regular_file()) continue;
             const auto name = e.path().filename().string();
-            if (!e.is_regular_file() || !std::regex_match(name, m, name_pattern)) continue;
-            const auto id = std::stoll(m[1].str());
+            const auto digits = file_stem(name, "map_", ".dat");
+            if (!digits || digits->size() > 10 || (digits->size() > 1 && digits->starts_with('0'))) continue;
+            // Parse all ten digits before distinguishing an unrelated file from an out-of-range map id.
+            std::uint64_t id{};
+            const auto end = digits->data() + digits->size();
+            const auto parsed = std::from_chars(digits->data(), end, id);
+            if (parsed.ec != std::errc{} || parsed.ptr != end) continue;
             const auto fail = [&](std::string what) { return std::unexpected(std::format("data/{}: {}", name, what)); };
             if (id > INT32_MAX) return fail("invalid map id");
             auto root = root_of(e.path());
