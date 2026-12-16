@@ -43,7 +43,12 @@ private:
     std::int32_t threshold_;
     std::shared_ptr<const std::atomic_uint32_t> online_;
     std::uint32_t capacity_;
-    Bytes full_, compression_, offer_, shared_core_, with_data_;
+    struct Configuration {
+        Bytes frames;
+        RegistryLayout layout{RegistryLayout::standard};
+    };
+    Bytes full_, compression_, offer_;
+    Configuration shared_core_, with_data_;
 };
 
 } // namespace circuit::net

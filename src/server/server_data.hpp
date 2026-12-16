@@ -11,6 +11,7 @@
 #include <expected>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -34,6 +35,19 @@ struct ServerData {
     // without data packs.
     std::shared_ptr<const RecipeBook> recipe_book;
     [[nodiscard]] const std::string& fingerprint() const;
+
+    // Unframed registry packets from a verified, unmodified operator jar.
+    // Empty for other configurations. The source and IDs must still match.
+    [[nodiscard]] std::span<const protocol::Bytes> registry_packets() const;
+
+private:
+    friend std::expected<ServerData, std::string> load_server_data(const contracts::VersionBundle&, const data::PackOptions&);
+    struct RegistryPackets {
+        std::string jar_sha256;
+        std::vector<RegistryEntries> ids;
+        std::vector<protocol::Bytes> packets;
+    };
+    std::optional<RegistryPackets> complete_;
 };
 
 // Loads the data packs `vanilla_jar` and `packs` name (none: the public

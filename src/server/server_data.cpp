@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "server_data.hpp"
+#include "registry_projection.hpp"
 #include <circuit/server/data_report.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/gameplay/block.hpp>
@@ -18,6 +19,7 @@
 #include <initializer_list>
 #include <set>
 #include <span>
+#include <stdexcept>
 #include <tuple>
 #include <unordered_map>
 
@@ -1172,7 +1174,26 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
 } // namespace
 
 std::expected<ServerData, std::string> load_server_data(const contracts::VersionBundle& bundle, const data::PackOptions& options) {
-    return compile_data(bundle, options, {});
+    auto loaded = compile_data(bundle, options, {});
+    // Experiments use compile_data directly and are confined to reports.
+    // A user pack, even one named vanilla, cannot opt into this layout.
+    if (!loaded || options.vanilla_jar.empty() || !options.packs.empty()) return loaded;
+    if (!loaded->packs) return std::unexpected("missing operator pack");
+    auto packets = project_registries(bundle.protocol, *loaded->packs, loaded->registries);
+    if (!packets) return std::unexpected(packets.error());
+    loaded->complete_.emplace(loaded->packs->packs().front().sha256, loaded->registries, std::move(*packets));
+    return loaded;
+}
+
+std::span<const protocol::Bytes> ServerData::registry_packets() const {
+    if (!complete_) return {};
+    // Embedded callers can replace the named tables before constructing a
+    // listener. Never pair cached definitions with different numeric IDs.
+    const auto same = [](const auto& a, const auto& b) { return a.registry == b.registry && a.entries == b.entries; };
+    if (!packs || packs->packs().size() != 1 || packs->packs().front().sha256 != complete_->jar_sha256 ||
+        tags.empty() || !std::ranges::equal(registries, complete_->ids, same))
+        throw std::invalid_argument("configured data does not match the prepared registry definitions");
+    return complete_->packets;
 }
 
 std::string describe(const ServerData& data) {
