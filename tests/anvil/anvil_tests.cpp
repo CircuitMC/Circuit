@@ -122,6 +122,17 @@ Tag level_dat(std::int32_t data_version = anvil::supported_data_version, std::in
     root.set("Data", std::move(data));
     return root;
 }
+Tag sequence_entry(Tag source) {
+    auto entry = Tag::compound();
+    entry.set("source", std::move(source));
+    return entry;
+}
+Tag sequence_file(std::int32_t version, Tag data) {
+    auto root = Tag::compound();
+    root.set("DataVersion", Tag::int_(version));
+    root.set("data", std::move(data));
+    return root;
+}
 Tag forced_ticket(ChunkPos pos) {
     auto ticket = Tag::compound();
     ticket.set("chunk_pos", Tag::int_array({pos.x, pos.z}));
@@ -1606,8 +1617,12 @@ int main() {
         };
         const auto path = std::string(246, 'a'), qualified = "a:" + std::string(254, 'z');
         put({"a.b_c-1:foo/bar", qualified, path, "blocks/stone", "minecraft:blocks/stone"});
-        const auto good = anvil::import_world(dir, bundle());
+        const auto strict = anvil::import_world(dir, bundle());
+        require(!strict && strict.error().contains("minecraft:blocks/stone"), "conflicting aliases require explicit substitution");
+        const auto good = anvil::import_world(dir, bundle(), {.unsupported = anvil::Unsupported::substitute});
         require(good.has_value(), good ? "" : good.error());
+        require(good->report.unsupported.size() == 1 && good->report.unsupported.begin()->first.contains("minecraft:blocks/stone"),
+                "report the affected sequence");
         const auto& keys = good->state.overworld().sequences;
         require(keys.size() == 4 && keys[0].first == "a.b_c-1:foo/bar" && keys[1].first == qualified &&
                 keys[2].first == "minecraft:" + path && keys[3].first == "minecraft:blocks/stone" &&
@@ -1948,6 +1963,125 @@ int main() {
         require(kept(state) == kept(back->state) && kept(state).size() == 2, "kinds, positions, velocities, the boat's wood and the yaw");
         require(std::ranges::any_of(state.overworld().entities, [](const auto& e) { return e.kind == circuit::gameplay::EntityKind::minecart && e.minecart().yaw == -90.0f; }),
                 "the minecart's yaw");
+    });
+
+    suite.run("Anvil sequences survive without terrain and preserve a new level's initial draws", [&] {
+        for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **BundleRegistry::select_for_simulation(id);
+            const auto dir = hand_made_world(root / id / "sparse", {}, level_dat(b.data_version, 0));
+            auto data = Tag::compound();
+            data.set("salt", Tag::long_(INT32_MIN));
+            data.set("include_world_seed", Tag::short_(0));
+            const auto put = [&](Tag list) {
+                data.set("sequences", std::move(list));
+                write(dir / "data/random_sequences.dat", gzip_bytes(named(sequence_file(b.data_version, data))));
+                return anvil::import_world(dir, b).value();
+            };
+            const auto empty = put(Tag::compound());
+            require(empty.state.levels.empty() && empty.state.sequence_settings == SequenceSettings{INT32_MIN, false, true},
+                    "settings alone need no level");
+            auto list = Tag::compound();
+            list.set("z", sequence_entry(Tag::long_array({INT64_MIN, 0})));
+            list.set("a", sequence_entry(Tag::long_array({0, INT64_MAX})));
+            list.set("minecraft:a", sequence_entry(Tag::long_array({0, INT64_MAX})));
+            const auto saved = put(list);
+            const auto& level = saved.state.overworld();
+            require(saved.report.chunks == 0 && saved.report.unsupported.empty() && level.chunks.empty() &&
+                    level.presences.empty() && !level.last_active && saved.state.sequence_settings == empty.state.sequence_settings,
+                    "the sparse level stays idle");
+            require(level.sequences == decltype(level.sequences){{"minecraft:a", RandomSequence{0, INT64_MAX}},
+                                                               {"minecraft:z", RandomSequence{1ULL << 63, 0}}},
+                    "equal aliases are unambiguous and signed words keep their bits");
+            auto first = restore_engine(b, saved.report.seed, saved.state);
+            first->advance({});
+            const auto idle = first->dump();
+            require(idle.overworld().sequences == level.sequences && idle.overworld().chunks.empty(), "idle tick");
+            auto resumed = restore_engine(b, saved.report.seed, idle);
+            auto control = restore_engine(b, empty.report.seed, empty.state);
+            control->advance({});
+            for (auto* engine : {resumed.get(), control.get()})
+                engine->advance({{1, AddTicket{1, {0, 0}, 0, TicketType::unknown, 33}}});
+            auto active = resumed->dump();
+            require(active.overworld().chunks.size() == 1 && active.overworld().sequences == level.sequences, "first column");
+            active.level(DimensionId::overworld).sequences.clear();
+            require(active == control->dump(), "a saved named stream cannot reset unrelated level randomness");
+
+            const auto out = dir.parent_path() / "sparse-export";
+            require(anvil::export_world(saved.state, b, out, {.seed = saved.report.seed}).has_value(), "export sparse level");
+            require(anvil::import_world(out, b).value().state == saved.state, "reimport sparse level without synthesizing terrain");
+
+            auto terrain = chunk({0, 0}, {block("minecraft:air")});
+            terrain.set("DataVersion", Tag::int_(b.data_version));
+            const auto status = [&](std::string value) {
+                terrain.set("Status", Tag::string(std::move(value)));
+                write(dir / "region/r.0.0.mca", region({{{0, 0}, terrain}}));
+                return anvil::import_world(dir, b).value().state;
+            };
+            require(status("minecraft:noise") == saved.state, "incomplete terrain leaves the same sparse level");
+            const auto full = status("minecraft:full");
+            require(full.overworld().chunks.size() == 1 && full.overworld().sequences == level.sequences &&
+                    !full.overworld().random && !full.overworld().random_tick, "keep existing terrain import defaults");
+        }
+    });
+
+    suite.run("Anvil sequence files distinguish malformed state from unsupported versions", [&] {
+        for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **BundleRegistry::select_for_simulation(id);
+            const auto dir = hand_made_world(root / id / "sequence-errors", {}, level_dat(b.data_version));
+            const auto path = dir / "data/random_sequences.dat";
+            const auto invalid = [&](const std::vector<std::byte>& bytes) {
+                write(path, bytes);
+                for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                    const auto result = anvil::import_world(dir, b, {.unsupported = policy});
+                    require(!result && result.error().contains("random_sequences.dat"), "malformed sequence file is never substituted");
+                }
+            };
+            auto data = Tag::compound();
+            auto list = Tag::compound();
+            list.set("one", sequence_entry(Tag::long_array({1, 2})));
+            data.set("sequences", list);
+            const auto bad_field = [&](std::string key, Tag field) {
+                auto bad = data;
+                bad.set(std::move(key), std::move(field));
+                invalid(gzip_bytes(named(sequence_file(b.data_version, std::move(bad)))));
+            };
+            bad_field("salt", Tag::long_(std::int64_t{INT32_MAX} + 1));
+            bad_field("salt", Tag::long_(std::int64_t{INT32_MIN} - 1));
+            bad_field("salt", Tag::double_(1));
+            bad_field("include_world_seed", Tag::byte(2));
+            bad_field("include_sequence_id", Tag::long_(-1));
+            bad_field("include_sequence_id", Tag::string("true"));
+            bad_field("sequences", Tag::list(TagType::compound));
+            for (const auto& source : {Tag::long_array({0, 0}), Tag::long_array({1, 2, 3}), Tag::int_array({1, 2})}) {
+                list.set("other", sequence_entry(source));
+                bad_field("sequences", list);
+            }
+
+            auto file = sequence_file(b.data_version, data);
+            const auto valid = named(file);
+            auto compressed = gzip_bytes(valid);
+            compressed.push_back(std::byte{0});
+            invalid(compressed);
+            auto trailing = valid;
+            trailing.push_back(std::byte{0});
+            invalid(gzip_bytes(trailing));
+            // A duplicate root field cannot be built with Tag::set.
+            auto repeated = valid;
+            repeated.pop_back();
+            const auto version = named(sequence_file(b.data_version, Tag::compound()));
+            repeated.insert(repeated.end(), version.begin() + 3, version.end());
+            invalid(gzip_bytes(repeated));
+            file.set("DataVersion", Tag::string("invalid"));
+            invalid(gzip_bytes(named(file)));
+
+            const auto other = b.data_version == 4189 ? 4440 : 4189;
+            file.set("DataVersion", Tag::int_(other));
+            write(path, gzip_bytes(named(file)));
+            const auto strict = anvil::import_world(dir, b);
+            const auto skipped = anvil::import_world(dir, b, {.unsupported = anvil::Unsupported::substitute});
+            require(!strict && strict.error().contains(std::format("DataVersion {}", other)) && skipped &&
+                    skipped->report.unsupported.size() == 1 && skipped->state.levels.empty(), "foreign version needs explicit substitution");
+        }
     });
 
     suite.run("random sequences round-trip through Anvil as the official server saves them", [&] {
