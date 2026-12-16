@@ -5,6 +5,7 @@
 #include "../support/net_fakes.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
+#include <stdexcept>
 
 namespace {
 using namespace circuit;
@@ -269,6 +270,39 @@ CIRCUIT_TEST("play stream distinguishes stale inventory state from a wrong slot 
         require(s.packets(b, types) == std::vector<Bytes>{s.wire.container_content(0, 2, std::vector<server::WireStack>(46), stone)},
                 "full resend for stale window state");
         require(s.engine->player({1, 1})->cursor == s.engine->player({1, 2})->cursor, "predictions do not change rules");
+    }
+}
+
+CIRCUIT_TEST("play stream keeps click predictions across a freeze and preserves admissions on overflow") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play s(version);
+        const auto a = s.join(1, "alice");
+        s.tick({SetPlayerSlot{{1, 1}, 36, {items::stone, 2}}});
+        s.packets(a);
+        const auto first = s.commands.next_admission();
+        s.commands = CommandQueue(1, first);
+        // Predict an empty slot and an empty cursor. Only the slot prediction is correct.
+        s.network.receive(a, s.play("container_click").varint(0).varint(1).i16(36).i8(0).varint(0)
+                                .varint(1).i16(36).u8(0).u8(0).take());
+        s.take();
+        s.sessions.publish(*s.engine, s.out);
+        s.out.flush();
+        const std::vector<int> types{s.id("container_set_content"), s.id("container_set_slot"), s.id("set_cursor_item")};
+        require(s.packets(a, types).empty() && s.commands.size() == 1, "no correction before the tick");
+
+        s.tick();
+        require(s.packets(a, types) == std::vector<Bytes>{s.wire.cursor_item({s.stone(), 2})},
+                "the queued prediction survives the freeze and suppresses only the slot echo");
+
+        s.network.receive(a, s.click(1, 37));
+        s.take();
+        s.network.receive(a, s.click(1, 38));
+        bool refused = false;
+        try { s.take(); } catch (const std::overflow_error&) { refused = true; }
+        const auto pending = s.commands.drain();
+        require(refused && pending.size() == 1 && pending.front().admission == first + 1 &&
+                std::get<ContainerClick>(pending.front().body).slot == 37 && s.commands.next_admission() == first + 2,
+                "the earlier batch keeps its slot and admission when a full queue rejects the next click");
     }
 }
 

@@ -154,7 +154,9 @@ std::size_t count_turn_offs(TurnOffs& column, BlockPos pos, Tick since, bool add
 }
 
 void canonicalize(WorldDump& d) {
-    std::erase_if(d.levels, [](const LevelDump& l) { return l.chunks.empty() && l.presences.empty() && l.last_active == 0; });
+    std::erase_if(d.levels, [](const LevelDump& l) {
+        return l.chunks.empty() && l.presences.empty() && !l.last_active && l.sequences.empty();
+    });
     std::ranges::sort(d.levels, {}, &LevelDump::dimension);
     for (auto& l : d.levels) {
         std::ranges::sort(l.chunks, {}, &LevelDump::Chunk::pos);

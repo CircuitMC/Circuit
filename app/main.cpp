@@ -4,14 +4,17 @@
 #include "world.hpp"
 #include <circuit/runtime/strict.hpp>
 #include <circuit/server/data_report.hpp>
+#include <fcntl.h>
 #include <iostream>
 #include <stdexcept>
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace circuit::app {
 namespace {
 constexpr auto usage =
     "usage: circuit-server <command> [options]\n"
-    "  --serve --offline [--port N] [--world <dir>]\n"
+    "  --serve --offline [--port N] [--world <dir>] [--console]\n"
     "  --import-anvil <source> --world <dir> [--substitute-unsupported]\n"
     "  --export-anvil <new-dir> --world <dir>\n"
     "  --data-report [--builtin-pack <id>]\n"
@@ -28,7 +31,7 @@ constexpr auto usage =
 int run(int argc, char** argv) {
     std::string command, anvil, file, experiment;
     std::vector<std::pair<std::string, std::string>> settings;
-    bool substitute = false, network = false;
+    bool substitute = false, network = false, console = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const auto value = [&]() -> std::string {
@@ -57,6 +60,7 @@ int run(int argc, char** argv) {
             command = arg;
             if (arg.ends_with("-anvil")) anvil = value();
         } else if (arg == "--substitute-unsupported") substitute = true;
+        else if (arg == "--console") console = true;
         else if (arg == "--player-rules") settings.emplace_back("player-rules", "true");
         else if (arg == "--config") file = value();
         else if (arg == "--offline" || arg == "--port") {
@@ -78,6 +82,17 @@ int run(int argc, char** argv) {
     if (!experiment.empty() && command != "--data-report") throw std::invalid_argument("--builtin-pack requires --data-report");
     if (substitute && command != "--import-anvil") throw std::invalid_argument("substitution requires --import-anvil");
     if (network && command != "--serve") throw std::invalid_argument("network options require --serve");
+    if (console) {
+        if (command != "--serve") throw std::invalid_argument("--console requires --serve");
+        const auto flags = ::fcntl(STDIN_FILENO, F_GETFL);
+        struct stat info {};
+        if (flags < 0 || (flags & O_ACCMODE) == O_WRONLY || ::fstat(STDIN_FILENO, &info) < 0 || S_ISDIR(info.st_mode)
+#ifdef O_PATH
+            || (flags & O_PATH)
+#endif
+        )
+            throw std::invalid_argument("--console requires readable standard input");
+    }
     auto config = file.empty() ? Config{} : load_config(file);
     for (const auto& [key, value] : settings) config.set(key, value);
     const auto& bundle = config.bundle();
@@ -90,7 +105,7 @@ int run(int argc, char** argv) {
     }
     auto loaded = server::load_server_data(bundle, config.packs);
     if (!loaded) throw std::runtime_error("data packs: " + loaded.error());
-    if (command == "--serve") serve(config, std::make_shared<server::ServerData>(std::move(*loaded)));
+    if (command == "--serve") serve(config, std::make_shared<server::ServerData>(std::move(*loaded)), console);
     else if (command == "--import-anvil") {
         const auto report = import_from(config, *loaded, anvil, substitute);
         std::cout << "Imported " << report.chunks << " chunks, " << report.entities << " entities\n";

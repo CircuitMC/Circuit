@@ -8,6 +8,10 @@
 
 namespace circuit::view {
 
+// Offline playback can reproduce the first server's square footprint,
+// batch order and biome table without changing the world's tickets.
+enum class ChunkProjection : std::uint8_t { current, first_generation };
+
 // One world and protocol, on the simulation thread. Recreate on restore.
 // The caller supplies the effective radius after applying client and server
 // settings, and sends the respawn before changing a peer's dimension.
@@ -15,7 +19,8 @@ class ChunkWatchers {
 public:
     explicit ChunkWatchers(const contracts::VersionBundle& bundle,
                            std::size_t soft_limit = std::numeric_limits<std::size_t>::max(),
-                           const std::vector<server::RegistryEntries>* standard = nullptr);
+                           const std::vector<server::RegistryEntries>* standard = nullptr,
+                           ChunkProjection projection = ChunkProjection::current);
 
     bool join(std::shared_ptr<net::Peer> peer, contracts::ChunkKey center, std::uint8_t radius,
               net::Outbox* initial = nullptr, net::RegistryLayout layout = net::RegistryLayout::standard);
@@ -47,8 +52,8 @@ private:
         net::RegistryLayout layout;
         bool recenter{true};
         bool trim{};
-        // Index in the shared nearest-first offsets. An exhausted camera
-        // waits for movement, a resend or a column generation change.
+        // The next offset, always zero for a pending first-generation batch.
+        // Exhausted cameras wait for movement, a resend or a generation change.
         std::optional<std::size_t> next{0};
         std::set<contracts::ChunkKey> known{};
     };
@@ -60,6 +65,7 @@ private:
         std::set<net::ConnId> subscribers;
     };
 
+    const std::vector<contracts::ChunkPos>& offsets_for(const Observer& observer);
     void validate(contracts::ChunkKey center, std::size_t radius) const;
     void detach(net::ConnId id, contracts::ChunkKey key);
     void refresh(const runtime::Engine& engine, net::Outbox& out, Changes& changes);
@@ -77,6 +83,7 @@ private:
     ChunkView chunks_;
     server::Wire wire_;
     std::int32_t protocol_;
+    ChunkProjection projection_;
     std::vector<std::vector<contracts::ChunkPos>> offsets_;
     std::size_t soft_limit_;
     std::optional<contracts::Tick> published_;

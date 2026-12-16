@@ -62,6 +62,12 @@ xmake run circuit-fixture --compatibility --game-version java-1.21.4
 
 `--vanilla-jar <jar>` (and `--data-pack <dir>`) runs the rules with the data packs, as scenarios of loot tables need.
 
+To drive an offline test server through a pipe, use [the local console](SERVER.md#local-console). A closed pipe detaches the console, so send `stop` when the test finishes.
+
+```bash
+printf 'tick query\nstop\n' | build/linux/x86_64/debug/circuit-server --serve --offline --port 0 --console
+```
+
 ## Validation
 
 `bash tools/check.sh` configures debug mode, builds all targets and runs the test programs one after another. The test programs are the xmake targets whose names end in `_tests`; every one of them must be listed in `GATE_PROGRAMS` (`tools/gate/lib.sh`), and every check and gate fails when the two differ. It validates the [compatibility ledger](../compatibility/README.md) and tests its validator, so a status change in the source data must come with a regenerated ledger (`python3 tools/compat_ledger.py generate`). The programs:

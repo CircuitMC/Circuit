@@ -3,6 +3,7 @@
 #include "checkpoint_format.hpp"
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
+#include <optional>
 #include <set>
 
 namespace circuit::storage::detail {
@@ -16,7 +17,10 @@ std::vector<std::byte> encode_header(const Checkpoint& checkpoint, CheckpointFor
 // Header-only levels must survive until their columns are attached.
 // Canonicalizing earlier could erase an idle level and its random state.
 std::expected<Checkpoint, std::string> decode_header(std::span<const std::byte> bytes, const CheckpointLimits& limits,
-                                                      bool complete = false);
+                                                      bool complete = false, bool* unsupported = nullptr);
+// Check for sequence-only levels only after all columns are present. An
+// unmarked one cannot be safely discarded or replaced by an older snapshot.
+Status complete_snapshot(Checkpoint& checkpoint, CheckpointFormat format, bool* unsupported);
 std::vector<std::byte> encode_column(const gameplay::LevelDump& column, std::int32_t format);
 std::expected<gameplay::LevelDump, std::string> decode_column(std::span<const std::byte> bytes, contracts::ChunkKey key,
                                                             std::int32_t format);
@@ -25,6 +29,10 @@ struct Generation {
     ColumnIndex columns;
     std::vector<std::byte> bytes;
 };
+
+// Stages payloads only. Never publish an index or repair a damaged slot.
+Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint checkpoint, ColumnIndex previous,
+                            std::optional<std::set<contracts::ChunkKey>> dirty);
 
 // Stage immutable columns. The caller syncs the new directory entries and
 // publishes the index with the next segment in a single manifest switch.

@@ -5,6 +5,7 @@
 #include "../support/net_fakes.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <algorithm>
 #include <cstdlib>
 
 namespace {
@@ -446,5 +447,131 @@ CIRCUIT_TEST("registry layouts keep one light baseline through back pressure and
         watchers.publish(*engine, out);
         require(out.shares == 7 && out.sent.at(a).size() == 10 && out.sent.at(b).size() == 11,
                 "leaving one layout preserves the other's baseline");
+    }
+}
+
+CIRCUIT_TEST("first-generation batches rank only missing columns after clipping and retain one sent ring") {
+    constexpr int edge = world_border / 16;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 8), ticket(2, {3 - edge, 0}, 1)}));
+        view::ChunkWatchers watchers(bundle, 100, nullptr, view::ChunkProjection::first_generation);
+        const server::Wire wire(bundle.protocol);
+        require(watchers.join(std::make_shared<MemoryPeer>(a, bundle.protocol), origin, 6), "join");
+        std::set<ChunkPos> seen;
+        std::optional<ChunkPos> previous;
+        const auto check = [&](ChunkPos center, std::uint8_t radius) {
+            watchers.move(a, {level, center}, radius);
+            std::vector<ChunkPos> lost;
+            for (const auto pos : seen)
+                if (chebyshev_distance(pos, center) > radius + 1) lost.push_back(pos);
+            for (const auto pos : lost) seen.erase(pos);
+
+            // Work in absolute coordinates, in the original traversal order.
+            std::set<ChunkPos> remaining;
+            for (int x = std::max(-edge, center.x - radius); x <= std::min(edge - 1, center.x + radius); ++x)
+                for (int z = center.z - radius; z <= center.z + radius; ++z)
+                    if (!seen.contains({x, z})) remaining.insert({x, z});
+
+            bool first = true;
+            do {
+                std::vector<ChunkPos> wanted(remaining.begin(), remaining.end());
+                std::ranges::sort(wanted, {}, [&](ChunkPos p) {
+                    const int dx = std::abs(p.x - center.x), dz = std::abs(p.z - center.z);
+                    return std::pair{std::max(dx, dz), dx + dz};
+                });
+                if (wanted.size() > 32) wanted.resize(32);
+                Recording out;
+                watchers.publish(*engine, out);
+                std::size_t i = 0;
+                if (first && previous != center)
+                    require(out.packet(a, i++) == wire.chunk_center(center.x, center.z), "one center on movement");
+                if (first)
+                    for (const auto pos : lost)
+                        require(out.packet(a, i++) == wire.forget_chunk(pos.x, pos.z), "retire before delivery");
+                if (!wanted.empty()) {
+                    require(out.packet(a, i++) == wire.chunk_batch_start(), "start batch");
+                    for (const auto pos : wanted) {
+                        require(read_chunk(out.packet(a, i++), bundle.protocol) == pos && seen.insert(pos).second,
+                                "original order including equal-distance ties");
+                        remaining.erase(pos);
+                    }
+                    require(out.packet(a, i++) == wire.chunk_batch_finished(static_cast<int>(wanted.size())), "end batch");
+                }
+                require(out.sent[a].size() == i, "exact number of frames");
+                first = false;
+            } while (!remaining.empty());
+            previous = center;
+            Recording done;
+            watchers.publish(*engine, done);
+            require(done.sent.empty(), "no repeated batch on a frozen clock");
+        };
+        check({}, 6);
+        require(seen.size() == 169, "first-generation view six");
+        check({1, 0}, 6);
+        check({3, 0}, 6);
+        check({}, 6);
+        check({}, 2);
+        check({}, 0);
+        check({}, 1);
+        check({1 - edge, 0}, 3);
+        require(seen.size() == 35, "five by seven columns at the west border");
+        check({}, 2);
+        require(seen.size() == 25, "fresh radius two after the return");
+        check({}, 10);
+        require(seen.size() == 441, "fill a larger square across many batch boundaries");
+    }
+}
+
+CIRCUIT_TEST("first-generation projection isolates stalled cameras and resets a recycled connection") {
+    using net::RegistryLayout;
+    constexpr ConnId replacement{0, 7, 2};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 1);
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 4)}));
+        auto slow = std::make_shared<SlowPeer>(bundle.protocol);
+        view::ChunkWatchers watchers(bundle, 10, nullptr, view::ChunkProjection::first_generation);
+        const server::Wire wire(bundle.protocol);
+        require(watchers.join(slow, origin, 3) &&
+                watchers.join(std::make_shared<MemoryPeer>(b, bundle.protocol), origin, 3, nullptr, RegistryLayout::minimal),
+                "both recordings start at the same center");
+        Recording first;
+        watchers.publish(*engine, first);
+        require(first.shares == 32 && first.packet(a, 34) == wire.chunk_batch_finished(32) &&
+                first.sent.at(a).at(2) == first.sent.at(b).at(2), "one shared frame for the original layout");
+
+        slow->queued = 11;
+        watchers.move(a, {level, {4, 0}}, 2);
+        Recording blocked;
+        const auto changes = watchers.publish(*engine, blocked);
+        require(blocked.packet(a, 0) == wire.chunk_center(4, 0) && watchers.watchers(origin) == Ids{b} &&
+                watchers.watchers(east) == Ids{a, b}, "retire outside the sent margin while blocked");
+        require(changes.delivered.size() == 17 && blocked.sent.at(b).size() == 19 &&
+                blocked.packet(b, 18) == wire.chunk_batch_finished(17), "the other camera finishes its second batch");
+        for (const auto& [_, ids] : changes.delivered) require(ids == std::set{b}, "no delivery to the stalled peer");
+
+        slow->queued = 10;
+        watchers.move(a, origin, 2);
+        Recording resumed;
+        watchers.publish(*engine, resumed);
+        require(resumed.packet(a, 0) == wire.chunk_center(0, 0) && !resumed.sent.contains(b),
+                "resume at the new center only");
+        for (int x = -2; x <= 2; ++x)
+            for (int z = -2; z <= 2; ++z)
+                require(watchers.watchers({level, {x, z}}) == Ids{a, b}, "both see the inner square");
+
+        auto peer = std::make_shared<MemoryPeer>(replacement, bundle.protocol);
+        require(!watchers.join(peer, origin, 2, nullptr, static_cast<RegistryLayout>(99)) &&
+                watchers.watching(a, origin) && watchers.join(peer, origin, 2), "validate before replacing a subscriber");
+        watchers.leave(a);
+        Recording fresh;
+        watchers.publish(*engine, fresh);
+        require(fresh.sent.size() == 1 && fresh.sent.at(replacement).size() == 28 &&
+                fresh.packet(replacement, 2) == first.packet(a, 2) && fresh.packet(replacement, 27) == wire.chunk_batch_finished(25),
+                "a fresh square with the original biome encoding");
     }
 }

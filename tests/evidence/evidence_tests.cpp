@@ -1105,7 +1105,10 @@ int main(int argc, char** argv) {
             } else {
                 std::string from, potion, with, to, made;
                 words >> from >> potion >> with >> to >> made;
-                mixes[{item(from), potion, item(with)}] = {item(to), *std::ranges::find(potions::names(), made)};
+                const auto output = potions::id(made);
+                require(kind == "mix" && potions::id(potion) && output, "known input and output potions");
+                const auto key = std::tuple{item(from), potion, item(with)};
+                require(mixes.emplace(key, potions::Bottle{item(to), potions::names()[*output]}).second, "unique brewing input");
             }
         }
         require(potion_count == potions::names().size(), "every potion");
@@ -1115,8 +1118,8 @@ int main(int argc, char** argv) {
             for (const auto bottle : {circuit::gameplay::items::potion, circuit::gameplay::items::splash_potion, circuit::gameplay::items::lingering_potion})
                 for (const auto potion : potions::names()) {
                     const auto it = mixes.find({bottle, std::string(potion), id});
-                    const auto want = it == mixes.end() ? std::nullopt : std::optional(it->second);
-                    require(potions::mix({bottle, potion}, id) == want,
+                    const auto actual = potions::mix({bottle, potion}, id);
+                    require(it == mixes.end() ? !actual : actual && *actual == it->second,
                             std::format("{} {} with item {}", circuit::gameplay::items::info(bottle)->name, potion, id));
                     ++checked;
                 }
