@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "columns.hpp"
+#include "column_writes.hpp"
 #include "checkpoint_format.hpp"
 #include <algorithm>
 #include <circuit/contracts/version.hpp>
@@ -73,12 +74,14 @@ bool visit_lists(LevelDump& level, auto visit) {
            visit(level.turn_offs, &LevelDump::turn_offs);
 }
 
-Status store_column(Filesystem& fs, const Path& root, const std::string& hash, const protocol::Bytes& bytes,
-                    std::set<std::string>& damaged) {
+Status store_column(Filesystem& fs, ColumnWrites& writes, const Path& root, const std::string& hash,
+                    const protocol::Bytes& bytes, std::set<std::string>& damaged) {
     const auto name = column_name(hash);
     const auto path = root / name;
     if (fs.exists(path)) {
         // Also handles a retry after a crash before the manifest switch.
+        // Leave a descriptor available even under a low open-file limit.
+        if (auto ok = writes.flush(); !ok) return ok;
         auto existing = fs.read_file(path);
         if (!existing) return std::unexpected(existing.error());
         if (*existing == bytes) return {};
@@ -89,9 +92,7 @@ Status store_column(Filesystem& fs, const Path& root, const std::string& hash, c
         if (auto ok = fs.rename(path, archive); !ok) return ok;
         damaged.erase(name);
     }
-    const auto tmp = root / (name + ".tmp");
-    if (auto ok = fs.write_file(tmp, bytes); !ok) return ok;
-    return fs.rename(tmp, path);
+    return writes.stage(path, bytes);
 }
 
 // Remove column-local data from this snapshot, moving just the requested
@@ -141,6 +142,7 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
                                                     std::set<std::string>& damaged) {
     if (auto ok = check_ids(c.state); !ok) return std::unexpected(ok.error());
     Generation result;
+    ColumnWrites writes(fs);
     auto version = original;
     const auto format = c.rules_id == contracts::player_rules ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
     for (auto& level : c.state.levels) {
@@ -152,9 +154,10 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
             if (const auto ok = decode_column(bytes, {level.dimension, pos}, format); !ok) return std::unexpected(ok.error());
             auto& hash = result.columns.at({level.dimension, pos});
             hash = sha256_hex(bytes);
-            if (auto ok = store_column(fs, root, hash, bytes, damaged); !ok) return std::unexpected(ok.error());
+            if (auto ok = store_column(fs, writes, root, hash, bytes, damaged); !ok) return std::unexpected(ok.error());
         }
     }
+    if (auto ok = writes.flush(); !ok) return std::unexpected(ok.error());
     const auto header = encode_checkpoint(c);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;

@@ -8,6 +8,8 @@
 #include <circuit/protocol/framing.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/world_directory.hpp>
+#include <cstdlib>
+#include <filesystem>
 #include <format>
 #include <iostream>
 #include <zlib.h>
@@ -258,6 +260,84 @@ CIRCUIT_TEST("column generations reconstruct three dimensions, persistent player
             require(c.state.level(nether).entities.front().uuid == uuid && c.state.overworld().presences.empty(),
                     "returned entity and disconnected player");
         }
+    }
+}
+
+CIRCUIT_TEST("column batches keep the old manifest on a POSIX staging failure and retry exactly") {
+    namespace fs = std::filesystem;
+    for (const auto* id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        Checkpoint empty{id, std::string(bundle.rules->id), 7, {}, {}};
+        auto next = empty;
+        // Identical terrain still has distinct column identities. Include a
+        // partial final batch after crossing the descriptor limit.
+        auto& level = next.state.level(ow);
+        for (int x = -17; x <= 17; ++x) level.chunks.push_back({{x, 0}, 1, ChunkLevel::unloaded, 34, 34});
+
+        MemoryFilesystem expected;
+        {
+            WorldDirectory writer(expected, root, id, empty.rules_id);
+            writer.checkpoint_columns(empty).value();
+            writer.checkpoint_columns(next).value();
+        }
+        std::vector<Path> columns;
+        for (const auto& file : expected.writes())
+            if (file.starts_with("col-")) columns.push_back(Path(file).replace_extension());
+        require(columns.size() == 35, "one immutable file per new column");
+
+        auto name = (fs::temp_directory_path() / "circuit-columns-XXXXXX").string();
+        require(::mkdtemp(name.data()) != nullptr, "temporary world");
+        struct Cleanup {
+            Path path;
+            ~Cleanup() {
+                std::error_code ignored;
+                fs::remove_all(path, ignored);
+            }
+        } cleanup{name};
+        const auto& dir = cleanup.path;
+        storage::PosixFilesystem disk;
+        {
+            WorldDirectory writer(disk, dir, id, empty.rules_id);
+            writer.checkpoint_columns(empty).value();
+            const auto original = disk.read_file(dir / "manifest").value();
+            const auto blocked = dir / (columns[1].string() + ".tmp");
+            require(fs::create_directory(blocked), "obstruct the second temporary file");
+            require(!writer.checkpoint_columns(next), "a failed open prevents publication");
+            require(disk.read_file(dir / "manifest").value() == original, "manifest unchanged");
+#ifdef __linux__
+            require(!disk.exists(dir / columns.front()), "the first temporary is still private when the batch fails");
+#endif
+            fs::remove(blocked);
+
+            // A different conflict after the first full batch must never
+            // replace an unrecognized file or the original manifest.
+            const auto conflict = dir / columns[33];
+            disk.write_file(conflict, original).value();
+            require(!writer.checkpoint_columns(next), "unexpected content in an immutable slot");
+            require(disk.exists(dir / columns.front()), "the earlier batch is available for reuse");
+            require(disk.read_file(conflict).value() == original, "conflict preserved");
+            require(disk.read_file(dir / "manifest").value() == original, "manifest unchanged after a full batch");
+            disk.remove(conflict).value();
+        }
+        {
+            WorldDirectory writer(disk, dir, id, empty.rules_id);
+            check_state(writer.recover().value().value().checkpoint, empty);
+            writer.checkpoint_columns(next).value();
+        }
+        const auto expected_files = expected.list(root).value();
+        const auto actual_files = disk.list(dir).value();
+        for (const auto& file : expected_files)
+            require(disk.read_file(dir / file).value() == expected.read_file(root / file).value(), "identical durable files");
+        for (const auto& file : actual_files) require(!file.ends_with(".tmp"), "temporary removed on retry");
+        {
+            WorldDirectory reader(disk, dir, id, empty.rules_id);
+            check_state(reader.recover().value().value().checkpoint, next);
+            auto duplicate = next;
+            duplicate.state.level(ow).chunks.push_back(level.chunks.front());
+            require(!reader.checkpoint_columns(duplicate), "duplicate ownership is invalid");
+            reader.checkpoint_columns(next).value();
+        }
+        check_state(WorldDirectory(disk, dir, id, empty.rules_id).recover().value().value().checkpoint, next);
     }
 }
 
