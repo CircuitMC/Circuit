@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "checkpoint_format.hpp"
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
 #include <set>
@@ -7,6 +8,10 @@
 namespace circuit::storage::detail {
 
 using ColumnIndex = std::map<contracts::ChunkKey, std::string>;
+
+// Select the header before splitting out columns, including reused ones.
+std::expected<CheckpointFormat, std::string> saving_format(const Checkpoint& checkpoint);
+std::vector<std::byte> encode_header(const Checkpoint& checkpoint, CheckpointFormat format, const CheckpointOptions& options = {});
 
 // Header-only levels must survive until their columns are attached.
 // Canonicalizing earlier could erase an idle level and its random state.

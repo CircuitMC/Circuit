@@ -211,7 +211,8 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     const bool indexed = name.starts_with("gen-");
     const auto format = detail::checkpoint_format(*data);
     const auto expected = rules_id_ == contracts::player_rules ? detail::player_format : detail::identity_format;
-    if (!indexed && (expected_namespace_ ? format != expected : format > detail::legacy_format)) {
+    if (!indexed && ((format.rotations && !format.valid()) ||
+                     (expected_namespace_ ? format.base != expected : format.base > detail::legacy_format))) {
         unsupported = true;
         return std::unexpected(expected_namespace_ ? "checkpoint identity format does not match this world" :
                                                   "world directory cannot use newer checkpoint formats");
@@ -407,11 +408,13 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
         std::lock_guard lock(mutex_);
         pending_ = false;
     };
-    if (expected_namespace_) {
+    const auto format = detail::checkpoint_format(encoded);
+    if (expected_namespace_ || format.rotations) {
         const auto value = decode_checkpoint(encoded, {.expected_entity_namespace = expected_namespace_});
-        if (!value || value->rules_id != rules_id_ || value->bundle_id != bundle_id_ || value->state.time != pending.tick)
-            return clear(), std::unexpected("invalid persistent checkpoint");
-    } else if (detail::checkpoint_format(encoded) > detail::legacy_format) {
+        if (!value || value->rules_id != rules_id_ || value->bundle_id != bundle_id_ || value->state.time != pending.tick ||
+            value->state.entity_namespace != expected_namespace_)
+            return clear(), std::unexpected("invalid checkpoint for this world");
+    } else if (format.base > detail::legacy_format) {
         return clear(), std::unexpected("world directory cannot use newer checkpoint formats");
     }
     // The data is written without the lock: logging continues meanwhile.
@@ -460,7 +463,7 @@ Status WorldDirectory::publish_identity(const Upgrade& proof, std::span<const st
     const auto original = fs_.read_file(root_ / manifest_file);
     const auto base = fs_.read_file(root_ / manifest_->checkpoint);
     if (!original || sha256_hex(*original) != source.manifest_sha256 || !base ||
-        detail::checkpoint_format(*base) != detail::legacy_format || sha256_hex(*base) != source.checkpoint_sha256)
+        detail::checkpoint_format(*base).wire() != detail::legacy_format || sha256_hex(*base) != source.checkpoint_sha256)
         return std::unexpected("legacy source changed");
     auto upgraded = upgrade_format_53(replayed, proof.replayed_sha256, source, proof.tail, proof.world_namespace, reserved_players);
     if (!upgraded) return std::unexpected(upgraded.error());
@@ -498,6 +501,7 @@ Status WorldDirectory::checkpoint(const Checkpoint& c) {
     if (c.bundle_id != bundle_id_ || c.rules_id != rules_id_) return std::unexpected("checkpoint from other bundle or rules");
     if (c.state.entity_namespace != expected_namespace_ || (!expected_namespace_ && c.state.has_entity_identity()))
         return std::unexpected("checkpoint identity does not match this world");
+    if (const auto format = detail::saving_format(c); !format) return std::unexpected(format.error());
     auto pending = begin_checkpoint(c.state.time);
     if (!pending) return std::unexpected(pending.error());
     return finish_checkpoint(*pending, encode_checkpoint(c));

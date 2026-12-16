@@ -10,7 +10,7 @@ The current [offline server](SERVER.md) writes [column generations](#column-gene
 | v13 | `--entity-namespace <uuid>` | 54 | 17 | 24 |
 | v14 | `--entity-namespace <uuid> --player-rules` | 55 | 18 | 25 |
 
-These are the formats written by the current build. Keep the namespace and startup options with your backup. A namespace must be nonzero and specific to the world. The server refuses a mismatched namespace or rule set. Changing the flags does not upgrade an existing world.
+The checkpoint numbers above are the base layouts. A save with explicit dropped-item angles uses [format 56](#checkpoint-format) over the corresponding base. Keep the namespace and startup options with your backup. A namespace must be nonzero and specific to the world. The server refuses a mismatched namespace or rule set. Changing the flags does not upgrade an existing world.
 
 The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
 
@@ -152,7 +152,13 @@ The server fails closed on storage errors. If a log record cannot be written, th
 
 ## Checkpoint format
 
-A checkpoint file is `CIRCKPT\0`, a format version (53; versions 1–52 are still read), the bundle and rule-set ids, the block registry id, the seed and tick, the raw and compressed body sizes, the zlib-compressed body, and a SHA-256 digest of everything before it. Block states are stored in the encoding of the named block registry, and a checkpoint of another registry is refused. Older versions are read as follows:
+A checkpoint begins with `CIRCKPT\0` and a 32-bit version. Version 56 adds an explicit 32-bit base version of 53, 54 or 55 for rules v12, v13 or v14 respectively. The base determines the UUID and player fields. The remaining header holds the bundle and rule-set IDs, block registry ID, seed, tick, and raw and compressed body sizes. A zlib-compressed body follows, then a SHA-256 digest of all preceding bytes. Readers reject a different block registry.
+
+Version 56 stores yaw and pitch as two finite 32-bit floats after the random state of each dropped item. All other entity records retain the base layout. Earlier versions imply positive zero for both angles. The writer selects version 56 only when a dropped item has a nonzero bit pattern in either angle, including negative zero. This preserves the original bytes and digest for states with default angles.
+
+The generation header uses the format selected for the entire snapshot, including waiting items and items in unchanged columns. Each column selects its own format over the same base, allowing reuse of unchanged records. The generation index version still describes ownership. Readers check the rotation marker after attaching the columns. Earlier readers refuse an enhanced checkpoint or generation even with a readable previous generation. Only an original version 53 checkpoint qualifies for format 53 identity migration.
+
+Versions 1–52 remain readable under the historical rules.
 - versions before 53 have no beacons with rules of their own and no beacon payment slots: beacons come back as the modeled blocks, their block entities keeping the levels and powers their saved data names (`Levels`, `primary_effect`, `secondary_effect`; a name they kept is not carried over), and one without a block entity gets an empty one; no player has a payment in a beacon window;
 - versions before 52 keep no recipe placed into an open crafting table: its grid makes the first recipe that takes it;
 - versions before 51 keep no crafting recipes known to players: none is known until the player joins again;
