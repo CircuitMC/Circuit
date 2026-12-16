@@ -110,6 +110,10 @@ struct PlayerListing {
     std::vector<std::optional<ListedPlayer>> sample;
 };
 
+// The registry IDs in play must refer to the tables sent to this connection.
+// Minimal tables assign local IDs to the entries sent with their data.
+enum class RegistryLayout : std::uint8_t { standard, minimal };
+
 // A connection that finished login and configuration and enters play.
 struct JoinRequest {
     std::shared_ptr<Peer> peer;
@@ -119,6 +123,7 @@ struct JoinRequest {
     std::uint8_t skin_parts{};     // cape through hat, bits 0 through 6
     std::uint8_t main_hand{1};     // 0 left, 1 right
     bool allow_server_listings{};  // explicit consent to show this profile in server status
+    RegistryLayout registry_layout{RegistryLayout::standard};
 };
 
 // Producers publish one join, zero or more raw play packets and one leave
