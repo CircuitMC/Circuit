@@ -6,6 +6,7 @@
 #include <circuit/net/link.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <pace/net/tcp.hpp>
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <expected>
@@ -46,6 +47,8 @@ struct ListenerConfig {
     // Data loaded for this version, shared with simulation and view.
     // Omit it to use the bundle's public tables alone.
     std::shared_ptr<const server::ServerData> data{};
+    // Published by the simulation after processing input and publishing updates.
+    std::shared_ptr<const std::atomic_uint32_t> online_players{};
 };
 
 // Start and stop on the owning reactor. Both calls are idempotent and
@@ -79,6 +82,8 @@ private:
     void finish(Session& session);
     pace::task<bool> read_batch(PacketStream& stream, ConnId id);
 
+    std::shared_ptr<const Bytes> status_response();
+
     ConnectionIds ids_;
     pace::tcp::listener listener_;
     pace::cancellation_source accepting_, stopping_;
@@ -92,7 +97,11 @@ private:
     std::size_t available_;
     std::chrono::milliseconds timeout_;
     std::int32_t intention_, request_, ping_, pong_;
-    Bytes response_;
+    std::int32_t response_id_;
+    std::string before_online_, after_online_;
+    std::shared_ptr<const std::atomic_uint32_t> online_players_;
+    std::uint32_t last_online_{};
+    std::shared_ptr<const Bytes> response_;
 };
 
 // Keeps unread input in the decoder across packet and compression boundaries.

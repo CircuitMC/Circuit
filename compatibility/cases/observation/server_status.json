@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/net/listener_cases.cpp",
+  "status": "passing",
+  "description": "The status reply advertises the release, protocol and player limit. With a limit of seven, both official servers and Circuit reported 0, 1, 2, 1 and 0 as two players joined and left one at a time. The loopback tests check updates and independent listeners."
+}

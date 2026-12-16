@@ -1,14 +1,19 @@
 {
   "name": "Handshake, status, login, compression, encryption and session verification",
   "milestone": "C10",
-  "impl": "missing",
-  "evidence": "none",
+  "impl": "partial",
+  "evidence": "compared",
   "cases": [
-    "client/join_message"
+    "client/join_message",
+    "observation/server_status"
   ],
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with NET1, VIEW1. First generation: Checked with protocol clients and the real client against Circuit; the message that a player joined goes to everyone but the newcomer, as on both official servers",
+  "note": "The offline server accepts versioned login, negotiates compression and reports the number of admitted players across listeners. The status response echoes a signed ping.",
   "packages": [
     "NET1",
     "VIEW1"
+  ],
+  "deviations": [
+    "The server list leaves the player sample empty. The comparison covers settled counts and version fields, not the official cache interval or every optional field.",
+    "The live server requires offline login. The network library's encrypted handoff and session verifier have separate tests."
   ]
 }
