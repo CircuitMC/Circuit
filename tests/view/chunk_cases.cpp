@@ -378,3 +378,61 @@ CIRCUIT_TEST("registry layouts retain configured biome IDs across a world restor
         }
     }
 }
+
+CIRCUIT_TEST("first-generation projection changes the chunk stream while keeping current session tickets") {
+    using net::RegistryLayout;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        for (const bool original : {false, true}) {
+            runtime::EngineOptions options;
+            options.overworld_floor_y = -61;
+            auto engine = make_engine(bundle, 17, options);
+            CommandQueue queue;
+            view::Sessions::Config config{2, 6, 4, 64, 1000, [](const auto&) { return Vec3{0.5, -60, 0.5}; }};
+            if (original) config.chunk_projection = view::ChunkProjection::first_generation;
+            view::Sessions sessions(bundle, config, queue);
+            MemoryNetwork network;
+            MemoryOutbox out(network);
+            const auto join = [&](unsigned n, RegistryLayout layout) {
+                const protocol::Uuid uuid{42, n};
+                auto peer = network.connect(bundle.protocol);
+                net::JoinRequest request{peer, {uuid.text(), "Player" + std::to_string(n), false, {}}, "en_us", 3};
+                request.registry_layout = layout;
+                network.admit(std::move(request));
+                return peer->id();
+            };
+            const auto full = join(1, RegistryLayout::standard);
+            const auto small = join(2, RegistryLayout::minimal);
+            sessions.take(network, out, {});
+            sessions.prepare_tick();
+            const auto commands = queue.drain();
+            require(commands.size() == 6 && std::get<AddTicket>(commands[0].body) ==
+                    AddTicket{1000, {}, 6, TicketType::player_loading, 31} && std::get<AddTicket>(commands[1].body) ==
+                    AddTicket{1001, {}, 0, TicketType::player_simulation, 27}, "unchanged server loading and simulation");
+            engine->advance(commands);
+            for (int i = 0; i < 4; ++i) {
+                sessions.publish(*engine, out);
+                out.flush();
+            }
+            const server::Wire wire(bundle.protocol);
+            for (const auto id : {full, small}) {
+                std::set<ChunkPos> seen;
+                const auto& frames = network.delivered(id).frames;
+                for (std::size_t i = 0; i < frames.size(); ++i) {
+                    protocol::FrameDecoder decoder;
+                    decoder.set_compression(network.threshold());
+                    decoder.feed(frames[i]).value();
+                    const auto packet = decoder.next().value().value();
+                    if (!i) require(packet == wire.join_game({1, 2, 6, 4, 0, 0}), "advertise the server limit");
+                    Reader in(packet);
+                    if (in.varint() != (bundle.protocol == 769 ? 0x28 : 0x27)) continue;
+                    const ChunkPos pos{in.i32().value(), in.i32().value()};
+                    require(seen.insert(pos).second && chebyshev_distance(pos, {}) <= (original ? 3 : 4),
+                            "no repeated or out-of-range coordinates");
+                    check_plains(packet, bundle, pos, original || id == small ? 0 : 40);
+                }
+                require(seen.size() == (original ? 49u : 81u), "both layouts cover the selected footprint");
+            }
+        }
+    }
+}

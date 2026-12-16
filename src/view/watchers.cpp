@@ -19,32 +19,47 @@ bool inside(ChunkPos pos) {
 
 // The same footprint controls both delivery and retirement. The private
 // zero- and one-column radii retain the old square and its sent margin.
-bool in_view(ChunkPos delta, int radius, bool sent = false) {
+bool in_view(ChunkPos delta, int radius, ChunkProjection projection, bool sent = false) {
     const int x = std::abs(delta.x), z = std::abs(delta.z);
-    if (radius < 2) return std::max(x, z) <= radius + (sent ? 1 : 0);
+    if (radius < 2 || projection == ChunkProjection::first_generation)
+        return std::max(x, z) <= radius + (sent ? 1 : 0);
     // Bound the operands before squaring, even on a world-spanning move.
     if (std::max(x, z) > radius + 1) return false;
     const int dx = std::max(0, x - 2), dz = std::max(0, z - 2);
     return dx * dx + dz * dz < radius * radius;
 }
+} // namespace
 
-std::vector<ChunkPos> view_offsets(int radius) {
-    const int bound = radius + 1;
-    std::vector<ChunkPos> offsets;
+const std::vector<ChunkPos>& ChunkWatchers::offsets_for(const Observer& observer) {
+    const bool original = projection_ == ChunkProjection::first_generation;
+    const auto radius = observer.radius;
+    auto& offsets = offsets_[radius];
+    if (!original && !offsets.empty()) return offsets;
+
+    // The first server sorted only the remaining columns each round.
+    // Filtering after the sort changes the order of equal-distance ties.
+    const auto [dimension, center] = observer.center;
+    const int bound = original ? radius : radius + 1;
+    offsets.clear();
     offsets.reserve((2 * bound + 1) * (2 * bound + 1));
-    for (int x = -bound; x <= bound; ++x)
-        for (int z = -bound; z <= bound; ++z)
-            if (in_view({x, z}, radius)) offsets.push_back({x, z});
+    for (int x = -bound; x <= bound; ++x) {
+        for (int z = -bound; z <= bound; ++z) {
+            if (original) {
+                const ChunkPos pos{center.x + x, center.z + z};
+                if (!inside(pos) || observer.known.contains({dimension, pos})) continue;
+            } else if (!in_view({x, z}, radius, projection_)) continue;
+            offsets.push_back({x, z});
+        }
+    }
     std::ranges::sort(offsets, {}, [](ChunkPos pos) {
         return std::pair{chebyshev_distance(pos, {}), std::abs(pos.x) + std::abs(pos.z)};
     });
     return offsets;
 }
-} // namespace
 
 ChunkWatchers::ChunkWatchers(const VersionBundle& bundle, std::size_t soft_limit,
-                             const std::vector<server::RegistryEntries>* standard)
-    : chunks_(bundle, standard), wire_(bundle.protocol), protocol_(bundle.protocol),
+                             const std::vector<server::RegistryEntries>* standard, ChunkProjection projection)
+    : chunks_(bundle, standard), wire_(bundle.protocol), protocol_(bundle.protocol), projection_(projection),
       offsets_(bundle.limits.max_ticket_radius + 1), soft_limit_(soft_limit) {}
 
 void ChunkWatchers::validate(ChunkKey center, std::size_t radius) const {
@@ -63,6 +78,8 @@ bool ChunkWatchers::join(std::shared_ptr<net::Peer> peer, ChunkKey center, std::
     if (previous != latest_.end()) leave({id.reactor, id.slot, previous->second});
     latest_[slot] = id.generation;
     if (initial) initial->send(id, wire_.chunk_center(center.pos.x, center.pos.z));
+    // The minimal biome table preserves the first server's plains ID.
+    if (projection_ == ChunkProjection::first_generation) layout = net::RegistryLayout::minimal;
     observers_.emplace(id, Observer{std::move(peer), center, radius, layout, !initial});
     return true;
 }
@@ -159,7 +176,7 @@ void ChunkWatchers::prune(ConnId id, Observer& observer, net::Outbox& out, Chang
     std::erase_if(observer.known, [&](ChunkKey key) {
         const auto center = observer.center.pos;
         const bool sent = columns_.at(key).generation.has_value();
-        if (in_view({key.pos.x - center.x, key.pos.z - center.z}, observer.radius, sent)) return false;
+        if (in_view({key.pos.x - center.x, key.pos.z - center.z}, observer.radius, projection_, sent)) return false;
         if (sent) {
             out.send(id, wire_.forget_chunk(key.pos.x, key.pos.z));
             changes.forgot.insert(id);
@@ -174,10 +191,7 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
     if (observer.peer->queued_bytes() > soft_limit_) return;
     const auto id = observer.peer->id();
     const auto [dimension, center] = observer.center;
-    // Share the traversal across cameras and resume at the first unvisited
-    // offset on the next batch, including when the simulation is paused.
-    auto& offsets = offsets_[observer.radius];
-    if (offsets.empty()) offsets = view_offsets(observer.radius);
+    const auto& offsets = offsets_for(observer);
     auto next = *observer.next;
     int count = 0;
     while (next < offsets.size() && count < batch_limit) {
@@ -212,7 +226,7 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
         column.subscribers.insert(id);
     }
     if (next == offsets.size()) observer.next.reset();
-    else observer.next = next;
+    else observer.next = projection_ == ChunkProjection::first_generation ? 0 : next;
     if (count) out.send(id, wire_.chunk_batch_finished(count));
 }
 

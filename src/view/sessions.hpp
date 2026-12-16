@@ -47,6 +47,8 @@ public:
         // The server applies this setting again on startup, before player input.
         std::optional<std::uint8_t> difficulty{};
         bool hide_online_players{};
+        // Set explicitly when playing a first-generation recording.
+        ChunkProjection chunk_projection{ChunkProjection::current};
     };
 
     struct Player {
