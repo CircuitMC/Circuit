@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/net/listener.hpp"
+#include "../../src/net/server.hpp"
 #include "../support/check.hpp"
 #include <pace/runtime/operation.hpp>
 #include <pace/runtime/run.hpp>
 #include <array>
+#include <atomic>
 #include <barrier>
 #include <chrono>
 #include <cstdint>
@@ -191,6 +193,83 @@ CIRCUIT_TEST("status advertises the configured release and echoes a signed ping 
             co_await expect_reply(socket, echo);
             co_await expect_closed(socket);
         });
+    }
+}
+
+CIRCUIT_TEST("status reports the published player count independently of concurrent probe connections") {
+    for (const auto version : {769, 772}) {
+        const auto release = version == 769 ? "1.21.4" : "1.21.8";
+        auto count = std::make_shared<std::atomic_uint32_t>(0);
+        net::ListenerConfig config{.version = std::format("java-{}", release), .max_players = 128, .online_players = count};
+        loopback(config, [&](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
+            const auto probe = Writer().raw(handshake(-1)).raw(request()).take();
+            auto stalled = co_await pace::tcp::connect(endpoint);
+            co_await stalled.write_all(handshake(version));
+            for (auto online : {0u, 1u, 2u, 1u, 0u, 128u, 128u, 9u}) {
+                count->store(online, std::memory_order_relaxed);
+                auto socket = co_await pace::tcp::connect(endpoint);
+                co_await socket.write_all(probe);
+                const auto json = std::format(
+                    R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":128,"online":{},"sample":[]}},)"
+                    R"("description":{{"text":"A Circuit server"}},"enforcesSecureChat":false}})", release, version, online);
+                co_await expect_reply(socket, protocol::encode_frame(Writer().varint(0).string(json).bytes()));
+                co_await io.yield();
+            }
+            const auto echo = ping(51);
+            co_await stalled.write_all(echo);
+            co_await expect_reply(stalled, echo);
+            co_await expect_closed(stalled);
+        });
+    }
+}
+
+CIRCUIT_TEST("status listeners on separate reactors publish the same simulation population") {
+    auto count = std::make_shared<std::atomic_uint32_t>(0);
+    net::ListenerConfig config{.version = "java-1.21.8", .max_players = 42, .online_players = count};
+    net::BoundedInbox inbox;
+    net::Server server(std::vector<pace::tcp::endpoint>(2), inbox, config);
+    server.start();
+    pace::run(pace::with_deadline(pace::deadline::after(8s), [&](pace::io_context&) -> pace::task<void> {
+        const auto probe = Writer().raw(handshake(772)).raw(request()).take();
+        for (auto online : {0u, 11u, 1u, 0u}) {
+            count->store(online, std::memory_order_relaxed);
+            for (const auto& endpoint : server.endpoints()) {
+                auto socket = co_await pace::tcp::connect(endpoint);
+                co_await socket.write_all(probe);
+                protocol::FrameDecoder decoder;
+                const auto bytes = co_await net::read_packet(socket, decoder);
+                require(bytes.has_value(), "received a status frame");
+                auto frame = protocol::open_packet(*bytes);
+                require(frame && frame->id == 0, "status reply");
+                const auto json = frame->fields.string(32767);
+                require(json && !frame->fields.remaining() &&
+                        json->contains(std::format(R"("players":{{"max":42,"online":{},)", online)), "global player count");
+            }
+        }
+    }));
+    server.stop();
+    require(!inbox.pending(), "probes do not create player sessions");
+}
+
+CIRCUIT_TEST("status reserves the longest online count at startup after escaping the MOTD") {
+    for (const auto release : {"1.21.4", "1.21.8"}) {
+        const auto protocol_id = std::string_view(release) == "1.21.4" ? 769 : 772;
+        const auto json = std::format(
+            R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":10,"online":4294967295,"sample":[]}},)"
+            R"("description":{{"text":"\n"}},"enforcesSecureChat":false}})", release, protocol_id);
+        net::ListenerConfig config{.version = std::format("java-{}", release), .motd = "\n", .max_players = 10,
+                                   .online_players = std::make_shared<std::atomic_uint32_t>(0)};
+        config.motd.append(protocol::max_string_units - json.size(), 'x');
+        pace::io_context io;
+        FakeHost host;
+        { net::Listener fits(io, {"127.0.0.1", 0}, host, config); }
+        config.motd += 'x';
+        bool rejected = false;
+        try { net::Listener oversized(io, {"127.0.0.1", 0}, host, config); }
+        catch (const std::length_error&) { rejected = true; }
+        require(rejected, "reject a status that can overflow once the count grows");
+        config.online_players.reset();
+        net::Listener fixed(io, {"127.0.0.1", 0}, host, config);
     }
 }
 

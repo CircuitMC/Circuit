@@ -83,19 +83,34 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     if (!config.max_queued_bytes || !config.max_staged_bytes || config.write_timeout.count() <= 0)
         throw std::invalid_argument("play output limits must be positive");
     if (config.offline_login && config.verify_session) throw std::invalid_argument("conflicting login modes");
-    if (config.offline_login || config.verify_session)
-        login_ = std::make_unique<Login>(**bundle, config.compression_threshold, config.verify_session, config.data);
+    if (config.offline_login || config.verify_session) login_ = std::make_unique<Login>(**bundle, config);
     if (login_ && config.play_input) output_ = std::make_shared<Output>(io, ids->protocol(), config);
     intention_ = ids->id(State::handshaking, Bound::serverbound, "intention");
     request_ = ids->id(State::status, Bound::serverbound, "status_request");
     ping_ = ids->id(State::status, Bound::serverbound, "ping_request");
     pong_ = ids->id(State::status, Bound::clientbound, "pong_response");
-    const auto response = ids->id(State::status, Bound::clientbound, "status_response");
-    const auto json = std::format(
-        R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":{},"online":0,"sample":[]}},)"
-        R"("description":{{"text":"{}"}},"enforcesSecureChat":false}})",
-        (*bundle)->game_version, ids->protocol(), config.max_players, server::json_escape(config.motd));
-    response_ = protocol::encode_frame(Writer().varint(response).string(json).bytes());
+    response_id_ = ids->id(State::status, Bound::clientbound, "status_response");
+    online_players_ = config.online_players;
+    before_online_ = std::format(
+        R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":{},"online":)",
+        (*bundle)->game_version, ids->protocol(), config.max_players);
+    after_online_ = std::format(
+        R"(,"sample":[]}},"description":{{"text":"{}"}},"enforcesSecureChat":false}})", server::json_escape(config.motd));
+    // Validate the escaped text before accepting any connections. An
+    // initially empty server must also fit the widest count it can publish.
+    const auto widest = online_players_ ? std::to_string(UINT32_MAX) : "0";
+    Writer().string(before_online_ + widest + after_online_);
+}
+
+std::shared_ptr<const Bytes> Listener::status_response() {
+    // Only the count crosses threads. The reactor owns the frame cache.
+    const auto online = online_players_ ? online_players_->load(std::memory_order_relaxed) : 0u;
+    if (!response_ || online != last_online_) {
+        const auto json = before_online_ + std::to_string(online) + after_online_;
+        response_ = std::make_shared<const Bytes>(protocol::encode_frame(Writer().varint(response_id_).string(json).bytes()));
+        last_online_ = online;
+    }
+    return response_;
 }
 
 Listener::~Listener() {
@@ -347,7 +362,9 @@ pace::task<std::optional<JoinRequest>> Listener::negotiate(PacketStream& stream)
         auto view = protocol::open_packet(*packet);
         if (!view) co_return std::nullopt;
         if (step == 0 && view->id == request_ && !view->fields.remaining()) {
-            co_await socket.write_all(response_);
+            // Another request may refresh the cache while this write is suspended.
+            const auto reply = status_response();
+            co_await socket.write_all(*reply);
             continue;
         }
         if (view->id != ping_) co_return std::nullopt;

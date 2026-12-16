@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "difficulty.hpp"
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/packets.hpp>
 #include <stdexcept>
@@ -33,7 +34,7 @@ struct Node {
 };
 } // namespace
 
-net::Bytes local_command_tree(const contracts::VersionBundle& bundle) {
+net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty) {
     const auto* ids = protocol::PacketIds::for_protocol(bundle.protocol);
     if (!ids) throw std::invalid_argument("unknown protocol for local command tree");
     const bool modern = bundle.protocol == 772;
@@ -49,10 +50,13 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle) {
         return index;
     };
 
-    // Retain the original order of the two branches after removing other
-    // commands. The version schema already lists rules in declaration order.
+    // Keep the original order of the supported branches and their children.
+    // The version schema already lists rules in declaration order.
+    const auto settings = difficulty ? add(0, "difficulty", true) : 0;
     const auto force = add(0, "forceload");
     const auto rule = add(0, "gamerule");
+    if (difficulty)
+        for (auto name : difficulty_names) add(settings, name, true);
     const auto load = add(force, "add");
     const auto remove = add(force, "remove");
     const auto query = add(force, "query", true);

@@ -20,6 +20,7 @@
 #include <regex>
 #include <set>
 #include <unordered_map>
+#include <utility>
 #include <zlib.h>
 
 namespace circuit::server::anvil {
@@ -137,6 +138,12 @@ std::optional<std::int64_t> integer(const Tag& c, std::string_view key) {
     if (!t || !is_integral(t->type())) return std::nullopt;
     return t->integer();
 }
+std::optional<BlockPos> saved_position(const Tag& tag) {
+    const auto x = integer(tag, "x"), y = integer(tag, "y"), z = integer(tag, "z");
+    if (!x || !y || !z || !std::in_range<std::int32_t>(*x) || !std::in_range<std::int32_t>(*y) || !std::in_range<std::int32_t>(*z))
+        return std::nullopt;
+    return BlockPos{static_cast<std::int32_t>(*x), static_cast<std::int32_t>(*y), static_cast<std::int32_t>(*z)};
+}
 std::optional<double> real(const Tag& c, std::string_view key) {
     const auto* t = c.find(key);
     if (!t) return std::nullopt;
@@ -189,11 +196,20 @@ std::optional<std::pair<std::int32_t, std::int32_t>> region_coords(const std::st
     static const std::regex pattern(R"(r\.(-?\d+)\.(-?\d+)\.mca)");
     std::smatch m;
     if (!std::regex_match(file, m, pattern)) return std::nullopt;
-    try {
-        return std::pair{std::stoi(m[1]), std::stoi(m[2])};
-    } catch (const std::exception&) {
-        return std::nullopt;
-    }
+    // All 32 slots of each axis must have a signed chunk coordinate.
+    const auto axis = [&](const std::string& number) {
+        std::int32_t value{};
+        const auto parsed = std::from_chars(number.data(), number.data() + number.size(), value);
+        if (parsed.ec != std::errc{} || value < INT32_MIN / 32 || value > INT32_MAX / 32)
+            throw std::invalid_argument(file + ": region coordinate outside the chunk address range");
+        return value;
+    };
+    return std::pair{axis(m[1].str()), axis(m[2].str())};
+}
+
+bool inside_world(ChunkPos pos) {
+    constexpr auto limit = contracts::world_border / 16;
+    return pos.x >= -limit && pos.x < limit && pos.z >= -limit && pos.z < limit;
 }
 
 // ---- region files -----------------------------------------------------------
@@ -839,17 +855,32 @@ private:
         const auto where = std::format("chunk {} {}", c.pos.x, c.pos.z);
         if (integer(root, "xPos") != c.pos.x || integer(root, "zPos") != c.pos.z)
             return std::unexpected(where + ": stored position does not match its place in the region file");
+        const bool full = text(root, "Status") == "minecraft:full";
+        if (full && ++full_chunks_ > options_.max_chunks) return std::unexpected(std::format("more than {} chunks", options_.max_chunks));
         const auto version = integer(root, "DataVersion");
         if (version != bundle_.data_version) {
             // Chunks the game has not loaded since an upgrade keep their old version.
             unsupported(std::format("chunk of DataVersion {}", version ? std::to_string(*version) : "none"));
             return {};
         }
-        if (text(root, "Status") != "minecraft:full") {
+        if (!full) {
             ++proto_chunks_;
             return {};
         }
-        if (++report().chunks > options_.max_chunks) return std::unexpected(std::format("more than {} chunks", options_.max_chunks));
+        // Both releases can save full terrain outside the playable world.
+        // Filter it before multiplying a chunk coordinate by the section width.
+        if (!inside_world(c.pos)) {
+            unsupported("full chunk outside the world");
+            const auto omitted = [&](std::string_view key, const char* kind) {
+                if (const auto* list = child(root, key, TagType::list); list && !list->items().empty())
+                    unsupported(kind, list->items().size());
+            };
+            omitted("block_entities", "block entity in a skipped chunk");
+            omitted("block_ticks", "scheduled block tick in a skipped chunk");
+            omitted("fluid_ticks", "scheduled fluid tick in a skipped chunk");
+            return {};
+        }
+        ++report().chunks;
         imported_.insert(c.pos);
         // read_tick converts each relative delay to a tick on this clock.
         // The first load shifts only the time elapsed since import.
@@ -966,9 +997,9 @@ private:
 
     std::expected<void, std::string> read_block_entity(ChunkPos chunk, const Tag& be, const std::string& where) {
         const auto id = text(be, "id").value_or("");
-        const auto x = integer(be, "x"), y = integer(be, "y"), z = integer(be, "z");
-        if (!x || !y || !z) return std::unexpected(std::format("{}: block entity {} without a position", where, id));
-        const BlockPos pos{static_cast<std::int32_t>(*x), static_cast<std::int32_t>(*y), static_cast<std::int32_t>(*z)};
+        const auto position = saved_position(be);
+        if (!position) return std::unexpected(std::format("{}: block entity {} without a valid position", where, id));
+        const auto pos = *position;
         if (contracts::chunk_of(pos) != chunk) return std::unexpected(std::format("{}: block entity {} outside its chunk", where, id));
         const auto block = block_at(pos);
         const auto expect = [&](BlockType t) { return block && block->is(t); };
@@ -1125,9 +1156,10 @@ private:
     std::expected<void, std::string> read_tick(ChunkPos chunk, const Tag& t, bool fluid, const std::string& where,
                                                std::map<BlockPos, std::string>& registry_targets) {
         const auto id = text(t, "i").value_or("");
-        const auto x = integer(t, "x"), y = integer(t, "y"), z = integer(t, "z"), delay = integer(t, "t");
-        if (!x || !y || !z || !delay) return std::unexpected(std::format("{}: malformed scheduled tick", where));
-        const BlockPos pos{static_cast<std::int32_t>(*x), static_cast<std::int32_t>(*y), static_cast<std::int32_t>(*z)};
+        const auto position = saved_position(t);
+        const auto delay = integer(t, "t");
+        if (!position || !delay) return std::unexpected(std::format("{}: malformed scheduled tick position or delay", where));
+        const auto pos = *position;
         if (contracts::chunk_of(pos) != chunk) return std::unexpected(std::format("{}: scheduled tick outside its chunk", where));
         std::optional<BlockType> type;
         // Lava, a registry block, ticks as one; the water of a waterlogged
@@ -1298,12 +1330,12 @@ private:
             if (e.find("Passengers")) unsupported("entity passengers");
             // Checked before conversion: inside the border, and no further below or
             // above the world than the rules let entities fall or fly.
-            if (std::abs((*pos)[0]) >= contracts::world_border || std::abs((*pos)[2]) >= contracts::world_border
-                || (*pos)[1] < bundle_.world.min_y - 64.0 || (*pos)[1] >= bundle_.world.min_y + bundle_.world.height + 4096.0) {
+            out.position = {(*pos)[0], (*pos)[1], (*pos)[2]};
+            if (!contracts::within_border(out.position) || out.position.y < bundle_.world.min_y - 64.0 ||
+                out.position.y >= bundle_.world.min_y + bundle_.world.height + 4096.0) {
                 unsupported("entity outside the world");
                 continue;
             }
-            out.position = {(*pos)[0], (*pos)[1], (*pos)[2]};
             // Within the rules' speed limit (motion the target versions keep is far below it).
             const auto speed = [&](double v) { return std::isfinite(v) ? std::clamp(v, -gameplay::max_entity_speed, gameplay::max_entity_speed) : 0.0; };
             out.velocity = {speed(motion[0]), speed(motion[1]), speed(motion[2])};
@@ -1362,7 +1394,7 @@ private:
     std::map<entity::Uuid, std::string> origins_;
     std::set<std::tuple<int, BlockPos, BlockType>> tick_keys_;
     std::uint64_t next_suborder_{};
-    std::size_t proto_chunks_{}, post_processing_{}, approximated_{}, created_block_entities_{};
+    std::size_t full_chunks_{}, proto_chunks_{}, post_processing_{}, approximated_{}, created_block_entities_{};
 };
 
 // ---- export -------------------------------------------------------------------
@@ -1380,6 +1412,10 @@ public:
             if (l.dimension != contracts::DimensionId::overworld)
                 return std::unexpected(std::format("the world has state in {}; Anvil export writes the overworld only yet",
                                                    contracts::dimension_name(l.dimension)));
+        for (const auto& chunk : state_.chunks)
+            if (!inside_world(chunk.pos)) return std::unexpected("cannot export a chunk outside the world");
+        for (const auto& entity : state_.entities)
+            if (!contracts::within_border(entity.position)) return std::unexpected("cannot export an entity outside the world");
         if (!state_.block_events.empty())
             return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
         if (options_.forced_chunks.size() > ImportOptions{}.max_chunks)
@@ -1433,18 +1469,27 @@ private:
         std::map<ChunkPos, std::vector<const WorldDump::PendingTick*>> ticks;
         for (const auto& t : state_.ticks) ticks[contracts::chunk_of(t.tick.pos)].push_back(&t);
         std::map<ChunkPos, std::vector<const gameplay::Entity*>> entities;
-        for (const auto& e : state_.entities) entities[contracts::chunk_of(contracts::block_of(e.position))].push_back(&e);
+        // A newly ejected item can wait just across the column boundary.
+        // An entity region alone cannot restore it without the terrain.
+        for (const auto& c : state_.chunks)
+            if (!entities.try_emplace(c.pos).second) return std::unexpected("duplicate terrain column");
+        for (const auto& e : state_.entities) {
+            const auto owner = contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z}));
+            const auto it = entities.find(owner);
+            if (it == entities.end())
+                return std::unexpected(std::format("entity outside the exported chunks at [{}, {}]", owner.x, owner.z));
+            it->second.push_back(&e);
+        }
         std::map<ChunkPos, std::vector<const std::pair<BlockPos, std::uint32_t>*>> blocks;
         for (const auto& b : state_.blocks) blocks[contracts::chunk_of(b.first)].push_back(&b);
         for (const auto& c : state_.chunks) {
             const auto region = std::pair{c.pos.x >> 5, c.pos.z >> 5};
             regions[region].emplace_back(c.pos, chunk_tag(c, blocks[c.pos], block_entities[c.pos], ticks[c.pos]));
-            if (const auto it = entities.find(c.pos); it != entities.end())
-                entity_regions[region].emplace_back(c.pos, entity_chunk_tag(c.pos, it->second));
+            if (const auto& entries = entities.at(c.pos); !entries.empty())
+                entity_regions[region].emplace_back(c.pos, entity_chunk_tag(c.pos, entries));
             ++report_.chunks;
         }
-        if (world_.entity_namespace && report_.entities != state_.entities.size())
-            return std::unexpected("persistent entity outside the exported chunks");
+        if (report_.entities != state_.entities.size()) return std::unexpected("incomplete entity export");
         // Content the Anvil format of Circuit cannot write yet fails the export.
         if (!refused_.empty()) {
             std::string list;

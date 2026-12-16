@@ -12,6 +12,7 @@
 #include <pace/runtime/task_group.hpp>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <barrier>
 #include <chrono>
 #include <csignal>
@@ -345,6 +346,32 @@ CIRCUIT_TEST("offline mode rejects invalid names and mismatched versions before 
     });
 }
 
+CIRCUIT_TEST("a full server rejects login before compression and accepts new logins when a player leaves") {
+    for (const int version : {769, 772}) {
+        const auto release = version == 769 ? "java-1.21.4" : "java-1.21.8";
+        for (const int threshold : {-1, 0, 256}) {
+            auto online = std::make_shared<std::atomic_uint32_t>(1);
+            probe({.version = release, .max_players = 1, .offline_login = true, .compression_threshold = threshold,
+                   .online_players = online}, [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+                for (const auto name : {"Guest", "Steve"}) {
+                    Client client{co_await pace::tcp::connect(endpoint), -1};
+                    const auto request = hello(version, name);
+                    co_await client.socket.write_all(request);
+                    const auto failure = co_await client.next();
+                    protocol::Reader reader(failure);
+                    require(reader.u8() == 0 && reader.string() == R"({"translate":"multiplayer.disconnect.server_full"})" &&
+                            !reader.remaining(), "translated full server response must be the first login packet");
+                    co_await client.closed();
+                }
+                require(host.joins.empty(), "no full login reached play");
+                online->store(0, std::memory_order_relaxed);
+                Client retry{co_await pace::tcp::connect(endpoint), threshold};
+                co_await retry.login(version);
+            });
+        }
+    }
+}
+
 CIRCUIT_TEST("a status-only listener does not silently enable offline identities") {
     probe({}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         Client client{co_await pace::tcp::connect(endpoint), -1};
@@ -424,7 +451,7 @@ CIRCUIT_TEST("a finish already read with the pack selection cannot acknowledge t
     // Pre-feed this transcript to avoid assumptions about TCP read boundaries.
     pace::run(pace::with_deadline(pace::deadline::after(5s), [](pace::io_context& io) -> pace::task<void> {
         const auto* bundle = contracts::BundleRegistry::find("java-1.21.8").value();
-        net::Login login(*bundle, -1, {});
+        net::Login login(*bundle, {.offline_login = true, .compression_threshold = -1});
         auto listener = pace::tcp::listen(io, {"127.0.0.1", 0});
         auto client = co_await pace::tcp::connect(listener.local_endpoint());
         auto socket = co_await listener.accept();

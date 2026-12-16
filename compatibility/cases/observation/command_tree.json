@@ -6,5 +6,5 @@
   ],
   "location": "tests/view/command_tree_cases.cpp",
   "status": "passing",
-  "description": "The official operator command packets were restricted to the forceload and gamerule branches. Retained nodes were renumbered in their original order, preserving shared arguments. Ten live TCP packets matched byte for byte across the two versions. Each version was checked on join for all four combinations of allow-local-commands and player-rules, and on respawn with both enabled. Tests pin the projected packet (107 nodes in 1.21.4 and 122 in 1.21.8) and check the empty root when declarations are disabled."
+  "description": "The two-branch projection for sessions without a configured difficulty retains the original forceload and gamerule nodes in order, preserving shared arguments. Ten live TCP packets matched byte for byte when this was the full server declaration. Tests still pin those packets (107 nodes in 1.21.4 and 122 in 1.21.8) and the empty root for sessions without declarations. The server's expanded tree is checked in observation/difficulty_command."
 }

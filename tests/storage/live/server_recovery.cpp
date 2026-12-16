@@ -47,6 +47,77 @@ WorldDump::Chunk saved_column(const WorldDump& d, ChunkPos pos) {
     return *at;
 }
 
+CIRCUIT_TEST("server restores drops awaiting first load from WAL and both column generations") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {12, 13, 14}) {
+            Temp directory;
+            auto c = app::parse_config("floor-y=0\nseed=41\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+            c.version = version;
+            c.world = directory.path;
+            if (rules >= 13) c.set("entity-namespace", ns);
+            if (rules == 14) c.set("player-rules", "true");
+            const auto& bundle = c.bundle();
+            const auto data = server::load_server_data(bundle, {}).value();
+            constexpr ChunkKey destination{level, {3, 0}};
+            WorldDump pending;
+            {
+                // Use the world command queue directly to put the pumpkin at
+                // the last block of the loaded ring, without a player ticket.
+                World w(c, data, World::Open::play);
+                constexpr PlayerKey alex{4, 2};
+                constexpr BlockPos pos{47, 1, 0};
+                constexpr auto east = Direction::east;
+                const auto gourd = registry::find_block(bundle.schema.content_release, "pumpkin");
+                const auto pumpkin = BlockState::registered(registry::state_of(*gourd, {}).value());
+                w.commands().admit(ticket(1000, {}, 0)).value();
+                w.commands().admit(PlayerPresence{alex, {45., 1., .5}}).value();
+                if (rules == 14) w.commands().admit(PlayerMode{alex, 1}).value();
+                w.advance();
+                w.save(1100);
+                w.commands().admit(SetPlayerSlot{alex, 36, {items::shears, 1}}).value();
+                w.commands().admit(place(pos, pumpkin)).value();
+                w.commands().admit(PlayerUse{alex, 36, pos, east, east, east, false, false, 1, 3}).value();
+                w.advance();
+                pending = w.engine().dump();
+                require(pending.overworld().entities.size() == 1 && pending.overworld().entities.front().position.x > 48 &&
+                        !w.engine().column(destination), "the log contains a drop in a missing column");
+            }
+            {
+                World replay(c, data, World::Open::existing);
+                require(replay.engine().dump() == pending, "WAL alone reproduces the waiting drop");
+            }
+            const auto& drop = pending.overworld().entities.front();
+            {
+                World resumed(c, data, World::Open::play);
+                require(resumed.engine().dump() == pending && resumed.next_ticket() == 1100, "startup checkpoints the replay");
+                resumed.save(1100);
+            }
+            {
+                World saved(c, data, World::Open::existing);
+                require(saved.engine().dump() == pending && !saved.engine().column(destination), "no column synthesized on save");
+                require(saved.entity_occupied({drop.uuid.high, drop.uuid.low}) == (rules >= 13),
+                        "persistent IDs remain reserved while the destination is missing");
+            }
+            damage_latest_generation(c.world);
+            WorldDump attached;
+            {
+                World fallback(c, data, World::Open::play);
+                require(fallback.engine().dump() == pending, "previous generation retains the same drop");
+                fallback.commands().admit(ticket(1100, destination.pos, 0)).value();
+                fallback.advance();
+                attached = fallback.engine().dump();
+                const auto& entities = attached.overworld().entities;
+                const auto column = fallback.engine().column(destination);
+                require(entities.size() == 1 && entities.front().id == drop.id && entities.front().uuid == drop.uuid &&
+                        column && column->entities.size() == 1, "destination owns the original drop once");
+                fallback.save(1101, World::SavePoint::shutdown);
+            }
+            World saved(c, data, World::Open::existing);
+            require(saved.engine().dump() == attached && saved.next_ticket() == 1101, "attached drop survives another restart");
+        }
+    }
+}
+
 CIRCUIT_TEST("server live columns replay old logs before upgrading both recovery generations") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         for (auto rules : {12, 13, 14}) {

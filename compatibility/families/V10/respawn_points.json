@@ -5,10 +5,16 @@
     "PORT1",
     "PL3"
   ],
-  "impl": "missing",
-  "evidence": "none",
+  "impl": "partial",
+  "evidence": "compared",
   "cases": [
-    "client/vitals"
+    "client/vitals",
+    "client/player_data",
+    "observation/respawn_radius"
   ],
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with PORT1. First generation: its deviations: respawn at the exact world spawn; the target version picks a random position around it"
+  "note": "With player rules enabled, new players and respawning players use spawnRadius around the overworld spawn. A zero radius selects the center. Reconnecting restores the saved position. The journal records the selected coordinates for replay.",
+  "deviations": [
+    "Circuit uses its own random sequence, caps the radius at 64 and tries up to 16 loaded columns before falling back to the center. The comparison covers a flat surface and radii 10 and 0. It does not establish the distribution of positions or behavior around obstacles.",
+    "Beds, respawn anchors and respawn locations in other dimensions are not implemented."
+  ]
 }

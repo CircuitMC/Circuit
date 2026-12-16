@@ -240,7 +240,7 @@ Evidence prerequisites: CD1 (/difficulty, /tick), WG3 (other dimensions).
 | --- | --- | --- | --- | --- |
 | `V06.time_of_day` Day-night cycle and time advancement | C2 | partial | partial | — |
 | `V06.weather` Rain, thunder, snow and their effects | C2 | partial | partial | PL7, BL3 |
-| `V10.respawn_points` Beds, respawn anchors and spawn points | C6 | missing | missing | PORT1 |
+| `V10.respawn_points` Beds, respawn anchors and spawn points | C6 | partial | partial | PORT1 |
 | `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | missing | missing | EF7, EF8, MB3, MB5 |
 | `V22.adventure_and_hardcore` Adventure mode and hardcore worlds | C6 | missing | missing | — |
 | `V33.waypoints` Locator bar waypoints | C10 | not_applicable | missing | EF3 |
@@ -740,7 +740,7 @@ Listener and connection coroutines, handshake, status, login with encryption and
 | `V04.known_packs` Known-pack exchange and registry data by name | C10 | missing | missing | VIEW1, CI2 |
 | `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | missing | missing | VIEW1, CI2 |
 | `V04.tags` Tag synchronization and evaluation | C1 | missing | missing | VIEW1, BL2, CD3, WG4 |
-| `V33.handshake_status_login` Handshake, status, login, compression, encryption and session verification | C10 | missing | missing | VIEW1 |
+| `V33.handshake_status_login` Handshake, status, login, compression, encryption and session verification | C10 | partial | partial | VIEW1 |
 | `V33.configuration` Configuration phase and reconfiguration | C10 | missing | missing | VIEW1, CI2 |
 
 ### VIEW1 Player view and server assembly
@@ -762,7 +762,7 @@ A deterministic packet-stream corpus of the first generation's server; the chunk
 | `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | missing | missing | PORT1, CD4 |
 | `V32.maps_books_signs` Maps, books, signs and displays | C10 | missing | missing | EF8, BL6 |
 | `V32.inventories` Inventory and window synchronization | C10 | missing | missing | — |
-| `V33.handshake_status_login` Handshake, status, login, compression, encryption and session verification | C10 | missing | missing | NET1 |
+| `V33.handshake_status_login` Handshake, status, login, compression, encryption and session verification | C10 | partial | partial | NET1 |
 | `V33.configuration` Configuration phase and reconfiguration | C10 | missing | missing | NET1, CI2 |
 | `V36.regression_suites` Debug and sanitizer regression suites | C12 | partial | partial | — |
 
@@ -772,7 +772,7 @@ The survival behavior the first generation's server ran for players (movement ch
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V10.respawn_points` Beds, respawn anchors and spawn points | C6 | missing | missing | PL3 |
+| `V10.respawn_points` Beds, respawn anchors and spawn points | C6 | partial | partial | PL3 |
 | `V22.game_modes` Survival, creative and spectator modes | C6 | missing | missing | EF3, BL7 |
 | `V22.collision_movement` Movement checks against block shapes, step-up and corrections | C6 | missing | missing | — |
 | `V22.floating_kick` Floating detection and allow-flight | C6 | missing | missing | — |

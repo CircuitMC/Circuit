@@ -4,6 +4,7 @@
 #include "world.hpp"
 #include "../src/net/server.hpp"
 #include "../src/view/sessions.hpp"
+#include <atomic>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -27,6 +28,8 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
     listener.play_input = true;
     listener.max_queued_bytes = config.queued_bytes;
     listener.data = data;
+    const auto online = std::make_shared<std::atomic_uint32_t>(0);
+    listener.online_players = online;
     net::BoundedInbox inbox({.sessions = config.connections});
     net::Server server({{config.address, config.port}}, inbox, listener, true);
     auto out = server.outbox();
@@ -37,7 +40,9 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
                                config.queued_bytes / 2, 10s, seconds(config.keep_alive_timeout), data,
                                [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); }, config.allow_local_commands,
                                config.player_rules,
-                               config.allow_local_commands ? out->share(view::local_command_tree(bundle)) : net::Frame{}},
+                               config.allow_local_commands ? out->share(view::local_command_tree(bundle, config.difficulty))
+                                                           : net::Frame{},
+                               config.difficulty},
                       world.commands());
     sessions.restore(world.session_state());
     const auto take = [&] {
@@ -76,6 +81,8 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
                 world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.save_forced_chunks());
         }
         sessions.publish(engine, *out);
+        // Publishing can retire a player. Count after both phases, even while paused.
+        online->store(static_cast<std::uint32_t>(sessions.size()), std::memory_order_relaxed);
         out->flush();
         std::this_thread::sleep_until(next);
     }

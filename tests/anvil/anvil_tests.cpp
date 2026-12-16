@@ -20,6 +20,7 @@
 #include <numeric>
 #include <functional>
 #include <initializer_list>
+#include <limits>
 #include <format>
 #include <circuit/gameplay/block_registry.hpp>
 #include <fstream>
@@ -1110,6 +1111,194 @@ int main() {
                     simplified->report.unsupported.begin()->first.contains("minecraft:damage"),
                     "substitution reports the dropped stack instead of silently repairing it");
         }
+    });
+
+    suite.run("Anvil export requires a terrain column for every entity in both identity modes", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto first = anvil::import_world(drop_world(selected.data_version, 5, 0), selected);
+            require(first && first->report.entities == 1, "one item in the origin column");
+            for (const bool persistent : {false, true}) {
+                auto state = first->state;
+                auto& level = state.level(DimensionId::overworld);
+                auto& item = level.entities.front();
+                if (persistent) {
+                    state.entity_namespace = circuit::entity::Uuid{1, 2};
+                    item.uuid = {3, 4};
+                }
+                const anvil::ExportOptions options{.expected_entity_namespace = state.entity_namespace};
+                const auto target = root / (persistent ? "owned-uuid" : "owned") / version;
+                for (const Vec3 pos : {Vec3{-0.2, 67, 0}, Vec3{16.2, 67, 0}, Vec3{0, 67, -0.2}, Vec3{0, 67, 16.2}}) {
+                    item.position = pos;
+                    const auto failed = anvil::export_world(state, selected, target, options);
+                    require(!failed && failed.error().contains("entity outside the exported chunks") &&
+                            !fs::exists(target) && !fs::exists(target.string() + ".partial"), "no partial world or omitted entity");
+                }
+                // A supplied terrain record, even if unloaded, lets the item round-trip.
+                level.chunks.push_back({.pos = {0, 1}, .level = ChunkLevel::unloaded});
+                const auto saved = anvil::export_world(state, selected, target, options);
+                require(saved && saved->entities == 1 && saved->chunks == 2, "export both columns and the item");
+                const auto back = anvil::import_world(target, selected, {.entity_namespace = state.entity_namespace});
+                require(back && back->report.entities == 1 && back->state.overworld().entities.front().position == item.position &&
+                        back->state.overworld().entities.front().uuid == item.uuid, "preserve position and identity mode");
+            }
+        }
+    });
+
+    suite.run("Anvil export cannot hide a missing entity owner with a repeated terrain column", [&] {
+        auto state = anvil::import_world(drop_world(4440, 5, 0), bundle()).value().state;
+        auto& level = state.level(DimensionId::overworld);
+        level.chunks.push_back(level.chunks.front());
+        auto neighbor = level.entities.front();
+        neighbor.position.x = 16.25;
+        neighbor.id.value = state.next_entity_id++;
+        level.entities.push_back(std::move(neighbor));
+        const auto target = root / "duplicate-owner";
+        const auto failed = anvil::export_world(state, bundle(), target);
+        require(!failed && !fs::exists(target) && !fs::exists(target.string() + ".partial"),
+                "two appearances of the first entity cannot stand in for the missing second entity");
+    });
+
+    suite.run("Anvil border reports skipped terrain and contents and counts all full chunks", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dv = selected.data_version;
+            const auto dir = root / "border" / version;
+            write(dir / "level.dat", gzip_bytes(named(level_dat(dv))));
+            const auto add = [&](ChunkPos pos, bool extra) {
+                auto tag = chunk(pos, {block("minecraft:air")});
+                tag.set("DataVersion", Tag::int_(dv));
+                if (extra) {
+                    auto entry = Tag::compound();
+                    entry.set("x", Tag::int_(world_border));
+                    entry.set("y", Tag::int_(0));
+                    entry.set("z", Tag::int_(0));
+                    entry.set("id", Tag::string("minecraft:chest"));
+                    entry.set("i", Tag::string("minecraft:water"));
+                    entry.set("t", Tag::int_(1));
+                    auto list = Tag::list(TagType::compound);
+                    list.push(std::move(entry));
+                    for (auto key : {"block_entities", "block_ticks", "fluid_ticks"}) tag.set(key, list);
+                }
+                write(dir / "region" / std::format("r.{}.{}.mca", pos.x >> 5, pos.z >> 5), region({{pos, std::move(tag)}}));
+            };
+            add({0, 0}, false);
+            add({world_border / 16, 0}, true);
+            add({0, -world_border / 16 - 1}, false);
+            const auto rejected = anvil::import_world(dir, selected);
+            require(!rejected && rejected.error().contains("full chunk outside the world (2)"), "strict import reports both columns");
+            const auto keep = anvil::import_world(dir, selected, {.unsupported = anvil::Unsupported::substitute, .max_chunks = 3});
+            require(keep && keep->report.chunks == 1 && keep->state.overworld().chunks.size() == 1 &&
+                    keep->state.overworld().chunks[0].pos == ChunkPos{} && keep->state.overworld().ticks.empty() &&
+                    keep->state.overworld().block_entities.empty(), "keep only the in-world column");
+            const auto& skipped = keep->report.unsupported;
+            require(skipped.size() == 4 && skipped.at("full chunk outside the world") == 2 &&
+                    skipped.at("block entity in a skipped chunk") == 1 && skipped.at("scheduled block tick in a skipped chunk") == 1 &&
+                    skipped.at("scheduled fluid tick in a skipped chunk") == 1, "report each affected kind");
+            for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                const auto limited = anvil::import_world(dir, selected, {.unsupported = policy, .max_chunks = 2});
+                require(!limited && limited.error().contains("more than 2 chunks"), "skipped chunks count toward the limit");
+            }
+        }
+    });
+
+    suite.run("Anvil border retains an item exactly on both negative endpoints", [&] {
+        constexpr ChunkPos corner{-world_border / 16, -world_border / 16};
+        const auto name = std::format("r.{}.{}.mca", corner.x >> 5, corner.z >> 5);
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dir = root / "corner" / version;
+            write(dir / "level.dat", gzip_bytes(named(level_dat(selected.data_version))));
+            auto column = chunk(corner, {block("minecraft:air")});
+            column.set("DataVersion", Tag::int_(selected.data_version));
+            write(dir / "region" / name, region({{corner, std::move(column)}}));
+            const auto set_item = [&](Vec3 pos) {
+                auto drop = Tag::compound(), stack = Tag::compound();
+                stack.set("id", Tag::string("minecraft:stone"));
+                stack.set("count", Tag::int_(1));
+                drop.set("id", Tag::string("minecraft:item"));
+                drop.set("Item", std::move(stack));
+                auto coordinates = Tag::list(TagType::double_);
+                for (auto value : {pos.x, pos.y, pos.z}) coordinates.push(Tag::double_(value));
+                drop.set("Pos", std::move(coordinates));
+                auto list = Tag::list(TagType::compound);
+                list.push(std::move(drop));
+                auto entities = Tag::compound();
+                entities.set("DataVersion", Tag::int_(selected.data_version));
+                entities.set("Position", Tag::int_array({corner.x, corner.z}));
+                entities.set("Entities", std::move(list));
+                write(dir / "entities" / name, region({{corner, std::move(entities)}}));
+            };
+            constexpr Vec3 legal{-world_border, 1, -world_border};
+            set_item(legal);
+            const auto first = anvil::import_world(dir, selected);
+            require(first && first->report.entities == 1 && first->state.overworld().entities.front().position == legal, "legal item");
+            const auto target = dir / "round-trip";
+            require(anvil::export_world(first->state, selected, target).has_value(), "export lower bound");
+            const auto again = anvil::import_world(target, selected);
+            require(again && again->report.entities == 1 && again->state.overworld().entities.front().position == legal, "round trip");
+
+            constexpr auto nan = std::numeric_limits<double>::quiet_NaN();
+            constexpr auto inf = std::numeric_limits<double>::infinity();
+            const auto bad = dir / "invalid";
+            for (const Vec3 pos : {Vec3{world_border, 1, 0}, Vec3{0, 1, world_border}, Vec3{-world_border - 0.2, 1, 0},
+                                   Vec3{0, 1, -world_border - 0.2}, Vec3{nan, 1, 0}, Vec3{0, inf, 0}, Vec3{0, 1, -inf}}) {
+                set_item(pos);
+                require(!anvil::import_world(dir, selected), "outside or non-finite position");
+                const auto drop = anvil::import_world(dir, selected, {.unsupported = anvil::Unsupported::substitute});
+                require(drop && drop->report.unsupported.size() == 1 && drop->report.entities == 0, "report the omission");
+                auto state = first->state;
+                state.level(DimensionId::overworld).entities.front().position = pos;
+                require(!anvil::export_world(state, selected, bad) && !fs::exists(bad) && !fs::exists(bad.string() + ".partial"),
+                        "check the position before locating the entity's chunk");
+            }
+        }
+    });
+
+    suite.run("Anvil border rejects region names that cannot address signed chunk coordinates", [&] {
+        for (const auto pos : {"134217728.0", "0.-134217728", "2147483648.0", "0.-2147483649"}) {
+            const auto dir = hand_made_world(root / pos, {});
+            write(dir / "region" / std::format("r.{}.mca", pos), region({{{0, 0}, chunk({}, {block("minecraft:air")})}}));
+            for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                const auto read_world = anvil::import_world(dir, bundle(), {.unsupported = policy});
+                require(!read_world && read_world.error().contains("region coordinate"), "reject before multiplying or narrowing");
+            }
+        }
+    });
+
+    suite.run("Anvil border checks extreme full columns before block coordinate conversion", [&] {
+        for (const ChunkPos pos : {ChunkPos{INT32_MIN, 0}, ChunkPos{0, INT32_MAX}}) {
+            const auto dir = hand_made_world(root / std::format("extreme-{}", pos.x), {});
+            write(dir / "region" / std::format("r.{}.{}.mca", pos.x >> 5, pos.z >> 5),
+                  region({{pos, chunk(pos, {block("minecraft:stone")})}}));
+            const auto dropped = anvil::import_world(dir, bundle(), {.unsupported = anvil::Unsupported::substitute});
+            require(dropped && dropped->report.chunks == 0 && dropped->report.blocks == 0 &&
+                    dropped->report.unsupported.at("full chunk outside the world") == 1, "skip all cells of an inaccessible column");
+            WorldDump state;
+            state.level(DimensionId::overworld).chunks.push_back({.pos = pos});
+            require(!anvil::export_world(state, bundle(), dir / "bad") && !fs::exists(dir / "bad.partial"), "reject before writing");
+        }
+    });
+
+    suite.run("Anvil border rejects block entities and ticks with wrapped Long coordinates", [&] {
+        for (const auto key : {"block_entities", "block_ticks", "fluid_ticks"})
+            for (const auto axis : {"x", "y", "z"}) {
+                auto column = chunk({}, {block("minecraft:chest")});
+                auto record = Tag::compound();
+                for (auto field : {"x", "y", "z"}) record.set(field, Tag::int_(0));
+                record.set(axis, Tag::long_(4294967296));
+                record.set("t", Tag::int_(1));
+                record.set("i", Tag::string("minecraft:water"));
+                record.set("id", Tag::string("minecraft:chest"));
+                auto list = Tag::list(TagType::compound);
+                list.push(std::move(record));
+                column.set(key, std::move(list));
+                const auto dir = hand_made_world(root / "wide", {{{0, 0}, std::move(column)}});
+                for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                    const auto bad = anvil::import_world(dir, bundle(), {.unsupported = policy});
+                    require(!bad && bad.error().contains("position"), "never wrap a wide coordinate into an existing column");
+                }
+            }
     });
 
     suite.run("Anvil forced chunks use the original per-version tags without generating terrain", [&] {

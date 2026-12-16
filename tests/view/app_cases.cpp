@@ -305,4 +305,43 @@ CIRCUIT_TEST("server fixture commands reject ambiguous actions and invalid toler
     require(run({"fixture", "--check-fixture", path, "--output", path}) == 2, "unused output");
     require(run({"fixture", "--check-fixture", path, "--check-fixture", path}) == 0, "repeatable check");
 }
+
+CIRCUIT_TEST("difficulty uses the configured value on restart before the first tick") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Temp directory;
+        auto c = app::parse_config("difficulty=easy\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        c.world = directory.path;
+        c.version = version;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(c.bundle(), {}).value());
+        {
+            World world(c, *data, World::Open::play);
+            world.commands().admit(SetDifficulty{2}).value();
+            world.advance();
+            require(world.engine().dump().difficulty == 2, "save the changed difficulty");
+        }
+        World world(c, *data, World::Open::play);
+        auto state = world.session_state();
+        require(state.difficulty == 2 && c.difficulty == 1, "replay retained the last setting before startup");
+        view::Sessions::Config settings{2, 2, 1, 64, world.next_ticket(), [&](const auto&) { return world.spawn(); }};
+        settings.data = data;
+        settings.allow_local_commands = true;
+        settings.difficulty = c.difficulty;
+        view::Sessions sessions(c.bundle(), std::move(settings), world.commands());
+        sessions.restore(state);
+        MemoryNetwork network;
+        MemoryOutbox out(network);
+        auto peer = network.connect(c.bundle().protocol);
+        network.admit({peer, {protocol::Uuid{1, 5}.text(), "Alice", false, {}}, "en_us", 2, 127, 1});
+        const server::Wire wire(c.bundle().protocol);
+        const auto command = wire.serverbound(protocol::State::play, "chat_command");
+        sessions.process(network, out, world.engine());
+        const auto next = world.commands().next_admission();
+        network.receive(peer->id(), protocol::Writer().varint(command).string("difficulty easy").take());
+        sessions.process(network, out, world.engine());
+        require(world.commands().next_admission() == next, "the configured value is already visible before the first tick");
+        sessions.prepare_tick(world.engine());
+        world.advance();
+        require(world.engine().dump().difficulty == 1, "startup replaced the saved difficulty");
+    }
+}
 } // namespace

@@ -35,7 +35,7 @@ Feature counts per implementation state, then the number of features with compar
 | V07 RNG and global event order | C0, C2, C4 | 7 | 4 / 4 | 3 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 7 / 7 |
 | V08 Terrain and biomes | C7 | 70 | 0 / 0 | 2 / 2 | 64 / 64 | 4 / 4 | 0 / 0 | 0 / 0 |
 | V09 Structures and decoration | C7, C5 | 6 | 0 / 0 | 0 / 0 | 0 / 0 | 6 / 6 | 0 / 0 | 0 / 0 |
-| V10 Portals and dimension travel | C7 | 43 | 0 / 0 | 16 / 16 | 23 / 23 | 4 / 4 | 0 / 0 | 16 / 16 |
+| V10 Portals and dimension travel | C7 | 43 | 0 / 0 | 17 / 17 | 23 / 23 | 3 / 3 | 0 / 0 | 17 / 17 |
 | V11 Common building blocks | C5 | 1347 | 0 / 0 | 340 / 340 | 1007 / 1007 | 0 / 0 | 0 / 0 | 131 / 131 |
 | V12 Fluids, fire and falling blocks | C3, C5 | 82 | 0 / 0 | 36 / 36 | 46 / 46 | 0 / 0 | 0 / 0 | 21 / 21 |
 | V13 Crops, growth and ecology | C5 | 320 | 0 / 0 | 113 / 118 | 193 / 202 | 0 / 0 | 14 / 0 | 113 / 118 |
@@ -58,7 +58,7 @@ Feature counts per implementation state, then the number of features with compar
 | V30 Data-pack execution | C1, C5, C9 | 8 | 0 / 0 | 1 / 1 | 0 / 0 | 6 / 7 | 1 / 0 | 0 / 0 |
 | V31 Commands and administration | C9 | 117 | 0 / 0 | 3 / 3 | 16 / 20 | 90 / 94 | 8 / 0 | 3 / 3 |
 | V32 Client-visible world state | C10 | 287 | 0 / 0 | 3 / 3 | 67 / 67 | 210 / 216 | 7 / 1 | 2 / 2 |
-| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 0 / 0 | 13 / 13 | 64 / 72 | 8 / 0 | 0 / 0 |
+| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 1 / 1 | 13 / 13 | 63 / 71 | 8 / 0 | 1 / 1 |
 | V34 Save compatibility | C11 | 6 | 1 / 1 | 2 / 2 | 0 / 0 | 2 / 2 | 1 / 1 | 2 / 2 |
 | V35 Version-specific gameplay and optional profiles | C12 | 6 | 0 / 0 | 0 / 0 | 1 / 3 | 3 / 3 | 2 / 0 | 0 / 0 |
 | V36 Integration, endurance and operating limits | C12 | 6 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 |
@@ -129,7 +129,7 @@ Their counts are unknown, not zero.
 
 | Kind | Status | Cases |
 | --- | --- | ---: |
-| black_box | passing | 143 |
+| black_box | passing | 146 |
 | black_box | unsupported | 1 |
 | official_trace | passing | 235 |
 | real_client | passing | 2 |
@@ -242,7 +242,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | --- | --- | --- | --- | --- |
 | Nether portal creation, search, scaling and arrival | C7 | missing, none | missing, none |  |
 | End portals, strongholds and End gateways | C7 | missing, none | missing, none |  |
-| Beds, respawn anchors and spawn points | C6 | missing, none | missing, none | `client/vitals`; Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with PORT1. First generation: its deviations: respawn at the exact world spawn; the target version picks a random position around it |
+| Beds, respawn anchors and spawn points | C6 | partial, compared | partial, compared | `client/player_data`, `client/vitals`, `observation/respawn_radius`; Beds, respawn anchors and respawn locations in other dimensions are not implemented.; Circuit uses its own random sequence, caps the radius at 64 and tries up to 16 loaded columns before falling back to the center. The comparison covers a flat surface and radii 10 and 0. It does not establish the distribution of positions or behavior around obstacles.; With player rules enabled, new players and respawning players use spawnRadius around the overworld spawn. A zero radius selects the center. Reconnecting restores the saved position. The journal records the selected coordinates for replay. |
 | Players and entities changing dimension | C7 | missing, none | missing, none |  |
 
 ### V11 Common building blocks
@@ -485,7 +485,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
-| Command grammar, suggestions and the command tree | C9 | partial, compared | partial, compared | `observation/command_tree`; A declaration describes the syntax available to the client. Some game rules have no gameplay effect yet and /forceload applies only to the overworld.; Other commands are not advertised. General command parsing, server-side suggestions and operator permissions remain incomplete.; With local commands enabled, the server advertises /forceload and /gamerule on join and respawn. The tree includes the selected version's non-experimental rules, integer bounds and column arguments. Without the local command opt-in it contains only the root. |
+| Command grammar, suggestions and the command tree | C9 | partial, compared | partial, compared | `observation/command_tree`, `observation/difficulty_command`; A declaration describes the syntax available to the client. Some game rules have no gameplay effect yet and /forceload applies only to the overworld.; Other commands are not advertised. General command parsing, server-side suggestions and operator permissions remain incomplete.; The server advertises /difficulty, /forceload and /gamerule on join and respawn when local commands are enabled. The tree includes the four difficulty names, column arguments and the selected version's non-experimental game rules with integer bounds. Otherwise the tree has only the root. Players receive the current difficulty in either mode. |
 | Selectors and permission levels | C9 | missing, none | missing, none |  |
 | Command blocks | C9 | missing, none | missing, none |  |
 | Game rules | C9 | partial, compared | partial, compared | `observation/gamerule_command`, `registries/official`; Circuit reports a local error if the spawn ticket would cross the world border or the command queue cannot accept a change.; Some values have no gameplay effect yet. For example, sendCommandFeedback does not control local command replies.; The command requires the local command opt-in. Operator permissions and the general command tree remain incomplete.; The local /gamerule command queries and sets the non-experimental rules of the selected version (52 in 1.21.4 and 55 in 1.21.8). Valid changes are logged as world state and are visible to later queries in the same batch. Replies include the version-specific suggestion and error context. |
@@ -508,7 +508,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
-| Handshake, status, login, compression, encryption and session verification | C10 | missing, none | missing, none | `client/join_message`; Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with NET1, VIEW1. First generation: Checked with protocol clients and the real client against Circuit; the message that a player joined goes to everyone but the newcomer, as on both official servers |
+| Handshake, status, login, compression, encryption and session verification | C10 | partial, compared | partial, compared | `client/join_message`, `observation/server_status`; The live server requires offline login. The network library's encrypted handoff and session verifier have separate tests.; The server list leaves the player sample empty. The comparison covers settled counts and version fields, not the official cache interval or every optional field.; The offline server accepts versioned login, negotiates compression and reports the number of admitted players across listeners. The status response echoes a signed ping. |
 | Configuration phase and reconfiguration | C10 | missing, none | missing, none | Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with NET1, VIEW1. First generation: its deviations: no reconfiguration |
 | Signed chat and chat sessions | C10 | missing, none | missing, none | chat relayed as system messages |
 | Cookies, transfers, server links and custom payloads | C10 | missing, none | missing, none |  |

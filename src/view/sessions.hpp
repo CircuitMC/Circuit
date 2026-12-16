@@ -15,7 +15,8 @@ namespace circuit::server { struct ServerData; }
 namespace circuit::view {
 
 struct AvatarView;
-[[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle);
+[[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
+                                            std::optional<std::uint8_t> difficulty = {});
 
 // Overworld play sessions owned by the simulation thread. The caller owns
 // the command queue, chooses when to advance, and flushes the outbox.
@@ -42,6 +43,8 @@ public:
         // Optional declaration framed once by this server's outbox. Embedders
         // can enable execution without advertising command completions.
         net::Frame local_command_tree{};
+        // The server applies this setting again on startup, before player input.
+        std::optional<std::uint8_t> difficulty{};
     };
 
     struct Player {
@@ -104,7 +107,9 @@ private:
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
     void leave(net::ConnId id, net::Outbox& out);
     static protocol::nbt::Tag display_name(const Player&, bool modern);
-    void declare_commands(const Player& player, net::Outbox& out) const;
+    [[nodiscard]] net::Bytes difficulty_packet() const;
+    void difficulty_command(const Player&, std::string_view input, net::Outbox&);
+    void send_settings(const Player& player, net::Outbox& out) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
     bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
@@ -259,6 +264,7 @@ private:
     const evidence::ContentMapping& mapping_;
     std::optional<server::BlockPalette> palette_;
     Config config_;
+    std::optional<std::uint8_t> difficulty_{config_.difficulty};
     contracts::CommandQueue& commands_;
     server::Wire wire_;
     EntityView view_;

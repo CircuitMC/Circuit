@@ -2,16 +2,20 @@
 #include "columns.hpp"
 #include "checkpoint_format.hpp"
 #include <algorithm>
+#include <circuit/contracts/version.hpp>
 #include <circuit/protocol/codec.hpp>
+#include <cmath>
 #include <format>
 #include <iterator>
+#include <type_traits>
 
 namespace circuit::storage::detail {
 namespace {
 using contracts::ChunkKey;
 using contracts::ChunkPos;
 using gameplay::LevelDump;
-constexpr std::string_view generation_magic = "CIRCGEN\x01";
+constexpr std::string_view generation_magic = "CIRCGEN";
+constexpr std::uint8_t original = 1, with_awaiting = 2;
 
 std::optional<ChunkPos> owner(const gameplay::Entity& e) {
     if (!contracts::within_border(e.position)) return {};
@@ -20,6 +24,46 @@ std::optional<ChunkPos> owner(const gameplay::Entity& e) {
 ChunkPos owner(const LevelDump::PendingTick& tick) { return chunk_of(tick.tick.pos); }
 template <typename T>
 ChunkPos owner(const std::pair<contracts::BlockPos, T>& entry) { return chunk_of(entry.first); }
+
+// A newly spawned entity can land just over a column edge before the
+// destination exists. It stays in the header until first load. A saved,
+// unloaded column already owns its entities and must never use this path.
+bool awaiting_first_load(const Checkpoint& c, contracts::DimensionId dimension, const gameplay::Entity& e,
+                         const ColumnIndex& columns) {
+    const auto pos = owner(e);
+    if (!pos || columns.contains({dimension, *pos}) || e.tick_count || e.returns) return false;
+    const auto cell = contracts::block_of({e.position.x, 0, e.position.z});
+    if (!std::ranges::any_of(contracts::horizontal_directions, [&](auto direction) {
+            const auto neighbor = cell.relative(direction);
+            return contracts::within_border(neighbor) && columns.contains({dimension, chunk_of(neighbor)});
+        })) return false;
+
+    const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
+    if (!bundle) return false;
+    const auto& shape = (*bundle)->shape(dimension);
+    const auto floor = static_cast<double>(shape.min_y) - 131072;
+    const auto ceiling = static_cast<double>(shape.min_y) + shape.height + 4096;
+    const auto kind = static_cast<std::uint8_t>(e.kind);
+    return kind && kind < gameplay::entity_kind_count && e.position.y >= floor && e.position.y < ceiling &&
+           gameplay::valid_velocity(e.velocity) && e.piston_tick <= c.state.time && contracts::finite(e.piston_push) &&
+           std::max({std::abs(e.piston_push.x), std::abs(e.piston_push.y), std::abs(e.piston_push.z)}) <= 0.51 &&
+           e.fall_distance >= 0 && e.fall_distance <= ceiling - floor && !gameplay::entity_payload_fault(e);
+}
+
+// Validate the whole snapshot, including collisions between header and column
+// entities. Identity-aware formats also check UUID occupancy against players.
+Status check_ids(const gameplay::WorldDump& state) {
+    if (state.entity_namespace) {
+        if (const auto ids = entity::restore_occupied_uuids(state); !ids) return std::unexpected(ids.error());
+    } else {
+        std::set<contracts::EntityId> ids;
+        for (const auto& level : state.levels)
+            for (const auto& e : level.entities)
+                if (!e.id.value || e.id.value >= state.next_entity_id || !ids.insert(e.id).second || e.uuid != entity::Uuid{})
+                    return std::unexpected("invalid or duplicate entity id");
+    }
+    return {};
+}
 
 // The same ownership rules apply in both directions. The block-event FIFO
 // stays in the level header because it orders work across columns.
@@ -53,7 +97,7 @@ Status store_column(Filesystem& fs, const Path& root, const std::string& hash, c
 // Remove column-local data from this snapshot, moving just the requested
 // payloads to the encoder. Rebuild the index from current membership so a
 // removed column cannot leak back into the next generation.
-Status split(LevelDump& level, const ColumnIndex& previous, const std::set<ChunkKey>* dirty, ColumnIndex& next,
+Status split(const Checkpoint& c, LevelDump& level, const ColumnIndex& previous, const std::set<ChunkKey>* dirty, ColumnIndex& next,
              std::map<ChunkPos, LevelDump>& changed) {
     for (const auto& chunk : level.chunks) {
         const ChunkKey key{level.dimension, chunk.pos};
@@ -68,17 +112,24 @@ Status split(LevelDump& level, const ColumnIndex& previous, const std::set<Chunk
         }
     }
     level.chunks.clear();
+    std::vector<gameplay::Entity> awaiting;
     const bool ok = visit_lists(level, [&](auto& list, auto member) {
         for (auto& item : list) {
             const std::optional<ChunkPos> pos = owner(item);
             if (!pos) return false;
             if (const auto it = changed.find(*pos); it != changed.end()) (it->second.*member).push_back(std::move(item));
-            else if (!next.contains({level.dimension, *pos})) return false;
+            else if (!next.contains({level.dimension, *pos})) {
+                if constexpr (std::is_same_v<std::remove_cvref_t<decltype(item)>, gameplay::Entity>) {
+                    if (!awaiting_first_load(c, level.dimension, item, next)) return false;
+                    awaiting.push_back(std::move(item));
+                } else return false;
+            }
         }
         list.clear();
         return true;
     });
     if (!ok) return std::unexpected("entry outside its column");
+    level.entities = std::move(awaiting);
     return {};
 }
 } // namespace
@@ -88,14 +139,14 @@ std::string column_name(std::string_view sha) { return std::format("col-{}.bin",
 std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation, Checkpoint c,
                                                     const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
                                                     std::set<std::string>& damaged) {
-    if (c.state.entity_namespace) {
-        if (const auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
-    }
+    if (auto ok = check_ids(c.state); !ok) return std::unexpected(ok.error());
     Generation result;
+    auto version = original;
     const auto format = c.rules_id == contracts::player_rules ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
     for (auto& level : c.state.levels) {
         std::map<ChunkPos, LevelDump> changed;
-        if (auto ok = split(level, previous, dirty, result.columns, changed); !ok) return std::unexpected(ok.error());
+        if (auto ok = split(c, level, previous, dirty, result.columns, changed); !ok) return std::unexpected(ok.error());
+        if (!level.entities.empty()) version = with_awaiting;
         for (const auto& [pos, column] : changed) {
             const auto bytes = encode_column(column, format);
             if (const auto ok = decode_column(bytes, {level.dimension, pos}, format); !ok) return std::unexpected(ok.error());
@@ -107,7 +158,7 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     const auto header = encode_checkpoint(c);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
-    w.raw(protocol::as_bytes(generation_magic)).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
+    w.raw(protocol::as_bytes(generation_magic)).u8(version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
     w.varint(static_cast<std::int32_t>(result.columns.size()));
     for (const auto& [key, hash] : result.columns)
         w.u8(static_cast<std::uint8_t>(key.dimension)).i32(key.pos.x).i32(key.pos.z).string(hash, 64);
@@ -120,8 +171,10 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
                                                    bool& unsupported, std::set<std::string>& damaged) {
     protocol::Reader r(bytes);
     const auto magic = r.raw(generation_magic.size());
+    const auto version = r.u8();
     const auto serial = r.i64();
-    if (!magic || !std::ranges::equal(*magic, protocol::as_bytes(generation_magic))) {
+    if (!magic || !std::ranges::equal(*magic, protocol::as_bytes(generation_magic)) ||
+        (version != original && version != with_awaiting)) {
         unsupported = true;
         return std::unexpected("unsupported generation format");
     }
@@ -136,9 +189,13 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     auto result = decode_header(*header, {});
     if (!result) return std::unexpected(result.error());
     auto& state = result->state;
-    for (auto& level : state.levels)
+    std::map<contracts::DimensionId, std::vector<gameplay::Entity>> awaiting;
+    for (auto& level : state.levels) {
+        if (version == with_awaiting && !level.entities.empty()) awaiting[level.dimension].swap(level.entities);
         if (!level.chunks.empty() || !visit_lists(level, [](const auto& list, auto) { return list.empty(); }))
             return std::unexpected("column payload inside world header");
+    }
+    if (version == with_awaiting && awaiting.empty()) return std::unexpected("missing awaiting entities");
     const auto count = r.length(std::size_t{1} << 28, 74); // dimension, position, prefixed hash
     if (!count) return std::unexpected("invalid column count");
     for (std::size_t i = 0; i < *count; ++i) {
@@ -176,10 +233,15 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         columns.emplace(key, *hash);
     }
     if (r.remaining()) return std::unexpected("trailing generation data");
-    gameplay::canonicalize(state);
-    if (state.entity_namespace) {
-        if (const auto ids = entity::restore_occupied_uuids(state); !ids) return std::unexpected(ids.error());
+    for (auto& [dimension, pending] : awaiting) {
+        auto& target = state.level(dimension).entities;
+        for (auto& e : pending) {
+            if (!awaiting_first_load(*result, dimension, e, columns)) return std::unexpected("invalid awaiting entity");
+            target.push_back(std::move(e));
+        }
     }
+    if (auto ok = check_ids(state); !ok) return std::unexpected(ok.error());
+    gameplay::canonicalize(state);
     return result;
 }
 
