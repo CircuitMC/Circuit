@@ -21,7 +21,11 @@ By default, new overworld columns have one stone layer. For a layered surface, c
 
 The default rules check basic movement distance and world boundaries. Players keep their inventory across a saved restart and return to the world spawn on each login. The default mode is survival. Set `game-mode=creative` in a configuration file for creative inventory actions. Players can use their inventory, recipe book and workstations. Full survival gameplay remains under development.
 
-The server list shows the configured player limit and the number of admitted players. The count updates after processing each batch of input and player updates. Pending logins, status queries and refused connections do not occupy player slots. The server list omits player names and UUIDs.
+The server list shows the configured player limit and the number of admitted players. The count updates after processing each batch of input and player updates. Pending logins, status queries and refused connections do not occupy player slots.
+
+By default, the server list also shows a shuffled sample of up to 12 players. Only players who allow server listings on their current connection share their name and UUID. Everyone else in the sample appears as `Anonymous Player` with a zero UUID. If the server is empty or `hide-online-players=true`, the response omits the sample and still includes the player count.
+
+A join or departure refreshes the sample at the end of the batch. Otherwise the server refreshes it about every five seconds. If you turn off listings in the client, your previous entry can remain visible until the next refresh.
 
 When the published count reaches the limit, the server sends a translated full-server message during login, before negotiating compression. This applies even when reconnecting with the same name. If multiple players finish joining together, the simulation checks capacity again before admitting each player.
 
@@ -71,6 +75,7 @@ game-rule.spawnChunkRadius=1
 | `bind-address`, `port` | `127.0.0.1`, `25565` | Listening address and port |
 | `online-mode` | `true` | Startup requires `--offline` or `online-mode=false` |
 | `motd` | `A Circuit server` | Server-list text |
+| `hide-online-players` | `false` | Omit the player sample from server-list responses |
 | `max-players`, `max-connections` | 20, 256 | Players in play and total open sockets including login and status |
 | `compression-threshold` | 256 | Bytes before compression, or `-1` to disable |
 | `max-queued-bytes` | 16777216 | Output limit per connection |

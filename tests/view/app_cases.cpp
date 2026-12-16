@@ -35,6 +35,15 @@ template<class F> bool fails(F f) {
     return false;
 }
 
+CIRCUIT_TEST("server listing visibility defaults to open and requires an explicit boolean") {
+    require(!app::parse_config("").hide_online_players, "the sample is enabled by default");
+    require(app::parse_config("hide-online-players=true").hide_online_players, "suppress the status sample");
+    require(!app::parse_config("hide-online-players=false").hide_online_players, "enable the status sample");
+    for (auto bad : {"", "1", "yes", "False", "true "})
+        require(fails([&] { (void)app::parse_config(std::string("hide-online-players=") + bad); }),
+                "only lowercase true or false is accepted");
+}
+
 CIRCUIT_TEST("server config uses explicit offline mode, versioned rules and bounded values") {
     const auto defaults = app::parse_config("");
     require(!defaults.offline && defaults.address == "127.0.0.1" && !defaults.entity_namespace && !defaults.allow_local_commands, "safe defaults");

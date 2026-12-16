@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cmath>
 #include <iostream>
+#include <random>
 #include <stdexcept>
 #include <thread>
 
@@ -30,6 +31,9 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
     listener.data = data;
     const auto online = std::make_shared<std::atomic_uint32_t>(0);
     listener.online_players = online;
+    const auto listing = std::make_shared<net::PlayerListingSource>();
+    listener.player_listing = listing;
+    std::mt19937 listing_random(std::random_device{}());
     net::BoundedInbox inbox({.sessions = config.connections});
     net::Server server({{config.address, config.port}}, inbox, listener, true);
     auto out = server.outbox();
@@ -42,9 +46,15 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
                                config.player_rules,
                                config.allow_local_commands ? out->share(view::local_command_tree(bundle, config.difficulty))
                                                            : net::Frame{},
-                               config.difficulty},
+                               config.difficulty, config.hide_online_players},
                       world.commands());
     sessions.restore(world.session_state());
+    const auto publish_listing = [&] {
+        if (auto snapshot = sessions.refresh_listing(listing_random)) {
+            online->store(snapshot->online, std::memory_order_relaxed);
+            listing->store(std::move(snapshot), std::memory_order_release);
+        }
+    };
     const auto take = [&] {
         sessions.process(inbox, *out, engine, [&](auto, const Sessions::Player& p, const server::Intent& intent) {
             const auto* move = std::get_if<server::intent::Move>(&intent);
@@ -64,6 +74,7 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
     std::cerr << "Offline mode accepts unverified player identities.\n";
     if (config.allow_local_commands) std::cerr << "Local commands are enabled for every connected player.\n";
     if (config.world.empty()) std::cerr << "No world directory configured. This world will not be saved.\n";
+    publish_listing();
     server.start();
     const auto& bound = server.endpoints().front();
     std::cout << "Serving " << bundle.id << " strict offline at " << bound.address << ":" << bound.port
@@ -81,8 +92,8 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
                 world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.save_forced_chunks());
         }
         sessions.publish(engine, *out);
-        // Publishing can retire a player. Count after both phases, even while paused.
-        online->store(static_cast<std::uint32_t>(sessions.size()), std::memory_order_relaxed);
+        // Publishing can retire a player. Sample after both phases, even while paused.
+        publish_listing();
         out->flush();
         std::this_thread::sleep_until(next);
     }
@@ -91,6 +102,7 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
     server.stop();
     take();
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
+    publish_listing();
     if (world.commands().size()) advance();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.save_forced_chunks());
     std::cout << "Stopped at tick " << engine.time() << std::endl;

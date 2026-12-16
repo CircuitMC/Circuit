@@ -8,6 +8,7 @@
 #include <deque>
 #include <functional>
 #include <memory>
+#include <random>
 #include <tuple>
 
 namespace circuit::server { struct ServerData; }
@@ -45,6 +46,7 @@ public:
         net::Frame local_command_tree{};
         // The server applies this setting again on startup, before player input.
         std::optional<std::uint8_t> difficulty{};
+        bool hide_online_players{};
     };
 
     struct Player {
@@ -84,6 +86,11 @@ public:
     [[nodiscard]] std::uint64_t next_ticket() const { return next_ticket_; }
     [[nodiscard]] bool save_forced_chunks() const { return save_forced_chunks_; }
     [[nodiscard]] const Player* find(net::ConnId id) const;
+
+    // Call after publish(), even during a freeze. A null result keeps
+    // the previous immutable snapshot. The caller owns a status-only RNG.
+    [[nodiscard]] std::shared_ptr<const net::PlayerListing> refresh_listing(
+        std::mt19937& random, Clock::time_point now = Clock::now());
 
     // Only pass positions accepted by the movement rules. Raw client
     // movement never moves a player's tickets or camera by itself.
@@ -276,6 +283,9 @@ private:
     std::map<std::pair<std::uint16_t, std::uint32_t>, std::uint32_t> latest_;
     std::map<net::ConnId, Player> players_;
     std::map<protocol::Uuid, net::ConnId> online_;
+    // Connection IDs can be reused and do not record admission order.
+    std::vector<net::ConnId> listing_order_;
+    std::optional<Clock::time_point> listed_at_;
     // An old connection can leave before its last commands reach the
     // simulation. Carry the selected slot, mode and need for a position
     // verdict across this boundary, never the proposed coordinates.

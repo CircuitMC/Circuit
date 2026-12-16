@@ -99,6 +99,7 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "entity-namespace") entity_namespace = world_namespace(value);
     else if (key == "game-version") version = value;
     else if (key == "motd") motd = value;
+    else if (key == "hide-online-players") hide_online_players = choice(value, {"false", "true"}) == 1;
     else if (key == "online-mode") offline = choice(value, {"true", "false"}) == 1;
     else if (key == "game-mode") game_mode = choice(value, {"survival", "creative"});
     else if (key == "difficulty") difficulty = choice(value, {"peaceful", "easy", "normal", "hard"});
