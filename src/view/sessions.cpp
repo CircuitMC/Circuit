@@ -78,6 +78,13 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         config_.simulation_distance > bundle.limits.max_simulation_distance ||
         std::max(config_.view_distance, config_.simulation_distance) + 2 > bundle.limits.max_load_radius)
         throw std::invalid_argument("invalid session configuration");
+    const auto* game = config_.data ? config_.data->game.get() : nullptr;
+    const auto wear = [](const auto& entry) { return !entry.second.item_damage.empty(); };
+    if (!game || !game->enchantments_of || std::ranges::none_of(game->enchantment_effects, wear)) config_.tool_seed.reset();
+    else if (!config_.tool_seed) {
+        std::random_device source;
+        config_.tool_seed = std::uniform_int_distribution<std::uint64_t>{}(source);
+    }
 }
 
 const Sessions::Player* Sessions::find(ConnId id) const {

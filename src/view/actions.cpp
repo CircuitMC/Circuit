@@ -59,9 +59,63 @@ std::vector<ConnId> Sessions::nearby(Vec3 center, double distance) const {
     return result;
 }
 
+const ItemStack& Sessions::Client::tool(std::uint8_t slot) const {
+    if (!pending_hands) return items[slot];
+    if (pending_hands->slots) {
+        const auto& known = (*pending_hands->slots)[slot - hotbar_first];
+        if (known) return *known;
+    }
+    // An unresolved replacement must not inherit the old tool's effects.
+    static const ItemStack empty{};
+    return empty;
+}
+
+Sessions::Client::HandSlots& Sessions::Client::hands(std::uint64_t admission) {
+    if (!pending_hands) {
+        auto slots = std::make_unique<HandSlots>();
+        std::copy(items.begin() + hotbar_first, items.end(), slots->begin());
+        pending_hands = Hands{admission, std::move(slots)};
+    } else {
+        pending_hands->through = admission;
+        if (!pending_hands->slots) pending_hands->slots = std::make_unique<HandSlots>();
+    }
+    return *pending_hands->slots;
+}
+
+bool Sessions::spare_tool(const Player& p, std::uint8_t slot, bool block_use) const {
+    if (!config_.tool_seed || p.profile.game_mode != 0) return false;
+    const auto& held = clients_.at(p.id).tool(slot);
+    if (held.empty() || held.components.empty()) return false;
+    if (block_use && held.item != gameplay::items::shears && held.item != gameplay::items::flint_and_steel) return false;
+    const auto* info = gameplay::items::info(held.item);
+    if (!info || !info->max_damage) return false;
+
+    // Each action may cost one point. Only the outcome crosses into the
+    // command log. Derive a separate stream so no other draws are shifted.
+    const auto& game = *config_.data->game;
+    const auto key = p.key();
+    auto random = gameplay::Rng::derive({*config_.tool_seed, key.hi, key.lo, commands_.next_admission()});
+    for (const auto& [id, level] : game.enchantments_of(held.components, false)) {
+        const auto it = game.enchantment_effects.find(id);
+        if (level <= 0 || it == game.enchantment_effects.end()) continue;
+        for (const auto& effect : it->second.item_damage) {
+            if (effect.requirement && !effect.requirement->matches(info->name)) continue;
+            const float draw = static_cast<float>(random.next() >> 40) * 0x1p-24f;
+            if (draw < effect.chance.at(level)) return true;
+        }
+    }
+    return false;
+}
+
 void Sessions::admit(CommandBody body, Action&& action) {
+    // The outcome of a menu operation depends on state at application.
+    // A client prediction cannot authorize an exemption on its replacement.
+    const bool menu = config_.tool_seed && (std::holds_alternative<ContainerClick>(body) ||
+        std::holds_alternative<CloseContainer>(body) || std::holds_alternative<PlaceRecipe>(body) ||
+        std::holds_alternative<ContainerButton>(body));
     const auto admission = commands_.admit(std::move(body), level);
     if (!admission) throw std::overflow_error("play command admission failed");
+    if (menu) clients_.at(action.id).pending_hands = Client::Hands{*admission};
     actions_.emplace(*admission, std::move(action));
 }
 
@@ -83,12 +137,21 @@ std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runti
 float Sessions::dig_progress(const Player& p, BlockPos at, const runtime::Engine& engine) const {
     bool ground = true, submerged = false;
     const auto* data = config_.data ? config_.data->game.get() : nullptr;
+    const auto& client = clients_.at(p.id);
+    const auto slot = static_cast<std::uint8_t>(hotbar_first + p.held);
+    const auto& tool = client.tool(slot);
     gameplay::DigEffects effects;
     if (avatars()) {
         auto current = engine.player(p.key());
         if (!current || !current->avatar || current->avatar->living.dead) return 0;
         ground = current->avatar->on_ground;
         current->avatar->held = p.held;
+        if (client.pending_hands) {
+            // Only the local snapshot changes. Mining attributes and wear
+            // must see the same tools, including a swap before publication.
+            current->slots[slot] = tool;
+            current->slots[offhand_slot] = client.tool(offhand_slot);
+        }
         effects = gameplay::player::dig_effects(*current, data);
         auto point = eye(p);
         point.y -= 1.0 / 9.0;
@@ -98,7 +161,7 @@ float Sessions::dig_progress(const Player& p, BlockPos at, const runtime::Engine
         submerged = height > 0 && cell.y + static_cast<double>(height) > point.y;
     }
     return gameplay::destroy_progress(engine.block(level, at).value_or(gameplay::blocks::air()),
-                                     clients_.at(p.id).items[hotbar_first + p.held], ground, submerged, data, effects);
+                                     tool, ground, submerged, data, effects);
 }
 
 void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& intent,
@@ -176,11 +239,22 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         }
         Action action{id};
         action.creative_slot = {slot, stack(item)};
+        const auto admission = commands_.next_admission();
         admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, std::move(action));
+        if (config_.tool_seed && slot >= hotbar_first) {
+            const auto* info = gameplay::items::info(item.item);
+            if (item.empty() || (info && item.count <= info->max_stack && item.damage <= info->max_damage))
+                client.hands(admission)[slot - hotbar_first] = item;
+        }
         return;
     } else if (const auto* dig = std::get_if<input::Dig>(&intent)) {
         if (dig->status == 6) {
+            const auto admission = commands_.next_admission();
             admit(SwapHands{p.key(), hand}, {id});
+            if (config_.tool_seed) {
+                auto& slots = client.hands(admission);
+                std::swap(slots[hand - hotbar_first], slots[offhand_slot - hotbar_first]);
+            }
             return;
         }
         if (dig->status == 3 || dig->status == 4) {
@@ -192,7 +266,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             Action action{id};
             action.hand = hand;
             action.dropped = true;
+            const auto admission = commands_.next_admission();
             admit(DropItem{p.key(), hand, dig->status == 3, position, velocity}, std::move(action));
+            if (config_.tool_seed) client.hands(admission)[hand - hotbar_first].reset();
             return;
         }
         client.acknowledgements.push_back(dig->sequence);
@@ -218,7 +294,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             }
             client.digging.reset();
         }
-        admit(PlayerBreak{p.key(), at, !creative, hand}, {id, {at}});
+        admit(PlayerBreak{p.key(), at, !creative, hand, spare_tool(p, hand, false)}, {id, {at}});
         return;
     } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {
         client.acknowledgements.push_back(use->sequence);
@@ -251,6 +327,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
                           cursor(use->cursor_y), cursor(use->cursor_z), yaw};
+        command.spared = spare_tool(p, command.slot, true);
         client.hit = Client::Hit{engine.time(), command.slot, client.items[command.slot].item,
                                  {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
         admit(command, {id, {at, beside}});
@@ -316,7 +393,8 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
                 !view_.columns().watching(id, {level, chunk_of(at)})) {
                 request.reset();
             } else if (dig_progress(p, at, engine) * static_cast<float>(engine.time() - request->start + 1) >= 1) {
-                admit(PlayerBreak{p.key(), at, true, static_cast<std::uint8_t>(hotbar_first + p.held)}, {id, {at}});
+                const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
+                admit(PlayerBreak{p.key(), at, true, hand, spare_tool(p, hand, false)}, {id, {at}});
                 request.reset();
             }
         }
