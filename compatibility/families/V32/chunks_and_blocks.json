@@ -6,10 +6,14 @@
     "CI1"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "cases": [
     "client/redstone",
-    "realclient/redstone"
+    "realclient/redstone",
+    "observation/view_distance"
   ],
-  "note": "Player sessions and view updates are available. Full official comparisons across loading, movement, lighting and restart remain open."
+  "note": "Player sessions send visible columns in batches. Movement and preference changes retire columns outside the new footprint, including while simulation is paused.",
+  "deviations": [
+    "The coordinate comparison does not cover the full column payload, exact batch timing or every block interaction acknowledgement."
+  ]
 }

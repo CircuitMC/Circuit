@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/session_cases.cpp and tests/net/listener_cases.cpp",
+  "status": "passing",
+  "description": "Up to 16 simultaneous local players joined, changed listing preferences, left and rejoined. Each server returned 548 responses per release and visibility setting. Checks cover the count, omission of empty and hidden samples, anonymized profiles, the shuffled consecutive window of up to twelve players and refreshes at about five seconds. The comparison allows different random orders and transient cached counts."
+}

@@ -9,9 +9,11 @@
   "evidence": "compared",
   "cases": [
     "observation/command_tree",
-    "observation/difficulty_command"
+    "observation/difficulty_command",
+    "observation/time_command",
+    "observation/weather_command"
   ],
-  "note": "The server advertises /difficulty, /forceload and /gamerule on join and respawn when local commands are enabled. The tree includes the four difficulty names, column arguments and the selected version's non-experimental game rules with integer bounds. Otherwise the tree has only the root. Players receive the current difficulty in either mode.",
+  "note": "With local commands enabled, the server advertises /difficulty, /forceload, /gamerule, /time and /weather on join and respawn. Versioned declarations retain shared arguments, time minima and game-rule bounds. With local commands disabled the declaration has only a root.",
   "deviations": [
     "Other commands are not advertised. General command parsing, server-side suggestions and operator permissions remain incomplete.",
     "A declaration describes the syntax available to the client. Some game rules have no gameplay effect yet and /forceload applies only to the overworld."

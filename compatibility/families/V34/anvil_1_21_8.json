@@ -14,7 +14,7 @@
   "absent_reason": {
     "java-1.21.4": "DataVersion 4440 is the 1.21.8 format"
   },
-  "note": "Every block state; item components with a save form; container names; block entities of blocks without rules kept as saved; modeled entities and scheduled ticks. Permanent overworld marks round-trip through level 31 minecraft:forced records in the tickets list.",
+  "note": "Every block state; item components with a save form; container names; block entities of blocks without rules kept as saved; modeled entities and scheduled ticks. Permanent overworld marks round-trip through level 31 minecraft:forced records in the tickets list. Item conversion preserves both finite float words of dropped-item yaw and pitch across native saves, including items awaiting their first column load.",
   "cases": [
     "anvil/showcase",
     "anvil/components",

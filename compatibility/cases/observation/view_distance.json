@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/session_cases.cpp and tests/view/watcher_cases.cpp",
+  "status": "passing",
+  "description": "A protocol client changed view preferences and moved across positive and negative column boundaries. At limits 4 and 32 the same 134 settled observations across the two releases matched the official servers, with 9,800 sent and 9,332 retired coordinates. At radius 4 the initial set contains 117 columns and moving one column along an axis replaces 11. The comparison checks sets at each boundary, without assuming identical packet batches or wall-clock timing."
+}

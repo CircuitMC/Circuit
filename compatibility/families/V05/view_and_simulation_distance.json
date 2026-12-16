@@ -6,9 +6,13 @@
     "CH1"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "cases": [
-    "observation/chunk_levels"
+    "observation/chunk_levels",
+    "observation/view_distance"
   ],
-  "note": "Player sessions and view updates are available. Full official comparisons across loading, movement, lighting and restart remain open."
+  "note": "The server's loading ticket retains the configured view distance. The camera uses the player's preference clamped to the server limit, with a minimum of two. Changing the preference leaves the simulation ticket alone.",
+  "deviations": [
+    "The measured player footprints cover stable states. The full ticket-level comparison, lighting transitions and restart sequences remain open."
+  ]
 }
