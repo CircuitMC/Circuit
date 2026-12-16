@@ -153,6 +153,15 @@ Vec3 Sessions::spawn_point(Vec3 home, const runtime::Engine& engine) {
     return home;
 }
 
+void Sessions::declare_commands(const Player& p, net::Outbox& out) const {
+    if (config_.allow_local_commands) {
+        out.send(p.id, wire_.entity_event(p.number, 28));
+        const auto& tree = config_.local_command_tree;
+        if (tree && !tree->empty()) return out.send(p.id, tree);
+    }
+    out.send(p.id, wire_.empty_commands());
+}
+
 void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine) {
     const auto slot = std::pair{id.reactor, id.slot};
     if (const auto it = latest_.find(slot); it != latest_.end()) {
@@ -247,8 +256,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
         if (has_book()) out.send(id, recipe_data());
-        if (config_.allow_local_commands) out.send(id, wire_.entity_event(p.number, 28));
-        out.send(id, wire_.empty_commands());
+        declare_commands(p, out);
         if (has_book()) book_start(p, inventory.value_or(gameplay::PlayerInventory{}), out);
         const auto base = block_of(home);
         out.send(id, wire_.spawn_position({base.x, base.y, base.z}, 0));
@@ -408,8 +416,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             out.send(id, wire_.set_experience(inventory->xp_progress, inventory->xp_level, inventory->xp_total));
             out.send(id, spawn);
             out.send(id, wire_.game_event(13, 0));
-            if (config_.allow_local_commands) out.send(id, wire_.entity_event(p.number, 28));
-            out.send(id, wire_.empty_commands());
+            declare_commands(p, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
         }

@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/command_tree_cases.cpp",
+  "status": "passing",
+  "description": "The official operator command packets were restricted to the forceload and gamerule branches. Retained nodes were renumbered in their original order, preserving shared arguments. Ten live TCP packets matched byte for byte across the two versions. Each version was checked on join for all four combinations of allow-local-commands and player-rules, and on respawn with both enabled. Tests pin the projected packet (107 nodes in 1.21.4 and 122 in 1.21.8) and check the empty root when declarations are disabled."
+}

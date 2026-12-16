@@ -5,7 +5,14 @@
     "VIEW1",
     "CD1"
   ],
-  "impl": "missing",
-  "evidence": "none",
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1. First generation: its deviations: a few chat commands with an empty command tree"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/command_tree"
+  ],
+  "note": "With local commands enabled, the server advertises /forceload and /gamerule on join and respawn. The tree includes the selected version's non-experimental rules, integer bounds and column arguments. Without the local command opt-in it contains only the root.",
+  "deviations": [
+    "Other commands are not advertised. General command parsing, server-side suggestions and operator permissions remain incomplete.",
+    "A declaration describes the syntax available to the client. Some game rules have no gameplay effect yet and /forceload applies only to the overworld."
+  ]
 }
