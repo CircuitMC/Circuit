@@ -356,6 +356,36 @@ int main() {
         }
     });
 
+    suite.run("configuration tags bind dialog names only after filters and overrides", [] {
+        TempDir dir;
+        const auto base = dir.path / "base", cut = dir.path / "cut", extra = dir.path / "extra";
+        write(base / "pack.mcmeta", meta(81));
+        write(cut / "pack.mcmeta", R"({"pack":{"pack_format":81},"filter":{"block":[{"path":"^dialog/"}]}})");
+        write(extra / "pack.mcmeta", meta(81));
+        const auto dialog = "data/minecraft/dialog/quick_actions.json", tag = "data/a/tags/dialog/choices.json";
+        write(base / dialog, "{}");
+        write(base / tag, R"({"values":["quick_actions"]})");
+        const data::RegistryLookup dialogs = [](auto registry, auto entry) -> std::optional<bool> {
+            return registry == "dialog" && (entry.empty() || entry == "minecraft:quick_actions");
+        };
+        const auto load = [&] { return data::DataPacks::load(bundle(), {{}, {base, cut, extra}}, dialogs); };
+        const auto required = load();
+        require(!required && required.error().contains("minecraft:quick_actions"), "a filtered required entry fails resolution");
+        write(base / tag, R"({"values":[{"id":"quick_actions","required":false}]})");
+        const auto optional = load();
+        require(optional && optional->ordered_tag("dialog", "a:choices") && optional->ordered_tag("dialog", "a:choices")->empty(),
+                "a filtered optional entry is absent");
+        write(extra / dialog, "{}");
+        const auto restored = load();
+        require(restored && restored->ordered_tag("dialog", "a:choices") &&
+                *restored->ordered_tag("dialog", "a:choices") == std::vector<std::string>{"minecraft:quick_actions"},
+                "a later pack can restore a known resource");
+        write(extra / "data/minecraft/dialog/unknown.json", "{}");
+        write(base / tag, R"({"values":["unknown"]})");
+        const auto unknown = load();
+        require(!unknown && unknown.error().contains("minecraft:unknown"), "existence does not override the registry lookup");
+    });
+
     suite.run("pack filters reject malformed rules, unsupported expressions and excess work", [] {
         TempDir dir;
         const auto lower = dir.path / "lower.zip", upper = dir.path / "upper";

@@ -16,16 +16,13 @@ namespace {
 // - mob and painting variants: the pages cited at each registry. The 1.21.8
 //   client requires these registries to be non-empty.
 // Entries are sent without data to clients that share the "minecraft:core"
-// pack. Their order defines the numeric ids; the first entry of each registry
-// is the one the server uses.
+// pack. The registry packet order and the IDs within each registry follow
+// configuration observed on the official servers. The minimal registries
+// sent with data have their own IDs.
 const std::vector<RegistryEntries> registries_772{
-    {"minecraft:dimension_type",
-     {
-        "minecraft:overworld", "minecraft:overworld_caves", "minecraft:the_nether", "minecraft:the_end",
-     }},
     {"minecraft:worldgen/biome",
      {
-        "minecraft:plains", "minecraft:badlands", "minecraft:bamboo_jungle", "minecraft:basalt_deltas",
+        "minecraft:badlands", "minecraft:bamboo_jungle", "minecraft:basalt_deltas",
         "minecraft:beach", "minecraft:birch_forest", "minecraft:cherry_grove", "minecraft:cold_ocean",
         "minecraft:crimson_forest", "minecraft:dark_forest", "minecraft:deep_cold_ocean", "minecraft:deep_dark",
         "minecraft:deep_frozen_ocean", "minecraft:deep_lukewarm_ocean", "minecraft:deep_ocean", "minecraft:desert",
@@ -35,13 +32,94 @@ const std::vector<RegistryEntries> registries_772{
         "minecraft:jagged_peaks", "minecraft:jungle", "minecraft:lukewarm_ocean", "minecraft:lush_caves",
         "minecraft:mangrove_swamp", "minecraft:meadow", "minecraft:mushroom_fields", "minecraft:nether_wastes",
         "minecraft:ocean", "minecraft:old_growth_birch_forest", "minecraft:old_growth_pine_taiga",
-        "minecraft:old_growth_spruce_taiga", "minecraft:pale_garden", "minecraft:river", "minecraft:savanna",
+        "minecraft:old_growth_spruce_taiga", "minecraft:pale_garden", "minecraft:plains", "minecraft:river", "minecraft:savanna",
         "minecraft:savanna_plateau", "minecraft:small_end_islands", "minecraft:snowy_beach", "minecraft:snowy_plains",
         "minecraft:snowy_slopes", "minecraft:snowy_taiga", "minecraft:soul_sand_valley", "minecraft:sparse_jungle",
         "minecraft:stony_peaks", "minecraft:stony_shore", "minecraft:sunflower_plains", "minecraft:swamp",
         "minecraft:taiga", "minecraft:the_end", "minecraft:the_void", "minecraft:warm_ocean",
         "minecraft:warped_forest", "minecraft:windswept_forest", "minecraft:windswept_gravelly_hills",
         "minecraft:windswept_hills", "minecraft:windswept_savanna", "minecraft:wooded_badlands",
+     }},
+    {"minecraft:chat_type",
+     {
+        "minecraft:chat", "minecraft:emote_command", "minecraft:msg_command_incoming",
+        "minecraft:msg_command_outgoing", "minecraft:say_command", "minecraft:team_msg_command_incoming",
+        "minecraft:team_msg_command_outgoing",
+     }},
+    // minecraft.wiki "Smithing" revision 3820533 (trim materials and patterns,
+    // the same in 1.21.4 and 1.21.8). Their definitions refer to no tags.
+    {"minecraft:trim_pattern",
+     {
+        "minecraft:bolt", "minecraft:coast", "minecraft:dune", "minecraft:eye", "minecraft:flow", "minecraft:host",
+        "minecraft:raiser", "minecraft:rib", "minecraft:sentry", "minecraft:shaper", "minecraft:silence",
+        "minecraft:snout", "minecraft:spire", "minecraft:tide", "minecraft:vex", "minecraft:ward", "minecraft:wayfinder",
+        "minecraft:wild",
+     }},
+    {"minecraft:trim_material",
+     {
+        "minecraft:amethyst", "minecraft:copper", "minecraft:diamond", "minecraft:emerald", "minecraft:gold",
+        "minecraft:iron", "minecraft:lapis", "minecraft:netherite", "minecraft:quartz", "minecraft:redstone",
+        "minecraft:resin",
+     }},
+    // minecraft.wiki "Wolf" (Variants) revision 3171446
+    {"minecraft:wolf_variant",
+     {
+        "minecraft:ashen", "minecraft:black", "minecraft:chestnut", "minecraft:pale", "minecraft:rusty",
+        "minecraft:snowy", "minecraft:spotted", "minecraft:striped", "minecraft:woods",
+     }},
+    // minecraft.wiki "Wolf" (Sound Variants) revision 3171446
+    {"minecraft:wolf_sound_variant",
+     {
+        "minecraft:angry", "minecraft:big", "minecraft:classic", "minecraft:cute", "minecraft:grumpy",
+        "minecraft:puglin", "minecraft:sad",
+     }},
+    // minecraft.wiki "Pig" revision 3159133
+    {"minecraft:pig_variant",
+     {
+        "minecraft:cold", "minecraft:temperate", "minecraft:warm",
+     }},
+    // minecraft.wiki "Frog" revision 3166353
+    {"minecraft:frog_variant",
+     {
+        "minecraft:cold", "minecraft:temperate", "minecraft:warm",
+     }},
+    // minecraft.wiki "Cat" revision 3166263
+    {"minecraft:cat_variant",
+     {
+        "minecraft:all_black", "minecraft:black", "minecraft:british_shorthair", "minecraft:calico",
+        "minecraft:jellie", "minecraft:persian", "minecraft:ragdoll", "minecraft:red", "minecraft:siamese",
+        "minecraft:tabby", "minecraft:white",
+     }},
+    // minecraft.wiki "Cow" revision 3166539
+    {"minecraft:cow_variant",
+     {
+        "minecraft:cold", "minecraft:temperate", "minecraft:warm",
+     }},
+    // minecraft.wiki "Chicken" revision 3170487 (temperate, warm and cold chickens)
+    {"minecraft:chicken_variant",
+     {
+        "minecraft:cold", "minecraft:temperate", "minecraft:warm",
+     }},
+    // minecraft.wiki "Painting" (Canvases) revision 3164308, with the four
+    // element paintings it lists as unplaceable (earth, wind, fire, water);
+    // they were missing until the official servers' registries showed them.
+    {"minecraft:painting_variant",
+     {
+        "minecraft:alban", "minecraft:aztec", "minecraft:aztec2", "minecraft:backyard", "minecraft:baroque",
+        "minecraft:bomb", "minecraft:bouquet", "minecraft:burning_skull", "minecraft:bust", "minecraft:cavebird",
+        "minecraft:changing", "minecraft:cotan", "minecraft:courbet", "minecraft:creebet", "minecraft:dennis",
+        "minecraft:donkey_kong", "minecraft:earth", "minecraft:endboss", "minecraft:fern", "minecraft:fighters",
+        "minecraft:finding", "minecraft:fire", "minecraft:graham", "minecraft:humble", "minecraft:kebab",
+        "minecraft:lowmist", "minecraft:match", "minecraft:meditative", "minecraft:orb", "minecraft:owlemons",
+        "minecraft:passage", "minecraft:pigscene", "minecraft:plant", "minecraft:pointer", "minecraft:pond",
+        "minecraft:pool", "minecraft:prairie_ride", "minecraft:sea", "minecraft:skeleton", "minecraft:skull_and_roses",
+        "minecraft:stage", "minecraft:sunflowers", "minecraft:sunset", "minecraft:tides", "minecraft:unpacked",
+        "minecraft:void", "minecraft:wanderer", "minecraft:wasteland", "minecraft:water", "minecraft:wind",
+        "minecraft:wither",
+     }},
+    {"minecraft:dimension_type",
+     {
+        "minecraft:overworld", "minecraft:overworld_caves", "minecraft:the_end", "minecraft:the_nether",
      }},
     {"minecraft:damage_type",
      {
@@ -57,83 +135,6 @@ const std::vector<RegistryEntries> registries_772{
         "minecraft:spit", "minecraft:stalagmite", "minecraft:starve", "minecraft:sting", "minecraft:sweet_berry_bush",
         "minecraft:thorns", "minecraft:thrown", "minecraft:trident", "minecraft:unattributed_fireball",
         "minecraft:wind_charge", "minecraft:wither", "minecraft:wither_skull",
-     }},
-    {"minecraft:chat_type",
-     {
-        "minecraft:chat", "minecraft:emote_command", "minecraft:msg_command_incoming",
-        "minecraft:msg_command_outgoing", "minecraft:say_command", "minecraft:team_msg_command_incoming",
-        "minecraft:team_msg_command_outgoing",
-     }},
-    // minecraft.wiki "Cat" revision 3166263
-    {"minecraft:cat_variant",
-     {
-        "minecraft:all_black", "minecraft:black", "minecraft:british_shorthair", "minecraft:calico",
-        "minecraft:jellie", "minecraft:persian", "minecraft:ragdoll", "minecraft:red", "minecraft:siamese",
-        "minecraft:tabby", "minecraft:white",
-     }},
-    // minecraft.wiki "Chicken" revision 3170487 (temperate, warm and cold chickens)
-    {"minecraft:chicken_variant",
-     {
-        "minecraft:temperate", "minecraft:warm", "minecraft:cold",
-     }},
-    // minecraft.wiki "Cow" revision 3166539
-    {"minecraft:cow_variant",
-     {
-        "minecraft:temperate", "minecraft:warm", "minecraft:cold",
-     }},
-    // minecraft.wiki "Frog" revision 3166353
-    {"minecraft:frog_variant",
-     {
-        "minecraft:temperate", "minecraft:warm", "minecraft:cold",
-     }},
-    // minecraft.wiki "Painting" (Canvases) revision 3164308, with the four
-    // element paintings it lists as unplaceable (earth, wind, fire, water);
-    // they were missing until the official servers' registries showed them.
-    {"minecraft:painting_variant",
-     {
-        "minecraft:kebab", "minecraft:aztec", "minecraft:alban", "minecraft:aztec2", "minecraft:bomb",
-        "minecraft:plant", "minecraft:wasteland", "minecraft:meditative", "minecraft:wanderer", "minecraft:graham",
-        "minecraft:prairie_ride", "minecraft:pool", "minecraft:courbet", "minecraft:sunset", "minecraft:sea",
-        "minecraft:creebet", "minecraft:match", "minecraft:bust", "minecraft:stage", "minecraft:void",
-        "minecraft:skull_and_roses", "minecraft:wither", "minecraft:baroque", "minecraft:humble", "minecraft:bouquet",
-        "minecraft:cavebird", "minecraft:cotan", "minecraft:endboss", "minecraft:fern", "minecraft:owlemons",
-        "minecraft:sunflowers", "minecraft:tides", "minecraft:dennis", "minecraft:backyard", "minecraft:pond",
-        "minecraft:fighters", "minecraft:changing", "minecraft:finding", "minecraft:lowmist", "minecraft:passage",
-        "minecraft:skeleton", "minecraft:donkey_kong", "minecraft:pointer", "minecraft:pigscene",
-        "minecraft:burning_skull", "minecraft:orb", "minecraft:unpacked", "minecraft:earth", "minecraft:wind",
-        "minecraft:fire", "minecraft:water",
-     }},
-    // minecraft.wiki "Pig" revision 3159133
-    {"minecraft:pig_variant",
-     {
-        "minecraft:temperate", "minecraft:warm", "minecraft:cold",
-     }},
-    // minecraft.wiki "Wolf" (Sound Variants) revision 3171446
-    {"minecraft:wolf_sound_variant",
-     {
-        "minecraft:classic", "minecraft:angry", "minecraft:big", "minecraft:cute", "minecraft:grumpy",
-        "minecraft:puglin", "minecraft:sad",
-     }},
-    // minecraft.wiki "Wolf" (Variants) revision 3171446
-    {"minecraft:wolf_variant",
-     {
-        "minecraft:pale", "minecraft:ashen", "minecraft:black", "minecraft:chestnut", "minecraft:rusty",
-        "minecraft:snowy", "minecraft:spotted", "minecraft:striped", "minecraft:woods",
-     }},
-    // minecraft.wiki "Smithing" revision 3820533 (trim materials and patterns,
-    // the same in 1.21.4 and 1.21.8). Their definitions refer to no tags.
-    {"minecraft:trim_material",
-     {
-        "minecraft:amethyst", "minecraft:copper", "minecraft:diamond", "minecraft:emerald", "minecraft:gold",
-        "minecraft:iron", "minecraft:lapis", "minecraft:netherite", "minecraft:quartz", "minecraft:redstone",
-        "minecraft:resin",
-     }},
-    {"minecraft:trim_pattern",
-     {
-        "minecraft:bolt", "minecraft:coast", "minecraft:dune", "minecraft:eye", "minecraft:flow", "minecraft:host",
-        "minecraft:raiser", "minecraft:rib", "minecraft:sentry", "minecraft:shaper", "minecraft:silence",
-        "minecraft:snout", "minecraft:spire", "minecraft:tide", "minecraft:vex", "minecraft:ward", "minecraft:wayfinder",
-        "minecraft:wild",
      }},
     // minecraft.wiki "Banner/Patterns" revision 3556873 (Java Edition resource
     // names), in the order both official servers number them (by name).
@@ -151,13 +152,6 @@ const std::vector<RegistryEntries> registries_772{
         "minecraft:stripe_left", "minecraft:stripe_middle", "minecraft:stripe_right", "minecraft:stripe_top",
         "minecraft:triangle_bottom", "minecraft:triangle_top", "minecraft:triangles_bottom", "minecraft:triangles_top",
      }},
-    // minecraft.wiki "Instrument definition" revision 3778776 (goat horns)
-    {"minecraft:instrument",
-     {
-        "minecraft:admire_goat_horn", "minecraft:call_goat_horn", "minecraft:dream_goat_horn",
-        "minecraft:feel_goat_horn", "minecraft:ponder_goat_horn", "minecraft:seek_goat_horn",
-        "minecraft:sing_goat_horn", "minecraft:yearn_goat_horn",
-     }},
     // minecraft.wiki "Music Disc" revision 3798476 (one song per disc),
     // "Music Disc Creator (Music Box)" revision 3808799 and "Music Disc Lava
     // Chicken" revision 3831177. Tears came in 1.21.6 and Lava Chicken in 1.21.7.
@@ -167,6 +161,13 @@ const std::vector<RegistryEntries> registries_772{
         "minecraft:creator", "minecraft:creator_music_box", "minecraft:far", "minecraft:lava_chicken",
         "minecraft:mall", "minecraft:mellohi", "minecraft:otherside", "minecraft:pigstep", "minecraft:precipice",
         "minecraft:relic", "minecraft:stal", "minecraft:strad", "minecraft:tears", "minecraft:wait", "minecraft:ward",
+     }},
+    // minecraft.wiki "Instrument definition" revision 3778776 (goat horns)
+    {"minecraft:instrument",
+     {
+        "minecraft:admire_goat_horn", "minecraft:call_goat_horn", "minecraft:dream_goat_horn",
+        "minecraft:feel_goat_horn", "minecraft:ponder_goat_horn", "minecraft:seek_goat_horn",
+        "minecraft:sing_goat_horn", "minecraft:yearn_goat_horn",
      }},
 };
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "server_data.hpp"
 #include <circuit/server/data_report.hpp>
+#include <circuit/storage/checkpoint.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/enchantments.hpp>
@@ -16,6 +17,7 @@
 #include <format>
 #include <initializer_list>
 #include <set>
+#include <span>
 #include <tuple>
 #include <unordered_map>
 
@@ -25,26 +27,115 @@ namespace {
 constexpr std::array<std::string_view, 5> fluids{"minecraft:empty", "minecraft:flowing_water", "minecraft:water",
                                                  "minecraft:flowing_lava", "minecraft:lava"};
 
-const RegistryEntries* find_registry(const std::vector<RegistryEntries>& registries, std::string_view tag_registry) {
+// Static protocol IDs from reports/registries.json, generated with --reports
+// from the verified operator jars. Cat variants use synchronized IDs on 772.
+constexpr std::string_view game_events[]{
+    "minecraft:block_activate", "minecraft:block_attach", "minecraft:block_change", "minecraft:block_close",
+    "minecraft:block_deactivate", "minecraft:block_destroy", "minecraft:block_detach", "minecraft:block_open",
+    "minecraft:block_place", "minecraft:container_close", "minecraft:container_open", "minecraft:drink",
+    "minecraft:eat", "minecraft:elytra_glide", "minecraft:entity_damage", "minecraft:entity_die",
+    "minecraft:entity_dismount", "minecraft:entity_interact", "minecraft:entity_mount", "minecraft:entity_place",
+    "minecraft:entity_action", "minecraft:equip", "minecraft:explode", "minecraft:flap", "minecraft:fluid_pickup",
+    "minecraft:fluid_place", "minecraft:hit_ground", "minecraft:instrument_play", "minecraft:item_interact_finish",
+    "minecraft:item_interact_start", "minecraft:jukebox_play", "minecraft:jukebox_stop_play",
+    "minecraft:lightning_strike", "minecraft:note_block_play", "minecraft:prime_fuse", "minecraft:projectile_land",
+    "minecraft:projectile_shoot", "minecraft:sculk_sensor_tendrils_clicking", "minecraft:shear", "minecraft:shriek",
+    "minecraft:splash", "minecraft:step", "minecraft:swim", "minecraft:teleport", "minecraft:unequip",
+    "minecraft:resonate_1", "minecraft:resonate_2", "minecraft:resonate_3", "minecraft:resonate_4",
+    "minecraft:resonate_5", "minecraft:resonate_6", "minecraft:resonate_7", "minecraft:resonate_8",
+    "minecraft:resonate_9", "minecraft:resonate_10", "minecraft:resonate_11", "minecraft:resonate_12",
+    "minecraft:resonate_13", "minecraft:resonate_14", "minecraft:resonate_15",
+};
+constexpr std::string_view cats_769[]{
+    "minecraft:tabby", "minecraft:black", "minecraft:red", "minecraft:siamese", "minecraft:british_shorthair",
+    "minecraft:calico", "minecraft:persian", "minecraft:ragdoll", "minecraft:white", "minecraft:jellie",
+    "minecraft:all_black",
+};
+constexpr std::string_view points_769[]{
+    "minecraft:armorer", "minecraft:butcher", "minecraft:cartographer", "minecraft:cleric", "minecraft:farmer",
+    "minecraft:fisherman", "minecraft:fletcher", "minecraft:leatherworker", "minecraft:librarian", "minecraft:mason",
+    "minecraft:shepherd", "minecraft:toolsmith", "minecraft:weaponsmith", "minecraft:home", "minecraft:meeting",
+    "minecraft:beehive", "minecraft:bee_nest", "minecraft:nether_portal", "minecraft:lodestone",
+    "minecraft:lightning_rod",
+};
+constexpr auto points_772 = [] {
+    std::array<std::string_view, std::size(points_769) + 1> out{};
+    const auto end = std::ranges::copy(points_769, out.begin()).out;
+    *end = "minecraft:test_instance";
+    std::iter_swap(end - 1, end); // before lightning_rod
+    return out;
+}();
+
+std::span<const std::string_view> tag_entries(std::string_view registry, std::int32_t protocol,
+                                             const std::vector<RegistryEntries>& registries) {
+    if (registry == "fluid") return fluids;
+    if (registry == "game_event") return game_events;
+    if (registry == "cat_variant" && protocol == 769) return cats_769;
+    if (registry == "point_of_interest_type") {
+        if (protocol == 769) return points_769;
+        return points_772;
+    }
     for (const auto& r : registries)
-        if (r.registry.substr(r.registry.find(':') + 1) == tag_registry) return &r;
-    return nullptr;
+        if (r.registry.substr(r.registry.find(':') + 1) == registry) return r.entries;
+    return {};
 }
 
-// The registry id of `entry` in the registry whose tags live in `registry`.
+bool lists_tags(std::string_view registry, std::int32_t protocol, const std::vector<RegistryEntries>& registries) {
+    return registry == "block" || registry == "item" || registry == "entity_type" || !tag_entries(registry, protocol, registries).empty();
+}
+
 std::optional<std::int32_t> number(std::string_view registry, std::string_view entry, const protocol::ContentTables& tables,
                                    const std::vector<RegistryEntries>& registries) {
     if (registry == "block") return tables.block_id(entry);
     if (registry == "item") return tables.item_id(entry);
     if (registry == "entity_type") return tables.entity_type(entry);
-    if (registry == "fluid") {
-        const auto it = std::ranges::find(fluids, entry);
-        return it == fluids.end() ? std::nullopt : std::optional(static_cast<std::int32_t>(it - fluids.begin()));
+    const auto names = tag_entries(registry, tables.protocol(), registries);
+    const auto it = std::ranges::find(names, entry);
+    if (it == names.end()) return std::nullopt;
+    return static_cast<std::int32_t>(it - names.begin());
+}
+
+// Additional 772 registries in configuration order. The core client can
+// supply only the original definitions. SHA-256 values identify the five
+// JSON resources in the verified 1.21.8 operator jar after pack resolution.
+struct CoreEntry {
+    std::string_view name;
+    std::string_view sha256;
+};
+struct CoreRegistry {
+    std::string_view registry;
+    std::vector<CoreEntry> entries;
+};
+const CoreRegistry additional_772[]{
+    {"minecraft:test_environment", {
+        {"minecraft:default", "58d30b5d9e27ec5049131f755fa204fd01de7187dc21de950e090b88afa5d9bd"},
+    }},
+    {"minecraft:test_instance", {
+        {"minecraft:always_pass", "3935558aab8b6f68f3fa1557e0ca3a769548daedcf6228e4baef1c9dc57b3732"},
+    }},
+    {"minecraft:dialog", {
+        {"minecraft:custom_options", "ca7a406bb2e2dc7c6a84355c5adaaba965c7d5d47a9d1efda0398bca17ba4d22"},
+        {"minecraft:quick_actions", "95391a729b739ffc9adc719b44e7908066b7683a08a4b3833fecc890a99ff314"},
+        {"minecraft:server_links", "e2fd89b0980bb0735806d5be6d344839f05098a5a53f6a2aa3195baaeea95964"},
+    }},
+};
+
+std::expected<void, std::string> append_core_registries(const data::DataPacks& packs, std::vector<RegistryEntries>& registries) {
+    for (const auto& core : additional_772) {
+        const auto* defined = packs.resources(core.registry.substr(core.registry.find(':') + 1));
+        if (!defined || defined->empty()) continue;
+        RegistryEntries sent{core.registry, {}};
+        for (const auto& [name, json] : *defined) {
+            const auto entry = std::ranges::find(core.entries, name, &CoreEntry::name);
+            if (entry == core.entries.end())
+                return std::unexpected(std::format("{}: new entry {} cannot be synchronized by name", core.registry, name));
+            if (storage::sha256_hex(std::as_bytes(std::span(json))) != entry->sha256)
+                return std::unexpected(std::format("{}: modified entry {} requires a full definition", core.registry, name));
+            sent.entries.push_back(entry->name);
+        }
+        registries.push_back(std::move(sent));
     }
-    if (const auto* r = find_registry(registries, registry))
-        for (std::size_t i = 0; i < r->entries.size(); ++i)
-            if (r->entries[i] == entry) return static_cast<std::int32_t>(i);
-    return std::nullopt;
+    return {};
 }
 
 // Tool and harvest tier of the blocks without rules of their own, from the
@@ -594,9 +685,15 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         // Tags may list entries of these registries; others are not loaded.
         auto listed = out.registries;
         listed.push_back(enchantment_registry());
+        if (bundle.protocol == 772) {
+            for (const auto& core : additional_772) {
+                RegistryEntries r{core.registry, {}};
+                for (const auto& entry : core.entries) r.entries.push_back(entry.name);
+                listed.push_back(std::move(r));
+            }
+        }
         const data::RegistryLookup lookup = [&](std::string_view registry, std::string_view entry) -> std::optional<bool> {
-            if (registry == "block" || registry == "item" || registry == "entity_type" || registry == "fluid" ||
-                find_registry(listed, registry))
+            if (lists_tags(registry, bundle.protocol, listed))
                 return entry.empty() || number(registry, entry, *tables, listed).has_value();
             return std::nullopt;
         };
@@ -608,19 +705,27 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             std::set<std::string_view> names, expected(enchantment_registry().entries.begin(), enchantment_registry().entries.end());
             for (const auto& [id, json] : *defined) names.insert(id);
             if (names != expected) return std::unexpected("data packs that add or remove enchantments are not supported yet");
-            out.registries.push_back(enchantment_registry());
+            const auto songs = std::ranges::find(out.registries, "minecraft:jukebox_song", &RegistryEntries::registry);
+            out.registries.insert(songs, enchantment_registry());
+        }
+        if (bundle.protocol == 772) {
+            if (auto ok = append_core_registries(*packs, out.registries); !ok) return std::unexpected(ok.error());
         }
         for (const auto& [registry, tags] : packs->tags()) {
-            const std::string full = "minecraft:" + registry;
-            if (registry != "block" && registry != "item" && registry != "entity_type" && registry != "fluid" &&
-                !find_registry(out.registries, registry))
-                continue; // a registry the client does not receive from Circuit
-            NumberedTags numbered{full, {}};
+            if (!lists_tags(registry, bundle.protocol, out.registries)) continue;
+            NumberedTags numbered{"minecraft:" + registry, {}};
             for (const auto& [name, entries] : tags) {
+                // Order the keys deterministically but preserve the first
+                // occurrence of each member across nested tag references.
+                const auto* ordered = packs->ordered_tag(registry, name);
+                if (!ordered) return std::unexpected(std::format("unresolved {} tag {}", registry, name));
                 std::vector<std::int32_t> ids;
-                for (const auto& e : entries)
-                    if (const auto id = number(registry, e, *tables, out.registries)) ids.push_back(*id);
-                std::ranges::sort(ids);
+                ids.reserve(entries.size());
+                for (const auto& e : *ordered) {
+                    const auto id = number(registry, e, *tables, out.registries);
+                    if (!id) return std::unexpected(std::format("{} tag {} references missing entry {}", registry, name, e));
+                    ids.push_back(*id);
+                }
                 numbered.tags.emplace_back(name, std::move(ids));
             }
             out.tags.push_back(std::move(numbered));

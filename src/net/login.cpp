@@ -6,6 +6,7 @@
 #include <charconv>
 #include <expected>
 #include <format>
+#include <ranges>
 #include <stdexcept>
 #include <utility>
 
@@ -135,12 +136,12 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
         if (!loaded) throw std::invalid_argument(loaded.error());
         tables = std::make_shared<const server::ServerData>(std::move(*loaded));
     } else {
-        // A pack can extend the synchronized set. Its base registry IDs
-        // must still agree with the version offered to the client.
+        // The enchantment packet sits between base registries. Data packs
+        // can also append registries, without renumbering any base entry.
         const auto* base = server::synced_registries(bundle.schema.registries);
         const auto same = [](const auto& a, const auto& b) { return a.registry == b.registry && a.entries == b.entries; };
-        if (!base || tables->registries.size() < base->size() ||
-            !std::equal(base->begin(), base->end(), tables->registries.begin(), same))
+        auto fixed = tables->registries | std::views::filter([](const auto& r) { return r.registry != "minecraft:enchantment"; });
+        if (!base || std::ranges::mismatch(*base, fixed, same).in1 != base->end())
             throw std::invalid_argument("configured registries do not match " + std::string(bundle.id));
     }
     const auto* fallback = server::registries_with_data(bundle.schema.registries);
@@ -273,6 +274,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
             const auto core = shares_core(fields, release_);
             if (pending || finish_sent || !core) break;
             pending = *core ? &shared_core_ : &with_data_;
+            join.registry_layout = *core ? RegistryLayout::standard : RegistryLayout::minimal;
         } else if (id == wire_.serverbound(State::configuration, "client_information")) {
             if (!client_information(fields, join)) break;
         } else if (id == wire_.serverbound(State::configuration, "finish_configuration")) {
