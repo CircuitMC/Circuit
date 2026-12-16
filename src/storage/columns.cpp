@@ -3,12 +3,17 @@
 #include "column_writes.hpp"
 #include "checkpoint_format.hpp"
 #include <algorithm>
+#include <chrono>
 #include <circuit/contracts/version.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <cmath>
 #include <format>
 #include <iterator>
 #include <type_traits>
+#ifdef __linux__
+#include <sys/resource.h>
+#include <sys/stat.h>
+#endif
 
 namespace circuit::storage::detail {
 namespace {
@@ -75,7 +80,7 @@ bool visit_lists(LevelDump& level, auto visit) {
 }
 
 Status store_column(Filesystem& fs, ColumnWrites& writes, const Path& root, const std::string& hash,
-                    const protocol::Bytes& bytes, std::set<std::string>& damaged) {
+                    const protocol::Bytes& bytes, std::set<std::string>* damaged) {
     const auto name = column_name(hash);
     const auto path = root / name;
     if (fs.exists(path)) {
@@ -88,9 +93,9 @@ Status store_column(Filesystem& fs, ColumnWrites& writes, const Path& root, cons
         // Replaying the fallback can produce the exact original bytes.
         // Keep the damaged copy for diagnosis before repairing its slot.
         const auto archive = root / ("damaged-" + name);
-        if (!damaged.contains(name) || fs.exists(archive)) return std::unexpected("conflicting column " + name);
+        if (!damaged || !damaged->contains(name) || fs.exists(archive)) return std::unexpected("conflicting column " + name);
         if (auto ok = fs.rename(path, archive); !ok) return ok;
-        damaged.erase(name);
+        damaged->erase(name);
     }
     return writes.stage(path, bytes);
 }
@@ -133,26 +138,62 @@ Status split(const Checkpoint& c, LevelDump& level, const ColumnIndex& previous,
     level.entities = std::move(awaiting);
     return {};
 }
-} // namespace
 
-std::string column_name(std::string_view sha) { return std::format("col-{}.bin", sha); }
+// Leave room for a full ColumnWrites group plus log and connection activity.
+// The foreground save keeps the original low-descriptor fallback.
+bool preparation_headroom() {
+#ifdef __linux__
+    constexpr rlim_t reserve = 32 + 16;
+    rlimit limit{};
+    if (::getrlimit(RLIMIT_NOFILE, &limit) != 0 || limit.rlim_cur < reserve) return false;
+    struct stat info{};
+    if (::stat("/proc/self/fd", &info) != 0) return false;
+    if (info.st_size > 0) return static_cast<rlim_t>(info.st_size) <= limit.rlim_cur - reserve;
+    // Older kernels do not report the descriptor count in st_size.
+    std::error_code error;
+    std::filesystem::directory_iterator it("/proc/self/fd", error);
+    auto available = limit.rlim_cur;
+    for (; !error && it != std::filesystem::directory_iterator{}; it.increment(error))
+        if (available-- <= reserve) return false;
+    return !error;
+#else
+    return true;
+#endif
+}
 
-std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation, Checkpoint c,
-                                                    const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
-                                                    std::set<std::string>& damaged) {
+struct Payloads {
+    ColumnIndex columns;
+    CheckpointFormat format;
+    std::uint8_t version{original};
+};
+
+std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& root, Checkpoint& c,
+                                                   const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
+                                                   std::set<std::string>* damaged) {
     if (auto ok = check_ids(c.state); !ok) return std::unexpected(ok.error());
-    Generation result;
+    Payloads result;
     ColumnWrites writes(fs);
-    auto version = original;
+    const bool background = !damaged && dynamic_cast<PosixFilesystem*>(&fs);
+    std::size_t count{};
+    auto next_check = std::chrono::steady_clock::time_point::min();
     // Older readers must see the enhanced format in the generation header
     // even when every rotated drop belongs to a clean, reused column.
     const auto format = saving_format(c);
     if (!format) return std::unexpected(format.error());
+    result.format = *format;
     for (auto& level : c.state.levels) {
         std::map<ChunkPos, LevelDump> changed;
         if (auto ok = split(c, level, previous, dirty, result.columns, changed); !ok) return std::unexpected(ok.error());
-        if (!level.entities.empty()) version = with_awaiting;
+        if (!level.entities.empty()) result.version = with_awaiting;
         for (const auto& [pos, column] : changed) {
+            if (background && count++ % 32 == 0) {
+                const auto now = std::chrono::steady_clock::now();
+                if (now >= next_check) {
+                    if (!preparation_headroom())
+                        return std::unexpected("insufficient file descriptor headroom for column preparation");
+                    next_check = now + std::chrono::seconds(1);
+                }
+            }
             const auto bytes = encode_column(column, format->base);
             if (const auto ok = decode_column(bytes, {level.dimension, pos}, format->base); !ok) return std::unexpected(ok.error());
             auto& hash = result.columns.at({level.dimension, pos});
@@ -161,15 +202,32 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
         }
     }
     if (auto ok = writes.flush(); !ok) return std::unexpected(ok.error());
-    const auto header = encode_header(c, *format);
+    return result;
+}
+} // namespace
+
+std::string column_name(std::string_view sha) { return std::format("col-{}.bin", sha); }
+
+Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint c, ColumnIndex previous,
+                            std::optional<std::set<ChunkKey>> dirty) {
+    if (auto files = write_payloads(fs, root, c, previous, dirty ? &*dirty : nullptr, nullptr); !files)
+        return std::unexpected(files.error());
+    return {};
+}
+
+std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation, Checkpoint c,
+                                                    const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
+                                                    std::set<std::string>& damaged) {
+    auto files = write_payloads(fs, root, c, previous, dirty, &damaged);
+    if (!files) return std::unexpected(files.error());
+    const auto header = encode_header(c, files->format);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
-    w.raw(protocol::as_bytes(generation_magic)).u8(version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
-    w.varint(static_cast<std::int32_t>(result.columns.size()));
-    for (const auto& [key, hash] : result.columns)
+    w.raw(protocol::as_bytes(generation_magic)).u8(files->version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
+    w.varint(static_cast<std::int32_t>(files->columns.size()));
+    for (const auto& [key, hash] : files->columns)
         w.u8(static_cast<std::uint8_t>(key.dimension)).i32(key.pos.x).i32(key.pos.z).string(hash, 64);
-    result.bytes = w.take();
-    return result;
+    return Generation{std::move(files->columns), w.take()};
 }
 
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,

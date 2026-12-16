@@ -3,6 +3,7 @@
 #include <circuit/contracts/replay.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
+#include <future>
 #include <mutex>
 #include <optional>
 #include <set>
@@ -80,11 +81,20 @@ public:
     Status publish_identity(const Upgrade& proof, std::span<const std::byte> replayed,
                             std::span<const contracts::PlayerKey> reserved_players = {});
 
+    // Optional hint for an active column log. Stage only immutable column
+    // files from a snapshot at the last logged tick. At most one hint per
+    // save or recovery. An error here never replaces the actual save.
+    // The POSIX backend can stage files while the owner appends to its WAL.
+    // Other backends run synchronously under the directory mutex.
+    Status prepare_columns(Checkpoint checkpoint);
+
     // Save a consistent generation of immutable columns, a world header
     // and its next log segment. After replaying a v1 directory, this
     // switches to v2 in place without changing the rule set or the WAL.
     // The old checkpoint remains available for one generation as fallback.
-    Status checkpoint_columns(Checkpoint checkpoint);
+    // Report any earlier preparation error separately. The return value
+    // describes the actual save, which always uses this checkpoint.
+    Status checkpoint_columns(Checkpoint checkpoint, std::string* preparation_error = nullptr);
 
     // After each logged tick, supply the complete persistence column set
     // (including deletions) from Engine::persistence(). If tracking is
@@ -142,6 +152,7 @@ private:
         std::vector<std::string> segments;
     };
     std::expected<std::optional<Recovery>, std::string> recover_locked();
+    std::string finish_preparation();
     Status write_manifest(const Manifest& m);
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
     std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported,
@@ -169,6 +180,9 @@ private:
     std::mutex mutex_;             // the state above; file writes of finish_checkpoint run outside it
     std::set<std::string> damaged_; // files recovery found damaged, kept as damaged-<name> once unreferenced
     std::unique_ptr<FileLock> lock_; // ownership, from the first operation until destruction
+    // Destroyed before lock_. The last future from launch::async joins
+    // the worker, which owns all inputs except the external filesystem.
+    std::future<Status> preparation_;
 };
 
 inline constexpr std::string_view lock_file_name = "session.lock";

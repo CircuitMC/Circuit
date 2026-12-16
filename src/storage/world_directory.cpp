@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <circuit/storage/world_directory.hpp>
 #include <cstring>
+#include <exception>
 #include <format>
 #include <limits>
 #include <set>
@@ -279,6 +280,7 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover() {
 }
 
 std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked() {
+    const auto warning = finish_preparation();
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
     // Until recovery succeeds, neither an old writer nor a checkpoint may
     // replace a history whose last durable tick is unknown.
@@ -300,6 +302,7 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     }
     const auto& m = **manifest;
     Recovery r;
+    if (!warning.empty()) r.notes.push_back("column preparation failed: " + warning);
     std::set<std::string> damaged;
     // Never roll an explicitly upgraded world back to a legacy checkpoint.
     bool unsupported = false;
@@ -523,8 +526,55 @@ void WorldDirectory::mark_dirty(std::uint64_t tick, std::span<const contracts::C
     tracked_through_ = tick;
 }
 
-Status WorldDirectory::checkpoint_columns(Checkpoint c) {
+Status WorldDirectory::prepare_columns(Checkpoint c) {
     std::lock_guard lock(mutex_);
+    if (!lock_ || !column_layout_ || !manifest_ || segment_.empty() || pending_ || broken_)
+        return std::unexpected("column preparation requires an active column log");
+    if (preparation_.valid()) return std::unexpected("a column preparation is already pending");
+    if (c.state.time != last_tick_ || c.bundle_id != bundle_id_ || c.rules_id != rules_id_ ||
+        c.state.entity_namespace != expected_namespace_ || (!expected_namespace_ && c.state.has_entity_identity()))
+        return std::unexpected("column preparation does not match the active world and tick");
+
+    // An interrupted change feed requires full comparison, just as at the
+    // real save. Do not consume the live change feed or retain the index.
+    const bool tracked = tracked_through_ == last_tick_ && last_tick_ > parse_checkpoint(manifest_->checkpoint)->tick;
+    try {
+        auto write = [&fs = fs_, root = root_, snapshot = std::move(c),
+                      previous = tracked ? columns_ : detail::ColumnIndex{},
+                      dirty = tracked ? std::optional{dirty_} : std::nullopt]() mutable {
+            return detail::prepare_column_files(fs, root, std::move(snapshot), std::move(previous), std::move(dirty));
+        };
+        if (dynamic_cast<PosixFilesystem*>(&fs_)) {
+            preparation_ = std::async(std::launch::async, std::move(write));
+        } else {
+            // Custom filesystems need no new thread-safety guarantees.
+            std::packaged_task<Status()> task(std::move(write));
+            auto result = task.get_future();
+            task();
+            preparation_ = std::move(result);
+        }
+    } catch (const std::exception& error) {
+        return std::unexpected(error.what());
+    }
+    return {};
+}
+
+std::string WorldDirectory::finish_preparation() {
+    if (!preparation_.valid()) return {};
+    try {
+        if (auto ok = preparation_.get(); !ok) return std::move(ok.error());
+    } catch (const std::exception& error) {
+        return error.what();
+    } catch (...) {
+        return "unknown column preparation failure";
+    }
+    return {};
+}
+
+Status WorldDirectory::checkpoint_columns(Checkpoint c, std::string* preparation_error) {
+    std::lock_guard lock(mutex_);
+    auto warning = finish_preparation();
+    if (preparation_error) *preparation_error = std::move(warning);
     if (c.bundle_id != bundle_id_ || c.rules_id != rules_id_) return std::unexpected("checkpoint from other bundle or rules");
     if (c.state.entity_namespace != expected_namespace_ || (!expected_namespace_ && c.state.has_entity_identity()))
         return std::unexpected("checkpoint identity does not match this world");

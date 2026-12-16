@@ -3,6 +3,7 @@
 #include "checkpoint_format.hpp"
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
+#include <optional>
 #include <set>
 
 namespace circuit::storage::detail {
@@ -28,6 +29,10 @@ struct Generation {
     ColumnIndex columns;
     std::vector<std::byte> bytes;
 };
+
+// Stages payloads only. Never publish an index or repair a damaged slot.
+Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint checkpoint, ColumnIndex previous,
+                            std::optional<std::set<contracts::ChunkKey>> dirty);
 
 // Stage immutable columns. The caller syncs the new directory entries and
 // publishes the index with the next segment in a single manifest switch.
