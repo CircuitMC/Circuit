@@ -144,21 +144,24 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     Generation result;
     ColumnWrites writes(fs);
     auto version = original;
-    const auto format = c.rules_id == contracts::player_rules ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
+    // Older readers must see the enhanced format in the generation header
+    // even when every rotated drop belongs to a clean, reused column.
+    const auto format = saving_format(c);
+    if (!format) return std::unexpected(format.error());
     for (auto& level : c.state.levels) {
         std::map<ChunkPos, LevelDump> changed;
         if (auto ok = split(c, level, previous, dirty, result.columns, changed); !ok) return std::unexpected(ok.error());
         if (!level.entities.empty()) version = with_awaiting;
         for (const auto& [pos, column] : changed) {
-            const auto bytes = encode_column(column, format);
-            if (const auto ok = decode_column(bytes, {level.dimension, pos}, format); !ok) return std::unexpected(ok.error());
+            const auto bytes = encode_column(column, format->base);
+            if (const auto ok = decode_column(bytes, {level.dimension, pos}, format->base); !ok) return std::unexpected(ok.error());
             auto& hash = result.columns.at({level.dimension, pos});
             hash = sha256_hex(bytes);
             if (auto ok = store_column(fs, writes, root, hash, bytes, damaged); !ok) return std::unexpected(ok.error());
         }
     }
     if (auto ok = writes.flush(); !ok) return std::unexpected(ok.error());
-    const auto header = encode_checkpoint(c);
+    const auto header = encode_header(c, *format);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
     w.raw(protocol::as_bytes(generation_magic)).u8(version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
@@ -185,7 +188,8 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     const auto size = r.length(CheckpointLimits{}.max_bytes);
     if (!size) return std::unexpected("invalid world header size");
     const auto header = r.raw(*size);
-    if (!header || checkpoint_format(*header) != format) {
+    const auto layout = header ? checkpoint_format(*header) : CheckpointFormat{};
+    if (!layout.valid() || layout.base != format) {
         unsupported = true;
         return std::unexpected("generation belongs to another checkpoint format");
     }
@@ -244,6 +248,9 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         }
     }
     if (auto ok = check_ids(state); !ok) return std::unexpected(ok.error());
+    const auto assembled = saving_format(*result);
+    if (!assembled || assembled->rotations != layout.rotations)
+        return std::unexpected("inconsistent generation rotation marker");
     gameplay::canonicalize(state);
     return result;
 }

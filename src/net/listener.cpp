@@ -30,6 +30,27 @@ bool transient_accept(const std::error_code& code) {
            code == too_many_files_open_in_system || code == resource_unavailable_try_again;
 }
 
+// The simulation chooses the sample. Both releases show at most twelve
+// profiles. Omit the whole field if the published selection is invalid.
+std::string status_sample(const PlayerListing& listing) {
+    if (listing.sample.empty() || listing.sample.size() > listing.online || listing.sample.size() > 12) return {};
+    std::string sample;
+    for (const auto& player : listing.sample) {
+        if (!sample.empty()) sample += ',';
+        if (!player) {
+            sample += R"({"id":"00000000-0000-0000-0000-000000000000","name":"Anonymous Player"})";
+            continue;
+        }
+        // A login name has at most 16 UTF-16 units. Bound the input before
+        // scanning UTF-8, even when the source is supplied by an embedder.
+        if (player->uuid == protocol::Uuid{} || player->name.empty() || player->name.size() > 3 * 16) return {};
+        const auto units = protocol::utf16_units(player->name);
+        if (!units || *units > 16) return {};
+        sample += std::format(R"({{"id":"{}","name":"{}"}})", player->uuid.text(), server::json_escape(player->name));
+    }
+    return R"(,"sample":[)" + std::move(sample) + ']';
+}
+
 pace::task<void> wait_for_drain() {
     co_await pace::this_context().sleep_for(std::chrono::steady_clock::duration::max());
 }
@@ -91,23 +112,35 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     pong_ = ids->id(State::status, Bound::clientbound, "pong_response");
     response_id_ = ids->id(State::status, Bound::clientbound, "status_response");
     online_players_ = config.online_players;
+    player_listing_ = config.player_listing;
     before_online_ = std::format(
         R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":{},"online":)",
         (*bundle)->game_version, ids->protocol(), config.max_players);
-    after_online_ = std::format(
-        R"(,"sample":[]}},"description":{{"text":"{}"}},"enforcesSecureChat":false}})", server::json_escape(config.motd));
+    // Preserve the fixed empty array for count-only embedders.
+    if (!player_listing_) after_online_ = R"(,"sample":[])";
+    after_online_ += std::format(
+        R"(}},"description":{{"text":"{}"}},"enforcesSecureChat":false}})", server::json_escape(config.motd));
     // Validate the escaped text before accepting any connections. An
     // initially empty server must also fit the widest count it can publish.
-    const auto widest = online_players_ ? std::to_string(UINT32_MAX) : "0";
+    const auto widest = online_players_ || player_listing_ ? std::to_string(UINT32_MAX) : "0";
     Writer().string(before_online_ + widest + after_online_);
 }
 
 std::shared_ptr<const Bytes> Listener::status_response() {
-    // Only the count crosses threads. The reactor owns the frame cache.
-    const auto online = online_players_ ? online_players_->load(std::memory_order_relaxed) : 0u;
-    if (!response_ || online != last_online_) {
-        const auto json = before_online_ + std::to_string(online) + after_online_;
+    // One load per request. A change of consent need not change the count.
+    const auto listing = player_listing_ ? player_listing_->load(std::memory_order_acquire) : nullptr;
+    const auto online = listing ? listing->online : (online_players_ ? online_players_->load(std::memory_order_relaxed) : 0u);
+    if (!response_ || listing != last_listing_ || online != last_online_) {
+        const auto prefix = before_online_ + std::to_string(online);
+        auto json = prefix + (listing ? status_sample(*listing) : std::string{}) + after_online_;
+        // The base response was checked at startup. An optional profile
+        // sample must never push it beyond the codec's UTF-16 limit.
+        if (listing && json.size() > protocol::max_string_units) {
+            const auto units = protocol::utf16_units(json);
+            if (!units || *units > protocol::max_string_units) json = prefix + after_online_;
+        }
         response_ = std::make_shared<const Bytes>(protocol::encode_frame(Writer().varint(response_id_).string(json).bytes()));
+        last_listing_ = listing;
         last_online_ = online;
     }
     return response_;

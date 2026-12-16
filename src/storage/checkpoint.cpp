@@ -26,6 +26,7 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
+// 56: an explicit base (53 to 55) with two additional floats per dropped item;
 // 55: v14 worlds add a persistent avatar to each player inventory;
 // 54: explicit identity snapshots store the namespace after the world
 // entity counter and each persistent UUID after its current logical id;
@@ -203,11 +204,35 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l) {
     }
 }
 
-void encode_entities(Writer& w, const gameplay::LevelDump& l, bool persistent) {
+detail::CheckpointFormat read_format(Reader& r) {
+    const auto wire = r.i32().value_or(0);
+    if (wire == detail::rotation_format) return {r.i32().value_or(0), true};
+    return {wire, false};
+}
+
+void write_format(Writer& w, detail::CheckpointFormat format) {
+    w.i32(format.wire());
+    if (format.rotations) w.i32(format.base);
+}
+
+bool rotation_rules(const Checkpoint& c, std::int32_t base) {
+    if (!contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id)) return false;
+    if (base == detail::player_format) return c.rules_id == contracts::player_rules;
+    if (base == detail::identity_format) return c.rules_id == contracts::identity_rules;
+    return base == detail::legacy_format && !contracts::persistent_rules(c.rules_id);
+}
+
+bool has_rotations(const gameplay::LevelDump& level) {
+    return std::ranges::any_of(level.entities, [](const auto& e) {
+        return e.kind == gameplay::EntityKind::item && e.item().rotation.bits();
+    });
+}
+
+void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::CheckpointFormat format) {
     w.varint(static_cast<std::int32_t>(l.entities.size()));
     for (const auto& e : l.entities) {
         w.varlong(static_cast<std::int64_t>(e.id.value));
-        if (persistent) w.uuid({e.uuid.high, e.uuid.low});
+        if (format.base >= detail::identity_format) w.uuid({e.uuid.high, e.uuid.low});
         else if (e.uuid != entity::Uuid{}) throw std::invalid_argument("UUID without a world namespace");
         w.u8(static_cast<std::uint8_t>(e.kind)).varlong(static_cast<std::int64_t>(e.tick_count));
         w.f64(e.position.x).f64(e.position.y).f64(e.position.z).f64(e.velocity.x).f64(e.velocity.y).f64(e.velocity.z);
@@ -226,6 +251,8 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, bool persistent) {
         w.f64(e.fall_distance);
         w.varint(fields.experience).varint(fields.orbs);
         w.boolean(e.seeded).i64(static_cast<std::int64_t>(e.own_random));
+        if (format.rotations && e.kind == gameplay::EntityKind::item)
+            w.f32(fields.item_rotation.yaw).f32(fields.item_rotation.pitch);
     }
 }
 
@@ -259,7 +286,7 @@ void encode_turn_offs(Writer& w, const gameplay::LevelDump& l) {
 // scheduled ticks and block events. `blocks(i)` gives column i's non-empty
 // sections as (section y, encoding) in ascending y.
 template <class Blocks>
-void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Blocks blocks) {
+void encode_level(Writer& w, const gameplay::LevelDump& l, detail::CheckpointFormat format, Blocks blocks) {
     w.u8(static_cast<std::uint8_t>(l.dimension));
     w.varlong(static_cast<std::int64_t>(l.next_suborder)).varlong(static_cast<std::int64_t>(l.next_block_entity_order));
     w.varlong(static_cast<std::int64_t>(l.last_active)).varlong(static_cast<std::int64_t>(l.random));
@@ -273,7 +300,7 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, bool persistent, Bloc
             .f64(p.position.z).boolean(p.spectator).u8(p.held);
     encode_chunks(w, l, blocks);
     encode_block_entities(w, l);
-    encode_entities(w, l, persistent);
+    encode_entities(w, l, format);
     encode_ticks(w, l);
     encode_block_events(w, l);
     encode_turn_offs(w, l);
@@ -298,7 +325,7 @@ void encode_avatar(Writer& w, const gameplay::PlayerAvatar& a) {
 // Writes the body: time, the entity id counter, the levels, tickets, players
 // and extras. `blocks(level, i)` gives the sections of column i of a level.
 template <class Blocks>
-void encode_body(Writer& w, const Checkpoint& c, Blocks blocks) {
+void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format, Blocks blocks) {
     const bool players = c.rules_id == contracts::player_rules;
     if (!gameplay::valid_avatars(c.state, players)) throw std::invalid_argument("invalid checkpoint players");
     if (players && !c.state.entity_namespace) throw std::invalid_argument("player rules require persistent identities");
@@ -321,7 +348,7 @@ void encode_body(Writer& w, const Checkpoint& c, Blocks blocks) {
     w.u8(s.difficulty);
     w.varint(static_cast<std::int32_t>(s.levels.size()));
     for (std::size_t k = 0; k < s.levels.size(); ++k)
-        encode_level(w, s.levels[k], s.entity_namespace.has_value(), [&](std::size_t i) { return blocks(k, i); });
+        encode_level(w, s.levels[k], format, [&](std::size_t i) { return blocks(k, i); });
     w.varint(static_cast<std::int32_t>(s.tickets.size()));
     for (const auto& t : s.tickets)
         w.i32(static_cast<std::int32_t>(t.id)).i32(t.center.x).i32(t.center.z).u8(t.radius).u8(static_cast<std::uint8_t>(t.dimension))
@@ -377,6 +404,7 @@ struct BodyReader {
     Reader r;
     std::string error;
     std::int32_t version{};
+    bool rotations{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -705,6 +733,8 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
                 return false;
             }
         }
+        if (b.rotations && tag == gameplay::EntityKind::item &&
+            (!b.get(b.r.f32(), fields.item_rotation.yaw) || !b.get(b.r.f32(), fields.item_rotation.pitch))) return false;
         if (fields.experience < -32768 || fields.orbs < 1) {
             b.error = "invalid experience orb";
             return false;
@@ -1116,7 +1146,10 @@ constexpr std::array column_fields{
 
 std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, std::int32_t format) {
     Writer record;
-    record.raw(protocol::as_bytes(column_magic)).i32(format).u8(static_cast<std::uint8_t>(column.dimension));
+    const CheckpointFormat layout{format, has_rotations(column)};
+    record.raw(protocol::as_bytes(column_magic));
+    write_format(record, layout);
+    record.u8(static_cast<std::uint8_t>(column.dimension));
     record.varint(static_cast<std::int32_t>(column_fields.size()));
     const auto field = [&](std::string_view tag, auto write) {
         Writer payload;
@@ -1131,7 +1164,7 @@ std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, 
         });
     });
     field("block_entities", encode_block_entities);
-    field("entities", [format](Writer& w, const gameplay::LevelDump& c) { encode_entities(w, c, format >= identity_format); });
+    field("entities", [layout](Writer& w, const gameplay::LevelDump& c) { encode_entities(w, c, layout); });
     field("ticks", encode_ticks);
     field("torch_turn_offs", encode_turn_offs);
     return record.take();
@@ -1141,10 +1174,10 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
                                                                     std::int32_t format) {
     Reader r(bytes);
     const auto magic_bytes = r.raw(column_magic.size());
-    const auto version = r.i32();
+    const auto layout = read_format(r);
     const auto dimension = r.u8();
     const auto count = r.length(column_fields.size());
-    if (!magic_bytes || !std::ranges::equal(*magic_bytes, protocol::as_bytes(column_magic)) || version != format ||
+    if (!magic_bytes || !std::ranges::equal(*magic_bytes, protocol::as_bytes(column_magic)) || !layout.valid() || layout.base != format ||
         dimension != static_cast<std::uint8_t>(key.dimension) || count != column_fields.size())
         return std::unexpected("invalid column header");
     gameplay::LevelDump column;
@@ -1159,11 +1192,12 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
             return std::unexpected("unknown or duplicate column field");
         const auto payload = r.raw(*size);
         if (!payload) return std::unexpected("truncated column field");
-        BodyReader b{Reader(*payload), {}, format};
+        BodyReader b{Reader(*payload), {}, format, layout.rotations};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
         return std::unexpected("invalid column table");
+    if (layout.rotations != has_rotations(column)) return std::unexpected("inconsistent item rotation marker");
     return column;
 }
 
@@ -1175,13 +1209,13 @@ std::string sha256_hex(std::span<const std::byte> bytes) {
 
 namespace {
 // The body of a checkpoint whose blocks are listed in its dump.
-std::vector<std::byte> dump_body(const Checkpoint& checkpoint) {
+std::vector<std::byte> dump_body(const Checkpoint& checkpoint, detail::CheckpointFormat format) {
     const auto& levels = checkpoint.state.levels;
     std::vector<std::map<contracts::ChunkPos, SparseSections>> sections(levels.size());
     for (std::size_t k = 0; k < levels.size(); ++k)
         for (const auto& [p, raw] : levels[k].blocks) sections[k][contracts::chunk_of(p)][p.y >> 4][contracts::section_local_index(p)] = raw;
     Writer body;
-    encode_body(body, checkpoint, [&](std::size_t k, std::size_t i) {
+    encode_body(body, checkpoint, format, [&](std::size_t k, std::size_t i) {
         const auto it = sections[k].find(levels[k].chunks[i].pos);
         static const SparseSections empty;
         return packed_sections(it == sections[k].end() ? empty : it->second);
@@ -1189,11 +1223,12 @@ std::vector<std::byte> dump_body(const Checkpoint& checkpoint) {
     return body.take();
 }
 
-std::vector<std::byte> seal(const Checkpoint& checkpoint, const std::vector<std::byte>& body, const CheckpointOptions& options) {
+std::vector<std::byte> seal(const Checkpoint& checkpoint, detail::CheckpointFormat format,
+                            const std::vector<std::byte>& body, const CheckpointOptions& options) {
     const auto compressed = protocol::deflate_bytes(body, options.compression_level);
     Writer w;
-    w.raw(protocol::as_bytes(magic)).i32(checkpoint.rules_id == contracts::player_rules ? detail::player_format :
-                                         checkpoint.state.entity_namespace ? detail::identity_format : detail::legacy_format);
+    w.raw(protocol::as_bytes(magic));
+    write_format(w, format);
     w.string(checkpoint.bundle_id, 64).string(checkpoint.rules_id, 128).string(gameplay::registry::id(), 64);
     w.i64(static_cast<std::int64_t>(checkpoint.seed));
     w.i64(static_cast<std::int64_t>(checkpoint.state.time));
@@ -1205,17 +1240,45 @@ std::vector<std::byte> seal(const Checkpoint& checkpoint, const std::vector<std:
 }
 } // namespace
 
-std::int32_t detail::checkpoint_format(std::span<const std::byte> bytes) {
+detail::CheckpointFormat detail::checkpoint_format(std::span<const std::byte> bytes) {
     Reader r(bytes);
     const auto m = r.raw(magic.size());
-    if (!m || !std::ranges::equal(*m, protocol::as_bytes(magic))) return 0;
-    return r.i32().value_or(0);
+    if (!m || !std::ranges::equal(*m, protocol::as_bytes(magic))) return {};
+    return read_format(r);
 }
 
-std::vector<std::byte> checkpoint_body(const Checkpoint& checkpoint) { return dump_body(checkpoint); }
+std::expected<detail::CheckpointFormat, std::string> detail::saving_format(const Checkpoint& c) {
+    const auto base = c.rules_id == contracts::player_rules ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
+    bool rotations = false;
+    for (const auto& level : c.state.levels)
+        for (const auto& e : level.entities) {
+            if (e.kind != gameplay::EntityKind::item) continue;
+            if (!e.matches_kind() || !e.item().rotation.finite()) return std::unexpected("invalid item rotation");
+            if (e.item().rotation.bits()) rotations = true;
+        }
+    if (rotations && (!rotation_rules(c, base) || (base >= identity_format) != c.state.entity_namespace.has_value()))
+        return std::unexpected("item rotation format does not match the world rules");
+    return CheckpointFormat{base, rotations};
+}
+
+namespace {
+detail::CheckpointFormat checked_format(const Checkpoint& c) {
+    const auto format = detail::saving_format(c);
+    if (!format) throw std::invalid_argument(format.error());
+    return *format;
+}
+} // namespace
+
+std::vector<std::byte> checkpoint_body(const Checkpoint& checkpoint) {
+    return dump_body(checkpoint, checked_format(checkpoint));
+}
+
+std::vector<std::byte> detail::encode_header(const Checkpoint& checkpoint, CheckpointFormat format, const CheckpointOptions& options) {
+    return seal(checkpoint, format, dump_body(checkpoint, format), options);
+}
 
 std::vector<std::byte> encode_checkpoint(const Checkpoint& checkpoint, const CheckpointOptions& options) {
-    return seal(checkpoint, dump_body(checkpoint), options);
+    return detail::encode_header(checkpoint, checked_format(checkpoint), options);
 }
 
 struct SectionCache::Entry {
@@ -1237,7 +1300,8 @@ std::vector<std::byte> encode_checkpoint(const Checkpoint& checkpoint, std::span
     if (!shaped) throw std::invalid_argument("checkpoint: sections must replace the block lists, one entry per column");
     const auto round = cache ? ++cache->round_ : 0;
     Writer body;
-    encode_body(body, checkpoint, [&](std::size_t level, std::size_t i) {
+    const auto format = checked_format(checkpoint);
+    encode_body(body, checkpoint, format, [&](std::size_t level, std::size_t i) {
         std::vector<std::pair<std::int32_t, std::vector<std::byte>>> out;
         const auto& list = levels[level][i];
         const auto min_y = bundle.shape(state.levels[level].dimension).min_y;
@@ -1264,7 +1328,7 @@ std::vector<std::byte> encode_checkpoint(const Checkpoint& checkpoint, std::span
             cache->dropped_.push_back(std::move(e.second.section));
             return true;
         });
-    return seal(checkpoint, body.take(), options);
+    return seal(checkpoint, format, body.take(), options);
 }
 
 
@@ -1279,12 +1343,12 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     Reader r(content);
     const auto m = r.raw(magic.size());
     if (!m || !std::equal(m->begin(), m->end(), protocol::as_bytes(magic).begin())) return std::unexpected("not a checkpoint");
-    const auto v = r.i32();
-    if (!v || *v < 1 || *v > detail::player_format) return std::unexpected("unsupported checkpoint version");
+    const auto format = read_format(r);
+    if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
     const auto bundle = r.string(64), rules = r.string(128);
     std::string registry(version_4_registry);
-    if (*v >= 5) {
+    if (format.base >= 5) {
         const auto named = r.string(64);
         if (!named) return std::unexpected("checkpoint header truncated");
         registry = *named;
@@ -1302,11 +1366,16 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     c.seed = static_cast<std::uint64_t>(*seed);
     auto body = protocol::inflate_exact(r.rest(), static_cast<std::size_t>(*raw_size));
     if (!body) return std::unexpected("checkpoint body does not inflate");
-    BodyReader b{Reader(*body), {}, *v};
+    if (format.rotations && !rotation_rules(c, format.base)) return std::unexpected("item rotation format does not match the world rules");
+    BodyReader b{Reader(*body), {}, format.base, format.rotations};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
-    if (complete) gameplay::canonicalize(c.state);
-    if (!gameplay::valid_avatars(c.state, *v == detail::player_format)) return std::unexpected("invalid checkpoint players");
-    if (*v < 13) // no level random saved: each level's starts as in a new world
+    if (complete) {
+        if (format.rotations != std::ranges::any_of(c.state.levels, has_rotations))
+            return std::unexpected("inconsistent item rotation marker");
+        gameplay::canonicalize(c.state);
+    }
+    if (!gameplay::valid_avatars(c.state, format.base == detail::player_format)) return std::unexpected("invalid checkpoint players");
+    if (format.base < 13) // no level random saved: each level's starts as in a new world
         for (auto& l : c.state.levels) l.random = gameplay::initial_level_random(c.seed, l.dimension, {}).state();
     if (c.state.time != static_cast<std::uint64_t>(*tick)) return std::unexpected("checkpoint tick mismatch");
     if (limits.expected_entity_namespace && limits.expected_entity_namespace != c.state.entity_namespace)
@@ -1326,7 +1395,7 @@ std::expected<Checkpoint, std::string> upgrade_format_53(
     const std::optional<entity::CommittedTail>& tail, entity::Uuid world_namespace,
     std::span<const contracts::PlayerKey> reserved_players, const CheckpointLimits& limits) {
     if (tail_file.size() > limits.max_bytes) return std::unexpected("checkpoint too large");
-    if (detail::checkpoint_format(tail_file) != detail::legacy_format) return std::unexpected("expected format 53");
+    if (detail::checkpoint_format(tail_file).wire() != detail::legacy_format) return std::unexpected("expected format 53");
     if (sha256_hex(tail_file) != expected_tail_sha256) return std::unexpected("tail checkpoint SHA-256 mismatch");
     auto c = decode_checkpoint(tail_file, limits);
     if (!c) return c;

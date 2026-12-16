@@ -772,10 +772,10 @@ void launch_orb(Entity& orb, contracts::OrbMotion motion) {
 }
 
 const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
-    // The payload version is per kind. Both supported checkpoint envelopes
-    // carry version 1 implicitly, so no extra tag is written to old files.
+    // Only format 56 carries the second item schema. Older saves use
+    // version 1 with implicit positive-zero angles.
     static constexpr EntityDescriptor descriptors[] = {
-        {EntityKind::item, "minecraft:item", 1, item_size, item_size, run_item,
+        {EntityKind::item, "minecraft:item", 2, item_size, item_size, run_item,
          [](const Entity& a, const Entity& b) { return a.item() == b.item(); }},
         {EntityKind::falling_block, "minecraft:falling_block", 1, 0.98f, 0.98f, detail::run_falling_block,
          [](const Entity& a, const Entity& b) { return a.falling() == b.falling(); }},

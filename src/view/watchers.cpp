@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <stdexcept>
+#include <utility>
 
 namespace circuit::view {
 using namespace contracts;
@@ -15,14 +16,38 @@ bool inside(ChunkPos pos) {
     constexpr auto edge = world_border / 16;
     return pos.x >= -edge && pos.x < edge && pos.z >= -edge && pos.z < edge;
 }
+
+// The same footprint controls both delivery and retirement. The private
+// zero- and one-column radii retain the old square and its sent margin.
+bool in_view(ChunkPos delta, int radius, bool sent = false) {
+    const int x = std::abs(delta.x), z = std::abs(delta.z);
+    if (radius < 2) return std::max(x, z) <= radius + (sent ? 1 : 0);
+    // Bound the operands before squaring, even on a world-spanning move.
+    if (std::max(x, z) > radius + 1) return false;
+    const int dx = std::max(0, x - 2), dz = std::max(0, z - 2);
+    return dx * dx + dz * dz < radius * radius;
+}
+
+std::vector<ChunkPos> view_offsets(int radius) {
+    const int bound = radius + 1;
+    std::vector<ChunkPos> offsets;
+    offsets.reserve((2 * bound + 1) * (2 * bound + 1));
+    for (int x = -bound; x <= bound; ++x)
+        for (int z = -bound; z <= bound; ++z)
+            if (in_view({x, z}, radius)) offsets.push_back({x, z});
+    std::ranges::sort(offsets, {}, [](ChunkPos pos) {
+        return std::pair{chebyshev_distance(pos, {}), std::abs(pos.x) + std::abs(pos.z)};
+    });
+    return offsets;
+}
 } // namespace
 
 ChunkWatchers::ChunkWatchers(const VersionBundle& bundle, std::size_t soft_limit)
     : chunks_(bundle), wire_(bundle.protocol), protocol_(bundle.protocol),
-      max_radius_(bundle.limits.max_ticket_radius), soft_limit_(soft_limit) {}
+      offsets_(bundle.limits.max_ticket_radius + 1), soft_limit_(soft_limit) {}
 
-void ChunkWatchers::validate(ChunkKey center, int radius) const {
-    if (!valid_dimension(static_cast<std::uint8_t>(center.dimension)) || !inside(center.pos) || radius > max_radius_)
+void ChunkWatchers::validate(ChunkKey center, std::size_t radius) const {
+    if (!valid_dimension(static_cast<std::uint8_t>(center.dimension)) || !inside(center.pos) || radius >= offsets_.size())
         throw std::invalid_argument("invalid chunk view");
 }
 
@@ -53,7 +78,8 @@ void ChunkWatchers::resend(ConnId id) {
     auto& observer = observers_.at(id);
     for (auto key : observer.known) detach(id, key);
     observer.known.clear();
-    observer.pending = observer.recenter = true;
+    observer.recenter = true;
+    observer.next = 0;
 }
 
 void ChunkWatchers::leave(ConnId id) {
@@ -76,7 +102,8 @@ void ChunkWatchers::move(ConnId id, ChunkKey center, std::uint8_t radius) {
     if (center != observer.center) observer.recenter = true;
     observer.center = center;
     observer.radius = radius;
-    observer.pending = true;
+    observer.trim = true;
+    observer.next = 0;
 }
 
 bool ChunkWatchers::watching(ConnId id, ChunkKey key) const {
@@ -115,7 +142,7 @@ void ChunkWatchers::refresh(const runtime::Engine& engine, net::Outbox& out, Cha
         for (const auto id : column.subscribers) {
             auto& observer = observers_.at(id);
             observer.known.erase(key);
-            observer.pending = true;
+            observer.next = 0;
             if (column.generation) {
                 out.send(id, wire_.forget_chunk(pos.x, pos.z));
                 changes.forgot.insert(id);
@@ -128,9 +155,9 @@ void ChunkWatchers::refresh(const runtime::Engine& engine, net::Outbox& out, Cha
 
 void ChunkWatchers::prune(ConnId id, Observer& observer, net::Outbox& out, Changes& changes) {
     std::erase_if(observer.known, [&](ChunkKey key) {
-        // Keep one extra ring of already sent chunks across small movements.
+        const auto center = observer.center.pos;
         const bool sent = columns_.at(key).generation.has_value();
-        if (chebyshev_distance(key.pos, observer.center.pos) <= observer.radius + (sent ? 1 : 0)) return false;
+        if (in_view({key.pos.x - center.x, key.pos.z - center.z}, observer.radius, sent)) return false;
         if (sent) {
             out.send(id, wire_.forget_chunk(key.pos.x, key.pos.z));
             changes.forgot.insert(id);
@@ -145,24 +172,17 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
     if (observer.peer->queued_bytes() > soft_limit_) return;
     const auto id = observer.peer->id();
     const auto [dimension, center] = observer.center;
-    const int r = observer.radius;
-    std::vector<ChunkPos> wanted;
-    for (int x = center.x - r; x <= center.x + r; ++x)
-        for (int z = center.z - r; z <= center.z + r; ++z)
-            if (inside({x, z}) && !observer.known.contains({dimension, {x, z}})) wanted.push_back({x, z});
-    // Preserve the first server's traversal and ordering of equal distances.
-    std::ranges::sort(wanted, {}, [center](ChunkPos pos) {
-        return std::pair{chebyshev_distance(pos, center), std::abs(pos.x - center.x) + std::abs(pos.z - center.z)};
-    });
-
-    observer.pending = false;
+    // Share the traversal across cameras and resume at the first unvisited
+    // offset on the next batch, including when the simulation is paused.
+    auto& offsets = offsets_[observer.radius];
+    if (offsets.empty()) offsets = view_offsets(observer.radius);
+    auto next = *observer.next;
     int count = 0;
-    for (auto pos : wanted) {
-        if (count == batch_limit) {
-            observer.pending = true;
-            break;
-        }
+    while (next < offsets.size() && count < batch_limit) {
+        const auto delta = offsets[next++];
+        const ChunkPos pos{center.x + delta.x, center.z + delta.z};
         const ChunkKey key{dimension, pos};
+        if (!inside(pos) || !observer.known.insert(key).second) continue;
         auto [it, fresh] = columns_.try_emplace(key);
         auto& column = it->second;
         if (fresh || column.generation) {
@@ -185,8 +205,9 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
             }
         }
         column.subscribers.insert(id);
-        observer.known.insert(key);
     }
+    if (next == offsets.size()) observer.next.reset();
+    else observer.next = next;
     if (count) out.send(id, wire_.chunk_batch_finished(count));
 }
 
@@ -203,12 +224,12 @@ ChunkWatchers::Changes ChunkWatchers::publish(const runtime::Engine& engine, net
         published_ = engine.time();
     }
     for (auto& [id, observer] : observers_)
-        if (observer.pending) prune(id, observer, out, changes);
+        if (std::exchange(observer.trim, false)) prune(id, observer, out, changes);
     // Finish all detachments first. Each frame then belongs to exactly
     // one column generation throughout this round, even while paused.
     Frames frames;
     for (auto& [id, observer] : observers_)
-        if (observer.pending) send_batch(observer, engine, out, frames, changes);
+        if (observer.next) send_batch(observer, engine, out, frames, changes);
     return changes;
 }
 

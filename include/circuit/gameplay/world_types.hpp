@@ -2,6 +2,8 @@
 #pragma once
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <cmath>
 #include <optional>
 #include <string_view>
 #include <circuit/contracts/commands.hpp>
@@ -151,10 +153,22 @@ struct EntityHeader {
     bool operator==(const EntityHeader&) const = default;
 };
 
+// Saved angles belong to the dropped entity, independent of its stack.
+// Numeric equality is used by the change feed. Storage preserves both signs of zero.
+struct ItemRotation {
+    float yaw{}, pitch{};
+    bool operator==(const ItemRotation&) const = default;
+    [[nodiscard]] bool finite() const { return std::isfinite(yaw) && std::isfinite(pitch); }
+    [[nodiscard]] std::uint64_t bits() const {
+        return (std::uint64_t{std::bit_cast<std::uint32_t>(yaw)} << 32) | std::bit_cast<std::uint32_t>(pitch);
+    }
+};
+
 struct ItemPayload {
     ItemStack stack;
     std::int32_t age{}, health{item_health}, fire{};
     std::uint16_t pickup_delay{};
+    ItemRotation rotation{};
     bool operator==(const ItemPayload&) const = default;
 };
 struct OrbPayload {
@@ -227,6 +241,7 @@ struct EntityFields {
     bool in_water{};
     float yaw{};
     bool flipped{};
+    ItemRotation item_rotation{};
     bool operator==(const EntityFields&) const = default;
 };
 

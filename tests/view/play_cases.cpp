@@ -25,9 +25,9 @@ struct Play {
     MemoryOutbox out{network};
     std::map<ConnId, std::size_t> read;
     Clock::time_point now{};
-    explicit Play(const char* version) : bundle(**BundleRegistry::select_for_simulation(version)),
+    explicit Play(const char* version, std::uint8_t cap = 2) : bundle(**BundleRegistry::select_for_simulation(version)),
         engine(runtime::server_engine_factory()(bundle, 7, {}, nullptr)),
-        sessions(bundle, {8, 2, 2, 64, 1000, [](const net::Identity& p) {
+        sessions(bundle, {8, cap, 2, 64, 1000, [](const net::Identity& p) {
             if (p.name == "far") return Vec3{0.5, 80, 0.5};
             return Vec3{p.name == "alice" ? 0.5 : 8.5, 0, 0.5};
         }, 1}, commands), wire(bundle.protocol) {}
@@ -120,7 +120,7 @@ CIRCUIT_TEST("play stream handles a transient entity and delivers a pickup befor
         s.tick();
         for (auto id : {a, b}) {
             auto packets = s.packets(id, {s.id("chunk_batch_finished"), s.id("add_entity")});
-            require(packets.size() == 2 && packets[0] == s.wire.chunk_batch_finished(25), "batch before peer spawn");
+            require(packets.size() == 2 && packets[0] == s.wire.chunk_batch_finished(32), "batch before peer spawn");
         }
         const auto item = SpawnItem{{0.5, 0.2, 0.5}, {}, {items::stone, 3}};
         s.tick({item, RemoveEntity{{1}}});
@@ -209,12 +209,16 @@ CIRCUIT_TEST("play stream sends beacon data after its block and after a late obs
         const auto beacon = s.wire.block_entity_data({2, 1, 1}, 15, tag);
         const std::vector<int> kinds{s.id("block_update"), s.id("block_entity_data"), s.id("chunk_batch_finished")};
         const auto packets = s.packets(a, kinds);
-        require(packets.size() == 2 && protocol::open_packet(packets.front())->id == kinds[0] && packets.back() == beacon,
-                "block then independently encoded data");
+        require(packets.size() == 3 && packets.front() == s.wire.chunk_batch_finished(17) &&
+                protocol::open_packet(packets[1])->id == kinds[0] && packets.back() == beacon,
+                "finish the view, then block and independently encoded data");
         const auto b = s.join(2, "bob");
         s.tick();
-        require(s.packets(a, kinds).empty() && s.packets(b, kinds) == std::vector<Bytes>{s.wire.chunk_batch_finished(25), beacon},
+        require(s.packets(a, kinds).empty() && s.packets(b, kinds) == std::vector<Bytes>{s.wire.chunk_batch_finished(32), beacon},
                 "only fresh observer gets the baseline");
+        s.tick();
+        require(s.packets(a, kinds).empty() && s.packets(b, kinds) == std::vector<Bytes>{s.wire.chunk_batch_finished(17)},
+                "the final batch does not resend the beacon");
     }
 }
 
@@ -360,7 +364,11 @@ CIRCUIT_TEST("play stream batches dense block changes by section within the peer
         Play s(version);
         const auto a = s.join(1, "alice");
         s.tick();
-        s.packets(a);
+        // Finish the 49-column baseline before switching to a delta-only fixture.
+        s.sessions.publish(*s.engine, s.out);
+        s.out.flush();
+        require(s.packets(a, {s.id("chunk_batch_finished")}) ==
+                std::vector<Bytes>{s.wire.chunk_batch_finished(32), s.wire.chunk_batch_finished(17)}, "complete baseline");
         Effects effects;
         // Five sections contain more changes than the outbox can stage
         // as individual frames. Cover negative X, Y and Z and cross Y=0.
@@ -402,8 +410,11 @@ CIRCUIT_TEST("play stream keeps independent block entity changes, restored chest
         s.sessions.restore(saved);
         const auto a = s.join(1, "alice"), b = s.join(2, "bob");
         s.tick();
-        s.packets(a);
-        s.packets(b);
+        s.sessions.publish(*s.engine, s.out);
+        s.out.flush();
+        for (auto id : {a, b})
+            require(s.packets(id, {s.id("chunk_batch_finished")}) ==
+                    std::vector<Bytes>{s.wire.chunk_batch_finished(32), s.wire.chunk_batch_finished(17)}, "complete baseline");
         Effects effects;
         const auto sound = SoundEvent::flint_and_steel_use;
         const auto packed = static_cast<std::uint64_t>(sound) | (static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(0.75f)) << 32);
@@ -425,3 +436,41 @@ CIRCUIT_TEST("play stream keeps independent block entity changes, restored chest
     }
 }
 } // namespace
+
+CIRCUIT_TEST("view distance resizes the client on a frozen clock and updates only its visible players") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play s(version, 4);
+        const auto a = s.join(1, "alice"), b = s.join(2, "bob");
+        s.tick();
+        require(s.sessions.position(b, {64.5, 0, 0.5}), "move to the first invisible column");
+        s.tick();
+        s.sessions.publish(*s.engine, s.out);
+        s.out.flush();
+        s.packets(a);
+        s.packets(b);
+        const auto tick = s.engine->time();
+        const auto next = s.commands.next_admission();
+        const std::vector<int> ids{s.id("set_chunk_cache_center"), s.id("set_chunk_cache_radius"),
+                                   s.id("chunk_batch_finished"), s.id("add_entity"), s.id("remove_entities")};
+        auto resize = [&](int radius) {
+            s.network.receive(a, s.play("client_information").string("en_us").i8(static_cast<std::int8_t>(radius))
+                                  .varint(0).boolean(true).u8(127).varint(1).boolean(false).boolean(false).varint(0).take());
+            s.take();
+            for (int i = 0; i < 3; ++i) s.sessions.publish(*s.engine, s.out);
+            s.out.flush();
+            require(s.packets(b, ids).empty() && s.engine->time() == tick && s.commands.next_admission() == next,
+                    "the other observer and loading tickets stay unchanged");
+            return s.packets(a, ids);
+        };
+        for (int number : {3, 4}) {
+            const auto more = resize(4);
+            require(more.size() == 4 && more[0] == s.wire.chunk_batch_finished(32) &&
+                    more[2] == s.wire.chunk_batch_finished(32) && more[3] == s.wire.chunk_batch_finished(4),
+                    "68 new columns without a center or distance notice");
+            auto packet = protocol::open_packet(more[1]).value();
+            require(packet.id == s.id("add_entity") && packet.fields.varint() == number, "join after first new batch");
+            require(resize(127).empty(), "same effective distance");
+            require(resize(-1) == std::vector<Bytes>{s.wire.remove_entities({number})}, "retire the hidden player");
+        }
+    }
+}

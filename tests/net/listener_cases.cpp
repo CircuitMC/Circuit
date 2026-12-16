@@ -20,6 +20,7 @@
 #include <string_view>
 #include <system_error>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -249,6 +250,162 @@ CIRCUIT_TEST("status listeners on separate reactors publish the same simulation 
     }));
     server.stop();
     require(!inbox.pending(), "probes do not create player sessions");
+}
+
+namespace {
+const net::ListedPlayer listed{{0x17980f09aaa93deb, 0x976ff6fd8307fb96}, "List01"};
+constexpr std::string_view public_json = R"({"id":"17980f09-aaa9-3deb-976f-f6fd8307fb96","name":"List01"})";
+constexpr std::string_view anonymous_json = R"({"id":"00000000-0000-0000-0000-000000000000","name":"Anonymous Player"})";
+
+std::string listing_json(int version, unsigned online, std::string_view entries = {}, std::string_view motd = "A Circuit server") {
+    return std::format(
+        R"({{"version":{{"name":"{}","protocol":{}}},"players":{{"max":20,"online":{}{}}},)"
+        R"("description":{{"text":"{}"}},"enforcesSecureChat":false}})",
+        version == 769 ? "1.21.4" : "1.21.8", version, online,
+        entries.empty() ? "" : std::format(R"(,"sample":[{}])", entries), motd);
+}
+
+pace::task<std::string> read_status(pace::tcp::stream& socket) {
+    protocol::FrameDecoder decoder;
+    const auto bytes = co_await net::read_packet(socket, decoder);
+    require(bytes.has_value(), "status reply received");
+    auto packet = protocol::open_packet(*bytes);
+    require(packet && packet->id == 0, "status response");
+    auto json = packet->fields.string();
+    require(json && !packet->fields.remaining(), "complete status JSON");
+    co_return std::move(*json);
+}
+
+pace::task<std::string> query_status(pace::tcp::endpoint endpoint, int version) {
+    auto socket = co_await pace::tcp::connect(endpoint);
+    const auto probe = Writer().raw(handshake(version)).raw(request()).take();
+    co_await socket.write_all(probe);
+    co_return co_await read_status(socket);
+}
+} // namespace
+
+CIRCUIT_TEST("server listing status refreshes same-count profiles and hides empty or absent samples") {
+    for (const int version : {769, 772}) {
+        auto source = std::make_shared<net::PlayerListingSource>();
+        auto count = std::make_shared<std::atomic_uint32_t>(3);
+        net::ListenerConfig config{.version = version == 769 ? "java-1.21.4" : "java-1.21.8",
+                                   .online_players = count, .player_listing = source};
+        loopback(config, [&](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+            require(co_await query_status(endpoint, version) == listing_json(version, 3), "no published snapshot");
+            const auto publish = [&](net::PlayerListing value) {
+                source->store(std::make_shared<const net::PlayerListing>(std::move(value)));
+            };
+            publish({2, {std::nullopt, listed}});
+            const auto mixed = listing_json(version, 2, std::format("{},{}", anonymous_json, public_json));
+            require(co_await query_status(endpoint, version) == mixed, "sample order, canonical UUID and anonymous sentinel");
+            count->store(2);
+            require(co_await query_status(endpoint, version) == mixed, "unchanged snapshot despite a capacity update");
+            publish({2, {std::nullopt, net::ListedPlayer{{0, 1}, "Ada"}}});
+            constexpr auto ada = R"({"id":"00000000-0000-0000-0000-000000000001","name":"Ada"})";
+            const auto replacement = listing_json(version, 2, std::format("{},{}", anonymous_json, ada));
+            require(co_await query_status(endpoint, version) == replacement, "new participant at the same count");
+            publish({2, {std::nullopt, std::nullopt}});
+            const auto both = listing_json(version, 2, std::format("{0},{0}", anonymous_json));
+            require(co_await query_status(endpoint, version) == both, "opt-out with the same count");
+            publish({2, {}});
+            require(co_await query_status(endpoint, version) == listing_json(version, 2), "hidden sample omitted");
+            publish({2, {listed}});
+            require(co_await query_status(endpoint, version) == listing_json(version, 2, public_json), "selected subset");
+            source->store(nullptr);
+            require(co_await query_status(endpoint, version) == listing_json(version, 2), "null publication drops cached identities");
+            publish({0, {}});
+            require(co_await query_status(endpoint, version) == listing_json(version, 0), "empty population");
+        });
+    }
+}
+
+CIRCUIT_TEST("server listing status escapes names and rejects inconsistent or malformed samples as a unit") {
+    auto source = std::make_shared<net::PlayerListingSource>();
+    loopback({.player_listing = source}, [&](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+        const auto publish = [&](net::PlayerListing value) {
+            source->store(std::make_shared<const net::PlayerListing>(std::move(value)));
+        };
+        publish({1, {net::ListedPlayer{{0, 1}, "雪\"\\\n\x01"}}});
+        constexpr auto escaped = R"({"id":"00000000-0000-0000-0000-000000000001","name":"雪\"\\\n\u0001"})";
+        require(co_await query_status(endpoint, 772) == listing_json(772, 1, escaped), "escaped JSON and leading UUID zeroes");
+        std::string twelve;
+        for (int i = 0; i < 12; ++i) {
+            if (i) twelve += ',';
+            twelve += anonymous_json;
+        }
+        net::PlayerListing populated{16, {}};
+        populated.sample.resize(12);
+        publish(populated);
+        require(co_await query_status(endpoint, 772) == listing_json(772, 16, twelve), "twelve selected from sixteen");
+        populated.sample.push_back(listed);
+        publish(populated);
+        require(co_await query_status(endpoint, 772) == listing_json(772, 16), "more than twelve entries");
+        publish({0, {listed}});
+        require(co_await query_status(endpoint, 772) == listing_json(772, 0), "stale profile with no players");
+        publish({1, {listed, std::nullopt}});
+        require(co_await query_status(endpoint, 772) == listing_json(772, 1), "more entries than online");
+        const std::array invalid{net::ListedPlayer{{}, "NoId"}, net::ListedPlayer{{0, 1}, ""},
+                                 net::ListedPlayer{{0, 1}, "\xff"}, net::ListedPlayer{{0, 1}, std::string(17, 'x')}};
+        for (const auto& profile : invalid) {
+            publish({2, {listed, profile}});
+            require(co_await query_status(endpoint, 772) == listing_json(772, 2), "bad profile omits the entire sample");
+        }
+    });
+}
+
+CIRCUIT_TEST("server listing status respects the UTF-16 limit without losing the base response") {
+    const auto source = std::make_shared<net::PlayerListingSource>();
+    const auto visible = std::make_shared<const net::PlayerListing>(net::PlayerListing{1, {listed}});
+    source->store(visible);
+    std::string motd = "雪🌲";
+    const auto used = protocol::utf16_units(listing_json(772, 1, public_json, motd)).value();
+    motd.append(protocol::max_string_units - used, 'x');
+    for (const bool fits : {true, false}) {
+        if (!fits) motd += 'x';
+        loopback({.motd = motd, .player_listing = source}, [&](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+            const auto expected = listing_json(772, 1, fits ? public_json : std::string_view{}, motd);
+            require(co_await query_status(endpoint, 772) == expected, "include the complete sample exactly when it fits");
+            source->store(std::make_shared<const net::PlayerListing>(net::PlayerListing{UINT32_MAX, {}}));
+            require(co_await query_status(endpoint, 772) == listing_json(772, UINT32_MAX, {}, motd), "widest count fits");
+            source->store(visible);
+        });
+    }
+    net::ListenerConfig config{.player_listing = source};
+    config.motd.assign(protocol::max_string_units - listing_json(772, UINT32_MAX, {}, "").size(), 'x');
+    pace::io_context io;
+    FakeHost host;
+    { net::Listener fits(io, {"127.0.0.1", 0}, host, config); }
+    config.motd += 'x';
+    bool rejected = false;
+    try { net::Listener too_long(io, {"127.0.0.1", 0}, host, config); }
+    catch (const std::length_error&) { rejected = true; }
+    require(rejected, "startup reserves the widest count even without a capacity source");
+}
+
+CIRCUIT_TEST("server listing updates across reactors never mix a population and another batch's profiles") {
+    const auto source = std::make_shared<net::PlayerListingSource>();
+    const auto one = std::make_shared<const net::PlayerListing>(net::PlayerListing{1, {listed}});
+    const auto two = std::make_shared<const net::PlayerListing>(net::PlayerListing{2, {std::nullopt}});
+    net::BoundedInbox inbox;
+    net::Server server(std::vector<pace::tcp::endpoint>(2), inbox, {.player_listing = source});
+    server.start();
+    pace::run(pace::with_deadline(pace::deadline::after(8s), [&](pace::io_context&) -> pace::task<void> {
+        const auto a = listing_json(772, 1, public_json), b = listing_json(772, 2, anonymous_json);
+        const auto probe = Writer().raw(handshake(772)).raw(request()).take();
+        for (int step = 0; step < 8; ++step) {
+            for (const auto& endpoint : server.endpoints()) {
+                source->store(one);
+                auto socket = co_await pace::tcp::connect(endpoint);
+                co_await socket.write_all(probe);
+                source->store(two);
+                const auto response = co_await read_status(socket);
+                require(response == a || response == b, "one coherent batch even during publication");
+                require(co_await query_status(endpoint, 772) == b, "the next request sees the new publication");
+            }
+        }
+    }));
+    server.stop();
+    require(!inbox.pending(), "status queries do not join");
 }
 
 CIRCUIT_TEST("status reserves the longest online count at startup after escaping the MOTD") {

@@ -44,7 +44,10 @@ private:
         contracts::ChunkKey center;
         int radius;
         bool recenter{true};
-        bool pending{true};
+        bool trim{};
+        // Index in the shared nearest-first offsets. An exhausted camera
+        // waits for movement, a resend or a column generation change.
+        std::optional<std::size_t> next{0};
         std::set<contracts::ChunkKey> known{};
     };
 
@@ -55,7 +58,7 @@ private:
         std::set<net::ConnId> subscribers;
     };
 
-    void validate(contracts::ChunkKey center, int radius) const;
+    void validate(contracts::ChunkKey center, std::size_t radius) const;
     void detach(net::ConnId id, contracts::ChunkKey key);
     void refresh(const runtime::Engine& engine, net::Outbox& out, Changes& changes);
     void prune(net::ConnId id, Observer& observer, net::Outbox& out, Changes& changes);
@@ -70,7 +73,7 @@ private:
     ChunkView chunks_;
     server::Wire wire_;
     std::int32_t protocol_;
-    int max_radius_;
+    std::vector<std::vector<contracts::ChunkPos>> offsets_;
     std::size_t soft_limit_;
     std::optional<contracts::Tick> published_;
     std::map<std::pair<std::uint16_t, std::uint32_t>, std::uint32_t> latest_;

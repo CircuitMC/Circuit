@@ -52,7 +52,9 @@ public:
         server::PlayerListEntry profile;
         bool verified;
         std::string locale;
-        std::uint8_t view_distance, skin_parts, main_hand;
+        std::uint8_t view_distance; // effective camera distance, independent of loading tickets
+        std::uint8_t skin_parts, main_hand;
+        bool allow_server_listings{};
         contracts::Vec3 position;
         std::uint32_t ticket;
         bool awaiting_position{true};

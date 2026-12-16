@@ -3,6 +3,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <format>
+#include <limits>
 #include <optional>
 #include <string_view>
 
@@ -79,7 +80,7 @@ CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat che
         const auto k = static_cast<EntityKind>(i);
         const auto& d = *entity_descriptor(k);
         auto e = of(k);
-        require(d.kind == k && d.payload_version == 1 && d.tick && d.width > 0 && d.height > 0 &&
+        require(d.kind == k && d.payload_version == (k == EntityKind::item ? 2 : 1) && d.tick && d.width > 0 && d.height > 0 &&
                 !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
         Entity copy;
         copy.id = e.id;
@@ -91,4 +92,25 @@ CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat che
         require(!copy.restore_fields(k, foreign) && copy == before, "foreign fields are rejected atomically");
     }
     require(entity_type_name(EntityKind::boat, 2) == boat_types[2], "wire variant");
+}
+
+CIRCUIT_TEST("item rotation belongs to the drop and preserves inactive legacy signs") {
+    auto item = of(EntityKind::item);
+    auto fields = item.fields();
+    fields.yaw = -0.0f;
+    fields.item_rotation = {335.652008056640625f, -0.0f};
+    require(item.restore_fields(item.kind, fields) && item.item().rotation.bits() == 0x43a7d37580000000ULL &&
+            std::signbit(item.saved_yaw()), "item and inactive minecart angles are separate");
+    auto foreign = of(EntityKind::minecart);
+    auto other = foreign.fields();
+    other.item_rotation.pitch = -0.0f;
+    require(!foreign.restore_fields(foreign.kind, other) && foreign.minecart().yaw == 90.0f, "foreign negative zero");
+    for (float bad : {std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()}) {
+        fields.item_rotation.yaw = bad;
+        require(!item.restore_fields(item.kind, fields), "invalid projected angles");
+        item.item().rotation.pitch = bad;
+        expect(item, "item rotation", "nonfinite angle");
+    }
+    item.set_kind(EntityKind::item);
+    require(!item.item().rotation.bits(), "new drop has positive zeros");
 }

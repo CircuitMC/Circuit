@@ -206,12 +206,12 @@ std::string text(const Entity& e) {
     const auto fields = e.fields();
     return std::format("entity {} {} uuid={:016x}{:016x} pos=({},{},{}) vel=({},{},{}) ticks={} stack={}x{}/{} age={} last_tick={} ground={} pickup_delay={} "
                        "returns={} carried={:#x} fall_time={} fuse={} health={} in_ground={} life={} fire={} variant={} status={} last_dy={} in_water={} piston_tick={} piston_push=({},{},{}) yaw={} flipped={} fall_distance={} "
-                       "experience={}x{} own_random={}:{:#x}",
+                       "experience={}x{} own_random={}:{:#x} item_rotation=({},{})",
                        e.id.value, entity_kind_name(e.kind), e.uuid.high, e.uuid.low, e.position.x, e.position.y, e.position.z, e.velocity.x, e.velocity.y,
                        e.velocity.z, e.tick_count, fields.stack.item, fields.stack.count, fields.stack.damage, fields.age, e.last_tick, e.on_ground,
                        fields.pickup_delay, e.returns, fields.carried.raw(), fields.fall_time, fields.fuse, fields.health, fields.in_ground, fields.life, fields.fire, fields.variant, fields.status, fields.last_dy, fields.in_water, e.piston_tick,
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
-                       e.seeded, e.own_random);
+                       e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
 }
 std::string text(const LevelDump::PendingTick& t) {
     return std::format("tick list={} {} block={} due={} priority={} suborder={}", static_cast<int>(t.list),
@@ -441,6 +441,12 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(std::bit_cast<std::uint32_t>(fields.yaw)); h.add(fields.flipped); h.add(contracts::double_bits(e.fall_distance));
             h.add(static_cast<std::uint32_t>(fields.experience)); h.add(static_cast<std::uint32_t>(fields.orbs));
             h.add(e.seeded); h.add(e.own_random);
+            // Leave the entire legacy digest stream unchanged for default angles.
+            if (const auto bits = fields.item_rotation.bits()) {
+                // Neither the next entity ID nor the tick count can be UINT64_MAX.
+                h.add(UINT64_MAX);
+                h.add(bits);
+            }
         }
         h.add(l.ticks.size());
         for (const auto& t : l.ticks) {
@@ -585,6 +591,7 @@ EntityFields Entity::fields() const {
         f.health = item().health;
         f.fire = item().fire;
         f.pickup_delay = item().pickup_delay;
+        f.item_rotation = item().rotation;
         break;
     case EntityKind::experience_orb:
         f.experience = orb().experience;
@@ -616,10 +623,10 @@ EntityFields Entity::fields() const {
 }
 
 bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
-    if (!entity_descriptor(k)) return false;
+    if (!entity_descriptor(k) || !f.item_rotation.finite() || (k != EntityKind::item && f.item_rotation.bits())) return false;
     Entity next(k);
     switch (k) {
-    case EntityKind::item: next.item() = {f.stack, f.age, f.health, f.fire, f.pickup_delay}; break;
+    case EntityKind::item: next.item() = {f.stack, f.age, f.health, f.fire, f.pickup_delay, f.item_rotation}; break;
     case EntityKind::experience_orb: next.orb() = {f.experience, f.orbs, f.age, f.health}; break;
     case EntityKind::falling_block: next.falling() = {f.carried, f.fall_time}; break;
     case EntityKind::primed_tnt: next.tnt() = {f.fuse}; break;
@@ -654,6 +661,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         if (!items::valid(it.stack.item) || it.stack.count < 1 || it.stack.count > items::max_stack(it.stack)
             || it.stack.damage > items::max_damage(it.stack) || it.pickup_delay > item_pickup_never)
             return "entity stack";
+        if (!it.rotation.finite()) return "item rotation";
         if (!valid_item_age(it.age)) return "entity age";
         // Both releases keep live drops with nonpositive Health. Damage, not
         // loading, performs the removal check. Both NBT counters are signed.

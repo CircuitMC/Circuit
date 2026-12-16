@@ -197,20 +197,19 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         return done(intent::Swing{*hand});
     }
     if (id == i.sb_client_information) {
-        // Locale, view distance, chat mode and colors, then what matters here;
-        // text filtering, server listings and the particle level follow.
+        // Validate the entire settings update before changing any player state.
         TRY(locale, r.string(16));
         TRY(distance, r.i8());
         TRY(chat, r.varint());
         TRY(colors, r.boolean());
         TRY(parts, r.u8());
         TRY(hand, r.varint());
-        (void)locale;
-        (void)distance;
-        (void)chat;
-        (void)colors;
-        if (*hand < 0 || *hand > 1) return std::unexpected(CodecError::malformed);
-        return done(intent::ClientInformation{*parts, static_cast<std::uint8_t>(*hand)});
+        TRY(filtering, r.boolean());
+        TRY(listings, r.boolean());
+        TRY(particles, r.varint());
+        if (*chat < 0 || *chat > 2 || *hand < 0 || *hand > 1 || *particles < 0 || *particles > 2 || r.remaining())
+            return std::unexpected(CodecError::malformed);
+        return done(intent::ClientInformation{*parts, static_cast<std::uint8_t>(*hand), *listings, *distance});
     }
     if (id == i.sb_container_close) {
         TRY(window, r.varint());
