@@ -15,6 +15,7 @@ namespace circuit::app {
 // advancing, including empty ticks. Exports replay the log without saving.
 class World {
 public:
+    static constexpr std::size_t command_capacity = 65536;
     enum class Open { play, existing };
     World(const Config& config, const server::ServerData& data, Open mode);
     runtime::Engine& engine() { return *engine_; }

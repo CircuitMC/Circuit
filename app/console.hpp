@@ -2,20 +2,40 @@
 #pragma once
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 
 namespace circuit::app {
 
-enum class ConsoleCommand { query, save, stop, invalid, too_long, input_error };
+struct ConsoleCommand {
+    enum Kind {
+        query, save, stop, invalid, too_long, input_error,
+        freeze, unfreeze, step, cancel_step, sprint, cancel_sprint, rate, game_time
+    };
+
+    constexpr ConsoleCommand(Kind k, std::uint32_t count = 0, float target = 0) noexcept
+        : kind(k), ticks(count), target_rate(target) {}
+    constexpr bool operator==(const ConsoleCommand&) const = default;
+
+    [[nodiscard]] constexpr bool clock() const noexcept {
+        return kind == query || kind == game_time || kind == freeze || kind == unfreeze
+            || kind == step || kind == cancel_step || kind == sprint || kind == cancel_sprint || kind == rate;
+    }
+
+    Kind kind;
+    std::uint32_t ticks;
+    float target_rate;
+};
 
 // Borrows an input descriptor with a single reader. A partial line must
 // never stall the simulation or make the beginning of a new command.
 class Console {
 public:
     explicit Console(int input) : input_(input) {}
-    // At most one read and one command per turn. EOF detaches the reader.
-    [[nodiscard]] std::optional<ConsoleCommand> next();
+    // Fetch at most one command. Further calls in a batch must disable
+    // reads so that a turn takes at most one input buffer. EOF detaches.
+    [[nodiscard]] std::optional<ConsoleCommand> next(bool allow_read = true);
 
 private:
     std::optional<ConsoleCommand> finish_line();
