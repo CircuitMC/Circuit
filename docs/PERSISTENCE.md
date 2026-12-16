@@ -265,6 +265,12 @@ The conversion API returns the selection in `ImportReport::forced_chunks`. The i
 
 The file is limited to 16 MiB both before and after decompression. `ImportOptions::max_chunks` limits the number of ticket records per file independently of the number of terrain columns. The default is 65,536. Unsupported tickets count toward this limit. Export checks the default limit, ordering and bounds before creating a world directory.
 
+**World boundary.** Both official releases can save complete terrain columns beyond the playable area, even after the forced marks have been cleared. Circuit accepts horizontal block and entity coordinates from −30,000,000 inclusive to 30,000,000 exclusive. The equivalent range for each chunk coordinate is −1,875,000 through 1,874,999.
+
+Default import rejects a world with full columns outside these bounds. Explicit substitution skips each such column and its contents, with separate counts for the columns, block entities, scheduled block ticks and scheduled fluid ticks. Entity records outside the world are also reported and omitted. All full columns count toward `max_chunks`, including those skipped. Substitution cannot override the requirement that both rings of a saved forced ticket fit inside the world.
+
+A region name must allow all 32 positions along either axis to fit in signed 32-bit chunk coordinates. Block entity and scheduled tick positions must fit in signed 32-bit block coordinates. Invalid coordinates of these kinds fail import under either policy. Export rejects out-of-world columns, entities outside the horizontal bounds and non-finite entity positions before creating a directory.
+
 Earlier 1.21.8 imports stored scheduled ticks at Anvil `Time + delay` but left the unloaded columns' clocks at zero. Circuit restores those clocks to `Time` only for an unstarted import with version 3 server metadata, the original admission and ticket counters, no logged ticks and only untouched, unloaded overworld columns. Export applies this correction in memory. The first startup saves it with the metadata upgrade. Once the old server has started, the original import time may be lost and Circuit retains the stored clocks.
 
 In 1.21.4 the entity field `FallDistance` is a float, empty block entity component maps are omitted, and random sequence settings include explicit flags. In 1.21.8 `fall_distance` is a double. The older release has a smaller set of supported item components. A successful round trip for one palette or item stack does not establish version conversion or full world fidelity.
