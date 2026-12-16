@@ -7,6 +7,7 @@
 #include <charconv>
 #include <cmath>
 #include <numbers>
+#include <ranges>
 #include <stdexcept>
 
 namespace circuit::view {
@@ -162,6 +163,14 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return difficulty_command(sender, text, out);
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
+    const auto root = text.substr(0, text.find(' '));
+    if (root == "time" || root == "weather") {
+        // Keep empty arguments, including the last one. Their exact position
+        // determines whether to run the command or underline the separator.
+        Words fields;
+        for (auto field : std::views::split(text, ' ')) fields.emplace_back(field.begin(), field.end());
+        return calendar_command(sender, fields, out, engine);
+    }
     const auto args = split(text);
     if (extra_command(sender, args, out, engine)) return;
     if (args.empty()) return;
@@ -235,8 +244,6 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     }
     if (args[0] == "recipe") {
         recipe_command(sender, args, out);
-    } else if (args[0] == "time" || args[0] == "weather") {
-        calendar_command(sender, args, out, engine);
     } else if (args[0] == "tp" || args[0] == "teleport") {
         const auto first = args.size() == 4 ? 1u : 2u;
         if (first == 2 && args.size() != 5 && args.size() != 7) return;

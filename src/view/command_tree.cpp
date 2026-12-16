@@ -8,8 +8,8 @@
 namespace circuit::view {
 namespace {
 
-// Parser IDs in both observed protocols. Literals carry no parser on the wire.
-enum class Parser : std::int32_t { literal = -1, boolean = 0, integer = 3, column = 9 };
+// Only minecraft:time has different IDs among the parsers used here.
+enum class Parser : std::int32_t { literal = -1, boolean = 0, integer = 3, column = 9, time_769 = 42, time_772 = 43 };
 
 struct Node {
     std::string_view name;
@@ -24,6 +24,7 @@ struct Node {
         if (!name.empty()) out.string(name);
         if (parser == Parser::literal) return;
         out.varint(static_cast<std::int32_t>(parser));
+        if (parser == Parser::time_769 || parser == Parser::time_772) out.i32(range.min);
         if (parser == Parser::integer) {
             const bool low = range.min != INT32_MIN, high = range.max != INT32_MAX;
             out.u8((low ? 1 : 0) | (high ? 2 : 0));
@@ -55,6 +56,8 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const auto settings = difficulty ? add(0, "difficulty", true) : 0;
     const auto force = add(0, "forceload");
     const auto rule = add(0, "gamerule");
+    const auto time = add(0, "time");
+    const auto weather = add(0, "weather");
     if (difficulty)
         for (auto name : difficulty_names) add(settings, name, true);
     const auto load = add(force, "add");
@@ -68,6 +71,13 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     // outside this projection. It still precedes the column arguments.
     const auto shared = static_cast<std::int32_t>(nodes.size());
     if (!modern) nodes.push_back({"value", 6, Parser::integer});
+    const auto set = add(time, "set");
+    const auto increase = add(time, "add");
+    const auto read = add(time, "query");
+    const auto clear = add(weather, "clear", true);
+    const auto rain = add(weather, "rain", true);
+    const auto thunder = add(weather, "thunder", true);
+
     const auto from = add(load, "from", true, Parser::column);
     const auto clear_from = add(remove, "from", true, Parser::column);
     add(remove, "all", true);
@@ -82,6 +92,20 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
             else add(parent, "value", true, Parser::integer, range);
         }
     }
+    const auto time_parser = modern ? Parser::time_772 : Parser::time_769;
+    const auto day = add(set, "day", true);
+    add(set, "noon", true);
+    add(set, "night", true);
+    add(set, "midnight", true);
+    add(set, "time", true, time_parser, {0});
+    add(increase, "time", true, time_parser, {0});
+    add(read, "daytime", true);
+    add(read, "gametime", true);
+    // Only 769 reuses the literal from "time set day".
+    if (modern) add(read, "day", true);
+    else nodes[read].children.push_back(day);
+    for (auto parent : {clear, rain, thunder}) add(parent, "duration", true, time_parser, {1});
+
     add(from, "to", true, Parser::column);
     add(clear_from, "to", true, Parser::column);
 

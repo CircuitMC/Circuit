@@ -5,6 +5,70 @@
 namespace circuit::test::avatar {
 namespace {
 
+// Strip only the new roots and their descendants from a declaration. This
+// keeps both previously verified hashes meaningful as the tree grows.
+Bytes earlier_branches(const Bytes& packet, bool modern, bool difficulty) {
+    protocol::Reader in(packet);
+    const auto id = in.varint().value();
+    const auto count = in.varint().value();
+    require(id == (modern ? 16 : 17) && count == (modern ? 142 : 126) + (difficulty ? 5 : 0),
+            "expanded operator declaration");
+    struct Node {
+        std::uint8_t flags{};
+        std::vector<int> children;
+        std::span<const std::byte> suffix;
+        bool keep{};
+        int index{-1};
+    };
+    std::vector<Node> graph(count);
+    int index = 0, times = 0, durations = 0;
+    for (int i = 0; i < count; ++i) {
+        auto& node = graph[i];
+        node.flags = in.u8().value();
+        const auto children = in.length(count).value();
+        for (std::size_t j = 0; j < children; ++j) {
+            const auto child = in.varint().value();
+            require(child > i && child < count, "forward edge in the expanded tree");
+            node.children.push_back(child);
+        }
+        const auto start = in.rest();
+        if (!i) {
+            require(!node.flags && children == (difficulty ? 5u : 4u), "expanded command roots");
+            node.children.resize(children - 2);
+            node.keep = true;
+        } else {
+            const auto name = in.string().value();
+            if (node.flags == 6) {
+                const auto parser = in.varint().value();
+                if (parser == (modern ? 43 : 42)) {
+                    require(!children && (name == "time" || name == "duration") &&
+                            in.i32() == (name == "time" ? 0 : 1), "minimum ticks for each time parser");
+                    if (name == "time") ++times;
+                    else ++durations;
+                } else if (parser == 3) {
+                    const auto bounds = in.u8().value();
+                    if (bounds) require(bounds == 3 && in.i32() == 0 && in.i32() == 32, "bounded rule");
+                } else require(parser == 0 || parser == 9, "boolean or column");
+            }
+        }
+        node.suffix = start.first(start.size() - in.remaining());
+        if (node.keep) {
+            node.index = index++;
+            for (int child : node.children) graph[child].keep = true;
+        }
+    }
+    require(times == 2 && durations == 3 && in.varint() == 0 && !in.remaining(), "distinct leaves and complete graph");
+    protocol::Writer previous;
+    previous.varint(id).varint(index);
+    for (const auto& node : graph) {
+        if (!node.keep) continue;
+        previous.u8(node.flags).varint(static_cast<int>(node.children.size()));
+        for (int child : node.children) previous.varint(graph[child].index);
+        previous.raw(node.suffix);
+    }
+    return previous.varint(0).take();
+}
+
 // Official operator packets with only the forceload and gamerule branches.
 // Preserve node and edge order, renumbering retained nodes consecutively.
 void check_tree(const Bytes& packet, bool modern) {
@@ -79,8 +143,19 @@ void exercise(const char* version, bool enabled, bool supplied) {
     tick();
     const auto joined = h.selected({h.packet("commands")});
     require(joined.size() == 1, "one command tree on join");
-    if (enabled && supplied) check_tree(joined.front(), h.bundle.protocol == 772);
-    else require(joined.front() == h.wire.empty_commands(), "empty tree without both permission and declarations");
+    if (enabled && supplied) {
+        const bool modern = h.bundle.protocol == 772;
+        require(storage::sha256_hex(joined.front()) == (modern
+            ? "cfdc08d2785ec74cb2a82c17cde7f65ee6477b3693e3c992b70020dc4a0e32d0"
+            : "47ba80543e86fd4644ea88d60508e6e59ab7108eb6b34aa09a258e78eacb83d4"),
+            "official four branches in order with time and weather, sharing day only in 769");
+        check_tree(earlier_branches(joined.front(), modern, false), modern);
+        const auto full = view::local_command_tree(h.bundle, 1);
+        require(storage::sha256_hex(earlier_branches(full, modern, true)) == (modern
+            ? "109c9e35cf7772ee44b7bbe6a042c1df2bd8745547bf46059b0aab07130f009c"
+            : "c36ddb3abce59dac148a59a52e178b0712a1acc1fd16d15e1ffb39402eee46c3"),
+            "original difficulty, forceload and gamerule projection");
+    } else require(joined.front() == h.wire.empty_commands(), "empty tree without both permission and declarations");
 
     h.command("gamerule randomTickSpeed 11");
     tick();
