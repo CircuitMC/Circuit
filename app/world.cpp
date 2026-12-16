@@ -240,7 +240,7 @@ void World::restore(storage::Recovery& recovery) {
             admission = std::max(admission, last + 1);
         }
     }
-    commands_ = CommandQueue(65536, admission);
+    commands_ = CommandQueue(command_capacity, admission);
 }
 
 gameplay::WorldDump World::session_state() const {

@@ -10,6 +10,7 @@
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/protocol/output_queue.hpp>
 #include <circuit/protocol/packets.hpp>
+#include <algorithm>
 #include <climits>
 #include <format>
 #include <fstream>
@@ -396,6 +397,40 @@ int main() {
             }
             require(stacks.size() >= 26, "every recorded stack");
             std::cout << std::format("  {}: {} stacks with {} of {} component types\n", release, stacks.size(), types.size(), codec.type_count());
+        }
+    });
+
+    suite.run("component maps preserve unsigned byte order and repeated entries", [] {
+        // Length prefixes participate in the order. For example, 256 starts
+        // with 80 02 as a VarInt, which sorts before 255 (ff 01).
+        using Properties = std::vector<std::pair<std::string, std::string>>;
+        const auto encode = [](const Properties& entries) {
+            Writer w;
+            w.varint(static_cast<std::int32_t>(entries.size()));
+            for (const auto& [key, value] : entries) w.string(key).string(value);
+            return w.take();
+        };
+        const std::string stem(1023, 'x');
+        const Properties ordered{{"", ""}, {"a", ""}, {"a", "a"}, {"a", "a"}, {"a", "aa"}, {"a", "ab"},
+                                 {"a", stem + "a"}, {"a", stem + "b"}, {"aa", ""}, {std::string(127, 'a'), ""},
+                                 {std::string(128, 'a'), ""}, {std::string(256, 'a'), ""}, {std::string(255, 'a'), ""}};
+        for (const int protocol : {769, 772}) {
+            const auto& codec = *ComponentCodec::for_protocol(protocol);
+            const auto ctx = open_context(protocol);
+            const auto type = codec.type_id("block_state").value();
+            const auto check = [&](const Properties& input, const Properties& expected) {
+                const auto actual = codec.canonical_value(type, encode(input), ctx);
+                require(actual && *actual == encode(expected), "canonical block state properties");
+            };
+            check({}, {});
+            check(ordered, ordered);
+            check(Properties(ordered.rbegin(), ordered.rend()), ordered);
+            auto shuffled = ordered;
+            std::mt19937 rng(1337);
+            for (int i = 0; i < 12; ++i) {
+                std::ranges::shuffle(shuffled, rng);
+                check(shuffled, ordered);
+            }
         }
     });
 

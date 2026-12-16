@@ -123,7 +123,11 @@ public:
                 if (!node(r, one, n.a)) return false;
                 e = one.take();
             }
-            std::ranges::sort(elements);
+            std::ranges::sort(elements, [](const Bytes& a, const Bytes& b) {
+                const auto [left, right] = std::ranges::mismatch(a, b);
+                if (left == a.end() || right == b.end()) return a.size() < b.size();
+                return *left < *right;
+            });
             for (const auto& e : elements) w.raw(e);
             return true;
         }

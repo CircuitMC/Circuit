@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../app/console.hpp"
+#include "../../app/tick_clock.hpp"
 #include "../support/check.hpp"
 #include <fcntl.h>
 #include <limits>
@@ -87,4 +88,156 @@ CIRCUIT_TEST("console drains a hangup and treats EOF as detachment") {
     pipe.close_writer();
     require(c.next() == ConsoleCommand::stop, "data before hangup");
     require(!c.next() && !c.next(), "EOF does not synthesize a stop");
+}
+
+CIRCUIT_TEST("console clock directives drain a bounded read without fetching another batch") {
+    using C = ConsoleCommand;
+    Pipe pipe;
+    Console c(pipe.ends[0]);
+    pipe.send("/tick freeze\n tick step\t3\r\n tick step stop\ntime query gametime\n/tick query\ntick sp");
+    require(!c.next(false), "buffering disabled before the first read");
+    require(c.next() == C::freeze && c.next(false) == C(C::step, 3), "first batch");
+    pipe.send("rint 39t\ntick sprint stop\ntick unfreeze\nstop\n");
+    require(c.next(false) == C::cancel_step && c.next(false) == C::game_time, "cancel and query");
+    require(c.next(false) == C::query && !c.next(false) && !c.next(false), "partial command stays buffered");
+    require(c.next() == C(C::sprint, 39) && c.next(false) == C::cancel_sprint, "completed in the next read");
+    require(c.next(false) == C::unfreeze && c.next(false) == C::stop, "resume and stop");
+    for (C cmd : {C::query, C::freeze, C::unfreeze, C::step, C::cancel_step, C::sprint, C::cancel_sprint,
+                  C::rate, C::game_time})
+        require(cmd.clock(), "clock directive");
+    for (C cmd : {C::stop, C::save, C::invalid, C::too_long, C::input_error})
+        require(!cmd.clock(), "end batch");
+}
+
+CIRCUIT_TEST("tick durations round single precision products and saturate the signed count") {
+    using C = ConsoleCommand;
+    Pipe pipe;
+    Console c(pipe.ends[0]);
+    pipe.send("tick step\n");
+    require(c.next() == C(C::step, 1), "default step");
+    for (const auto kind : {C::step, C::sprint}) {
+        const std::string prefix = kind == C::step ? "tick step " : "tick sprint ";
+        const auto check = [&](std::string value, std::uint32_t count) {
+            pipe.send(prefix + value + '\n');
+            require(c.next() == C(kind, count), "tick duration");
+        };
+        for (const auto* one : {"1", "1.", "1.t", ".5", "0.025s", "0000.5t", ".49999999", "1.45t"})
+            check(one, 1);
+        check("1.5t", 2);
+        check("3.9", 4);
+        check("1.25s", 25);
+        check("1.9s", 38);
+        check("0.01d", 240);
+        check("1d", 24000);
+        check("2147483520", 2147483520U);
+        check("2147483647", INT32_MAX);
+        check("4294967296", INT32_MAX);
+        check(std::string(38, '9') + "d", INT32_MAX);
+        check(std::string(300, '9'), INT32_MAX);
+        for (auto* value : {"0", "0s", "-1", "+3", ".49999997", "1e2", "s", ".", "..1", "1..0", "1S", "1T",
+                            "1D", "1m", "2t2", "3ss", "3d extra", "stop 42", "inf", "NaN", "1,5"}) {
+            pipe.send(prefix + value + '\n');
+            require(c.next() == C::invalid, "invalid duration");
+        }
+        pipe.send(prefix + "." + std::string(200, '0') + "1d\n");
+        require(c.next() == C::invalid, "underflow");
+    }
+}
+
+CIRCUIT_TEST("tick rate accepts bounded fractional rates and rejects incomplete clock directives") {
+    using C = ConsoleCommand;
+    Pipe pipe;
+    Console c(pipe.ends[0]);
+    pipe.send("tick rate 1\ntick rate 20.04\n/tick rate 10000\n");
+    require(c.next() == C(C::rate, 0, 1) && c.next() == C(C::rate, 0, 20.04f)
+            && c.next() == C(C::rate, 0, 10000), "range and fractional rate");
+    for (auto* value : {"tick rate", "tick rate .99", "tick rate +1", "tick rate -1", "tick rate 1e2", "tick rate 20t",
+                        "tick rate nan", "tick rate inf", "tick rate 10000.1", "tick rate 10001", "tick rate 12 20",
+                        "tick freeze now", "tick unfreeze 1", "tick sprint", "time query", "time query gametime 1",
+                        "time query daytime", "stop now later", "save-all flush more"}) {
+        pipe.send(std::string(value) + '\n');
+        require(c.next() == C::invalid, "wrong clock command");
+    }
+}
+
+CIRCUIT_TEST("a pending step replaces its predecessor and explicit work overrides idle pause") {
+    using Control = circuit::app::TickControl;
+    using enum Control::Done;
+    Control c;
+    require(!c.frozen() && c.should_run(true) && !c.should_run(false), "normal pacing");
+    require(!c.step(3) && !c.cancel_step() && !c.cancel_sprint(), "no step while running");
+    c.freeze(true);
+    require(!c.should_run(true) && !c.step(0) && !c.step(UINT32_MAX), "frozen without work");
+    require(c.step(9) && c.step(2) && c.remaining() == 2, "replacement");
+    require(c.should_run(false) && c.completed() == none && c.remaining() == 1, "one cycle");
+    require(c.should_run(false) && c.completed() == step && !c.should_run(true), "completion after the final cycle");
+    require(c.completed() == none && !c.cancel_step(), "single completion");
+    require(c.step(3) && c.cancel_step() && !c.cancel_step() && !c.should_run(true), "cancel once");
+    require(c.step(4), "begin step");
+    c.freeze(true);
+    require(c.remaining() == 0 && !c.should_run(true), "freeze cancels");
+    require(c.step(8), "step before release");
+    c.freeze(false);
+    require(c.remaining() == 0 && c.should_run(true), "unfreeze cancels");
+}
+
+CIRCUIT_TEST("a sprint includes the command tick and restores the state at the latest request") {
+    using Control = circuit::app::TickControl;
+    using enum Control::Done;
+    Control c;
+    c.freeze(true);
+    for (std::uint32_t count : {1, 2, 39, 99}) {
+        require(c.step(9) && c.sprint(count) && !c.step(1) && !c.cancel_step(), "sprint replaces step");
+        require(!c.frozen() && c.sprinting() && c.remaining() == count + 1, "running");
+        for (std::uint32_t i = 0; i < count; ++i)
+            require(c.should_run(false) && c.completed() == none, "sprint progress");
+        require(c.remaining() == 1 && c.should_run(false) && c.completed() == sprint, "final advance");
+        require(c.frozen() && !c.should_run(true) && !c.cancel_sprint(), "frozen again");
+    }
+    require(!c.sprint(0) && !c.sprint(UINT32_MAX) && c.sprint(INT32_MAX), "sprint range");
+    require(c.remaining() == 2147483648U && c.cancel_sprint() && c.frozen(), "wide remaining count");
+    require(c.sprint(3) && c.sprint(5) && c.cancel_sprint() && !c.frozen(), "replace, then cancel");
+    require(c.sprint(1) && c.completed() == none && c.completed() == sprint && !c.frozen(), "resume running");
+    require(c.sprint(10), "begin sprint");
+    c.freeze(true);
+    require(c.frozen() && !c.sprinting() && c.remaining() == 0, "freeze aborts sprint immediately");
+}
+
+CIRCUIT_TEST("clock pacing preserves the forty tick catch-up limit at different rates") {
+    using namespace std::chrono;
+    using circuit::app::TickControl;
+    using circuit::app::next_tick;
+    TickControl c;
+    require(c.rate() == 20 && c.period() == 50ms, "default cadence");
+    const TickControl::Clock::time_point start{};
+    for (float target : {1.f, 20.04f, 99.f, 10000.f}) {
+        c.rate(target);
+        const auto period = nanoseconds(static_cast<std::int64_t>(1'000'000'000.0 / target));
+        require(c.rate() == target && c.period() == period, "retain fractional target");
+        require(next_tick(start, start + 41 * period - 1ns, period) == start + period, "short stall");
+        require(next_tick(start, start + 41 * period, period) == start + 42 * period, "long stall");
+    }
+    for (float value : {0.f, .99f, 10001.f, std::numeric_limits<float>::quiet_NaN(),
+                        std::numeric_limits<float>::infinity()}) {
+        bool refused = false;
+        try { c.rate(value); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused && c.rate() == 10000 && c.period() == 100us, "invalid target leaves the clock alone");
+    }
+}
+
+CIRCUIT_TEST("tick time queries use the last hundred completed samples without disturbing the ring") {
+    using namespace std::chrono;
+    circuit::app::TickTimes samples;
+    require(samples.report().count == 0, "empty");
+    samples.record(3ms);
+    samples.record(1ms);
+    const auto first = samples.report();
+    require(first.count == 2 && first.mean_ms == 2 && first.p50_ms == 1 && first.p99_ms == 3, "partial");
+    for (int i = 100; i >= 1; --i) samples.record(milliseconds(i));
+    const auto full = samples.report();
+    require(full.count == 100 && full.mean_ms == 50.5 && full.p50_ms == 50 && full.p95_ms == 95 && full.p99_ms == 99,
+            "full ring with nearest ranks");
+    samples.record(500us);
+    const auto last = samples.report();
+    require(last.count == 100 && last.p99_ms == 98 && last.p50_ms == 49 && last.mean_ms == 49.505, "replace oldest");
 }

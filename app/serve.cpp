@@ -8,10 +8,12 @@
 #include <atomic>
 #include <cmath>
 #include <iostream>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <thread>
 #include <unistd.h>
+#include <utility>
 
 namespace circuit::app {
 
@@ -85,14 +87,60 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data,
         world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.save_forced_chunks());
     };
     Console console(read_console ? STDIN_FILENO : -1);
-    const auto poll_console = [&] {
-        const auto command = console.next();
-        if (!command) return true;
-        switch (*command) {
+    TickControl control;
+    TickTimes times;
+    bool report_clock = false;
+    std::chrono::steady_clock::duration sprint_work{};
+    std::uint32_t sprint_ticks{};
+    const auto handle = [&](ConsoleCommand command) {
+        if (command.clock() && command.kind != ConsoleCommand::query && command.kind != ConsoleCommand::game_time)
+            report_clock = true;
+        switch (command.kind) {
         case ConsoleCommand::stop: return false;
         case ConsoleCommand::query:
-            std::cout << "Tick " << engine.time() << ", players " << sessions.size() << std::endl;
+            std::cout << "Tick " << engine.time() << ", players " << sessions.size();
+            if (report_clock) {
+                const auto state = control.sprinting() ? "sprinting" : control.frozen() ? "frozen" : "running";
+                const auto stats = times.report();
+                std::cout << ", " << state << ", pending " << control.remaining() << ", target " << control.rate()
+                          << ", samples " << stats.count << ", average ms " << stats.mean_ms
+                          << ", p50 " << stats.p50_ms << ", p95 " << stats.p95_ms << ", p99 " << stats.p99_ms;
+            }
+            std::cout << std::endl;
             break;
+        case ConsoleCommand::game_time:
+            std::cout << "The time is " << engine.time() % INT32_MAX << std::endl;
+            break;
+        case ConsoleCommand::freeze:
+        case ConsoleCommand::unfreeze:
+            control.freeze(command.kind == ConsoleCommand::freeze);
+            std::cout << (control.frozen() ? "Ticking frozen" : "Ticking resumed") << std::endl;
+            break;
+        case ConsoleCommand::step:
+            if (control.step(command.ticks)) std::cout << "Stepping " << command.ticks << " ticks" << std::endl;
+            else std::cout << "Freeze the world before stepping" << std::endl;
+            break;
+        case ConsoleCommand::cancel_step:
+            std::cout << (control.cancel_step() ? "Stepping stopped" : "No step in progress") << std::endl;
+            break;
+        case ConsoleCommand::sprint:
+            if (control.sprint(command.ticks)) {
+                sprint_work = {};
+                sprint_ticks = 0;
+                std::cout << "Sprinting from tick " << engine.time() << std::endl;
+            } else {
+                std::cout << "Invalid sprint duration" << std::endl;
+            }
+            break;
+        case ConsoleCommand::cancel_sprint:
+            if (control.cancel_sprint()) std::cout << "Sprint stopped at tick " << engine.time() << std::endl;
+            else std::cout << "No sprint in progress" << std::endl;
+            break;
+        case ConsoleCommand::rate:
+            control.rate(command.target_rate);
+            std::cout << "Target tick rate " << control.rate() << std::endl;
+            break;
+
         case ConsoleCommand::save:
             if (config.world.empty()) {
                 std::cout << "No world directory configured" << std::endl;
@@ -108,16 +156,46 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data,
         return true;
     };
 
+    std::optional<ConsoleCommand> deferred;
+    const auto poll_console = [&] {
+        // A short batch of controls can replace or cancel a request before
+        // the first step. Keep a single nonblocking read and cap work even
+        // with a regular file as input. Save and stop retain their own turns.
+        for (int i = 0; i < 16; ++i) {
+            const auto command = deferred ? std::exchange(deferred, std::nullopt) : console.next(i == 0);
+            if (!command) break;
+            if (i && !command->clock()) {
+                deferred = command;
+                break;
+            }
+            if (!handle(*command)) return false;
+            if (!command->clock()) break;
+        }
+        return true;
+    };
+
     auto next = Sessions::Clock::now();
     auto active = next;
+    bool backlogged = false;
     while (!server.stop_requested()) {
-        next = next_tick(next, Sessions::Clock::now());
+        const auto start = Sessions::Clock::now();
+        const auto prior_rate = control.rate();
         // Inspect the previous tick before admitting new player input.
         if (read_console && !poll_console()) break;
-        take();
+        if (prior_rate != control.rate()) next = start;
+        next = next_tick(next, start, control.period());
+        const bool sprint = control.sprinting();
+        const auto work_start = read_console ? Sessions::Clock::now() : start;
+        // An extended freeze can accumulate many prefixes. Leave room for
+        // a final batch and let the bounded inbox apply backpressure until
+        // the next real advance. Never advance merely to free queue space.
+        if (!backlogged) take();
         const auto now = Sessions::Clock::now();
         if (sessions.size()) active = now;
-        if (world.commands().size() || config.pause_seconds <= 0 || now - active < seconds(config.pause_seconds)) {
+        const bool run = control.should_run(world.commands().size() || config.pause_seconds <= 0 ||
+                                            now - active < seconds(config.pause_seconds));
+        backlogged = !run && world.commands().size() >= World::command_capacity / 2;
+        if (run) {
             advance();
             world.save_if_due(sessions.next_ticket(), sessions.save_forced_chunks());
         }
@@ -125,11 +203,29 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data,
         // Publishing can retire a player. Sample after both phases, even while paused.
         publish_listing();
         out->flush();
-        std::this_thread::sleep_until(next);
+        if (run && read_console) {
+            const auto elapsed = Sessions::Clock::now() - work_start;
+            times.record(elapsed);
+            if (sprint) {
+                sprint_work += elapsed;
+                ++sprint_ticks;
+            }
+            const auto done = control.completed();
+            if (done == TickControl::Done::step) std::cout << "Stepped to tick " << engine.time() << std::endl;
+            if (done == TickControl::Done::sprint) {
+                const auto average = duration<double, std::milli>(sprint_work).count() / sprint_ticks;
+                std::cout << "Sprint complete at tick " << engine.time() << ", ticks " << sprint_ticks
+                          << ", average ms " << average << std::endl;
+            }
+        }
+        if (sprint) next = Sessions::Clock::now();
+        else std::this_thread::sleep_until(next);
     }
+
     // stop() joins every producer. Only then does one last prefix contain
     // every outstanding disconnect, including those of a paused world.
     server.stop();
+    if (backlogged) advance();
     take();
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     publish_listing();

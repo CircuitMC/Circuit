@@ -9,6 +9,7 @@
 #include <circuit/entity/identity.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/effects.hpp>
+#include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/content.hpp>
@@ -71,10 +72,13 @@ std::expected<void, std::string> write_file(const fs::path& p, std::span<const s
     return {};
 }
 
-// Inflates a zlib or gzip stream of unknown size, up to `max` bytes.
-std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max, bool exact_gzip = false) {
+enum class NbtFile { general, forced_chunks, random_sequences };
+
+// The two saved-data files require exactly one complete stream. Only
+// chunks.dat requires gzip. Other imports also accept zlib.
+std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max, NbtFile file = NbtFile::general) {
     z_stream z{};
-    if (inflateInit2(&z, exact_gzip ? 15 + 16 : 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
+    if (inflateInit2(&z, file == NbtFile::forced_chunks ? 15 + 16 : 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
     std::vector<std::byte> out;
     std::array<std::byte, 65536> buf{};
     z.next_in = reinterpret_cast<Bytef*>(const_cast<std::byte*>(in.data()));
@@ -95,7 +99,7 @@ std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const s
     }
     inflateEnd(&z);
     if (rc != Z_STREAM_END) return std::unexpected("truncated or corrupt compressed data");
-    if (exact_gzip && z.avail_in != 0) return std::unexpected("trailing compressed data");
+    if (file != NbtFile::general && z.avail_in != 0) return std::unexpected("trailing compressed data");
     return out;
 }
 std::vector<std::byte> gzip(std::span<const std::byte> in) {
@@ -114,11 +118,12 @@ std::vector<std::byte> gzip(std::span<const std::byte> in) {
     return out;
 }
 
-std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes, bool exact = false) {
+std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes, NbtFile file = NbtFile::general) {
     protocol::Reader r(data);
     std::string name;
-    auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes});
-    if (!tag || tag->type() != TagType::compound || (exact && r.remaining())) return std::unexpected("malformed NBT");
+    auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes,
+                                         .reject_duplicate_keys = file == NbtFile::random_sequences});
+    if (!tag || tag->type() != TagType::compound || (file != NbtFile::general && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
 }
 std::vector<std::byte> named_nbt(const Tag& root) {
@@ -623,9 +628,9 @@ private:
         const auto fail = [&](std::string what) { return std::unexpected(path.string() + ": " + what); };
         auto data = read_file(file, max_level_bytes);
         if (!data) return std::unexpected(data.error());
-        auto raw = inflate_any(*data, max_level_bytes, true);
+        auto raw = inflate_any(*data, max_level_bytes, NbtFile::forced_chunks);
         if (!raw) return fail(raw.error());
-        auto root = parse_nbt(*raw, max_level_bytes, true);
+        auto root = parse_nbt(*raw, max_level_bytes, NbtFile::forced_chunks);
         if (!root) return fail(root.error());
         const auto* version = child(*root, "DataVersion", TagType::int_);
         if (!version) return fail("missing or invalid DataVersion");
@@ -683,29 +688,41 @@ private:
     }
 
     // The overworld's random sequences of loot tables and the world's settings
-    // for new ones (minecraft.wiki "Random sequence"); the settings' flags are
-    // absent when they are true.
+    // for new ones (minecraft.wiki "Random sequence"). The 1.21.8 writer
+    // omits true flags, while 1.21.4 writes them explicitly.
     std::expected<void, std::string> read_sequences(const fs::path& file) {
         const auto fail = [](std::string what) { return std::unexpected("data/random_sequences.dat: " + what); };
         auto data = read_file(file, max_level_bytes);
         if (!data) return std::unexpected(data.error());
-        auto raw = inflate_any(*data, max_level_bytes);
+        auto raw = inflate_any(*data, max_level_bytes, NbtFile::random_sequences);
         if (!raw) return fail(raw.error());
-        auto root = parse_nbt(*raw, max_level_bytes);
+        auto root = parse_nbt(*raw, max_level_bytes, NbtFile::random_sequences);
         if (!root) return fail(root.error());
         const auto version = integer(*root, "DataVersion");
-        if (version != bundle_.data_version) {
-            unsupported(std::format("random sequences of DataVersion {}", version ? std::to_string(*version) : "none"));
+        if (!version || !std::in_range<std::int32_t>(*version)) return fail("missing or invalid DataVersion");
+        if (*version != bundle_.data_version) {
+            unsupported(std::format("random sequences of DataVersion {}", *version));
             return {};
         }
         const auto* d = child(*root, "data", TagType::compound);
         if (!d) return fail("no data compound");
-        gameplay::SequenceSettings settings;
-        settings.salt = static_cast<std::int32_t>(integer(*d, "salt").value_or(0));
-        settings.include_world_seed = integer(*d, "include_world_seed").value_or(1) != 0;
-        settings.include_sequence_id = integer(*d, "include_sequence_id").value_or(1) != 0;
+        // Preserve the integer widths accepted by earlier imports, but apply
+        // defaults only to missing fields and never narrow a saved value.
+        const auto setting = [&](std::string_view key, std::int64_t fallback) -> std::optional<std::int64_t> {
+            const auto* t = d->find(key);
+            if (!t) return fallback;
+            if (!is_integral(t->type())) return std::nullopt;
+            return t->integer();
+        };
+        const auto salt = setting("salt", 0);
+        const auto world = setting("include_world_seed", 1);
+        const auto name = setting("include_sequence_id", 1);
+        if (!salt || !std::in_range<std::int32_t>(*salt)) return fail("invalid salt");
+        if (world != 0 && world != 1) return fail("invalid include_world_seed");
+        if (name != 0 && name != 1) return fail("invalid include_sequence_id");
         std::map<std::string, gameplay::RandomSequence> sequences;
-        if (const auto* list = child(*d, "sequences", TagType::compound))
+        if (const auto* list = d->find("sequences")) {
+            if (list->type() != TagType::compound) return fail("invalid sequences compound");
             for (std::size_t i = 0; i < list->keys().size(); ++i) {
                 const auto& key = list->keys()[i];
                 const auto id = key.contains(':') ? key : "minecraft:" + key;
@@ -715,10 +732,17 @@ private:
                 const auto* source = list->items()[i].type() == TagType::compound
                                          ? child(list->items()[i], "source", TagType::long_array) : nullptr;
                 if (!source || source->array().size() != 2) return fail(std::format("sequence {} has no 128-bit source", key));
-                sequences.insert_or_assign(id, gameplay::RandomSequence{static_cast<std::uint64_t>(source->array()[0]),
-                                                                        static_cast<std::uint64_t>(source->array()[1])});
+                const auto& words = source->array();
+                if (words[0] == 0 && words[1] == 0) return fail(std::format("sequence {} has an all-zero source", key));
+                const gameplay::RandomSequence value{static_cast<std::uint64_t>(words[0]), static_cast<std::uint64_t>(words[1])};
+                const auto [it, inserted] = sequences.emplace(id, value);
+                if (!inserted && it->second != value) {
+                    unsupported(std::format("conflicting aliases for random sequence {}", id));
+                    it->second = value; // Explicit substitution retains the historical last value.
+                }
             }
-        result_.state.sequence_settings = settings;
+        }
+        result_.state.sequence_settings = {static_cast<std::int32_t>(*salt), *world != 0, *name != 0};
         auto& level = result_.state.level(contracts::DimensionId::overworld).sequences;
         level.assign(sequences.begin(), sequences.end());
         return {};
@@ -1468,6 +1492,13 @@ private:
         }
         report().entities = entities_.size();
         s.next_entity_id = id;
+        if (l.chunks.empty() && !l.sequences.empty()) {
+            // Named streams alone retain an otherwise absent level. Its
+            // unrelated generators must still start as on first activation.
+            constexpr auto overworld = contracts::DimensionId::overworld;
+            l.random = gameplay::initial_level_random(report().seed, overworld, {}).state();
+            l.random_tick = gameplay::initial_random_tick(report().seed, overworld, {});
+        }
         gameplay::canonicalize(s);
         if (proto_chunks_ > 0) note(std::format("{} chunks with incomplete generation were skipped", proto_chunks_));
         if (post_processing_ > 0) note(std::format("{} chunks had pending post-processing updates, which are dropped", post_processing_));
@@ -1667,7 +1698,7 @@ private:
         return root;
     }
 
-    // As the official server saves them: the flags only when they are false.
+    // Version 1.21.4 writes both flags. Version 1.21.8 omits true values.
     Tag sequences_tag() const {
         auto data = Tag::compound();
         data.set("salt", Tag::int_(world_.sequence_settings.salt));

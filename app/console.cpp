@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "console.hpp"
 #include <cerrno>
+#include <charconv>
+#include <cmath>
+#include <limits>
 #include <poll.h>
 #include <string_view>
 #include <unistd.h>
@@ -19,6 +22,47 @@ std::string_view token(std::string_view& rest) {
     rest.remove_prefix(word.size());
     return word;
 }
+
+
+std::optional<float> decimal(std::string_view text) {
+    // The console grammar permits decimal fractions, including .5 and 1.,
+    // but no leading plus, exponent, nonfinite spellings or locale digits.
+    if (text.empty() || text.find_first_not_of("0123456789.") != text.npos) return {};
+    float value{};
+    const auto end = text.data() + text.size();
+    const auto parsed = std::from_chars(text.data(), end, value, std::chars_format::fixed);
+    if (parsed.ptr != end) return {};
+    if (parsed.ec == std::errc::result_out_of_range) {
+        // With no exponent the integer part distinguishes overflow and
+        // underflow. Let the caller apply its own range or saturation rule.
+        const auto whole = text.substr(0, text.find('.'));
+        return whole.find_first_not_of('0') == whole.npos ? 0.f : std::numeric_limits<float>::max();
+    }
+    if (parsed.ec != std::errc{}) return {};
+    return value;
+}
+
+ConsoleCommand duration(ConsoleCommand::Kind kind, std::string_view text) {
+    if (text.empty()) {
+        if (kind == ConsoleCommand::step) return {kind, 1};
+        return ConsoleCommand::invalid;
+    }
+    if (text == "stop")
+        return kind == ConsoleCommand::step ? ConsoleCommand::cancel_step : ConsoleCommand::cancel_sprint;
+    float scale = 1;
+    if (text.ends_with('s')) scale = 20;
+    if (text.ends_with('d')) scale = 24000;
+    if (text.ends_with('t') || scale != 1) text.remove_suffix(1);
+    const auto value = decimal(text);
+    if (!value) return ConsoleCommand::invalid;
+    // Scale at single precision, then round to the nearest positive tick.
+    // Saturate before integer conversion, including a product of +infinity.
+    const auto count = std::round(*value * scale);
+    if (count < 1) return ConsoleCommand::invalid;
+    if (count >= static_cast<float>(INT32_MAX)) return {kind, INT32_MAX};
+    return {kind, static_cast<std::uint32_t>(count)};
+}
+
 } // namespace
 
 std::optional<ConsoleCommand> Console::finish_line() {
@@ -30,16 +74,32 @@ std::optional<ConsoleCommand> Console::finish_line() {
     if (name.empty()) return {};
     if (name.starts_with('/')) name.remove_prefix(1);
     const auto argument = token(rest);
+    const auto value = token(rest);
     if (!token(rest).empty()) return ConsoleCommand::invalid;
-    if (name == "tick" && argument == "query") return ConsoleCommand::query;
+    if (name == "tick") {
+        if (argument == "step") return duration(ConsoleCommand::step, value);
+        if (argument == "sprint") return duration(ConsoleCommand::sprint, value);
+        if (argument == "rate") {
+            const auto target = decimal(value);
+            if (!target || *target < 1 || *target > 10000) return ConsoleCommand::invalid;
+            return ConsoleCommand{ConsoleCommand::rate, 0, *target};
+        }
+        if (!value.empty()) return ConsoleCommand::invalid;
+        if (argument == "query") return ConsoleCommand::query;
+        if (argument == "freeze") return ConsoleCommand::freeze;
+        if (argument == "unfreeze") return ConsoleCommand::unfreeze;
+    }
+    if (name == "time" && argument == "query" && value == "gametime") return ConsoleCommand::game_time;
+    if (!value.empty()) return ConsoleCommand::invalid;
     if (name == "save-all" && (argument.empty() || argument == "flush")) return ConsoleCommand::save;
     if (name == "stop" && argument.empty()) return ConsoleCommand::stop;
     return ConsoleCommand::invalid;
 }
 
-std::optional<ConsoleCommand> Console::next() {
+std::optional<ConsoleCommand> Console::next(bool allow_read) {
     if (input_ < 0) return {};
     if (pos_ == end_) {
+        if (!allow_read) return {};
         pollfd fd{input_, POLLIN, 0};
         // Do not change the file status flags shared with the parent.
         const int ready = ::poll(&fd, 1, 0);

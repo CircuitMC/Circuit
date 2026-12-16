@@ -146,8 +146,7 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
         if (!base || std::ranges::mismatch(*base, fixed, same).in1 != base->end())
             throw std::invalid_argument("configured registries do not match " + std::string(bundle.id));
     }
-    const auto* fallback = server::registries_with_data(bundle.schema.registries);
-    if (!fallback) throw std::invalid_argument("no fallback registries");
+    const auto definitions = tables->registry_packets();
     if (threshold_ >= 0) compression_ = protocol::encode_frame(wire_.set_compression(threshold_));
 
     Writer offer, shared, data;
@@ -156,13 +155,24 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
     add(offer, wire_.feature_flags({"minecraft:vanilla"}));
     add(offer, wire_.known_packs(release_));
     for (const auto& r : tables->registries) add(shared, wire_.registry_data(r.registry, r.entries));
-    if (!tables->tags.empty()) add(shared, wire_.update_tags(tables->tags));
-    for (const auto& r : *fallback) add(data, wire_.registry_data(r.registry, r.entries));
+    if (definitions.empty()) {
+        const auto* fallback = server::registries_with_data(bundle.schema.registries);
+        if (!fallback) throw std::invalid_argument("no fallback registries");
+        for (const auto& r : *fallback) add(data, wire_.registry_data(r.registry, r.entries));
+        with_data_.layout = RegistryLayout::minimal;
+    } else {
+        for (const auto& packet : definitions) add(data, packet);
+    }
+    if (!tables->tags.empty()) {
+        const auto tags = protocol::encode_frame(wire_.update_tags(tables->tags), threshold_);
+        shared.raw(tags);
+        if (!definitions.empty()) data.raw(tags);
+    }
     add(shared, wire_.finish_configuration());
     add(data, wire_.finish_configuration());
     offer_ = offer.take();
-    shared_core_ = shared.take();
-    with_data_ = data.take();
+    shared_core_.frames = shared.take();
+    with_data_.frames = data.take();
 }
 
 pace::task<std::optional<Identity>> Login::verify_online(PacketStream& stream, const std::string& name) const {
@@ -247,7 +257,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     }
     co_await stream.write(offer_);
 
-    const Bytes* pending = nullptr;
+    const Configuration* pending = nullptr;
     bool finish_sent = false;
     // Bound unrelated configuration traffic as well as synchronous completions.
     for (unsigned count = 0; count < 64; ++count) {
@@ -261,7 +271,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
             if (!ready) break;
             packet = std::move(*ready);
             if (!packet) {
-                co_await stream.write(*pending);
+                co_await stream.write(pending->frames);
                 pending = nullptr;
                 finish_sent = true;
             }
@@ -276,7 +286,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
             const auto core = shares_core(fields, release_);
             if (pending || finish_sent || !core) break;
             pending = *core ? &shared_core_ : &with_data_;
-            join.registry_layout = *core ? RegistryLayout::standard : RegistryLayout::minimal;
+            join.registry_layout = pending->layout;
         } else if (id == wire_.serverbound(State::configuration, "client_information")) {
             if (!client_information(fields, join)) break;
         } else if (id == wire_.serverbound(State::configuration, "finish_configuration")) {

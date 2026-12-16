@@ -21,11 +21,22 @@ Use `--game-version java-1.21.4` and a separate world directory for 1.21.4. Circ
 
 | Command | Effect |
 | --- | --- |
-| `tick query` | Print the current simulation tick and admitted player count. |
+| `tick query` | Print the current tick and admitted player count. After a clock control, also show state, pending advances, target rate, sample count and elapsed work in milliseconds. |
+| `time query gametime` | Print the simulation tick modulo 2,147,483,647. |
+| `tick freeze`, `tick unfreeze` | Pause or resume simulation and cancel pending steps or sprints. |
+| `tick step [duration]`, `tick step stop` | While frozen, advance one tick or the requested count at the configured rate. A second request replaces the remaining count. Stop cancels the remainder. |
+| `tick sprint duration`, `tick sprint stop` | Run without pacing, then return to the state at the start of the request. Stop ends the sprint early. The command tick adds one advance, so `tick sprint 39t` advances 40 ticks. |
+| `tick rate number` | Set a target of 1 to 10,000 ticks per second. The initial value is 20. |
 | `save-all`, `save-all flush` | Write a synchronous checkpoint for a persistent world and report the saved tick. A server running without a world directory reports that saving is unavailable. |
 | `stop` | Close the listeners, drain outstanding session input and perform the normal shutdown save. |
 
-The server handles at most one command per loop before it processes the next batch of player input. Commands may start with a slash. Send one line per command, with at most 4,096 bytes before the newline. An oversized line is discarded in full. At end of input the server reads any final unterminated line once and detaches the console. The server keeps running until a stop request.
+Durations accept positive decimal numbers in ticks (no suffix or `t`), seconds (`s`, 20 ticks) or days (`d`, 24,000 ticks). Scaling uses single precision. The result rounds to the nearest tick, with ties upward. Counts below one are rejected and large counts saturate at 2,147,483,647. Rate changes affect pacing only. Explicit steps and sprints also run on an otherwise idle server. A completion message follows the final advance, scheduled save and publication. Wait for it before issuing a dependent command.
+
+The timing sample covers simulation-thread work from input processing through output submission. Queries summarize up to 100 completed advances using the mean and nearest-rank P50, P95 and P99. Sprint completion reports the mean over that sprint. These measurements exclude pacing and client delivery time.
+
+Freeze and rate controls are local to the running process. While frozen, networking continues and world commands wait for an advance. A large backlog pauses input consumption until a step or resume, so clients can time out. Save writes the state of the last completed tick. Shutdown drains pending commands and disconnects and can advance the clock. This control does not synchronize client animation or implement all player interactions during a freeze.
+
+Before the next batch of player input, the console can process up to 16 clock commands from one buffered read. Other commands have their own turn. Commands may start with a slash. Send one line per command, with at most 4,096 bytes before the newline. An oversized line is discarded in full. At end of input the server reads any final unterminated line once and detaches the console. The server keeps running until a stop request.
 
 ## What to expect
 

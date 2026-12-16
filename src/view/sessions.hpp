@@ -49,6 +49,9 @@ public:
         bool hide_online_players{};
         // Set explicitly when playing a first-generation recording.
         ChunkProjection chunk_projection{ChunkProjection::current};
+        // Wire-input playback can supply a fixed seed. Command replay
+        // already records the exemption on each admitted tool action.
+        std::optional<std::uint64_t> tool_seed{};
     };
 
     struct Player {
@@ -195,6 +198,16 @@ private:
         };
         std::optional<Dig> digging{};
         std::array<contracts::ItemStack, contracts::player_slots> items{};
+        // A swap can precede a tool use in the same uncommitted prefix.
+        // The published slots remain authoritative for client corrections.
+        using HandSlots = std::array<std::optional<contracts::ItemStack>, contracts::player_slots - contracts::hotbar_first>;
+        struct Hands {
+            std::uint64_t through;
+            std::unique_ptr<HandSlots> slots{}; // Null when a menu made every hand uncertain.
+        };
+        std::optional<Hands> pending_hands{};
+        const contracts::ItemStack& tool(std::uint8_t slot) const;
+        HandSlots& hands(std::uint64_t admission);
     };
     struct Action {
         net::ConnId id;
@@ -256,6 +269,7 @@ private:
     std::int32_t spawn_radius_{};
     contracts::Vec3 spawn_point(contracts::Vec3 home, const runtime::Engine& engine);
 
+    bool spare_tool(const Player&, std::uint8_t slot, bool block_use) const;
     float dig_progress(const Player&, contracts::BlockPos, const runtime::Engine&) const;
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
                 const runtime::Engine& engine, const Dispatch& fallback);

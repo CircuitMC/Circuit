@@ -4,6 +4,7 @@
 #include "../../src/net/login.hpp"
 #include "../../src/net/server.hpp"
 #include "../../src/server/registries.hpp"
+#include "../../src/server/registry_projection.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../support/check.hpp"
 #include "session_fixture.hpp"
@@ -19,15 +20,19 @@
 #include <csignal>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
+#include <fstream>
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <stop_token>
 #include <string>
 #include <string_view>
 #include <sys/socket.h>
 #include <thread>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -203,7 +208,7 @@ Bytes settings(int hand) {
 
 CIRCUIT_TEST("offline configuration negotiates core and fallback registries on both protocols") {
     for (const int version : {769, 772}) {
-        for (const int threshold : {1, 256, -1}) {
+        for (const int threshold : {1, 256, -1, 0}) {
             const auto release = version == 769 ? "1.21.4" : "1.21.8";
             net::ListenerConfig config{.version = std::string("java-") + release, .offline_login = true,
                                        .compression_threshold = threshold};
@@ -273,98 +278,195 @@ CIRCUIT_TEST("only a single exact known pack selects shared registries on both p
     }
 }
 
-CIRCUIT_TEST("official server data sends the configured registries and tags only with matching core on both protocols") {
-    for (const int version : {769, 772}) {
-        const auto* jar = test::official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
-        if (!jar) continue;
-        const auto& bundle = **contracts::BundleRegistry::find(version == 769 ? "java-1.21.4" : "java-1.21.8");
-        auto loaded = server::load_server_data(bundle, {jar, {}});
-        require(loaded.has_value(), loaded ? "" : loaded.error());
-        const auto data = std::make_shared<const server::ServerData>(std::move(*loaded));
-        require(data->packs && data->registries.size() == (version == 769 ? 12 : 21) && data->tags.size() == 13,
-                "the official pack extends both the registries and the tags");
-        constexpr int threshold = 256;
-        net::ListenerConfig config{.version = std::string(bundle.id), .offline_login = true,
-                                   .compression_threshold = threshold, .data = data};
+namespace {
+// A user pack with the same name as the built-in pack must not qualify
+// for full definitions. Its empty overlay also preserves the core IDs.
+struct UserPack {
+    std::filesystem::path root;
+
+    UserPack() {
+        std::string path = (std::filesystem::temp_directory_path() / "circuit-net-pack-XXXXXX").string();
+        require(::mkdtemp(path.data()) != nullptr, "temporary pack root");
+        root = path;
+        std::filesystem::create_directory(folder());
+        std::ofstream(folder() / "pack.mcmeta") << R"({"pack":{"pack_format":61,"supported_formats":[61,81]}})";
+    }
+    ~UserPack() {
+        std::error_code error;
+        std::filesystem::remove_all(root, error);
+    }
+    std::filesystem::path folder() const { return root / "vanilla"; }
+};
+
+pace::task<void> configured(Client& client, int version, const server::ServerData& data, bool core,
+                            std::span<const Bytes> definitions) {
+    Writer registries;
+    for (std::size_t index = 0; index < data.registries.size(); ++index) {
+        const auto& registry = data.registries[index];
+        const auto packet = co_await client.next();
+        if (core) registries.raw(packet);
+        else require(index < definitions.size() && packet == definitions[index], "complete definition packet in ID order");
+        protocol::Reader r(packet);
+        require(r.u8() == 7 && r.string() == registry.registry &&
+                r.varint() == static_cast<int>(registry.entries.size()), "configured registry");
+        for (const auto entry : registry.entries) {
+            require(r.string() == entry && r.boolean() == !core, "entry name and data presence in ID order");
+            if (!core) {
+                const auto value = protocol::nbt::read_network(r);
+                require(value && value->type() == protocol::nbt::TagType::compound, "complete network NBT");
+            }
+        }
+        require(!r.remaining(), "registry ends with the last entry");
+    }
+    // Observed on both official servers. Concatenate unframed registry packets in wire order.
+    if (core) {
+        require(storage::sha256_hex(registries.bytes()) == (version == 769
+                    ? "3f64a81f1e5f8cc07d183165231d767348fb53d531eb59722225b2436777758a"
+                    : "9bab8d70f2c200514b4b0fa0feed08871625978e114a34892e2fbce3efb88fd9"),
+                "all registry IDs and packet order match the core pack");
+    }
+    const auto packet = co_await client.next();
+    // Registry and tag key order varies across cold boots. Normalize those two maps by key,
+    // keeping the observed sequence of member IDs (6,609 and 6,775 IDs respectively).
+    require(storage::sha256_hex(packet) == (version == 769
+                ? "4e9e411e4c9820d3e64de2eff70c4c2b76b49bf47ae3253d698125519327850f"
+                : "67787083afe37adfc1d41dbf651b1f670dbcc23a004e49dd654686fbfa277272"),
+            "all named tags match the official ID sequences in deterministic key order");
+    protocol::Reader r(packet);
+    require(r.u8() == 13 && r.varint() == static_cast<int>(data.tags.size()), "all tag registries");
+    for (const auto& registry : data.tags) {
+        require(r.string() == registry.registry && r.varint() == static_cast<int>(registry.tags.size()),
+                "configured tag registry");
+        for (const auto& [name, ids] : registry.tags) {
+            require(r.string() == name && r.varint() == static_cast<int>(ids.size()), "configured tag");
+            for (const auto id : ids) require(r.varint() == id, "tag entry in declaration order");
+        }
+    }
+    require(!r.remaining(), "tag packet ends with the last ID");
+    const auto finish = bytes({3});
+    require(co_await client.next() == finish, "finished after all configured tags");
+}
+
+void check_configured_pack(int version, const std::filesystem::path& overlay) {
+    const auto* jar = test::official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+    if (!jar) return;
+    const auto& bundle = **contracts::BundleRegistry::find(version == 769 ? "java-1.21.4" : "java-1.21.8");
+    const bool complete = overlay.empty();
+    data::PackOptions options{jar, {}};
+    if (!complete) options.packs.push_back(overlay);
+    auto loaded = server::load_server_data(bundle, options);
+    require(loaded.has_value(), loaded ? "" : loaded.error());
+    const auto data = std::make_shared<server::ServerData>(std::move(*loaded));
+    require(data->packs && data->registries.size() == (version == 769 ? 12 : 21) && data->tags.size() == 13,
+            "the official pack extends both the registries and the tags");
+    const auto projected = server::project_registries(version, *data->packs, data->registries);
+    require(projected.has_value() == complete, "only the unmodified pack projects complete definitions");
+    const auto definitions = complete ? std::span<const Bytes>(*projected) : std::span<const Bytes>{};
+    require(std::ranges::equal(definitions, data->registry_packets()), "prepared packets match the independent projection");
+    net::ListenerConfig config{.version = std::string(bundle.id), .offline_login = true, .data = data};
+    for (const int threshold : {-1, 0, 1, 256}) {
+        config.compression_threshold = threshold;
         probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
-            for (const bool core : {true, false, false, true}) {
+            // Preserve exact, empty, empty, exact and also test duplicate
+            // and mixed selections on the same listener.
+            using Selection = std::vector<std::string_view>;
+            const std::array<Selection, 6> choices{{{"core"}, {}, {}, {"core"}, {"core", "core"}, {"core", "extra"}}};
+            for (const auto& packs : choices) {
+                const bool core = packs.size() == 1;
                 Client client{co_await pace::tcp::connect(endpoint), threshold};
                 co_await client.login(version);
                 Writer selection;
-                selection.varint(7).varint(core ? 1 : 0);
-                if (core) selection.string("minecraft").string("core").string(bundle.game_version);
+                selection.varint(7).varint(static_cast<int>(packs.size()));
+                for (const auto pack : packs) selection.string("minecraft").string(pack).string(bundle.game_version);
                 const auto request = client.frame(selection);
                 co_await client.socket.write_all(request);
-                if (core) {
-                    Writer registries;
-                    for (const auto& registry : data->registries) {
-                        const auto packet = co_await client.next();
-                        registries.raw(packet);
-                        protocol::Reader r(packet);
-                        require(r.u8() == 7 && r.string() == registry.registry &&
-                                r.varint() == static_cast<int>(registry.entries.size()), "configured registry");
-                        for (const auto entry : registry.entries)
-                            require(r.string() == entry && r.boolean() == false, "named entry in ID order");
-                        require(!r.remaining(), "registry ends with the last entry");
-                    }
-                    // Observed on both official servers. Concatenate unframed registry packets in wire order.
-                    require(storage::sha256_hex(registries.bytes()) == (version == 769
-                                ? "3f64a81f1e5f8cc07d183165231d767348fb53d531eb59722225b2436777758a"
-                                : "9bab8d70f2c200514b4b0fa0feed08871625978e114a34892e2fbce3efb88fd9"),
-                            "all registry IDs and packet order match the core pack");
-                    const auto packet = co_await client.next();
-                    // Registry and tag key order varies across cold boots. Normalize those two maps by key,
-                    // keeping the observed sequence of member IDs (6,609 and 6,775 IDs respectively).
-                    require(storage::sha256_hex(packet) == (version == 769
-                                ? "4e9e411e4c9820d3e64de2eff70c4c2b76b49bf47ae3253d698125519327850f"
-                                : "67787083afe37adfc1d41dbf651b1f670dbcc23a004e49dd654686fbfa277272"),
-                            "all named tags match the official ID sequences in deterministic key order");
-                    protocol::Reader r(packet);
-                    require(r.u8() == 13 && r.varint() == static_cast<int>(data->tags.size()), "all tag registries");
-                    for (const auto& registry : data->tags) {
-                        require(r.string() == registry.registry && r.varint() == static_cast<int>(registry.tags.size()),
-                                "configured tag registry");
-                        for (const auto& [name, ids] : registry.tags) {
-                            require(r.string() == name && r.varint() == static_cast<int>(ids.size()), "configured tag");
-                            for (const auto id : ids) require(r.varint() == id, "tag entry in declaration order");
-                        }
-                    }
-                    require(!r.remaining(), "tag packet ends with the last ID");
-                    const auto finish = bytes({3});
-                    require(co_await client.next() == finish, "finished after all configured tags");
-                } else {
-                    co_await client.registries(version, false);
-                }
+                if (core || complete) co_await configured(client, version, *data, core, definitions);
+                else co_await client.registries(version, false);
                 const auto count = host.joins.size();
                 const auto ack = Writer().raw(protocol::encode_frame(settings(0), threshold))
                                          .raw(client.frame(Writer().varint(3))).take();
                 co_await client.socket.write_all(ack);
                 co_await client.closed();
                 require(host.joins.size() == count + 1 && host.joins.back().locale == "fr_fr", "settings on both paths");
-                require(host.joins.back().registry_layout == (core ? net::RegistryLayout::standard : net::RegistryLayout::minimal),
-                        "the current connection's choice survives late settings and reconnects");
+                require(host.joins.back().registry_layout == (core || complete ? net::RegistryLayout::standard : net::RegistryLayout::minimal),
+                        "layout follows the transmitted IDs through late settings and reconnects");
             }
         });
-        const auto rejected = [&] {
-            try {
-                net::BoundedInbox inbox;
-                net::Server wrong({{}}, inbox, config);
-            } catch (const std::invalid_argument&) {
-                return true;
-            }
-            return false;
-        };
-        auto incomplete = std::make_shared<server::ServerData>();
-        incomplete->registries = data->registries;
-        config.data = incomplete;
-        std::erase_if(incomplete->registries, [](const auto& r) { return r.registry == "minecraft:instrument"; });
-        require(rejected(), "extensions cannot replace a missing final base registry");
-        incomplete->registries = data->registries;
-        std::swap(incomplete->registries.front().entries[0], incomplete->registries.front().entries[1]);
-        require(rejected(), "a reordered base registry is rejected at startup");
-        config.data = data;
-        config.version = version == 769 ? "java-1.21.8" : "java-1.21.4";
-        require(rejected(), "a pack loaded for the other registry schema is rejected at startup");
+    }
+    const auto rejected = [&] {
+        try {
+            net::BoundedInbox inbox;
+            net::Server wrong({{}}, inbox, config);
+        } catch (const std::invalid_argument&) {
+            return true;
+        }
+        return false;
+    };
+    auto incomplete = std::make_shared<server::ServerData>();
+    incomplete->registries = data->registries;
+    config.data = incomplete;
+    std::erase_if(incomplete->registries, [](const auto& r) { return r.registry == "minecraft:instrument"; });
+    require(rejected(), "extensions cannot replace a missing final base registry");
+    incomplete->registries = data->registries;
+    std::swap(incomplete->registries.front().entries[0], incomplete->registries.front().entries[1]);
+    require(rejected(), "a reordered base registry is rejected at startup");
+    config.data = data;
+    config.version = version == 769 ? "java-1.21.8" : "java-1.21.4";
+    require(rejected(), "a pack loaded for the other registry schema is rejected at startup");
+    if (complete) {
+        config.version = std::string(bundle.id);
+        auto enchant = std::ranges::find(data->registries, "minecraft:enchantment", &server::RegistryEntries::registry);
+        require(enchant != data->registries.end() && enchant->entries.size() > 1, "enchantment registry");
+        std::swap(enchant->entries[0], enchant->entries[1]);
+        require(rejected(), "a stale complete projection cannot serve reordered enchantments");
+        std::swap(enchant->entries[0], enchant->entries[1]);
+        auto experiment = data::DataPacks::load(bundle, options, {}, "trade_rebalance");
+        require(experiment.has_value(), experiment ? "" : experiment.error());
+        require(!server::project_registries(version, *experiment, data->registries), "experiments do not qualify as core");
+        data->packs = std::move(*experiment);
+        require(rejected(), "an experiment cannot use cached vanilla packets");
+        data->packs.reset();
+        require(rejected(), "cached definitions require their original data pack");
+    }
+}
+} // namespace
+
+CIRCUIT_TEST("official server data sends the configured registries and tags only with matching core on both protocols") {
+    // Keep the three-definition fallback exercised with an overlay. The
+    // unmodified jar sends complete data on both observed official releases.
+    const UserPack pack;
+    for (const int version : {769, 772}) check_configured_pack(version, pack.folder());
+}
+
+CIRCUIT_TEST("verified official jar sends complete registries and tags with standard IDs without core") {
+    for (const int version : {769, 772}) check_configured_pack(version, {});
+}
+
+CIRCUIT_TEST("a user pack named vanilla cannot enable complete registry transmission") {
+    const UserPack pack;
+    for (const int version : {769, 772}) {
+        const auto& bundle = **contracts::BundleRegistry::find(version == 769 ? "java-1.21.4" : "java-1.21.8");
+        auto loaded = server::load_server_data(bundle, {{}, {pack.folder()}});
+        require(loaded.has_value(), loaded ? "" : loaded.error());
+        const auto data = std::make_shared<const server::ServerData>(std::move(*loaded));
+        require(data->packs && data->packs->packs().size() == 1 && data->packs->packs().front().name == "vanilla",
+                "synthetic user pack has the same name as the built-in pack");
+        require(data->registry_packets().empty() && !server::project_registries(version, *data->packs, data->registries),
+                "same name does not authenticate the pack");
+        require(!server::load_server_data(bundle, {pack.folder() / "pack.mcmeta", {}}), "unknown jar identity rejected");
+        probe({.version = std::string(bundle.id), .offline_login = true, .compression_threshold = 256, .data = data},
+              [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(endpoint), 256};
+            co_await client.login(version);
+            const auto selection = client.frame(Writer().varint(7).varint(0));
+            co_await client.socket.write_all(selection);
+            co_await client.registries(version, false);
+            const auto ack = client.frame(Writer().varint(3));
+            co_await client.socket.write_all(ack);
+            co_await client.closed();
+            require(host.joins.size() == 1 && host.joins.front().registry_layout == net::RegistryLayout::minimal,
+                    "a user pack keeps the minimal fallback and its IDs");
+        });
     }
 }
 
