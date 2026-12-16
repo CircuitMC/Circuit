@@ -105,7 +105,9 @@ Circuit numbers tags for blocks, items, entity types, fluids, game events, point
 
 ## Configuration and registry IDs
 
-Clients that select the matching `minecraft:core` version receive entries by name. With the corresponding official jar and no overrides, the synchronized registries follow the packet and entry order observed on the official servers.
+Circuit offers one known pack, `minecraft:core` for the selected release. A client receives registry entries by name only when its response contains exactly that one entry. An empty list, a different namespace, name or release, a duplicate entry or any extra pack selects the fallback with data. A malformed response or a second selection packet during configuration prevents admission.
+
+With the corresponding official jar and no overrides, the shared registries follow the packet and entry order observed on the official servers.
 
 | Version | Registries | Entries | Tags | Tag members |
 | --- | ---: | ---: | ---: | ---: |
@@ -116,7 +118,7 @@ Circuit orders tag groups and names by key. Their order on the official servers 
 
 The 1.21.8 `test_environment`, `test_instance` and `dialog` registries use only the built-in definitions that remain after pack filters and overrides. A definition must be byte-identical to its counterpart in the verified server jar. Extra names and changed JSON in these three registries fail the load because the client cannot reconstruct those definitions from its core pack. A filter can remove an entry. A required reference to a missing dialog fails the load, and an optional reference is skipped.
 
-With no data packs, the server sends 11 or 17 named registries respectively and only the tags needed for that subset. A connection without the matching core selection instead receives three minimal definitions with data (overworld, plains and chat). This fallback has its own IDs and omits the rest of the official configuration.
+With no data packs, the server sends 11 or 17 named registries respectively and only the tags needed for that subset. A connection without the matching core selection instead receives three minimal definitions with data (overworld, plains and chat). This fallback has its own IDs and omits the other definitions and tags. The official servers send every definition and all tags in this case.
 
 ## Consumers
 

@@ -74,14 +74,16 @@ std::optional<Bytes> success_frame(const server::Wire& wire, const Identity& ide
 std::optional<bool> shares_core(protocol::Reader& r, std::string_view release) {
     const auto count = r.length(64, 3);
     if (!count) return std::nullopt;
-    bool known = false;
+    // Only the complete offered list selects shared definitions. Still
+    // parse every entry so a malformed alternative cannot select fallback.
+    bool exact = *count == 1;
     for (std::size_t i = 0; i < *count; ++i) {
         const auto ns = r.string(), pack = r.string(), version = r.string();
         if (!ns || !pack || !version) return std::nullopt;
-        if (*ns == "minecraft" && *pack == "core" && *version == release) known = true;
+        if (*ns != "minecraft" || *pack != "core" || *version != release) exact = false;
     }
     if (r.remaining()) return std::nullopt;
-    return known;
+    return exact;
 }
 
 bool client_information(protocol::Reader& r, JoinRequest& join) {

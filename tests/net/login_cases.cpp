@@ -25,6 +25,7 @@
 #include <stdexcept>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <sys/socket.h>
 #include <thread>
 #include <utility>
@@ -237,6 +238,41 @@ CIRCUIT_TEST("offline configuration negotiates core and fallback registries on b
     }
 }
 
+CIRCUIT_TEST("only a single exact known pack selects shared registries on both protocols") {
+    for (const int version : {769, 772}) {
+        const std::string release = version == 769 ? "1.21.4" : "1.21.8";
+        using Pack = std::array<std::string_view, 3>;
+        const Pack core{"minecraft", "core", release};
+        const Pack wrong{"minecraft", "core", version == 769 ? "1.21.8" : "1.21.4"};
+        const Pack name{"minecraft", "probe", release}, other{"probe", "core", release}, extra{"probe", "extra", release};
+        const std::vector<std::pair<std::vector<Pack>, bool>> cases{
+            {{core}, true}, {{}, false}, {{wrong}, false}, {{name}, false}, {{other}, false},
+            {{core, core}, false}, {{core, wrong}, false}, {{wrong, core}, false},
+            {{core, extra}, false}, {{extra, core}, false}, {{core}, true},
+        };
+        probe({.version = "java-" + release, .offline_login = true, .compression_threshold = 256},
+              [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            for (const auto& [packs, shared] : cases) {
+                Client client{co_await pace::tcp::connect(endpoint), 256};
+                co_await client.login(version);
+                Writer selection;
+                selection.varint(7).varint(static_cast<std::int32_t>(packs.size()));
+                for (const auto& [ns, id, v] : packs) selection.string(ns).string(id).string(v);
+                const auto request = client.frame(selection);
+                co_await client.socket.write_all(request);
+                co_await client.registries(version, shared);
+                const auto count = host.joins.size();
+                const auto ack = client.frame(Writer().varint(3));
+                co_await client.socket.write_all(ack);
+                co_await client.closed();
+                require(host.joins.size() == count + 1 &&
+                        host.joins.back().registry_layout == (shared ? net::RegistryLayout::standard : net::RegistryLayout::minimal),
+                        "each complete response selects its own registry layout");
+            }
+        });
+    }
+}
+
 CIRCUIT_TEST("official server data sends the configured registries and tags only with matching core on both protocols") {
     for (const int version : {769, 772}) {
         const auto* jar = test::official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
@@ -334,7 +370,7 @@ CIRCUIT_TEST("official server data sends the configured registries and tags only
 
 CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
     probe({.offline_login = true, .compression_threshold = 0}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
-        for (int stage = 0; stage < 8; ++stage) {
+        for (int stage = 0; stage < 11; ++stage) {
             Client client{co_await pace::tcp::connect(endpoint), 0};
             co_await client.login(772);
             const auto packs = client.frame(Writer().varint(7).varint(0));
@@ -355,6 +391,16 @@ CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
                     co_await client.socket.write_all(packs);
                     co_await client.registries(772, false);
                     invalid = client.frame(Writer().varint(7).varint(1).string("minecraft").string("core").string("1.21.8"));
+                }
+                if (stage == 8) { // A valid prefix cannot hide a truncated second entry.
+                    invalid = client.frame(Writer().varint(7).varint(2).string("minecraft").string("core").string("1.21.8")
+                                           .string("probe").string("extra"));
+                }
+                if (stage == 9 || stage == 10) {
+                    const auto exact = client.frame(Writer().varint(7).varint(1).string("minecraft").string("core").string("1.21.8"));
+                    co_await client.socket.write_all(exact);
+                    co_await client.registries(772, true);
+                    invalid = stage == 9 ? exact : packs;
                 }
                 co_await client.socket.write_all(invalid);
                 const auto error = co_await client.next();
