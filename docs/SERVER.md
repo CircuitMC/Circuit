@@ -15,6 +15,18 @@ The startup line prints the bound address, port and recovered tick. The default 
 
 Use `--game-version java-1.21.4` and a separate world directory for 1.21.4. Circuit rejects a world with a different bundle, rule set or persistent entity namespace.
 
+## Local console
+
+`--serve --console` reads commands from standard input. A terminal or pipe works. This option is independent of the network setting `allow-local-commands`. The default server leaves standard input alone.
+
+| Command | Effect |
+| --- | --- |
+| `tick query` | Print the current simulation tick and admitted player count. |
+| `save-all`, `save-all flush` | Write a synchronous checkpoint for a persistent world and report the saved tick. A server running without a world directory reports that saving is unavailable. |
+| `stop` | Close the listeners, drain outstanding session input and perform the normal shutdown save. |
+
+The server handles at most one command per loop before it processes the next batch of player input. Commands may start with a slash. Send one line per command, with at most 4,096 bytes before the newline. An oversized line is discarded in full. At end of input the server reads any final unterminated line once and detaches the console. The server keeps running until a stop request.
+
 ## What to expect
 
 By default, new overworld columns have one stone layer. For a layered surface, configure a [flat overworld](#layered-flat-overworld). Protocol clients can join, confirm their initial position, receive chunks and light, see nearby entities, use basic inventory actions and place or break supported blocks. Local tests with two simultaneous connections cover block updates, prediction acknowledgements and restart with saved changes on both versions.

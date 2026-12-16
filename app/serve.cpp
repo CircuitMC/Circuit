@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "serve.hpp"
+#include "console.hpp"
 #include "tick_clock.hpp"
 #include "world.hpp"
 #include "../src/net/server.hpp"
@@ -10,10 +11,11 @@
 #include <random>
 #include <stdexcept>
 #include <thread>
+#include <unistd.h>
 
 namespace circuit::app {
 
-void serve(const Config& config, std::shared_ptr<const server::ServerData> data) {
+void serve(const Config& config, std::shared_ptr<const server::ServerData> data, bool read_console) {
     using namespace std::chrono;
     using view::Sessions;
     if (!config.offline) throw std::invalid_argument("offline login requires --offline or online-mode=false");
@@ -79,17 +81,45 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data)
     const auto& bound = server.endpoints().front();
     std::cout << "Serving " << bundle.id << " strict offline at " << bound.address << ":" << bound.port
               << " tick " << engine.time() << std::endl;
+    const auto checkpoint = [&] {
+        world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.save_forced_chunks());
+    };
+    Console console(read_console ? STDIN_FILENO : -1);
+    const auto poll_console = [&] {
+        const auto command = console.next();
+        if (!command) return true;
+        switch (*command) {
+        case ConsoleCommand::stop: return false;
+        case ConsoleCommand::query:
+            std::cout << "Tick " << engine.time() << ", players " << sessions.size() << std::endl;
+            break;
+        case ConsoleCommand::save:
+            if (config.world.empty()) {
+                std::cout << "No world directory configured" << std::endl;
+            } else {
+                checkpoint();
+                std::cout << "Saved at tick " << engine.time() << std::endl;
+            }
+            break;
+        case ConsoleCommand::invalid: std::cout << "Unknown console command" << std::endl; break;
+        case ConsoleCommand::too_long: std::cout << "Console line too long" << std::endl; break;
+        case ConsoleCommand::input_error: std::cerr << "Console input unavailable\n"; break;
+        }
+        return true;
+    };
+
     auto next = Sessions::Clock::now();
     auto active = next;
     while (!server.stop_requested()) {
         next = next_tick(next, Sessions::Clock::now());
+        // Inspect the previous tick before admitting new player input.
+        if (read_console && !poll_console()) break;
         take();
         const auto now = Sessions::Clock::now();
         if (sessions.size()) active = now;
         if (world.commands().size() || config.pause_seconds <= 0 || now - active < seconds(config.pause_seconds)) {
             advance();
-            if (engine.time() % config.autosave == 0)
-                world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.save_forced_chunks());
+            if (engine.time() % config.autosave == 0) checkpoint();
         }
         sessions.publish(engine, *out);
         // Publishing can retire a player. Sample after both phases, even while paused.
