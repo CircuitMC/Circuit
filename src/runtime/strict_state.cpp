@@ -216,7 +216,7 @@ WorldDump StrictWorld::snapshot(bool initial) {
     for (auto id : contracts::level_order) {
         auto& src = level(id);
         const auto was_unchanged = std::exchange(unchanged[static_cast<std::size_t>(id)], initial || !src.store.modified());
-        if (src.store.empty() && src.players.empty() && !src.last_active) continue;
+        if (src.store.empty() && src.players.empty() && !src.last_active && src.sequences.empty()) continue;
         auto& dst = out.level(id);
         // The two dumps rotate at tick start. After two consecutive
         // unchanged ticks the older buffer already has the right columns.

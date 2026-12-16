@@ -14,9 +14,9 @@
 #include <vector>
 
 // Checkpoint files: the canonical state of an engine between ticks, with the
-// identity needed to continue it. Read formats 1 to 56. Write base 53, 54
-// or 55, prefixed with 56 when item rotations need explicit storage.
-//   "CIRCKPT\0", u32 version, [u32 base for 56], bundle id, rule-set id, block registry id,
+// identity needed to continue it. Read formats 1 to 57. Write base 53, 54
+// or 55 with optional outer markers for sparse sequences and item rotations.
+//   "CIRCKPT\0", [u32 57], [u32 56], u32 base, bundle id, rule-set id, block registry id,
 //   u64 seed, u64 tick, u64 raw length, u64 compressed length, zlib(body),
 //   SHA-256 of all before.
 // Block states are stored in the block registry's encoding; decoding refuses

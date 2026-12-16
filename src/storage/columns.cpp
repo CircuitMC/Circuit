@@ -248,10 +248,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         }
     }
     if (auto ok = check_ids(state); !ok) return std::unexpected(ok.error());
-    const auto assembled = saving_format(*result);
-    if (!assembled || assembled->rotations != layout.rotations)
-        return std::unexpected("inconsistent generation rotation marker");
-    gameplay::canonicalize(state);
+    if (auto ok = complete_snapshot(*result, layout, &unsupported); !ok) return std::unexpected(ok.error());
     return result;
 }
 

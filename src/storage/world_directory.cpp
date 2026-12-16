@@ -211,7 +211,7 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     const bool indexed = name.starts_with("gen-");
     const auto format = detail::checkpoint_format(*data);
     const auto expected = rules_id_ == contracts::player_rules ? detail::player_format : detail::identity_format;
-    if (!indexed && ((format.rotations && !format.valid()) ||
+    if (!indexed && ((format.extended() && !format.valid()) ||
                      (expected_namespace_ ? format.base != expected : format.base > detail::legacy_format))) {
         unsupported = true;
         return std::unexpected(expected_namespace_ ? "checkpoint identity format does not match this world" :
@@ -220,7 +220,7 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     const auto file = *parse_checkpoint(name);
     auto c = indexed ? detail::load_columns(fs_, root_, file.generation, *data, expected_namespace_ ? expected : detail::legacy_format,
                                              columns, unsupported, damaged)
-                     : decode_checkpoint(*data);
+                     : detail::decode_header(*data, {}, true, &unsupported);
     if (c && c->state.entity_namespace != expected_namespace_) {
         unsupported = true;
         return std::unexpected("checkpoint namespace does not match this world");
@@ -409,13 +409,17 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
         pending_ = false;
     };
     const auto format = detail::checkpoint_format(encoded);
-    if (expected_namespace_ || format.rotations) {
+    if (!format.valid()) return clear(), std::unexpected("invalid checkpoint version header");
+    if (!expected_namespace_ && format.base > detail::legacy_format)
+        return clear(), std::unexpected("world directory cannot use newer checkpoint formats");
+    // A caller may supply raw legacy bytes. Format 24 was the first that
+    // could contain random sequences on a level with no terrain.
+    if (expected_namespace_ || format.extended() || format.base >= detail::first_sequence_format) {
         const auto value = decode_checkpoint(encoded, {.expected_entity_namespace = expected_namespace_});
-        if (!value || value->rules_id != rules_id_ || value->bundle_id != bundle_id_ || value->state.time != pending.tick ||
+        if (!value) return clear(), std::unexpected("invalid checkpoint for this world: " + value.error());
+        if (value->rules_id != rules_id_ || value->bundle_id != bundle_id_ || value->state.time != pending.tick ||
             value->state.entity_namespace != expected_namespace_)
             return clear(), std::unexpected("invalid checkpoint for this world");
-    } else if (format.base > detail::legacy_format) {
-        return clear(), std::unexpected("world directory cannot use newer checkpoint formats");
     }
     // The data is written without the lock: logging continues meanwhile.
     if (auto ok = fs_.write_file(root_ / (pending.name + ".tmp"), encoded); !ok) return clear(), ok;

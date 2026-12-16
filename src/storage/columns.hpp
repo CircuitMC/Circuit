@@ -16,7 +16,10 @@ std::vector<std::byte> encode_header(const Checkpoint& checkpoint, CheckpointFor
 // Header-only levels must survive until their columns are attached.
 // Canonicalizing earlier could erase an idle level and its random state.
 std::expected<Checkpoint, std::string> decode_header(std::span<const std::byte> bytes, const CheckpointLimits& limits,
-                                                      bool complete = false);
+                                                      bool complete = false, bool* unsupported = nullptr);
+// Check for sequence-only levels only after all columns are present. An
+// unmarked one cannot be safely discarded or replaced by an older snapshot.
+Status complete_snapshot(Checkpoint& checkpoint, CheckpointFormat format, bool* unsupported);
 std::vector<std::byte> encode_column(const gameplay::LevelDump& column, std::int32_t format);
 std::expected<gameplay::LevelDump, std::string> decode_column(std::span<const std::byte> bytes, contracts::ChunkKey key,
                                                             std::int32_t format);

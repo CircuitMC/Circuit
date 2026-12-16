@@ -820,7 +820,7 @@ WorldDump Oracle::dump() const {
     d.sequence_settings = sequence_settings_;
     for (const auto level : contracts::level_order) {
         const auto& lv = levels_[static_cast<std::size_t>(level)];
-        if (lv.chunks.empty() && lv.presences.empty() && lv.last_active == 0) continue;
+        if (lv.chunks.empty() && lv.presences.empty() && !lv.last_active && lv.sequences.empty()) continue;
         auto& l = d.level(level);
         l.next_suborder = lv.next_suborder;
         l.next_block_entity_order = lv.next_block_entity_order;
