@@ -1159,6 +1159,162 @@ int main() {
                 "two appearances of the first entity cannot stand in for the missing second entity");
     });
 
+    suite.run("Anvil waiting items cross a terrain edge without generating a column", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            for (const bool persistent : {false, true}) {
+                auto state = anvil::import_world(drop_world(selected.data_version, 5, -1), selected).value().state;
+                auto& level = state.level(DimensionId::overworld);
+                if (persistent) state.entity_namespace = circuit::entity::Uuid{3, 4};
+                auto item = level.entities.front();
+                level.entities.clear();
+                item.item().age = 0;
+                item.velocity = {0.2, 0.125, -0.1};
+                for (auto pos : {Vec3{16.2, 67, 1.5}, Vec3{16.2, 67, 9.5}, Vec3{-0.2, 67, 3.5},
+                                 Vec3{1.5, 67, -0.2}, Vec3{15.5, 67, 16.0}}) {
+                    item.position = pos;
+                    item.id = EntityId{state.next_entity_id++};
+                    if (persistent) item.uuid = {7, item.id.value};
+                    level.entities.push_back(item);
+                }
+                const auto target = root / (persistent ? "waiting-uuid" : "waiting") / version;
+                const auto saved = anvil::export_world(state, selected, target, {.expected_entity_namespace = state.entity_namespace});
+                require(saved && saved->chunks == 1 && saved->entities == 5, saved ? "all items exported" : saved.error());
+                require(fs::exists(target / "entities/r.-1.0.mca") && fs::exists(target / "entities/r.0.-1.mca") &&
+                        std::distance(fs::directory_iterator(target / "region"), fs::directory_iterator{}) == 1,
+                        "separate negative regions contain only entity data");
+                for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                    const auto limited = anvil::import_world(target, selected, {.unsupported = policy, .max_chunks = 4});
+                    require(!limited && limited.error().contains("more than 4 chunks"), "each distinct waiting column counts once");
+                }
+                const auto back = anvil::import_world(target, selected, {.max_chunks = 5, .entity_namespace = state.entity_namespace});
+                require(back && back->report.chunks == 1 && back->report.entities == 5 &&
+                        back->state.overworld().chunks.size() == 1 && back->report.unsupported.empty(), "no terrain added");
+                for (const auto& expected : level.entities) {
+                    const auto& entries = back->state.overworld().entities;
+                    const auto it = std::ranges::find_if(entries, [&](const auto& e) { return e.position == expected.position; });
+                    require(it != entries.end() && it->uuid == expected.uuid && it->velocity == expected.velocity &&
+                            it->item() == expected.item() && !it->tick_count && !it->returns, "restore each original drop exactly once");
+                }
+            }
+        }
+    });
+
+    suite.run("Anvil waiting items cannot use other waiting items as terrain or bypass state validation", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            auto original = anvil::import_world(drop_world(selected.data_version, 5, 0), selected).value().state;
+            auto& first = original.level(DimensionId::overworld).entities.front();
+            first.position = {16.25, 67, 3.5};
+            first.item().age = 0;
+            const auto target = root / "invalid-waiting" / version;
+            const auto reject = [&](auto change) {
+                auto state = original;
+                auto& entries = state.level(DimensionId::overworld).entities;
+                change(entries.front());
+                const auto failed = anvil::export_world(state, selected, target);
+                require(!failed && !fs::exists(target) && !fs::exists(target.string() + ".partial"), "refuse invalid waiting item");
+            };
+            reject([](auto& e) { e.tick_count = 1; });
+            reject([](auto& e) { e.returns = 2; });
+            reject([](auto& e) { e.set_kind(EntityKind::snowball); });
+            reject([](auto& e) { e.position.x = 17; });
+            reject([](auto& e) { e.position.z = 16; });
+            reject([](auto& e) { e.position.y = -129; });
+            reject([](auto& e) { e.item().stack.count = 0; });
+            reject([](auto& e) { e.velocity.z = std::numeric_limits<double>::infinity(); });
+            reject([](auto& e) { e.piston_push.x = 0.52; });
+            reject([](auto& e) { e.piston_tick = 101; });
+            reject([](auto& e) { e.fall_distance = -1; });
+            auto second = first;
+            second.position.z = 9.5;
+            auto& entries = original.level(DimensionId::overworld).entities;
+            entries.push_back(second);
+            require(!anvil::export_world(original, selected, target), "legacy UUIDs cannot share an entity id");
+            entries.back().id = EntityId{original.next_entity_id++};
+            entries.back().position.x = 32.25;
+            require(!anvil::export_world(original, selected, target), "a waiting slot cannot support another slot");
+        }
+    });
+
+    suite.run("Anvil waiting items require an absent terrain record and a matching entity slot", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            auto source = chunk({31, 0}, {block("minecraft:air")});
+            source.set("DataVersion", Tag::int_(selected.data_version));
+            const auto dir = hand_made_world(root / "waiting-input" / version, {{{31, 0}, source}}, level_dat(selected.data_version));
+            const auto vector = [](double x, double y, double z) {
+                auto v = Tag::list(TagType::double_);
+                for (auto n : {x, y, z}) v.push(Tag::double_(n));
+                return v;
+            };
+            auto drop = Tag::compound(), stack = Tag::compound();
+            stack.set("id", Tag::string("minecraft:stone"));
+            stack.set("count", Tag::int_(1));
+            drop.set("Item", std::move(stack));
+            drop.set("id", Tag::string("minecraft:item"));
+            drop.set("UUID", Tag::int_array({0, 0, 0, 7}));
+            drop.set("Age", Tag::short_(0));
+            drop.set("Pos", vector(512.2, 67, 1.5));
+            drop.set("Motion", vector(0.2, 0, 0));
+            const auto path = dir / "entities/r.1.0.mca";
+            const auto put = [&](const Tag& entry, ChunkPos slot = {32, 0}, bool duplicate = false) {
+                auto tag = Tag::compound(), items = Tag::list(TagType::compound);
+                items.push(entry);
+                if (duplicate) items.push(entry);
+                tag.set("Entities", std::move(items));
+                tag.set("Position", Tag::int_array({32, 0}));
+                tag.set("DataVersion", Tag::int_(selected.data_version));
+                write(path, region({{slot, std::move(tag)}}));
+            };
+            put(drop);
+            const auto good = anvil::import_world(dir, selected, {.entity_namespace = circuit::entity::Uuid{3, 4}});
+            require(good && good->report.chunks == 1 && good->report.entities == 1 &&
+                    good->state.overworld().entities.front().uuid == circuit::entity::Uuid{0, 7}, "item across a region seam");
+            require(!anvil::import_world(dir, selected, {.entity_namespace = circuit::entity::Uuid{3, 4}, .reserved_players = {{0, 7}}}),
+                    "waiting UUIDs are reserved");
+            put(drop, {32, 0}, true);
+            require(!anvil::import_world(dir, selected) &&
+                    !anvil::import_world(dir, selected, {.entity_namespace = circuit::entity::Uuid{3, 4}}), "duplicate waiting UUID");
+            put(drop, {33, 0});
+            require(!anvil::import_world(dir, selected), "entity region slot differs from Position");
+            const auto reject = [&](std::string field, Tag tag) {
+                auto invalid = drop;
+                invalid.set(std::move(field), std::move(tag));
+                put(invalid);
+                require(!anvil::import_world(dir, selected), "incorrect item or owner");
+            };
+            reject("id", Tag::string("minecraft:snowball"));
+            reject("Age", Tag::short_(1));
+            reject("Age", Tag::string("0"));
+            reject("PickupDelay", Tag::short_(-1));
+            reject("UUID", Tag::int_array({0, 0, 0, 0}));
+            reject("Pos", vector(511.2, 67, 1.5));
+            reject("Motion", vector(0, std::numeric_limits<double>::quiet_NaN(), 0));
+            reject("Pos", vector(513.2, 67, 1.5));
+            reject("Pos", vector(512.2, 67, 16.5));
+            put(drop);
+            fs::copy_file(path, dir / "entities/r.01.0.mca");
+            require(!anvil::import_world(dir, selected), "region aliases cannot import the same slot twice");
+            fs::remove(dir / "entities/r.01.0.mca");
+            auto proto = chunk({32, 0}, {block("minecraft:air")});
+            proto.set("DataVersion", Tag::int_(selected.data_version));
+            for (auto status : {Tag::string("minecraft:initialize_light"), Tag::string("unknown"), Tag::int_(2)}) {
+                proto.set("Status", std::move(status));
+                write(dir / "region/r.1.0.mca", region({{{32, 0}, proto}}));
+                require(!anvil::import_world(dir, selected), "incomplete terrain is not absent");
+                const auto sub = anvil::import_world(dir, selected, {.unsupported = anvil::Unsupported::substitute});
+                require(sub && sub->report.entities == 0 && sub->report.unsupported.at("entity outside the imported chunks") == 1,
+                        "explicit substitution reports the omitted entity");
+            }
+            proto.set("DataVersion", Tag::int_(selected.data_version - 1));
+            write(dir / "region/r.1.0.mca", region({{{32, 0}, proto}}));
+            const auto older = anvil::import_world(dir, selected, {.unsupported = anvil::Unsupported::substitute});
+            require(older && older->report.entities == 0 && older->report.unsupported.size() == 2,
+                    "skipped versions still occupy the terrain slot");
+        }
+    });
+
     suite.run("Anvil border reports skipped terrain and contents and counts all full chunks", [&] {
         for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
             const auto& selected = **BundleRegistry::select_for_simulation(version);
