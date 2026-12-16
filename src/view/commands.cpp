@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "difficulty.hpp"
 #include "avatar.hpp"
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
@@ -157,6 +158,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     // Only the explicitly enabled loopback server dispatches these commands.
     // Use complete tokens and never interpret an arbitrary target as the sender.
     if (text.size() > 1024) return;
+    if (difficulty_ && (text == "difficulty" || text.starts_with("difficulty ")))
+        return difficulty_command(sender, text, out);
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
     const auto args = split(text);
@@ -282,10 +285,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         else return;
         if (avatars()) admit(PlayerMode{player->key(), mode}, {player->id});
         publish_mode(*player, mode, out);
-    } else if (args[0] == "difficulty" && args.size() == 2) {
-        constexpr std::string_view names[]{"peaceful", "easy", "normal", "hard"};
-        for (std::uint8_t i = 0; i < std::size(names); ++i)
-            if (args[1] == names[i]) admit(SetDifficulty{i}, {sender.id});
+    } else if (!difficulty_ && args[0] == "difficulty" && args.size() == 2) {
+        // Embedded sessions without a server setting only forward changes.
+        for (std::uint8_t i = 0; i < difficulty_names.size(); ++i)
+            if (args[1] == difficulty_names[i]) admit(SetDifficulty{i}, {sender.id});
     }
 }
 

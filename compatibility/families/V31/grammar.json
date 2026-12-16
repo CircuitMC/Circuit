@@ -8,9 +8,10 @@
   "impl": "partial",
   "evidence": "compared",
   "cases": [
-    "observation/command_tree"
+    "observation/command_tree",
+    "observation/difficulty_command"
   ],
-  "note": "With local commands enabled, the server advertises /forceload and /gamerule on join and respawn. The tree includes the selected version's non-experimental rules, integer bounds and column arguments. Without the local command opt-in it contains only the root.",
+  "note": "The server advertises /difficulty, /forceload and /gamerule on join and respawn when local commands are enabled. The tree includes the four difficulty names, column arguments and the selected version's non-experimental game rules with integer bounds. Otherwise the tree has only the root. Players receive the current difficulty in either mode.",
   "deviations": [
     "Other commands are not advertised. General command parsing, server-side suggestions and operator permissions remain incomplete.",
     "A declaration describes the syntax available to the client. Some game rules have no gameplay effect yet and /forceload applies only to the overworld."

@@ -67,6 +67,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
+        (difficulty_ && *difficulty_ > max_difficulty) ||
         !config_.spawn || config_.initial_game_mode > 1 || config_.max_players < 1 || config_.view_distance < 2 ||
         config_.view_distance > bundle.limits.max_ticket_radius ||
         config_.simulation_distance > bundle.limits.max_simulation_distance ||
@@ -153,7 +154,8 @@ Vec3 Sessions::spawn_point(Vec3 home, const runtime::Engine& engine) {
     return home;
 }
 
-void Sessions::declare_commands(const Player& p, net::Outbox& out) const {
+void Sessions::send_settings(const Player& p, net::Outbox& out) const {
+    if (difficulty_) out.send(p.id, difficulty_packet());
     if (config_.allow_local_commands) {
         out.send(p.id, wire_.entity_event(p.number, 28));
         const auto& tree = config_.local_command_tree;
@@ -256,7 +258,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
         if (has_book()) out.send(id, recipe_data());
-        declare_commands(p, out);
+        send_settings(p, out);
         if (has_book()) book_start(p, inventory.value_or(gameplay::PlayerInventory{}), out);
         const auto base = block_of(home);
         out.send(id, wire_.spawn_position({base.x, base.y, base.z}, 0));
@@ -416,7 +418,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             out.send(id, wire_.set_experience(inventory->xp_progress, inventory->xp_level, inventory->xp_total));
             out.send(id, spawn);
             out.send(id, wire_.game_event(13, 0));
-            declare_commands(p, out);
+            send_settings(p, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
         }

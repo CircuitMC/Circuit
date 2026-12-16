@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/difficulty_cases.cpp and tests/view/app_cases.cpp",
+  "status": "passing",
+  "description": "Both official servers were observed with 16 /difficulty inputs and four more after restarting with easy configured. The tests cover translated queries, successful changes, repeated values, syntax errors and their suggestions, ordered updates to two players and synchronization before command declarations on join and respawn. The difficulty, forceload and gamerule branches retain the official node order and sharing, with 112 nodes in 1.21.4 and 127 in 1.21.8."
+}
