@@ -78,9 +78,13 @@ public:
         SlotDisplay out{.kind = SlotDisplay::Kind::composite};
         for (const auto i : items(*j)) {
             SlotDisplay one{.kind = SlotDisplay::Kind::item, .item = i};
-            if (const auto left = gameplay::recipes::remainder(i); !left.empty())
-                one = {.kind = SlotDisplay::Kind::with_remainder, .parts = {one, {.kind = SlotDisplay::Kind::item_stack, .stack = left}}};
-            out.parts.push_back(std::move(one));
+            if (const auto left = gameplay::recipes::remainder(i); !left.empty()) {
+                auto& pair = out.parts.emplace_back();
+                pair.kind = SlotDisplay::Kind::with_remainder;
+                pair.parts = {one, {.kind = SlotDisplay::Kind::item_stack, .stack = left}};
+            } else {
+                out.parts.push_back(std::move(one));
+            }
         }
         return out;
     }
@@ -247,7 +251,8 @@ std::optional<BookRecipe> read_recipe(const Reader& r, const std::string& id, co
         } else {
             // The trimmed armor: its pattern by registry entry (1.21.5 on),
             // else the template's display.
-            d.result = {.kind = SlotDisplay::Kind::smithing_trim, .parts = {d.slots[1], d.slots[2]}};
+            d.result.kind = SlotDisplay::Kind::smithing_trim;
+            d.result.parts = {d.slots[1], d.slots[2]};
             if (const auto* pattern = j.string("pattern")) {
                 for (const auto& reg : registries)
                     if (reg.registry == "minecraft:trim_pattern")

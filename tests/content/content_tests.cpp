@@ -44,6 +44,39 @@ using namespace circuit::test;
 using protocol::Writer;
 
 namespace {
+// Check both branches on the complete pack, independently of recipe IDs.
+void check_displays(const server::RecipeBook& book, int protocol) {
+    using Kind = server::SlotDisplay::Kind;
+    std::size_t remainders{}, trims{};
+    const auto visit = [&](auto&& self, const server::SlotDisplay& slot) -> void {
+        if (slot.kind == Kind::with_remainder) {
+            require(slot.parts.size() == 2 && slot.parts[0].kind == Kind::item && slot.parts[1].kind == Kind::item_stack,
+                    "a remainder display starts with the ingredient and ends with its returned stack");
+            const auto expected = gameplay::recipes::remainder(slot.parts[0].item);
+            require(!expected.empty() && expected == slot.parts[1].stack, "the displayed stack is the one left in the grid");
+            ++remainders;
+        }
+        for (const auto& child : slot.parts) self(self, child);
+    };
+    for (const auto& recipe : book.recipes) {
+        const auto& display = recipe.display;
+        for (const auto& slot : display.slots) visit(visit, slot);
+        if (display.result.kind != Kind::smithing_trim) continue;
+        const auto& result = display.result;
+        require(display.kind == server::RecipeDisplay::Kind::smithing && display.slots.size() == 3, "three smithing inputs");
+        require(result.parts.size() == (protocol == 769 ? 3u : 2u) && (result.pattern < 0) == (protocol == 769),
+                "a trim has a template display on 769 and a pattern ID on 772");
+        for (std::size_t i = 0; i < result.parts.size(); ++i) {
+            const auto& source = display.slots[(i + 1) % 3];
+            const auto& part = result.parts[i];
+            require(part.kind == source.kind && part.tag == source.tag && part.parts.size() == source.parts.size(),
+                    "trim preview order is base, material and any template");
+        }
+        ++trims;
+    }
+    require(remainders == 8 && trims == 18, "returning ingredients and smithing trim displays in the built-in pack");
+}
+
 std::filesystem::path temporary_directory() {
     std::string templ = (std::filesystem::temp_directory_path() / "circuit-content-XXXXXX").string();
     require(::mkdtemp(templ.data()) != nullptr, "temporary directory");
@@ -572,6 +605,8 @@ int main() {
             const auto& bundle = **contracts::BundleRegistry::find(e.bundle);
             auto d = server::load_server_data(bundle, {jar, {}});
             require(d.has_value(), d ? "" : d.error());
+            require(d->recipe_book != nullptr, "recipe displays available");
+            check_displays(*d->recipe_book, bundle.protocol);
             std::size_t valid = 0;
             for (const auto& [type, n] : d->recipes.valid) valid += n;
             require(d->loot.blocks == e.loot_blocks && d->game->block_loot.size() == e.loot_used && valid == e.recipes &&
