@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "column_writes.hpp"
 #include <cerrno>
 #include <circuit/storage/filesystem.hpp>
 #include <cstring>
@@ -6,6 +7,7 @@
 #include <format>
 #include <sys/file.h>
 #include <unistd.h>
+#include <utility>
 
 namespace circuit::storage {
 namespace {
@@ -26,6 +28,12 @@ Status write_all(int fd, std::span<const std::byte> data, const Path& p) {
     return {};
 }
 
+Status sync_and_close(int& fd, const Path& file) {
+    if (::fsync(fd) != 0) return fail("fsync", file);
+    if (::close(std::exchange(fd, -1)) != 0) return fail("close", file);
+    return {};
+}
+
 struct Fd {
     int fd{-1};
     ~Fd() {
@@ -33,6 +41,69 @@ struct Fd {
     }
 };
 } // namespace
+
+namespace detail {
+
+ColumnWrites::~ColumnWrites() {
+    for (const auto& file : pending_)
+        if (file.fd >= 0) ::close(file.fd);
+}
+
+Status ColumnWrites::stage(const Path& path, std::span<const std::byte> bytes) {
+    auto tmp = path;
+    tmp += ".tmp";
+#ifdef __linux__
+    if (dynamic_cast<PosixFilesystem*>(&fs_)) {
+        constexpr std::size_t max_bytes = 4 * 1024 * 1024;
+        // A pending name is not visible to the on-disk collision check.
+        for (const auto& file : std::span(pending_).first(count_))
+            if (file.path == path) return std::unexpected("duplicate staged column " + path.string());
+        if (bytes.size() > max_bytes - bytes_) {
+            if (auto ok = flush(); !ok) return ok;
+        }
+        if (bytes.size() <= max_bytes) {
+            Fd file{::open(tmp.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644)};
+            if (file.fd >= 0) {
+                if (auto ok = write_all(file.fd, bytes, tmp); !ok) return ok;
+                auto& slot = pending_[count_++];
+                slot.tmp = std::move(tmp);
+                slot.path = path;
+                slot.fd = std::exchange(file.fd, -1);
+                bytes_ += bytes.size();
+                return count_ == pending_.size() ? flush() : Status{};
+            }
+            if (!count_ || (errno != EMFILE && errno != ENFILE)) return fail("open", tmp);
+            // Release our own descriptors and retry this file synchronously.
+            if (auto ok = flush(); !ok) return ok;
+        }
+    }
+#endif
+    if (auto ok = fs_.write_file(tmp, bytes); !ok) return ok;
+    return fs_.rename(tmp, path);
+}
+
+Status ColumnWrites::flush() {
+    const auto batch = std::span(pending_).first(count_);
+#ifdef __linux__
+    // Start writeback for the group before waiting on the first file.
+    // An unavailable hint is harmless. Report real storage errors here
+    // even if a subsequent fsync would no longer report the same error.
+    for (const auto& file : batch) {
+        if (::sync_file_range(file.fd, 0, 0, SYNC_FILE_RANGE_WRITE) == 0) continue;
+        if (errno == ENOSYS || errno == EOPNOTSUPP || errno == EINVAL || errno == EPERM ||
+            errno == EACCES || errno == EINTR || errno == EAGAIN || errno == ENOMEM) break;
+        return fail("sync_file_range", file.tmp);
+    }
+#endif
+    for (auto& file : batch)
+        if (auto ok = sync_and_close(file.fd, file.tmp); !ok) return ok;
+    for (const auto& file : batch)
+        if (auto ok = fs_.rename(file.tmp, file.path); !ok) return ok;
+    count_ = bytes_ = 0;
+    return {};
+}
+
+} // namespace detail
 
 Status PosixFilesystem::create_directories(const Path& dir) {
     std::error_code ec;
@@ -45,13 +116,7 @@ Status PosixFilesystem::write_file(const Path& file, std::span<const std::byte> 
     Fd f{::open(file.c_str(), O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644)};
     if (f.fd < 0) return fail("open", file);
     if (auto ok = write_all(f.fd, data, file); !ok) return ok;
-    if (::fsync(f.fd) != 0) return fail("fsync", file);
-    if (::close(f.fd) != 0) {
-        f.fd = -1;
-        return fail("close", file);
-    }
-    f.fd = -1;
-    return {};
+    return sync_and_close(f.fd, file);
 }
 
 Status PosixFilesystem::append(const Path& file, std::span<const std::byte> data, bool sync) {
