@@ -71,6 +71,8 @@ private:
 struct Limits {
     std::size_t max_depth{512};
     std::size_t max_bytes{2 * 1024 * 1024};
+    // Reject repeated names within a compound instead of retaining the last value.
+    bool reject_duplicate_keys{};
 };
 
 void write_network(Writer& w, const Tag& root);

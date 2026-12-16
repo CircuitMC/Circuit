@@ -177,6 +177,47 @@ int main() {
         require(threw, "list element type enforced");
     });
 
+    suite.run("NBT duplicate checks are optional and local to each compound", [] {
+        // Write the entries directly because Tag::set replaces an existing key.
+        for (bool named : {false, true}) {
+            for (bool nested : {false, true}) {
+                for (int repeat : {0, 1, 2}) {
+                    Writer w;
+                    w.u8(10);
+                    if (named) w.u16(0);
+                    const auto entry = [&](int value) { w.u8(3).u16(1).u8('x').i32(value); };
+                    if (nested) {
+                        w.u8(9).u16(1).u8('l').u8(10).i32(2);
+                        entry(7);
+                        w.u8(0);
+                    }
+                    entry(1);
+                    if (repeat) entry(repeat);
+                    w.u8(0);
+                    if (nested) w.u8(0);
+
+                    const auto decode = [&](nbt::Limits limits) {
+                        Reader r(w.bytes());
+                        std::string name;
+                        auto result = named ? nbt::read_named(r, name, limits) : nbt::read_network(r, limits);
+                        require(!result || r.remaining() == 0, "consumed the complete tag");
+                        return result;
+                    };
+                    const auto ordinary = decode({});
+                    require(ordinary.has_value(), "default decoder accepts repeated names");
+                    const auto& compound = nested ? ordinary->items().at(0).items().at(1) : *ordinary;
+                    require(compound.keys().size() == 1 && compound.find("x") && compound.find("x")->integer() == (repeat ? repeat : 1),
+                            "last value wins by default");
+                    const auto strict = decode({.reject_duplicate_keys = true});
+                    if (repeat)
+                        require(!strict && strict.error() == CodecError::malformed, "duplicate key in the same compound");
+                    else
+                        require(strict == ordinary, "the same key in sibling compounds is valid");
+                }
+            }
+        }
+    });
+
     suite.run("framing with and without compression", [] {
         const auto packet = Writer().varint(0x08).i64(42).take();
         const auto frame = encode_frame(packet);

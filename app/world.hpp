@@ -25,6 +25,9 @@ public:
     [[nodiscard]] contracts::Vec3 spawn() const { return {spawn_.x + 0.5, spawn_.y + 1.0, spawn_.z + 0.5}; }
     [[nodiscard]] bool entity_occupied(protocol::Uuid uuid);
     void advance();
+    // Call once after a live tick. Only the exact scheduled boundary
+    // publishes a checkpoint. Earlier column writes are advisory.
+    void save_if_due(std::uint64_t next_ticket, bool save_forced_chunks);
     // A shutdown checkpoint is terminal. Its ticket list can differ from the live one.
     enum class SavePoint { checkpoint, shutdown };
     void save(std::uint64_t next_ticket, SavePoint point = SavePoint::checkpoint, bool save_forced_chunks = true);
@@ -46,7 +49,7 @@ private:
     contracts::BlockPos spawn_;
     std::uint32_t ticket_{1000};
     std::int32_t spawn_chunk_radius_{}; // rebuilt from the recovered rules at startup
-    bool typed_{true}, stopped_{};
+    bool typed_{true}, stopped_{}, changed_columns_{};
     std::vector<gameplay::Ticket> saved_forced_; // last 1.21.4 list selected for clean shutdown
     runtime::ChunkLifecycle lifecycle_{runtime::ChunkLifecycle::live};
     std::optional<contracts::Tick> checked_{};

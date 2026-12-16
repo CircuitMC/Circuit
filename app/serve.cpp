@@ -119,7 +119,7 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data,
         if (sessions.size()) active = now;
         if (world.commands().size() || config.pause_seconds <= 0 || now - active < seconds(config.pause_seconds)) {
             advance();
-            if (engine.time() % config.autosave == 0) checkpoint();
+            world.save_if_due(sessions.next_ticket(), sessions.save_forced_chunks());
         }
         sessions.publish(engine, *out);
         // Publishing can retire a player. Sample after both phases, even while paused.

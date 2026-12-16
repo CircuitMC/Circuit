@@ -534,6 +534,102 @@ void check_start(const WorldDump& state, int radius, ChunkPos center = {}) {
             start->radius == 0 && start->level == 32 - radius && start->expires == 0, "start ticket at the saved spawn");
 }
 
+CIRCUIT_TEST("server rejects zero intervals before creating the world or appending to its log") {
+    for (bool save : {true, false}) {
+        Temp tmp;
+        auto c = app::parse_config("floor-y=0\n");
+        c.world = tmp.path;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        (save ? c.autosave : c.sync) = 0;
+        bool refused = false;
+        try {
+            World w(c, data, World::Open::play);
+        } catch (const std::invalid_argument&) {
+            refused = true;
+        }
+        require(refused && std::filesystem::is_empty(c.world), "invalid interval cannot create a partial world");
+    }
+}
+
+CIRCUIT_TEST("early column files leave the current checkpoint and synced log authoritative") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        auto c = app::parse_config("floor-y=0\nautosave-ticks=20\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=1\n");
+        c.world = tmp.path;
+        c.version = game;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        WorldDump expected;
+        storage::PosixFilesystem fs;
+        const auto manifest = c.world / "manifest";
+        std::vector<std::byte> initial;
+        {
+            World w(c, data, World::Open::play);
+            initial = fs.read_file(manifest).value();
+            for (int t = 1; t <= 10; ++t) {
+                w.advance();
+                w.save_if_due(1100, true);
+            }
+            expected = w.engine().dump();
+            // End this process's ownership without a shutdown checkpoint.
+        }
+        const auto files = fs.list(c.world).value();
+        require(std::ranges::any_of(files, [](const auto& name) { return name.starts_with("col-"); }),
+                "the preparatory write completed before unlocking");
+        require(fs.read_file(manifest).value() == initial, "preparation cannot rotate the WAL");
+        {
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(c.bundle().rules->id));
+            const auto record = dir.recover().value().value();
+            require(!record.checkpoint.state.time && record.inputs.size() == 10 && record.notes.empty(),
+                    "the entire prefix still belongs to the original segment");
+        }
+        World restored(c, data, World::Open::existing);
+        require(restored.engine().dump() == expected && restored.next_ticket() == 1000, "no premature ticket metadata");
+    }
+}
+
+CIRCUIT_TEST("scheduled saves use current columns and counters across manual saves and fallback") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (int rules : {12, 13, 14}) {
+            Temp tmp;
+            auto c = app::parse_config("floor-y=0\nseed=41\nautosave-ticks=21\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=1\n");
+            c.world = tmp.path;
+            c.version = game;
+            if (rules >= 13) c.set("entity-namespace", ns);
+            if (rules == 14) c.set("player-rules", "true");
+            const auto data = server::load_server_data(c.bundle(), {}).value();
+            constexpr BlockPos first{1, 1, 3}, second{2, 1, 5};
+            WorldDump expected;
+            storage::PosixFilesystem fs;
+            {
+                World w(c, data, World::Open::play);
+                const auto manifest = c.world / "manifest";
+                const auto initial = fs.read_file(manifest).value();
+                for (int t = 1; t <= 42; ++t) {
+                    if (t == 16) w.commands().admit(place(first, blocks::redstone_block())).value();
+                    if (t == 29) w.commands().admit(place(second, blocks::redstone_block())).value();
+                    w.advance();
+                    w.save_if_due(1100 + t, true);
+                    if (t == 20) require(fs.read_file(manifest).value() == initial, "not before the first deadline");
+                    if (t == 21) require(fs.read_file(manifest).value() != initial, "exact first cut");
+                    if (t == 32) w.save(1132);
+                    if (t == 33) w.commands().admit(place(first, blocks::air())).value();
+                }
+                expected = w.engine().dump();
+            }
+            {
+                World restored(c, data, World::Open::existing);
+                require(restored.next_ticket() == 1142 && restored.engine().dump() == expected, "actual cut counter and state");
+                require(restored.engine().block(level, first) == blocks::air() &&
+                        restored.engine().block(level, second) == blocks::redstone_block(), "post-preparation edits");
+            }
+            damage_latest_generation(c.world);
+            World fallback(c, data, World::Open::existing);
+            require(fallback.next_ticket() == 1132 && fallback.engine().dump() == expected,
+                    "manual cut plus the last ten ticks reconstruct the same world");
+        }
+    }
+}
+
 CIRCUIT_TEST("server spawnChunkRadius changes the ticket that tick and matches the observed settled rings") {
     // c22-e2_spawn_radius on both official releases. The ticket changes in
     // the command tick. On 1.21.4 the radius-three rings finished loading

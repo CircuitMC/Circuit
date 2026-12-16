@@ -121,6 +121,8 @@ List layers from bottom to top. Each layer needs a positive integer `height` wri
 
 ## Saves and entity IDs
 
+When columns change, the server can write immutable files before an automatic save. It starts up to 400 ticks early, or halfway through a shorter interval. The simulation stays on one thread. A preparation warning leaves the scheduled save in place. That save checks the current contents and can still fail if the directory cannot be written. The manifest and input log determine the recovery point. An individual column file outside the manifest does not establish a save.
+
 The server takes exclusive ownership of the world directory. Start with an empty or missing directory. A nonempty directory must contain a Circuit manifest. Keep unrelated files, links, subdirectories and Java world data elsewhere. It writes inputs before advancing each tick. A [column generation](PERSISTENCE.md#column-generations) reuses unchanged columns and records a consistent index of all saved columns. Opening a first-generation world for play upgrades the directory layout in place. Back up the entire directory before the first open. After an interruption it restores the latest usable checkpoint and replays the durable log. For a shorter window of potential data loss, set `log-sync-ticks=1`. Reopening a world with pending log entries requires the data packs used to record them.
 
 If the first save is interrupted before the server publishes a manifest, it can leave files in a new directory. The server refuses to adopt that directory. Keep it intact, check the configured path, then use a fresh empty directory for a new world. For an existing world with a missing manifest, restore a complete backup.
