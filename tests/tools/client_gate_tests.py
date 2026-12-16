@@ -117,6 +117,37 @@ class Coverage(unittest.TestCase):
         self.assertTrue((folder / "server.properties").is_file())
         self.assertFalse((folder / "result.json").exists())
 
+    def test_drown_pit_has_solid_walls_and_audits_its_terrain(self):
+        for version in clients.VERSIONS:
+            with self.subTest(version=version):
+                case = clients.Case("protocol/drown", version, 1, sha("input"), sha("correct"))
+                path = self.work / "manifest"
+                path.write_text(f"drown {version} expected {case.expected} probe.js\n")
+                (self.work / "expected").write_text("correct")
+                manifest = scenarios.load_manifest(path, [version])
+                folder = self.work / version
+
+                def capture(entry, args, configs, port, results):
+                    (folder / f"drown-{version}.out").write_text("correct")
+                    (folder / f"drown-{version}.server.log").write_text(
+                        f"Serving java-{version} strict offline at 127.0.0.1:{port} tick 0\nStopped at tick 10\n")
+                    results.lines.append(("PASS", entry.step, "match"))
+
+                jar = "CIRCUIT_VANILLA_JAR_" + version.replace(".", "_")
+                env = {jar: str(path), "CIRCUIT_PROBE_DIR": str(self.work), "CIRCUIT_REFERENCE_DIR": str(self.work)}
+                with patch.dict(os.environ, env), patch.object(scenarios, "run_one", capture):
+                    clients.run_protocol(case, manifest["drown", version], self.work / "server", folder, 25565)
+                    saved = folder / "server.properties"
+                    config = dict(row.split("=", 1) for row in saved.read_text().splitlines())
+                    self.assertEqual(config.get("level-type"), "minecraft:flat")
+                    layers = json.loads(config["generator-settings"])["layers"]
+                    self.assertEqual([(x["block"], x["height"]) for x in layers], [
+                        ("minecraft:bedrock", 1), ("minecraft:dirt", 2), ("minecraft:grass_block", 1)])
+                    clients.verify_case(case, folder, manifest)
+                    saved.write_text(saved.read_text().replace("minecraft:dirt", "minecraft:air"))
+                    with self.assertRaisesRegex(ValueError, "server configuration"):
+                        clients.verify_case(case, folder, manifest)
+
     def test_protocol_rechecks_reference(self):
         version = "1.21.4"
         case = clients.Case("protocol/test", version, 1, sha("input"), sha("correct"))

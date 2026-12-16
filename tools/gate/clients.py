@@ -211,6 +211,9 @@ def verify_case(case, out, manifest):
         reference = scenarios.check_reference(entry, require_env("CIRCUIT_REFERENCE_DIR"))
         check(data["reference"] == case.expected and scenarios.same(entry, reference, path)[0],
               "reference or protocol output changed")
+        config = out / "server.properties"
+        check(config.is_file() and config.read_text() == protocol_properties(case.version, name),
+              "protocol server configuration changed")
     return data
 
 
@@ -218,15 +221,27 @@ def dump(path, record):
     path.write_text(json.dumps(record, sort_keys=True, indent=2) + "\n")
 
 
+def protocol_properties(version, name):
+    jar = Path(require_env("CIRCUIT_VANILLA_JAR_" + version.replace(".", "_"))).resolve(strict=True)
+    # player-data measures the default radius before switching it to zero.
+    radius = 10 if name == "player-data" else 0
+    config = (f"game-version=java-{version}\nvanilla-server-jar={jar}\n"
+              f"allow-local-commands=true\nplayer-rules=true\ngame-mode=creative\ngame-rule.spawnRadius={radius}\n"
+              "entity-namespace=05bfe2b5-9f84-461c-9b88-de5500006300\n")
+    if name == "drown":
+        # The recorded pit has dirt walls below Y=-61. A single stone
+        # floor lets water spread beneath it and leaves sand unsupported.
+        settings = dict(biome="minecraft:plains", lakes=False, features=False, structure_overrides=[],
+                        layers=[dict(block="minecraft:bedrock", height=1), dict(block="minecraft:dirt", height=2),
+                                dict(block="minecraft:grass_block", height=1)])
+        config += "level-type=minecraft:flat\ngenerator-settings=" + json.dumps(settings, separators=(",", ":")) + "\n"
+    return config
+
+
 def run_protocol(case, entry, server, folder, port):
     folder.mkdir()
-    jar = Path(require_env("CIRCUIT_VANILLA_JAR_" + case.version.replace(".", "_"))).resolve(strict=True)
     config = folder / "server.properties"
-    # player-data measures the default radius before switching it to zero.
-    radius = 10 if entry.scenario == "player-data" else 0
-    config.write_text(f"game-version=java-{case.version}\nvanilla-server-jar={jar}\n"
-                      f"allow-local-commands=true\nplayer-rules=true\ngame-mode=creative\ngame-rule.spawnRadius={radius}\n"
-                      "entity-namespace=05bfe2b5-9f84-461c-9b88-de5500006300\n")
+    config.write_text(protocol_properties(case.version, entry.scenario))
     args = argparse.Namespace(server=server, out=folder, cpus=None,
                               probes=require_env("CIRCUIT_PROBE_DIR"), references=require_env("CIRCUIT_REFERENCE_DIR"),
                               start_timeout=60, settle=2, probe_command=os.environ.get("CIRCUIT_PROBE_COMMAND", "node"))
