@@ -168,6 +168,13 @@ std::optional<std::vector<double>> numbers(const Tag& c, std::string_view key, s
     return out;
 }
 
+// Item rotation is a pair of float words. Do not narrow doubles or wrap angles.
+std::optional<gameplay::ItemRotation> item_rotation(const Tag& tag) {
+    if (tag.type() != TagType::list || tag.element() != TagType::float_ || tag.items().size() != 2) return std::nullopt;
+    const gameplay::ItemRotation angles{static_cast<float>(tag.items()[0].real()), static_cast<float>(tag.items()[1].real())};
+    if (!angles.finite()) return std::nullopt;
+    return angles;
+}
 
 // "name[key=value,...]" with properties in key order, for the content mapping.
 std::string notation_of(const Tag& state) {
@@ -1346,6 +1353,10 @@ private:
                     continue;
                 }
                 out.item().stack = std::move(*stack);
+                if (const auto* rotation = e.find("Rotation")) {
+                    if (const auto angles = item_rotation(*rotation)) out.item().rotation = *angles;
+                    else unsupported("item entity with invalid Rotation");
+                }
                 // A short in the format; -32768 never ages. The tick count is not
                 // saved: it starts again at 0, as when the target versions load it.
                 out.item().age = static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(e, "Age").value_or(0), gameplay::item_age_never, 32767));
@@ -1477,8 +1488,11 @@ public:
                                                    contracts::dimension_name(l.dimension)));
         for (const auto& chunk : state_.chunks)
             if (!inside_world(chunk.pos)) return std::unexpected("cannot export a chunk outside the world");
-        for (const auto& entity : state_.entities)
+        for (const auto& entity : state_.entities) {
             if (!contracts::within_border(entity.position)) return std::unexpected("cannot export an entity outside the world");
+            if (entity.kind == gameplay::EntityKind::item && (!entity.matches_kind() || !entity.item().rotation.finite()))
+                return std::unexpected("invalid item rotation");
+        }
         if (!state_.block_events.empty())
             return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
         if (options_.forced_chunks.size() > ImportOptions{}.max_chunks)
@@ -1926,9 +1940,10 @@ private:
             t.set("id", Tag::string(std::string(gameplay::entity_kind_name(e->kind))));
             t.set("Pos", doubles({e->position.x, e->position.y, e->position.z}));
             t.set("Motion", doubles({e->velocity.x, e->velocity.y, e->velocity.z}));
+            const auto angles = e->kind == gameplay::EntityKind::item ? e->item().rotation : gameplay::ItemRotation{};
             auto rotation = Tag::list(TagType::float_);
-            rotation.push(Tag::float_(e->kind == gameplay::EntityKind::minecart ? e->minecart().yaw : 0.0f));
-            rotation.push(Tag::float_(0.0f));
+            rotation.push(Tag::float_(e->kind == gameplay::EntityKind::minecart ? e->minecart().yaw : angles.yaw));
+            rotation.push(Tag::float_(angles.pitch));
             t.set("Rotation", std::move(rotation));
             t.set("OnGround", Tag::boolean(e->on_ground));
             if (bundle_.protocol == 769) t.set("FallDistance", Tag::float_(static_cast<float>(e->fall_distance)));

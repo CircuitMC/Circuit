@@ -7,6 +7,7 @@
 #include <limits>
 #include <stdexcept>
 #include <thread>
+#include <utility>
 
 namespace {
 using namespace circuit;
@@ -25,6 +26,29 @@ void check_prefix(const InboundBatch& batch, std::uint64_t previous) {
     require(batch.cutoff == previous, "cutoff is the last published event, including for an empty batch");
 }
 } // namespace
+
+CIRCUIT_TEST("registry layout travels with the join even across slot reuse in one batch") {
+    BoundedInbox inbox({.sessions = 3});
+    const ConnId a{0, 1, 1}, b{0, 2, 1}, next{0, 1, 2};
+    auto reduced = join(a);
+    reduced.registry_layout = RegistryLayout::minimal;
+    inbox.admit(std::move(reduced));
+    inbox.admit(join(b));
+    inbox.leave(a);
+    inbox.admit(join(next));
+    const auto batch = inbox.take_batch();
+    check_prefix(batch, 0);
+    require(batch.events.size() == 4, "three joins and one leave");
+    const auto layout = [&](std::size_t i, ConnId id) {
+        const auto& event = batch.events[i];
+        require(event.from == id, "connection generation preserved");
+        return std::get<JoinRequest>(event.payload).registry_layout;
+    };
+    require(layout(0, a) == RegistryLayout::minimal, "the original join retains its own table");
+    require(layout(1, b) == RegistryLayout::standard, "other connections use the default table");
+    require(std::holds_alternative<Leave>(batch.events[2].payload), "leave precedes reuse");
+    require(layout(3, next) == RegistryLayout::standard, "a new connection starts with the default table");
+}
 
 CIRCUIT_TEST("bounded inbox detaches a complete cross-connection prefix and isolates retired generations") {
     BoundedInbox inbox({.sessions = 3});

@@ -206,6 +206,39 @@ fs::path hand_made_world(const fs::path& dir, std::vector<std::pair<ChunkPos, Ta
     return dir;
 }
 
+Tag double_list(double x, double y, double z) {
+    auto v = Tag::list(TagType::double_);
+    for (auto n : {x, y, z}) v.push(Tag::double_(n));
+    return v;
+}
+Tag stone_drop(double x) {
+    auto drop = Tag::compound(), stack = Tag::compound();
+    stack.set("id", Tag::string("minecraft:stone"));
+    stack.set("count", Tag::int_(1));
+    drop.set("Item", std::move(stack));
+    drop.set("id", Tag::string("minecraft:item"));
+    drop.set("UUID", Tag::int_array({0, 0, 0, 7}));
+    drop.set("Age", Tag::short_(0));
+    drop.set("Pos", double_list(x, 67, 1.5));
+    drop.set("Motion", double_list(0.2, 0, 0));
+    return drop;
+}
+void write_drop(const fs::path& path, const VersionBundle& bundle, const Tag& drop,
+                ChunkPos pos, ChunkPos slot, bool duplicate = false) {
+    auto tag = Tag::compound(), items = Tag::list(TagType::compound);
+    items.push(drop);
+    if (duplicate) items.push(drop);
+    tag.set("Entities", std::move(items));
+    tag.set("Position", Tag::int_array({pos.x, pos.z}));
+    tag.set("DataVersion", Tag::int_(bundle.data_version));
+    write(path, region({{slot, std::move(tag)}}));
+}
+Tag angles(std::initializer_list<float> values) {
+    auto list = Tag::list(TagType::float_);
+    for (auto v : values) list.push(Tag::float_(v));
+    return list;
+}
+
 // ---- comparisons ---------------------------------------------------------------
 
 // What an export followed by an import keeps of a state: the import makes every
@@ -1159,6 +1192,113 @@ int main() {
                 "two appearances of the first entity cannot stand in for the missing second entity");
     });
 
+    const auto rotation_world = [&](const VersionBundle& selected, bool waiting, std::optional<Tag> rotation = {}) {
+        auto column = chunk({0, 0}, {block("minecraft:air")});
+        column.set("DataVersion", Tag::int_(selected.data_version));
+        const auto dir = hand_made_world(root / "angles", {{{0, 0}, column}}, level_dat(selected.data_version));
+        const ChunkPos pos{waiting ? 1 : 0, 0};
+        auto drop = stone_drop(waiting ? 16.125 : 15.875);
+        if (rotation) drop.set("Rotation", std::move(*rotation));
+        write_drop(dir / "entities/r.0.0.mca", selected, drop, pos, pos);
+        return dir;
+    };
+
+    suite.run("Anvil item rotation preserves both float words on either side of the terrain edge", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, identity_rules);
+            const anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
+            for (bool waiting : {false, true}) {
+                const auto absent = anvil::import_world(rotation_world(selected, waiting), selected, options);
+                require(absent && absent->state.overworld().entities.at(0).item().rotation.bits() == 0, "absent angles use positive zero");
+                for (auto pair : {ItemRotation{375.125f, -92.25f}, ItemRotation{-0.0f, 0}, ItemRotation{0, -0.0f},
+                                  ItemRotation{std::numeric_limits<float>::denorm_min(), std::numeric_limits<float>::max()}}) {
+                    const auto input = rotation_world(selected, waiting, angles({pair.yaw, pair.pitch}));
+                    const auto check = [&](const fs::path& path) {
+                        auto result = anvil::import_world(path, selected, options);
+                        require(result && result->report.entities == 1 && result->report.chunks == 1, "no added terrain or lost item");
+                        const auto& drop = result->state.overworld().entities.at(0);
+                        require(drop.uuid == circuit::entity::Uuid{0, 7} && drop.item().rotation.bits() == pair.bits(),
+                                "same item, exact yaw and pitch");
+                        return std::move(result->state);
+                    };
+                    const auto state = check(input);
+                    const auto target = root / std::format("angles-{}-{}-{}", version, waiting, pair.bits());
+                    require(anvil::export_world(state, selected, target, {.expected_entity_namespace = state.entity_namespace}).has_value(),
+                            "export both angles");
+                    check(target);
+                }
+            }
+        }
+    });
+
+    suite.run("Anvil item rotation follows drops across a column edge and through first load", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) for (bool waiting : {false, true}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, identity_rules);
+            const anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
+            const ItemRotation pair{91.25f, -0.0f};
+            const auto input = rotation_world(selected, waiting, angles({pair.yaw, pair.pitch}));
+            const auto imported = anvil::import_world(input, selected, options);
+            require(imported.has_value(), imported ? "" : imported.error());
+            auto engine = restore_engine(selected, 42, imported->state);
+            Admissions admit;
+            engine->advance(admit({ticket(1, {0, 0}, 1)}));
+            for (Tick t = 0; t < reload_resume; ++t) engine->advance({});
+            const auto state = engine->dump();
+            const auto& drop = state.overworld().entities.at(0);
+            const auto& original = imported->state.overworld().entities.at(0);
+            require((drop.id == original.id) == waiting, "a reload replaces the logical id, a first load keeps it");
+            require(drop.position.x >= 16 && drop.position.x > original.position.x, "item moved into or within the new column");
+            require(drop.item().rotation.bits() == pair.bits(), "motion preserves both angles");
+            const auto target = root / (waiting ? "first-load" : "crossed") / version;
+            const auto saved = anvil::export_world(state, selected, target, {.expected_entity_namespace = options.entity_namespace});
+            require(saved && saved->entities == 1, saved ? "one entity" : saved.error());
+            const auto back = anvil::import_world(target, selected, options);
+            require(back && back->report.entities == 1, "reimport one entity");
+            const auto& after = back->state.overworld().entities.at(0);
+            require(after.position == drop.position && after.uuid == circuit::entity::Uuid{0, 7} &&
+                    after.item().rotation.bits() == pair.bits(), "same identity and angles in the destination column");
+        }
+    });
+
+    suite.run("Anvil item rotation reports invalid pairs and never emits nonfinite angles", [&] {
+        const auto nan = std::numeric_limits<float>::quiet_NaN(), inf = std::numeric_limits<float>::infinity();
+        auto doubles = Tag::list(TagType::double_);
+        doubles.push(Tag::double_(1));
+        doubles.push(Tag::double_(2));
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            for (bool waiting : {false, true}) {
+                for (const auto& tag : {Tag::int_(0), doubles, angles({}), angles({1}), angles({1, 2, 3}),
+                                        angles({nan, 1}), angles({2, -inf})}) {
+                    const auto dir = rotation_world(selected, waiting, tag);
+                    const auto rejected = anvil::import_world(dir, selected);
+                    require(!rejected && rejected.error().contains("item entity with invalid Rotation (1)"), "reject a bad pair");
+                    const auto replaced = anvil::import_world(dir, selected, {.unsupported = anvil::Unsupported::substitute,
+                                                                              .entity_namespace = circuit::entity::Uuid{3, 4}});
+                    require(replaced && replaced->report.unsupported.size() == 1 &&
+                            replaced->report.unsupported.at("item entity with invalid Rotation") == 1 &&
+                            replaced->report.chunks == 1 && replaced->report.entities == 1, "one explicit substitution");
+                    const auto& drop = replaced->state.overworld().entities.at(0);
+                    require(drop.uuid == circuit::entity::Uuid{0, 7} && drop.item().stack.count == 1 && drop.item().rotation.bits() == 0,
+                            "reset the complete angle pair and retain the item");
+                }
+                const auto dir = rotation_world(selected, waiting);
+                const auto target = root / "invalid-angles";
+                for (bool persistent : {false, true}) {
+                    anvil::ImportOptions options;
+                    if (persistent) options.entity_namespace = circuit::entity::Uuid{3, 4};
+                    auto state = anvil::import_world(dir, selected, options).value().state;
+                    for (auto pair : {ItemRotation{0, nan}, ItemRotation{inf, 1}}) {
+                        state.level(DimensionId::overworld).entities.front().item().rotation = pair;
+                        const auto failed = anvil::export_world(state, selected, target, {.expected_entity_namespace = state.entity_namespace});
+                        require(!failed && failed.error().contains("item rotation") && !fs::exists(target) &&
+                                !fs::exists(target.string() + ".partial"), "no export for invalid native angles in either identity mode");
+                    }
+                }
+            }
+        }
+    });
+
     suite.run("Anvil waiting items cross a terrain edge without generating a column", [&] {
         for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
             const auto& selected = **BundleRegistry::select_for_simulation(version);
@@ -1243,29 +1383,10 @@ int main() {
             auto source = chunk({31, 0}, {block("minecraft:air")});
             source.set("DataVersion", Tag::int_(selected.data_version));
             const auto dir = hand_made_world(root / "waiting-input" / version, {{{31, 0}, source}}, level_dat(selected.data_version));
-            const auto vector = [](double x, double y, double z) {
-                auto v = Tag::list(TagType::double_);
-                for (auto n : {x, y, z}) v.push(Tag::double_(n));
-                return v;
-            };
-            auto drop = Tag::compound(), stack = Tag::compound();
-            stack.set("id", Tag::string("minecraft:stone"));
-            stack.set("count", Tag::int_(1));
-            drop.set("Item", std::move(stack));
-            drop.set("id", Tag::string("minecraft:item"));
-            drop.set("UUID", Tag::int_array({0, 0, 0, 7}));
-            drop.set("Age", Tag::short_(0));
-            drop.set("Pos", vector(512.2, 67, 1.5));
-            drop.set("Motion", vector(0.2, 0, 0));
+            const auto drop = stone_drop(512.2);
             const auto path = dir / "entities/r.1.0.mca";
             const auto put = [&](const Tag& entry, ChunkPos slot = {32, 0}, bool duplicate = false) {
-                auto tag = Tag::compound(), items = Tag::list(TagType::compound);
-                items.push(entry);
-                if (duplicate) items.push(entry);
-                tag.set("Entities", std::move(items));
-                tag.set("Position", Tag::int_array({32, 0}));
-                tag.set("DataVersion", Tag::int_(selected.data_version));
-                write(path, region({{slot, std::move(tag)}}));
+                write_drop(path, selected, entry, {32, 0}, slot, duplicate);
             };
             put(drop);
             const auto good = anvil::import_world(dir, selected, {.entity_namespace = circuit::entity::Uuid{3, 4}});
@@ -1289,10 +1410,10 @@ int main() {
             reject("Age", Tag::string("0"));
             reject("PickupDelay", Tag::short_(-1));
             reject("UUID", Tag::int_array({0, 0, 0, 0}));
-            reject("Pos", vector(511.2, 67, 1.5));
-            reject("Motion", vector(0, std::numeric_limits<double>::quiet_NaN(), 0));
-            reject("Pos", vector(513.2, 67, 1.5));
-            reject("Pos", vector(512.2, 67, 16.5));
+            reject("Pos", double_list(511.2, 67, 1.5));
+            reject("Motion", double_list(0, std::numeric_limits<double>::quiet_NaN(), 0));
+            reject("Pos", double_list(513.2, 67, 1.5));
+            reject("Pos", double_list(512.2, 67, 16.5));
             put(drop);
             fs::copy_file(path, dir / "entities/r.01.0.mca");
             require(!anvil::import_world(dir, selected), "region aliases cannot import the same slot twice");

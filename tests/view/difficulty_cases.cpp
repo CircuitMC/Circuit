@@ -76,11 +76,11 @@ CIRCUIT_TEST("difficulty changes broadcast before success and same-batch queries
         Server s(h);
         const auto joined = h.selected({s.change, s.commands});
         require(joined.size() == 2 && joined[0] == s.update(1), "initial value before command declarations");
-        // All three operator branches, retaining node order and shared arguments.
+        // All five operator branches, retaining node order and shared arguments.
         require(storage::sha256_hex(joined[1]) == (h.bundle.protocol == 769
-            ? "c36ddb3abce59dac148a59a52e178b0712a1acc1fd16d15e1ffb39402eee46c3"
-            : "109c9e35cf7772ee44b7bbe6a042c1df2bd8745547bf46059b0aab07130f009c"),
-            "complete difficulty, forceload and gamerule projection");
+            ? "85478c7b69c00cf39ddfd7b38bf6bacbae7c0637760190a6dfd950b5b9f0b899"
+            : "57bbbf2b8911bbe8e0a1d6b9a6dca9e46bc728625b11ec37bec310a79039a13d"),
+            "complete difficulty, forceload, gamerule, time and weather projection");
 
         const auto bob = h.network.connect(h.bundle.protocol);
         h.network.admit({bob, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});

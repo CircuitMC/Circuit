@@ -84,6 +84,30 @@ const Sessions::Player* Sessions::find(ConnId id) const {
     return it == players_.end() ? nullptr : &it->second;
 }
 
+std::shared_ptr<const net::PlayerListing> Sessions::refresh_listing(std::mt19937& random, Clock::time_point now) {
+    // Joins and departures invalidate the cache even when the count
+    // stays the same. An ordinary preference change takes effect at the
+    // next refresh, independently of simulation ticks.
+    const bool show = !config_.hide_online_players && !players_.empty();
+    if (listed_at_ && (!show || now - *listed_at_ < std::chrono::seconds(5))) return {};
+
+    auto listing = std::make_shared<net::PlayerListing>();
+    listing->online = static_cast<std::uint32_t>(players_.size());
+    if (show) {
+        const auto count = std::min<std::size_t>(12, listing_order_.size());
+        const auto first = std::uniform_int_distribution<std::size_t>(0, listing_order_.size() - count)(random);
+        listing->sample.reserve(count);
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto& player = players_.at(listing_order_[first + i]);
+            auto& entry = listing->sample.emplace_back();
+            if (player.allow_server_listings) entry.emplace(player.profile.uuid, player.profile.name);
+        }
+        std::shuffle(listing->sample.begin(), listing->sample.end(), random);
+    }
+    listed_at_ = now;
+    return listing;
+}
+
 void Sessions::tickets(const Player& p, ChunkPos center, bool moving) {
     const AddTicket load{p.ticket, center, config_.view_distance, TicketType::player_loading, 31};
     const AddTicket simulation{p.ticket + 1, center, 0, TicketType::player_simulation,
@@ -125,6 +149,8 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     const bool announce = avatars() || config_.data;
     const auto name = p.profile.name;
     players_.erase(it);
+    std::erase(listing_order_, id);
+    listed_at_.reset();
     const auto removed = wire_.player_info_remove({uuid});
     for (const auto& [other, _] : players_) out.send(other, removed);
     if (announce) broadcast(wire_.system_chat(protocol::nbt::colored_text(name + " left the game", "yellow")), out);
@@ -293,6 +319,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     clients_.emplace(id, std::move(client));
     moved_.insert(id);
     players_.emplace(id, std::move(p));
+    if (!config_.hide_online_players) listing_order_.push_back(id);
+    listed_at_.reset();
 }
 
 bool Sessions::position(ConnId id, Vec3 accepted) {
