@@ -43,6 +43,8 @@ Before the next batch of player input, the console can process up to 16 clock co
 
 By default, new overworld columns have one stone layer. For a layered surface, configure a [flat overworld](#layered-flat-overworld). Protocol clients can join, confirm their initial position, receive chunks and light, see nearby entities, use basic inventory actions and place or break supported blocks. Local tests with two simultaneous connections cover block updates, prediction acknowledgements and restart with saved changes on both versions.
 
+Under the [persistent player rules](#persistent-player-trial), when a player tries to use an item on a block, the server confirms the states of the clicked block and its neighbor on the selected face in columns the player already sees. Other players receive the usual shared updates. When the clock is frozen, the server can acknowledge the input before the next step applies the action and sends the corrections.
+
 The default rules check basic movement distance and world boundaries. Players keep their inventory across a saved restart and return to the world spawn on each login. The default mode is survival. Set `game-mode=creative` in a configuration file for creative inventory actions. Players can use their inventory, recipe book and workstations. Full survival gameplay remains under development.
 
 The server list shows the configured player limit and the number of admitted players. The count updates after processing each batch of input and player updates. Pending logins, status queries and refused connections do not occupy player slots.

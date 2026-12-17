@@ -266,7 +266,7 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, closing{}, orb{}, experience_command{}, teleport{};
+        bool dropped{}, closing{}, orb{}, experience_command{}, teleport{}, use_on{};
         std::uint64_t previous_wear{};
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
@@ -325,6 +325,7 @@ private:
                 const runtime::Engine& engine, const Dispatch& fallback);
     void admit(contracts::CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined = {});
     void correct(const runtime::Engine& engine, net::Outbox& out, net::ConnId to, contracts::BlockPos at);
+    void predictions(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered);
     void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
     void inventories(const runtime::Engine& engine, net::Outbox& out);
     using PickupRemovals = std::vector<EntityView::Removal>;

@@ -676,10 +676,20 @@ CIRCUIT_TEST("persistent view publishes the lit lamp before all four acknowledge
             h.wire.block_update({1, 0, 2}, palette.wire(blocks::stone())),
             h.wire.block_update({2, 0, 2}, palette.wire(lever)),
             h.wire.block_update({3, 0, 2}, palette.wire(blocks::lamp(true)))};
-        require(packets.size() == 7 && std::ranges::is_permutation(std::span(packets).first(3), updates),
-                "only final states, including lit lamp");
+        const auto unlit = blocks::lever(false, Direction::south, blocks::LeverFace::floor);
+        const std::vector<Bytes> replies{
+            h.wire.block_update({1, -1, 2}, palette.wire(blocks::stone())), updates[0],
+            h.wire.block_update({3, -1, 2}, palette.wire(blocks::stone())),
+            h.wire.block_update({3, 0, 2}, palette.wire(blocks::lamp(false))),
+            h.wire.block_update({2, -1, 2}, palette.wire(blocks::stone())),
+            h.wire.block_update({2, 0, 2}, palette.wire(unlit)), updates[1],
+            h.wire.block_update({2, 1, 2}, palette.wire(blocks::air()))};
+        require(packets.size() == 15 && std::ranges::equal(std::span(packets).first(8), replies),
+                "each click sees the committed state before later commands power the lamp");
+        require(std::ranges::is_permutation(std::span(packets).subspan(8, 3), updates),
+                "only final states in shared updates, including lit lamp");
         for (int i = 0; i < 4; ++i)
-            require(packets[3 + i] == h.wire.block_changed_ack(1 + i), "acknowledgements in click order");
+            require(packets[11 + i] == h.wire.block_changed_ack(1 + i), "acknowledgements in click order");
     }
 }
 

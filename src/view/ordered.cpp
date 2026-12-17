@@ -178,7 +178,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (a.experience_command) {
                 if (e.kind == command_applied) client.experience = true;
             } else if (e.kind == command_rejected) {
-                for (auto at : a.correct) correct(engine, out, a.id, at);
+                if (!a.use_on)
+                    for (auto at : a.correct) correct(engine, out, a.id, at);
                 if (a.click && a.click->window && client.window) client.window->resync = true;
                 else if (a.correct.empty() && !a.collected && !a.hand) client.resync = true;
             } else if (a.closing) {
