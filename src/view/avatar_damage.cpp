@@ -202,5 +202,6 @@ void Sessions::avatar_hide(Player& p, bool expired, net::Outbox& out) {
     }
     if (!gone.empty()) out.send(p.id, wire_.remove_entities(gone));
     client.others.clear();
+    retire_waypoints(p, true, out);
 }
 } // namespace circuit::view

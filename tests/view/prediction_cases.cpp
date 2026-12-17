@@ -10,7 +10,11 @@ struct Predict : Host {
     const protocol::ContentTables& tables = *protocol::ContentTables::for_protocol(bundle.protocol);
     server::BlockPalette palette{tables, *evidence::ContentMapping::for_game_version(bundle.schema.content_release)};
 
-    explicit Predict(const char* version) : Host(version, player_rules, nullptr, 1, true) {
+    bool recorded;
+    explicit Predict(const char* version, view::ChunkProjection camera = view::ChunkProjection::current)
+        : Host(version, player_rules, nullptr, 1, true, {}, false, 2, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), camera),
+          recorded(camera == view::ChunkProjection::first_generation) {
         join();
         auto peer = network.connect(bundle.protocol);
         watcher = peer->id();
@@ -33,6 +37,11 @@ struct Predict : Host {
                   .boolean(false).boolean(false).varint(sequence).take());
     }
 
+    std::vector<Bytes> after_two_clicks(std::vector<Bytes> updates, int first, int second) {
+        if (recorded) updates.push_back(wire.block_changed_ack(first));
+        updates.push_back(wire.block_changed_ack(second));
+        return updates;
+    }
     void publish_only() {
         sessions.process(network, out, *engine);
         sessions.publish(*engine, out);
@@ -66,16 +75,16 @@ CIRCUIT_TEST("private block corrections reach only the predictor and precede the
 }
 
 CIRCUIT_TEST("private block corrections retain the committed block pair before a later write") {
+    for (auto camera : {view::ChunkProjection::first_generation, view::ChunkProjection::current})
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
-        Predict p(version);
+        Predict p(version, camera);
         const auto floor = p.update(base, blocks::stone()), stone = p.update(above, blocks::stone());
         p.click(1);
         p.click(2);
         p.tick({place(above, blocks::air()), place(above, blocks::lamp(false))});
         const auto lamp = p.update(above, blocks::lamp(false));
-        require(p.mine() == std::vector<Bytes>{floor, stone, floor, stone, lamp,
-                p.wire.block_changed_ack(1), p.wire.block_changed_ack(2)} &&
-                p.other() == std::vector<Bytes>{lamp}, "success, rejection, later override, and two ordered acknowledgements");
+        require(p.mine() == p.after_two_clicks({floor, stone, floor, stone, lamp}, 1, 2) &&
+                p.other() == std::vector<Bytes>{lamp}, "success, rejection and override before the receipts");
     }
 }
 
@@ -179,8 +188,9 @@ CIRCUIT_TEST("private block corrections respect unloaded columns and reach an ex
 }
 
 CIRCUIT_TEST("private block corrections observe an empty hand after spending the last block") {
+    for (auto camera : {view::ChunkProjection::first_generation, view::ChunkProjection::current})
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
-        Predict p(version);
+        Predict p(version, camera);
         p.command("gamemode survival");
         p.tick();
         require(p.sessions.find(p.id)->profile.game_mode == 0, "start in survival");
@@ -192,9 +202,9 @@ CIRCUIT_TEST("private block corrections observe an empty hand after spending the
         const auto stone = p.update(above, blocks::stone());
         require(p.engine->player(player)->slots[36] == ItemStack{} &&
                 p.engine->block(level, {2, 0, 2}) == blocks::air(), "one use, one empty hand");
-        require(p.mine() == std::vector<Bytes>{
+        require(p.mine() == p.after_two_clicks({
                     p.update(base, blocks::stone()), stone, p.update({2, -1, 2}, blocks::stone()),
-                    p.update({2, 0, 2}, blocks::air()), stone, p.wire.block_changed_ack(1), p.wire.block_changed_ack(2)} &&
+                    p.update({2, 0, 2}, blocks::air()), stone}, 1, 2) &&
                 p.other() == std::vector<Bytes>{stone}, "the failed second placement corrects only its actor");
     }
 }
@@ -218,23 +228,27 @@ CIRCUIT_TEST("private block corrections keep matching sequences from two actors 
 }
 
 CIRCUIT_TEST("private block corrections fit the default replay command limit with a single net block change") {
-    Predict p("java-1.21.8");
-    constexpr int count = 4096;
-    for (int i = 1; i <= count; ++i) p.click(i);
-    p.tick();
-    const auto floor = p.update(base, blocks::stone()), stone = p.update(above, blocks::stone());
-    const auto frames = p.mine();
-    require(frames.size() == count * 3 + 1 && frames[count * 2] == stone &&
-            p.other() == std::vector<Bytes>{stone}, "a replay-sized batch fits in the outbound frame budget");
-    for (int i = 0; i < count; ++i) {
-        require(frames[2 * i] == floor && frames[2 * i + 1] == stone, "all successful and rejected pairs");
-        require(frames[2 * count + i + 1] == p.wire.block_changed_ack(i + 1), "authoritative sequence retained");
+    for (auto camera : {view::ChunkProjection::first_generation, view::ChunkProjection::current}) {
+        Predict p("java-1.21.8", camera);
+        constexpr int count = 4096;
+        for (int i = 1; i <= count; ++i) p.click(i);
+        p.tick();
+        const auto floor = p.update(base, blocks::stone()), stone = p.update(above, blocks::stone());
+        const auto frames = p.mine();
+        require(frames.size() == 2 * count + 1 + (p.recorded ? count : 1) && frames[count * 2] == stone &&
+                p.other() == std::vector<Bytes>{stone}, "a replay-sized batch fits in the outbound frame budget");
+        for (int i = 0; i < count; ++i) {
+            require(frames[2 * i] == floor && frames[2 * i + 1] == stone, "all successful and rejected pairs");
+            if (p.recorded) require(frames[2 * count + i + 1] == p.wire.block_changed_ack(i + 1), "authoritative sequence retained");
+        }
+        require(frames.back() == p.wire.block_changed_ack(count), "final receipt acknowledges all attempts");
     }
 }
 
 CIRCUIT_TEST("private block corrections distinguish two toggles with no net lever change") {
+    for (auto camera : {view::ChunkProjection::first_generation, view::ChunkProjection::current})
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
-        Predict p(version);
+        Predict p(version, camera);
         constexpr BlockPos lamp{2, 0, 2};
         const auto off = blocks::lever(false, Direction::south, blocks::LeverFace::floor);
         const auto on = blocks::lever(true, Direction::south, blocks::LeverFace::floor);
@@ -247,61 +261,65 @@ CIRCUIT_TEST("private block corrections distinguish two toggles with no net leve
         const auto lit = p.update(lamp, blocks::lamp(true));
         require(p.engine->block(level, above) == off && p.engine->block(level, lamp) == blocks::lamp(true),
                 "the lever returns immediately and the lamp turns off later");
-        require(p.mine() == std::vector<Bytes>{p.update(above, on), lit, p.update(above, off), lit,
-                                               lit, p.wire.block_changed_ack(5), p.wire.block_changed_ack(6)} &&
+        require(p.mine() == p.after_two_clicks({p.update(above, on), lit, p.update(above, off), lit, lit}, 5, 6) &&
                 p.other() == std::vector<Bytes>{lit}, "each pair includes synchronous changes, with only the net shared delta");
     }
 }
 
 CIRCUIT_TEST("private block corrections bound staging when eight watchers resume a long freeze") {
-    Host h("java-1.21.8", player_rules, nullptr, 1, false, {}, false, 8);
-    std::array<net::ConnId, 8> actors;
-    for (std::size_t i = 0; i < actors.size(); ++i) {
-        auto peer = h.network.connect(h.bundle.protocol);
-        actors[i] = peer->id();
-        const net::Identity who{protocol::Uuid{9, i + 1}.text(), "User" + std::to_string(i), false, {}};
-        h.network.admit({peer, who, "en_us", 2, 127, 1});
-        h.network.receive(actors[i], h.play("accept_teleportation").varint(1).take());
-    }
-    h.tick();
-    for (auto actor : actors)
-        h.network.receive(actor, h.play("set_creative_mode_slot").i16(36).varint(1)
-                          .varint(h.item(items::stone)).varint(0).varint(0).take());
-    h.tick();
-    const std::vector<int> kinds{h.packet("block_update"), h.packet("block_changed_ack")};
-    std::array<std::size_t, 8> offsets{};
-    for (std::size_t i = 0; i < actors.size(); ++i)
-        offsets[i] = h.network.delivered(actors[i]).frames.size();
-    // One bounded prefix per connection and service loop. At half of the
-    // live command queue capacity the host stops accepting more while frozen.
-    for (int prefix = 0; prefix < 64; ++prefix) {
-        for (int i = 0; i < 64; ++i) {
-            const auto use = h.play("use_item_on").varint(0).position({1, -1, 2}).varint(1)
-                              .f32(0.5f).f32(1).f32(0.5f).boolean(false).boolean(false)
-                              .varint(64 * prefix + i + 1).take();
-            for (auto actor : actors) h.network.receive(actor, use);
+    for (auto camera : {view::ChunkProjection::first_generation, view::ChunkProjection::current}) {
+        Host h("java-1.21.8", player_rules, nullptr, 1, false, {}, false, 8, false,
+               runtime::server_engine_factory(), std::numeric_limits<std::size_t>::max(), camera);
+        std::array<net::ConnId, 8> actors;
+        for (std::size_t i = 0; i < actors.size(); ++i) {
+            auto peer = h.network.connect(h.bundle.protocol);
+            actors[i] = peer->id();
+            const net::Identity who{protocol::Uuid{9, i + 1}.text(), "User" + std::to_string(i), false, {}};
+            h.network.admit({peer, who, "en_us", 2, 127, 1});
+            h.network.receive(actors[i], h.play("accept_teleportation").varint(1).take());
         }
-        h.sessions.process(h.network, h.out, *h.engine);
+        h.tick();
+        for (auto actor : actors)
+            h.network.receive(actor, h.play("set_creative_mode_slot").i16(36).varint(1)
+                              .varint(h.item(items::stone)).varint(0).varint(0).take());
+        h.tick();
+        const std::vector<int> kinds{h.packet("block_update"), h.packet("block_changed_ack")};
+        std::array<std::size_t, 8> offsets{};
+        for (std::size_t i = 0; i < actors.size(); ++i)
+            offsets[i] = h.network.delivered(actors[i]).frames.size();
+        // One bounded prefix per connection and service loop. At half of the
+        // live command queue capacity the host stops accepting more while frozen.
+        for (int prefix = 0; prefix < 64; ++prefix) {
+            for (int i = 0; i < 64; ++i) {
+                const auto use = h.play("use_item_on").varint(0).position({1, -1, 2}).varint(1)
+                                  .f32(0.5f).f32(1).f32(0.5f).boolean(false).boolean(false)
+                                  .varint(64 * prefix + i + 1).take();
+                for (auto actor : actors) h.network.receive(actor, use);
+            }
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.sessions.publish(*h.engine, h.out);
+            h.out.flush();
+        }
+        require(h.queue.size() == 32768, "all clicks retained for the first real step");
+        for (std::size_t i = 0; i < actors.size(); ++i) {
+            const auto acks = h.selected(actors[i], offsets[i], kinds);
+            const int step = camera == view::ChunkProjection::first_generation ? 1 : 64;
+            require(acks.size() == static_cast<std::size_t>(4096 / step), "only acknowledgements before advancing");
+            for (int j = 0; j < 4096 / step; ++j)
+                require(acks[j] == h.wire.block_changed_ack(step * (j + 1)), "frozen receipt order");
+        }
+        h.sessions.prepare_tick(*h.engine);
+        h.engine->advance(h.queue.drain());
         h.sessions.publish(*h.engine, h.out);
+        require(h.out.pending() < 65536, "leave room for other frames within the producer budget");
         h.out.flush();
-    }
-    require(h.queue.size() == 32768, "all clicks retained for the first real step");
-    for (std::size_t i = 0; i < actors.size(); ++i) {
-        const auto acks = h.selected(actors[i], offsets[i], kinds);
-        require(acks.size() == 4096, "only acknowledgements before advancing");
-        for (int j = 0; j < 4096; ++j) require(acks[j] == h.wire.block_changed_ack(j + 1), "frozen receipt order");
-    }
-    h.sessions.prepare_tick(*h.engine);
-    h.engine->advance(h.queue.drain());
-    h.sessions.publish(*h.engine, h.out);
-    require(h.out.pending() < 65536, "leave room for other frames within the producer budget");
-    h.out.flush();
-    const auto floor = h.wire.block_update({1, -1, 2}, 1), stone = h.wire.block_update({1, 0, 2}, 1);
-    for (std::size_t i = 0; i < actors.size(); ++i) {
-        const auto frames = h.selected(actors[i], offsets[i], kinds);
-        require(frames.size() == 8193 && frames.back() == stone, "one final shared block, no repeated receipt");
-        for (int j = 0; j < 4096; ++j)
-            require(frames[2 * j] == floor && frames[2 * j + 1] == stone, "per-connection order across flushes");
+        const auto floor = h.wire.block_update({1, -1, 2}, 1), stone = h.wire.block_update({1, 0, 2}, 1);
+        for (std::size_t i = 0; i < actors.size(); ++i) {
+            const auto frames = h.selected(actors[i], offsets[i], kinds);
+            require(frames.size() == 8193 && frames.back() == stone, "one final shared block, no repeated receipt");
+            for (int j = 0; j < 4096; ++j)
+                require(frames[2 * j] == floor && frames[2 * j + 1] == stone, "per-connection order across flushes");
+        }
     }
 }
 } // namespace circuit::test::avatar

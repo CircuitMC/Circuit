@@ -158,6 +158,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
             out.send(peer, wire_.remove_entities({it->second}));
             other.others.erase(it);
         }
+    if (wire_.protocol() == 772 && !server_data_.empty()) retire_waypoints(p, false, out);
     const bool announce = avatars() || config_.data;
     const auto name = p.profile.name;
     players_.erase(it);
@@ -388,6 +389,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     if (client.live_settings) send_ticking(id, out);
     if (!view_.join(request.peer, {level, spawn, radius, config_.tracking_distance}, &out, request.registry_layout))
         throw std::logic_error("view rejected an admitted connection");
+    begin_waypoints(p, client, inventory ? &*inventory : nullptr, out);
     if (current) initial_inventory(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
     else out.send(id, teleport);
     if (synchronize)
@@ -507,6 +509,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                                 avatar.dimension == level && avatar.position == p.position;
         const bool from_floor = relocating && !config_.allow_flight && grounded_departure(engine, *c.avatar);
         avatar_publish(p, *inventory, engine, out);
+        if (c.locator) {
+            c.locator->sample(*inventory, relocating);
+            c.locator->absent = avatar.living.dead;
+        }
         if (c.first_vitals && has_book()) book_tick(p, c, out, engine);
         const auto health = std::exchange(c.avatar->completion_health, {}).value_or(avatar.living.health);
         const auto status = std::tuple{health, avatar.food, avatar.saturation};

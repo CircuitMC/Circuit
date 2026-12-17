@@ -223,6 +223,25 @@ CIRCUIT_TEST("play stream sends beacon data after its block and after a late obs
     }
 }
 
+CIRCUIT_TEST("block receipts keep every sequence in order under the default rules") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play s(version);
+        const auto a = s.join(1, "alice"), b = s.join(2, "bob");
+        s.tick();
+        s.tick({place({0, -1, 2}, blocks::stone())});
+        s.packets(a);
+        s.packets(b);
+        s.network.receive(a, s.play("set_creative_mode_slot").i16(36).varint(1).varint(s.stone()).varint(0).varint(0).take());
+        for (int sequence : {17, 7, 17, 0}) s.network.receive(a, s.use({0, -1, 2}, sequence));
+        s.tick();
+        require(s.engine->block(level, {0, 0, 2}) == blocks::stone(), "creative placement committed");
+        const std::vector<int> kind{s.id("block_changed_ack")};
+        require(s.packets(a, kind) == std::vector<Bytes>{s.wire.block_changed_ack(17), s.wire.block_changed_ack(7),
+                                                        s.wire.block_changed_ack(17), s.wire.block_changed_ack(0)}
+                && s.packets(b, kind).empty(), "no coalescing or delivery to a watcher");
+    }
+}
+
 CIRCUIT_TEST("play stream admits raw creative placement and break and corrects only the predictor") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Play s(version);

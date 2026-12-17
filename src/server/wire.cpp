@@ -68,6 +68,7 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->player_chat = cb(State::play, "player_chat");
     ids->player_info_update = cb(State::play, "player_info_update");
     ids->player_info_remove = cb(State::play, "player_info_remove");
+    if (protocol == 772) ids->waypoint = cb(State::play, "waypoint");
     ids->add_entity = cb(State::play, "add_entity");
     ids->set_entity_data = cb(State::play, "set_entity_data");
     ids->remove_entities = cb(State::play, "remove_entities");

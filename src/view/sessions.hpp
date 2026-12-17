@@ -195,9 +195,24 @@ private:
         bool resync{};
         [[nodiscard]] int size() const { return leading + (menu == 17 ? 0 : 36) + (menu == 7 ? 1 : 0); }
     };
+    // Live 772 clients track player UUIDs independently of the entity stream.
+    struct Locator {
+        struct State {
+            contracts::BlockPos position;
+            std::uint8_t distance;
+            bool spectator, absent, hidden;
+            bool operator==(const State&) const = default;
+        };
+        contracts::BlockPos position{};
+        bool spectator{}, absent{}, concealed{}, relocated{};
+        std::optional<State> previous;
+        std::map<net::ConnId, contracts::BlockPos> visible;
+        void sample(const gameplay::PlayerInventory&, bool teleport);
+    };
     struct Client {
         Clock::time_point sent;
         bool live_settings{};
+        std::optional<Locator> locator{};
         std::shared_ptr<AvatarView> avatar{};
         std::optional<contracts::ChunkPos> world_spawn_column{};
         std::optional<std::int64_t> challenge{};
@@ -291,6 +306,11 @@ private:
     bool menu_action(const Player&, const server::Intent&, bool pending, net::Outbox&);
     void sync_window(const Player&, Client&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
     void pulse(net::Outbox& out);
+    [[nodiscard]] bool locator_enabled() const;
+    void begin_waypoints(const Player&, Client&, const gameplay::PlayerInventory*, net::Outbox&);
+    void waypoint(const Player& viewer, Locator& receiver, const Player& subject, net::Outbox&);
+    void retire_waypoints(const Player&, bool replace, net::Outbox&);
+    void publish_waypoints(net::Outbox&);
     void initial_inventory(const Player&, Client&, const gameplay::PlayerInventory&, net::Outbox&);
     void first_vitals(const Player&, Client&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
     const net::Bytes& recipe_data();

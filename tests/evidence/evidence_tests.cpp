@@ -7,6 +7,7 @@
 #include "../support/fixture_parts.hpp"
 #include "../support/light_reference.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/contracts/replay.hpp>
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -249,11 +250,88 @@ int main(int argc, char** argv) {
                     && status.at({2, -2}) == "border",
                 std::format("{} chunks at tick 1", status.size()));
         require(evaluate_fixture(*recorded, tested_executor()).outcome == Outcome::passed, "its own recording passes");
-        // Other commands are not modeled.
+        // A radius change requires an explicit initial spawn.
         const auto other = parse(head + "at 1 command gamerule spawnChunkRadius 3\n");
-        require(evaluate_fixture(other, tested_executor()).outcome == Outcome::unsupported, "other commands");
+        require(evaluate_fixture(other, tested_executor()).outcome == Outcome::unsupported, "missing spawn header");
         const auto big = parse(head + "at 1 command forceload add 0 0 300 300\n");
         require(evaluate_fixture(big, tested_executor()).outcome == Outcome::unsupported, "more than 256 chunks");
+    });
+
+    suite.run("explicit spawn radius changes replace the start ticket independently of forced chunks", [&] {
+        for (const auto* version : {"1.21.4", "1.21.8"}) {
+            const auto head = std::format("circuit-trace 2\ntitle Spawn rings\ngame-version {}\nsource circuit_reference\nharness -\n"
+                                          "mechanisms chunk_tickets\narea 0 0 0 15 3 15\nticks 8\nchunks observed\nload none\n"
+                                          "observe -5 -5 5 5\ngamerule spawnChunkRadius 2\n", version);
+            auto f = parse(head + "at 1 command gamerule spawnChunkRadius 0\nat 2 command gamerule spawnChunkRadius 3\n"
+                                  "at 3 command gamerule spawnChunkRadius 1\nat 4 command forceload add 16 0\n"
+                                  "at 5 command gamerule spawnChunkRadius 0\nat 6 command gamerule spawnChunkRadius 2\n"
+                                  "at 7 command forceload remove all\nat 8 command gamerule spawnChunkRadius 0\n");
+            const auto recorded = record_fixture(f, oracle_executor());
+            require(recorded.has_value(), recorded ? std::string() : recorded.error());
+            std::map<std::pair<int, int>, std::string> state;
+            constexpr std::array radii{2, 0, 3, 1, 1, 0, 2, 2, 0};
+            for (int x = -3; x <= 3; ++x)
+                for (int z = -3; z <= 3; ++z) {
+                    const auto ring = std::max(std::abs(x), std::abs(z));
+                    state[{x, z}] = ring < 2 ? "entity_ticking" : ring == 2 ? "block_ticking" : "border";
+                }
+            for (std::size_t tick = 1; tick < radii.size(); ++tick) {
+                for (const auto& event : recorded->chunk_events)
+                    if (event.tick == tick) state[{event.x, event.z}] = event.status;
+                for (int x = -5; x <= 5; ++x)
+                    for (int z = -5; z <= 5; ++z) {
+                        const int radius = radii[tick];
+                        int ring = radius ? std::max(std::abs(x), std::abs(z)) - radius : 2;
+                        if (tick >= 4 && tick < 7) ring = std::min(ring, std::max(std::abs(x - 1), std::abs(z)) - 1);
+                        const auto expected = ring < 0 ? "entity_ticking" : ring == 0 ? "block_ticking" : ring == 1 ? "border" : "unloaded";
+                        const auto it = state.find({x, z});
+                        const auto seen = it == state.end() ? "unloaded" : it->second;
+                        require(seen == expected, std::format("{} tick {} ({}, {}): {} instead of {}", version, tick, x, z, seen, expected));
+                    }
+            }
+            require(evaluate_fixture(*recorded, tested_executor()).outcome == Outcome::passed, "replay every transition");
+            auto broken = *recorded;
+            require(!broken.chunk_events.empty(), "recorded changes");
+            broken.chunk_events.erase(broken.chunk_events.begin());
+            require(evaluate_fixture(broken, tested_executor()).outcome == Outcome::failed, "missing initial unload");
+            broken = *recorded;
+            broken.chunk_events.pop_back();
+            require(evaluate_fixture(broken, tested_executor()).outcome == Outcome::failed, "missing change is a difference");
+        }
+    });
+
+    suite.run("spawn radius fixture input validation and changes within one tick", [&] {
+        using namespace circuit::contracts;
+        const std::string head = "circuit-trace 2\ntitle Radius\ngame-version 1.21.8\nsource circuit_reference\nharness -\n"
+                                 "mechanisms chunk_tickets\narea 0 0 0 15 3 15\nticks 4\nchunks observed\nload none\n"
+                                 "gamerule spawnChunkRadius ";
+        const auto f = parse(head + "0\nat 1 command gamerule spawnChunkRadius 1\nat 1 command gamerule spawnChunkRadius 32\n"
+                             "at 2 command gamerule spawnChunkRadius 0\nat 2 command gamerule spawnChunkRadius 32\n"
+                             "at 3 command gamerule spawnChunkRadius 2\nat 4 command gamerule spawnChunkRadius 0\n");
+        const auto inputs = fixture_inputs(f);
+        require(inputs.has_value(), inputs ? "" : inputs.error());
+        const auto& rows = inputs->by_tick;
+        ReplayLog replay{std::string(inputs->bundle.id), std::string(inputs->bundle.rules->id), 0, {},
+                         std::string(inputs->bundle.rules->block_registry)};
+        for (const auto& [tick, commands] : rows) replay.ticks.push_back({tick, commands});
+        const auto bytes = encode_replay(replay);
+        require(bytes.has_value(), "admissions increase across ticks after synthetic ticket changes");
+        const auto decoded = decode_replay(*bytes);
+        require(decoded && *decoded == replay, "spawn radius commands survive replay");
+        const auto& maximum = rows.at(3);
+        require(maximum.size() == 3 && std::get<SetGameRule>(maximum[0].body).value == 1 &&
+                    std::get<SetGameRule>(maximum[1].body).value == 32, "every rule change survives");
+        const auto ticket = std::get<AddTicket>(maximum[2].body);
+        require(ticket.type == TicketType::start && ticket.center == ChunkPos{} && ticket.level == 0 && ticket.radius == 0,
+                "maximum radius starts at level zero");
+        require(rows.at(4).size() == 2 && rows.at(5).size() == 3 && rows.at(6).size() == 2, "at most one net transition");
+        require(std::get<RemoveTicket>(rows.at(5)[1].body).ticket == ticket.ticket &&
+                    std::get<AddTicket>(rows.at(5)[2].body).level == 30 &&
+                    std::get<RemoveTicket>(rows.at(6)[1].body).ticket == ticket.ticket, "replace and remove the same start ticket");
+        for (const auto* value : {"-1", "33", "2147483648", "1x", "false"}) {
+            require(!fixture_inputs(parse(head + value + "\n")), "invalid initial radius");
+            require(!fixture_inputs(parse(head + "1\nat 1 command gamerule spawnChunkRadius " + value + "\n")), "invalid update");
+        }
     });
 
     suite.run("players break blocks with tools in fixtures", [&] {
