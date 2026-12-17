@@ -93,7 +93,22 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
         if (volume > 32768) return false;
         auto name = std::string(args.back());
         if (!name.contains(':')) name.insert(0, "minecraft:");
-        const auto block = mapping_.block(name);
+        const bool placement = avatars();
+        auto block = mapping_.block(name);
+        if (!block && placement) {
+            // The trace mapping requires explicit properties for these states.
+            // Only local commands can complete these from the release palette.
+            const auto spec = evidence::parse_state(name);
+            if (!spec) return false;
+            const bool piston = spec->id == "minecraft:piston" && spec->properties.size() == 1 &&
+                                spec->properties.front().first == "facing";
+            if (!piston && spec->id != "minecraft:observer" && spec->id != "minecraft:redstone_lamp") return false;
+            const auto state = tables_.state_id(spec->id, spec->properties);
+            if (!state) return false;
+            const auto full = tables_.notation(*state);
+            if (!full) return false;
+            block = mapping_.block(*full);
+        }
         if (!block) return false;
         // Validate the complete box before admission. The queue may already
         // contain writes at these coordinates from this same input batch.
@@ -102,7 +117,7 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
             for (auto z = low.z; z <= high.z; ++z) {
                 for (auto x = low.x; x <= high.x; ++x) {
                     const BlockPos pos{x, y, z};
-                    const auto id = commands_.admit(SetBlock{pos, block->raw(), {}}, level);
+                    const auto id = commands_.admit(SetBlock{pos, block->raw(), {}, placement}, level);
                     if (!id) {
                         for (auto previous : admitted) commands_.cancel(previous);
                         return false;

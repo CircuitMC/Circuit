@@ -5,13 +5,13 @@
 namespace circuit::test::avatar {
 namespace {
 
-// Strip only the new roots and their descendants from a declaration. This
+// Project the earlier declarations by pruning roots and their descendants. This
 // keeps both previously verified hashes meaningful as the tree grows.
-Bytes earlier_branches(const Bytes& packet, bool modern, bool difficulty) {
+Bytes earlier_branches(const Bytes& packet, bool modern, bool difficulty, bool keep_sky = false) {
     protocol::Reader in(packet);
     const auto id = in.varint().value();
     const auto count = in.varint().value();
-    require(id == (modern ? 16 : 17) && count == (modern ? 142 : 126) + (difficulty ? 5 : 0),
+    require(id == (modern ? 16 : 17) && count == (modern ? 149 : 133) + (difficulty ? 5 : 0),
             "expanded operator declaration");
     struct Node {
         std::uint8_t flags{};
@@ -21,7 +21,7 @@ Bytes earlier_branches(const Bytes& packet, bool modern, bool difficulty) {
         int index{-1};
     };
     std::vector<Node> graph(count);
-    int index = 0, times = 0, durations = 0;
+    int index = 0, times = 0, durations = 0, positions = 0, blocks = 0;
     for (int i = 0; i < count; ++i) {
         auto& node = graph[i];
         node.flags = in.u8().value();
@@ -33,14 +33,23 @@ Bytes earlier_branches(const Bytes& packet, bool modern, bool difficulty) {
         }
         const auto start = in.rest();
         if (!i) {
-            require(!node.flags && children == (difficulty ? 5u : 4u), "expanded command roots");
-            node.children.resize(children - 2);
+            require(!node.flags && children == (difficulty ? 7u : 6u), "expanded command roots");
+            if (!keep_sky) node.children.resize(children - 2);
+            node.children.erase(node.children.begin() + (difficulty ? 4 : 3)); // setblock
+            node.children.erase(node.children.begin() + (difficulty ? 1 : 0)); // fill
             node.keep = true;
         } else {
             const auto name = in.string().value();
-            if (node.flags == 6) {
+            if (node.flags == 2) {
+                require(in.varint() == 8 && children == 1 && (name == "from" || name == "to" || name == "pos"),
+                        "a block position followed by another argument");
+                ++positions;
+            } else if (node.flags == 6) {
                 const auto parser = in.varint().value();
-                if (parser == (modern ? 43 : 42)) {
+                if (parser == 12) {
+                    require(!children && name == "block", "only the plain block placement leaf");
+                    ++blocks;
+                } else if (parser == (modern ? 43 : 42)) {
                     require(!children && (name == "time" || name == "duration") &&
                             in.i32() == (name == "time" ? 0 : 1), "minimum ticks for each time parser");
                     if (name == "time") ++times;
@@ -57,6 +66,7 @@ Bytes earlier_branches(const Bytes& packet, bool modern, bool difficulty) {
             for (int child : node.children) graph[child].keep = true;
         }
     }
+    require(positions == 3 && blocks == 2, "both placement paths");
     require(times == 2 && durations == 3 && in.varint() == 0 && !in.remaining(), "distinct leaves and complete graph");
     protocol::Writer previous;
     previous.varint(id).varint(index);
@@ -146,11 +156,26 @@ void exercise(const char* version, bool enabled, bool supplied) {
     if (enabled && supplied) {
         const bool modern = h.bundle.protocol == 772;
         require(storage::sha256_hex(joined.front()) == (modern
+            ? "19e10381213170aaf0f690dbd6e9ea450acb08039f935c66ce2657d0a06b1e19"
+            : "00d90b91a7cb3bee7f8dd67133db093693414eacaa3bc35f094203c8f82b4af5"),
+            "official projection with basic setblock and fill");
+        require(storage::sha256_hex(earlier_branches(joined.front(), modern, false, true)) == (modern
             ? "cfdc08d2785ec74cb2a82c17cde7f65ee6477b3693e3c992b70020dc4a0e32d0"
             : "47ba80543e86fd4644ea88d60508e6e59ab7108eb6b34aa09a258e78eacb83d4"),
             "official four branches in order with time and weather, sharing day only in 769");
         check_tree(earlier_branches(joined.front(), modern, false), modern);
         const auto full = view::local_command_tree(h.bundle, 1);
+        const auto previous = earlier_branches(full, modern, true, true);
+        require(storage::sha256_hex(previous) == (modern
+            ? "57bbbf2b8911bbe8e0a1d6b9a6dca9e46bc728625b11ec37bec310a79039a13d"
+            : "85478c7b69c00cf39ddfd7b38bf6bacbae7c0637760190a6dfd950b5b9f0b899"),
+            "prior five-branch declaration");
+        for (auto rules : {std::string_view{"circuit-reference-rules-v12"}, identity_rules}) {
+            const auto& old = **BundleRegistry::select_for_replay(version, rules);
+            require(view::local_command_tree(old, 1) == previous &&
+                    view::local_command_tree(old) == earlier_branches(joined.front(), modern, false, true),
+                    "legacy command declarations remain unchanged");
+        }
         require(storage::sha256_hex(earlier_branches(full, modern, true)) == (modern
             ? "109c9e35cf7772ee44b7bbe6a042c1df2bd8745547bf46059b0aab07130f009c"
             : "c36ddb3abce59dac148a59a52e178b0712a1acc1fd16d15e1ffb39402eee46c3"),

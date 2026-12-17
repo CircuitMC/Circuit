@@ -9,7 +9,9 @@ namespace circuit::view {
 namespace {
 
 // Only minecraft:time has different IDs among the parsers used here.
-enum class Parser : std::int32_t { literal = -1, boolean = 0, integer = 3, column = 9, time_769 = 42, time_772 = 43 };
+enum class Parser : std::int32_t {
+    literal = -1, boolean = 0, integer = 3, position = 8, column = 9, block = 12, time_769 = 42, time_772 = 43
+};
 
 struct Node {
     std::string_view name;
@@ -53,13 +55,17 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
 
     // Keep the original order of the supported branches and their children.
     // The version schema already lists rules in declaration order.
+    const bool placement = bundle.rules && bundle.rules->id == contracts::player_rules;
     const auto settings = difficulty ? add(0, "difficulty", true) : 0;
+    const auto fill = placement ? add(0, "fill") : 0;
     const auto force = add(0, "forceload");
     const auto rule = add(0, "gamerule");
+    const auto setblock = placement ? add(0, "setblock") : 0;
     const auto time = add(0, "time");
     const auto weather = add(0, "weather");
     if (difficulty)
         for (auto name : difficulty_names) add(settings, name, true);
+    const auto first = placement ? add(fill, "from", false, Parser::position) : 0;
     const auto load = add(force, "add");
     const auto remove = add(force, "remove");
     const auto query = add(force, "query", true);
@@ -71,6 +77,7 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     // outside this projection. It still precedes the column arguments.
     const auto shared = static_cast<std::int32_t>(nodes.size());
     if (!modern) nodes.push_back({"value", 6, Parser::integer});
+    const auto pos = placement ? add(setblock, "pos", false, Parser::position) : 0;
     const auto set = add(time, "set");
     const auto increase = add(time, "add");
     const auto read = add(time, "query");
@@ -78,6 +85,7 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const auto rain = add(weather, "rain", true);
     const auto thunder = add(weather, "thunder", true);
 
+    const auto last = placement ? add(first, "to", false, Parser::position) : 0;
     const auto from = add(load, "from", true, Parser::column);
     const auto clear_from = add(remove, "from", true, Parser::column);
     add(remove, "all", true);
@@ -92,6 +100,7 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
             else add(parent, "value", true, Parser::integer, range);
         }
     }
+    if (placement) add(pos, "block", true, Parser::block);
     const auto time_parser = modern ? Parser::time_772 : Parser::time_769;
     const auto day = add(set, "day", true);
     add(set, "noon", true);
@@ -106,6 +115,7 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     else nodes[read].children.push_back(day);
     for (auto parent : {clear, rain, thunder}) add(parent, "duration", true, time_parser, {1});
 
+    if (placement) add(last, "block", true, Parser::block);
     add(from, "to", true, Parser::column);
     add(clear_from, "to", true, Parser::column);
 
