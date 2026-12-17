@@ -18,7 +18,7 @@ namespace circuit::view {
 
 struct AvatarView;
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
-                                            std::optional<std::uint8_t> difficulty = {});
+                                            std::optional<std::uint8_t> difficulty = {}, bool include_seed = false);
 
 // Overworld play sessions owned by the simulation thread. The caller owns
 // the command queue, chooses when to advance, and flushes the outbox.

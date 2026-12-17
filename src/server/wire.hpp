@@ -132,6 +132,7 @@ struct ClientInformation {
     std::uint8_t main_hand{1};
     bool allow_server_listings{};
     std::int8_t view_distance{8}; // raw client preference before server limits
+    std::uint8_t chat_visibility{}; // 0 full, 1 commands only, 2 hidden
 };
 // Interact uses the connection's network entity number. The reported
 // sneaking bit is independent of the player's effective pose.
@@ -168,6 +169,8 @@ struct Command {
 };
 struct Chat {
     std::string text;
+    bool has_signature{}; // presence only, never proof of identity
+    bool valid_empty_ack{true}; // no signed messages pending on an offline connection
 };
 struct Sneak {
     bool sneaking{};
@@ -338,6 +341,10 @@ public:
     Bytes player_position(std::int32_t teleport_id, Vec3 pos, float yaw, float pitch) const;
     Bytes keep_alive(std::int64_t id) const;
     Bytes system_chat(const protocol::nbt::Tag& text, bool overlay = false) const;
+    // Offline player message. Supply the broadcast time and the receiving
+    // connection's delivery index (only protocol 772 writes that index).
+    Bytes player_chat(Uuid sender, std::string_view text, const protocol::nbt::Tag& display_name,
+                      std::int64_t timestamp_ms, std::int32_t global_index) const;
     // Offline initialization includes an absent chat session and all list fields.
     Bytes player_info_add(const std::vector<PlayerListEntry>& players, bool initialize = false) const;
     Bytes player_info_hat(Uuid player, bool visible) const;

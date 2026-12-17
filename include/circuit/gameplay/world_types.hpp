@@ -247,6 +247,10 @@ struct BoatPayload {
 struct AnimalPayload {
     animal::Timers timers;
     bool no_gravity{};
+    std::int32_t forced_age{};
+    // An explicitly stored all-zero UUID is distinct from an absent cause.
+    std::optional<contracts::PlayerKey> love_cause{};
+    [[nodiscard]] bool has_feeding_data() const noexcept { return forced_age != 0 || love_cause.has_value(); }
     bool operator==(const AnimalPayload&) const = default;
 };
 

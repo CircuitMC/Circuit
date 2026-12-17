@@ -62,7 +62,7 @@ void serve(const Config& config, bool read_console) {
         .entity_occupied = [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); },
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
-        .local_command_tree = config.allow_local_commands ? out->share(view::local_command_tree(bundle, config.difficulty))
+        .local_command_tree = config.allow_local_commands ? out->share(view::local_command_tree(bundle, config.difficulty, true))
                                                          : net::Frame{},
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,
@@ -131,6 +131,9 @@ void serve(const Config& config, bool read_console) {
                           << ", p50 " << stats.p50_ms << ", p95 " << stats.p95_ms << ", p99 " << stats.p99_ms;
             }
             std::cout << std::endl;
+            break;
+        case ConsoleCommand::seed:
+            std::cout << "Seed: [" << world.seed() << "]" << std::endl;
             break;
         case ConsoleCommand::game_time:
             std::cout << "The time is " << engine.time() % INT32_MAX << std::endl;

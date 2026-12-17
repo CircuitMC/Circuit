@@ -92,6 +92,7 @@ std::optional<ConsoleCommand> Console::finish_line() {
     if (name == "time" && argument == "query" && value == "gametime") return ConsoleCommand::game_time;
     if (!value.empty()) return ConsoleCommand::invalid;
     if (name == "save-all" && (argument.empty() || argument == "flush")) return ConsoleCommand::save;
+    if (name == "seed" && argument.empty()) return ConsoleCommand::seed;
     if (name == "stop" && argument.empty()) return ConsoleCommand::stop;
     return ConsoleCommand::invalid;
 }

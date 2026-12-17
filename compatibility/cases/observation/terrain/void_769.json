@@ -1,0 +1,9 @@
+{
+  "kind": "round_trip",
+  "versions": [
+    "java-1.21.4"
+  ],
+  "location": "tests/view/void_cases.cpp and tests/anvil/flat_cases.cpp",
+  "status": "passing",
+  "description": "For DataVersion 4189, use zero layers in the fixed void biome with structures, features and lakes off. Test omitted and empty structure overrides separately. Compare unedited terrain sections with the official empty controls on both core selections. Check the preserved marker in an imported column, adjacent air, the generator and 24 single-biome palettes per column after restart and export."
+}

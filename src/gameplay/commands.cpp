@@ -270,6 +270,8 @@ void drop_milk(RuleContext& ctx, Vec3 position, float yaw, float pitch, std::uin
     detail::record_spawn(ctx, ctx.spawn_entity(drop), drop);
 }
 
+Plan plan(RuleContext&, const contracts::PlayerFeedAnimal&) { return std::unexpected(ErrorCode::unsupported); }
+
 Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPoses* poses, std::uint64_t admission) {
     if (!poses) return std::unexpected(ErrorCode::not_usable);
     const auto presence = ctx.presence_of(c.player);

@@ -4,7 +4,16 @@
   "packages": [
     "WG5"
   ],
-  "impl": "missing",
-  "evidence": "none",
-  "note": "Every column is plains"
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "An explicit flat overworld may use a single fixed biome from its release registry. The desert and void comparisons include sections above the terrain. Non-plains clients need the standard registry layout.",
+  "deviations": [
+    "No climate-based biome selection, custom biome definitions, mixed biomes within the fixed generator or biome-driven decoration are covered. Other dimensions keep their existing selection."
+  ],
+  "cases": [
+    "observation/terrain/desert_769",
+    "observation/terrain/void_769",
+    "observation/terrain/desert_772",
+    "observation/terrain/void_772"
+  ]
 }

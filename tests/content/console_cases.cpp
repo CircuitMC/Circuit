@@ -52,7 +52,9 @@ CIRCUIT_TEST("console reads complete commands without blocking for a newline or 
 CIRCUIT_TEST("console rejects whole malformed commands without interpreting a suffix as an instruction") {
     Pipe pipe;
     Console c(pipe.ends[0]);
-    for (std::string_view line : {"//stop", "stop now", "/ stop", "save-all flush now", "save-all true",
+    pipe.send("seed\n/seed\n");
+    require(c.next() == ConsoleCommand::seed && c.next() == ConsoleCommand::seed, "query the active world seed");
+    for (std::string_view line : {"seed now", "seeds", "//stop", "stop now", "/ stop", "save-all flush now", "save-all true",
                                   "quit", "tick", "tick query later", "tick stop", "st\rop"}) {
         pipe.send(std::string(line) + '\n');
         require(c.next() == ConsoleCommand::invalid, "unknown command or wrong arguments");

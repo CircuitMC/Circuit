@@ -1,0 +1,9 @@
+{
+  "kind": "round_trip",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "location": "tests/view/animal_summon_cases.cpp and tests/storage/animal_record_cases.cpp",
+  "status": "passing",
+  "description": "Use enabled local commands and persistent player rules to summon stationary chickens, cows and white unsheared sheep with explicit NoAI, NoGravity and PersistenceRequired flags. Supply the chicken egg timer. Check accepted spawn fields, saved UUIDs, positions and active counters across a native restart. Eight accepted inputs included explicit temperate chicken and cow variants. The static official rejoin showed no returning animals in the first window. All eight were saved and appeared in the movement retry."
+}

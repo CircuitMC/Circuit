@@ -208,7 +208,8 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         TRY(particles, r.varint());
         if (*chat < 0 || *chat > 2 || *hand < 0 || *hand > 1 || *particles < 0 || *particles > 2 || r.remaining())
             return std::unexpected(CodecError::malformed);
-        return done(intent::ClientInformation{*parts, static_cast<std::uint8_t>(*hand), *listings, *distance});
+        return done(intent::ClientInformation{*parts, static_cast<std::uint8_t>(*hand), *listings, *distance,
+                                              static_cast<std::uint8_t>(*chat)});
     }
     if (id == i.sb_container_close) {
         TRY(window, r.varint());
@@ -299,7 +300,24 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
     }
     if (id == i.sb_chat) {
         TRY(text, r.string(256));
-        return done(intent::Chat{std::move(*text)});
+        TRY(timestamp, r.i64());
+        TRY(salt, r.i64());
+        TRY(signed_message, r.boolean());
+        if (*signed_message) {
+            TRY(signature, r.raw(256));
+        }
+        TRY(offset, r.varint());
+        if (*offset < 0) return std::unexpected(CodecError::malformed);
+        TRY(acknowledged, r.raw(3));
+        // No prior signatures on the offline path. Keep an invalid
+        // acknowledgement distinct from a structurally malformed packet.
+        bool empty = *offset == 0 && std::ranges::all_of(*acknowledged, [](std::byte b) { return b == std::byte{}; });
+        if (protocol_ == 772) {
+            TRY(checksum, r.u8());
+            empty = empty && (*checksum == 0 || *checksum == 1);
+        }
+        if (r.remaining()) return std::unexpected(CodecError::malformed);
+        return done(intent::Chat{std::move(*text), *signed_message, empty});
     }
     if (id == i.sb_player_input) {
         // The shift key sneaks from protocol 770 on; 769 takes it from the

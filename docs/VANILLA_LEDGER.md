@@ -31,11 +31,11 @@ Feature counts per implementation state, then the number of features with compar
 | V01 Version manifests and evidence | C0 | 8 | 5 / 5 | 3 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 2 / 2 |
 | V02 Block registry and state properties | C1, C5 | 7 | 5 / 5 | 2 / 2 | 0 / 0 | 0 / 0 | 0 / 0 | 3 / 3 |
 | V03 Item and entity components and registries | C1, C5, C6 | 6 | 0 / 1 | 2 / 3 | 0 / 0 | 2 / 2 | 2 / 0 | 2 / 4 |
-| V04 Data and resource-pack negotiation | C1, C9, C10 | 6 | 0 / 0 | 5 / 5 | 0 / 0 | 1 / 1 | 0 / 0 | 4 / 4 |
+| V04 Data and resource-pack negotiation | C1, C9, C10 | 6 | 0 / 0 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 | 5 / 5 |
 | V05 Dimensions, tickets and chunk lifecycle | C2 | 8 | 0 / 0 | 6 / 6 | 0 / 0 | 2 / 2 | 0 / 0 | 4 / 4 |
 | V06 Lighting and environmental state | C2, C3, C7 | 7 | 0 / 0 | 5 / 5 | 0 / 0 | 2 / 2 | 0 / 0 | 5 / 5 |
 | V07 RNG and global event order | C0, C2, C4 | 7 | 4 / 4 | 3 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 7 / 7 |
-| V08 Terrain and biomes | C7 | 70 | 0 / 0 | 2 / 2 | 64 / 64 | 4 / 4 | 0 / 0 | 0 / 0 |
+| V08 Terrain and biomes | C7 | 70 | 0 / 0 | 3 / 3 | 64 / 64 | 3 / 3 | 0 / 0 | 1 / 1 |
 | V09 Structures and decoration | C7, C5 | 6 | 0 / 0 | 0 / 0 | 0 / 0 | 6 / 6 | 0 / 0 | 0 / 0 |
 | V10 Portals and dimension travel | C7 | 43 | 0 / 0 | 17 / 17 | 23 / 23 | 3 / 3 | 0 / 0 | 17 / 17 |
 | V11 Common building blocks | C5 | 1347 | 0 / 0 | 340 / 340 | 1007 / 1007 | 0 / 0 | 0 / 0 | 131 / 131 |
@@ -53,14 +53,14 @@ Feature counts per implementation state, then the number of features with compar
 | V23 Combat, attributes and effects | C6 | 219 | 0 / 0 | 0 / 0 | 59 / 59 | 157 / 160 | 3 / 0 | 0 / 0 |
 | V24 Food, equipment and item use | C5, C6 | 143 | 0 / 0 | 7 / 7 | 64 / 66 | 70 / 70 | 2 / 0 | 6 / 7 |
 | V25 Menus, recipes and production | C5 | 195 | 4 / 4 | 18 / 18 | 168 / 168 | 5 / 5 | 0 / 0 | 20 / 21 |
-| V26 Mob AI and navigation | C8 | 94 | 0 / 0 | 2 / 2 | 12 / 14 | 77 / 78 | 3 / 0 | 2 / 2 |
+| V26 Mob AI and navigation | C8 | 94 | 0 / 0 | 3 / 3 | 12 / 14 | 76 / 77 | 3 / 0 | 3 / 3 |
 | V27 Spawning and farms | C8 | 104 | 0 / 0 | 0 / 0 | 99 / 100 | 4 / 4 | 1 / 0 | 0 / 0 |
 | V28 Villages, raids and trading | C8 | 15 | 0 / 0 | 0 / 0 | 0 / 0 | 15 / 15 | 0 / 0 | 0 / 0 |
 | V29 Bosses and progression | C8 | 11 | 0 / 0 | 0 / 0 | 4 / 4 | 7 / 7 | 0 / 0 | 0 / 0 |
 | V30 Data-pack execution | C1, C5, C9 | 8 | 0 / 0 | 1 / 1 | 0 / 0 | 6 / 7 | 1 / 0 | 0 / 0 |
 | V31 Commands and administration | C9 | 117 | 0 / 0 | 3 / 3 | 16 / 20 | 90 / 94 | 8 / 0 | 3 / 3 |
 | V32 Client-visible world state | C10 | 287 | 0 / 0 | 3 / 3 | 67 / 67 | 210 / 216 | 7 / 1 | 3 / 3 |
-| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 2 / 2 | 13 / 13 | 62 / 70 | 8 / 0 | 2 / 2 |
+| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 2 / 2 | 14 / 14 | 61 / 69 | 8 / 0 | 2 / 2 |
 | V34 Save compatibility | C11 | 6 | 1 / 1 | 2 / 2 | 0 / 0 | 2 / 2 | 1 / 1 | 2 / 2 |
 | V35 Version-specific gameplay and optional profiles | C12 | 6 | 0 / 0 | 0 / 0 | 1 / 3 | 3 / 3 | 2 / 0 | 0 / 0 |
 | V36 Integration, endurance and operating limits | C12 | 6 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 |
@@ -81,7 +81,7 @@ One feature per name. Inventories marked approximate come from a minecraft-data 
 | biome | minecraft-data pc/1.21.4/biomes.json / minecraft-data pc/1.21.8/biomes.json | 65 / 65 | 0 / 0 | 1 / 1 | 64 / 64 | 0 / 0 |
 | particle | minecraft-data pc/1.21.4/particles.json / minecraft-data pc/1.21.8/particles.json | 112 / 114 | 0 / 0 | 0 / 0 | 0 / 0 | 112 / 114 |
 | command | approximate: minecraft-data pc/1.20.5/commands.json + official commands.json / approximate: minecraft-data pc/1.21.6/commands.json | 84 / 88 | 0 / 0 | 1 / 1 | 0 / 0 | 83 / 87 |
-| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 2 / 2 | 80 / 80 | 152 / 162 |
+| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 2 / 2 | 81 / 81 | 151 / 161 |
 | block_state | minecraft-data pc/1.21.4/blocks.json / minecraft-data pc/1.21.8/blocks.json | 27866 / 27946 | — | — | — | — |
 | sound_event | minecraft-data pc/1.21.4/sounds.json / minecraft-data pc/1.21.8/sounds.json | 1651 / 1728 | — | — | — | — |
 | recipe | minecraft-data pc/1.21.4/recipes.json / minecraft-data pc/1.21.8/recipes.json | 1557 / 1607 | — | — | — | — |
@@ -131,11 +131,11 @@ Their counts are unknown, not zero.
 
 | Kind | Status | Cases |
 | --- | --- | ---: |
-| black_box | passing | 156 |
+| black_box | passing | 160 |
 | black_box | unsupported | 1 |
 | official_trace | passing | 235 |
 | real_client | passing | 2 |
-| round_trip | passing | 7 |
+| round_trip | passing | 13 |
 
 Trace cases are the reference traces in `tests/fixtures/`; the other cases are the files of `compatibility/cases/`, most of them client scripts kept outside this repository.
 
@@ -168,7 +168,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
 | Item stacks with count, stack size and damage | C1 | partial, compared | partial, compared | `client/windows` |
-| Other item components: names, lore, enchantments, attributes, potions, food, containers, books, maps, dyes, fireworks, trims and the rest | C1 | partial, compared | partial, compared | `anvil/components`, `client/creative_components`, `components/official_stacks`; a stack's components are written in type order; the official servers write a patch in the order its components were set (clients read it as a map; client/special_a); components that refer to registries the server does not synchronize (enchantments, trim materials and patterns, banner patterns, instruments, jukebox songs, data component predicates) are refused; the rules use only damage, max stack size and max damage, and for eating and drinking a potion's contents, a suspicious stew's effects and an ominous bottle's amplifier; Every component type of both protocols is read, checked against its registries and kept losslessly in canonical form (schema compiled from minecraft-data); 29 components have a save form for Anvil interchange |
+| Other item components: names, lore, enchantments, attributes, potions, food, containers, books, maps, dyes, fireworks, trims and the rest | C1 | partial, compared | partial, compared | `anvil/components`, `client/creative_components`, `components/official_stacks`; A registry index must resolve to an entry in the server's component context. The creative inventory comparison covers the tested registry configuration only.; Circuit writes component additions in type order. Official servers can preserve the order of assignment. Clients read the patch as a map (client/special_a).; Preserving an item on the network and in a native checkpoint does not establish all gameplay effects or an Anvil conversion for that component.; The item codec validates component patches and stores them in canonical form. Official stack fixtures cover 65 of 67 types on 1.21.4 and 93 of 96 on 1.21.8. With the matching vanilla data and player rules, the creative inventory retains the tested custom name, potion contents and stored enchantment across reconnect and restart. |
 | Component and entity-data schema changes of 1.21.5 | C1 | not_applicable, none | partial, compared | `components/official_stacks`; entity-data schema changes are not modeled; The 1.21.5 component schema (96 types, length-prefixed creative values) is read and written |
 | Hashed item stacks in container clicks (1.21.5 and later) | C10 | not_applicable, none | implemented, compared | `client/windows` |
 | Entity data and components (variants, custom names, equipment) | C3 | missing, none | missing, none |  |
@@ -182,7 +182,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Tag synchronization and evaluation | C1 | partial, compared | partial, compared | `data/official_packs`, `observation/profiles/default/synchronization`; Tag synchronization was checked by group and key, preserving member order. Reload and the behavior of individual tag consumers remain unverified. |
 | Data-pack stack, selection, ordering and reload | C9 | partial, none | partial, none | A verified server pack allows one built-in experiment. Other overlays cannot be combined with it. Selection and synchronization do not establish experimental gameplay.; Filters accept a bounded ASCII subset of Java patterns including simple character classes and ranges. Nested classes, intersections, groups, alternatives, counted repetitions, lookarounds and backreferences are rejected.; No runtime pack selection or /reload; Vanilla from the official jar, followed by directories and archives. Format overlays select one file per path. Filters hide earlier resources. Later packs override resources and merge or replace tags. |
 | Experimental feature flags and built-in experimental packs | C12 | partial, compared | partial, compared | `observation/profiles/default/selection`; The default control advertises vanilla alone. With a verified server pack, one built-in experiment may be selected at world creation. Combinations and experimental gameplay remain unverified. |
-| Server resource-pack offers and responses | C10 | missing, none | missing, none |  |
+| Server resource-pack offers and responses | C10 | partial, compared | partial, compared | `observation/resource_packs/single_769`, `observation/resource_packs/single_772`; HTTP delivery, client-side verification, arbitrary prompts, multiple offers, removals, updates in play and reconfiguration are outside the comparison.; The initial 1.21.4 run included one five-second wait without play after configuration acknowledgement. An unchanged repeat completed. The comparison does not establish timing guarantees.; The server brand and tag packet hashes differ from the references. The exact byte comparison is restricted to control frames.; The server can offer one optional or mandatory resource pack during configuration. It sends the URL, digest, identifier and an optional plain-text prompt. The scoped comparison covers response ordering, waiting, disconnect and entry into play. |
 
 ### V05 Dimensions, tickets and chunk lifecycle
 
@@ -224,7 +224,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Feature | Milestone | 1.21.4 | 1.21.8 | Cases and gaps |
 | --- | --- | --- | --- | --- |
 | Same-seed noise terrain | C7 | missing, none | missing, none |  |
-| Biome allocation | C7 | missing, none | missing, none | Every column is plains |
+| Biome allocation | C7 | partial, compared | partial, compared | `observation/terrain/desert_769`, `observation/terrain/desert_772`, `observation/terrain/void_769`, `observation/terrain/void_772`; No climate-based biome selection, custom biome definitions, mixed biomes within the fixed generator or biome-driven decoration are covered. Other dimensions keep their existing selection.; An explicit flat overworld may use a single fixed biome from its release registry. The desert and void comparisons include sections above the terrain. Non-plains clients need the standard registry layout. |
 | Caves, carvers and aquifers | C7 | missing, none | missing, none |  |
 | Surface rules | C7 | missing, none | missing, none |  |
 | World presets (default, flat, large biomes, amplified, single biome, debug) | C7 | partial, documented | partial, documented | Flat terrain is limited to supported default block states and a solid top with room for the player.; Other presets, structure generation, decoration and custom biome selection are not implemented.; The legacy stone floor and explicit, feature-free plains flat layers have separate save representations. Layers start at the overworld minimum Y. See docs/SERVER.md and docs/PERSISTENCE.md. |
@@ -443,7 +443,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | Goals, brains and sensors | C8 | missing, none | missing, none |  |
 | Pathfinding and navigation | C8 | missing, none | missing, none |  |
 | Breeding, taming and conversions | C8 | missing, none | missing, none |  |
-| Species-specific behavior | C8 | missing, none | missing, none |  |
+| Species-specific behavior | C8 | partial, compared | partial, compared | `observation/animals/stationary_769`, `observation/animals/stationary_772`, `observation/animals/timers_769`, `observation/animals/timers_772`; Egg launch randomness differs. In each release, 12 first movements crossed a column in Circuit and 9 in the official sample. Random intervals and exact trajectories are outside the matched fields.; Native entity IDs can change on return. Rejoin packet repetition and visibility timing differ. The scoped local command subset does not cover general entity data or feedback.; The stationary model does not cover breeding, taming, natural spawning, navigation, general AI or movement under external forces. Anvil export of these animals is rejected.; The v14 player rules support a stationary subset of chickens, cows and white unsheared sheep. Active ticks advance age, love and chicken egg timers. Native checkpoints retain identities and timers across reloads. See docs/ANIMAL_STATE.md. |
 | The Creaking and creaking hearts | C8 | missing, none | missing, none | Present in both releases |
 
 ### V27 Spawning and farms

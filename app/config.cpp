@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "config.hpp"
 #include "../src/server/registries.hpp"
+#include <circuit/auth/crypto.hpp>
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -20,6 +21,102 @@ template<class T> T number(std::string_view text, T low, T high) {
     if (error != std::errc{} || p != end || n < low || n > high)
         throw std::invalid_argument("number outside supported range");
     return n;
+}
+
+// Decode just the level-seed value. Other properties use the existing literal
+// syntax. A \u escape represents one UTF-16 code unit, even in a surrogate pair.
+std::u16string level_seed_text(std::string_view input) {
+    const auto length = protocol::utf16_units(input);
+    if (!length) throw std::invalid_argument("level-seed must be UTF-8");
+    std::u16string out;
+    out.reserve(*length);
+    const auto append = [&](std::uint32_t code) {
+        if (code >= 0x10000) {
+            code -= 0x10000;
+            out.push_back(static_cast<char16_t>(0xd800 + (code >> 10)));
+            code = 0xdc00 + (code & 0x3ff);
+        }
+        out.push_back(static_cast<char16_t>(code));
+    };
+    for (std::size_t i = 0; i < input.size();) {
+        if (input[i] == '\\') {
+            if (++i == input.size()) throw std::invalid_argument("unfinished escape in level-seed");
+            if (input[i] == 'u') {
+                ++i;
+                std::uint16_t unit{};
+                if (input.size() - i < 4 ||
+                    std::from_chars(input.data() + i, input.data() + i + 4, unit, 16).ptr != input.data() + i + 4)
+                    throw std::invalid_argument("invalid Unicode escape in level-seed");
+                append(unit);
+                i += 4;
+                continue;
+            }
+            const auto control = std::string_view("tnrf").find(input[i]);
+            if (control != std::string_view::npos) {
+                append("\t\n\r\f"[control]);
+                ++i;
+                continue;
+            }
+        }
+        // The protocol validator above checked UTF-8 lengths and scalar values.
+        const auto lead = static_cast<unsigned char>(input[i++]);
+        if (lead < 0x80) append(lead);
+        else {
+            const unsigned n = lead < 0xe0 ? 1 : lead < 0xf0 ? 2 : 3;
+            std::uint32_t code = lead & (0x3f >> n);
+            for (unsigned j = 0; j < n; ++j) code = (code << 6) | (input[i++] & 0x3f);
+            append(code);
+        }
+    }
+    return out;
+}
+
+// Java 21 Long.parseLong uses Character.digit(char, 10) for each UTF-16
+// unit. Each group below is ten consecutive Unicode decimal digits.
+int decimal_digit(char16_t unit) {
+    if (unit < 128) return unit >= '0' && unit <= '9' ? unit - '0' : -1;
+    static constexpr std::uint16_t starts[]{
+        0x0660, 0x06f0, 0x07c0, 0x0966, 0x09e6, 0x0a66, 0x0ae6, 0x0b66, 0x0be6,
+        0x0c66, 0x0ce6, 0x0d66, 0x0de6, 0x0e50, 0x0ed0, 0x0f20, 0x1040, 0x1090,
+        0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50, 0x1bb0, 0x1c40,
+        0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0, 0xff10,
+    };
+    const auto after = std::ranges::upper_bound(starts, unit);
+    if (after == std::begin(starts) || unit - after[-1] >= 10) return -1;
+    return unit - after[-1];
+}
+
+std::uint64_t level_seed(std::string_view input) {
+    const auto units = level_seed_text(input);
+    std::u16string_view text{units};
+    while (!text.empty() && text.front() <= 0x20) text.remove_prefix(1);
+    while (!text.empty() && text.back() <= 0x20) text.remove_suffix(1);
+    if (text.empty()) {
+        const auto bytes = auth::random_bytes(8);
+        std::uint64_t value{};
+        for (auto byte : bytes) value = (value << 8) | std::to_integer<unsigned>(byte);
+        return value;
+    }
+
+    const bool negative = text.front() == '-';
+    const auto digits = text.substr(negative || text.front() == '+' ? 1 : 0);
+    const std::uint64_t limit = (std::uint64_t{1} << 63) - !negative;
+    std::uint64_t magnitude{};
+    bool numeric = !digits.empty();
+    for (auto unit : digits) {
+        const int digit = decimal_digit(unit);
+        if (digit < 0 || magnitude > (limit - digit) / 10) {
+            numeric = false;
+            break;
+        }
+        magnitude = magnitude * 10 + digit;
+    }
+    if (numeric) return negative ? -magnitude : magnitude;
+
+    // String.hashCode wraps at 32 bits. Widen its signed result to a world seed.
+    std::uint32_t hash{};
+    for (auto unit : text) hash = 31 * hash + unit;
+    return static_cast<std::uint64_t>(static_cast<std::int32_t>(hash));
 }
 
 using auth::Json;
@@ -144,7 +241,7 @@ void Config::set(std::string_view key, const std::string& value) {
     if (key == "resource-pack-sha1") return once(client_pack.sha1, value);
     if (key == "resource-pack-prompt") return once(client_pack.prompt, value);
     if (key == "require-resource-pack") return once(client_pack.required, choice(value, {"false", "true"}) == 1);
-    if (value.empty() && key != "motd") throw std::invalid_argument("missing value for " + std::string(key));
+    if (value.empty() && key != "motd" && key != "level-seed") throw std::invalid_argument("missing value for " + std::string(key));
     if (key == "bind-address") address = value;
     else if (key == "port") port = number<std::uint16_t>(value, 0, 65535);
     else if (key == "allow-local-commands") allow_local_commands = choice(value, {"false", "true"}) == 1;
@@ -187,8 +284,14 @@ void Config::set(std::string_view key, const std::string& value) {
         flat_layers = std::move(settings.layers);
         flat_biome = std::move(settings.biome);
         void_preset = settings.void_preset;
-    } else if (key == "seed") seed = static_cast<std::uint64_t>(number<std::int64_t>(value, INT64_MIN, INT64_MAX));
-    else if (key.starts_with("game-rule.") && key.size() > 10)
+    } else if (key == "seed" || key == "level-seed") {
+        const auto source = key == "seed" ? SeedSource::numeric : SeedSource::level;
+        if (seed_source != SeedSource::implicit && seed_source != source)
+            throw std::invalid_argument("choose either seed or level-seed");
+        seed = source == SeedSource::level ? level_seed(value)
+                                          : static_cast<std::uint64_t>(number<std::int64_t>(value, INT64_MIN, INT64_MAX));
+        seed_source = source;
+    } else if (key.starts_with("game-rule.") && key.size() > 10)
         rules[std::string(key.substr(10))] = value == "true" ? 1 : value == "false" ? 0 : number(value, INT32_MIN, INT32_MAX);
     else throw std::invalid_argument("unknown config key " + std::string(key));
 }

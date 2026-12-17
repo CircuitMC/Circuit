@@ -234,6 +234,9 @@ std::string text(const Entity& e) {
         const auto& t = fields.animal->timers;
         result += std::format(" animal_age={} in_love={} egg_lay_time={} no_ai={} no_gravity={}", t.age, t.in_love,
                               t.egg_lay_time ? std::to_string(*t.egg_lay_time) : "none", t.no_ai, fields.animal->no_gravity);
+        if (fields.animal->forced_age) result += std::format(" forced_age={}", fields.animal->forced_age);
+        if (const auto& cause = fields.animal->love_cause)
+            result += std::format(" love_cause={:016x}{:016x}", cause->hi, cause->lo);
     }
     return result;
 }
@@ -484,6 +487,16 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(static_cast<std::uint32_t>(t.egg_lay_time.value_or(0)));
                 h.add(t.no_ai);
                 h.add(fields.animal->no_gravity);
+                if (fields.animal->has_feeding_data()) {
+                    // Delimit the extension from the next entity ID or tick count.
+                    h.add(UINT64_MAX);
+                    h.add(static_cast<std::uint32_t>(fields.animal->forced_age));
+                    h.add(fields.animal->love_cause.has_value());
+                    if (const auto& cause = fields.animal->love_cause) {
+                        h.add(cause->hi);
+                        h.add(cause->lo);
+                    }
+                }
             }
         }
         h.add(l.ticks.size());

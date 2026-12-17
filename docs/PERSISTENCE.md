@@ -22,12 +22,15 @@ Only a v14 player history can use the following additional commands. The WAL and
 | 62 | Operator placement | The block, coordinates and optional generation guard as in a direct write |
 | 63 | Operator item summon | Position, three launch velocities, an ordinary stack, pickup delay and age, including zero counters |
 | 64 | Use an animal | Player UUID, current 64-bit simulation entity ID and hand byte (0 main, 1 offhand) |
+| 65 | Feed an animal | Same fields as 64, with a separate action tag. Reserved until the feeding rule is active. |
 
 The simulation checks the item actually equipped after earlier inputs. A zero state is a real stream. It cannot be combined with an explicit exemption. Existing tags for a use or break retain the recorded outcome. A command placement can schedule an observer pulse on a repeated write. The direct input used by fixtures retains its prior semantics. These records describe the engine interface. See [server commands](SERVER.md) for the exposed subset.
 
 Tag 63 selects the release-specific initial state for an item summoned through a command. Each launch velocity is a finite double between -1 and 1, inclusive. Inputs must normalize negative zero to positive zero. A negative zero in this record is invalid. The launch range is a Circuit input limit. Only ordinary, undamaged stacks with no component patch are supported, up to 64 items and subject to the individual registry limit. The reference controls retained two oak boats, 17 buckets and 65 clay balls in a single item and changed explicit zero counts to one. Circuit rejects these inputs. In the dry controls, Java 1.21.4 starts with Health 0 and Fire 0. Fire becomes -1 on the first actual item step. Java 1.21.8 starts with Health 5 and Fire 0. Tags 3 and 22 keep their existing direct-spawn behavior.
 
 Tag 64 stores a resolved target. Network entity numbers and client posture flags are never written. Replay checks the effective posture at this point in the ordered inputs and reads the current inventory. A reloaded entity with a different simulation ID does not accept a stale interaction. Milk uses the existing inventory and ordinary item formats.
+
+Tag 58 presses sneak and tag 66 releases it. Each carries only the player UUID. A release needs a nonzero UUID and a v14 history. It clears the voluntary key state for subsequent commands and the environment in that tick. A low ceiling can still force a crouch. Neither input survives the tick boundary.
 
 The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
 
@@ -179,7 +182,7 @@ The server fails closed on storage errors. If a log record cannot be written, th
 
 ## Checkpoint format
 
-A checkpoint begins with `CIRCKPT\0` and 32-bit version words. The current layout is `[60] [59] [58] [57] [56] base`, with each optional marker appearing at most once in that order. The base is 53, 54 or 55 for rules v12, v13 or v14 respectively. It determines the UUID and player fields. The remaining header holds the bundle and rule-set IDs, block registry ID, seed, tick, and raw and compressed body sizes. A zlib-compressed body follows, then a SHA-256 digest of all preceding bytes. Readers reject a different block registry.
+A checkpoint begins with `CIRCKPT\0` and 32-bit version words. The current layout is `[61] [60] [59] [58] [57] [56] base`, with each optional marker appearing at most once in that order. The base is 53, 54 or 55 for rules v12, v13 or v14 respectively. It determines the UUID and player fields. The remaining header holds the bundle and rule-set IDs, block registry ID, seed, tick, and raw and compressed body sizes. A zlib-compressed body follows, then a SHA-256 digest of all preceding bytes. Readers reject a different block registry.
 
 Marker 56 stores yaw and pitch as two finite 32-bit floats after the random state of each dropped item. Marker 56 alone leaves other entity records unchanged. Without 56 both angles default to positive zero. Writers include 56 exactly when a dropped item has a nonzero bit pattern in either angle, including negative zero.
 
@@ -193,7 +196,9 @@ Marker 60 requires base 55 and a persistent namespace. A newly created hopper st
 
 Under v14, Anvil import preserves an integer `TransferCooldown` in this range and treats a missing field as zero. Strict import refuses malformed or out-of-range values. Explicit substitution reports the field and uses the historical fallback of zero for non-integers or a clamp to 0–8 for integers. Earlier rules retain that fallback.
 
-The generation header uses the format selected for the entire snapshot, including waiting items and entities in unchanged columns. Each column may carry 60, 59, 58 and 56 in that order over the same base and never carries 57. The generation index version still describes ownership. Readers check the markers after attaching the columns, so a split header without its terrain cannot trigger a false rejection. Earlier readers refuse an enhanced checkpoint or generation even with a readable previous generation. Only an original version 53 checkpoint qualifies for format 53 identity migration.
+Marker 61 requires marker 58 on base 55. It appears exactly when at least one animal has nonzero forced growth or a stored love cause. Each animal in that record then carries a signed 32-bit growth counter and a presence flag after its optional egg timer. A present cause occupies two 64-bit words, including when both are zero. Without 61, the counter defaults to zero and the cause is absent.
+
+The generation header uses the format selected for the entire snapshot, including waiting items and entities in unchanged columns. Each column may carry 61, 60, 59, 58 and 56 in that order over the same base and never carries 57. The generation index version still describes ownership. Readers check the markers after attaching the columns, so a split header without its terrain cannot trigger a false rejection. Earlier readers refuse an enhanced checkpoint or generation even with a readable previous generation. Only an original version 53 checkpoint qualifies for format 53 identity migration.
 
 Named sequences first appeared in version 24. A complete snapshot in versions 24–56 that relies on a sequence alone to retain a dimension is noncanonical. Readers explicitly reject this case and refuse to fall back to an older generation that could overwrite those sequences. Ordinary checksum damage still permits recovery from a valid previous generation.
 

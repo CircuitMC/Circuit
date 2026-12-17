@@ -14,24 +14,24 @@ namespace runtime = circuit::runtime;
 namespace storage = circuit::storage;
 
 constexpr circuit::entity::Uuid ns{61, 59};
-std::array<CommandBody, 7> extensions() {
+std::array<CommandBody, 8> extensions() {
     PlayerUse use;
     use.slot = hotbar_first;
     use.player = {7, 19};
     use.wear_stream = 0;
     return {SpawnAnimal{AnimalSpecies::cow, {0, 1, 0}}, use, PlayerBreak{{7, 19}, {}, true, hotbar_first, false, 123},
             SetBlock{{}, 0, std::nullopt, true}, SetBlock{{}, 0, Generation{0}, true}, SpawnItem{{}, {}, {1, 1}, 10000, 0, true},
-            PlayerUseAnimal{{7, 19}, {1}, 1}};
+            PlayerUseAnimal{{7, 19}, {1}, 1}, PlayerFeedAnimal{{7, 19}, {1}, 1}};
 }
 
-std::array<CommandBody, 6> malformed() {
+std::array<CommandBody, 7> malformed() {
     auto inputs = extensions();
     std::get<SpawnAnimal>(inputs[0]).egg_lay_time = 0;
     std::get<PlayerUse>(inputs[1]).spared = true;
     std::get<PlayerBreak>(inputs[2]).spared = true;
     std::get<SpawnItem>(inputs[5]).velocity.x = 2;
     return {inputs[0], inputs[1], inputs[2], SpawnAnimal{AnimalSpecies::chicken, {0, 1, 0}}, inputs[5],
-            PlayerUseAnimal{{7, 19}, {1}, 2}};
+            PlayerUseAnimal{{7, 19}, {1}, 2}, PlayerFeedAnimal{{7, 19}, {1}, 2}};
 }
 
 WorldDump empty_state() {
@@ -77,6 +77,8 @@ CIRCUIT_TEST("reserved inputs are refused before admission or any effects of the
             }
         };
         check(player_rules, bad);
+        // Until the rule is enabled, even a valid tag 65 must be refused before advancing time.
+        check(player_rules, std::span{valid}.last(1));
         check(identity_rules, valid);
         check((*BundleRegistry::select_for_simulation(id))->rules->id, valid);
     }
@@ -90,6 +92,37 @@ void frame(std::vector<std::byte>& wal, const TickInput& input) {
         for (unsigned shift = 0; shift < 32; shift += 8)
             wal.push_back(static_cast<std::byte>((value >> shift) & 255));
     wal.insert(wal.end(), bytes.begin(), bytes.end());
+}
+
+CIRCUIT_TEST("animal feeding is recoverable only after a complete checksummed player record") {
+    const Path root("/feeding");
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        MemoryFilesystem fs;
+        const auto rules = std::string(player_rules);
+        const auto dir = [&](MemoryFilesystem& disk) { return storage::WorldDirectory(disk, root, id, rules, ns); };
+        const TickInput one{1, {{1, SetDayTime{2}}, {2, PlayerFeedAnimal{{7, 19}, {1}, 1}}, {3, SetDayTime{5}}}};
+        {
+            auto writer = dir(fs);
+            writer.checkpoint({id, rules, 7, empty_state(), {}}).value();
+            writer.checkpoint_columns({id, rules, 7, empty_state(), {}}).value();
+            writer.append(one, true).value();
+        }
+        const auto segment = root / storage::segment_name(0, 2);
+        const auto previous = fs.read_file(segment).value();
+        require(previous.at(7) == std::byte{18}, "same v14 history family");
+        auto disk = fs.crashed();
+        auto reader = dir(disk);
+        auto recovered = reader.recover().value().value();
+        require(recovered.inputs == std::vector{one} && !reader.append({2, {}}, true) &&
+                disk.read_file(segment) == previous, "full ordered input and no append before a fresh checkpoint");
+        recovered.checkpoint.state.time = 1;
+        reader.checkpoint_columns(recovered.checkpoint).value();
+        reader.append({2, {}}, true).value();
+        auto next = disk.crashed();
+        const auto replayed = dir(next).recover().value().value();
+        require(replayed.checkpoint.state.time == 1 && replayed.inputs == std::vector{TickInput{2, {}}},
+                "new generation starts at the recovered time");
+    }
 }
 
 CIRCUIT_TEST("reserved WAL inputs cannot be appended or recovered as supported history") {
@@ -133,6 +166,47 @@ CIRCUIT_TEST("reserved WAL inputs cannot be appended or recovered as supported h
                 const auto recovered = reader.recover().value().value();
                 require(recovered.inputs == std::vector{active} && !recovered.notes.empty(), "actual torn suffix preserves prior inputs");
             }
+        }
+    }
+}
+
+CIRCUIT_TEST("sneak release cannot upgrade an old history or partially execute an invalid batch") {
+    const TickInput valid{1, {{1, SetDayTime{17}}, {2, PlayerSneak{{7, 19}, false}}}};
+    const TickInput invalid{1, {{1, SetDayTime{17}}, {2, PlayerSneak{{}, false}}}};
+    const Path root("/release");
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {player_rules, identity_rules, (*BundleRegistry::select_for_simulation(id))->rules->id}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(id, rules);
+            const auto uuid = persistent_rules(rules) ? std::optional{ns} : std::nullopt;
+            const auto state = uuid ? empty_state() : WorldDump{};
+            const auto& rejected = rules == player_rules ? invalid : valid;
+            for (const auto& factory : {circuit::oracle::oracle_engine_factory(), runtime::strict_engine_factory(),
+                                        runtime::server_engine_factory()}) {
+                auto engine = factory(bundle, 7, {}, &state);
+                const auto before = engine->dump();
+                bool refused = false;
+                try { engine->advance(rejected.commands); }
+                catch (const std::invalid_argument&) { refused = true; }
+                require(refused && engine->dump() == before, "no effect from the preceding command");
+            }
+            MemoryFilesystem fs;
+            storage::WorldDirectory writer(fs, root, id, std::string(rules), uuid);
+            writer.checkpoint({id, std::string(rules), 7, state, {}}).value();
+            const auto segment = root / storage::segment_name(0, 1);
+            const auto header = fs.read_file(segment).value();
+            require(!writer.append(rejected, true) && !writer.last_tick() && fs.read_file(segment) == header,
+                    "unsupported release cannot append");
+            auto crash = fs.crashed();
+            auto& bytes = *crash.bytes(segment);
+            frame(bytes, valid);
+            const auto complete = bytes;
+            storage::WorldDirectory reader(crash, root, id, std::string(rules), uuid);
+            const auto replay = reader.recover();
+            if (rules == player_rules)
+                require(replay && *replay && (**replay).inputs == std::vector{valid}, "recover the release under v14");
+            else
+                require(!replay && replay.error().contains("undecodable record"), "legacy readers must refuse the release");
+            require(bytes == complete, "a complete WAL record must remain intact");
         }
     }
 }

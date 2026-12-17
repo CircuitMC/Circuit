@@ -819,6 +819,46 @@ CIRCUIT_TEST("configuration keeps the last valid server listing choice and defau
     }
 }
 
+CIRCUIT_TEST("offline chat visibility survives configuration and resets on a fresh connection") {
+    for (const int version : {769, 772}) {
+        const auto release = version == 769 ? "java-1.21.4" : "java-1.21.8";
+        probe({.version = release, .offline_login = true, .compression_threshold = 256},
+              [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            const auto choice = [](int visibility) {
+                return Writer().varint(0).string("en_us").i8(4).varint(visibility).boolean(true)
+                               .u8(127).varint(1).boolean(false).boolean(false).varint(0).take();
+            };
+            std::size_t accepted = 0;
+            for (const int initial : {0, 1, 2, -1, 3}) {
+                Client client{co_await pace::tcp::connect(endpoint), 256};
+                co_await client.login(version);
+                Writer batch;
+                if (initial != -1) batch.raw(protocol::encode_frame(choice(initial), 256));
+                if (initial == 3) {
+                    co_await client.socket.write_all(batch.bytes());
+                    const auto reply = co_await client.next();
+                    require(!reply.empty() && reply.front() == std::byte{2}, "invalid chat visibility disconnect");
+                    co_await client.closed();
+                    require(host.joins.size() == accepted, "invalid setting cannot publish a join");
+                    continue;
+                }
+                batch.raw(client.frame(Writer().varint(7).varint(0)));
+                co_await client.socket.write_all(batch.bytes());
+                co_await client.registries(version, false);
+                Writer finish;
+                if (initial == 0) finish.raw(protocol::encode_frame(choice(2), 256));
+                finish.raw(client.frame(Writer().varint(3)));
+                co_await client.socket.write_all(finish.bytes());
+                co_await client.closed();
+                const int expected = initial == 0 ? 2 : initial == -1 ? 0 : initial;
+                ++accepted;
+                require(host.joins.size() == accepted && host.joins.back().chat_visibility == expected,
+                        "retain the latest value, default to full chat after reconnect");
+            }
+        });
+    }
+}
+
 CIRCUIT_TEST("offline login requires an exact login acknowledgement before configuration") {
     probe({.offline_login = true, .compression_threshold = -1}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         const auto start = hello(772);

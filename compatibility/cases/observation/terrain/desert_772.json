@@ -1,0 +1,9 @@
+{
+  "kind": "round_trip",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "location": "tests/view/flat_config_cases.cpp and tests/anvil/flat_cases.cpp",
+  "status": "passing",
+  "description": "For DataVersion 4440, use four layers of stone in a fixed desert with features, lakes and structures off. Compare a new world and an imported one with a bedrock edit, then reopen both. For shared core and empty selection, all 49 columns per session matched the reference section bodies, including the 24 biome palettes per column. Check the exported generator and both a saved and an adjacent column."
+}

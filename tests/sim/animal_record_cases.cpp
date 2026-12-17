@@ -44,6 +44,9 @@ CIRCUIT_TEST("stationary timers and random state dirty their owning column") {
     };
     change([](Entity& e) { e.animal().timers.age = -1; });
     change([](Entity& e) { e.animal().timers.in_love = INT32_MIN; });
+    change([](Entity& e) { e.animal().forced_age = -35; });
+    change([](Entity& e) { e.animal().love_cause.emplace(); });
+    change([](Entity& e) { e.animal().love_cause = PlayerKey{UINT64_MAX, 1}; });
     change([](Entity& e) { e.animal().timers.egg_lay_time = INT32_MAX; });
     change([](Entity& e) { e.own_random = 18; });
 }
@@ -102,12 +105,17 @@ CIRCUIT_TEST("stationary animal restoration requires a real host and a valid tim
 }
 
 CIRCUIT_TEST("stationary animal timers advance only on active ticks across unload and return") {
+    for (bool fed : {false, true})
     for (auto id : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::chicken, EntityKind::cow, EntityKind::sheep}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
         auto start = saved(kind);
         auto& first = start.level(ow).entities.front();
         first.animal().timers.age = -2;
         first.animal().timers.in_love = 7;
+        if (fed) {
+            first.animal().forced_age = -15;
+            first.animal().love_cause = PlayerKey{0, UINT64_MAX};
+        }
         if (kind == EntityKind::chicken) first.animal().timers.egg_lay_time = 1;
         auto strict = runtime::strict_engine_factory()(bundle, 7, {}, &start);
         auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &start);
@@ -153,6 +161,8 @@ CIRCUIT_TEST("stationary animal timers advance only on active ticks across unloa
         const auto expected = animal::advance({*animal_species(kind), younger.animal().timers, first.own_random}).value();
         require(adult.animal().timers == expected.after.timers && adult.own_random == expected.after.random_state &&
                 adult.tick_count == 1 && adult.uuid == first.uuid && active.size() == (lays ? 2u : 1u), "maturity on return");
+        require(adult.animal().forced_age == first.animal().forced_age && adult.animal().love_cause == first.animal().love_cause,
+                "growth and cause survive maturity, expiry, return and rekey");
         if (lays) require(active.back().item().age == 0 && active.back().position == adult.position &&
                           active.back().uuid != adult.uuid && !active.back().tick_count, "new egg waits until next tick");
         restart();

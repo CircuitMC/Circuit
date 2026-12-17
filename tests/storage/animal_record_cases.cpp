@@ -149,6 +149,90 @@ CIRCUIT_TEST("stationary animal checkpoints wrap only player snapshots and prese
         }
 }
 
+CIRCUIT_TEST("animal feeding uses marker 61 only with signed growth or an explicit cause") {
+    using namespace storage::detail;
+    for (auto id : releases) for (auto kind : {EntityKind::chicken, EntityKind::cow, EntityKind::sheep}) {
+        auto c = initial(id, kind);
+        auto& level = c.state.level(ow);
+        auto& p = level.entities.front().animal();
+        const auto original = storage::encode_checkpoint(c);
+        const auto prior = saving_format(c).value();
+        require(prior.wire() == 58 && !prior.feeding, "v1 animal payload");
+        auto extra = prior;
+        extra.feeding = true;
+        require(!storage::decode_checkpoint(encode_header(c, extra)), "unused marker");
+        p.forced_age = -35;
+        auto forced = storage::encode_checkpoint(c);
+        require(forced[11] == std::byte{61} && forced[15] == std::byte{58} && forced[19] == std::byte{55}, "nested markers");
+        same(c, storage::decode_checkpoint(forced).value());
+        bool refused{};
+        try { (void)encode_header(c, prior); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "cannot strip growth at write time");
+        for (int i : {8, 12}) {
+            auto stripped = forced;
+            stripped.erase(stripped.begin() + i, stripped.begin() + i + 4);
+            require(!storage::decode_checkpoint(reseal(stripped)), "feeding needs both markers");
+        }
+        auto duplicate = forced;
+        duplicate.insert(duplicate.begin() + 8, forced.begin() + 8, forced.begin() + 12);
+        require(!storage::decode_checkpoint(reseal(duplicate)), "duplicate feeding marker");
+        for (int version : {53, 54}) {
+            auto wrong = forced;
+            wrong[19] = std::byte(version);
+            require(!storage::decode_checkpoint(reseal(wrong)), "player history required");
+        }
+        p.forced_age = 0;
+        p.love_cause.emplace();
+        const auto zero = storage::encode_checkpoint(c);
+        require(zero != original && zero[11] == std::byte{61}, "explicit zero cause");
+        same(c, storage::decode_checkpoint(zero).value());
+        p.love_cause.reset();
+        require(storage::encode_checkpoint(c) == original, "last feeding field removed");
+        p.forced_age = INT32_MIN;
+        p.love_cause = PlayerKey{UINT64_MAX, 1};
+        level.entities.back().item().rotation.yaw = -0.0f;
+        level.entities.back().item().command_summon = true;
+        c.state.level(nether).sequences.emplace_back("minecraft:blocks/stone", RandomSequence{17, 42});
+        const auto all = storage::encode_checkpoint(c);
+        require(all[11] == std::byte{61} && all[15] == std::byte{59} && all[19] == std::byte{58} &&
+                all[23] == std::byte{57} && all[27] == std::byte{56} && all[31] == std::byte{55}, "mixed layout");
+        same(c, storage::decode_checkpoint(all).value());
+    }
+}
+
+CIRCUIT_TEST("animal feeding columns validate presence and the complete causal UUID") {
+    using namespace storage::detail;
+    for (auto id : releases) {
+        auto c = initial(id, EntityKind::cow);
+        auto& level = c.state.level(ow);
+        level.entities.pop_back();
+        level.chunks.pop_back();
+        auto& p = level.entities.front().animal();
+        const ChunkKey key{ow, {-1, 0}};
+        p.forced_age = INT32_MAX;
+        p.love_cause = PlayerKey{1, UINT64_MAX};
+        const auto bytes = encode_column(level, 55);
+        require(bytes[11] == std::byte{61} && decode_column(bytes, key, 55) == level, "signed counter and cause");
+        const auto expected = protocol::Writer{}.i32(INT32_MAX).boolean(true).uuid({1, UINT64_MAX}).take();
+        const auto found = std::ranges::search(bytes, expected);
+        require(!found.empty(), "feeding fields in the entity record");
+        const auto at = static_cast<std::size_t>(found.begin() - bytes.begin());
+        for (int flag : {0, 2}) {
+            auto broken = bytes;
+            broken[at + 4] = std::byte(flag);
+            require(!decode_column(broken, key, 55), "trailing UUID or invalid boolean");
+        }
+        for (std::size_t n = 0; n < expected.size(); ++n)
+            require(!decode_column(std::span{bytes}.first(at + n), key, 55), "truncated growth, flag or cause");
+        p.love_cause.reset();
+        auto redundant = encode_column(level, 55);
+        require(decode_column(redundant, key, 55) == level, "growth only");
+        std::fill_n(redundant.begin() + at, 4, std::byte{});
+        require(!decode_column(redundant, key, 55), "last field disappeared but marker remains");
+    }
+}
+
 CIRCUIT_TEST("stationary animal checkpoints reject invalid records before directory publication") {
     for (auto id : releases) {
         const auto reject = [&](auto mutate) {
@@ -317,6 +401,18 @@ CIRCUIT_TEST("stationary animal generations retain the marker when every column 
         require(updated.columns.at({ow, {}}) == original.columns.at({ow, {}}) &&
                 updated.columns.at({ow, {-1, 0}}) != original.columns.at({ow, {-1, 0}}), "only the timer's column changes");
         check(updated, 58);
+        auto& animal = saved.front().animal();
+        animal.love_cause.emplace();
+        const auto extended = stage(updated.columns, &first);
+        check(extended, 61);
+        const auto count = fs.writes().size();
+        const auto retained = stage(extended.columns, &none);
+        require(retained.bytes == extended.bytes && fs.writes().size() == count, "reuse an extended column exactly");
+        check(retained, 61);
+        animal.love_cause.reset();
+        const auto restored = stage(retained.columns, &first);
+        require(restored.bytes == updated.bytes, "drop marker 61 without touching unrelated columns");
+        check(restored, 58);
         saved.erase(saved.begin());
         check(stage(updated.columns, &first), 57);
     }

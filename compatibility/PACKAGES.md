@@ -535,7 +535,7 @@ Multi-noise biome allocation for the overworld and the Nether; the End's.
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V05.overworld` The overworld dimension | C2 | partial | partial | WG1, WG6, WG7 |
-| `V08.biome_source` Biome allocation | C7 | missing | missing | — |
+| `V08.biome_source` Biome allocation | C7 | partial | partial | — |
 
 ### WG6 Terrain shape
 
@@ -600,7 +600,7 @@ Passive animals, breeding, taming, tempting, shearing, milking, leads, mounts an
 | `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, PL6, BL5, MB4, CI1 |
 | `V25.other_menus` Merchants and mount inventories | C5 | missing | missing | MB5 |
 | `V26.breeding_and_taming` Breeding, taming and conversions | C8 | missing | missing | — |
-| `V26.species` Species-specific behavior | C8 | missing | missing | MB3, MB5 |
+| `V26.species` Species-specific behavior | C8 | partial | partial | MB3, MB5 |
 | `V35.spring_to_life` 1.21.5 additions: animal variants, new plants and blocks | C8 | not_applicable | data_only | BL4 |
 | `V35.chase_the_skies` 1.21.6 additions: Happy Ghast, dried ghasts, harnesses | C8 | not_applicable | data_only | — |
 
@@ -613,7 +613,7 @@ Zombie and skeleton families, creepers, spiders, slimes, endermen, witches; sunl
 | `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | missing | missing | EF7, EF8, PL3, MB5 |
 | `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | missing | missing | PORT1, EF4, PL7 |
 | `V23.enchantment_effects` Enchantment effects | C6 | missing | missing | PORT1, PL1, PL7 |
-| `V26.species` Species-specific behavior | C8 | missing | missing | MB2, MB5 |
+| `V26.species` Species-specific behavior | C8 | partial | partial | MB2, MB5 |
 | `V26.creaking` The Creaking and creaking hearts | C8 | missing | missing | — |
 
 ### MB4 Spawning
@@ -655,7 +655,7 @@ Signed chat and chat sessions, reconfiguration, resource-pack offers, cookies an
 | --- | --- | --- | --- | --- |
 | `V04.known_packs` Known-pack exchange and registry data by name | C10 | partial | partial | VIEW1, NET1 |
 | `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | partial | partial | VIEW1, NET1 |
-| `V04.resource_packs` Server resource-pack offers and responses | C10 | missing | missing | — |
+| `V04.resource_packs` Server resource-pack offers and responses | C10 | partial | partial | — |
 | `V33.configuration` Configuration phase and reconfiguration | C10 | partial | partial | NET1, VIEW1 |
 | `V33.signed_chat` Signed chat and chat sessions | C10 | missing | missing | — |
 | `V33.cookies_transfer_links` Cookies, transfers, server links and custom payloads | C10 | missing | missing | — |
@@ -700,7 +700,7 @@ Named, not sized: later work. It follows the packages listed as hard prerequisit
 | `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | missing | missing | EF7, EF8, PL3, MB3 |
 | `V23.effects` Status effects | C6 | missing | missing | PORT1, EF3, PL7 |
 | `V25.other_menus` Merchants and mount inventories | C5 | missing | missing | MB2 |
-| `V26.species` Species-specific behavior | C8 | missing | missing | MB2, MB3 |
+| `V26.species` Species-specific behavior | C8 | partial | partial | MB2, MB3 |
 | `V27.spawners` Spawners and trial spawners | C8 | missing | missing | MB4 |
 | `V28.villagers` Professions, schedules, gossip and reputation | C8 | missing | missing | — |
 | `V28.trading` Trading and restocking | C8 | missing | missing | — |
