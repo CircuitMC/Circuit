@@ -51,7 +51,7 @@ Feature counts per implementation state, then the number of features with compar
 | V21 Projectiles, vehicles and mounts | C3, C6 | 109 | 0 / 0 | 17 / 17 | 38 / 56 | 33 / 35 | 21 / 1 | 8 / 8 |
 | V22 Movement and player modes | C6 | 7 | 0 / 0 | 0 / 0 | 0 / 0 | 7 / 7 | 0 / 0 | 0 / 0 |
 | V23 Combat, attributes and effects | C6 | 219 | 0 / 0 | 0 / 0 | 59 / 59 | 157 / 160 | 3 / 0 | 0 / 0 |
-| V24 Food, equipment and item use | C5, C6 | 143 | 0 / 0 | 7 / 7 | 64 / 66 | 70 / 70 | 2 / 0 | 6 / 7 |
+| V24 Food, equipment and item use | C5, C6 | 143 | 0 / 0 | 8 / 8 | 64 / 66 | 69 / 69 | 2 / 0 | 7 / 8 |
 | V25 Menus, recipes and production | C5 | 195 | 4 / 4 | 18 / 18 | 168 / 168 | 5 / 5 | 0 / 0 | 20 / 21 |
 | V26 Mob AI and navigation | C8 | 94 | 0 / 0 | 3 / 3 | 12 / 14 | 76 / 77 | 3 / 0 | 3 / 3 |
 | V27 Spawning and farms | C8 | 104 | 0 / 0 | 0 / 0 | 99 / 100 | 4 / 4 | 1 / 0 | 0 / 0 |
@@ -59,8 +59,8 @@ Feature counts per implementation state, then the number of features with compar
 | V29 Bosses and progression | C8 | 11 | 0 / 0 | 0 / 0 | 4 / 4 | 7 / 7 | 0 / 0 | 0 / 0 |
 | V30 Data-pack execution | C1, C5, C9 | 8 | 0 / 0 | 1 / 1 | 0 / 0 | 6 / 7 | 1 / 0 | 0 / 0 |
 | V31 Commands and administration | C9 | 117 | 0 / 0 | 3 / 3 | 16 / 20 | 90 / 94 | 8 / 0 | 3 / 3 |
-| V32 Client-visible world state | C10 | 287 | 0 / 0 | 3 / 3 | 67 / 67 | 210 / 216 | 7 / 1 | 3 / 3 |
-| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 2 / 2 | 14 / 14 | 61 / 69 | 8 / 0 | 2 / 2 |
+| V32 Client-visible world state | C10 | 287 | 0 / 0 | 4 / 4 | 67 / 67 | 209 / 215 | 7 / 1 | 4 / 4 |
+| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 4 / 4 | 12 / 12 | 61 / 69 | 8 / 0 | 4 / 4 |
 | V34 Save compatibility | C11 | 6 | 1 / 1 | 2 / 2 | 0 / 0 | 2 / 2 | 1 / 1 | 2 / 2 |
 | V35 Version-specific gameplay and optional profiles | C12 | 6 | 0 / 0 | 0 / 0 | 1 / 3 | 3 / 3 | 2 / 0 | 0 / 0 |
 | V36 Integration, endurance and operating limits | C12 | 6 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 |
@@ -72,7 +72,7 @@ One feature per name. Inventories marked approximate come from a minecraft-data 
 | Kind | Source | Count | Implemented | Partial | Data only | Missing |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | block | minecraft-data pc/1.21.4/blocks.json / minecraft-data pc/1.21.8/blocks.json | 1095 / 1105 | 4 / 4 | 515 / 520 | 576 / 581 | 0 / 0 |
-| item | minecraft-data pc/1.21.4/items.json / minecraft-data pc/1.21.8/items.json | 1384 / 1415 | 0 / 0 | 141 / 141 | 1141 / 1172 | 102 / 102 |
+| item | minecraft-data pc/1.21.4/items.json / minecraft-data pc/1.21.8/items.json | 1384 / 1415 | 0 / 0 | 142 / 142 | 1141 / 1172 | 101 / 101 |
 | entity | minecraft-data pc/1.21.4/entities.json / minecraft-data pc/1.21.8/entities.json | 149 / 151 | 0 / 0 | 17 / 17 | 0 / 0 | 132 / 134 |
 | effect | minecraft-data pc/1.21.4/effects.json / minecraft-data pc/1.21.8/effects.json | 39 / 39 | 0 / 0 | 0 / 0 | 0 / 0 | 39 / 39 |
 | enchantment | approximate: minecraft-data pc/1.21.1/enchantments.json / minecraft-data pc/1.21.8/enchantments.json | 42 / 42 | 0 / 0 | 0 / 0 | 0 / 0 | 42 / 42 |
@@ -81,7 +81,7 @@ One feature per name. Inventories marked approximate come from a minecraft-data 
 | biome | minecraft-data pc/1.21.4/biomes.json / minecraft-data pc/1.21.8/biomes.json | 65 / 65 | 0 / 0 | 1 / 1 | 64 / 64 | 0 / 0 |
 | particle | minecraft-data pc/1.21.4/particles.json / minecraft-data pc/1.21.8/particles.json | 112 / 114 | 0 / 0 | 0 / 0 | 0 / 0 | 112 / 114 |
 | command | approximate: minecraft-data pc/1.20.5/commands.json + official commands.json / approximate: minecraft-data pc/1.21.6/commands.json | 84 / 88 | 0 / 0 | 1 / 1 | 0 / 0 | 83 / 87 |
-| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 2 / 2 | 81 / 81 | 151 / 161 |
+| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 5 / 5 | 79 / 79 | 150 / 160 |
 | block_state | minecraft-data pc/1.21.4/blocks.json / minecraft-data pc/1.21.8/blocks.json | 27866 / 27946 | — | — | — | — |
 | sound_event | minecraft-data pc/1.21.4/sounds.json / minecraft-data pc/1.21.8/sounds.json | 1651 / 1728 | — | — | — | — |
 | recipe | minecraft-data pc/1.21.4/recipes.json / minecraft-data pc/1.21.8/recipes.json | 1557 / 1607 | — | — | — | — |
@@ -131,11 +131,12 @@ Their counts are unknown, not zero.
 
 | Kind | Status | Cases |
 | --- | --- | ---: |
-| black_box | passing | 160 |
+| black_box | failing | 3 |
+| black_box | passing | 164 |
 | black_box | unsupported | 1 |
 | official_trace | passing | 235 |
 | real_client | passing | 2 |
-| round_trip | passing | 13 |
+| round_trip | passing | 15 |
 
 Trace cases are the reference traces in `tests/fixtures/`; the other cases are the files of `compatibility/cases/`, most of them client scripts kept outside this repository.
 
@@ -265,8 +266,8 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | --- | --- | --- | --- | --- |
 | Water flow, sources and washing away | C5 | partial, compared | partial, compared | `collision/flows`, `trace/fluid_sources`, `trace/fluid_washes`, `trace/water_channel`, `trace/water_drop`, `trace/water_torch_button`, `trace/water_washes` |
 | Lava flow and lava-water interactions | C5 | partial, compared | partial, compared | `collision/flows`, `trace/fluid_sources`, `trace/fluid_washes`, `trace/lava_edges`, `trace/lava_flow`, `trace/lava_water`; The overworld's lava; the Nether's, fire from lava and entities in lava are not modeled |
-| Waterlogged blocks | C5 | partial, compared | partial, compared | `client/buckets`, `client/building`, `trace/waterlogged_flow`; Blocks waterlogged by placement in water, buckets and dispensers; their water moves to the sides their collision shapes leave open after shape updates and once poured; entities' currents do not see it yet |
-| Filling and emptying buckets | C5 | partial, compared | partial, compared | `client/buckets`, `collision/fluids`, `trace/dispenser_buckets`; Water and lava buckets filled and poured by players along their view and by dispensers; fish, axolotl and tadpole buckets, milk and placing powder snow are not modeled |
+| Waterlogged blocks | C5 | partial, compared | partial, compared | `client/buckets`, `client/building`, `observation/buckets/filled_772`, `trace/waterlogged_flow`; Blocks waterlogged by placement in water, buckets and dispensers; their water moves to the sides their collision shapes leave open after shape updates and once poured; entities' currents do not see it yet |
+| Filling and emptying buckets | C5 | partial, compared | partial, compared | `client/buckets`, `collision/fluids`, `observation/animals/milking_769`, `observation/animals/milking_772`, `observation/animals/milking_frozen_769`, `observation/animals/milking_frozen_772`, `observation/buckets/filled_772`, `trace/dispenser_buckets`; Fish, axolotl and tadpole buckets, placing powder snow and modified bucket stacks remain outside this comparison.; On each release, a delayed pair of uses while the world clock was frozen produced three slot updates in Circuit and four on the official server. The final inventory matched.; The two-version fluid comparison failed. The Java 1.21.4 client saw air above a double slab in one of three runs. Java 1.21.8 matched all three runs.; Players and dispensers can fill and empty water and lava buckets. With the v14 player rules, a generic interaction can milk a visible, stationary adult cow using a plain empty bucket in either hand. |
 | Fire spread, burning and extinguishing | C5 | partial, compared | partial, compared | `client/fire`, `client/fire_items`, `collision/fire`, `collision/lava_ignites`, `trace/dispenser_flint`, `trace/entities_in_lava`, `trace/fire_basics`, `trace/fire_charge_use`, `trace/fire_log`, `trace/fire_netherrack`, `trace/fire_planks`, `trace/fire_spread`, `trace/fire_stone`, `trace/fire_tnt`, `trace/fire_wool`, `trace/flint_and_steel_use`, `trace/items_in_fire`, `trace/lava_fire`; a player's fire ticks grow by one or two a tick in fire after catching it, by Circuit's own draws (the official servers' draws were not recorded tick by tick); entities other than items, arrows and players are not hurt or set burning; lightning does not set fire; nether portals are not lit (C7); rain and humid biomes do not put fire blocks out sooner; rain reaches a player with nothing above their feet or head that stops movement or holds a fluid (Circuit's rule; a player under a roof was not recorded); Fire stays on sturdy tops and beside flammable blocks, soul fire on soul sand and soil; its block ticks age it, burn it out, burn its neighbors by their burn odds and spread it by their ignite odds and the difficulty, as both official servers do; on 1.21.8 only near players unless allowFireTicksAwayFromPlayer; items and arrows in fire, soul fire and lava burn, by each version's timing in lava; lava sets fire beside the blocks it ignites in its random ticks, as the official 1.21.8 server does draw for draw; flint and steel and fire charges set fire beside the face used (where it can stay) and light campfires and candles, and flint and steel in dispensers sets fire in front, as both official servers do; players in fire catch fire from their 20th tick in it, burn (a hurt every 20 fire ticks, the on-fire flag), are set burning by lava for 15 seconds and put out by water and rain (1.21.8 with the extinguish sound for all, 1.21.4 for the others), as both official servers do |
 | Snow, ice, freezing and melting | C5 | partial, compared | partial, compared | `client/snow`, `collision/snow`, `trace/frosted_ice`, `trace/frosted_ice_ticks`, `trace/ice_break`, `trace/melt_weather`, `trace/snow_explosion`, `trace/snow_layers`; freezing and melting by weather are not modeled; powder snow is not modeled; Snow layers on their supports and breaking without them, snowy grass, podzol and mycelium, ice and frosted ice turning to water when players break them, frosted ice aging and melting in its block ticks and by updates, snow's drops, and players stacking snow layers and replacing single ones, as both official servers do; ice and snow layers melting by block light in random ticks, as the official 1.21.8 server does |
 | Falling blocks: sand, gravel, concrete powder, anvils, dripstone, scaffolding | C3 | partial, compared | partial, compared | `collision/replaceable`, `trace/anvils_falling`, `trace/anvils_falling_far`, `trace/anvils_falling_more`, `trace/dripstone_growth`, `trace/dripstone_shapes`, `trace/falling_column`, `trace/falling_drop`, `trace/falling_onto`, `trace/falling_void`; 1.21.4's dripstone growth and drips are not compared (its random ticks run only near players, and the harness has none); concrete powder placed beside water or reached by flowing water does not become concrete; falling blocks hurt nothing; scaffolding and suspicious sand and gravel do not fall; Sand, red sand, gravel, the concrete powders and anvils: when they fall, the falling block's motion, landing, breaking into items, concrete powder in water, anvils wearing as they land by their own random (and gone when worn past damaged), and the 100- and 600-tick limits; pointed dripstone's thickness, its stalagmites breaking and stalactites falling and breaking where they land, and its growth and drips into cauldrons in random ticks |
@@ -442,8 +443,8 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | --- | --- | --- | --- | --- |
 | Goals, brains and sensors | C8 | missing, none | missing, none |  |
 | Pathfinding and navigation | C8 | missing, none | missing, none |  |
-| Breeding, taming and conversions | C8 | missing, none | missing, none |  |
-| Species-specific behavior | C8 | partial, compared | partial, compared | `observation/animals/stationary_769`, `observation/animals/stationary_772`, `observation/animals/timers_769`, `observation/animals/timers_772`; Egg launch randomness differs. In each release, 12 first movements crossed a column in Circuit and 9 in the official sample. Random intervals and exact trajectories are outside the matched fields.; Native entity IDs can change on return. Rejoin packet repetition and visibility timing differ. The scoped local command subset does not cover general entity data or feedback.; The stationary model does not cover breeding, taming, natural spawning, navigation, general AI or movement under external forces. Anvil export of these animals is rejected.; The v14 player rules support a stationary subset of chickens, cows and white unsheared sheep. Active ticks advance age, love and chicken egg timers. Native checkpoints retain identities and timers across reloads. See docs/ANIMAL_STATE.md. |
+| Breeding, taming and conversions | C8 | missing, none | missing, none | Explicit feeding can update growth and love timers for stationary animals. Pairing, offspring, taming and conversions remain unsupported. |
+| Species-specific behavior | C8 | partial, compared | partial, compared | `observation/animals/feeding_769`, `observation/animals/feeding_772`, `observation/animals/stationary_769`, `observation/animals/stationary_772`, `observation/animals/timers_769`, `observation/animals/timers_772`; Egg launch randomness differs. In each release, 12 first movements crossed a column in Circuit and 9 in the official sample. Random intervals and exact trajectories are outside the matched fields.; Native entity IDs can change on return. Rejoin packet repetition and visibility timing differ. The scoped local command subset does not cover general entity data or feedback.; The feeding observations cover explicit engine inputs. Automatic selection between feeding and milking has not been verified.; The stationary model does not cover breeding, taming, natural spawning, navigation, general AI or movement under external forces. Anvil export of these animals is rejected.; The v14 player rules support a stationary subset of chickens, cows and white unsheared sheep. Active ticks advance age, love and chicken egg timers. Native checkpoints retain identities and timers across reloads. Explicit feeding accepts plain wheat for cows and sheep and wheat seeds for chickens. See docs/ANIMAL_STATE.md. |
 | The Creaking and creaking hearts | C8 | missing, none | missing, none | Present in both releases |
 
 ### V27 Spawning and farms
@@ -512,7 +513,7 @@ Trace cases are the reference traces in `tests/fixtures/`; the other cases are t
 | --- | --- | --- | --- | --- |
 | Handshake, status, login, compression, encryption and session verification | C10 | partial, compared | partial, compared | `client/join_message`, `observation/player_listing`, `observation/server_status`; The live server requires offline login. The network library's encrypted handoff and session verifier have separate tests.; The sample comparison checks allowed identities, windows and refresh intervals. It does not establish a particular shuffle sequence or every optional status field.; The offline server negotiates compression and reports the number of admitted players. A shared snapshot supplies the count and player sample to each listener. Players who withhold consent appear anonymously. The hide-online-players option omits the sample and retains the count. Ping echoes the signed payload. |
 | Configuration phase and reconfiguration | C10 | partial, compared | partial, compared | `observation/profiles/default/selection`; Initial offline configuration was compared through play admission. Reconfiguration, disconnect encoding and timing require separate checks. |
-| Signed chat and chat sessions | C10 | missing, none | missing, none | chat relayed as system messages |
+| Signed chat and chat sessions | C10 | missing, none | missing, none | The v14 offline path delivers unsigned player chat. Signed sessions, signing keys and signed message history remain unsupported. |
 | Cookies, transfers, server links and custom payloads | C10 | missing, none | missing, none |  |
 | Server dialogs | C10 | not_applicable, none | missing, none |  |
 | Locator bar waypoints | C10 | not_applicable, none | missing, none |  |

@@ -1,0 +1,12 @@
+{
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "Unverified v14 players without profile properties receive unsigned messages when visibility permits. Each broadcast uses one timestamp. Java 1.21.8 adds an index per receiving connection.",
+  "deviations": [
+    "Signed chat, authenticated sessions, external filtering and spam enforcement are outside the comparison. The local permission policy gives a different reply to a non-operator difficulty query."
+  ],
+  "cases": [
+    "observation/chat/offline_769",
+    "observation/chat/offline_772"
+  ]
+}

@@ -11,10 +11,10 @@ std::vector<int> changes(const Host& h) {
 }
 
 // The event carries a block ID, not a block state ID.
-Bytes piston_event_frame(const Host& h, BlockPos pos, D facing, bool sticky, bool retract) {
+Bytes piston_event_frame(const Host& h, BlockPos pos, D facing, bool sticky, std::uint8_t action) {
     const bool newer = h.bundle.protocol == 772;
     return protocol::Writer{}.varint(newer ? 7 : 8).position({pos.x, pos.y, pos.z})
-        .u8(retract).u8(static_cast<std::uint8_t>(facing)).varint(sticky ? 128 : newer ? 138 : 135).take();
+        .u8(action).u8(static_cast<std::uint8_t>(facing)).varint(sticky ? 128 : newer ? 138 : 135).take();
 }
 
 server::BlockPalette palette(const Host& h) {
@@ -104,6 +104,13 @@ CIRCUIT_TEST("piston actions use the open radius around the integer cell even wi
             require(h.selected(changes(h)).empty() && h.selected(peer->id(), read, changes(h)).empty(),
                     "the event does not subscribe either observer to later block changes");
         }
+        h.tick({place(base.relative(D::up), blocks::stone())});
+        h.tick({place(drive, blocks::redstone_block())});
+        h.tick({place(drive, blocks::air())});
+        require(h.selected(changes(h)).empty(), "outside the open radius of a loaded pulse");
+        require(h.selected(peer->id(), read, changes(h)) == std::vector<Bytes>{
+            piston_event_frame(h, base, D::up, false, 0), piston_event_frame(h, base, D::up, false, 2)},
+            "a loaded pulse reaches an observer without the column");
     }
 }
 
@@ -212,6 +219,9 @@ struct Projection final : runtime::Engine {
     explicit Projection(const runtime::Engine& live) : world(live) {}
     const runtime::Engine& world;
     runtime::ChangeFeed feed;
+    std::map<BlockPos, Motion> sampled;
+    std::optional<BlockPos> unloaded;
+    mutable std::vector<BlockPos> queries;
     std::vector<TraceRecord> records;
     Tick time() const override { return 3; }
     runtime::Globals globals() const override { return {}; }
@@ -222,8 +232,16 @@ struct Projection final : runtime::Engine {
         static const std::vector<ChunkKey> none;
         return none;
     }
-    Result<BlockState> block(DimensionId, BlockPos) const override { return blocks::air(); }
-    std::optional<gameplay::Motion> piston_motion_at_start(DimensionId, BlockPos) const override { return std::nullopt; }
+    Result<BlockState> block(DimensionId, BlockPos pos) const override {
+        if (unloaded == pos) return std::unexpected(ErrorCode::unloaded_chunk);
+        return blocks::air();
+    }
+    std::optional<Motion> piston_motion_at_start(DimensionId id, BlockPos pos) const override {
+        require(id == level, "only the visible level is inspected");
+        queries.push_back(pos);
+        if (const auto it = sampled.find(pos); it != sampled.end()) return it->second;
+        return std::nullopt;
+    }
     Result<std::optional<BlockEntity>> block_entity(DimensionId, BlockPos) const override { return std::nullopt; }
     std::optional<runtime::ColumnSnapshot> column(ChunkKey) const override { throw std::logic_error("no new column"); }
     std::optional<PlayerInventory> player(PlayerKey key) const override { return world.player(key); }
@@ -234,6 +252,129 @@ struct Projection final : runtime::Engine {
     const runtime::PersistenceChanges& persistence() const override { throw std::logic_error("persistence"); }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId, BlockPos) const override { throw std::logic_error("light"); }
 };
+
+CIRCUIT_TEST("short withdrawal signals only a still extending load in the matching direction") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (int gap : {0, 1, 2}) {
+        Host h(version, player_rules);
+        h.join();
+        h.tick();
+        std::vector<CommandBody> build, power, withdraw;
+        std::vector<Bytes> expected;
+        for (const bool sticky : {false, true}) for (int i = 0; i < 6; ++i) for (int load = 0; load < 3; ++load) {
+            const auto facing = static_cast<D>(i);
+            const BlockPos base{6 + 8 * (i % 2), 4 + 8 * load + 24 * sticky, 6 + 8 * (i / 2)};
+            const auto drive = base.relative(opposite(facing));
+            const auto front = base.relative(facing);
+            build.push_back(place(base, blocks::piston(facing, sticky)));
+            if (load) build.push_back(place(front, load == 1 ? blocks::stone() : blocks::slime()));
+            if (load == 2) {
+                const auto side = facing == D::east || facing == D::west ? D::north : D::east;
+                build.push_back(place(front.relative(side), blocks::stone()));
+            }
+            power.push_back(place(drive, blocks::redstone_block()));
+            withdraw.push_back(place(drive, blocks::air()));
+            expected.push_back(piston_event_frame(h, base, facing, sticky, load && gap < 2 ? 2 : 1));
+        }
+        h.tick(std::move(build));
+        h.tick(std::move(power));
+        require(h.selected({h.packet("block_event")}).size() == expected.size(), "all pistons extend");
+        for (int i = 0; i < gap; ++i) h.tick();
+        h.tick(std::move(withdraw));
+        const auto frames = h.selected({h.packet("block_event")});
+        require(frames.size() == expected.size(), "one withdrawal per piston");
+        for (const auto& frame : expected) require(std::ranges::count(frames, frame) == 1, "exact interrupted and normal actions");
+    }
+}
+
+CIRCUIT_TEST("a loaded pulse survives a missing observer and a cold column restart") {
+    constexpr BlockPos base{5, 5, 5}, drive{4, 5, 5}, front{6, 5, 5};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool sticky : {false, true}) {
+        Host h(version, player_rules);
+        h.tick({ticket(1, {}, 0)});
+        h.tick({place(base, blocks::piston(D::east, sticky)), place(front, blocks::stone())});
+        h.tick({place(drive, blocks::redstone_block())});
+        const auto active = h.engine->dump();
+        h.tick({RemoveTicket{1}});
+        h.tick();
+        require(!h.engine->block(level, front), "the column stopped ticking");
+        const auto saved = h.engine->dump();
+        for (auto state : {active, saved}) {
+            auto& world = state.level(level);
+            require(std::erase_if(world.blocks, [=](const auto& b) { return b.first == drive; }) == 1,
+                    "restore with a pending power loss");
+            world.block_events.push_back({base, blocks::piston(D::east, sticky).type(), piston_event::retract, 5});
+            Host cold(version, player_rules, &state);
+            cold.join();
+            cold.tick();
+            const auto frames = cold.selected({cold.packet("block_event")});
+            require(frames == std::vector<Bytes>{piston_event_frame(cold, base, D::east, sticky, 2)},
+                    "a live or reloaded extension must be visible on the first withdrawal");
+            cold.sessions.publish(*cold.engine, cold.out);
+            cold.out.flush();
+            require(cold.selected({cold.packet("block_event")}).empty(), "a frozen publication does not repeat the pulse");
+        }
+    }
+}
+
+CIRCUIT_TEST("piston interruption inspects earlier roots once and rejects stale payloads") {
+    using enum TraceKind;
+    constexpr auto phase = Phase::block_events;
+    constexpr BlockPos base{5, 5, 5}, front{6, 5, 5}, load{7, 5, 5};
+    constexpr auto type = static_cast<std::uint64_t>(BlockType::piston);
+    constexpr auto piston = blocks::piston(D::east), extended = piston.with_flag(true);
+    constexpr auto moving = blocks::moving_piston(D::east, false);
+    enum Mode { payload, head, pulling, wrong_way, unloaded, other_level, before, restored, later, no_write,
+                earlier, no_source, wrong_head, superseded, repeated };
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (Mode mode : {payload, head, pulling, wrong_way, unloaded, other_level, before, restored, later, no_write,
+                          earlier, no_source, wrong_head, superseded, repeated}) {
+            Host h(version, player_rules);
+            h.join();
+            h.tick();
+            h.tick();
+            h.selected({});
+            Projection x(*h.engine);
+            const bool pushes = mode >= earlier && mode <= superseded;
+            if (!pushes) x.sampled[load] = {mode == wrong_way ? D::west : D::east, mode != pulling, mode == head};
+            if (mode == unloaded) x.unloaded = load;
+            x.records.push_back({{3, Phase::commands, 0, 0}, block_event_queued, base, type, 1, 5});
+            if (mode == before || mode == other_level || mode == restored) {
+                x.records.push_back({{3, Phase::commands, 0, 1}, block_changed, load, moving.raw(), 0});
+                if (mode == other_level) x.records.back().dimension = DimensionId::the_nether;
+                if (mode == restored) x.records.push_back({{3, Phase::commands, 0, 2}, block_changed, load, 0, moving.raw()});
+            }
+            if (pushes) {
+                const auto dir = mode == wrong_head ? D::west : D::east;
+                x.records.push_back({{3, phase, 0, 0}, block_event_executed, base, type, 0, 1});
+                x.records.push_back({{3, phase, 0, 1}, block_changed, load, 0, blocks::moving_piston(dir, false).raw()});
+                x.records.push_back({{3, phase, 0, 2}, block_changed, front,
+                                     mode == no_source ? 0u : blocks::stone().raw(), moving.raw()});
+                x.records.push_back({{3, phase, 0, 3}, block_changed, base, piston.raw(), extended.raw()});
+                if (mode == superseded) x.records.push_back({{3, phase, 1, 0}, block_changed, load, moving.raw(), 0});
+            }
+            x.records.push_back({{3, phase, 2, 0}, block_event_executed, base, type, 1, 1});
+            if (mode != no_write) x.records.push_back({{3, phase, 2, 1}, block_changed, base, extended.raw(), moving.raw()});
+            if (mode == later || mode == repeated) x.records.push_back({{3, phase, 2, 2}, block_changed, load, moving.raw(), 0});
+            if (mode == repeated) {
+                x.records.push_back({{3, phase, 3, 0}, block_event_queued, base, type, 1, 5});
+                x.records.push_back({{3, phase, 4, 0}, block_event_executed, base, type, 1, 1});
+                x.records.push_back({{3, phase, 4, 1}, block_changed, base, extended.raw(), moving.raw()});
+            }
+            std::vector<TraceRecord> observed;
+            h.sessions.publish(x, h.out, [&](const auto& e) { observed.push_back(e); });
+            h.out.flush();
+            require(x.records == observed, "the observer receives the original event and write order");
+            require(x.queries == (mode == no_write || mode == unloaded ? std::vector<BlockPos>{} : std::vector{load}),
+                    "a single sample independent of repeated withdrawals");
+            std::vector<Bytes> expected;
+            if (pushes) expected.push_back(piston_event_frame(h, base, D::east, false, 0));
+            const bool interrupted = mode == payload || mode == other_level || mode == later || mode == earlier || mode == repeated;
+            if (mode != no_write) expected.push_back(piston_event_frame(h, base, D::east, false, interrupted ? 2 : 1));
+            if (mode == repeated) expected.push_back(piston_event_frame(h, base, D::east, false, 1));
+            require(h.selected({h.packet("block_event")}) == expected, "actual earlier movement only");
+        }
+    }
+}
 
 CIRCUIT_TEST("piston projection requires a matching execution root and keeps unrelated or superseding writes") {
     using enum TraceKind;

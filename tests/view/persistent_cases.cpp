@@ -476,8 +476,8 @@ CIRCUIT_TEST("persistent view snapshots the complete transient stack at birth an
 }
 
 CIRCUIT_TEST("bucket use pairs across one inbox cutoff only for the same uninterrupted hand") {
-    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
-        Host h(version, player_rules, nullptr, 1, true);
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {identity_rules, player_rules}) {
+        Host h(version, rules, nullptr, 1, true);
         h.join();
         h.tick();
         h.give(36, items::water_bucket);
@@ -491,8 +491,8 @@ CIRCUIT_TEST("bucket use pairs across one inbox cutoff only for the same uninter
                          .boolean(false).boolean(false).varint(++sequence).take());
             h.tick();
         };
-        const auto use = [&](int hand) {
-            h.input(h.play("use_item").varint(hand).varint(++sequence).f32(0).f32(0).take());
+        const auto use = [&](int hand, float pitch = 0) {
+            h.input(h.play("use_item").varint(hand).varint(++sequence).f32(0).f32(pitch).take());
             h.tick();
         };
         click();
@@ -513,7 +513,7 @@ CIRCUIT_TEST("bucket use pairs across one inbox cutoff only for the same uninter
         require(h.engine->block(level, {0, 0, 2}) == blocks::air(), "turning away cancels the hit");
         click();
         h.input(h.play("move_player_pos").f64(0.5).f64(0).f64(0.5).u8(1).take());
-        use(0);
+        use(0, rules == player_rules ? 39 : 0);
         const auto inv = h.engine->player(player);
         require(h.engine->block(level, {0, 0, 2})->is(BlockType::water) &&
                 inv->slots[36].item == items::bucket && inv->slots[45].item == items::water_bucket,

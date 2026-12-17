@@ -14,6 +14,18 @@ namespace {
 constexpr auto level = DimensionId::overworld;
 protocol::WirePosition wire_pos(BlockPos p) { return {p.x, p.y, p.z}; }
 
+std::span<const TraceRecord> event_root(std::span<const TraceRecord> events) {
+    const auto& e = events.front();
+    std::size_t end = 1;
+    while (end < events.size()) {
+        const auto& next = events[end];
+        if (next.key.tick != e.key.tick || next.key.phase != e.key.phase || next.key.level != e.key.level ||
+            next.key.root != e.key.root || next.kind == TraceKind::block_event_executed) break;
+        ++end;
+    }
+    return events.first(end);
+}
+
 // A matching block type is also recorded for cancelled and obstructed
 // events. Only the corresponding base transition in this root proves a
 // movement. The final block can already belong to a different event.
@@ -56,6 +68,76 @@ void Sessions::correct(const runtime::Engine& engine, net::Outbox& out, ConnId t
     if (const auto state = engine.block(level, at)) out.send(to, wire_.block_update(wire_pos(at), palette().wire(*state)));
 }
 
+// Reconstruct the few payload cells that can change the action byte.
+// The terminal world may already have settled or overwritten the load.
+void Sessions::short_pulses(const runtime::Engine& engine, std::span<PistonAction> actions) {
+    struct Load {
+        std::optional<Direction> facing;
+        std::optional<std::size_t> vacated;
+    };
+    const std::span events{engine.events()};
+    std::map<BlockPos, Load> loads;
+    std::size_t last{};
+    for (const auto& action : actions) {
+        if (action.code != gameplay::piston_event::retract) continue;
+        last = action.event;
+        loads.try_emplace(events[last].pos.relative(action.facing, 2));
+    }
+    // A previously saved column can be loaded again before block events.
+    // Check present access, but take motion from the start of the tick.
+    for (auto it = loads.begin(); it != loads.end();) {
+        if (!engine.block(level, it->first)) {
+            it = loads.erase(it);
+            continue;
+        }
+        const auto motion = engine.piston_motion_at_start(level, it->first);
+        if (motion && motion->extending && !motion->source) it->second.facing = motion->facing;
+        ++it;
+    }
+    if (loads.empty()) return;
+    std::size_t next{};
+    for (auto& action : actions) {
+        // Any earlier write invalidates the old payload, even if a later
+        // write restores the same block state.
+        while (next < action.event) {
+            const auto& w = events[next++];
+            if (w.kind != TraceKind::block_changed || w.dimension != level) continue;
+            if (auto it = loads.find(w.pos); it != loads.end()) it->second.facing.reset();
+        }
+        const auto& event = events[next];
+        const auto facing = action.facing;
+        if (action.code == gameplay::piston_event::retract) {
+            const auto it = loads.find(event.pos.relative(facing, 2));
+            if (it != loads.end() && it->second.facing == facing) action.code = 2;
+            if (next == last) break;
+            continue;
+        }
+        // An earlier extension can introduce a new payload. Require both
+        // the destination and its displaced block in the same proved root.
+        const auto root = event_root(events.subspan(next));
+        const auto head = event.pos.relative(facing);
+        const bool sticky = event.a == static_cast<std::uint64_t>(gameplay::BlockType::sticky_piston);
+        for (const auto& w : root) {
+            if (w.kind != TraceKind::block_changed || w.dimension != level) continue;
+            const auto it = loads.find(w.pos.relative(facing));
+            if (it == loads.end()) continue;
+            const auto before = gameplay::BlockState::decode(static_cast<std::uint32_t>(w.a));
+            if (!before || before->is_air() || before->is(gameplay::BlockType::moving_piston)) continue;
+            if (w.b == gameplay::blocks::air().raw() || w.b == gameplay::blocks::moving_piston(facing, w.pos == head && sticky).raw())
+                it->second.vacated = next;
+        }
+        for (const auto& w : root) {
+            if (w.kind != TraceKind::block_changed || w.dimension != level) continue;
+            const auto it = loads.find(w.pos);
+            if (it == loads.end()) continue;
+            it->second.facing.reset();
+            if (w.pos != head && it->second.vacated == next && w.b == gameplay::blocks::moving_piston(facing, false).raw())
+                it->second.facing = facing;
+        }
+        next += root.size();
+    }
+}
+
 void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch,
                       std::vector<PistonAction>& pistons) {
     const auto beacon = [&](BlockPos pos, int levels) {
@@ -90,17 +172,10 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (e.key.level != static_cast<std::uint8_t>(level)) break;
             if (e.dimension != level) { ++i; continue; }
             if (e.kind == TraceKind::block_event_executed && e.key.phase == Phase::block_events) {
-                auto end = i + 1;
-                while (end < events.size()) {
-                    const auto& next = events[end];
-                    if (next.key.tick != e.key.tick || next.key.phase != e.key.phase || next.key.level != e.key.level ||
-                        next.key.root != e.key.root || next.kind == TraceKind::block_event_executed) break;
-                    ++end;
-                }
-                const auto root = events.subspan(i, end - i);
+                const auto root = event_root(events.subspan(i));
                 if (const auto facing = movement(root)) {
                     const auto action = pistons.size();
-                    pistons.push_back({i, *facing, {}});
+                    pistons.push_back({i, *facing, static_cast<std::uint8_t>(e.b), {}});
                     const bool pull = e.b == gameplay::piston_event::retract;
                     std::set<BlockPos> affected{e.pos, e.pos.relative(*facing)};
                     for (const auto& w : root) {
@@ -113,7 +188,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                         if (affected.contains(w.pos)) writes[w.pos] = {action, w.b};
                         else writes.erase(w.pos);
                     }
-                    i = end;
+                    i += root.size();
                     continue;
                 }
             }
@@ -123,6 +198,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             }
             ++i;
         }
+        if (!pistons.empty() && !players_.empty()) short_pulses(engine, pistons);
     }
     const auto send = [&](std::optional<std::size_t> action, std::vector<ConnId> ids, const protocol::Writer& packet) {
         auto frame = out.share(packet.bytes());

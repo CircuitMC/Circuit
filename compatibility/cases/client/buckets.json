@@ -1,10 +1,9 @@
 {
   "kind": "black_box",
   "versions": [
-    "java-1.21.4",
-    "java-1.21.8"
+    "java-1.21.4"
   ],
-  "location": "external: circuit-clienttest/buckets.js; tests/server/server_tests.cpp, tests/rules/rules_tests.cpp",
-  "status": "passing",
-  "description": "Empty buckets used along the player's view on a water source, flowing water, a lava source and a waterlogged slab; water buckets on the floor, a bottom slab, a double slab and into a lava source; lava buckets on the floor, a bottom slab and into a water source; a bucket used looking at the sky; creative and survival inventories, one and two buckets: 32 results identical with both official servers"
+  "location": "external: circuit-clienttest/buckets.js",
+  "status": "failing",
+  "description": "Compare all 28 rows for water and lava, including empty and filled buckets, pouring on slabs, looking at the sky and inventory changes in creative and survival. Earlier differences on rows 2 and 10 showed water at level 4 where the official server showed air. Those rows matched on all three rechecks. The first release run matched all 28 rows. A repeat with the same executable matched 27. On row 15 the client saw air above a double oak slab instead of a water source. A debug run matched all 28 rows. The cause remains unknown."
 }

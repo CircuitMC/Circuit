@@ -272,16 +272,17 @@ void drop_milk(RuleContext& ctx, Vec3 position, float yaw, float pitch, std::uin
     detail::record_spawn(ctx, ctx.spawn_entity(drop), drop);
 }
 
+enum class AnimalAction { milk, feed, inspect_hand };
+
 struct AnimalContact {
     const Entity& target;
     const PlayerInventory& inventory;
     Vec3 eye;
     std::uint8_t slot;
+    AnimalAction action;
 };
 
-template<class Action>
-Result<AnimalContact> animal_contact(RuleContext& ctx, const Action& c, const AvatarPoses* poses) {
-    constexpr bool feeding = std::is_same_v<Action, contracts::PlayerFeedAnimal>;
+Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const AvatarPoses* poses, AnimalAction requested) {
     if (!poses) return std::unexpected(ErrorCode::not_usable);
     const auto presence = ctx.presence_of(c.player);
     if (!presence || presence->spectator) return std::unexpected(ErrorCode::not_usable);
@@ -289,8 +290,9 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const Action& c, const Av
     if (pose != 0 && pose != 5) return std::unexpected(ErrorCode::unsupported);
     const auto* animal = ctx.peek_entity(c.target);
     if (!animal || animal->returns || !animal_species(animal->kind) || !animal->animal().no_gravity ||
-        !animal->animal().timers.no_ai || (!feeding && (animal->kind != EntityKind::cow || animal->animal().timers.age < 0)))
-        return std::unexpected(ErrorCode::not_usable);
+        !animal->animal().timers.no_ai) return std::unexpected(ErrorCode::not_usable);
+    const bool adult_cow = animal->kind == EntityKind::cow && animal->animal().timers.age >= 0;
+    if (requested == AnimalAction::milk && !adult_cow) return std::unexpected(ErrorCode::not_usable);
     if (auto ok = check_loaded(ctx, contracts::block_of(animal->position)); !ok) return std::unexpected(ok.error());
     const auto box = detail::entity_box(*animal);
     const auto* inv = ctx.peek_player(c.player);
@@ -303,9 +305,12 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const Action& c, const Av
     const std::uint8_t selected = contracts::hotbar_first + a.held;
     const auto slot = c.hand ? contracts::offhand_slot : selected;
     const auto& held = inv->slots[slot];
-    const auto food = animal->kind == EntityKind::chicken ? items::wheat_seeds : items::wheat;
-    if (held.item != (feeding ? food : items::bucket) || !valid_stack(held) || held.damage || !held.components.empty())
-        return std::unexpected(ErrorCode::not_usable);
+    if (!valid_stack(held) || held.damage || !held.components.empty()) return std::unexpected(ErrorCode::not_usable);
+    const bool milk = requested != AnimalAction::feed && adult_cow && held.item == items::bucket;
+    const bool feed = requested != AnimalAction::milk &&
+        ((animal->kind == EntityKind::chicken && held.item == items::wheat_seeds) ||
+         ((animal->kind == EntityKind::cow || animal->kind == EntityKind::sheep) && held.item == items::wheat));
+    if (!milk && !feed) return std::unexpected(ErrorCode::not_usable);
 
     // Eye height and actor dimensions are widened from floats. Exact
     // equality at the nearest point is out of reach in both modes.
@@ -315,12 +320,16 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const Action& c, const Av
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
     if (dx * dx + dy * dy + dz * dz >= (creative ? 64.0 : 36.0)) return std::unexpected(ErrorCode::not_usable);
 
-    return AnimalContact{*animal, *inv, eye, slot};
+    return AnimalContact{*animal, *inv, eye, slot, milk ? AnimalAction::milk : AnimalAction::feed};
 }
 
+Plan feed_animal(RuleContext&, contracts::PlayerKey, const AnimalContact&);
+
 Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPoses* poses, std::uint64_t admission) {
-    const auto contact = animal_contact(ctx, c, poses);
+    const auto requested = c.inspect_hand ? AnimalAction::inspect_hand : AnimalAction::milk;
+    const auto contact = animal_contact(ctx, c, poses, requested);
     if (!contact) return std::unexpected(contact.error());
+    if (contact->action == AnimalAction::feed) return feed_animal(ctx, c.player, *contact);
     const auto* inv = &contact->inventory;
     const auto slot = contact->slot;
     const auto& held = inv->slots[slot];
@@ -373,9 +382,13 @@ bool feed_juvenile(AnimalPayload& payload) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::PlayerFeedAnimal& c, const AvatarPoses* poses) {
-    const auto contact = animal_contact(ctx, c, poses);
+    const auto contact = animal_contact(ctx, c, poses, AnimalAction::feed);
     if (!contact) return std::unexpected(contact.error());
-    const auto& target = contact->target;
+    return feed_animal(ctx, c.player, *contact);
+}
+
+Plan feed_animal(RuleContext& ctx, contracts::PlayerKey player, const AnimalContact& contact) {
+    const auto& target = contact.target;
     auto next = target.animal();
     const auto age = next.timers.age;
     if (age > 0 || (age == 0 && next.timers.in_love > 0)) return std::unexpected(ErrorCode::not_usable);
@@ -390,17 +403,17 @@ Plan plan(RuleContext& ctx, const contracts::PlayerFeedAnimal& c, const AvatarPo
             feet = detail::mature_position(ctx, start, *animal_species(target.kind));
     } else {
         next.timers.in_love = 600;
-        next.love_cause = c.player;
+        next.love_cause = player;
     }
-    const bool consume = contact->inventory.avatar->game_mode == 0;
-    return [&ctx, c, slot = contact->slot, next, start, feet, consume] {
+    const bool consume = contact.inventory.avatar->game_mode == 0;
+    return [&ctx, player, id = target.id, slot = contact.slot, next, start, feet, consume] {
         if (consume) {
-            auto& inv = ctx.player(c.player);
+            auto& inv = ctx.player(player);
             if (--inv.slots[slot].count == 0) inv.slots[slot] = {};
             detail::record_slot(ctx, inv, slot);
         }
-        if (feet != start) ctx.relocate_entity(c.target, feet);
-        ctx.entity(c.target)->animal() = next;
+        if (feet != start) ctx.relocate_entity(id, feet);
+        ctx.entity(id)->animal() = next;
     };
 }
 
@@ -1018,7 +1031,23 @@ Plan plan(RuleContext& ctx, const contracts::KnowRecipes& c) {
         known = std::move(out);
     };
 }
-Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c) { return detail::plan_use_item(ctx, c); }
+Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses* poses) {
+    if (!c.trace_view) return detail::plan_use_item(ctx, c);
+    const auto* inv = ctx.peek_player(c.player);
+    const auto presence = ctx.presence_of(c.player);
+    if (!poses || !inv || !inv->avatar || !presence || presence->spectator) return std::unexpected(ErrorCode::not_usable);
+    const auto& a = *inv->avatar;
+    if (a.living.dead || a.living.health <= 0 || a.dimension != ctx.dimension() || a.position != presence->position ||
+        a.held > 8 || a.held != presence->held || (a.game_mode != 0 && a.game_mode != 1))
+        return std::unexpected(ErrorCode::not_usable);
+    // Position and forced pose belong to the simulation. The use packet
+    // supplies its own rotation, independent of the last movement packet.
+    const auto pose = poses->get(c.player).pose.id();
+    auto live = c;
+    live.eye = a.position;
+    live.eye.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+    return detail::plan_use_item(ctx, live);
+}
 
 // The name a player types into their anvil window: the result follows it.
 Plan plan(RuleContext& ctx, const contracts::RenameItem& c) {
@@ -1108,6 +1137,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     const auto planned = std::visit(overloaded{
         [&](const contracts::PlayerUseAnimal& body) { return plan(ctx, body, poses, command.admission); },
         [&](const contracts::PlayerFeedAnimal& body) { return plan(ctx, body, poses); },
+        [&](const contracts::PlayerUseItem& body) { return plan(ctx, body, poses); },
         [&](const auto& body) { return plan(ctx, body); }
     }, command.body);
     if (!planned) {

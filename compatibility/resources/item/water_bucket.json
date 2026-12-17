@@ -10,6 +10,7 @@
     "trace/dispenser_tnt_rule",
     "trace/dispenser_buckets",
     "client/buckets",
+    "observation/buckets/filled_772",
     "trace/waterlogged_flow"
   ]
 }

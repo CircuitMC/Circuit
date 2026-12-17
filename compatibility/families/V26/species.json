@@ -8,16 +8,19 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "The v14 player rules support a stationary subset of chickens, cows and white unsheared sheep. Active ticks advance age, love and chicken egg timers. Native checkpoints retain identities and timers across reloads. See docs/ANIMAL_STATE.md.",
+  "note": "The v14 player rules support a stationary subset of chickens, cows and white unsheared sheep. Active ticks advance age, love and chicken egg timers. Native checkpoints retain identities and timers across reloads. Explicit feeding accepts plain wheat for cows and sheep and wheat seeds for chickens. See docs/ANIMAL_STATE.md.",
   "deviations": [
     "The stationary model does not cover breeding, taming, natural spawning, navigation, general AI or movement under external forces. Anvil export of these animals is rejected.",
     "Egg launch randomness differs. In each release, 12 first movements crossed a column in Circuit and 9 in the official sample. Random intervals and exact trajectories are outside the matched fields.",
-    "Native entity IDs can change on return. Rejoin packet repetition and visibility timing differ. The scoped local command subset does not cover general entity data or feedback."
+    "Native entity IDs can change on return. Rejoin packet repetition and visibility timing differ. The scoped local command subset does not cover general entity data or feedback.",
+    "The feeding observations cover explicit engine inputs. Automatic selection between feeding and milking has not been verified."
   ],
   "cases": [
     "observation/animals/timers_769",
     "observation/animals/stationary_769",
     "observation/animals/timers_772",
-    "observation/animals/stationary_772"
+    "observation/animals/stationary_772",
+    "observation/animals/feeding_769",
+    "observation/animals/feeding_772"
   ]
 }

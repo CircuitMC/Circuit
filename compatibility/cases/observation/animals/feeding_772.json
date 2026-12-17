@@ -1,0 +1,9 @@
+{
+  "kind": "round_trip",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "location": "tests/storage/player_action_cases.cpp and docs/ANIMAL_STATE.md",
+  "status": "passing",
+  "description": "Replay 198 stationary animal histories, 66 each for cows, sheep and chickens. Compare explicit feeding in a loaded column both without an active animal tick and independently with one. Check the hands, age, forced growth, love timer and optional player UUID, including a native restart. These comparisons do not exercise automatic client routing."
+}

@@ -1,0 +1,12 @@
+{
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "The current v14 offline path checks plain messages, visibility and empty history acknowledgements. Hidden chat blocks messages and commands. Other commands retain local authorization.",
+  "deviations": [
+    "Signed chat, authenticated sessions, external filtering and spam enforcement are outside the comparison. The local permission policy gives a different reply to a non-operator difficulty query."
+  ],
+  "cases": [
+    "observation/chat/offline_769",
+    "observation/chat/offline_772"
+  ]
+}

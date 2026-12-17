@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4"
+  ],
+  "location": "tests/view/milk_cases.cpp and tests/storage/player_action_cases.cpp",
+  "status": "passing",
+  "description": "Compare 12 interactions in 10 groups with one world step per group. Check seven slot updates, both hands, repeated use, point followed by generic use, and reach from the preceding posture. A point alone, a missing target, a calf and a sheep yield no milk. The delayed pair under a frozen clock has a separate failing case."
+}

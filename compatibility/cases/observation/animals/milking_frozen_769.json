@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4"
+  ],
+  "location": "tests/view/milk_cases.cpp and src/view/sessions.cpp",
+  "status": "failing",
+  "description": "A crouching player uses a stack of 16 empty buckets on an adult cow twice, with a delay while the world clock is frozen. The official server sends four slot updates, including the intermediate count of 15. Circuit sends three when the world steps, reducing the stack directly to 14. Both end with two milk buckets."
+}

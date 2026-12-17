@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "block_ray.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/physics.hpp>
-#include <array>
 #include <cmath>
-#include <optional>
 
 // Arrows and snowballs, as both official servers move them (checked against
 // their traces; minecraft.wiki "Arrow", "Snowball").
@@ -30,83 +29,6 @@ constexpr double arrow_gravity = 0.05;
 constexpr double snowball_gravity = 0.03;
 constexpr double inset = static_cast<double>(0.05f);
 constexpr std::int32_t arrow_despawn_life = 1200;
-
-struct Hit {
-    Vec3 at;
-    BlockPos block;
-    int axis{}; // of the face hit
-};
-
-// Where the segment from `from` to `to` first meets a block's collision
-// box, visiting the cells it passes through in order.
-std::optional<Hit> clip(RuleContext& ctx, Vec3 from, Vec3 to) {
-    const auto& release = ctx.bundle().schema.content_release;
-    const std::array<double, 3> start{from.x, from.y, from.z}, delta{to.x - from.x, to.y - from.y, to.z - from.z};
-    std::array<std::int32_t, 3> cell{static_cast<std::int32_t>(std::floor(from.x)), static_cast<std::int32_t>(std::floor(from.y)),
-                                     static_cast<std::int32_t>(std::floor(from.z))};
-    const std::array<std::int32_t, 3> last{static_cast<std::int32_t>(std::floor(to.x)), static_cast<std::int32_t>(std::floor(to.y)),
-                                           static_cast<std::int32_t>(std::floor(to.z))};
-    std::array<int, 3> step{};
-    std::array<double, 3> t_max{}, t_delta{};
-    for (int i = 0; i < 3; ++i) {
-        step[i] = delta[i] > 0.0 ? 1 : delta[i] < 0.0 ? -1 : 0;
-        if (step[i] == 0) {
-            t_max[i] = t_delta[i] = 2.0;
-            continue;
-        }
-        const double boundary = step[i] > 0 ? std::floor(start[i]) + 1.0 : std::floor(start[i]);
-        t_max[i] = (boundary - start[i]) / delta[i];
-        t_delta[i] = static_cast<double>(step[i]) / delta[i];
-    }
-    for (int guard = 0; guard < 4096; ++guard) {
-        const BlockPos p{cell[0], cell[1], cell[2]};
-        const auto s = ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
-        if (!s.is_air()) {
-            std::optional<double> best;
-            int axis = 0;
-            const auto boxes = s.is_unloaded() ? std::span<const registry::Box>{} : physics::collision_boxes(s, release);
-            for (const auto& b : boxes) {
-                const std::array<double, 3> low{p.x + b.min_x, p.y + b.min_y, p.z + b.min_z};
-                const std::array<double, 3> high{p.x + b.max_x, p.y + b.max_y, p.z + b.max_z};
-                double t0 = 0.0, t1 = 1.0;
-                int entered = -1;
-                bool inside = true, missed = false;
-                for (int i = 0; i < 3 && !missed; ++i) {
-                    if (delta[i] == 0.0) {
-                        if (start[i] < low[i] || start[i] > high[i]) missed = true;
-                        inside = inside && start[i] > low[i] && start[i] < high[i];
-                        continue;
-                    }
-                    double ta = (low[i] - start[i]) / delta[i], tb = (high[i] - start[i]) / delta[i];
-                    if (ta > tb) std::swap(ta, tb);
-                    inside = inside && ta < 0.0;
-                    if (ta > t0) t0 = ta, entered = i;
-                    t1 = std::min(t1, tb);
-                    if (t0 > t1) missed = true;
-                }
-                if (missed) continue;
-                // A segment that starts inside a box hits it at once.
-                const double t = inside ? 0.001 : t0;
-                if (!best || t < *best) {
-                    best = t;
-                    // Inside: the face its main motion leads to.
-                    axis = entered >= 0 ? entered
-                         : std::abs(delta[0]) >= std::abs(delta[1]) && std::abs(delta[0]) >= std::abs(delta[2]) ? 0
-                         : std::abs(delta[1]) >= std::abs(delta[2])                                         ? 1
-                                                                                                           : 2;
-                }
-            }
-            if (best)
-                return Hit{{from.x + *best * delta[0], from.y + *best * delta[1], from.z + *best * delta[2]}, p, axis};
-        }
-        if (cell == last) return std::nullopt;
-        const int axis = t_max[0] <= t_max[1] ? (t_max[0] <= t_max[2] ? 0 : 2) : (t_max[1] <= t_max[2] ? 1 : 2);
-        if (t_max[axis] > 1.0) return std::nullopt;
-        cell[axis] += step[axis];
-        t_max[axis] += t_delta[axis];
-    }
-    return std::nullopt;
-}
 
 double sign(double v) { return v > 0.0 ? 1.0 : v < 0.0 ? -1.0 : 0.0; }
 
@@ -184,7 +106,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     };
     const auto start = e.position;
     const Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
-    if (const auto hit = clip(ctx, start, to)) {
+    if (const auto hit = first_block(ctx, start, to, RayPurpose::projectile)) {
         const Vec3 at{hit->at.x - sign(e.velocity.x) * inset, hit->at.y - sign(e.velocity.y) * inset, hit->at.z - sign(e.velocity.z) * inset};
         e.velocity = {};
         e.arrow().in_ground = true;
@@ -219,7 +141,7 @@ void run_snowball(RuleContext& ctx, EntityId id, Entity& e) {
     e.velocity = {e.velocity.x * drag, (e.velocity.y - snowball_gravity) * drag, e.velocity.z * drag};
     const auto start = e.position;
     const Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
-    if (const auto hit = clip(ctx, start, to)) {
+    if (const auto hit = first_block(ctx, start, to, RayPurpose::projectile)) {
         moved(ctx, id, start, hit->at);
         target_hit(ctx, hit->block, hit->at, hit->axis, false);
         dripleaf_hit(ctx, hit->block);

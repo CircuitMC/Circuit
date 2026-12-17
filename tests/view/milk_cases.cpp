@@ -60,7 +60,7 @@ CIRCUIT_TEST("milk resolves the observed animal once per generic use and emits o
         const auto first = h.queue.next_admission();
         prefix(h);
         auto commands = h.queue.drain();
-        const PlayerUseAnimal expected{player, {1}, 0};
+        const PlayerUseAnimal expected{player, {1}, 0, true};
         require(commands == std::vector<Command>{{first, expected}, {first + 1, expected}},
                 "point and generic followed by a second generic");
         const TickInput tick{h.engine->time() + 1, commands};
@@ -153,10 +153,15 @@ CIRCUIT_TEST("milk rejects retired identities, immature animals, spectators and 
         require(h.engine->player(player)->slots[36] == bucket && inventory(h).empty(), "no milk from a calf");
         h.tick({RemoveEntity{{1}}, SpawnAnimal{AnimalSpecies::sheep, near_cow}});
         const auto sheep = arrival(h);
-        use(h, sheep, true);
+        use(h, INT32_MAX, true);
         use(h, old, true);
         prefix(h);
         require(!h.queue.size() && !h.sessions.find(h.id)->sneaking, "ignored input cannot change posture");
+        use(h, sheep);
+        prefix(h);
+        require(h.queue.size() == 1, "a sheep is a possible feeding target");
+        h.tick();
+        require(h.engine->player(player)->slots[36] == bucket && inventory(h).empty(), "a sheep cannot be milked");
         h.tick({SpawnAnimal{AnimalSpecies::cow, near_cow}});
         const auto id = arrival(h);
         require(id != sheep && id != old, "retired numbers are not recycled");

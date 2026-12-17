@@ -24,6 +24,7 @@
 // replaces a single empty bucket in the hand, or goes into the inventory
 // (where it does not fit, it drops at the player). A creative player keeps
 // the empty bucket and gets the filled one unless they have one already.
+#include "block_ray.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/equipment.hpp>
 #include <cmath>
@@ -129,7 +130,7 @@ std::optional<double> enters(Vec3 a, Vec3 b, Vec3 lo, Vec3 hi) {
 
 // The first cell whose fluid source the segment from `a` to `b` meets, by
 // the cells it passes through in order.
-std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b) {
+std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b, bool trace_view) {
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
     BlockPos p{cell(a.x), cell(a.y), cell(a.z)};
     const BlockPos last{cell(b.x), cell(b.y), cell(b.z)};
@@ -144,12 +145,15 @@ std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b) {
         next[i] = d[i] > 0 ? (c + 1 - start[i]) / d[i] : d[i] < 0 ? (c - start[i]) / d[i] : INFINITY;
     }
     for (int guard = 0; guard < 256; ++guard) {
+        if (trace_view && !contracts::within_border(p)) return std::nullopt;
         if (!ctx.world().contains_y(p.y)) {
             if ((step[1] >= 0 && p.y >= ctx.world().min_y + ctx.world().height) || (step[1] <= 0 && p.y < ctx.world().min_y)) return std::nullopt;
         } else if (const auto s = ctx.block(p); !s.is_unloaded()) {
-            if (const auto h = fluid_height(ctx, p, s))
-                if (enters(a, b, {double(p.x), double(p.y), double(p.z)}, {p.x + 1.0, p.y + *h, p.z + 1.0})) return p;
-        }
+            if (const auto h = fluid_height(ctx, p, s)) {
+                const auto t = enters(a, b, {double(p.x), double(p.y), double(p.z)}, {p.x + 1.0, p.y + *h, p.z + 1.0});
+                if (t && (!trace_view || *t < 1.0)) return p;
+            }
+        } else if (trace_view) return std::nullopt;
         if (p == last) return std::nullopt;
         const int axis = next[0] <= next[1] && next[0] <= next[2] ? 0 : next[1] <= next[2] ? 1 : 2;
         if (next[axis] > 1.0) return std::nullopt;
@@ -163,6 +167,12 @@ std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b) {
 Vec3 view(float yaw, float pitch) {
     const double y = yaw * std::numbers::pi / 180.0, p = pitch * std::numbers::pi / 180.0;
     return {-std::sin(y) * std::cos(p), -std::sin(p), std::cos(y) * std::cos(p)};
+}
+
+Direction entry_face(int axis, Vec3 from, Vec3 to) {
+    if (axis == 0) return to.x > from.x ? Direction::west : Direction::east;
+    if (axis == 1) return to.y > from.y ? Direction::down : Direction::up;
+    return to.z > from.z ? Direction::north : Direction::south;
 }
 } // namespace
 
@@ -257,12 +267,27 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
             record_slot(ctx, inv, to);
         };
     }
-    if (held.item == items::bucket && !held.empty()) {
-        // The view goes as far as the block it meets.
-        auto to = end(c.reach);
-        if (c.hit) to = {c.hit->pos.x + c.hit->cursor_x, c.hit->pos.y + c.hit->cursor_y, c.hit->pos.z + c.hit->cursor_z};
-        auto target = fluid_on(ctx, c.eye, to);
-        if (!target && c.hit) target = c.hit->pos;
+    if (held.item == items::map && !held.empty()) return plan_use_empty_map(ctx, c);
+    const bool lava = held.item == items::lava_bucket;
+    if (held.empty() || (!lava && held.item != items::water_bucket && held.item != items::bucket))
+        return std::unexpected(ErrorCode::not_usable);
+
+    auto to = end(c.reach);
+    auto hit = c.hit;
+    if (c.trace_view) {
+        // Both releases exclude a face exactly at the interaction distance.
+        // Unknown cells end the search, including a search for a fluid source.
+        if (const auto contact = first_block(ctx, c.eye, to, RayPurpose::item); contact && contact->fraction < 1.0) {
+            if (in_world(ctx.world(), contact->block) && loaded(ctx, contact->block))
+                hit = contracts::BlockHit{contact->block, entry_face(contact->axis, c.eye, to)};
+            to = contact->at;
+        }
+    } else if (hit) {
+        to = {hit->pos.x + hit->cursor_x, hit->pos.y + hit->cursor_y, hit->pos.z + hit->cursor_z};
+    }
+    if (held.item == items::bucket) {
+        auto target = fluid_on(ctx, c.eye, to, c.trace_view);
+        if (!target && hit) target = hit->pos;
         if (!target || !loaded(ctx, *target) || !taken_from(ctx.block(*target))) return std::unexpected(ErrorCode::not_usable);
         return [&ctx, c, at = *target] {
             const auto filled = take_fluid(ctx, at);
@@ -289,14 +314,14 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
             }
         };
     }
-    if ((held.item == items::water_bucket || held.item == items::lava_bucket) && !held.empty()) {
-        if (!c.hit) return std::unexpected(ErrorCode::not_usable);
-        const bool lava = held.item == items::lava_bucket;
-        const auto at = c.hit->pos;
-        const auto beside = at.relative(c.hit->face);
+    if (hit) {
+        const auto at = hit->pos;
+        const auto beside = at.relative(hit->face);
         if (!loaded(ctx, at)) return std::unexpected(ErrorCode::not_usable);
         auto target = !lava && holds_liquid(ctx.block(at)) ? at : beside;
-        const auto pours = [&](BlockPos p) { return loaded(ctx, p) && pour_of(ctx.block(p), lava) != Pour::refused; };
+        const auto pours = [&](BlockPos p) {
+            return (!c.trace_view || contracts::within_border(p)) && loaded(ctx, p) && pour_of(ctx.block(p), lava) != Pour::refused;
+        };
         if (!pours(target)) {
             if (target == beside || !pours(beside)) return std::unexpected(ErrorCode::not_usable);
             target = beside;
@@ -309,7 +334,6 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
             record_slot(ctx, inv, c.slot);
         };
     }
-    if (held.item == items::map && !held.empty()) return plan_use_empty_map(ctx, c);
     return std::unexpected(ErrorCode::not_usable);
 }
 
