@@ -200,7 +200,7 @@ std::expected<std::vector<contracts::CommandBody>, std::string> forceload(const 
         i = end + 1;
     }
     const auto unsupported = std::format(
-        "command `{}`: only forceload add and remove, gamerule randomTickSpeed, summon, time set and weather with a duration are modeled",
+        "command `{}`: only forceload add and remove, gamerule randomTickSpeed or spawnChunkRadius, summon, time set and weather with a duration are modeled",
         command);
     if (!w.empty() && w[0] == "summon") {
         auto c = summon_command(command);
@@ -226,7 +226,7 @@ std::expected<std::vector<contracts::CommandBody>, std::string> forceload(const 
         const auto kind = w[1] == "clear" ? contracts::WeatherKind::clear : w[1] == "rain" ? contracts::WeatherKind::rain : contracts::WeatherKind::thunder;
         return std::vector<contracts::CommandBody>{contracts::SetWeather{kind, static_cast<std::int32_t>(*duration)}};
     }
-    if (w.size() == 3 && w[0] == "gamerule" && w[1] == "randomTickSpeed") {
+    if (w.size() == 3 && w[0] == "gamerule" && (w[1] == "randomTickSpeed" || w[1] == "spawnChunkRadius")) {
         std::int32_t v{};
         const auto [end, ec] = std::from_chars(w[2].data(), w[2].data() + w[2].size(), v);
         if (ec != std::errc{} || end != w[2].data() + w[2].size()) return std::unexpected(unsupported);
@@ -314,8 +314,7 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
     if (!found) return std::unexpected(report(Outcome::unsupported, std::format("no executable bundle for {}", f.game_version)));
     p.mapping = ContentMapping::for_game_version(found->schema.content_release);
     if (!p.mapping) return std::unexpected(report(Outcome::unsupported, std::format("no content mapping for {}", f.game_version)));
-    // A game rule the version lacks makes the scenario invalid there; a rule
-    // at its default changes nothing; any other value is not modeled.
+    // Reject unknown game rules and non-default values without a model.
     for (const auto& [name, value] : f.gamerules) {
         const auto* rule = found->schema.game_rule(name);
         if (!rule || rule->experimental)
@@ -323,9 +322,9 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
         const auto expected = rule->type == contracts::GameRuleType::boolean ? std::string(rule->default_value ? "true" : "false")
                                                                              : std::to_string(rule->default_value);
         // randomTickSpeed, tntExplodes, the day and weather cycles, the
-        // source conversions and fire's rules are world state the rules
-        // read; other rules are modeled only at their defaults.
-        if (name == "randomTickSpeed" || boolean_rule_read(name)) continue;
+        // source conversions and fire's rules affect the simulation.
+        // An explicit spawnChunkRadius also enables the origin ticket.
+        if (name == "randomTickSpeed" || name == "spawnChunkRadius" || boolean_rule_read(name)) continue;
         if (value != expected)
             return std::unexpected(report(Outcome::unsupported, std::format("game rule {}: the rules model only its default, {}", name, expected)));
     }
@@ -360,13 +359,22 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
     p.inputs[1].push_back({admission++, contracts::SetGameRule{"randomTickSpeed", 0}});
     p.inputs[1].push_back({admission++, contracts::SetGameRule{"doDaylightCycle", 0}});
     p.inputs[1].push_back({admission++, contracts::SetGameRule{"doWeatherCycle", 0}});
+    bool has_spawn = false;
     for (const auto& [name, value] : f.gamerules)
-        if (name == "randomTickSpeed") {
+        if (name == "randomTickSpeed" || name == "spawnChunkRadius") {
             std::int32_t v{};
             const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), v);
             if (ec != std::errc{} || end != value.data() + value.size())
-                return std::unexpected(report(Outcome::invalid, "game rule randomTickSpeed needs an integer"));
-            speed = v;
+                return std::unexpected(report(Outcome::invalid, std::format("game rule {} needs an integer", name)));
+            if (name == "randomTickSpeed") {
+                speed = v;
+            } else {
+                const contracts::SetGameRule rule{name, v};
+                if (!gameplay::check_game_rule(p.bundle, rule))
+                    return std::unexpected(report(Outcome::invalid, "spawnChunkRadius must be in 0-32"));
+                has_spawn = true;
+                p.inputs[1].push_back({admission++, rule});
+            }
         } else if (boolean_rule_read(name)) {
             if (value != "true" && value != "false")
                 return std::unexpected(report(Outcome::invalid, std::format("game rule {} needs true or false", name)));
@@ -384,6 +392,11 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
             auto bodies = forceload(a.command, forced, next_ticket);
             if (!bodies) return fail_line(a.line, bodies.error());
             for (auto& body : *bodies) {
+                if (const auto* rule = std::get_if<contracts::SetGameRule>(&body); rule && rule->name == "spawnChunkRadius") {
+                    if (!has_spawn) return fail_line(a.line, "declare the initial spawnChunkRadius in the header");
+                    if (!gameplay::check_game_rule(p.bundle, *rule))
+                        return std::unexpected(report(Outcome::invalid, std::format("line {}: spawnChunkRadius must be in 0-32", a.line)));
+                }
                 p.action_lines[admission] = a.line;
                 p.inputs[a.tick + 2].push_back({admission++, std::move(body)});
             }
@@ -458,6 +471,41 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
         }
         p.action_lines[admission] = a.line;
         p.inputs[a.tick + 2].push_back({admission++, std::move(body)});
+    }
+    // Only explicit spawn fixtures have an origin ticket. Appending the
+    // net transition after each tick's commands matches live admission
+    // and leaves the indices of deferred item components unchanged.
+    if (has_spawn) {
+        std::int32_t radius = 0;
+        const auto spawn = next_ticket;
+        std::map<std::uint64_t, std::size_t> lines;
+        std::uint64_t id = 1;
+        for (auto& [tick, commands] : p.inputs) {
+            auto next = radius;
+            std::uint64_t source = 0;
+            for (const auto& command : commands) {
+                const auto* rule = std::get_if<contracts::SetGameRule>(&command.body);
+                if (rule && rule->name == "spawnChunkRadius") {
+                    next = rule->value;
+                    source = command.admission;
+                }
+            }
+            if (next != radius) {
+                if (radius > 0) commands.push_back({source, contracts::RemoveTicket{spawn}});
+                if (next > 0)
+                    commands.push_back({source, contracts::AddTicket{spawn, {0, 0}, 0, contracts::TicketType::start,
+                                                                      static_cast<std::uint8_t>(32 - next)}});
+                radius = next;
+            }
+            // Replay admissions must increase across tick boundaries.
+            // Synthetic tickets inherit the last radius change's source line.
+            for (auto& command : commands) {
+                if (const auto pos = p.action_lines.find(command.admission); pos != p.action_lines.end())
+                    lines.emplace(id, pos->second);
+                command.admission = id++;
+            }
+        }
+        p.action_lines = std::move(lines);
     }
     if (!require_observations) return p;
     if (f.is_skeleton()) return std::unexpected(report(Outcome::invalid, "skeleton: record observations before evaluating"));
@@ -842,7 +890,20 @@ FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory)
     // their own as in v1.
     const bool merged = v2 && f.changes == ChangeMode::ordered;
     using ChunkKey2 = std::pair<std::int32_t, std::int32_t>;
-    std::map<ChunkKey2, std::string> expected_chunk_status, observed_chunk_status; // statuses so far
+    std::map<ChunkKey2, std::string> expected_chunk_status, observed_chunk_status;
+    if (f.observe_chunks) {
+        // Setup itself is outside the recording. Seed both sides from
+        // its tickets so the first unload cannot look like a no-op.
+        gameplay::TicketSet initial;
+        for (const auto& command : p.inputs.at(1)) {
+            const auto* ticket = std::get_if<contracts::AddTicket>(&command.body);
+            if (ticket && !initial.add(*ticket, contracts::DimensionId::overworld, 1, p.bundle.limits))
+                return report(Outcome::invalid, "invalid setup ticket");
+        }
+        for (const auto& [key, levels] : initial.levels())
+            expected_chunk_status[{key.pos.x, key.pos.z}] = chunk_status(static_cast<unsigned>(gameplay::status_of(levels.load)));
+        observed_chunk_status = expected_chunk_status;
+    }
     const auto observe = [&](Tick t) -> std::optional<FixtureReport> {
         std::vector<MappedChange> observed_changes;
         std::vector<EntityEvent> observed_entities;
