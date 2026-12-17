@@ -1093,6 +1093,28 @@ int main() {
         check(out);
     });
 
+    suite.run("Anvil refuses command-summoned items without inferring them from old counters", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const std::int16_t hp = selected.protocol == 769 ? 0 : 5;
+            auto state = anvil::import_world(drop_world(selected.data_version, hp, 0), selected).value().state;
+            auto& e = state.level(DimensionId::overworld).entities.front();
+            require(!e.command_summoned_item(), "historical counters have no new provenance");
+            e.item().command_summon = true;
+            const auto target = root / std::format("command-summon-{}", version);
+            const auto failed = anvil::export_world(state, selected, target);
+            require(!failed && failed.error().contains("command item origin") &&
+                    !fs::exists(target) && !fs::exists(target.string() + ".partial"), "no lossy export");
+            e.item().command_summon = false;
+            e.item().fire = -1;
+            anvil::export_world(state, selected, target).value();
+            const auto saved = anvil::import_world(target, selected).value();
+            const auto& item = saved.state.overworld().entities.front();
+            require(!item.command_summoned_item() && item.item().health == hp && item.item().fire == -1,
+                    "ordinary signed counters survive without inferring command origin");
+        }
+    });
+
     suite.run("Anvil preserves signed item health and fire counters on both releases", [&] {
         for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
             const auto& selected = **BundleRegistry::select_for_simulation(version);

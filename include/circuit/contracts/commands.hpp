@@ -6,6 +6,7 @@
 #include <circuit/contracts/version.hpp>
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -46,6 +47,7 @@ struct SpawnItem {
     ItemStack stack;
     std::uint16_t pickup_delay{}; // 0 to 32767 (never picked up)
     std::int32_t age{};           // -32768 (never ages) or 0 to 32767
+    bool command_summon{}; // explicitly summoned ordinary stack, distinct from a direct spawn
     bool operator==(const SpawnItem&) const = default;
 };
 // An entity summoned as /summon does it: of a type the rules support
@@ -631,9 +633,10 @@ struct Command {
     bool operator==(const Command&) const = default;
 };
 
-// Tags 59 through 62 require a player history. The corresponding direct
+// Tags 59 through 63 require a player history. The corresponding direct
 // writes and precomputed wear decisions keep their old behavior.
 [[nodiscard]] constexpr bool player_extension(const CommandBody& body) noexcept {
+    if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon;
     if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
     if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
@@ -642,6 +645,14 @@ struct Command {
 
 [[nodiscard]] inline bool valid_player_extension(const CommandBody& body, DimensionId dimension) noexcept {
     const bool level = valid_dimension(static_cast<std::uint8_t>(dimension));
+    if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon) {
+        // Supported launch speeds. Command text normalizes signed zeros before admission.
+        const auto speed = [](double v) { return std::abs(v) <= 1.0 && (v != 0.0 || !std::signbit(v)); };
+        const auto& v = item->velocity;
+        return level && within_border(item->position) && speed(v.x) && speed(v.y) && speed(v.z) &&
+               !item->stack.empty() && item->stack.count <= 64 && !item->stack.damage && item->stack.components.empty() &&
+               item->pickup_delay <= 32767 && item->age >= -32768 && item->age <= 32767;
+    }
     if (const auto* animal = std::get_if<SpawnAnimal>(&body))
         return level && valid_animal(animal->species, animal->egg_lay_time.has_value()) && within_border(animal->position);
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) {

@@ -35,6 +35,27 @@ Entity of(EntityKind kind) {
     return e;
 }
 
+CIRCUIT_TEST("command-summoned items remain item-specific across field projections") {
+    const ItemPayload direct{{items::stone, 1}, 3, 4, -1, 12, {3.5f, -2.0f}};
+    require(!direct.command_summon && direct.rotation == ItemRotation{3.5f, -2.0f} && direct.pickup_delay == 12,
+            "legacy argument order retains angles and ordinary origin");
+    auto entity = of(EntityKind::item);
+    entity.item().health = 0;
+    entity.item().command_summon = true;
+    auto fields = entity.fields();
+    Entity restored;
+    require(fields.command_summon && restored.restore_fields(EntityKind::item, fields) &&
+            restored.item() == entity.item() && !entity_payload_fault(restored), "command flag survives field projection");
+    fields = of(EntityKind::arrow).fields();
+    fields.command_summon = true;
+    require(!restored.restore_fields(EntityKind::arrow, fields) && restored.item() == entity.item(), "no foreign flag");
+    restored.tick_count = 7;
+    restored.item().fire = -1;
+    require(!entity_payload_fault(restored), "active command items retain provenance");
+    restored.velocity.z = std::numeric_limits<double>::quiet_NaN();
+    require(entity_payload_fault(restored).has_value(), "invalid velocity");
+}
+
 void expect(const Entity& e, std::optional<std::string_view> fault, std::string_view label) {
     const auto got = entity_payload_fault(e);
     require(got == fault, std::format("{}: {} instead of {}", label, got.value_or("none"), fault.value_or("none")));
@@ -87,7 +108,7 @@ CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat che
         const auto k = static_cast<EntityKind>(i);
         const auto& d = *entity_descriptor(k);
         auto e = of(k);
-        require(d.kind == k && d.payload_version == (k == EntityKind::item ? 2 : 1) && d.tick && d.width > 0 && d.height > 0 &&
+        require(d.kind == k && d.payload_version == (k == EntityKind::item ? 3 : 1) && d.tick && d.width > 0 && d.height > 0 &&
                 !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
         Entity copy;
         copy.id = e.id;

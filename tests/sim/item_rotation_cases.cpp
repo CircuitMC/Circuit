@@ -2,6 +2,7 @@
 #include "../support/check.hpp"
 #include "../support/engine_under_test.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/items.hpp>
 
 namespace {
@@ -9,6 +10,141 @@ using namespace circuit::test;
 namespace runtime = circuit::runtime;
 constexpr auto ow = DimensionId::overworld;
 constexpr auto versions = {"java-1.21.4", "java-1.21.8"};
+
+WorldDump initial() {
+    WorldDump state;
+    state.entity_namespace = circuit::entity::Uuid{11, 79};
+    state.next_entity_id = 1;
+    return state;
+}
+
+CIRCUIT_TEST("unusable item command stacks replay their rejection without creating an entity") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        auto engine = restore_engine(bundle, 7, initial());
+        Admissions admit;
+        engine->advance(admit({ticket(1, {}, 1)}));
+        const auto state = engine->dump();
+        auto control = restore_engine(bundle, 7, state);
+        control->advance({});
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &state);
+        const auto commands = admit({
+            SpawnItem{{5, 6, 7}, {}, {items::oak_boat, 2}, 0, 0, true},
+            SpawnItem{{5, 6, 7}, {}, {items::bucket, 17}, 0, 0, true}});
+        const TickInput tick{2, commands};
+        const auto replay = decode_tick_input(encode_tick_input(tick)).value();
+        require(replay == tick, "the stack limit is checked against the loaded registry");
+        engine->advance(commands);
+        oracle->advance(replay.commands);
+        require(engine->dump() == control->dump() && engine->persistence() == control->persistence(),
+                "a rejected command changes neither world nor identity allocation");
+        require(engine->dump() == oracle->dump() && engine->trace() == oracle->trace(), "same replay and errors");
+        const auto rejected = of_kind(engine->trace(), TraceKind::command_rejected);
+        require(rejected.size() == commands.size(), "one rejection per unusable item");
+        for (std::size_t i = 0; i < rejected.size(); ++i)
+            require(rejected[i].a == commands[i].admission &&
+                    rejected[i].b == static_cast<std::uint64_t>(ErrorCode::invalid_argument),
+                    "the rejection retains admission and error");
+    }
+}
+
+CIRCUIT_TEST("command item contacts retain version-specific fire and water ordering after a restore") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        const bool legacy = bundle.protocol == 769;
+        const auto registered = [&](std::string_view name) {
+            const auto index = registry::find_block(bundle.schema.content_release, name).value();
+            return BlockState::registered(registry::block(index).default_state);
+        };
+        const BlockPos cell{8, -60, 8};
+        const auto fire = registered("fire");
+        const auto water = blocks::water_source();
+        for (auto first : {blocks::air(), fire, lava_source()}) for (bool immune : {false, true}) {
+            const auto type = immune ? items::by_name("minecraft:netherite_ingot").value() : items::stone;
+            Admissions admit;
+            auto state = initial();
+            auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &state);
+            const auto step = [&](std::vector<CommandBody> commands) {
+                auto strict = restore_engine(bundle, 7, state);
+                auto batch = admit(std::move(commands));
+                strict->advance(batch);
+                oracle->advance(batch);
+                state = strict->dump();
+                require(state == oracle->dump() && strict->trace() == oracle->trace() &&
+                        strict->persistence() == oracle->persistence(), "same contacts after restoring");
+                require(of_kind(strict->trace(), TraceKind::command_rejected).empty(), "media and drop accepted");
+            };
+            step({ticket(1, {}, 0)});
+            step({place({8, -61, 8}, registered("netherrack")), place({7, -60, 8}, blocks::stone()),
+                  place({9, -60, 8}, blocks::stone()), place({8, -60, 7}, blocks::stone()),
+                  place({8, -60, 9}, blocks::stone()), place(cell, first),
+                  SpawnItem{{8.5, -59.75, 8.5}, {}, {type, 1}, 10000, 0, true}});
+            const auto expect = [&](int age, int hp, int burning) {
+                const auto& all = state.overworld().entities;
+                require(all.size() == 1, "one surviving command item");
+                const auto& e = all.front();
+                require(e.command_summoned_item() && e.item().age == age && e.item().pickup_delay == 10000 - age &&
+                        e.item().health == hp && e.item().fire == burning, "contact state and age");
+            };
+            const auto health = legacy ? 0 : 5;
+            if (first == blocks::air()) {
+                expect(1, health, legacy ? -1 : 0);
+                step({place(cell, water)});
+                expect(2, health, 0);
+                step({place(cell, blocks::air())});
+                expect(3, health, legacy ? -1 : 0);
+            } else if (immune) {
+                expect(1, health, 0);
+                step({});
+                expect(2, health, 0);
+            } else if (first == lava_source()) {
+                expect(1, legacy ? 0 : 1, legacy ? 0 : 300);
+                step({});
+                require(state.overworld().entities.empty(), "second active lava contact removes the drop");
+            } else if (legacy) {
+                require(state.overworld().entities.empty(), "legacy item starts at zero health");
+            } else {
+                expect(1, 4, 160);
+                step({place(cell, water)});
+                expect(2, 3, 0);
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("command item restoration needs a player world and a generated host") {
+    WorldDump state;
+    state.entity_namespace = circuit::entity::Uuid{15, 4};
+    state.next_entity_id = 2;
+    auto& level = state.level(ow);
+    level.chunks.push_back({{0, 0}, 1, ChunkLevel::unloaded, 34, 34});
+    auto& item = level.entities.emplace_back();
+    item.uuid = {15, 7};
+    item.id = {1};
+    item.position = {15.5, 0, 1};
+    item.item().stack = {items::stone, 1};
+    item.item().health = 0;
+    auto old = state;
+    item.item().command_summon = true;
+    require(digest(state) != digest(old) && runtime::persistence_between(old, state) ==
+            runtime::PersistenceChanges{false, {}, {{ow, {0, 0}}}}, "origin alone dirties the host");
+    for (auto version : versions) for (auto rules : {identity_rules, player_rules}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, rules);
+        for (const auto& make : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+            for (int mode = 0; mode < 4; ++mode) {
+                auto world = mode == 0 ? old : state;
+                auto& e = world.level(ow).entities.front();
+                if (mode == 2) e.position.x = 16.25;
+                if (mode == 3) e.velocity.z = std::numeric_limits<double>::infinity();
+                const bool expected = mode == 0 || (mode == 1 && rules == player_rules);
+                bool accepted = true;
+                try { (void)make(bundle, 7, {}, &world); }
+                catch (const std::invalid_argument&) { accepted = false; }
+                require(accepted == expected, "validate explicit provenance before state restoration");
+            }
+        }
+    }
+}
 
 CIRCUIT_TEST("item rotation distinguishes signed zeros in storage without extra numeric changes") {
     WorldDump a;
@@ -24,13 +160,6 @@ CIRCUIT_TEST("item rotation distinguishes signed zeros in storage without extra 
         require(runtime::persistence_between(a, b) == runtime::PersistenceChanges{false, {}, {{ow, {-1, 0}}}},
                 "rotated drop dirties its owning column");
     }
-}
-
-WorldDump initial() {
-    WorldDump state;
-    state.entity_namespace = circuit::entity::Uuid{11, 79};
-    state.next_entity_id = 1;
-    return state;
 }
 
 CIRCUIT_TEST("item rotation follows the persistent drop across a column and logical rekey") {
@@ -68,13 +197,14 @@ CIRCUIT_TEST("item rotation follows the persistent drop across a column and logi
 }
 
 CIRCUIT_TEST("item rotation survives a merge on the retained entity for both stack orders and ties") {
-    for (auto id : versions) for (std::uint8_t count : {1, 2, 3}) {
-        const auto& bundle = **BundleRegistry::select_for_replay(id, identity_rules);
+    for (auto id : versions) for (std::uint8_t count : {1, 2, 3}) for (bool summoned : {false, true}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, summoned ? player_rules : identity_rules);
         auto engine = restore_engine(bundle, 7, initial());
         Admissions admit;
         engine->advance(admit({ticket(1, {}, 0)}));
         const Vec3 p{4, 32, 4};
-        engine->advance(admit({SpawnItem{p, {}, {items::stone, count}}, SpawnItem{p, {}, {items::stone, 2}}}));
+        engine->advance(admit({SpawnItem{p, {}, {items::stone, count}, 0, 0, summoned},
+                               SpawnItem{p, {}, {items::stone, 2}}}));
         auto start = engine->dump();
         auto& items = start.level(ow).entities;
         items.at(0).item().rotation = {20, 3};
@@ -92,7 +222,8 @@ CIRCUIT_TEST("item rotation survives a merge on the retained entity for both sta
             if (state.overworld().entities.size() != 1) continue;
             const auto& survivor = state.overworld().entities.front();
             require(survivor.uuid == kept.uuid && survivor.item().rotation == kept.item().rotation &&
-                    survivor.item().stack.count == count + 2, "surviving entity keeps both angles");
+                    survivor.item().stack.count == count + 2 && survivor.command_summoned_item() == kept.command_summoned_item(),
+                    "surviving entity keeps both angles and its origin");
             break;
         }
         require(engine->dump().overworld().entities.size() == 1, "one merged drop");

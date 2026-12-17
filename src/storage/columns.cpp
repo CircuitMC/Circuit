@@ -37,7 +37,7 @@ ChunkPos owner(const std::pair<contracts::BlockPos, T>& entry) { return chunk_of
 bool awaiting_first_load(const Checkpoint& c, contracts::DimensionId dimension, const gameplay::Entity& e,
                          const ColumnIndex& columns) {
     const auto pos = owner(e);
-    if (gameplay::animal_species(e.kind)) return false;
+    if (gameplay::animal_species(e.kind) || e.command_summoned_item()) return false;
     if (!pos || columns.contains({dimension, *pos}) || e.tick_count || e.returns) return false;
     const auto cell = contracts::block_of({e.position.x, 0, e.position.z});
     if (!std::ranges::any_of(contracts::horizontal_directions, [&](auto direction) {
@@ -178,7 +178,7 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
     std::size_t count{};
     auto next_check = std::chrono::steady_clock::time_point::min();
     // Older readers must see the enhanced format in the generation header
-    // even when every animal or rotated drop is in a clean, reused column.
+    // even when every extended entity is in a clean, reused column.
     const auto format = saving_format(c);
     if (!format) return std::unexpected(format.error());
     result.format = *format;

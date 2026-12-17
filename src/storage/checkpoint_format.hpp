@@ -14,6 +14,7 @@ constexpr std::int32_t player_format = 55;
 constexpr std::int32_t rotation_format = 56;
 constexpr std::int32_t sparse_sequence_format = 57;
 constexpr std::int32_t animal_format = 58;
+constexpr std::int32_t summoned_items_format = 59;
 
 // Version gates use the base beneath the optional markers.
 // Migration proofs must match the outermost version.
@@ -22,14 +23,16 @@ struct CheckpointFormat {
     bool rotations{};
     bool sparse_sequences{};
     bool animals{};
-    [[nodiscard]] bool extended() const { return rotations || sparse_sequences || animals; }
+    bool summoned_items{};
+    [[nodiscard]] bool extended() const { return rotations || sparse_sequences || animals || summoned_items; }
     [[nodiscard]] std::int32_t wire() const {
+        if (summoned_items) return summoned_items_format;
         if (animals) return animal_format;
         if (sparse_sequences) return sparse_sequence_format;
         return rotations ? rotation_format : base;
     }
     [[nodiscard]] bool valid() const {
-        if (animals) return base == player_format;
+        if (animals || summoned_items) return base == player_format;
         return base >= (extended() ? legacy_format : 1) && base <= player_format;
     }
 };

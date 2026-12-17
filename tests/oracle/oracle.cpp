@@ -371,6 +371,9 @@ void Oracle::restore(const WorldDump& state) {
             const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
             if (animal_species(e.kind) && (owner == lv.chunks.end() || !shape.contains_position_y(e.position.y) || e.last_tick > time_))
                 bad("stationary animal host or tick");
+            if (!e.supports_item_origin(bundle_) ||
+                (e.command_summoned_item() && (owner == lv.chunks.end() || e.last_tick > time_)))
+                bad("invalid command item");
             // A freshly spawned drop can land one cell across the edge
             // before its destination has ever been loaded.
             if (owner == lv.chunks.end()) {

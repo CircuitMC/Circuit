@@ -432,7 +432,11 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     const bool resistant = detail::fire_resistant(e.item().stack);
     double lava_depth = 0.0;
     const bool lava = detail::in_lava(ctx, detail::entity_box(e), &lava_depth);
-    if (water_at(ctx, detail::entity_box(e)).inside) e.item().fire = 0; // water puts it out
+    const bool summoned = e.item().command_summon;
+    const bool legacy_summon = summoned && ctx.bundle().protocol == 769;
+    const bool wet = water_at(ctx, detail::entity_box(e)).inside;
+    // In a fire-to-water transfer 1.21.4 clears the burn first.
+    if (wet && (!summoned || legacy_summon)) e.item().fire = 0;
     int burnt = 0;
     if (e.item().fire > 0) {
         if (resistant) e.item().fire = std::max(0, e.item().fire - 4);
@@ -445,6 +449,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
         burnt += 4;
         e.item().fire = std::max(e.item().fire, 300);
     }
+    if (wet && summoned && !legacy_summon) e.item().fire = 0;
     if (detail::hurt_item(ctx, id, burnt)) return;
     const auto start = e.position;
     auto v = e.velocity;
@@ -488,8 +493,9 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
         v = {v.x * static_cast<double>(f), v.y * 0.98, v.z * static_cast<double>(f)};
         if (e.on_ground && v.y < 0.0) v.y *= -0.5;
     }
-    if (const auto water = water_at(ctx, physics::box_at(p, item_size, item_size)); water.inside)
-        v = {v.x + water.push.x, v.y + water.push.y, v.z + water.push.z};
+    const auto water_after = water_at(ctx, physics::box_at(p, item_size, item_size));
+    if (water_after.inside)
+        v = {v.x + water_after.push.x, v.y + water_after.push.y, v.z + water_after.push.z};
     e.velocity = v;
     if (p != start) {
         const auto from = contracts::chunk_of(contracts::block_of(start));
@@ -505,17 +511,21 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
         if (detail::cactus_hurts(ctx, id)) return;
         // Fire its box reaches hurts it and sets it burning; so does lava on
         // 1.21.8 (items_in_fire, entities_in_lava).
-        if (auto* self = ctx.entity(id); self && !resistant) {
+        if (auto* self = ctx.entity(id); self && (!resistant || summoned)) {
             int damage = 0;
             const auto box = detail::entity_box(*self);
-            if (const int f = detail::fire_contact(ctx, box); f >= 0) {
-                damage += f;
+            const int fire = detail::fire_contact(ctx, box);
+            if (fire >= 0 && !resistant) {
+                damage += fire;
                 self->item().fire = std::max(self->item().fire, 160);
             }
-            if (ctx.bundle().rules->lava == contracts::LavaContact::after_move && detail::in_lava(ctx, box)) {
+            if (!resistant && ctx.bundle().rules->lava == contracts::LavaContact::after_move && detail::in_lava(ctx, box)) {
                 damage += 4;
                 self->item().fire = std::max(self->item().fire, 300);
             }
+            if (legacy_summon && fire < 0 && self->item().fire <= 0 && !detail::in_lava(ctx, box))
+                self->item().fire = -1;
+            if (summoned && water_after.inside) self->item().fire = 0;
             if (detail::hurt_item(ctx, id, damage)) return;
         }
         if (enter_hoppers(ctx, id)) return;
@@ -841,10 +851,10 @@ constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view n
 } // namespace
 
 const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
-    // Only format 56 carries the second item schema. Older saves use
-    // version 1 with implicit positive-zero angles.
+    // Item schema 2 added saved angles (format 56). Schema 3 also
+    // records command summons (format 59), independently of the angles.
     static constexpr EntityDescriptor descriptors[] = {
-        {EntityKind::item, "minecraft:item", 2, item_size, item_size, run_item,
+        {EntityKind::item, "minecraft:item", 3, item_size, item_size, run_item,
          [](const Entity& a, const Entity& b) { return a.item() == b.item(); }},
         {EntityKind::falling_block, "minecraft:falling_block", 1, 0.98f, 0.98f, detail::run_falling_block,
          [](const Entity& a, const Entity& b) { return a.falling() == b.falling(); }},
