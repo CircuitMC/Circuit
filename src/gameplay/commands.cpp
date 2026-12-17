@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "animal_internal.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/equipment.hpp>
@@ -7,6 +8,7 @@
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <functional>
 #include <numbers>
@@ -270,20 +272,27 @@ void drop_milk(RuleContext& ctx, Vec3 position, float yaw, float pitch, std::uin
     detail::record_spawn(ctx, ctx.spawn_entity(drop), drop);
 }
 
-Plan plan(RuleContext&, const contracts::PlayerFeedAnimal&) { return std::unexpected(ErrorCode::unsupported); }
+struct AnimalContact {
+    const Entity& target;
+    const PlayerInventory& inventory;
+    Vec3 eye;
+    std::uint8_t slot;
+};
 
-Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPoses* poses, std::uint64_t admission) {
+template<class Action>
+Result<AnimalContact> animal_contact(RuleContext& ctx, const Action& c, const AvatarPoses* poses) {
+    constexpr bool feeding = std::is_same_v<Action, contracts::PlayerFeedAnimal>;
     if (!poses) return std::unexpected(ErrorCode::not_usable);
     const auto presence = ctx.presence_of(c.player);
     if (!presence || presence->spectator) return std::unexpected(ErrorCode::not_usable);
     const auto pose = poses->get(c.player).pose.id();
     if (pose != 0 && pose != 5) return std::unexpected(ErrorCode::unsupported);
-    const auto* cow = ctx.peek_entity(c.target);
-    if (!cow || cow->returns || cow->kind != EntityKind::cow || !cow->animal().no_gravity ||
-        !cow->animal().timers.no_ai || cow->animal().timers.age < 0)
+    const auto* animal = ctx.peek_entity(c.target);
+    if (!animal || animal->returns || !animal_species(animal->kind) || !animal->animal().no_gravity ||
+        !animal->animal().timers.no_ai || (!feeding && (animal->kind != EntityKind::cow || animal->animal().timers.age < 0)))
         return std::unexpected(ErrorCode::not_usable);
-    if (auto ok = check_loaded(ctx, contracts::block_of(cow->position)); !ok) return std::unexpected(ok.error());
-    const auto box = detail::entity_box(*cow);
+    if (auto ok = check_loaded(ctx, contracts::block_of(animal->position)); !ok) return std::unexpected(ok.error());
+    const auto box = detail::entity_box(*animal);
     const auto* inv = ctx.peek_player(c.player);
     if (!inv || !inv->avatar) return std::unexpected(ErrorCode::not_usable);
     const auto& a = *inv->avatar;
@@ -294,7 +303,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
     const std::uint8_t selected = contracts::hotbar_first + a.held;
     const auto slot = c.hand ? contracts::offhand_slot : selected;
     const auto& held = inv->slots[slot];
-    if (held.item != items::bucket || !valid_stack(held) || held.damage || !held.components.empty())
+    const auto food = animal->kind == EntityKind::chicken ? items::wheat_seeds : items::wheat;
+    if (held.item != (feeding ? food : items::bucket) || !valid_stack(held) || held.damage || !held.components.empty())
         return std::unexpected(ErrorCode::not_usable);
 
     // Eye height and actor dimensions are widened from floats. Exact
@@ -305,6 +315,19 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
     if (dx * dx + dy * dy + dz * dz >= (creative ? 64.0 : 36.0)) return std::unexpected(ErrorCode::not_usable);
 
+    return AnimalContact{*animal, *inv, eye, slot};
+}
+
+Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPoses* poses, std::uint64_t admission) {
+    const auto contact = animal_contact(ctx, c, poses);
+    if (!contact) return std::unexpected(contact.error());
+    const auto* inv = &contact->inventory;
+    const auto slot = contact->slot;
+    const auto& held = inv->slots[slot];
+    const auto& a = *inv->avatar;
+    const auto& eye = contact->eye;
+    const std::uint8_t selected = contracts::hotbar_first + a.held;
+    const bool creative = a.game_mode == 1;
     const ItemStack milk{items::milk_bucket, 1};
     if (creative) {
         const auto carried = std::span(inv->slots).subspan(9);
@@ -331,6 +354,53 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
             const auto seed = Rng::derive_seed({ctx.now(), admission, c.player.hi, c.player.lo, c.target.value, c.hand});
             drop_milk(ctx, at, yaw, pitch, seed);
         } else if (!replace) detail::add_to_player(ctx, inventory, milk, selected);
+    };
+}
+
+// Growth uses whole seconds and single-precision scaling. Keep each
+// counter update in the observed 32-bit arithmetic, even at INT32_MIN.
+bool feed_juvenile(AnimalPayload& payload) {
+    const auto signed_word = [](std::uint32_t n) { return std::bit_cast<std::int32_t>(n); };
+    auto& age = payload.timers.age;
+    const auto previous = static_cast<std::uint32_t>(age);
+    const auto seconds = signed_word(0u - previous) / 20;
+    const auto gain = 20 * static_cast<std::int32_t>(static_cast<float>(seconds) * 0.1f);
+    const auto grown = std::min(0, signed_word(previous + static_cast<std::uint32_t>(gain)));
+    const auto change = static_cast<std::uint32_t>(grown) - previous;
+    payload.forced_age = signed_word(static_cast<std::uint32_t>(payload.forced_age) + change);
+    age = grown ? grown : payload.forced_age;
+    return grown == 0;
+}
+
+Plan plan(RuleContext& ctx, const contracts::PlayerFeedAnimal& c, const AvatarPoses* poses) {
+    const auto contact = animal_contact(ctx, c, poses);
+    if (!contact) return std::unexpected(contact.error());
+    const auto& target = contact->target;
+    auto next = target.animal();
+    const auto age = next.timers.age;
+    if (age > 0 || (age == 0 && next.timers.in_love > 0)) return std::unexpected(ErrorCode::not_usable);
+
+    const auto start = target.position;
+    auto feet = start;
+    if (age < 0) {
+        // A wrapped growth step can pass through maturity before the
+        // accumulated counter becomes the new age. The first tick has
+        // no position adjustment during the command itself.
+        if (feed_juvenile(next) && target.tick_count)
+            feet = detail::mature_position(ctx, start, *animal_species(target.kind));
+    } else {
+        next.timers.in_love = 600;
+        next.love_cause = c.player;
+    }
+    const bool consume = contact->inventory.avatar->game_mode == 0;
+    return [&ctx, c, slot = contact->slot, next, start, feet, consume] {
+        if (consume) {
+            auto& inv = ctx.player(c.player);
+            if (--inv.slots[slot].count == 0) inv.slots[slot] = {};
+            detail::record_slot(ctx, inv, slot);
+        }
+        if (feet != start) ctx.relocate_entity(c.target, feet);
+        ctx.entity(c.target)->animal() = next;
     };
 }
 
@@ -1037,6 +1107,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     }
     const auto planned = std::visit(overloaded{
         [&](const contracts::PlayerUseAnimal& body) { return plan(ctx, body, poses, command.admission); },
+        [&](const contracts::PlayerFeedAnimal& body) { return plan(ctx, body, poses); },
         [&](const auto& body) { return plan(ctx, body); }
     }, command.body);
     if (!planned) {

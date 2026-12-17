@@ -22,7 +22,7 @@ Only a v14 player history can use the following additional commands. The WAL and
 | 62 | Operator placement | The block, coordinates and optional generation guard as in a direct write |
 | 63 | Operator item summon | Position, three launch velocities, an ordinary stack, pickup delay and age, including zero counters |
 | 64 | Use an animal | Player UUID, current 64-bit simulation entity ID and hand byte (0 main, 1 offhand) |
-| 65 | Feed an animal | Same fields as 64, with a separate action tag. Reserved until the feeding rule is active. |
+| 65 | Feed an animal | Same fields as 64. The action rechecks the food in the selected hand and uses the animal’s current age. |
 
 The simulation checks the item actually equipped after earlier inputs. A zero state is a real stream. It cannot be combined with an explicit exemption. Existing tags for a use or break retain the recorded outcome. A command placement can schedule an observer pulse on a repeated write. The direct input used by fixtures retains its prior semantics. These records describe the engine interface. See [server commands](SERVER.md) for the exposed subset.
 

@@ -16,11 +16,10 @@ namespace circuit::gameplay {
 
 class AvatarPoses;
 
-// The codec recognizes tag 65 before the feeding rule is active. Reject
-// the entire batch before allocating identities or advancing the clock.
+// Reject inactive inputs before allocating identities or advancing the clock.
 [[nodiscard]] inline bool executable_inputs(const std::vector<contracts::Command>& inputs, std::string_view rules) noexcept {
     return std::ranges::all_of(inputs, [rules](const auto& command) {
-        return !std::holds_alternative<contracts::PlayerFeedAnimal>(command.body) && contracts::supports_extension(command, rules);
+        return contracts::supports_extension(command, rules);
     });
 }
 
