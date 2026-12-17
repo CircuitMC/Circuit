@@ -208,6 +208,8 @@ private:
         std::optional<State> previous;
         std::map<net::ConnId, contracts::BlockPos> visible;
         void sample(const gameplay::PlayerInventory&, bool teleport);
+        [[nodiscard]] State state(const Player&) const;
+        [[nodiscard]] bool camera_changed(const State&) const;
     };
     struct Client {
         Clock::time_point sent;
@@ -308,9 +310,9 @@ private:
     void pulse(net::Outbox& out);
     [[nodiscard]] bool locator_enabled() const;
     void begin_waypoints(const Player&, Client&, const gameplay::PlayerInventory*, net::Outbox&);
-    void waypoint(const Player& viewer, Locator& receiver, const Player& subject, net::Outbox&);
+    bool waypoint(const Player& viewer, Locator& receiver, const Player& subject, net::Outbox&, bool before_motion = false);
     void retire_waypoints(const Player&, bool replace, net::Outbox&);
-    void publish_waypoints(net::Outbox&);
+    void publish_waypoints(std::span<const net::ConnId> changed, bool enabled, net::Outbox&);
     void initial_inventory(const Player&, Client&, const gameplay::PlayerInventory&, net::Outbox&);
     void first_vitals(const Player&, Client&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
     const net::Bytes& recipe_data();

@@ -180,7 +180,8 @@ bool take_bone_meal(RuleContext& ctx, const Inventory& to, BlockPos composter) {
 }
 
 // Moves what fits of an item entity into a container, one item at a time.
-// Returns whether anything moved.
+// Return whether this intake ends the scan and starts the cooldown. Under
+// player rules a partial intake leaves the hopper ready for another drop.
 bool take_entity(RuleContext& ctx, const Inventory& self, EntityId id) {
     auto* e = ctx.entity(id);
     if (!e || e->kind != EntityKind::item || e->item().stack.empty()) return false;
@@ -198,14 +199,15 @@ bool take_entity(RuleContext& ctx, const Inventory& self, EntityId id) {
     }
     if (!moved) return false;
     const auto where = contracts::block_of(e->position);
-    if (e->item().stack.empty()) {
+    const bool whole = e->item().stack.empty();
+    if (whole) {
         ctx.record(TraceKind::entity_removed, where, id.value, static_cast<std::uint64_t>(RemovalReason::picked_up));
         ctx.remove_entity(id);
     } else {
         ctx.record(TraceKind::entity_stack_changed, where, id.value, pack_stack(before), pack_stack(e->item().stack));
     }
     self.changed(ctx);
-    return true;
+    return whole || ctx.bundle().rules->id != contracts::player_rules;
 }
 
 // The space a hopper collects items from: the cell above it and its bowl,
@@ -220,8 +222,7 @@ bool reaches_hopper(BlockPos pos, const physics::Aabb& box) {
     return box.intersects(above) || box.intersects(bowl);
 }
 
-// A hopper collecting the first item entity, by id, that reaches it and of
-// which something fits.
+// Visit drops in entity order until an intake starts the cooldown.
 bool pick_up(RuleContext& ctx, const Inventory& self, BlockPos pos) {
     const double x = pos.x, y = pos.y, z = pos.z;
     const physics::Aabb area{x, y + bowl_floor, z, x + 1.0, y + 2.0, z + 1.0};

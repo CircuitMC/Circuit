@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -116,12 +117,44 @@ struct ColumnSnapshot {
     std::vector<SectionLight> light;
 };
 
+// Final values of player inventory slots touched by a command prefix.
+// Repeated writes have distinct event records but a single owned value.
+struct CommandSlot {
+    contracts::PlayerKey player;
+    std::uint8_t slot; // player_slots denotes the cursor
+    contracts::ItemStack value;
+    bool operator==(const CommandSlot&) const = default;
+};
+
+struct CommandPrefix {
+    contracts::Tick target;
+    std::uint64_t first_root;
+    std::vector<contracts::TraceRecord> events;
+    std::vector<CommandSlot> slots; // unique, ordered by player and slot
+    bool operator==(const CommandPrefix&) const = default;
+};
+
 class Engine {
 public:
     virtual ~Engine() = default;
     Engine() = default;
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
+
+    // Execute the next nonempty group of commands of the upcoming tick.
+    // Results own just this group's visible events and final menu-zero
+    // values, including full stack components. This closes no tick and
+    // makes no durability guarantee. During this phase time() reports
+    // the last completed tick. Other than entity_occupied(), no state
+    // reader may be used. Finish with advance(tail), possibly empty.
+    // The completed tick includes all prefixes, in order, exactly once.
+    // Invalid inputs are refused before the group begins. As with
+    // advance(), discard the engine after an execution failure.
+    [[nodiscard]] virtual CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands);
+
+    // Entity reservations can change during a command group. Check the
+    // current index, including unloaded entities, before admitting a player.
+    [[nodiscard]] virtual bool entity_occupied(entity::Uuid uuid) const;
 
     // Executes one logical tick with the commands admitted for it. A failure
     // (an exceeded capacity) throws and leaves the engine unusable; logical
@@ -130,7 +163,7 @@ public:
     // The last tick run (0 before the first).
     [[nodiscard]] virtual contracts::Tick time() const = 0;
     // Read between ticks on the simulation thread. All returned references
-    // remain valid up to the next advance() or destruction. Reading them
+    // expire at the next prefix, advance() or destruction. Reading them
     // never consumes a result. At construction (including restore) there
     // is no previous tick to publish, and all change and event lists are empty.
 
@@ -204,5 +237,10 @@ ChangeFeed changes_between(const gameplay::WorldDump& before, const gameplay::Wo
 // dumps and a complete trace. The view may filter recipients separately.
 PersistenceChanges persistence_between(const gameplay::WorldDump& before, const gameplay::WorldDump& after);
 std::vector<contracts::TraceRecord> visible_events(std::span<const contracts::TraceRecord> trace);
+
+// Project a single group before later commands can overwrite its slots.
+CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first_root,
+                                     std::span<const contracts::TraceRecord> records,
+                                     const std::map<contracts::PlayerKey, gameplay::PlayerInventory>& inventories);
 
 } // namespace circuit::runtime

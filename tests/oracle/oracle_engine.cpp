@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "oracle_engine.hpp"
 #include "../support/light_reference.hpp"
+#include <stdexcept>
 #include <algorithm>
 #include <map>
 #include <optional>
@@ -33,6 +34,10 @@ public:
                                                   options.flat_layers)),
           after_(oracle_->dump()), before_(after_) {}
 
+    runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {
+        return oracle_->apply_command_prefix(commands);
+    }
+
     void advance(const std::vector<contracts::Command>& commands) override {
         oracle_->advance(commands);
         before_ = std::move(after_);
@@ -47,26 +52,40 @@ public:
         light_.clear();
     }
     contracts::Tick time() const override { return oracle_->time(); }
-    const std::vector<contracts::TraceRecord>& trace() const override { return oracle_->trace(); }
-    gameplay::WorldDump dump() const override { return after_; }
+    const std::vector<contracts::TraceRecord>& trace() const override {
+        require_complete();
+        return oracle_->trace();
+    }
+    gameplay::WorldDump dump() const override {
+        require_complete();
+        return after_;
+    }
     runtime::Globals globals() const override {
+        require_complete();
         return {after_.weather, after_.day_time, gameplay::game_rule_value(bundle_, after_.game_rules, "doDaylightCycle") != 0};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
+        require_complete();
         const auto it = std::ranges::find(after_.maps, id, &gameplay::MapData::id);
         return it == after_.maps.end() ? nullptr : &*it;
     }
-    const runtime::ChangeFeed& changes() const override { return feed_; }
+    const runtime::ChangeFeed& changes() const override {
+        require_complete();
+        return feed_;
+    }
 
     const std::vector<contracts::TraceRecord>& events() const override {
+        require_complete();
         if (!events_) events_ = runtime::visible_events(trace());
         return *events_;
     }
     const runtime::PersistenceChanges& persistence() const override {
+        require_complete();
         if (!dirty_) dirty_ = runtime::persistence_between(before_, after_);
         return *dirty_;
     }
     const std::vector<ChunkKey>& light_candidates() const override {
+        require_complete();
         if (!candidates_) {
             std::set<ChunkKey> sources;
             for (const auto& b : previous_.blocks) sources.insert({b.level, chunk_of(b.pos)});
@@ -87,6 +106,7 @@ public:
         return *candidates_;
     }
     std::optional<runtime::ColumnSnapshot> column(ChunkKey key) const override {
+        require_complete();
         const auto& level = after_.level(key.dimension);
         const auto* chunk = loaded(level, key.pos);
         if (!chunk) return std::nullopt;
@@ -134,6 +154,7 @@ public:
     }
 
     std::optional<gameplay::Motion> piston_motion_at_start(DimensionId level, BlockPos pos) const override {
+        require_complete();
         const auto* l = find_level(before_, level);
         if (!l) return std::nullopt;
         const auto it = std::ranges::lower_bound(l->block_entities, pos, {}, [](const auto& e) { return e.first; });
@@ -143,6 +164,7 @@ public:
         return gameplay::Motion::unpack(entity.motion);
     }
     contracts::Result<gameplay::BlockState> block(DimensionId level, BlockPos pos) const override {
+        require_complete();
         const auto& shape = bundle_.shape(level);
         if (!shape.contains_y(pos.y)) return std::unexpected(ErrorCode::out_of_bounds);
         const auto* l = find_level(after_, level);
@@ -152,6 +174,7 @@ public:
         return *gameplay::BlockState::decode(it->second);
     }
     contracts::Result<std::optional<gameplay::BlockEntity>> block_entity(DimensionId level, BlockPos pos) const override {
+        require_complete();
         const auto& shape = bundle_.shape(level);
         if (!shape.contains_y(pos.y)) return std::unexpected(ErrorCode::out_of_bounds);
         const auto* l = find_level(after_, level);
@@ -161,12 +184,14 @@ public:
         return std::optional(it->second);
     }
     std::optional<gameplay::Entity> appearance(DimensionId level, contracts::EntityId id) const override {
+        require_complete();
         const auto& appearances = oracle_->appearances();
         const auto it = appearances.find({level, id});
         if (it == appearances.end()) return std::nullopt;
         return it->second;
     }
     std::optional<gameplay::Entity> entity(DimensionId level, contracts::EntityId id) const override {
+        require_complete();
         const auto* l = find_level(after_, level);
         if (!l) return std::nullopt;
         const auto it = std::ranges::lower_bound(l->entities, id, {}, &gameplay::Entity::id);
@@ -178,6 +203,7 @@ public:
     // around the column read (a column's light depends only on the columns
     // around it).
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId level, BlockPos pos) const override {
+        require_complete();
         auto& cache = light_[level];
         if (!cache.world) {
             cache.world.emplace(before_, level);
@@ -198,7 +224,13 @@ public:
         return {it->second.get(gameplay::LightKind::block, pos), it->second.get(gameplay::LightKind::sky, pos)};
     }
 
+    bool entity_occupied(entity::Uuid uuid) const override { return oracle_->entity_occupied(uuid); }
+
 private:
+    void require_complete() const {
+        if (oracle_->open()) throw std::logic_error("tick has an open command prefix");
+    }
+
     static const gameplay::LevelDump::Chunk* loaded(const gameplay::LevelDump& l, ChunkPos chunk) {
         const auto it = std::ranges::lower_bound(l.chunks, chunk, {}, &gameplay::LevelDump::Chunk::pos);
         return it != l.chunks.end() && it->pos == chunk && it->level != gameplay::ChunkLevel::unloaded ? &*it : nullptr;

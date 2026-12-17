@@ -30,11 +30,13 @@ void StrictLevel::update_activity(ChunkPos pos) {
     update(block_entity_columns, data && gameplay::block_ticking(record->simulation) && !data->block_entities.empty());
 }
 
-void StrictWorld::commands(const std::vector<contracts::Command>& inputs, gameplay::Ignitions& ignitions,
-                           gameplay::AvatarPoses& poses) {
-    gameplay::AttackHands hands;
-    auto weather = gameplay::weather_stream(seed, header.time);
-    std::uint64_t index = 0;
+void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
+    if (failed) throw std::logic_error("strict: previous tick failed");
+    if (!gameplay::executable_inputs(inputs, bundle().rules->id))
+        throw std::invalid_argument("strict: unsupported command");
+    failed = true;
+    if (!pending) begin_tick(changes);
+    auto& [weather, ignitions, poses, hands, index] = *pending;
     for (const auto& input : inputs) {
         enter(input.dimension);
         root(Phase::commands, index++);
@@ -102,12 +104,6 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, gamepl
         }
         record(result ? TraceKind::command_applied : TraceKind::command_rejected, {}, input.admission,
                result ? 0 : static_cast<std::uint64_t>(result.error()), 0);
-    }
-    gameplay::advance_weather(header.weather, game_rule("doWeatherCycle") != 0, weather);
-    darken = gameplay::sky_darken(header.weather, header.day_time);
-    if (game_rule("doDaylightCycle")) {
-        if (header.day_time == INT64_MAX) throw std::overflow_error("strict: day time exhausted");
-        ++header.day_time;
     }
 }
 
@@ -285,11 +281,7 @@ void StrictWorld::tick_block_entities() {
     }
 }
 
-void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
-    if (failed) throw std::logic_error("strict: previous tick failed");
-    if (!gameplay::executable_inputs(inputs, bundle().rules->id))
-        throw std::invalid_argument("strict: unsupported command");
-    failed = true;
+void StrictWorld::begin_tick(const ChangeFeed& changes) {
     if (header.time == UINT64_MAX) throw std::overflow_error("strict: time exhausted");
     ++header.time;
     std::swap(previous, current);
@@ -302,8 +294,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
     if (identities) identities->begin(previous);
     appearances.clear();
     records.clear();
-    gameplay::Ignitions ignitions;
-    gameplay::AvatarPoses poses;
+    auto& poses = pending.emplace(gameplay::weather_stream(seed, header.time)).poses;
     if (bundle().rules->id == contracts::player_rules) {
         for (auto id : contracts::level_order) {
             if (level(id).players.empty()) continue;
@@ -312,7 +303,26 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                 poses.sample(*this, key, p.position, p.spectator);
         }
     }
-    commands(inputs, ignitions, poses);
+}
+
+CommandPrefix StrictWorld::apply_command_prefix(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
+    if (inputs.empty()) throw std::invalid_argument("strict: empty command prefix");
+    const auto first = pending ? pending->next_root : 0;
+    const auto offset = pending ? records.size() : 0;
+    commands(inputs, changes);
+    auto result = capture_command_prefix(header.time, first, std::span(records).subspan(offset), inventories);
+    failed = false;
+    return result;
+}
+
+void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
+    commands(inputs, changes);
+    gameplay::advance_weather(header.weather, game_rule("doWeatherCycle") != 0, pending->weather);
+    darken = gameplay::sky_darken(header.weather, header.day_time);
+    if (game_rule("doDaylightCycle")) {
+        if (header.day_time == INT64_MAX) throw std::overflow_error("strict: day time exhausted");
+        ++header.day_time;
+    }
     for (auto id : contracts::level_order) {
         enter(id);
         scheduled(TickList::block);
@@ -327,13 +337,13 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         if (gameplay::level_awake(busy, header.time, lv.last_active, header.started)) {
             if (bundle().rules->id == contracts::player_rules && !lv.players.empty()) {
                 root(Phase::entities, 0);
-                if (gameplay::tick_avatars(*this, lv.players, poses, header.weather.rain_visible())) lv.random_order.reset();
+                if (gameplay::tick_avatars(*this, lv.players, pending->poses, header.weather.rain_visible())) lv.random_order.reset();
             }
             tick_entities();
             tick_block_entities();
         }
     }
-    gameplay::apply_ignitions(*this, ignitions);
+    gameplay::apply_ignitions(*this, pending->ignitions);
     if (!maps.empty()) {
         root(Phase::commands, 0);
         gameplay::forget_map_holders(*this);
@@ -344,6 +354,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             }
     }
     current = snapshot();
+    pending.reset();
     failed = false;
 }
 

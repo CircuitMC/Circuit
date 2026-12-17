@@ -2,6 +2,11 @@
   "name": "Component-aware automation (stacking of items with components)",
   "milestone": "C5",
   "impl": "implemented",
-  "evidence": "none",
-  "note": "Stacks merge only with equal item, damage and components; hoppers, pickups, inserts and menus keep components"
+  "evidence": "compared",
+  "tier": "L0",
+  "note": "Stacks merge only when item, damage and components agree. The comparisons cover plain and named stone, a stack limit of three and worn tools. Direct fixed-slot insertion and rejection are covered separately by rule tests.",
+  "cases": [
+    "observation/transfer/hoppers",
+    "observation/transfer/windows"
+  ]
 }

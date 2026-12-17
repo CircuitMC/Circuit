@@ -4,14 +4,15 @@
 #include "projection.hpp"
 #include "ticket_levels.hpp"
 #include "world_store.hpp"
+#include <circuit/gameplay/avatars.hpp>
+#include <circuit/gameplay/weather.hpp>
 #include <circuit/gameplay/light.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <deque>
 #include <map>
+#include <optional>
 #include <set>
 #include <tuple>
-
-namespace circuit::gameplay { class AvatarPoses; }
 
 namespace circuit::runtime::detail {
 
@@ -88,6 +89,9 @@ class StrictWorld final : public gameplay::RuleContext {
 public:
     StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options,
                 const WorldDump* initial);
+    [[nodiscard]] CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
+    [[nodiscard]] bool open() const noexcept { return pending.has_value(); }
+    [[nodiscard]] bool entity_occupied(entity::Uuid uuid) const { return identities && identities->entity_occupied(uuid); }
     void advance(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
     [[nodiscard]] StrictLevel& level(DimensionId id) const { return *levels.at(static_cast<std::size_t>(id)); }
     [[nodiscard]] StartLight& light_source(DimensionId id) const;
@@ -105,8 +109,16 @@ private:
     void restore(const WorldDump& initial);
     [[nodiscard]] WorldDump snapshot(bool initial = false);
     void root(Phase phase, std::uint64_t index);
-    void commands(const std::vector<contracts::Command>& inputs, std::map<PlayerKey, std::int32_t>& ignitions,
-                  gameplay::AvatarPoses& poses);
+    struct CommandState {
+        explicit CommandState(gameplay::Rng rng) : weather(rng) {}
+        gameplay::Rng weather;
+        gameplay::Ignitions ignitions;
+        gameplay::AvatarPoses poses;
+        gameplay::AttackHands hands;
+        std::uint64_t next_root{};
+    };
+    void begin_tick(const ChangeFeed& changes);
+    void commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes);
     void scheduled(TickList list);
     void update_levels();
     void chunks();
@@ -176,6 +188,7 @@ private:
     Phase phase{};
     std::uint64_t root_index{};
     std::uint32_t sequence{};
+    std::optional<CommandState> pending;
     bool failed{};
 };
 

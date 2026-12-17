@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <bit>
 #include <set>
+#include <stdexcept>
 #include <tuple>
 
 namespace circuit::runtime {
@@ -185,6 +186,40 @@ std::vector<contracts::TraceRecord> visible_events(std::span<const contracts::Tr
     for (const auto& record : trace)
         if (detail::visible(record.kind)) events.push_back(record);
     return events;
+}
+
+
+bool Engine::entity_occupied(entity::Uuid) const {
+    throw std::logic_error("engine has no entity reservation index");
+}
+
+CommandPrefix Engine::apply_command_prefix(const std::vector<contracts::Command>&) {
+    throw std::logic_error("engine has no command phase");
+}
+
+CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first_root,
+                                     std::span<const contracts::TraceRecord> records,
+                                     const std::map<contracts::PlayerKey, gameplay::PlayerInventory>& inventories) {
+    CommandPrefix result{target, first_root, visible_events(records), {}};
+    std::set<std::pair<contracts::PlayerKey, std::uint8_t>> touched;
+    for (const auto& event : result.events) {
+        if (event.kind != contracts::TraceKind::player_slot_changed) continue;
+        const auto slot = event.c >> 48;
+        if (slot <= contracts::player_slots)
+            touched.emplace(contracts::PlayerKey{event.a, event.b}, static_cast<std::uint8_t>(slot));
+    }
+    result.slots.reserve(touched.size());
+    for (const auto& [key, slot] : touched) {
+        const auto it = inventories.find(key);
+        if (it == inventories.end()) {
+            result.slots.push_back({key, slot, {}});
+        } else {
+            const auto& inventory = it->second;
+            const auto& stack = slot == contracts::player_slots ? inventory.cursor : inventory.slots[slot];
+            result.slots.push_back({key, slot, stack});
+        }
+    }
+    return result;
 }
 
 } // namespace circuit::runtime

@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/component_transfer_cases.cpp",
+  "status": "passing",
+  "description": "On each release a survival protocol client opened a single chest with explicit block properties, made seven quick moves and four cursor operations, then reopened it. A second player dropped and recovered three named stones with a stack limit of three. The 13 chest contents and two player inventory responses matched byte for byte, including state numbers, empty slots, the cursor and the offhand where present. Clicks used a stale state to request full corrections."
+}

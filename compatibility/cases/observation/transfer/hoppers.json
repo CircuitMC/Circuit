@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/rules/component_transfer_cases.cpp",
+  "status": "passing",
+  "description": "For each release, compare ten hopper lines over 17 steps and twelve more over ten steps. Check all occupied and empty slots, component values, remaining drops and cooldowns. The second group also checks comparators and a paired chest. A partial pickup leaves the hopper ready to check another drop. A complete pickup or a successful output starts the cooldown."
+}

@@ -487,12 +487,7 @@ bool Oracle::Level::resumed(ChunkPos chunk, Tick now) const {
     return it != chunks.end() && now >= it->second.resumes;
 }
 
-void Oracle::advance(const std::vector<contracts::Command>& commands) {
-    if (failed_) throw std::logic_error("oracle: previous tick failed");
-    if (!gameplay::executable_inputs(commands, bundle_.rules->id))
-        throw std::invalid_argument("oracle: unsupported command");
-    if (time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
-    failed_ = true; // Cleared only when the whole tick completes.
+void Oracle::start() {
     if (identities_) identities_->begin(dump());
     if (live_columns_) {
         for (auto& lv : levels_) {
@@ -503,10 +498,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     ++time_;
     appearances_.clear();
     trace_.clear();
-    gameplay::Ignitions ignitions;
-    gameplay::AvatarPoses poses;
-    gameplay::AttackHands hands;
-    auto weather_rng = weather_stream(seed_, time_);
+    auto& poses = batch_.emplace(weather_stream(seed_, time_)).poses;
     // Light during this tick follows the blocks as they are now, at its start.
     for (const auto level : contracts::level_order) {
         auto& lv = at(level);
@@ -530,11 +522,20 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         snap->top = std::min(bundle_.shape(level).min_y + bundle_.shape(level).height - 1, highest + 16);
         snap->around.clear();
     }
+}
 
+void Oracle::execute(const std::vector<contracts::Command>& commands) {
+    if (failed_) throw std::logic_error("oracle: previous tick failed");
+    if (!gameplay::executable_inputs(commands, bundle_.rules->id))
+        throw std::invalid_argument("oracle: unsupported command");
+    if (!batch_ && time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
+    failed_ = true;
+    if (!batch_) start();
+    auto& [weather_rng, poses, ignitions, hands, root] = *batch_;
     for (std::size_t i = 0; i < commands.size(); ++i) {
         const auto& c = commands[i];
         ctx_->use_level(c.dimension);
-        ctx_->begin_root(Phase::commands, i);
+        ctx_->begin_root(Phase::commands, root++);
         contracts::Result<void> ticket_result;
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(c.dimension)))
             ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
@@ -577,7 +578,21 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         if (ticket_result) ctx_->record(TraceKind::command_applied, {}, c.admission, 0, 0);
         else ctx_->record(TraceKind::command_rejected, {}, c.admission, static_cast<std::uint64_t>(ticket_result.error()), 0);
     }
-    advance_weather(weather_, game_rule_value(bundle_, game_rules_, "doWeatherCycle") != 0, weather_rng);
+}
+
+runtime::CommandPrefix Oracle::apply_command_prefix(const std::vector<contracts::Command>& commands) {
+    if (commands.empty()) throw std::invalid_argument("oracle: empty command prefix");
+    const auto first = batch_ ? batch_->roots : 0;
+    const auto offset = batch_ ? trace_.size() : 0;
+    execute(commands);
+    auto result = runtime::capture_command_prefix(time_, first, std::span(trace_).subspan(offset), players_);
+    failed_ = false;
+    return result;
+}
+
+void Oracle::advance(const std::vector<contracts::Command>& commands) {
+    execute(commands);
+    advance_weather(weather_, game_rule_value(bundle_, game_rules_, "doWeatherCycle") != 0, batch_->weather);
     sky_darken_ = sky_darken(weather_, day_time_);
     if (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0) {
         if (day_time_ == INT64_MAX) throw std::overflow_error("oracle: day time exhausted");
@@ -607,12 +622,12 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         run_block_events(level);
         if (awake && bundle_.rules->id == contracts::player_rules && !at(level).presences.empty()) {
             ctx_->begin_root(Phase::entities, 0);
-            gameplay::tick_avatars(*ctx_, at(level).presences, poses, weather_.rain_visible());
+            gameplay::tick_avatars(*ctx_, at(level).presences, batch_->poses, weather_.rain_visible());
         }
         if (awake) run_entities(level);
         if (awake) run_block_entities(level);
     }
-    gameplay::apply_ignitions(*ctx_, ignitions);
+    gameplay::apply_ignitions(*ctx_, batch_->ignitions);
     // The maps players hold explore once every level ran, serially like the
     // commands.
     if (!maps_.empty()) {
@@ -624,6 +639,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
             explore_held_maps(*ctx_);
         }
     }
+    batch_.reset();
     failed_ = false;
 }
 

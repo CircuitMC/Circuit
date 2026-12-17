@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "strict_world.hpp"
+#include <stdexcept>
 #include <algorithm>
 
 namespace circuit::runtime::detail {
@@ -117,6 +118,10 @@ public:
         world_.full_trace = full_trace;
     }
 
+    CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {
+        return world_.apply_command_prefix(commands, changes_);
+    }
+
     void advance(const std::vector<contracts::Command>& commands) override {
         world_.advance(commands, changes_);
         // The sample now visible was affected by the preceding tick's
@@ -128,32 +133,44 @@ public:
         candidates_.reset();
     }
 
-    Tick time() const override { return world_.current.time; }
-    WorldDump dump() const override { return world_.current; }
+    Tick time() const override { return world_.open() ? world_.previous.time : world_.current.time; }
+    WorldDump dump() const override {
+        require_complete();
+        return world_.current;
+    }
     Globals globals() const override {
+        require_complete();
         const auto& state = world_.current;
         return {state.weather, state.day_time, gameplay::game_rule_value(bundle_, state.game_rules, "doDaylightCycle") != 0};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
+        require_complete();
         const auto& maps = world_.current.maps;
         const auto it = std::ranges::lower_bound(maps, id, {}, &gameplay::MapData::id);
         return it != maps.end() && it->id == id ? &*it : nullptr;
     }
     const std::vector<contracts::TraceRecord>& trace() const override {
+        require_complete();
         static const std::vector<contracts::TraceRecord> empty;
         return world_.full_trace ? world_.records : empty;
     }
-    const ChangeFeed& changes() const override { return changes_; }
+    const ChangeFeed& changes() const override {
+        require_complete();
+        return changes_;
+    }
     const std::vector<contracts::TraceRecord>& events() const override {
+        require_complete();
         if (!world_.full_trace) return world_.records;
         if (!events_) events_ = visible_events(trace());
         return *events_;
     }
     const PersistenceChanges& persistence() const override {
+        require_complete();
         if (!persistence_) persistence_ = project_persistence(world_.previous, world_.current, world_.unchanged);
         return *persistence_;
     }
     const std::vector<ChunkKey>& light_candidates() const override {
+        require_complete();
         if (!candidates_) {
             std::set<ChunkKey> sources, affected;
             for (const auto& b : light_sources_.blocks) sources.insert({b.level, chunk_of(b.pos)});
@@ -170,6 +187,7 @@ public:
     }
 
     std::optional<gameplay::Motion> piston_motion_at_start(DimensionId id, BlockPos pos) const override {
+        require_complete();
         const auto& entries = world_.previous.level(id).block_entities;
         const auto it = std::ranges::lower_bound(entries, pos, {}, [](const auto& e) { return e.first; });
         if (it == entries.end() || it->first != pos || it->second.kind != gameplay::BlockType::moving_piston)
@@ -177,29 +195,40 @@ public:
         return gameplay::Motion::unpack(it->second.motion);
     }
     contracts::Result<BlockState> block(DimensionId id, BlockPos pos) const override {
+        require_complete();
         if (!bundle_.shape(id).contains_y(pos.y)) return std::unexpected(ErrorCode::out_of_bounds);
         const auto view = world_.level(id).store.section(pos);
         if (!view) return std::unexpected(ErrorCode::unloaded_chunk);
         return view->at(contracts::section_local_index(pos));
     }
     contracts::Result<std::optional<BlockEntity>> block_entity(DimensionId id, BlockPos pos) const override {
+        require_complete();
         if (const auto result = block(id, pos); !result) return std::unexpected(result.error());
         if (auto* be = world_.level(id).find(pos)) return std::optional(*be);
         return std::optional<BlockEntity>{};
     }
-    std::optional<PlayerInventory> player(PlayerKey key) const override { return inventory(world_.current, key); }
+    std::optional<PlayerInventory> player(PlayerKey key) const override {
+        require_complete();
+        return inventory(world_.current, key);
+    }
     std::optional<Entity> appearance(DimensionId level, EntityId id) const override {
+        require_complete();
         const auto it = world_.appearances.find({level, id});
         if (it == world_.appearances.end()) return std::nullopt;
         return it->second;
     }
     std::optional<Entity> entity(DimensionId id, EntityId key) const override {
+        require_complete();
         if (auto* e = world_.level(id).find(key)) return *e;
         return std::nullopt;
     }
-    std::pair<std::uint8_t, std::uint8_t> light(DimensionId id, BlockPos pos) const override { return world_.sample(id, pos); }
+    std::pair<std::uint8_t, std::uint8_t> light(DimensionId id, BlockPos pos) const override {
+        require_complete();
+        return world_.sample(id, pos);
+    }
 
     std::optional<ColumnSnapshot> column(ChunkKey key) const override {
+        require_complete();
         const auto [id, c] = key;
         auto& store = world_.level(id).store;
         const auto generation = store.generation(c);
@@ -240,7 +269,13 @@ public:
         return out;
     }
 
+    bool entity_occupied(entity::Uuid uuid) const override { return world_.entity_occupied(uuid); }
+
 private:
+    void require_complete() const {
+        if (world_.open()) throw std::logic_error("tick has an open command prefix");
+    }
+
     contracts::VersionBundle bundle_;
     StrictWorld world_;
     ChangeFeed changes_, light_sources_;

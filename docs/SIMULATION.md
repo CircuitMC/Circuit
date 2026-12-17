@@ -106,6 +106,10 @@ Dependencies point one way: `contracts` ← `gameplay` ← executors. Rules see 
 
 Logical time advances by one per executed tick. Each tick runs these phases in order (the target version's order). Within a phase, work is a sequence of *roots* in a fixed serial order. Immediate reactions (neighbor and shape updates) finish inside their root.
 
+**Command groups.** An engine caller can run the next nonempty group of admitted commands with `apply_command_prefix`. It returns the target tick, the first command root, the visible events of this group and the final menu-zero value of each touched player slot. Multiple events on one slot retain their order. Each group owns its returned values, including components and the cursor. A second group continues from that state even when the first group contained a rejected command.
+
+During an open command phase, `time()` still reports the preceding tick. Only the current entity UUID reservations can be queried for login decisions. Reads of the provisional world, projections or trace are refused. Call `advance` once with the remaining commands, possibly empty, to finish the tick and expose the full result. The weather stream, attack hands, poses, pending ignitions and root indices span all the groups. The complete tick has the same state and ordered records as one call with the concatenated input. The API does not checkpoint a partial tick or send packets. Durability and client publication are separate responsibilities.
+
 **Levels.** A world has levels: the overworld, the Nether and the End.
 - **Own state:** each level keeps its own columns, scheduled ticks, block events, block entities and entities. Positions mean nothing outside their level, and rules never reach into another level.
 - **Commands and tickets:** every command, and every ticket, names its level.

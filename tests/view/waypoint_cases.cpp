@@ -149,6 +149,262 @@ CIRCUIT_TEST("local waypoints honor locatorBar and restore both directions on re
     require(world.take(b) == std::vector<Bytes>{marker(alice, 1), marker(alice, 0)}, "peer sees the replacement once");
 }
 
+std::vector<int> motion(const Host& h) {
+    return {waypoint, h.packet("entity_position_sync"), h.packet("rotate_head")};
+}
+
+void walk(Host& h, net::ConnId id, double x) {
+    h.network.receive(id, h.play("move_player_pos").f64(x).f64(0).f64(0.5).u8(1).take());
+}
+
+Bytes body(const Host& h, int number, double x) {
+    return h.wire.entity_position(number, {x, 0, 0.5}, 0, 0, false);
+}
+
+CIRCUIT_TEST("local waypoint positions precede known body motion and never repeat inside a block") {
+    Locator world;
+    auto& h = world.h;
+    world.alone();
+    const auto b = world.add();
+    const int n = world.sessions.find(h.id)->number;
+    const auto head = h.wire.head_rotation(n, 0);
+    (void)world.take(b);
+    (void)world.take(h.id);
+    for (const auto& [x, block] : {std::pair{1.5, 1}, {2.5, 2}, {1.5, 1}, {0.5, 0}, {-0.125, -1}, {0.5, 0}}) {
+        walk(h, h.id, x);
+        world.tick();
+        require(world.take(b, motion(h)) == std::vector<Bytes>{marker(alice, 2, {block, 0, 0}), body(h, n, x), head},
+                "the accepted block precedes the matching body and head");
+        require(world.take(h.id, motion(h)).empty(), "no echo to the moving player");
+    }
+    walk(h, h.id, 0.75);
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{body(h, n, 0.75), head}, "same block keeps motion only");
+    walk(h, h.id, 0.75);
+    world.tick();
+    require(world.take(b).empty(), "zero displacement keeps the marker");
+    h.input(h.play("player_input").u8(0x20).take());
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{body(h, n, 0.75), head, marker(alice, 1)},
+            "withdrawal stays after motion");
+    walk(h, h.id, 1.25);
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{body(h, n, 1.25), head}, "hidden body can move without a marker");
+    h.input(h.play("player_input").u8(0).take());
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{marker(alice, 0, {1, 0, 0}), body(h, n, 1.25), head},
+            "standing restores the accepted block before the existing body moves");
+    world.sessions.publish(*h.engine, h.out);
+    h.out.flush();
+    world.tick();
+    require(world.take(b, motion(h)).empty(), "neither a repeated publish nor an idle tick repeats the update");
+}
+
+CIRCUIT_TEST("local waypoint teleports keep adjacent updates and larger tracks before motion") {
+    Locator world;
+    auto& h = world.h;
+    world.alone();
+    const auto b = world.add();
+    const int n = world.sessions.find(h.id)->number;
+    const auto head = h.wire.head_rotation(n, 0);
+    (void)world.take(b);
+    h.command("tp Alice 1.5 0 0.5");
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{marker(alice, 2, {1, 0, 0}), body(h, n, 1.5), head},
+            "adjacent teleport uses update");
+    h.confirm(2);
+    h.command("tp Alice 5.5 0 0.5");
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{marker(alice, 0, {5, 0, 0}), body(h, n, 5.5), head},
+            "larger teleport uses track");
+    h.confirm(3);
+    world.tick();
+    require(world.take(b).empty(), "confirmation never retracks the destination");
+}
+
+CIRCUIT_TEST("local waypoints precede both movers in admission order across slot reuse") {
+    Locator world;
+    auto& h = world.h;
+    world.alone();
+    const auto old = world.add();
+    const auto c = world.add(carol, "Carol");
+    const int retired = world.sessions.find(old)->number;
+    (void)world.take(h.id);
+    h.network.leave(old);
+    world.tick();
+    require(world.take(h.id, {h.packet("remove_entities"), waypoint, h.packet("player_info_remove")}) ==
+            std::vector<Bytes>{h.wire.remove_entities({retired}), marker(bob, 1), h.wire.player_info_remove({bob})},
+            "departing body, locator and profile retire in that order");
+    const auto b = world.add();
+    require(b.slot == old.slot && b.generation != old.generation && b < c, "body order is now opposite to admission order");
+    const int bn = world.sessions.find(b)->number, cn = world.sessions.find(c)->number;
+    const auto bh = h.wire.head_rotation(bn, 0), ch = h.wire.head_rotation(cn, 0);
+    (void)world.take(h.id);
+    (void)world.take(b);
+    (void)world.take(c);
+    h.network.leave(old);
+    walk(h, b, 1.5);
+    walk(h, c, 2.5);
+    world.tick();
+    const auto first = marker(carol, 2, {2, 0, 0}), second = marker(bob, 2, {1, 0, 0});
+    require(world.take(h.id, motion(h)) == std::vector<Bytes>{first, second, body(h, bn, 1.5), bh, body(h, cn, 2.5), ch},
+            "both updates precede their body packets without changing either stream's order");
+    require(world.take(b, motion(h)) == std::vector<Bytes>{first, body(h, cn, 2.5), ch} &&
+            world.take(c, motion(h)) == std::vector<Bytes>{second, body(h, bn, 1.5), bh},
+            "each recipient sees its peer only");
+    world.tick();
+    require(world.take(h.id).empty() && world.take(b).empty() && world.take(c).empty(), "no replay from final reconciliation");
+}
+
+CIRCUIT_TEST("local waypoints never overtake an earlier withdrawal for the same observer") {
+    Locator world;
+    auto& h = world.h;
+    world.alone();
+    const auto b = world.add();
+    const auto c = world.add(carol, "Carol");
+    const int bn = world.sessions.find(b)->number, cn = world.sessions.find(c)->number;
+    (void)world.take(h.id);
+    (void)world.take(b);
+    h.network.receive(b, h.play("player_input").u8(0x20).take());
+    walk(h, c, 1.5);
+    world.tick();
+    const auto update = marker(carol, 2, {1, 0, 0});
+    require(world.take(h.id, motion(h)) == std::vector<Bytes>{body(h, bn, 0.5), h.wire.head_rotation(bn, 0),
+                body(h, cn, 1.5), h.wire.head_rotation(cn, 0), marker(bob, 1), update},
+            "a deferred removal keeps following markers in their old positions");
+    require(world.take(b, motion(h)) == std::vector<Bytes>{update, body(h, cn, 1.5), h.wire.head_rotation(cn, 0)},
+            "a separate observer with no withdrawal still gets early motion");
+}
+
+CIRCUIT_TEST("local waypoint motion respects simultaneous camera changes and a distant recipient") {
+    Locator world;
+    auto& h = world.h;
+    world.alone();
+    const auto b = world.add();
+    const auto c = world.add(carol, "Carol");
+    const int an = world.sessions.find(h.id)->number, bn = world.sessions.find(b)->number;
+    h.command("tp Carol 48.5 0 0.5");
+    world.tick();
+    h.network.receive(c, h.play("accept_teleportation").varint(2).take());
+    world.tick();
+    (void)world.take(h.id);
+    (void)world.take(b);
+    (void)world.take(c);
+    walk(h, h.id, -0.125);
+    walk(h, b, 1.5);
+    world.tick();
+    require(world.take(h.id, motion(h)) == std::vector<Bytes>{body(h, bn, 1.5), h.wire.head_rotation(bn, 0),
+                marker(bob, 2, {1, 0, 0})}, "a changed camera keeps its roster pass");
+    const auto observer = world.take(b, motion(h));
+    require(world.take(c, motion(h)) == std::vector<Bytes>{body(h, bn, 1.5), h.wire.head_rotation(bn, 0)},
+            "the outer watched column carries Bob's motion without either precise marker");
+    h.command("tp Carol 0.5 0 0.5");
+    world.tick();
+    require(world.take(c) == std::vector<Bytes>{marker(alice, 0, {-1, 0, 0}), marker(bob, 0, {1, 0, 0})},
+            "moving the receiver alone rebuilds its in-scope roster in order");
+    h.network.receive(c, h.play("accept_teleportation").varint(3).take());
+    world.tick();
+    h.command("tp Carol 80.5 0 0.5");
+    world.tick();
+    h.network.receive(c, h.play("accept_teleportation").varint(4).take());
+    world.tick();
+    require(world.take(c) == std::vector<Bytes>{marker(alice, 1), marker(bob, 1)}, "both markers leave the distant camera");
+    walk(h, h.id, -1.125);
+    walk(h, b, 2.5);
+    world.tick();
+    require(world.take(c, motion(h)).empty(), "neither target leaks outside the recipient's columns");
+    require(observer == std::vector<Bytes>{marker(alice, 2, {-1, 0, 0}), body(h, an, -0.125),
+                h.wire.head_rotation(an, 0)}, "the other camera still has a known moving subject");
+}
+
+CIRCUIT_TEST("local waypoint lifecycle never advances a replacement marker past its new body") {
+    Locator world;
+    auto& h = world.h;
+    world.alone();
+    const auto b = world.add();
+    const int n = world.sessions.find(h.id)->number;
+    const auto events = std::vector{waypoint, h.packet("remove_entities"), h.packet("add_entity")};
+    (void)world.take(b);
+    h.queue.admit(PlayerHurt{player, 100, static_cast<std::uint8_t>(Harm::kill)}).value();
+    world.tick();
+    require(world.take(b, events) == std::vector<Bytes>{marker(alice, 1)}, "death conceals the target immediately");
+    h.input(h.play("client_command").varint(0).take());
+    world.tick();
+    const auto frames = world.take(b, events);
+    require(frames.size() == 3 && frames[0] == h.wire.remove_entities({n}) &&
+            protocol::open_packet(frames[1])->id == h.packet("add_entity") &&
+            frames[2] == marker(alice, 0), "old body leaves and new body enters before the replacement marker");
+    h.confirm(2);
+    world.tick();
+    require(world.take(b).empty(), "the reintroduced actor is tracked only once");
+}
+
+CIRCUIT_TEST("local waypoint ordering leaves older and embedded body traffic byte identical") {
+    for (auto [v, live, legacy] : {std::tuple{"java-1.21.4", true, false}, {"java-1.21.8", false, false},
+                                  {"java-1.21.8", true, true}}) {
+        Locator world(v, live, legacy);
+        auto& h = world.h;
+        world.alone();
+        const auto b = world.add();
+        (void)world.take(b);
+        const int n = world.sessions.find(h.id)->number;
+        walk(h, h.id, 1.5);
+        world.tick();
+        require(world.take(b, motion(h)) == std::vector<Bytes>{body(h, n, 1.5), h.wire.head_rotation(n, 0)},
+                "the original motion and head rotation remain consecutive");
+    }
+}
+
+CIRCUIT_TEST("local waypoint motion keeps a spectator's attached camera on the original publication path") {
+    Locator world;
+    auto& h = world.h;
+    world.alone();
+    const auto b = world.add();
+    const int n = world.sessions.find(h.id)->number;
+    h.command("gamemode spectator Bob");
+    world.tick();
+    (void)world.take(b);
+    (void)world.take(h.id);
+    h.network.receive(b, h.play("interact").varint(n).varint(1).boolean(false).take());
+    world.tick();
+    require(world.take(b, {h.packet("set_camera"), waypoint}) == std::vector<Bytes>{h.wire.set_camera(n)},
+            "the spectator is following the moving body");
+    h.network.receive(b, h.play("accept_teleportation").varint(2).take());
+    walk(h, h.id, 1.5);
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{body(h, n, 1.5), h.wire.head_rotation(n, 0),
+                marker(alice, 2, {1, 0, 0})}, "camera follow defers the existing marker until after the body");
+    require(world.take(h.id).empty(), "following the player discloses no spectator position");
+}
+
+CIRCUIT_TEST("local waypoint motion cannot outrun a disabled rule or an invisible player") {
+    Locator world;
+    auto& h = world.h;
+    world.alone();
+    const auto b = world.add();
+    const int n = world.sessions.find(h.id)->number;
+    const auto head = h.wire.head_rotation(n, 0);
+    (void)world.take(b);
+    h.command("gamerule locatorBar false");
+    walk(h, h.id, 1.5);
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{body(h, n, 1.5), head, marker(alice, 1)},
+            "rule disable withdraws the old location without exposing the new block");
+    h.command("gamerule locatorBar true");
+    walk(h, h.id, 2.5);
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{body(h, n, 2.5), head, marker(alice, 0, {2, 0, 0})},
+            "re-enabling starts a new sample after motion");
+    h.command("effect give Alice minecraft:invisibility 90 0 true");
+    walk(h, h.id, 3.5);
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{body(h, n, 3.5), head, marker(alice, 1)},
+            "the accepted effect suppresses the same tick's new position");
+    walk(h, h.id, 4.5);
+    world.tick();
+    require(world.take(b, motion(h)) == std::vector<Bytes>{body(h, n, 4.5), head}, "no location while invisible");
+}
+
 CIRCUIT_TEST("local waypoints carry signed block coordinates and reject the older codec") {
     const server::Wire modern(772), older(769);
     constexpr Uuid id{0xa572efd863953415ULL, 0x9f45e914388c2b3eULL};
