@@ -695,7 +695,8 @@ void WorldDirectory::mark_dirty(std::uint64_t tick, std::span<const contracts::C
     tracked_through_ = tick;
 }
 
-Status WorldDirectory::prepare_columns(Checkpoint c) {
+Status WorldDirectory::prepare_columns(Checkpoint c, std::optional<FlatColumns> flat) {
+    if (flat) return std::unexpected("flat column writing is not active");
     std::lock_guard lock(mutex_);
     if (!lock_ || !column_layout_ || !manifest_ || segment_.empty() || pending_ || broken_ || progress_.commands)
         return std::unexpected("column preparation requires an active column log");
@@ -740,12 +741,14 @@ std::string WorldDirectory::finish_preparation() {
     return {};
 }
 
-Status WorldDirectory::checkpoint_columns(Checkpoint c, std::string* preparation_error) {
+Status WorldDirectory::checkpoint_columns(Checkpoint c, std::string* preparation_error, std::optional<FlatColumns> flat) {
+    if (flat) return std::unexpected("flat column writing is not active");
     return save_columns(std::move(c), nullptr, preparation_error);
 }
 
 Status WorldDirectory::checkpoint_with_prefix(Checkpoint c, const contracts::TickInput& first,
-                                              std::string* preparation_error) {
+                                              std::string* preparation_error, std::optional<FlatColumns> flat) {
+    if (flat) return std::unexpected("flat column writing is not active");
     return save_columns(std::move(c), &first, preparation_error);
 }
 

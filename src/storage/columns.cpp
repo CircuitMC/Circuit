@@ -2,6 +2,7 @@
 #include "columns.hpp"
 #include "column_writes.hpp"
 #include "checkpoint_format.hpp"
+#include "flat_columns.hpp"
 #include <algorithm>
 #include <chrono>
 #include <circuit/contracts/version.hpp>
@@ -21,7 +22,7 @@ using contracts::ChunkKey;
 using contracts::ChunkPos;
 using gameplay::LevelDump;
 constexpr std::string_view generation_magic = "CIRCGEN";
-constexpr std::uint8_t original = 1, with_awaiting = 2;
+constexpr std::uint8_t original = 1, with_awaiting = 2, with_flat_rows = 3;
 
 std::optional<ChunkPos> owner(const gameplay::Entity& e) {
     if (!contracts::within_border(e.position)) return {};
@@ -239,10 +240,13 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     const auto version = r.u8();
     const auto serial = r.i64();
     if (!magic || !std::ranges::equal(*magic, protocol::as_bytes(generation_magic)) ||
-        (version != original && version != with_awaiting)) {
+        (version != original && version != with_awaiting && version != with_flat_rows)) {
         unsupported = true;
         return std::unexpected("unsupported generation format");
     }
+    // Do not replace a sealed compact generation with a fallback whose
+    // data cannot represent the unsupported contents.
+    unsupported = version == with_flat_rows;
     if (serial != static_cast<std::int64_t>(generation)) return std::unexpected("generation number mismatch");
     const auto size = r.length(CheckpointLimits{}.max_bytes);
     if (!size) return std::unexpected("invalid world header size");
@@ -255,9 +259,17 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     auto result = decode_header(*header, {});
     if (!result) return std::unexpected(result.error());
     auto& state = result->state;
+    std::optional<FlatRows> rows;
+    std::vector<LevelDump::Chunk> compact;
+    if (version == with_flat_rows) {
+        auto profile = FlatRows::read(r, *result);
+        if (!profile) return std::unexpected(profile.error());
+        rows.emplace(std::move(*profile));
+        compact.swap(state.level(contracts::DimensionId::overworld).chunks);
+    }
     std::map<contracts::DimensionId, std::vector<gameplay::Entity>> awaiting;
     for (auto& level : state.levels) {
-        if (version == with_awaiting && !level.entities.empty()) awaiting[level.dimension].swap(level.entities);
+        if (version != original && !level.entities.empty()) awaiting[level.dimension].swap(level.entities);
         if (!level.chunks.empty() || !visit_lists(level, [](const auto& list, auto) { return list.empty(); }))
             return std::unexpected("column payload inside world header");
     }
@@ -277,8 +289,12 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         if (level == state.levels.end()) return std::unexpected("column without a level");
         const auto file = column_name(*hash);
         auto data = fs.read_file(root / file);
-        if (!data) return std::unexpected(data.error());
+        if (!data) {
+            unsupported = false;
+            return std::unexpected(data.error());
+        }
         if (sha256_hex(*data) != *hash) {
+            unsupported = false;
             damaged.insert(file);
             return std::unexpected("damaged " + file);
         }
@@ -299,6 +315,9 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         columns.emplace(key, *hash);
     }
     if (r.remaining()) return std::unexpected("trailing generation data");
+    if (rows)
+        if (auto ok = rows->restore(state.level(contracts::DimensionId::overworld), compact, columns); !ok)
+            return std::unexpected(ok.error());
     for (auto& [dimension, pending] : awaiting) {
         auto& target = state.level(dimension).entities;
         for (auto& e : pending) {
@@ -308,6 +327,8 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     }
     if (auto ok = check_ids(state); !ok) return std::unexpected(ok.error());
     if (auto ok = complete_snapshot(*result, layout, &unsupported); !ok) return std::unexpected(ok.error());
+    if (rows) std::erase_if(columns, [](const auto& entry) { return entry.second.empty(); });
+    unsupported = false;
     return result;
 }
 
