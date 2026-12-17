@@ -16,7 +16,7 @@ public:
                std::size_t soft_limit = std::numeric_limits<std::size_t>::max(),
                const std::vector<server::RegistryEntries>* standard = nullptr,
                ChunkProjection projection = ChunkProjection::current,
-               std::string_view flat_biome = default_flat_biome);
+               std::string_view flat_biome = default_flat_biome, bool void_preset = false);
 
     // The effective tracking distance is a horizontal radius in blocks.
     // The containing column must also have been sent to this connection.

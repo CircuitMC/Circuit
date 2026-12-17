@@ -83,12 +83,16 @@ struct Heightmaps {
 } // namespace
 
 ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<server::RegistryEntries>* standard,
-                     std::string_view flat_biome)
+                     std::string_view flat_biome, bool void_preset)
     : bundle_(bundle), wire_(bundle.protocol), palette_(make_palette(bundle)),
       direct_bits_(std::bit_width(static_cast<unsigned>(protocol::ContentTables::for_protocol(bundle.protocol)->state_count() - 1))) {
     const auto* canonical = server::synced_registries(bundle.schema.registries);
     if (!canonical || !server::registry_index(*canonical, biome_registry, flat_biome))
         throw std::invalid_argument("view: unknown flat biome");
+    if (void_preset) {
+        if (flat_biome != "minecraft:the_void") throw std::invalid_argument("view: invalid void preset biome");
+        void_lighting_.emplace();
+    }
     if (standard) validate_biomes(*standard);
     else standard = canonical;
     const auto plains = server::registry_index(*standard, biome_registry, default_flat_biome);
@@ -117,7 +121,44 @@ std::optional<ColumnSnapshot> ChunkView::read(const runtime::Engine& engine, con
     return column;
 }
 
-protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& encoding) const {
+bool ChunkView::implicit_light(const runtime::Engine& engine, const ColumnSnapshot& column) {
+    if (!void_lighting_ || column.key.dimension != contracts::DimensionId::overworld) return false;
+    auto& cache = *void_lighting_;
+    if (cache.tick != column.tick) {
+        cache.empty.clear();
+        cache.tick = column.tick;
+    }
+    const auto empty = [](const ColumnSnapshot& snapshot) {
+        return std::ranges::all_of(snapshot.sections, [](const auto& section) {
+            return !section || std::ranges::all_of(*section, [](auto block) { return block == gameplay::blocks::air(); });
+        });
+    };
+    const bool clear = empty(column);
+    cache.empty.insert_or_assign(column.key, clear);
+    // The light sample can still refer to a block removed this tick.
+    if (!clear || std::ranges::any_of(column.light, [](const auto& l) { return l != server::uncomputed_light(); }))
+        return false;
+
+    // Both releases retain light around occupied sections, including in
+    // diagonal neighbours. An unavailable neighbour proves nothing.
+    const auto [dimension, center] = column.key;
+    constexpr auto edge = contracts::world_border / 16;
+    if (center.x <= -edge || center.x >= edge - 1 || center.z <= -edge || center.z >= edge - 1) return false;
+    for (int x = -1; x <= 1; ++x)
+        for (int z = -1; z <= 1; ++z) {
+            if (!x && !z) continue;
+            const contracts::ChunkKey key{dimension, {center.x + x, center.z + z}};
+            auto [it, inserted] = cache.empty.try_emplace(key, false);
+            if (inserted) {
+                const auto other = read(engine, key);
+                it->second = other && empty(*other);
+            }
+            if (!it->second) return false;
+        }
+    return true;
+}
+
+protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& encoding, bool omit_light) const {
     const auto shape = bundle_.shape(column.key.dimension);
     const bool modern = bundle_.protocol >= 770;
     Heightmaps maps;
@@ -167,6 +208,11 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
             protocol::nbt::write_network(out, tag);
         }
     } else out.varint(0);
+    if (omit_light) {
+        // Four zero-length masks and two zero-length array lists.
+        for (int i = 0; i < 6; ++i) out.varint(0);
+        return out.take();
+    }
     std::vector<std::int32_t> all(column.sections.size() + 2);
     std::iota(all.begin(), all.end(), -1);
     server::write_light(out, column.light_tick ? &column.light : nullptr, shape, all);
@@ -183,7 +229,7 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
     }
     const auto& encoding = overworld_ && key.dimension == contracts::DimensionId::overworld
                                ? *overworld_ : encodings_.at(std::to_underlying(layout));
-    auto bytes = encode(*column, encoding);
+    auto bytes = encode(*column, encoding, implicit_light(engine, *column));
     // Another watcher joining this generation must not advance the
     // baseline of existing watchers, even if light is still pending.
     auto [it, fresh] = sent_.try_emplace(key);
