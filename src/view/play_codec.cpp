@@ -192,6 +192,19 @@ Bytes Wire::system_chat(const nbt::Tag& text, bool overlay) const {
     w.boolean(overlay);
     return packet(id_->system_chat, w);
 }
+Bytes Wire::player_chat(Uuid sender, std::string_view text, const nbt::Tag& display_name,
+                        std::int64_t timestamp_ms, std::int32_t global_index) const {
+    Writer w;
+    if (protocol_ == 772) w.varint(global_index);
+    w.uuid(sender).varint(0).boolean(false); // no signed session index or signature
+    w.string(text, 256).i64(timestamp_ms).i64(0);
+    w.varint(0).boolean(false).varint(0); // no prior signatures, extra content or filter
+    // Both registry layouts start chat_type with minecraft:chat.
+    w.varint(1); // encoded holder is the registry index plus one
+    nbt::write_network(w, display_name);
+    w.boolean(false); // no target
+    return packet(id_->player_chat, w);
+}
 Bytes Wire::player_info_add(const std::vector<PlayerListEntry>& players, bool initialize) const {
     Writer w;
     constexpr auto basic = 0x01 | 0x04 | 0x08 | 0x10; // add player, game mode, listed, latency

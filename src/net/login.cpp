@@ -135,6 +135,7 @@ bool client_information(protocol::Reader& r, JoinRequest& join) {
     join.skin_parts = *parts;
     join.main_hand = static_cast<std::uint8_t>(*hand);
     join.allow_server_listings = *listings;
+    join.chat_visibility = static_cast<std::uint8_t>(*chat);
     return true;
 }
 } // namespace

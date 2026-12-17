@@ -124,6 +124,7 @@ struct JoinRequest {
     std::uint8_t main_hand{1};     // 0 left, 1 right
     bool allow_server_listings{};  // explicit consent to show this profile in server status
     RegistryLayout registry_layout{RegistryLayout::standard};
+    std::uint8_t chat_visibility{}; // 0 full, 1 commands only, 2 hidden
 };
 
 // Producers publish one join, zero or more raw play packets and one leave
