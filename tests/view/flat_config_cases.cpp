@@ -124,6 +124,48 @@ CIRCUIT_TEST("server config rejects ambiguous terrain and unsupported generator 
     invalid(R"("minecraft:bedrock")", "false");
 }
 
+CIRCUIT_TEST("empty void settings keep optional structures separate from a positive layer of the same biome") {
+    for (const auto* id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto release = std::string("game-version=") + id + "\n";
+        for (const bool explicit_list : {false, true}) {
+            const auto preset = std::string(R"({"biome":"minecraft:the_void","lakes":false,"features":false,)") +
+                (explicit_list ? R"("structure_overrides":[],)" : "") + R"("layers":[]})";
+            const auto source = generator(preset) + type + release;
+            const auto c = app::parse_config(source);
+            require(c.bundle().id == id && c.flat_type && c.flat_layers.empty() && c.flat_biome == "minecraft:the_void" &&
+                    c.void_preset == gameplay::VoidPreset{explicit_list}, "explicitly empty generator");
+            reject(source + "floor-y=-61\n");
+            reject(source + generator(grass));
+            reject(source + generator(preset));
+            reject(generator(preset) + release);
+            reject(type + generator(grass) + generator(preset));
+            const auto invalid = [&](std::string_view old, std::string_view value) {
+                auto changed = preset;
+                changed.replace(changed.find(old), old.size(), value);
+                reject(type + generator(changed) + release);
+            };
+            invalid("minecraft:the_void", "minecraft:plains");
+            invalid("minecraft:the_void", "minecraft:desert");
+            invalid(R"("lakes":false,)", "");
+            invalid(R"("features":false)", R"("features":true)");
+            invalid(R"("layers":[])", R"("layers":null)");
+            invalid(R"("layers":[])", R"("layers":[],"layers":[])");
+            invalid(R"("layers":[])", R"("layers":[],"other":[])");
+            if (explicit_list) {
+                invalid(R"("structure_overrides":[])", R"("structure_overrides":null)");
+                invalid(R"("structure_overrides":[])", R"("structure_overrides":["minecraft:villages"])");
+            }
+            auto layered = preset;
+            layered.insert(layered.rfind(']'), R"({"height":1,"block":"minecraft:stone"})");
+            if (explicit_list) {
+                const auto b = app::parse_config(type + generator(layered) + release);
+                require(!b.void_preset && b.flat_biome == c.flat_biome && b.flat_layers.size() == 1,
+                        "the biome alone does not erase the floor");
+            } else reject(type + generator(layered) + release);
+        }
+    }
+}
+
 CIRCUIT_TEST("server config validates flat layer heights, names and spawn clearance for both versions") {
     for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
         const auto input = [&](const std::string& layers) {

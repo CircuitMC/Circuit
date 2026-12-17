@@ -66,6 +66,7 @@ void serve(const Config& config, bool read_console) {
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,
         .flat_biome = world.flat_biome(),
+        .void_preset = world.void_preset(),
     };
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
