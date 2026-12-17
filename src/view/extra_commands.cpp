@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "animal_summon.hpp"
+#include "item_summon.hpp"
 #include "avatar.hpp"
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
@@ -131,6 +132,12 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
     }
     if (action == "summon") {
         if (count < 5) return false;
+        if (args[1] == "item" || args[1] == "minecraft:item") {
+            if (!avatars()) return false;
+            auto item = item_summon(bundle_, tables_, std::span(args).subspan(2));
+            if (!item || !engine.block(level, block_of(item->position))) return false;
+            return commands_.admit(std::move(*item), level).has_value();
+        }
         if (const auto species = summon_species(args[1])) {
             if (!avatars()) return false;
             auto animal = stationary_summon(bundle_, *species, std::span(args).subspan(2));
