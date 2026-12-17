@@ -591,6 +591,157 @@ CIRCUIT_TEST("persistent view preserves interleaved peer admissions when a login
     }
 }
 
+CIRCUIT_TEST("login projects existing profiles and the returning camera with the periodic clock at a frozen tick") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool original : {false, true}) {
+            // The second peer has a saved body outside the world spawn column.
+            constexpr Vec3 away{-17.5, 0, 32.5};
+            WorldDump state{};
+            state.next_entity_id = 1;
+            state.entity_namespace = ns;
+            state.time = 19;
+            state.day_time = 6127;
+            auto& saved = state.players.emplace_back();
+            saved.player = player;
+            auto& avatar = saved.avatar.emplace();
+            avatar.position = away;
+            avatar.yaw = -91;
+            avatar.pitch = 22;
+            avatar.game_mode = 1;
+            saved.slots[hotbar_first] = {items::stone, 3};
+            Host h(version, player_rules, &state, 1);
+            view::Sessions::Config config{2, 2, 1, 64, 1000, start, 1};
+            if (original) config.chunk_projection = view::ChunkProjection::first_generation;
+            view::Sessions sessions(h.bundle, config, h.queue);
+            sessions.restore(state);
+            const server::PlayerListEntry bob{{2, 6}, "Bob", {}, 1}, alice{{player.hi, player.lo}, "Alice", {}, 1};
+            const auto admit = [&](const server::PlayerListEntry& profile) {
+                auto peer = h.network.connect(h.bundle.protocol);
+                h.network.admit({peer, {profile.uuid.text(), profile.name, false, {}}, "en_us", 2, 127, 1});
+                return peer->id();
+            };
+            const auto run = [&] { sessions.process(h.network, h.out, *h.engine); };
+            const auto other = admit(bob);
+            h.id = admit(alice);
+            run();
+            require(h.network.delivered(h.id).frames.size() == 1 && h.out.pending(),
+                    "only the second login crosses the identity flush before initial packets");
+            h.out.flush();
+            const auto selected = std::vector{h.packet("player_position"), h.packet("set_time"),
+                                              h.packet("set_default_spawn_position"), h.packet("game_event"),
+                                              h.packet("player_info_update"), h.packet("set_chunk_cache_center"),
+                                              h.packet("container_set_content")};
+            const auto shared = h.wire.spawn_position({0, 0, 0}, 0);
+            const auto clock = h.wire.set_time(19, 6127, true);
+            const auto waiting = h.wire.game_event(13, 0);
+            const auto empty = h.wire.player_info_add({});
+            const auto roster = h.wire.player_info_add({bob});
+            const auto newcomer = h.wire.player_info_add({alice});
+            const auto first = h.wire.player_position(1, spawn, 0, 0);
+            const auto second = h.wire.player_position(1, away, -91, 22);
+            const auto center = h.wire.chunk_center(0, 0);
+            const auto shifted = h.wire.chunk_center(-2, 2);
+            std::vector<server::WireStack> slots(player_slots);
+            const auto blank = h.wire.container_content(0, 1, slots, {});
+            slots[hotbar_first] = {h.item(items::stone), 3};
+            const auto filled = h.wire.container_content(0, 1, slots, {});
+            std::size_t read = 0;
+            // At tick 19 the periodic clock update also follows both headers.
+            const auto old = original ?
+                std::vector<Bytes>{shared, clock, roster, blank, waiting, center, first, newcomer, clock} :
+                std::vector<Bytes>{first, empty, roster, clock, shared, waiting, center, blank, newcomer, clock};
+            const auto joined = original ?
+                std::vector<Bytes>{shared, clock, h.wire.player_info_add({bob, alice}), filled, waiting, shifted, second, clock} :
+                std::vector<Bytes>{second, roster, newcomer, clock, shared, waiting, shifted, filled, clock};
+            require(h.selected(other, read, selected) == old, "established peer gets only the newcomer");
+            require(h.selected(selected) == joined, "world spawn, restored view, inventory and profiles");
+            h.confirm(2);
+            h.move(0.5);
+            run();
+            require(sessions.find(h.id)->awaiting_position && sessions.find(h.id)->position == away,
+                    "a later number cannot acknowledge the initial position");
+            h.confirm(1);
+            run();
+            h.out.flush();
+            require(!sessions.find(h.id)->awaiting_position && sessions.find(other)->awaiting_position &&
+                    h.selected(selected).empty() && h.selected(other, read, selected).empty(),
+                    "only the intended peer is unlocked and a paused loop does not resend the header");
+        }
+    }
+}
+
+CIRCUIT_TEST("play lists follow admission order across slot reuse without sampling hidden status") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool hidden : {false, true}) {
+            Host h(version, player_rules);
+            view::Sessions::Config config{3, 2, 1, 64, 1000, start, 1};
+            config.hide_online_players = hidden;
+            view::Sessions sessions(h.bundle, config, h.queue);
+            sessions.restore(h.engine->dump());
+            const server::PlayerListEntry alice{{1, 5}, "Alice", {}, 1}, bob{{2, 6}, "Bob", {}, 1},
+                                          cara{{3, 7}, "Cara", {}, 1}, dan{{4, 8}, "Dan", {}, 1};
+            const auto admit = [&](const auto& peer, const server::PlayerListEntry& profile) {
+                h.network.admit({peer, {profile.uuid.text(), profile.name, false, {}}, "en_us", 2, 127, 1, true});
+            };
+            const auto tick = [&] {
+                sessions.process(h.network, h.out, *h.engine);
+                sessions.prepare_tick(*h.engine);
+                h.engine->advance(h.queue.drain());
+                sessions.publish(*h.engine, h.out);
+                h.out.flush();
+            };
+            std::mt19937 random{8791};
+            const auto status = [&] {
+                const auto before = random;
+                const auto listing = sessions.refresh_listing(random);
+                require(listing && listing->online == 3, "every replacement invalidates the cached population");
+                if (hidden)
+                    require(listing->sample.empty() && random == before, "no status profiles or random draws");
+                else
+                    require(listing->sample.size() == 3 && random != before, "ordinary listing selects a sample");
+            };
+            const auto types = std::vector{h.packet("player_info_update"), h.packet("player_info_remove")};
+            const auto a = h.network.connect(h.bundle.protocol);
+            const auto b = h.network.connect(h.bundle.protocol);
+            const auto c = h.network.connect(h.bundle.protocol);
+            admit(b, bob);
+            admit(a, alice);
+            admit(c, cara);
+            tick();
+            status();
+            std::size_t read = 0;
+            require(h.selected(c->id(), read, types) ==
+                        std::vector<Bytes>{h.wire.player_info_add({bob, alice}), h.wire.player_info_add({cara})},
+                    "play admission can differ from connection order");
+            const auto old_ticket = sessions.find(b->id())->ticket;
+            h.network.leave(b->id());
+            const auto returning = h.network.connect(h.bundle.protocol);
+            require(returning->id().slot == b->id().slot && returning->id() != b->id(), "new connection generation");
+            admit(returning, bob);
+            tick();
+            status();
+            require(sessions.find(returning->id())->ticket > old_ticket && !sessions.find(b->id()),
+                    "the returning profile occupies only its new position");
+            require(h.selected(c->id(), read, types) ==
+                        std::vector<Bytes>{h.wire.player_info_remove({bob.uuid}), h.wire.player_info_add({bob})},
+                    "a continuing peer receives the removal and exactly one re-addition");
+            std::size_t rejoined = 0;
+            require(h.selected(returning->id(), rejoined, types) ==
+                        std::vector<Bytes>{h.wire.player_info_add({alice, cara}), h.wire.player_info_add({bob})},
+                    "the returning player is absent from its previous roster");
+            h.network.leave(a->id());
+            const auto last = h.network.connect(h.bundle.protocol);
+            admit(last, dan);
+            tick();
+            status();
+            std::size_t latest = 0;
+            require(h.selected(last->id(), latest, types) ==
+                        std::vector<Bytes>{h.wire.player_info_add({cara, bob}), h.wire.player_info_add({dan})},
+                    "a late join sees remaining peers in their most recent order of admission");
+        }
+    }
+}
+
 CIRCUIT_TEST("play menus publish the joining inventory and book before health, and advance separate table states") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
@@ -602,15 +753,19 @@ CIRCUIT_TEST("play menus publish the joining inventory and book before health, a
         h.tick();
         std::vector<int> order;
         for (const auto* name : {"login", "player_abilities", "set_held_slot", "update_recipes", "entity_event",
-                                 "commands", "recipe_book_settings", "recipe_book_add", "set_default_spawn_position",
-                                 "set_time", "player_info_update", "container_set_content", "game_event",
-                                 "player_position", "recipe_book_add", "set_health", "set_experience", "chunk_batch_start"})
+                                 "commands", "recipe_book_settings", "recipe_book_add", "player_position",
+                                 "player_info_update", "player_info_update", "set_time", "set_default_spawn_position",
+                                 "game_event", "set_chunk_cache_center", "container_set_content", "recipe_book_add",
+                                 "set_health", "set_experience", "chunk_batch_start"})
             order.push_back(h.packet(name));
         const auto welcome = h.selected(order);
         std::vector<int> seen;
         for (const auto& packet : welcome) seen.push_back(protocol::open_packet(packet)->id);
         require(seen == order, "first unlock and inventory precede health, experience follows it");
-        require(welcome[11] == h.wire.container_content(0, 1, std::vector<server::WireStack>(player_slots), {}),
+        require(welcome[9] == h.wire.player_info_add({}) &&
+                welcome[10] == h.wire.player_info_add({h.sessions.find(h.id)->profile}),
+                "empty existing roster precedes the joining profile");
+        require(welcome[15] == h.wire.container_content(0, 1, std::vector<server::WireStack>(player_slots), {}),
                 "initial own state starts at one");
 
         h.give(9, items::oak_log, 3);

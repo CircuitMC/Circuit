@@ -298,6 +298,24 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     // Deliver the new player's identity before introducing the body to
     // clients already tracking its column.
     if (avatars() && !players_.empty()) out.flush();
+    // Synchronized connections start the teleport before the shared world
+    // spawn. First-generation recordings put it after the camera center.
+    const bool current = synchronize && config_.chunk_projection == ChunkProjection::current;
+    const auto teleport = wire_.player_position(initial_position, spawn, p.yaw, p.pitch);
+    const auto roster = [&] {
+        std::vector<server::PlayerListEntry> entries;
+        entries.reserve(players_.size() + !current);
+        if (current) {
+            for (const auto peer : listing_order_) entries.push_back(players_.at(peer).profile);
+        } else {
+            for (const auto& [_, other] : players_) entries.push_back(other.profile);
+            entries.push_back(p.profile);
+        }
+        out.send(id, wire_.player_info_add(entries));
+        const auto joined = wire_.player_info_add({p.profile});
+        if (current) out.send(id, joined);
+        for (const auto& [other, _] : players_) out.send(other, joined);
+    };
     if (synchronize) {
         out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
@@ -305,26 +323,29 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         send_settings(p, out);
         if (has_book()) book_start(p, inventory.value_or(gameplay::PlayerInventory{}), out);
         const auto base = block_of(home);
-        out.send(id, wire_.spawn_position({base.x, base.y, base.z}, 0));
+        const auto shared_spawn = wire_.spawn_position({base.x, base.y, base.z}, 0);
+        if (current) {
+            out.send(id, teleport);
+            roster();
+        } else out.send(id, shared_spawn);
         const auto sky = engine->globals();
         out.send(id, wire_.set_time(engine->time(), day_time_.value_or(sky.day_time), daylight_.value_or(sky.daylight_cycle)));
+        if (current) out.send(id, shared_spawn);
         if (sky.weather.rain_visible()) {
             out.send(id, wire_.game_event(1, 0));
             out.send(id, wire_.game_event(7, sky.weather.rain_level));
             out.send(id, wire_.game_event(8, sky.weather.thunder_level));
         }
     }
-    std::vector<server::PlayerListEntry> entries;
-    for (const auto& [_, other] : players_) entries.push_back(other.profile);
-    entries.push_back(p.profile);
-    out.send(id, wire_.player_info_add(entries));
-    const auto joined = wire_.player_info_add({p.profile});
-    for (const auto& [other, _] : players_) out.send(other, joined);
-    if (synchronize) initial_inventory(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
+    if (!current) {
+        roster();
+        if (synchronize) initial_inventory(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
+    }
     out.send(id, wire_.game_event(13, 0));
     if (!view_.join(request.peer, {level, spawn, radius, config_.tracking_distance}, &out, request.registry_layout))
         throw std::logic_error("view rejected an admitted connection");
-    out.send(id, wire_.player_position(initial_position, spawn, p.yaw, p.pitch));
+    if (current) initial_inventory(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
+    else out.send(id, teleport);
     if (synchronize)
         broadcast(wire_.system_chat(protocol::nbt::colored_text(p.profile.name + " joined the game", "yellow")), out);
     online_.emplace(*uuid, id);
@@ -332,7 +353,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     clients_.emplace(id, std::move(client));
     moved_.insert(id);
     players_.emplace(id, std::move(p));
-    if (!config_.hide_online_players) listing_order_.push_back(id);
+    // Status may hide all names. The play roster still needs admission order.
+    listing_order_.push_back(id);
     listed_at_.reset();
 }
 
