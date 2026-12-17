@@ -200,6 +200,7 @@ CIRCUIT_TEST("stationary animal queries use float dimensions and reach two cells
                         "exact widened width and height at maturity");
                 const auto hits = detail::entities_intersecting(ctx, {-1, 1, -1, 1, 2, 1});
                 require(hits.size() == (age >= 0 && species != Species::chicken ? 1u : 0u), "negative feet and upper slice");
+                require(detail::entities_in_section_order(ctx, {e.id}).empty(), "exclude the animal from force responses");
                 require(detail::entities_intersecting(ctx, {-1, box.max_y, -1, 1, 2, 1}).empty(), "touching faces");
             }
         }
@@ -216,5 +217,115 @@ CIRCUIT_TEST("stationary animal queries use float dimensions and reach two cells
             }
             require(refused && ctx.saved == original, "unavailable tick rejected before mutable access");
         }
+    }
+}
+
+namespace {
+struct TimerContext final : circuit::test::rules::RuleStub {
+    using RuleStub::RuleStub;
+    Entity animal;
+    std::vector<Entity> drops;
+    std::vector<TraceKind> events;
+    Tick time{1};
+    bool roof{}, full{};
+    int touches{};
+
+    Tick now() const override { return time; }
+    const Entity* peek_entity(EntityId id) override { return id == animal.id ? &animal : nullptr; }
+    Entity* entity(EntityId id) override {
+        ++touches;
+        return id == animal.id ? &animal : nullptr;
+    }
+    void relocate_entity(EntityId id, Vec3 position) override {
+        require(id == animal.id, "only the animal changes height");
+        animal.position = position;
+    }
+    BlockState load_block(BlockPos pos) override {
+        return pos.y == 64 || (roof && pos.y == 67) ? blocks::stone() : blocks::air();
+    }
+    EntityId spawn_entity(const Entity& e) override {
+        if (full) throw std::overflow_error("exhausted entity IDs");
+        drops.push_back(e);
+        return {1 + drops.size()};
+    }
+    std::uint32_t record(TraceKind kind, BlockPos, std::uint64_t, std::uint64_t, std::uint64_t) override {
+        events.push_back(kind);
+        return static_cast<std::uint32_t>(events.size());
+    }
+};
+} // namespace
+
+CIRCUIT_TEST("stationary animal maturity recenters the enlarged box within the available vertical gap") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **circuit::contracts::BundleRegistry::select_for_replay(id, circuit::contracts::player_rules);
+        for (auto [kind, h] : {std::pair{EntityKind::chicken, 0.7F}, std::pair{EntityKind::cow, 1.4F}, std::pair{EntityKind::sheep, 1.3F}}) {
+            const double d = h / 4.0;
+            const auto check = [&](double y, bool roof, double expected) {
+                TimerContext ctx(bundle);
+                auto& e = ctx.animal;
+                e = of(kind);
+                e.position = {-0.5, y, 0.5};
+                e.animal().timers.age = -1;
+                if (kind == EntityKind::chicken) e.animal().timers.egg_lay_time = 2000;
+                ctx.roof = roof;
+                run_entity(ctx, e.id);
+                require(e.position == Vec3{-0.5, expected, 0.5} && e.velocity == Vec3{} && e.animal().timers.age == 0,
+                        "adult feet preserve center within the floor and ceiling");
+                ++ctx.time;
+                run_entity(ctx, e.id);
+                require(e.position.y == expected && e.tick_count == 2, "maturity only moves once");
+            };
+            for (double gap : {0., 1e-8, 1e-6, .001, .06, .125, d-1e-6, d-1e-8, d, d+1e-8, d+1e-6, d+.05, .4999, 1., 3., 7.})
+                check(65 + gap, false, std::max(65., 65 + gap - d));
+            for (double gap : {-.14, -.10, -.06, -.01, -1e-3, -1e-5, -1e-7, -1e-8, 0., 1e-8, 1e-7, 1e-5, 1e-3, .01, .06, .14}) {
+                const double y = 67.0 - h + d + gap;
+                check(y, true, std::min(67.0 - h, y - d));
+            }
+            check(-64, false, -64);
+        }
+    }
+}
+
+CIRCUIT_TEST("stationary animal renewal commits a single drop before updating its parent") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        TimerContext ctx(**circuit::contracts::BundleRegistry::select_for_replay(id, circuit::contracts::player_rules));
+        auto& e = ctx.animal;
+        e = of(EntityKind::chicken);
+        e.position = {15.999999, 72, 3.5};
+        e.animal().timers = {-1, 7, 1, true};
+        e.own_random = 2026;
+        const auto initial = e;
+        const auto expected = animal::advance({*animal_species(e.kind), e.animal().timers, e.own_random}).value();
+        ctx.full = true;
+        bool failed = false;
+        try { run_entity(ctx, e.id); } catch (const std::overflow_error&) { failed = true; }
+        require(failed && e == initial && ctx.events.empty() && ctx.drops.empty(), "no timer or stream consumption on refusal");
+        ctx.full = false;
+        run_entity(ctx, e.id);
+        const auto saved = e;
+        run_entity(ctx, e.id);
+        require(e == saved && e.last_tick == ctx.time && e.tick_count == 1 && e.animal().timers == expected.after.timers &&
+                e.own_random == expected.after.random_state, "one successful active tick");
+        require(ctx.drops.size() == 1 && ctx.events == std::vector{TraceKind::entity_spawned, TraceKind::entity_spawn_position,
+                TraceKind::entity_spawn_velocity}, "one ordinary drop sequence");
+        const auto& egg = ctx.drops.front();
+        require(egg.position == e.position && egg.position.y == 72 - 0.7F / 4.0 && egg.item().stack == ItemStack{items::egg, 1} &&
+                egg.item().pickup_delay == 10 && egg.item().age == 0 && egg.item().health == 5 && egg.tick_count == 0, "fresh egg");
+        require(egg.item().fire == (ctx.bundle().game_version == "1.21.4" ? -1 : 0), "initial fire field");
+        require(egg.velocity.y == 0.2 && std::abs(egg.velocity.x) <= 0.1 && std::abs(egg.velocity.z) <= 0.1 &&
+                egg.item().rotation.yaw >= 0 && egg.item().rotation.yaw < 360 && !egg.item().rotation.pitch, "launch and yaw range");
+        require(egg.seeded && egg.own_random != e.own_random && !entity_payload_fault(egg), "independent item stream");
+
+        ++ctx.time;
+        e.returns = ctx.time + 2;
+        const auto waiting = e;
+        run_entity(ctx, e.id);
+        require(e == waiting, "pending return stays frozen");
+        e.returns = 0;
+        e.seeded = false;
+        const int touches = ctx.touches;
+        failed = false;
+        try { run_entity(ctx, e.id); } catch (const std::invalid_argument&) { failed = true; }
+        require(failed && ctx.touches == touches, "invalid header refused before mutable lookup");
     }
 }

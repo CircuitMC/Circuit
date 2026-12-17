@@ -300,8 +300,10 @@ struct Entity : EntityHeader {
 
     std::int32_t& health() { return kind == EntityKind::item ? item().health : orb().health; }
     [[nodiscard]] bool matches_kind() const noexcept { return payload_.index() + 1 == static_cast<unsigned>(kind); }
-    [[nodiscard]] bool has_active_kind() const noexcept {
-        return kind >= EntityKind::item && kind <= EntityKind::experience_orb && matches_kind();
+    // Unversioned consumers, including Anvil export, only handle the original kinds.
+    [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
+        return matches_kind() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
+                                  (rules == contracts::player_rules && animal_species(kind)));
     }
     [[nodiscard]] EntityFields fields() const;
     // Reject foreign payloads before replacing the record. Preserve inactive

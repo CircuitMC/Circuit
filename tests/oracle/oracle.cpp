@@ -283,7 +283,7 @@ void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
     for (const auto& level : state.levels)
         for (const auto& e : level.entities)
-            if (!e.has_active_kind()) bad("invalid or inactive entity kind");
+            if (!e.has_active_kind(bundle_.rules->id)) bad("invalid or inactive entity kind");
     if (!gameplay::valid_avatars(state, bundle_.rules->id == contracts::player_rules)) bad("player avatar");
     if (contracts::persistent_rules(bundle_.rules->id)) identities_.emplace(state);
     else if (state.has_entity_identity()) bad("persistent entity identities require newer rules");
@@ -369,6 +369,8 @@ void Oracle::restore(const WorldDump& state) {
             if (!std::isfinite(e.fall_distance) || e.fall_distance < 0.0 || e.fall_distance > highest - lowest) bad("entity fall distance");
             if (const auto fault = entity_payload_fault(e)) bad(*fault);
             const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
+            if (animal_species(e.kind) && (owner == lv.chunks.end() || !shape.contains_position_y(e.position.y) || e.last_tick > time_))
+                bad("stationary animal host or tick");
             // A freshly spawned drop can land one cell across the edge
             // before its destination has ever been loaded.
             if (owner == lv.chunks.end()) {

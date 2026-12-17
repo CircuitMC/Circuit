@@ -728,6 +728,9 @@ physics::Aabb entity_box(const Entity& e) {
 }
 
 std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids) {
+    // Force responses are outside the stationary timer model. Keep the
+    // full geometry in read-only queries, including the adult bounds.
+    std::erase_if(ids, [&](EntityId id) { return animal_species(ctx.peek_entity(id)->kind).has_value(); });
     // Sections by chunk x (ascending), then chunk z and section y as the
     // target versions key them: in 22 and 20 bits, so that negative ones
     // come after positive ones (tnt_items, tnt_entity_order).
@@ -777,13 +780,62 @@ void launch_orb(Entity& orb, contracts::OrbMotion motion) {
 }
 
 namespace {
-[[noreturn]] void inactive_animal(RuleContext&, EntityId, Entity&) {
-    throw std::invalid_argument("stationary animal ticks are not enabled");
+// At maturity the unobstructed box keeps its center. Constrain only
+// the vertical adjustment, preserving X/Z and the owning column.
+Vec3 mature_position(RuleContext& ctx, Vec3 feet, contracts::AnimalSpecies species) {
+    const auto adult = *animal::dimensions(species, 0);
+    const double height = adult.height;
+    const double baby = height / 2;
+    const auto area = physics::box_at(feet, adult.width, height).expand_towards(0, -baby, 0);
+    double low = std::max(feet.y - baby, static_cast<double>(ctx.world().min_y));
+    double high = feet.y;
+    for (const auto& collider : physics::colliders(area, shapes(ctx))) {
+        for (const auto& box : collider.boxes) {
+            if (!box.intersects(area)) continue;
+            if (box.max_y <= feet.y) low = std::max(low, box.max_y);
+            else if (box.min_y >= feet.y + baby) high = std::min(high, box.min_y - height);
+            else return feet; // A lateral obstruction needs a full movement model.
+        }
+    }
+    if (low <= high) feet.y = std::clamp(feet.y - baby / 2, low, high);
+    return feet;
+}
+
+void lay_egg(RuleContext& ctx, Vec3 position, std::uint64_t seed) {
+    // Circuit derives a separate launch stream from the renewal. The
+    // observed range does not identify the servers' random draw order.
+    LevelRandom launch(static_cast<std::int64_t>(seed));
+    Entity drop;
+    drop.position = position;
+    drop.item().stack = {items::egg, 1};
+    drop.item().pickup_delay = 10;
+    drop.item().fire = ctx.bundle().schema.content_release == "1.21.4" ? -1 : 0;
+    drop.item().rotation.yaw = launch.next_float() * 360.0f;
+    drop.velocity = {launch.next_double() * 0.2 - 0.1, 0.2, launch.next_double() * 0.2 - 0.1};
+    detail::keep_random(drop, launch);
+    detail::record_spawn(ctx, ctx.spawn_entity(drop), drop);
+}
+
+void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
+    const auto species = *animal_species(e.kind);
+    const auto& timers = e.animal().timers;
+    const auto next = animal::advance({species, timers, e.own_random}).value();
+    const auto start = e.position;
+    const auto feet = timers.age == -1 ? mature_position(ctx, start, species) : start;
+    // Both target releases laid eggs under all four combinations of
+    // doMobLoot and doEntityDrops. Commit the timer only after spawning.
+    if (next.laid_egg) lay_egg(ctx, feet, next.after.random_state);
+    if (feet != start) ctx.relocate_entity(id, feet);
+    auto& current = *ctx.entity(id);
+    current.animal().timers = next.after.timers;
+    current.own_random = next.after.random_state;
+    current.last_tick = ctx.now();
+    ++current.tick_count;
 }
 
 constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view name) {
     const auto adult = *animal::dimensions(*animal_species(kind), 0);
-    return {kind, name, 1, adult.width, adult.height, inactive_animal,
+    return {kind, name, 1, adult.width, adult.height, run_animal,
             [](const Entity& a, const Entity& b) { return a.animal() == b.animal(); }};
 }
 } // namespace
@@ -821,11 +873,19 @@ void run_entity(RuleContext& ctx, EntityId id) {
     // Mutable lookup already touches the owning column.
     const auto* record = ctx.peek_entity(id);
     if (!record) return;
-    if (!record->has_active_kind()) throw std::invalid_argument("invalid or inactive entity kind");
+    if (!record->has_active_kind(ctx.bundle().rules->id)) throw std::invalid_argument("invalid or inactive entity kind");
+    const auto now = ctx.now();
+    if (record->last_tick == now) return; // At most one step per logical tick.
+    if (animal_species(record->kind)) {
+        if (record->returns) return;
+        if (record->last_tick > now || !contracts::within_border(record->position) ||
+            !ctx.world().contains_position_y(record->position.y) || entity_payload_fault(*record))
+            throw std::invalid_argument("invalid stationary animal");
+        entity_descriptor(record->kind)->tick(ctx, id, *ctx.entity(id));
+        return;
+    }
     auto* e = ctx.entity(id);
     if (!e) return;
-    const auto now = ctx.now();
-    if (e->last_tick == now) return; // Basic advancement happens at most once per logical tick.
     e->last_tick = now;
     // An entity more than 64 below the world is gone at the start of its
     // tick (items: torch_basics); falling blocks and primed TNT fall on
