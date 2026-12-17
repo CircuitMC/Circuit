@@ -285,6 +285,7 @@ void Sessions::initial_inventory(const Player& p, Client& c, const gameplay::Pla
     c.cursor = inventory.cursor;
     c.dragging = inventory.drag_stage != 0;
     c.initialized = true;
+    c.hidden_slots.clear();
     c.first_vitals = true;
     std::vector<server::WireStack> slots;
     for (const auto& item : c.items) slots.push_back(stack(item));
@@ -312,10 +313,18 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         if (c.avatar && c.avatar->fruit) continue;
         const bool orb = std::exchange(c.collected_orb, false);
         if (!c.window && !c.resync && !c.experience && !c.health_after_slots &&
-            !c.refresh_hands && c.dirty.empty() && c.predictions.empty()) continue;
+            !c.refresh_hands && c.hidden_slots.empty() && c.dirty.empty() && c.predictions.empty()) continue;
         const auto current = engine.player(players_.at(id).key());
         const gameplay::PlayerInventory empty{};
         const auto& inventory = current ? *current : empty;
+        // Preserve the last stack visible in menu zero. Ordinary containers
+        // mirror slots 9 through 44, whereas a lectern shows only its book.
+        if (c.resync) c.hidden_slots.clear();
+        else if (c.window && avatars()) {
+            for (int slot : c.dirty)
+                if (slot == offhand_slot || (c.window->menu == 17 && slot >= 9 && slot < offhand_slot))
+                    c.hidden_slots.try_emplace(slot, c.items[slot]);
+        }
         c.items = inventory.slots;
         c.cursor = inventory.cursor;
         c.dragging = inventory.drag_stage != 0;
@@ -352,6 +361,11 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             // even if the result matches the prediction or is unchanged.
             for (std::size_t i = 0; i < c.grid_resends; ++i)
                 out.send(id, wire_.container_slot(0, next(), 0, stack(c.items[0])));
+            for (const auto& [slot, previous] : c.hidden_slots) {
+                if (previous != c.items[slot]) c.dirty.insert(slot);
+                else c.dirty.erase(slot);
+            }
+            c.hidden_slots.clear();
             for (const auto& [slot, _] : c.predictions) c.dirty.insert(slot);
             if (c.grid_resends) c.dirty.erase(0);
             for (auto slot : c.dirty) {

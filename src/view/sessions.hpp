@@ -189,6 +189,7 @@ private:
         std::int32_t state{};
         std::map<int, std::optional<server::WireStack>> predictions{};
         std::set<int> dirty{};
+        std::map<int, contracts::ItemStack> hidden_slots{};
         std::size_t grid_resends{};
         std::int32_t next_window{1};
         std::optional<Window> window{};
