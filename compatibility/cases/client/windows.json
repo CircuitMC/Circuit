@@ -6,5 +6,5 @@
   ],
   "location": "external: circuit-clienttest/windows.js",
   "status": "passing",
-  "description": "48 steps: every click mode in a chest, the own window, a double chest and a hopper, throws and pickups"
+  "description": "All 48 records cover clicks, dragging, throws, pickup, the player inventory, single and double chests and a hopper. Two isolated runs on each version matched the full official transcript. A separate run on each version had slot or cursor differences."
 }

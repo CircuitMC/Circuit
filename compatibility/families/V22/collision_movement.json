@@ -1,15 +1,19 @@
 {
   "name": "Movement checks against block shapes, step-up and corrections",
   "milestone": "C6",
-  "impl": "missing",
-  "evidence": "none",
+  "impl": "partial",
+  "evidence": "compared",
   "cases": [
     "client/collision",
     "client/vitals",
-    "realclient/survival"
+    "realclient/survival",
+    "observation/player/vitals_wall_772"
   ],
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with PORT1. First generation: Walking, jumping and sprinting",
+  "note": "Both versions matched the 19 recorded moves around a chest, repeater, hopper and observer. The wall test also matched in two isolated runs. The client records only the last correction in each window. Vehicle movement and unloaded terrain need separate checks.",
   "packages": [
     "PORT1"
+  ],
+  "deviations": [
+    "One Java 1.21.8 run during a concurrent build lacked the expected wall correction at the reporting boundary. The cause is unresolved."
   ]
 }

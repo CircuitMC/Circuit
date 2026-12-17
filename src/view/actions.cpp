@@ -220,7 +220,7 @@ float Sessions::dig_progress(const Player& p, gameplay::BlockState state, const 
     const auto& tool = client.tool(slot);
     gameplay::DigEffects effects;
     if (avatars()) {
-        auto current = engine.player(p.key());
+        auto current = inventory_at(engine, p.key());
         if (!current || !current->avatar || current->avatar->living.dead) return 0;
         ground = current->avatar->on_ground;
         current->avatar->held = p.held;

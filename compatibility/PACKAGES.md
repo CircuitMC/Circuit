@@ -226,7 +226,7 @@ Evidence prerequisites: CI4, BL3 (blocks), EF7 (boost).
 | --- | --- | --- | --- | --- |
 | `V15.honey` Honey blocks and slime-honey separation | C4 | partial | partial | EF9 |
 | `V22.poses` Swimming, crawling, climbing, elytra flight and sleeping | C6 | missing | missing | — |
-| `V23.damage_sources` Damage sources and the hurt cooldown | C6 | missing | missing | PORT1, PL7, CI1 |
+| `V23.damage_sources` Damage sources and the hurt cooldown | C6 | partial | partial | PORT1, PL7, CI1 |
 | `V23.attributes` Attributes and modifiers | C6 | missing | missing | PORT1, PL7 |
 | `V24.equipment` Equipment slots and wearing armor | C6 | missing | missing | PORT1, EF3 |
 
@@ -282,8 +282,8 @@ Official recordings for the roughly 40 player and survival clauses of C6 that ha
 | `V06.weather` Rain, thunder, snow and their effects | C2 | partial | partial | PL3, BL3 |
 | `V07.level_random` The level random source and its draw order | C3 | partial | partial | MB4 |
 | `V20.experience_orbs` Experience orbs | C6 | partial | partial | MB2 |
-| `V23.damage_sources` Damage sources and the hurt cooldown | C6 | missing | missing | PORT1, PL2, CI1 |
-| `V23.death_and_respawn` Death, drops and respawning | C6 | missing | missing | PORT1 |
+| `V23.damage_sources` Damage sources and the hurt cooldown | C6 | partial | partial | PORT1, PL2, CI1 |
+| `V23.death_and_respawn` Death, drops and respawning | C6 | partial | partial | PORT1 |
 | `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | missing | missing | PORT1, EF4, MB3 |
 | `V23.armor_and_shields` Armor protection, toughness and shields | C6 | missing | missing | PORT1, PL1, PL4 |
 | `V23.effects` Status effects | C6 | missing | missing | PORT1, EF3, MB5 |
@@ -642,7 +642,7 @@ Block sound types, use sounds, particles and level events from the rules; pitche
 | `V16.composters` Composters | C5 | partial | partial | BL2, MB5 |
 | `V16.ender_chests` Ender chests | C5 | partial | partial | BL2, CI3 |
 | `V16.chiseled_bookshelves` Chiseled bookshelves | C5 | partial | partial | BL2 |
-| `V23.damage_sources` Damage sources and the hurt cooldown | C6 | missing | missing | PORT1, PL2, PL7 |
+| `V23.damage_sources` Damage sources and the hurt cooldown | C6 | partial | partial | PORT1, PL2, PL7 |
 | `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, PL6, BL5, MB2, MB4 |
 | `V32.chunks_and_blocks` Chunks, block updates and acknowledgements | C10 | partial | partial | VIEW1 |
 | `V32.sounds_and_particles` Sounds and particles | C10 | missing | missing | VIEW1 |
@@ -761,7 +761,7 @@ A deterministic packet-stream corpus of the first generation's server; the chunk
 | `V32.sounds_and_particles` Sounds and particles | C10 | missing | missing | CI1 |
 | `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | missing | missing | PORT1, CD4 |
 | `V32.maps_books_signs` Maps, books, signs and displays | C10 | missing | missing | EF8, BL6 |
-| `V32.inventories` Inventory and window synchronization | C10 | missing | missing | — |
+| `V32.inventories` Inventory and window synchronization | C10 | partial | partial | — |
 | `V33.handshake_status_login` Handshake, status, login, compression, encryption and session verification | C10 | partial | partial | NET1 |
 | `V33.configuration` Configuration phase and reconfiguration | C10 | partial | partial | NET1, CI2 |
 | `V36.regression_suites` Debug and sanitizer regression suites | C12 | partial | partial | — |
@@ -774,12 +774,12 @@ The survival behavior the first generation's server ran for players (movement ch
 | --- | --- | --- | --- | --- |
 | `V10.respawn_points` Beds, respawn anchors and spawn points | C6 | partial | partial | PL3 |
 | `V22.game_modes` Survival, creative and spectator modes | C6 | missing | missing | EF3, BL7 |
-| `V22.collision_movement` Movement checks against block shapes, step-up and corrections | C6 | missing | missing | — |
-| `V22.floating_kick` Floating detection and allow-flight | C6 | missing | missing | — |
+| `V22.collision_movement` Movement checks against block shapes, step-up and corrections | C6 | partial | partial | — |
+| `V22.floating_kick` Floating detection and allow-flight | C6 | partial | partial | — |
 | `V22.reach_and_digging` Interaction reach and dig timing | C6 | missing | missing | — |
-| `V23.health_and_hunger` Health, hunger, saturation, exhaustion and regeneration | C6 | missing | missing | — |
-| `V23.damage_sources` Damage sources and the hurt cooldown | C6 | missing | missing | PL2, PL7, CI1 |
-| `V23.death_and_respawn` Death, drops and respawning | C6 | missing | missing | PL7 |
+| `V23.health_and_hunger` Health, hunger, saturation, exhaustion and regeneration | C6 | partial | partial | — |
+| `V23.damage_sources` Damage sources and the hurt cooldown | C6 | partial | partial | PL2, PL7, CI1 |
+| `V23.death_and_respawn` Death, drops and respawning | C6 | partial | partial | PL7 |
 | `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | missing | missing | EF4, PL7, MB3 |
 | `V23.armor_and_shields` Armor protection, toughness and shields | C6 | missing | missing | PL1, PL4, PL7 |
 | `V23.effects` Status effects | C6 | missing | missing | EF3, PL7, MB5 |

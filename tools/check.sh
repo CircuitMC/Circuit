@@ -50,6 +50,7 @@ if [[ -z $gate ]]; then
     done
     python3 tools/compat_ledger.py check
     python3 tests/tools/compat_ledger_tests.py
+    python3 tests/tools/block_state_report_tests.py
     bash tests/tools/gate_program_list_tests.sh
     bash tests/tools/gate_case_coverage_tests.sh
     python3 tests/tools/engine_matrix_tests.py

@@ -406,6 +406,7 @@ gate_tree_checks() {
     local prefix=$1 tree=$2 logs=$3
     gate_command_in "$tree" "${prefix}ledger" "$logs/ledger.log" python3 tools/compat_ledger.py check
     gate_command_in "$tree" "${prefix}ledger-tools" "$logs/ledger-tools.log" python3 tests/tools/compat_ledger_tests.py
+    gate_command_in "$tree" "${prefix}block-state-tools" "$logs/block-state-tools.log" python3 tests/tools/block_state_report_tests.py
     gate_command_in "$tree" "${prefix}gate-tools" "$logs/gate-tools.log" bash tests/tools/gate_program_list_tests.sh
     gate_command_in "$tree" "${prefix}matrix-tools" "$logs/matrix-tools.log" python3 tests/tools/engine_matrix_tests.py
     gate_command_in "$tree" "${prefix}bench-tools" "$logs/bench-tools.log" python3 tests/tools/bench_table_tests.py

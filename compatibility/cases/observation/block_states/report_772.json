@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "location": "tests/content/block_state_report_cases.cpp and docs/PROTOCOL_DATA.md",
+  "status": "passing",
+  "description": "Compare all 27,946 wire state IDs of 1,105 blocks in the official 1.21.8 report against Circuit's registry. Check full property assignments and defaults in wire order, reverse lookup and protocol 772 membership. This comparison covers state data only."
+}

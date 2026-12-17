@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "sessions.hpp"
+#include <stdexcept>
+
+namespace circuit::view {
+using namespace contracts;
+namespace {
+PlayerKey actor(const CommandBody& body, bool& used) {
+    if (const auto* input = std::get_if<PlayerUseAnimal>(&body); input && input->inspect_hand) {
+        used = true;
+        return input->player;
+    }
+    if (const auto* input = std::get_if<PlayerMove>(&body)) return input->player;
+    if (const auto* input = std::get_if<PlayerSneak>(&body)) return input->player;
+    if (const auto* input = std::get_if<PlayerResume>(&body)) return input->player;
+    throw std::logic_error("unsupported frozen command");
+}
+} // namespace
+
+void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::CommandPrefix& receipt) {
+    if (!avatars() || config_.chunk_projection != ChunkProjection::current || !ticking_.frozen || ticking_.steps ||
+        !published_ || *published_ == UINT64_MAX || receipt.target != *published_ + 1 || admitted.empty() ||
+        receipt.first_root != (prefix_ ? prefix_->roots : 0) || admitted.size() > UINT64_MAX - receipt.first_root ||
+        (prefix_ && (prefix_->pending || receipt.events.size() > SIZE_MAX - prefix_->records)))
+        throw std::logic_error("unexpected frozen command group");
+
+    // Validate the complete receipt before changing a subscription. One
+    // command may write the same slot repeatedly or produce no slot at all.
+    std::map<SlotKey, std::uint64_t> touched;
+    auto last = prefix_ ? prefix_->admission : 0;
+    auto root = receipt.first_root;
+    std::size_t index{};
+    bool used = false;
+    for (const auto& command : admitted) {
+        if (command.admission <= last || command.dimension != DimensionId::overworld)
+            throw std::logic_error("invalid frozen command admission");
+        const auto owner = actor(command.body, used);
+        last = command.admission;
+        bool verdict = false;
+        for (; index < receipt.events.size() && receipt.events[index].key.root == root; ++index) {
+            const auto& event = receipt.events[index];
+            if (event.key.tick != receipt.target || event.key.phase != Phase::commands || event.key.level != 0 ||
+                event.dimension != command.dimension || (index && event.key <= receipt.events[index - 1].key))
+                throw std::logic_error("unordered frozen command receipt");
+            if (event.kind == TraceKind::command_applied || event.kind == TraceKind::command_rejected) {
+                if (verdict || event.a != last) throw std::logic_error("unexpected frozen command verdict");
+                verdict = true;
+            }
+            if (event.kind == TraceKind::player_slot_changed && event.c >> 48 <= player_slots) {
+                if (owner != PlayerKey{event.a, event.b}) throw std::logic_error("foreign frozen slot");
+                const auto slot = static_cast<std::uint8_t>(event.c >> 48);
+                touched[{owner, slot}] = event.c & ((std::uint64_t{1} << 48) - 1);
+            }
+        }
+        if (!verdict) throw std::logic_error("missing frozen command verdict");
+        ++root;
+    }
+    if (!used || index != receipt.events.size() || touched.size() != receipt.slots.size())
+        throw std::logic_error("incomplete frozen command receipt");
+    auto it = touched.begin();
+    for (const auto& slot : receipt.slots) {
+        if (it->first != SlotKey{slot.player, slot.slot} || it->second != pack_stack(slot.value))
+            throw std::logic_error("inconsistent frozen inventory slot");
+        ++it;
+    }
+
+    if (!prefix_) prefix_.emplace();
+    prefix_->target = receipt.target;
+    prefix_->admission = last;
+    prefix_->roots = root;
+    prefix_->records += index;
+    prefix_->last = receipt.events.back();
+    prefix_->pending = true;
+    for (const auto& slot : receipt.slots) {
+        prefix_->slots[{slot.player, slot.slot}] = slot.value;
+        const auto owner = online_.find({slot.player.hi, slot.player.lo});
+        if (owner != online_.end()) clients_.at(owner->second).dirty.insert(slot.slot);
+    }
+}
+
+std::optional<gameplay::PlayerInventory> Sessions::inventory_at(const runtime::Engine& engine, PlayerKey key) const {
+    auto inventory = engine.player(key);
+    if (!prefix_ || engine.time() == prefix_->target) return inventory;
+    for (auto it = prefix_->slots.lower_bound({key, 0}); it != prefix_->slots.end() && it->first.first == key; ++it) {
+        if (!inventory) inventory.emplace().player = key;
+        const auto slot = it->first.second;
+        (slot == player_slots ? inventory->cursor : inventory->slots[slot]) = it->second;
+    }
+    return inventory;
+}
+
+bool Sessions::published_slot(const Client& client, std::size_t index, const TraceRecord& event) const {
+    // Only the exact leading records were eligible. Later writes to the
+    // same slot, even a write back to its previous value, must still run.
+    if (index >= prefix_->records || event.key.phase != Phase::commands || event.key.root >= prefix_->roots)
+        return false;
+    const auto slot = static_cast<std::uint8_t>(event.c >> 48);
+    const auto it = prefix_->slots.find({{event.a, event.b}, slot});
+    const auto& visible = slot == player_slots ? client.cursor : client.items[slot];
+    return it != prefix_->slots.end() && it->second == visible;
+}
+
+} // namespace circuit::view

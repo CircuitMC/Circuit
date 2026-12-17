@@ -413,6 +413,7 @@ void Wire::sound(Writer& w, contracts::SoundEvent sound, contracts::BlockPos at,
     case contracts::SoundEvent::beacon_power_select: id = 143; break;
     case contracts::SoundEvent::flint_and_steel_use: id = v772 ? 558 : 545; break;
     case contracts::SoundEvent::pumpkin_carve: id = v772 ? 1211 : 1172; break;
+    case contracts::SoundEvent::fire_charge_use: id = v772 ? 542 : 530; break;
     }
     constexpr std::int32_t block_category = 4;
     w.varint(id_->sound);

@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4"
+  ],
+  "location": "external: circuit-clienttest/windows.js",
+  "status": "failing",
+  "description": "In the full 48-record run during a concurrent build, record 31 showed 21 stone in slot 8 after throwing the carried half stack. Against the official server, the client recorded 10."
+}

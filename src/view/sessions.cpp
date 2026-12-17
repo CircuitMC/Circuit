@@ -257,7 +257,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         return;
     }
     const bool synchronize = engine && (avatars() || config_.data);
-    const auto inventory = synchronize ? engine->player({uuid->high, uuid->low}) : std::nullopt;
+    const auto inventory = synchronize ? inventory_at(*engine, {uuid->high, uuid->low}) : std::nullopt;
     std::optional<gameplay::PlayerAvatar> saved;
     if (avatars()) {
         if (inventory) saved = inventory->avatar;

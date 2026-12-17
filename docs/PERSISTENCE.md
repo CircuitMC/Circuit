@@ -86,7 +86,7 @@ Each tick holds at most 1,048,576 commands and 64 MiB of encoded input. The writ
 
 ### Optional WAL for input prefixes
 
-The storage API supports partial inputs for a single tick under player rules v14. The server still writes ordinary logs. Opening a directory with `WalMode::prefixes` permits reading WAL 19 and leaves existing WAL 18 writes unchanged. Other rules keep their ordinary format and reject prefix mode.
+The storage API supports partial inputs for a single tick under player rules v14. Opening a directory with `WalMode::prefixes` permits reading WAL 19 and leaves existing WAL 18 writes unchanged. Other rules keep their ordinary format and reject prefix mode.
 
 To activate WAL 19, call `checkpoint_with_prefix` on a writable column history. This publishes the snapshot at completed tick T and a nonempty prefix of tick T+1 in one manifest replacement. Acknowledge the commands only after both publication and execution succeed. `uses_prefix_wal()` identifies an activated history. After activation, readers without prefix support reject the manifest, even when an earlier ordinary checkpoint exists.
 
@@ -95,6 +95,12 @@ To activate WAL 19, call `checkpoint_with_prefix` on a writable column history. 
 The version 2 manifest marks the activation segment with `wal19 <name> first` and later segments with `wal19 <name>`. The 52-byte little-endian header contains `CIRCPFX`, version byte 19, the base tick, generation, world namespace (high then low), last logged admission and a CRC-32 of the first 48 bytes. Each number before the checksum occupies eight bytes. If an older history supplies no admission bound, activation records zero. Later segments retain the last logged admission even across empty saves.
 
 Each frame carries a 32-bit length, its bitwise complement and a CRC-32 of the body. The body contains a kind byte (whole, prefix or tail), a consecutive ordinal starting at zero, the namespace, base tick, generation and the ordinary encoded tick input. Recovery rejects complete corrupt frames and an activation missing its first prefix. It reports and discards an incomplete trailing frame. If the last complete frame is a prefix, recovery combines all prefixes of that tick into one input and reports the implicit close. After an uncertain publication or append, recover the directory before writing again. Replay recovered inputs once, then checkpoint the completed state to resume logging.
+
+The application opens player worlds with prefix support. The serving loop still submits whole ticks. Opening or saving an ordinary world alone leaves its WAL format unchanged.
+
+`World::apply_frozen` can execute a hand inspection on a supported animal with earlier move, sneak and hand selection inputs from the same overworld queue. It consumes a complete group in admission order. A different command blocks that group and later groups until the next normal tick. Staged inputs, executed groups and the remaining tail share the same queue capacity. The ordinary tick still derives any start-ticket change at the end of the tail.
+
+A successful receipt exposes the actual slot changes. A persistent world syncs the group before returning the receipt. The first group also checkpoints the preceding complete tick if the world still uses the ordinary log. Until closure, session reads see that complete tick, UUID reservations follow live entities and a save or export is refused. The following advance closes and syncs the tail, even if empty. Recovery replays confirmed groups as one tick if the closing frame is missing. A caller must discard the in-memory world after an execution or storage error.
 
 ## Historical behavior
 

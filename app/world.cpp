@@ -9,8 +9,10 @@
 #include <bit>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 #include <ranges>
 #include <stdexcept>
+#include <utility>
 
 namespace circuit::app {
 using namespace contracts;
@@ -200,7 +202,9 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
     if (!config_.world.empty()) {
         check_directory(config_.world, false);
         directory_ = std::make_unique<storage::WorldDirectory>(fs_, config_.world, std::string(bundle_.id),
-                                                                std::string(bundle_.rules->id), config_.entity_namespace);
+                                                                std::string(bundle_.rules->id), config_.entity_namespace,
+                                                                config_.player_rules ? storage::WalMode::prefixes
+                                                                                     : storage::WalMode::ordinary);
     }
     if (saved) {
         auto recovered = directory_->recover();
@@ -355,7 +359,7 @@ void World::restore(storage::Recovery& recovery) {
 
 gameplay::WorldDump World::session_state() const {
     // A session can query tickets before the first tick runs the queued removals.
-    auto state = engine_->dump();
+    auto state = read_engine().dump();
     std::erase_if(state.tickets, [this](const auto& t) { return !retained_on_startup(t, typed_); });
     return state;
 }
@@ -403,6 +407,7 @@ void World::start() {
 }
 
 void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
+    if (has_open_tick()) throw std::logic_error("cannot schedule a save during an open command phase");
     if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("world already stopped");
     if (!directory_ || !engine_->time()) return;
@@ -419,7 +424,14 @@ void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
     if (!status) std::cerr << "Skipping early column writes (" << status.error() << ")\n";
 }
 
+void World::update_metadata(std::uint64_t next_ticket) {
+    extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
+                               data_->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack,
+                               config_.void_preset);
+}
+
 void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_chunks) {
+    if (has_open_tick()) throw std::logic_error("cannot checkpoint during an open command phase");
     if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("world already stopped");
     if (!directory_) {
@@ -427,9 +439,7 @@ void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_ch
         return;
     }
     if (lifecycle_ != runtime::ChunkLifecycle::live) throw std::logic_error("cannot save a historical replay");
-    extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
-                               data_->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack,
-                               config_.void_preset);
+    update_metadata(next_ticket);
     auto state = engine_->dump();
     bool replaced = false;
     if (bundle_.data_version == 4189 && config_.allow_local_commands) {
@@ -466,25 +476,76 @@ void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_ch
     stopped_ = point == SavePoint::shutdown;
 }
 
-// A persistent Anvil entity can have the UUID of an offline player. Check
-// before sending login or accepting either ticket. Only build this index
-// on a tick that actually has a join, and include unloaded entities.
-bool World::entity_occupied(protocol::Uuid uuid) {
-    if (!config_.entity_namespace) return false;
-    if (checked_ != engine_->time()) {
-        occupied_.clear();
-        const auto state = engine_->dump();
-        for (const auto& level : state.levels)
-            for (const auto& e : level.entities) occupied_.insert({e.uuid.high, e.uuid.low});
-        checked_ = engine_->time();
+// A birth or removal in an earlier command group can change a reservation
+// before the clock advances. A cached snapshot cannot answer a login check.
+bool World::entity_occupied(protocol::Uuid uuid) const {
+    return config_.entity_namespace && engine_->entity_occupied({uuid.high, uuid.low});
+}
+
+std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_ticket) {
+    if (prepared_ || stopped_) throw std::logic_error("world is not running");
+    if (!config_.player_rules || deferred_ || !commands_.size()) return {};
+
+    // Accept only a whole prefix with a supported hand interaction. Movement
+    // and hand changes can precede it by several inbox turns. One unsupported
+    // command defers the entire remainder to the next ordinary advance.
+    auto incoming = commands_.drain();
+    bool use = false;
+    for (const auto& command : incoming) {
+        const auto& body = command.body;
+        const auto* action = std::get_if<PlayerUseAnimal>(&body);
+        const bool hand = action && action->inspect_hand;
+        use |= hand;
+        if (command.dimension != overworld ||
+            !(hand || std::holds_alternative<PlayerMove>(body) || std::holds_alternative<PlayerSneak>(body) ||
+              std::holds_alternative<PlayerResume>(body))) {
+            deferred_ = true;
+            break;
+        }
     }
-    return occupied_.contains(uuid);
+    if (staged_.empty()) staged_ = std::move(incoming);
+    else staged_.insert(staged_.end(), std::make_move_iterator(incoming.begin()), std::make_move_iterator(incoming.end()));
+    const auto pending = pending_commands();
+    if (pending > command_capacity) throw std::length_error("frozen command capacity exceeded");
+    commands_ = CommandQueue(command_capacity - pending, commands_.next_admission());
+    if (deferred_ || !use) return {};
+
+    if (directory_ && commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
+    if (engine_->time() == UINT64_MAX) throw std::overflow_error("time exhausted");
+    TickInput input{engine_->time() + 1, std::exchange(staged_, {})};
+    if (!baseline_) {
+        auto state = engine_->dump();
+        baseline_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+        if (directory_ && !directory_->uses_prefix_wal()) {
+            // Publish the old tick and first group together. Until this
+            // point an ordinary world keeps its original log format.
+            update_metadata(next_ticket);
+            std::string warning;
+            require(directory_->checkpoint_with_prefix({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
+                                                        std::move(state), extras_}, input, &warning));
+            if (!warning.empty()) std::cerr << "Early column writes failed (" << warning << ")\n";
+            changed_columns_ = false;
+        } else if (directory_) require(directory_->append_prefix(input));
+    } else if (directory_) require(directory_->append_prefix(input));
+
+    auto receipt = engine_->apply_command_prefix(input.commands);
+    if (receipt.first_root != committed_ || receipt.target != input.tick)
+        throw std::logic_error("command prefix order changed");
+    committed_ += input.commands.size();
+    return AppliedCommands{std::move(input.commands), std::move(receipt)};
 }
 
 void World::advance() {
     if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("cannot advance a stopped world");
     TickInput input{engine_->time() + 1, commands_.drain()};
+    if (has_open_tick() || !staged_.empty())
+        commands_ = CommandQueue(command_capacity, commands_.next_admission());
+    if (!staged_.empty()) {
+        staged_.insert(staged_.end(), std::make_move_iterator(input.commands.begin()),
+                       std::make_move_iterator(input.commands.end()));
+        input.commands = std::exchange(staged_, {});
+    }
     // Tickets take effect together in the chunk stage. Keep every rule
     // command in admission order and append only the net ticket change
     // to this live tick. Replay uses the recorded commands verbatim.
@@ -506,9 +567,12 @@ void World::advance() {
     if (directory_) {
         // Recovery must be able to store the next admission in signed metadata.
         if (commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
-        require(directory_->append(input, input.tick % config_.sync == 0));
+        require(directory_->append(input, has_open_tick() || input.tick % config_.sync == 0));
     }
     engine_->advance(input.commands);
+    baseline_.reset();
+    committed_ = 0;
+    deferred_ = false;
     spawn_chunk_radius_ = radius;
     typed_ = true;
     if (directory_) {
@@ -526,6 +590,7 @@ void check_export_paths(const fs::path& world, const fs::path& target) {
 }
 
 server::anvil::ExportReport World::export_to(const std::filesystem::path& target) const {
+    if (has_open_tick()) throw std::logic_error("cannot export an open command phase");
     check_export_paths(config_.world, target);
     server::anvil::ExportOptions out;
     out.level_name = config_.world.filename().string();

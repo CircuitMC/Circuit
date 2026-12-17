@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "location": "external: circuit-clienttest/vitals.js",
+  "status": "failing",
+  "description": "In the full eight-record run during a concurrent build, record 2 showed no correction after the wall move. Against the official server, the client recorded a teleport to (1, -60, 0.5). The other seven records matched."
+}
