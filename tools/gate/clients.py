@@ -228,9 +228,10 @@ def protocol_properties(version, name):
     config = (f"game-version=java-{version}\nvanilla-server-jar={jar}\n"
               f"allow-local-commands=true\nplayer-rules=true\ngame-mode=creative\ngame-rule.spawnRadius={radius}\n"
               "entity-namespace=05bfe2b5-9f84-461c-9b88-de5500006300\n")
-    if name == "drown":
-        # The recorded pit has dirt walls below Y=-61. A single stone
-        # floor lets water spread beneath it and leaves sand unsupported.
+    if name in {"drown", "window-sync"}:
+        # Both probes open the surface at Y=-61. The drowning pit needs
+        # walls and support for sand. After scooping the water, the bucket
+        # ray in window-sync must hit the exposed dirt at Y=-62.
         settings = dict(biome="minecraft:plains", lakes=False, features=False, structure_overrides=[],
                         layers=[dict(block="minecraft:bedrock", height=1), dict(block="minecraft:dirt", height=2),
                                 dict(block="minecraft:grass_block", height=1)])

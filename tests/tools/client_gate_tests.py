@@ -118,31 +118,40 @@ class Coverage(unittest.TestCase):
         self.assertFalse((folder / "result.json").exists())
 
     def test_drown_pit_has_solid_walls_and_audits_its_terrain(self):
+        self.check_flat_probe("drown")
+
+    def test_window_sync_has_a_solid_bucket_target_below_the_water(self):
+        self.check_flat_probe("window-sync")
+
+    def check_flat_probe(self, name):
         for version in clients.VERSIONS:
-            with self.subTest(version=version):
-                case = clients.Case("protocol/drown", version, 1, sha("input"), sha("correct"))
+            with self.subTest(version=version, probe=name):
+                case = clients.Case(f"protocol/{name}", version, 1, sha("input"), sha("correct"))
                 path = self.work / "manifest"
-                path.write_text(f"drown {version} expected {case.expected} probe.js\n")
+                path.write_text(f"{name} {version} expected {case.expected} probe.js\n")
                 (self.work / "expected").write_text("correct")
                 manifest = scenarios.load_manifest(path, [version])
                 folder = self.work / version
 
                 def capture(entry, args, configs, port, results):
-                    (folder / f"drown-{version}.out").write_text("correct")
-                    (folder / f"drown-{version}.server.log").write_text(
+                    (folder / f"{name}-{version}.out").write_text("correct")
+                    (folder / f"{name}-{version}.server.log").write_text(
                         f"Serving java-{version} strict offline at 127.0.0.1:{port} tick 0\nStopped at tick 10\n")
                     results.lines.append(("PASS", entry.step, "match"))
 
                 jar = "CIRCUIT_VANILLA_JAR_" + version.replace(".", "_")
                 env = {jar: str(path), "CIRCUIT_PROBE_DIR": str(self.work), "CIRCUIT_REFERENCE_DIR": str(self.work)}
                 with patch.dict(os.environ, env), patch.object(scenarios, "run_one", capture):
-                    clients.run_protocol(case, manifest["drown", version], self.work / "server", folder, 25565)
+                    clients.run_protocol(case, manifest[name, version], self.work / "server", folder, 25565)
                     saved = folder / "server.properties"
                     config = dict(row.split("=", 1) for row in saved.read_text().splitlines())
                     self.assertEqual(config.get("level-type"), "minecraft:flat")
                     layers = json.loads(config["generator-settings"])["layers"]
                     self.assertEqual([(x["block"], x["height"]) for x in layers], [
                         ("minecraft:bedrock", 1), ("minecraft:dirt", 2), ("minecraft:grass_block", 1)])
+                    ordinary = clients.protocol_properties(version, "join-order")
+                    self.assertNotIn("generator-settings=", ordinary)
+                    self.assertNotIn("level-type=", ordinary)
                     clients.verify_case(case, folder, manifest)
                     saved.write_text(saved.read_text().replace("minecraft:dirt", "minecraft:air"))
                     with self.assertRaisesRegex(ValueError, "server configuration"):
