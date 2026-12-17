@@ -58,13 +58,22 @@ Sound pain(Harm harm) {
 
 // Capture per-player facts before ordered() consumes action admissions.
 // Resolve each event once, even on a busy tick with many idle observers.
-void Sessions::avatar_events(std::span<const TraceRecord> events) {
+void Sessions::avatar_events(const runtime::Engine& engine) {
+    std::span<const MotionReport> reports{reports_};
     std::optional<net::ConnId> swapped;
     std::optional<net::ConnId> attacker;
-    for (const auto& e : events) {
+    for (const auto& e : engine.events()) {
         using enum TraceKind;
         if (e.kind == command_applied || e.kind == command_rejected) {
             swapped.reset();
+            // Both sequences are in admission order. A report that did not
+            // apply must not become the next report's departure position.
+            while (!reports.empty() && reports.front().admission < e.a) reports = reports.subspan(1);
+            if (!reports.empty() && reports.front().admission == e.a) {
+                if (e.kind == command_applied) flight_report(engine, reports.front());
+                reports = reports.subspan(1);
+                continue;
+            }
             if (e.kind == command_rejected) continue;
             const auto action = actions_.find(e.a);
             if (action == actions_.end()) continue;
@@ -72,6 +81,7 @@ void Sessions::avatar_events(std::span<const TraceRecord> events) {
             auto client = clients_.find(info.id);
             if (client == clients_.end()) continue;
             auto& a = AvatarView::of(client->second.avatar);
+            if (info.teleport) a.events.relocated = true;
             if (info.creative_slot) a.events.placed.set(info.creative_slot->first);
             if (info.click && info.click->mode == 2 && info.click->button == 40) swapped = info.id;
             continue;
@@ -103,6 +113,7 @@ void Sessions::avatar_events(std::span<const TraceRecord> events) {
             }
         }
     }
+    reports_.clear();
 }
 
 void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player* attacker, net::Outbox& out) {

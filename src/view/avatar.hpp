@@ -49,13 +49,21 @@ struct AvatarView {
     struct TickEvents {
         std::vector<std::uint64_t> injuries;
         std::bitset<contracts::player_slots> placed;
-        bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{};
+        bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{}, relocated{};
     } events;
     bool returning{}, hold_health{}, pending_death{};
     std::uint8_t dead_ticks{}, worn_slots{};
     std::int32_t charge{};
     std::int32_t shield_wait{}, fruit_wait{};
     bool flying{};
+    struct Flight {
+        // Applied client moves between simulation publications.
+        std::optional<contracts::Vec3> last;
+        std::optional<contracts::Tick> grounded_teleport;
+        std::uint64_t ignore_before{};
+        bool hovering{};
+        std::uint8_t ticks{};
+    } flight;
     bool played_use{}, respawning{};
     std::optional<std::pair<contracts::Vec3, contracts::Vec3>> fruit;
     std::optional<contracts::Vec3> fruit_origin;

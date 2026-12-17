@@ -31,11 +31,13 @@ struct Host {
 
     Host(const char* version, std::string_view rules, const WorldDump* state = nullptr, std::uint8_t mode = 0,
          bool commands = false, std::shared_ptr<const server::ServerData> data = {}, bool spread = false,
-         std::int32_t max_players = 2)
+         std::int32_t max_players = 2, bool allow_flight = false,
+         runtime::EngineFactory factory = runtime::server_engine_factory())
         : bundle(**BundleRegistry::select_for_replay(version, rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{max_players, 2, 1, 64, 1000, start, mode};
               config.allow_local_commands = commands;
+              config.allow_flight = allow_flight;
               config.use_spawn_radius = spread;
               config.data = data;
               return config;
@@ -46,7 +48,7 @@ struct Host {
         runtime::EngineOptions options;
         options.overworld_floor_y = -1;
         if (data) options.data = data->game;
-        engine = runtime::server_engine_factory()(bundle, 7, options, state ? state : &initial);
+        engine = factory(bundle, 7, options, state ? state : &initial);
         sessions.restore(engine->dump());
     }
 

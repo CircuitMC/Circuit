@@ -132,7 +132,16 @@ private:
                !player.verified && player.profile.properties.empty();
     }
     void update_avatars(const runtime::Engine& engine, net::Outbox& out);
-    void request_move(Player& player, const server::intent::Move& move);
+    struct MotionReport {
+        std::uint64_t admission;
+        net::ConnId id;
+        contracts::Vec3 destination;
+        std::int32_t pose;
+    };
+    void request_move(Player& player, const server::intent::Move& move, bool reported = false);
+    void flight_report(const runtime::Engine&, const MotionReport&);
+    bool grounded_departure(const runtime::Engine&, const AvatarView&) const;
+    static bool flight_expired(AvatarView&, const gameplay::PlayerAvatar&);
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
     void leave(net::ConnId id, net::Outbox& out);
     static protocol::nbt::Tag display_name(const Player&, bool modern);
@@ -147,7 +156,7 @@ private:
     void avatar_finish(Player&, net::Outbox&);
     void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox&);
     void avatar_strike(std::span<const contracts::TraceRecord>&, net::Outbox&);
-    void avatar_events(std::span<const contracts::TraceRecord>);
+    void avatar_events(const runtime::Engine&);
     void avatar_damage(Player&, contracts::Vec3, std::uint64_t, net::Outbox&);
     void avatar_death(const Player&, gameplay::Harm, bool, const Player*, net::Outbox&);
     void avatar_hide(Player&, bool expired, net::Outbox&);
@@ -249,7 +258,7 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, closing{}, orb{};
+        bool dropped{}, closing{}, orb{}, teleport{};
         std::uint64_t previous_wear{};
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
@@ -353,6 +362,7 @@ private:
     std::map<net::ConnId, std::set<net::ConnId>> followers_;
     std::map<contracts::ChunkPos, std::set<net::ConnId>> cameras_;
     std::map<std::uint64_t, Action> actions_;
+    std::vector<MotionReport> reports_;
     using BlockKey = std::tuple<contracts::BlockPos, std::uint64_t, std::uint64_t>;
     std::map<BlockKey, std::deque<std::uint8_t>> queued_;
     std::optional<contracts::Tick> published_;
