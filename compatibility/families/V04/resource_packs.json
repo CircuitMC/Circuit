@@ -4,6 +4,16 @@
   "packages": [
     "CI2"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/resource_packs/single_769",
+    "observation/resource_packs/single_772"
+  ],
+  "note": "The server can offer one optional or mandatory resource pack during configuration. It sends the URL, digest, identifier and an optional plain-text prompt. The scoped comparison covers response ordering, waiting, disconnect and entry into play.",
+  "deviations": [
+    "The initial 1.21.4 run included one five-second wait without play after configuration acknowledgement. An unchanged repeat completed. The comparison does not establish timing guarantees.",
+    "The server brand and tag packet hashes differ from the references. The exact byte comparison is restricted to control frames.",
+    "HTTP delivery, client-side verification, arbitrary prompts, multiple offers, removals, updates in play and reconfiguration are outside the comparison."
+  ]
 }

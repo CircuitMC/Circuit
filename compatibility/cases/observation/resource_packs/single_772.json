@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "status": "passing",
+  "location": "tests/net/login_cases.cpp and tests/view/client_pack_config_cases.cpp",
+  "description": "Run configuration without an offer and with a single optional, mandatory or URL-derived-ID offer. Compare 37 negotiations under protocol 772, including empty known-pack selection, mismatched response IDs and response chains. All 255 recorded control frames and 777 registry packet hashes matched on the complete run. Observe 29 play entries and two mandatory refusal disconnects. Four intermediate replies and two silent sessions remained in configuration for at least 1.7 seconds."
+}

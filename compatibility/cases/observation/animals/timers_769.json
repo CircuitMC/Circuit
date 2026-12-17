@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4"
+  ],
+  "location": "tests/rules/animal_cases.cpp and tests/sim/animal_record_cases.cpp",
+  "status": "passing",
+  "description": "Compare stationary chicken, cow and sheep ages and love timers, maturity on the floor, in air and under a ceiling, and chicken egg renewal ticks. The four loot-rule combinations yielded 60 new ordinary eggs in total. The initial egg fire field was -1. Compare countdown deltas after renewal separately from random interval values."
+}
