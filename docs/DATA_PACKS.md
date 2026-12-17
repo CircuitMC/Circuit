@@ -37,7 +37,7 @@ The report loads vanilla first, then the named experiment, then any external pac
 
 The experiment's file count covers its JSON resources. Its SHA-256 also covers `pack.mcmeta`, so even the two experiments with only a feature declaration have distinct fingerprints. The trade experiment adds enchantment providers and tags and overrides loot tables.
 
-This option is for inspection only. It does not enable experimental game rules, change a save or advertise a feature to clients. It is unavailable in the server configuration, fixture commands and other modes.
+A report is read-only. To select an experiment for a new world or an Anvil import, see [server settings](SERVER.md#built-in-experiments). The server requires an unmodified jar without external packs. The fixture commands do not accept this option.
 
 ## Loading
 
@@ -128,7 +128,7 @@ The internal C++ entry point `load_experimental_server_data` prepares a listener
 
 The listener offers `minecraft:core` followed by the experiment, both at the selected release. Only a response matching the complete list in order selects the shared definitions. Empty, partial and reversed selections receive full definitions. Both responses have the standard registry IDs. In the feature flags packet, `minecraft:redstone_experiments` comes before `minecraft:vanilla`. The other two experiments follow vanilla. Only `trade_rebalance` changes the synchronized tags, adding 14 enchantment tags with 28 members on each release.
 
-This interface covers configuration and login. The server application has no experiment setting, and this interface does not implement experimental gameplay or record an experimental world selection.
+The server uses the same verified stack for the listener, ready-to-use data and saved identity. This covers configuration and login. Experimental simulation is incomplete. Enabling the feature flag does not change the simulation rules for minecarts or redstone.
 
 ### Single-experiment Anvil metadata
 
@@ -138,7 +138,7 @@ The separate internal converter requires a matching, verified single-experiment 
 
 For the minecart experiment, an absent speed rule or the explicit default is accepted. Both releases store the default `minecartMaxSpeed` as the string `"8"`. The converter writes that default and refuses an unsupported nondefault setting, including when block substitution is requested.
 
-This conversion concerns world metadata. It does not enable experimental simulation. The command-line report still cannot activate a server profile.
+The server uses this converter for a selected experiment. A report alone cannot activate a server profile.
 
 ## Consumers
 

@@ -115,6 +115,7 @@ game-rule.spawnChunkRadius=1
 | `autosave-ticks`, `log-sync-ticks` | 6000, 20 | Checkpoint and input-log synchronization intervals |
 | `entity-namespace` | Unset | Persistent identity UUID, equivalent to `--entity-namespace` |
 | `player-rules` | `false` | Save player state and validate movement. Requires `entity-namespace` |
+| `builtin-pack` | Unset | One [built-in experiment](#built-in-experiments) from the matching official jar |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
 
 ### Layered flat overworld
@@ -174,6 +175,20 @@ Select `--game-version java-1.21.4` for DataVersion 4189 or `--game-version java
 ```
 
 The importer reports unsupported content. Opting into `--substitute-unsupported` can replace blocks and discard unsupported entities or items. Review the report. Export covers a subset of saved state and leaves lighting and heightmaps for the game to compute. Anvil conversion does not transfer player profiles. Keep the original world.
+
+### Built-in experiments
+
+For either supported release, select one of `minecart_improvements`, `redstone_experiments` and `trade_rebalance` when creating a world or importing an experimental Anvil world. Use the unmodified server jar of the same release. Set the name once, either in the file or with `--builtin-pack`. Server and conversion commands refuse external packs with this option.
+
+```bash
+"$server" --serve --offline --vanilla-jar /path/to/server.jar --builtin-pack trade_rebalance --world "$PWD/worlds/trade"
+"$server" --export-anvil "$PWD/worlds/trade-copy" --world "$PWD/worlds/trade" --vanilla-jar /path/to/server.jar
+"$server" --import-anvil "$PWD/worlds/trade-copy" --world "$PWD/worlds/trade-imported" --vanilla-jar /path/to/server.jar --builtin-pack trade_rebalance
+```
+
+Stop the server before exporting. When you restart or export a Circuit world, supply the same jar. Circuit restores the selection from the save. It refuses a different experiment, a change from a regular save to an experiment, or an import without a matching selection. Checking `--data-report` has no effect on the world.
+
+The selection controls the [data stack, feature flags, client registries and Anvil identity](DATA_PACKS.md#inspecting-a-built-in-experiment). Experimental gameplay is incomplete. In particular the minecart speed rule cannot be changed and experimental redstone behavior is unavailable. Use a copy of your world.
 
 ## Trace fixtures
 

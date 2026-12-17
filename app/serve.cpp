@@ -17,7 +17,7 @@
 
 namespace circuit::app {
 
-void serve(const Config& config, std::shared_ptr<const server::ServerData> data, bool read_console) {
+void serve(const Config& config, bool read_console) {
     using namespace std::chrono;
     using view::Sessions;
     if (!config.offline) throw std::invalid_argument("offline login requires --offline or online-mode=false");
@@ -32,7 +32,10 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data,
     listener.compression_threshold = config.compression;
     listener.play_input = true;
     listener.max_queued_bytes = config.queued_bytes;
-    listener.data = data;
+    // Resolve any saved pack while holding the world lock. Bind before
+    // publishing the startup checkpoint, including for a new world.
+    World world(config, World::Open::prepare);
+    listener.data = world.loaded_data();
     const auto online = std::make_shared<std::atomic_uint32_t>(0);
     listener.online_players = online;
     const auto listing = std::make_shared<net::PlayerListingSource>();
@@ -41,7 +44,7 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data,
     net::BoundedInbox inbox({.sessions = config.connections});
     net::Server server({{config.address, config.port}}, inbox, listener, true);
     auto out = server.outbox();
-    World world(config, *data, World::Open::play);
+    world.start();
     auto& engine = world.engine();
     Sessions::Config options{
         .max_players = config.players,
@@ -54,7 +57,7 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data,
         .soft_limit = config.queued_bytes / 2,
         .keep_alive_interval = 10s,
         .keep_alive_timeout = seconds(config.keep_alive_timeout),
-        .data = data,
+        .data = listener.data,
         .entity_occupied = [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); },
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
@@ -90,6 +93,9 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data,
 
     std::cerr << "Offline mode accepts unverified player identities.\n";
     if (config.allow_local_commands) std::cerr << "Local commands are enabled for every connected player.\n";
+    if (!listener.data->experiment().empty())
+        std::cerr << "Built-in pack " << listener.data->experiment() << " selected for data and client configuration. "
+                  << "Experimental simulation is incomplete.\n";
     if (config.world.empty()) std::cerr << "No world directory configured. This world will not be saved.\n";
     publish_listing();
     server.start();
