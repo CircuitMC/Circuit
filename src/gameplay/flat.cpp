@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "internal.hpp"
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <optional>
@@ -13,11 +14,24 @@ std::optional<BlockState> terrain(const contracts::VersionBundle& bundle, std::s
     if (name == "minecraft:stone") return blocks::stone();
     if (name == "minecraft:glass") return blocks::glass();
     if (name == "minecraft:obsidian") return blocks::obsidian();
-    if (name != "minecraft:bedrock" && name != "minecraft:dirt" && name != "minecraft:grass_block" &&
-        name != "minecraft:sandstone" && name != "minecraft:cobblestone") return {};
+    if (!name.starts_with("minecraft:")) return {};
     const auto id = registry::find_block(bundle.schema.content_release, name);
     if (!id || modeled_block(*id)) return {};
-    return BlockState::registered(registry::block(*id).default_state);
+    const auto block = registry::block(*id);
+    const auto state = block.default_state;
+    const auto result = BlockState::registered(state);
+    if (name == "minecraft:grass_block") return result; // Existing grassy presets use the default snowy=false.
+
+    // Restrict general layers to single-state, opaque cubes. Generation
+    // installs rows directly, without scheduling any placement effects.
+    if (!block.opaque || block.state_count != 1 || registry::collision(state) != registry::Collision::full ||
+        !registry::block_entity_type(state).empty() || registry::light_emission(state) ||
+        registry::light_dampening(state) != 15 || !registry::motion_blocking(state) ||
+        detail::falls(result) || takes_random_ticks(result))
+        return {};
+    // Live coral needs a scheduled water check even without random ticks.
+    if (name.ends_with("_coral_block") && !name.starts_with("minecraft:dead_")) return {};
+    return result;
 }
 } // namespace
 

@@ -158,7 +158,9 @@ Provide each setting once and omit `floor-y`. A nonempty stack requires the five
 
 For example, use `"biome":"minecraft:desert"` for a desert in every overworld section, including the air above the surface. This setting controls the biome stored in Anvil and advertised to clients. It does not enable biome-specific features or mob spawning. Other dimensions keep their existing selection. Non-plains worlds require a client with the standard registry layout. Supply the matching unmodified `--vanilla-jar` to serve clients that do not share core. A connection using the minimal layout is refused before creating a player or issuing tickets.
 
-List layers from bottom to top. Each layer needs a positive integer `height` written in decimal digits and a `block` with the `minecraft:` prefix. The supported names are `air`, `bedrock`, `cobblestone`, `dirt`, `glass`, `grass_block`, `obsidian`, `sandstone` and `stone`. Blocks use their default states. Air layers can create gaps. The top layer must be solid, with at least two blocks of space above it. On both versions the total height limit is 382 blocks.
+List layers from bottom to top. Each layer needs a positive integer `height` written in decimal digits and a `block` with the `minecraft:` prefix. Blocks use their default states. An `air` layer can create a gap. The top layer must be solid, with at least two blocks of space above it. On both versions the total height limit is 382 blocks.
+
+Both releases accept `stone`, `glass`, `obsidian` and `grass_block` and 206 ordinary solid blocks, including `bedrock`, `dirt`, `sandstone`, `cobblestone`, planks, wool, concrete and many ores. Ordinary layers use single-state opaque cubes with full collision, no block entity, no light emission, no gravity or random ticks, and no special block encoding. Only dead coral blocks qualify in the coral family. For example, `minecraft:waxed_cut_copper` is accepted and `minecraft:cut_copper` is rejected. This covers initial terrain. Later block interactions and drops have their own support limits.
 
 ### Empty overworld
 

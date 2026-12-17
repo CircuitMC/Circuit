@@ -48,6 +48,23 @@ CIRCUIT_TEST("server config selects explicit flat layers after reading all versi
     }
 }
 
+CIRCUIT_TEST("server config validates registered layer families even below the surface") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto terrain = [&](const std::string& name) {
+            auto json = grass;
+            json.replace(json.find("minecraft:dirt"), std::string_view("minecraft:dirt").size(), name);
+            return std::string("game-version=") + id + "\n" + type + generator(json);
+        };
+        for (const auto* name : {"minecraft:amethyst_block", "minecraft:waxed_cut_copper", "minecraft:dead_horn_coral_block",
+                                 "minecraft:yellow_wool", "minecraft:polished_tuff", "minecraft:iron_block"}) {
+            const auto config = app::parse_config(terrain(name));
+            require(config.bundle().id == id && config.flat_layers.at(1) == gameplay::FlatLayer{name, 2}, "keep name and height");
+        }
+        for (const auto* name : {"amethyst_block", "minecraft:cut_copper", "minecraft:horn_coral_block", "minecraft:sand"})
+            reject(terrain(name));
+    }
+}
+
 CIRCUIT_TEST("the final release validates each fixed biome name independently of the flat layer order") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const auto release = std::string("game-version=") + game + "\n";

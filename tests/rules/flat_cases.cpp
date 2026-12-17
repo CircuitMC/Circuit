@@ -34,6 +34,32 @@ CIRCUIT_TEST("flat layer expansion resolves block names for each release in bott
     }
 }
 
+CIRCUIT_TEST("flat terrain resolves the complete plain cube set and rejects blocks requiring placement work") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        std::size_t accepted = 0;
+        for (std::uint32_t block = 0; block < registry::block_count(); ++block) {
+            const auto name = "minecraft:" + std::string(registry::game_name(block));
+            if (registry::find_block(bundle.schema.content_release, name) != block) continue;
+            const auto rows = expand_flat_layers(bundle, FlatLayers{{name, 1}});
+            if (!rows) continue;
+            const auto state = rows->at(0);
+            require(rows->size() == 1 && BlockState::decode(state.raw()) == state, "reversible row");
+            if (state.type() == BlockType::other)
+                require(state.registry_state() == registry::block(block).default_state, "the selected release's state");
+            ++accepted;
+        }
+        require(accepted == 210, "206 ordinary blocks, grass, stone, obsidian and glass");
+        for (const auto* name : {"granite", "minecraft:Granite", "mod:granite", "minecraft:granite[]", "minecraft:iron_ore ",
+                                 "minecraft:gravel", "minecraft:cyan_concrete_powder", "minecraft:oak_log", "minecraft:spawner",
+                                 "minecraft:oak_slab", "minecraft:tnt", "minecraft:budding_amethyst", "minecraft:crimson_nylium",
+                                 "minecraft:cut_copper", "minecraft:brain_coral_block", "minecraft:sea_lantern"}) {
+            require(!expand_flat_layers(bundle, FlatLayers{{name, 1}, {"minecraft:glass", 1}}),
+                    "unsupported interior layer");
+        }
+    }
+}
+
 CIRCUIT_TEST("flat layer validation rejects geometry overflow and unsupported terrain") {
     for (const auto* id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);
