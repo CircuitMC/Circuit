@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../app/world.hpp"
 #include "../oracle/oracle_engine.hpp"
 #include <algorithm>
 #include <circuit/contracts/replay.hpp>
+#include <map>
 #include <stdexcept>
 
 namespace circuit::test::avatar {
@@ -709,6 +711,247 @@ CIRCUIT_TEST("a frozen inventory cannot be overtaken by an advance or closed aga
         try_close({});
         phase.finish();
         require(inventory(h).empty(), "a matching close keeps the already published slot");
+    }
+}
+
+CIRCUIT_TEST("a committed bucket and a later menu barrier share one frozen world and session") {
+    using namespace std::chrono_literals;
+    using Clock = view::Sessions::Clock;
+    for (auto version : releases) {
+        auto config = app::parse_config("floor-y=-61\nseed=41\ngame-rule.spawnChunkRadius=0\n");
+        config.version = version;
+        config.set("entity-namespace", "4509f06e-5825-4c1c-8bb8-11d417e3b95b");
+        config.player_rules = true;
+        const auto& bundle = config.bundle();
+        const auto data = server::load_server_data(bundle, {}).value();
+        // A menu click queued in the same or an earlier polling turn must stay before the next use.
+        for (bool split : {false, true}) {
+            app::World world(config, data, app::World::Open::play);
+            view::Sessions::Config options{2, 2, 1, 64, world.next_ticket(), [](const auto&) {
+                return Vec3{0.5, -60, 0.5};
+            }};
+            options.entity_occupied = [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); };
+            view::Sessions sessions(bundle, std::move(options), world.commands());
+            sessions.restore(world.session_state());
+            MemoryNetwork network;
+            MemoryOutbox out(network);
+            server::Wire wire(bundle.protocol);
+            const auto play = [&](std::string_view name) {
+                protocol::Writer packet;
+                packet.varint(wire.serverbound(protocol::State::play, name));
+                return packet;
+            };
+            const auto kind = [&](std::string_view name) {
+                return wire.ids().id(protocol::State::play, protocol::Bound::clientbound, name);
+            };
+            const auto join = [&](PlayerKey key, const char* name) {
+                const auto peer = network.connect(bundle.protocol);
+                network.admit({peer, {protocol::Uuid{key.hi, key.lo}.text(), name, false, {}}, "en_us", 2, 127, 1});
+                network.receive(peer->id(), play("accept_teleportation").varint(1).take());
+                return peer->id();
+            };
+            const auto alice = join(player, "Alice");
+            const auto bob = join({2, 9}, "Bob");
+            std::map<net::ConnId, std::size_t> offsets;
+            const auto selected = [&](net::ConnId id, bool spawn = false) {
+                const auto& frames = network.delivered(id).frames;
+                auto& cursor = offsets[id];
+                std::vector<Bytes> result;
+                while (cursor < frames.size()) {
+                    protocol::FrameDecoder decoder;
+                    decoder.set_compression(network.threshold());
+                    decoder.feed(frames.at(cursor++)).value();
+                    auto body = decoder.next().value().value();
+                    const auto tag = protocol::open_packet(body)->id;
+                    if (spawn ? tag == kind("add_entity") :
+                                tag == kind("container_set_content") || tag == kind("container_set_slot") ||
+                                tag == kind("set_equipment") || tag == kind("block_changed_ack") ||
+                                tag == kind("keep_alive"))
+                        result.push_back(std::move(body));
+                }
+                return result;
+            };
+            Clock::time_point now{};
+            const auto run = [&](bool step) {
+                sessions.process(network, out, world.read_engine(), {}, now);
+                bool early = false;
+                if (step) {
+                    sessions.prepare_tick(world.read_engine());
+                    world.advance();
+                } else if (auto group = world.apply_frozen(sessions.next_ticket())) {
+                    sessions.commit_prefix(group->admitted, group->receipt);
+                    early = true;
+                }
+                sessions.publish(world.read_engine(), out);
+                out.flush();
+                return early;
+            };
+            run(true);
+            selected(alice);
+            selected(bob);
+            world.commands().admit(SetPlayerSlot{player, 36, {items::bucket, 3}}).value();
+            world.commands().admit(SpawnAnimal{AnimalSpecies::cow, {0.5, -60, 2.5}}).value();
+            run(true);
+            const auto table = protocol::ContentTables::for_protocol(bundle.protocol);
+            const auto buckets = table->item_id("minecraft:bucket").value();
+            const auto filled = table->item_id("minecraft:milk_bucket").value();
+            const auto animals = selected(alice, true);
+            require(animals.size() == 1 && selected(bob, true).size() == 1, "two subscribers see the same cow");
+            const auto number = protocol::open_packet(animals.front())->fields.varint().value();
+            const auto click = play("interact").varint(number).varint(0).varint(0).boolean(false).take();
+            sessions.ticking({20, true, 0}, view::Sessions::TickNotice::state, out);
+            network.receive(alice, click);
+            for (int n : {12, 11}) network.receive(alice, play("player_action").varint(1)
+                .position({1, -61, 2}).i8(1).varint(n).take());
+            for (int n : {8, -1, 5}) network.receive(bob, play("player_action").varint(1)
+                .position({1, -61, 2}).i8(1).varint(n).take());
+            require(run(false) && world.has_open_tick() && world.read_engine().time() == 2, "one real committed prefix");
+            require(selected(alice) == std::vector<Bytes>{
+                        wire.container_slot(0, 3, 36, {buckets, 2}), wire.container_slot(0, 4, 37, {filled, 1}),
+                        wire.block_changed_ack(12)} &&
+                    selected(bob) == std::vector<Bytes>{
+                        wire.block_changed_ack(8), wire.block_changed_ack(-1), wire.block_changed_ack(5)},
+                    "each connection keeps its own receipt policy");
+            require(world.pending_commands() == 1, "only the use is a world command");
+            for (int i = 0; i < 64; ++i) {
+                now += 150ms;
+                require(!run(false), "no second use from an idle service turn");
+            }
+            require(selected(alice).empty() && selected(bob).empty() && world.pending_commands() == 1,
+                    "a long freeze neither consumes the prefix twice nor leaks equipment");
+            now = Clock::time_point{} + 10s;
+            require(!run(false) && selected(alice) == std::vector<Bytes>{wire.keep_alive(1)} &&
+                    selected(bob) == std::vector<Bytes>{wire.keep_alive(2)}, "keepalives are independent of simulation time");
+            network.receive(alice, play("keep_alive").i64(1).take());
+            network.receive(bob, play("keep_alive").i64(2).take());
+            network.receive(alice, play("container_click").varint(0).varint(4).i16(36).i8(2)
+                                           .varint(2).varint(0).u8(0).take());
+            if (split)
+                require(!run(false) && selected(alice).empty() && selected(bob).empty() &&
+                        world.pending_commands() == 2, "the pending menu command has no early publication");
+            network.receive(alice, click);
+            require(!run(false) && selected(alice).empty() && selected(bob).empty() &&
+                    world.pending_commands() == 3 && world.read_engine().player(player)->slots[36].count == 3,
+                    "a later animal use cannot cross a pending switch, even in another input cutoff");
+            const auto actor = sessions.find(alice)->number;
+            sessions.ticking({20, false, 0}, view::Sessions::TickNotice::state, out);
+            run(true);
+            const auto slots = world.engine().player(player)->slots;
+            require(slots[36].empty() && slots[37] == milk && slots[38] == ItemStack{items::bucket, 2} &&
+                    world.read_engine().time() == 3 && !world.has_open_tick() && !world.pending_commands(),
+                    "the switch precedes the rejected empty-hand use and the tick closes once");
+            const std::vector<std::pair<std::uint8_t, server::WireStack>> cleared{{0, {}}};
+            require(selected(alice) == std::vector<Bytes>{
+                        wire.container_slot(0, 5, 36, {}), wire.container_slot(0, 6, 38, {buckets, 2})} &&
+                    selected(bob) == std::vector<Bytes>{wire.set_equipment(actor, cleared)},
+                    "the observer receives only the final hand on closure");
+            run(true);
+            require(selected(alice).empty() && selected(bob).empty() && world.read_engine().time() == 4,
+                    "no delayed repeats after normal service resumes");
+        }
+    }
+}
+
+CIRCUIT_TEST("an open chest hides the offhand while the frozen observer sees only an independent receipt") {
+    for (auto version : releases) {
+        Host h(version, player_rules);
+        const auto cow = prepare(h);
+        const auto bob = subscribe_bob(h);
+        h.tick({place({1, 0, 2}, blocks::chest()), SetPlayerSlot{player, offhand_slot, bucket}});
+        h.input(h.play("use_item_on").varint(0).position({1, 0, 2}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                  .boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        require(h.selected({h.packet("open_screen")}).size() == 1, "the owner has a chest open");
+        auto read = h.network.delivered(bob).frames.size();
+        const auto see = [&] {
+            return h.selected(bob, read, {h.packet("container_set_content"), h.packet("container_set_slot"),
+                                          h.packet("set_equipment"), h.packet("block_changed_ack")});
+        };
+        const auto number = h.sessions.find(h.id)->number;
+        Frozen phase(h, runtime::server_engine_factory());
+        use(h, cow);
+        use(h, cow, false, false, 1);
+        cancel_dig(h, bob, 22);
+        cancel_dig(h, bob, 19);
+        phase.turn();
+        const server::WireStack filled{h.item(items::milk_bucket), 1};
+        require(inventory(h) == std::vector<Bytes>{h.wire.container_slot(1, 2, 54, filled)} &&
+                see() == std::vector<Bytes>{h.wire.block_changed_ack(22)}, "a private mirror and a public hand are separate");
+        h.input(h.play("container_close").varint(1).take());
+        phase.take();
+        phase.publish();
+        require(inventory(h) == std::vector<Bytes>{milk_slot(h, 4, offhand_slot)} && see().empty(),
+                "the offhand is first disclosed through the owner's regular inventory");
+        phase.finish();
+        const std::vector<std::pair<std::uint8_t, server::WireStack>> hands{{0, filled}, {1, filled}};
+        require(inventory(h).empty() && see() == std::vector<Bytes>{h.wire.set_equipment(number, hands)},
+                "only the final changed equipment reaches the other connection");
+        h.tick();
+        require(inventory(h).empty() && see().empty(), "no repeat on a later update");
+    }
+}
+
+// Simulate a connection closing between two flushed frames. The outbox
+// cannot roll back an already committed group or migrate an old frame.
+struct Cutoff final : net::Outbox {
+    MemoryNetwork& network;
+    MemoryOutbox sink;
+    net::ConnId owner;
+    int remaining;
+    Cutoff(MemoryNetwork& net, net::ConnId id, int limit) : network(net), sink(net), owner(id), remaining(limit) {}
+    net::Frame share(std::span<const std::byte> p) override { return sink.share(p); }
+    void send(net::ConnId id, std::span<const std::byte> p) override { send(id, share(p)); }
+    void send(net::ConnId id, const net::Frame& frame) override {
+        if (id == owner && remaining-- == 0) {
+            sink.flush();
+            network.leave(id);
+        }
+        sink.send(id, frame);
+    }
+    void send(std::span<const net::ConnId> ids, const net::Frame& frame) override {
+        for (auto id : ids) send(id, frame);
+    }
+    void kick(net::ConnId id, std::string_view reason) override { sink.kick(id, reason); }
+    void flush() override { sink.flush(); }
+};
+
+CIRCUIT_TEST("a partial delivery on a frozen connection leaves its committed stacks available to a fresh login") {
+    for (auto version : releases) for (int limit : {0, 1}) {
+        Host h(version, player_rules);
+        const auto cow = prepare(h, near_cow, 3);
+        Frozen phase(h, runtime::server_engine_factory());
+        use(h, cow);
+        phase.turn();
+        require(inventory(h) == std::vector<Bytes>{
+            h.wire.container_slot(0, 3, 36, {h.item(items::bucket), 2}), milk_slot(h, 4, 37)}, "first group delivered");
+        use(h, cow);
+        phase.take();
+        auto input = h.queue.drain();
+        auto receipt = h.engine->apply_command_prefix(input);
+        h.sessions.commit_prefix(input, receipt);
+        phase.leading.insert(phase.leading.end(), receipt.events.begin(), receipt.events.end());
+        const auto old = h.id;
+        Cutoff blocked(h.network, old, limit);
+        h.sessions.publish(*phase.closed, blocked);
+        std::vector<Bytes> partial;
+        if (limit) partial.push_back(h.wire.container_slot(0, 5, 36, {h.item(items::bucket), 1}));
+        require(blocked.remaining < 0 && inventory(h) == partial, "only flushed frames on the old generation count");
+        auto previous = h.read;
+        h.join();
+        h.read = 0;
+        require(h.id.slot == old.slot && h.id.generation != old.generation, "recycle the network slot");
+        phase.take();
+        blocked.flush();
+        phase.publish();
+        std::vector<server::WireStack> slots(player_slots);
+        slots[36] = {h.item(items::bucket), 1};
+        slots[37] = slots[38] = {h.item(items::milk_bucket), 1};
+        require(inventory(h) == std::vector<Bytes>{h.wire.container_content(0, 1, slots, {})} &&
+                other_inventory(h, old, previous).empty(), "no old frames leak into the replacement inventory");
+        phase.finish();
+        const auto actual = h.engine->player(player)->slots;
+        require(inventory(h).empty() && actual[36] == bucket && actual[37] == milk && actual[38] == milk,
+                "the remaining tail preserves both uses without a third delivery");
     }
 }
 } // namespace
