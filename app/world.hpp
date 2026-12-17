@@ -5,8 +5,9 @@
 #include <circuit/runtime/engine.hpp>
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/world_directory.hpp>
+#include <cstddef>
 #include <memory>
-#include <set>
+#include <optional>
 #include <vector>
 
 namespace circuit::app {
@@ -35,7 +36,20 @@ public:
     [[nodiscard]] std::int64_t seed() const { return static_cast<std::int64_t>(config_.seed); }
     [[nodiscard]] std::int64_t hashed_seed() const;
     [[nodiscard]] contracts::Vec3 spawn() const { return {spawn_.x + 0.5, spawn_.y + 1.0, spawn_.z + 0.5}; }
-    [[nodiscard]] bool entity_occupied(protocol::Uuid uuid);
+    [[nodiscard]] bool entity_occupied(protocol::Uuid uuid) const;
+    // Sessions read the last complete tick. During a freeze the live engine
+    // may be partway through the next tick, with the same public clock.
+    [[nodiscard]] const runtime::Engine& read_engine() const { return baseline_ ? *baseline_ : *engine_; }
+    [[nodiscard]] bool has_open_tick() const { return baseline_ != nullptr; }
+    [[nodiscard]] std::size_t pending_commands() const { return committed_ + staged_.size() + commands_.size(); }
+    struct AppliedCommands {
+        std::vector<contracts::Command> admitted;
+        runtime::CommandPrefix receipt;
+    };
+    // Process only an eligible group while the player clock is frozen.
+    // A returned group was executed and, if persistent, synced. As for
+    // advance(), discard the world after an execution or storage failure.
+    [[nodiscard]] std::optional<AppliedCommands> apply_frozen(std::uint64_t next_ticket);
     void advance();
     // Call once after a live tick. Only the exact scheduled boundary
     // publishes a checkpoint. Earlier column writes are advisory.
@@ -48,6 +62,7 @@ public:
 private:
     World(const Config& config, Open mode, const server::ServerData* data);
     void select_data();
+    void update_metadata(std::uint64_t next_ticket);
     void restore(storage::Recovery& recovery);
     runtime::EngineOptions options() const;
 
@@ -67,8 +82,11 @@ private:
     bool typed_{true}, stopped_{}, changed_columns_{};
     std::vector<gameplay::Ticket> saved_forced_; // last 1.21.4 list selected for clean shutdown
     runtime::ChunkLifecycle lifecycle_{runtime::ChunkLifecycle::live};
-    std::optional<contracts::Tick> checked_{};
-    std::set<protocol::Uuid> occupied_;
+    // Work removed from commands_ still counts against its capacity.
+    std::vector<contracts::Command> staged_;
+    std::size_t committed_{};
+    bool deferred_{};
+    std::unique_ptr<runtime::Engine> baseline_;
 };
 
 [[nodiscard]] std::shared_ptr<const server::ServerData> load_world_data(const Config& config);

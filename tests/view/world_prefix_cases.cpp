@@ -1,0 +1,354 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../app/world.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <stdexcept>
+
+namespace {
+using namespace circuit;
+using namespace circuit::test;
+using app::World;
+constexpr PlayerKey actor{1, 9};
+constexpr std::uint32_t next_ticket = 1040;
+const ItemStack milk{items::milk_bucket, 1};
+using Updates = std::vector<runtime::CommandSlot>;
+
+struct TemporaryWorld {
+    std::filesystem::path path;
+    TemporaryWorld() {
+        auto name = (std::filesystem::temp_directory_path() / "circuit-prefix-XXXXXX").string();
+        require(::mkdtemp(name.data()) != nullptr, "create a temporary world");
+        path = name;
+    }
+    ~TemporaryWorld() {
+        std::error_code error;
+        std::filesystem::remove_all(path, error);
+    }
+    std::string manifest() const {
+        std::ifstream file(path / "manifest", std::ios::binary);
+        require(file.good(), "read the published manifest");
+        return {std::istreambuf_iterator<char>(file), {}};
+    }
+};
+
+app::Config player_world(const char* version) {
+    auto config = app::parse_config("floor-y=-61\nseed=41\nlog-sync-ticks=20\ngame-rule.spawnChunkRadius=0\n");
+    config.version = version;
+    config.set("entity-namespace", "63f9ab5a-38ea-4024-b27d-e4754881f540");
+    config.player_rules = true;
+    return config;
+}
+
+void setup(World& world) {
+    world.commands().admit(ticket(1030, {}, 0)).value();
+    world.advance();
+    world.commands().admit(PlayerPresence{actor, {0.5, -60, 0.5}}).value();
+    world.commands().admit(PlayerMode{actor, 0}).value();
+    world.commands().admit(SpawnAnimal{AnimalSpecies::cow, {0.5, -60, 1.5}}).value();
+    world.commands().admit(SetPlayerSlot{actor, 36, {items::bucket, 16}}).value();
+    world.advance();
+    const auto animal = world.engine().entity(DimensionId::overworld, {1});
+    require(animal && world.entity_occupied({animal->uuid.high, animal->uuid.low}), "stationary cow is reserved");
+    require(world.engine().time() == 2 && world.pending_commands() == 0, "ready for a third tick");
+}
+
+void pose(World& world) {
+    world.commands().admit(PlayerSneak{actor}).value();
+    world.commands().admit(PlayerMove{actor, {0.5, -60, 0.5}, 0, 0, true}).value();
+    world.commands().admit(PlayerResume{actor, 0}).value();
+}
+
+void use(World& world) {
+    world.commands().admit(PlayerUseAnimal{actor, {1}, 0, true}).value();
+}
+
+void first_group(World& world) {
+    pose(world);
+    require(!world.apply_frozen(next_ticket) && world.pending_commands() == 3, "hold the entire earlier input");
+    require(!world.has_open_tick(), "pose alone leaves the tick closed");
+    use(world);
+    const auto result = world.apply_frozen(next_ticket);
+    require(result && result->admitted.size() == 4 && result->receipt.target == 3 && result->receipt.first_root == 0,
+            "the complete first group is authoritative");
+    require(result->receipt.slots == Updates{{actor, 36, {items::bucket, 15}}, {actor, 37, milk}}, "intermediate count");
+    require(world.has_open_tick() && world.engine().time() == 2 && world.pending_commands() == 4, "prefix budget");
+    require(world.read_engine().player(actor)->slots[36] == ItemStack{items::bucket, 16}, "read view still exposes the closed tick");
+    require(!world.apply_frozen(next_ticket), "no duplicate result on an idle turn");
+}
+
+void second_group(World& world) {
+    use(world);
+    const auto result = world.apply_frozen(next_ticket);
+    require(result && result->admitted.size() == 1 && result->receipt.first_root == 4, "continuing root");
+    require(result->receipt.slots == Updates{{actor, 36, {items::bucket, 14}}, {actor, 38, milk}}, "second result");
+    require(world.pending_commands() == 5 && world.engine().time() == 2, "the command budget spans both groups");
+}
+
+CIRCUIT_TEST("frozen hand actions use complete input groups and never duplicate the tail") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto conf = player_world(id);
+        const auto data = server::load_server_data(conf.bundle(), {}).value();
+        for (const bool open : {false, true}) {
+            World split(conf, data, World::Open::play);
+            World whole(conf, data, World::Open::play);
+            setup(split);
+            setup(whole);
+            if (open) {
+                first_group(split);
+                second_group(split);
+                pose(whole);
+                use(whole);
+                use(whole);
+            }
+            for (auto* w : {&split, &whole}) {
+                w->commands().admit(SetGameRule{"spawnChunkRadius", 1}).value();
+                use(*w);
+            }
+            require(!split.apply_frozen(next_ticket), "block the entire group behind an unsupported predecessor");
+            for (auto* w : {&split, &whole}) {
+                w->commands().admit(SetGameRule{"spawnChunkRadius", 2}).value();
+                use(*w);
+            }
+            require(!split.apply_frozen(next_ticket), "a later request cannot overtake deferred work");
+            require(split.pending_commands() == (open ? 9u : 4u), "no lost command");
+            whole.advance();
+            split.advance();
+            require(!split.has_open_tick() && split.pending_commands() == 0 && split.engine().time() == 3, "one closure");
+            require(split.engine().dump() == whole.engine().dump() && split.engine().events() == whole.engine().events(),
+                    "deferred inputs, spawn ticket and outputs match the ordinary call");
+            require(split.engine().changes() == whole.engine().changes() &&
+                    split.engine().persistence() == whole.engine().persistence() &&
+                    split.commands().next_admission() == whole.commands().next_admission(), "close all projections together");
+            require(&split.read_engine() == &split.engine(), "back to the current tick");
+        }
+    }
+}
+
+CIRCUIT_TEST("prefix activation and closed tails survive reopens exactly once") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto memory = player_world(id);
+        const auto data = server::load_server_data(memory.bundle(), {}).value();
+        for (int last = 1; last <= 4; ++last) {
+            TemporaryWorld dir;
+            auto disk = memory;
+            disk.world = dir.path;
+            World reference(memory, data, World::Open::play);
+            setup(reference);
+            pose(reference);
+            use(reference);
+            if (last >= 2) use(reference);
+            if (last == 4) reference.commands().admit(SetDayTime{77}).value();
+            reference.advance();
+            {
+                World active(disk, data, World::Open::play);
+                setup(active);
+                active.save(next_ticket);
+                require(!dir.manifest().contains("wal19 "), "ordinary start and save preserve the previous log");
+                first_group(active);
+                const auto first = dir.manifest();
+                require(first.contains("wal19 "), "the first durable prefix activates the new history");
+                bool refused = false;
+                try { active.save(next_ticket); } catch (const std::logic_error&) { refused = true; }
+                require(refused && first == dir.manifest(), "cannot discard an open group at a checkpoint");
+                if (last >= 2) second_group(active);
+                if (last == 4) active.commands().admit(SetDayTime{77}).value();
+                if (last >= 3) {
+                    active.advance();
+                    require(active.engine().dump() == reference.engine().dump(), "empty and nonempty tails");
+                }
+                // Release the directory without saving. The first two runs
+                // have no close frame or normal shutdown record.
+            }
+            for (int reopen = 0; reopen != 2; ++reopen) {
+                World recovered(disk, data, World::Open::existing);
+                require(recovered.engine().dump() == reference.engine().dump(), "one recovered tick with no repeated output");
+                require(!recovered.pending_commands() && !recovered.has_open_tick(), "no old client work to publish");
+                require(recovered.commands().next_admission() == reference.commands().next_admission(), "resume the correct admission");
+            }
+            {
+                World started(disk, data, World::Open::play);
+                require(started.engine().dump() == reference.engine().dump(), "startup cleanup is deferred until the next tick");
+                started.advance();
+                started.save(next_ticket, World::SavePoint::shutdown);
+            }
+            World latest(disk, data, World::Open::existing);
+            require(latest.engine().time() == 4 && latest.engine().player(actor)->slots == reference.engine().player(actor)->slots,
+                    "player possessions survive clean shutdown after prefix recovery");
+            require(dir.manifest().contains("wal19 "), "the next save cannot downgrade an activated world");
+        }
+    }
+}
+
+CIRCUIT_TEST("a frozen prefix shares one admission budget with staged input and the closing tail") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto config = player_world(id);
+        const auto data = server::load_server_data(config.bundle(), {}).value();
+        World world(config, data, World::Open::prepare);
+        bool refused = false;
+        try {
+            (void)world.apply_frozen(next_ticket);
+        } catch (const std::logic_error&) {
+            refused = true;
+        }
+        require(refused, "startup precedes all command groups");
+        world.start();
+        setup(world);
+        auto& queue = world.commands();
+        const auto previous = queue.next_admission();
+        first_group(world);
+        pose(world);
+        require(!world.apply_frozen(next_ticket) && world.pending_commands() == 7, "an unconfirmed pose also counts");
+        const auto animal = world.read_engine().entity(DimensionId::overworld, {1});
+        require(animal && world.entity_occupied({animal->uuid.high, animal->uuid.low}), "the live UUID stays occupied");
+
+        const auto first = queue.next_admission();
+        const auto available = World::command_capacity - 7;
+        for (std::size_t n = 0; n < available; ++n)
+            require(queue.admit(SetDayTime{77}).value() == first + n, "capacity must include every staged root");
+        const auto over = queue.admit(SetDayTime{78});
+        require(!over && over.error() == ErrorCode::capacity_exceeded && queue.next_admission() == previous + World::command_capacity,
+                "an extra command cannot use the open prefix budget");
+        require(!queue.cancel(previous), "cannot retract an acknowledged group");
+        for (std::size_t n = 0; n < available; ++n) require(queue.cancel(first + n), "discard uncommitted tail");
+        use(world);
+        const auto last = world.apply_frozen(next_ticket);
+        require(last && last->receipt.first_root == 4 && last->admitted.size() == 4 &&
+                last->admitted.back().admission == first + available, "gaps in admissions are independent of root order");
+        world.advance();
+        require(world.pending_commands() == 0 && world.engine().time() == 3, "close the staged pose with the later action");
+        require(world.engine().player(actor)->slots[36] == ItemStack{items::bucket, 14}, "both groups executed");
+        for (std::size_t n = 0; n < World::command_capacity; ++n)
+            require(queue.admit(SetDayTime{80}).has_value(), "the next tick has a fresh budget");
+        require(!queue.admit(SetDayTime{81}), "the next tick still has a limit");
+    }
+}
+
+CIRCUIT_TEST("legacy commands stay deferred even when followed by a current hand use") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto config = player_world(id);
+        const auto data = server::load_server_data(config.bundle(), {}).value();
+        World world(config, data, World::Open::play);
+        setup(world);
+        world.commands().admit(PlayerUseAnimal{actor, {1}, 0, false}).value();
+        use(world);
+        require(!world.apply_frozen(next_ticket) && !world.has_open_tick() && world.pending_commands() == 2,
+                "the recorded non-inspecting interaction blocks the group");
+        world.advance();
+        require(world.engine().time() == 3 && world.engine().player(actor)->slots[36] == ItemStack{items::bucket, 14},
+                "legacy and new commands execute in order at advancement");
+
+        auto old_config = config;
+        old_config.player_rules = false;
+        const auto old_data = server::load_server_data(old_config.bundle(), {}).value();
+        World old(old_config, old_data, World::Open::play);
+        old.commands().admit(SetDayTime{34}).value();
+        const auto pending = old.commands().size();
+        require(!old.apply_frozen(next_ticket) && old.commands().size() == pending && !old.has_open_tick(),
+                "non-player worlds keep every ordinary input in their queue");
+        old.advance();
+        require(!old.pending_commands() && old.engine().time() == 1, "the ordinary clock still advances");
+    }
+}
+
+CIRCUIT_TEST("a later prefix survives a checkpoint and recovers only its durable commands") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto config = player_world(id);
+        config.autosave = 3;
+        const auto data = server::load_server_data(config.bundle(), {}).value();
+        World reference(config, data, World::Open::play);
+        setup(reference);
+        pose(reference);
+        use(reference);
+        reference.advance();
+        use(reference);
+        reference.advance();
+        const auto expected = reference.engine().dump();
+        TemporaryWorld dir;
+        config.world = dir.path;
+        {
+            World world(config, data, World::Open::play);
+            setup(world);
+            first_group(world);
+            world.advance();
+            world.save_if_due(next_ticket, true);
+            const auto checkpoint = dir.manifest();
+            require(checkpoint.contains("wal19 "), "autosave retains prefix format");
+            use(world);
+            const auto later = world.apply_frozen(next_ticket);
+            require(later && later->receipt.target == 4 && later->receipt.first_root == 0 &&
+                    later->receipt.slots == Updates{{actor, 36, {items::bucket, 14}}, {actor, 38, milk}},
+                    "the first receipt of the next tick starts at root zero");
+            world.commands().admit(SetDayTime{929}).value();
+            require(!world.apply_frozen(next_ticket), "no acknowledgement for the ordinary tail");
+            bool refused = false;
+            try {
+                world.save_if_due(next_ticket, true);
+            } catch (const std::logic_error&) {
+                refused = true;
+            }
+            require(refused && checkpoint == dir.manifest(), "no autosave of the open tick");
+        }
+        for (int reopen = 0; reopen < 2; ++reopen) {
+            World recovered(config, data, World::Open::existing);
+            require(recovered.engine().dump() == expected, "no execution of the tail without a log record");
+            require(recovered.commands().next_admission() == reference.commands().next_admission(), "resume at the durable bound");
+        }
+    }
+}
+
+CIRCUIT_TEST("a damaged activation checkpoint replays the prior ordinary log and the confirmed prefix once") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto config = player_world(id);
+        const auto data = server::load_server_data(config.bundle(), {}).value();
+        World expected(config, data, World::Open::play);
+        setup(expected);
+        pose(expected);
+        use(expected);
+        use(expected);
+        expected.advance();
+
+        TemporaryWorld dir;
+        config.world = dir.path;
+        TemporaryWorld target;
+        const auto unpublished = target.path / "export";
+        {
+            World server(config, data, World::Open::play);
+            setup(server);
+            const auto before = server.session_state();
+            first_group(server);
+            second_group(server);
+            require(server.session_state() == before, "a fresh session cannot see intermediate inventory");
+            bool refused = false;
+            try {
+                (void)server.export_to(unpublished);
+            } catch (const std::logic_error&) {
+                refused = true;
+            }
+            require(refused && !std::filesystem::exists(unpublished), "an open tick cannot be exported");
+            // There was no explicit save between setup and the first prefix.
+            // The previous checkpoint must recover the two ordinary ticks.
+        }
+        const auto manifest = dir.manifest();
+        const std::string header = "\ncheckpoint ";
+        auto start = manifest.find(header);
+        require(start != std::string::npos && manifest.contains("\nprevious ") && manifest.contains("\nwal19 "),
+                "both checkpoints and the activation boundary are present");
+        start += header.size();
+        const auto name = manifest.substr(start, manifest.find(' ', start) - start);
+        require(name.starts_with("gen-") && name.ends_with(".bin") && name.find('/') == std::string::npos,
+                "select the active column generation");
+        std::filesystem::resize_file(dir.path / name, 0);
+
+        for (int reopen = 0; reopen != 2; ++reopen) {
+            World fallback(config, data, World::Open::existing);
+            require(fallback.engine().dump() == expected.engine().dump() &&
+                    fallback.commands().next_admission() == expected.commands().next_admission(),
+                    "ordinary history and complete groups survive checkpoint fallback");
+        }
+    }
+}
+} // namespace
