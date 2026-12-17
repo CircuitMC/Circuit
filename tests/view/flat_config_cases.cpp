@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../app/config.hpp"
+#include "../../src/server/registries.hpp"
 #include "../support/check.hpp"
 
 namespace {
@@ -47,6 +48,32 @@ CIRCUIT_TEST("server config selects explicit flat layers after reading all versi
     }
 }
 
+CIRCUIT_TEST("the final release validates each fixed biome name independently of the flat layer order") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto release = std::string("game-version=") + game + "\n";
+        const auto cfg = app::parse_config(release);
+        const auto* tables = server::synced_registries(cfg.bundle().schema.registries);
+        require(tables && cfg.flat_biome == "minecraft:plains", "legacy biome");
+        std::size_t count = 0;
+        for (const auto& table : *tables) {
+            if (table.registry != "minecraft:worldgen/biome") continue;
+            for (auto name : table.entries) {
+                auto json = grass;
+                json.replace(json.find("minecraft:plains"), 16, name);
+                const auto settings = app::parse_config(generator(json) + release + type);
+                require(settings.flat_biome == name && settings.bundle().id == game, "explicit release biome");
+                ++count;
+            }
+        }
+        require(count == 65, "every standard biome");
+        auto legacy = cfg;
+        legacy.flat_biome = "minecraft:desert";
+        bool rejected = false;
+        try { (void)legacy.bundle(); } catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "no alternate biome for a single floor");
+    }
+}
+
 CIRCUIT_TEST("server config bounds generator settings while allowing escaped JSON strings") {
     auto json = grass;
     json.replace(json.find("height"), 6, R"(h\u0065ight)");
@@ -83,7 +110,9 @@ CIRCUIT_TEST("server config rejects ambiguous terrain and unsupported generator 
     invalid(R"("features":false)", R"("features":true)");
     invalid(R"("features":false)", R"("features":false,"features":true)");
     invalid("features", "lakes");
-    invalid("minecraft:plains", "minecraft:desert");
+    for (const auto* name : {"", "desert", "minecraft:Desert", "minecraft:absent", "custom:desert", "minecraft:desert "})
+        invalid("minecraft:plains", name);
+    invalid(R"("minecraft:plains")", "null");
     invalid("[]", "null");
     invalid("[]", R"(["minecraft:villages"])");
     invalid("structure_overrides", "structures");

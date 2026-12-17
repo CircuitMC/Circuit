@@ -126,7 +126,9 @@ level-type=minecraft:flat
 generator-settings={"biome":"minecraft:plains","lakes":false,"features":false,"structure_overrides":[],"layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":2},{"block":"minecraft:grass_block","height":1}]}
 ```
 
-Provide each setting once and omit `floor-y`. The generator requires the five fields shown, with the same plains biome, disabled features and lakes, and empty structure list. JSON object fields can appear in any order. The value is limited to 128 KiB. Other biomes, noise terrain and structure generation are outside this option.
+Provide each setting once and omit `floor-y`. The generator requires the five fields shown, with one fully qualified biome name from the selected version, disabled features and lakes, and an empty structure list. JSON object fields can appear in any order. The value is limited to 128 KiB. Noise terrain and structure generation are outside this option.
+
+For example, use `"biome":"minecraft:desert"` for a desert in every overworld section, including the air above the surface. This setting controls the biome stored in Anvil and advertised to clients. It does not enable biome-specific features or mob spawning. Other dimensions keep their existing selection. Non-plains worlds require a client with the standard registry layout. Supply the matching unmodified `--vanilla-jar` to serve clients that do not share core. A connection using the minimal layout is refused before creating a player or issuing tickets.
 
 List layers from bottom to top. Each layer needs a positive integer `height` written in decimal digits and a `block` with the `minecraft:` prefix. The supported names are `air`, `bedrock`, `cobblestone`, `dirt`, `glass`, `grass_block`, `obsidian`, `sandstone` and `stone`. Blocks use their default states. Air layers can create gaps. The top layer must be solid, with at least two blocks of space above it. On both versions the total height limit is 382 blocks.
 
