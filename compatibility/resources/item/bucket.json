@@ -1,7 +1,7 @@
 {
   "impl": "partial",
   "evidence": "compared",
-  "note": "Players fill it along their view, and dispensers in front of them, from water and lava sources, bubble columns, powder snow and blocks holding water",
+  "note": "Players and dispensers can fill buckets from water and lava sources, bubble columns, powder snow and waterlogged blocks. A player can also use either hand to milk a stationary adult cow.",
   "cases": [
     "trace/dispensers",
     "trace/dispensers_more",
@@ -9,9 +9,14 @@
     "trace/dispenser_items",
     "trace/dispenser_tnt_rule",
     "trace/dispenser_buckets",
-    "client/buckets"
+    "client/buckets",
+    "observation/buckets/filled_772",
+    "observation/animals/milking_769",
+    "observation/animals/milking_772",
+    "observation/animals/milking_frozen_769",
+    "observation/animals/milking_frozen_772"
   ],
   "deviations": [
-    "milk from cows and fish from water are not taken"
+    "The cow interaction requires an ordinary empty bucket. Catching fish is unsupported."
   ]
 }

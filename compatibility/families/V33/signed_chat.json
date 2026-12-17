@@ -6,7 +6,5 @@
   ],
   "impl": "missing",
   "evidence": "none",
-  "deviations": [
-    "chat relayed as system messages"
-  ]
+  "note": "The v14 offline path delivers unsigned player chat. Signed sessions, signing keys and signed message history remain unsupported."
 }

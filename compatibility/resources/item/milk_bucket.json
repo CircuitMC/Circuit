@@ -1,8 +1,15 @@
 {
-  "impl": "missing",
-  "evidence": "none",
+  "impl": "partial",
+  "evidence": "compared",
   "cases": [
-    "client/eat"
+    "client/eat",
+    "observation/animals/milking_769",
+    "observation/animals/milking_772",
+    "observation/animals/milking_frozen_769",
+    "observation/animals/milking_frozen_772"
   ],
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with PORT1. First generation: Its data (nutrition, effects) stays in src/gameplay/food.cpp. Drunk as both official servers run it (client/eat); its deviations: the stack's own food, consumable, use remainder and use cooldown components are not read"
+  "note": "A successful interaction with a stationary adult cow can give a milk bucket. The milking comparison checks the resulting slots.",
+  "deviations": [
+    "The milking observation does not verify drinking, modified stacks or the random motion of overflow drops."
+  ]
 }

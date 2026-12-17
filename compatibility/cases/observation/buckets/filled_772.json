@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "location": "external: circuit-clienttest/buckets.js",
+  "status": "passing",
+  "description": "Compare all 28 rows for water and lava, including empty and filled buckets, pouring on slabs, looking at the sky and inventory changes in creative and survival. Two release runs and a debug run each matched all 28 rows, including the water source above a double oak slab on row 15."
+}

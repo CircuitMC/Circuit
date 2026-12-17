@@ -9,8 +9,18 @@
   "evidence": "compared",
   "cases": [
     "client/buckets",
+    "observation/buckets/filled_772",
     "trace/dispenser_buckets",
-    "collision/fluids"
+    "collision/fluids",
+    "observation/animals/milking_769",
+    "observation/animals/milking_772",
+    "observation/animals/milking_frozen_769",
+    "observation/animals/milking_frozen_772"
   ],
-  "note": "Water and lava buckets filled and poured by players along their view and by dispensers; fish, axolotl and tadpole buckets, milk and placing powder snow are not modeled"
+  "note": "Players and dispensers can fill and empty water and lava buckets. With the v14 player rules, a generic interaction can milk a visible, stationary adult cow using a plain empty bucket in either hand.",
+  "deviations": [
+    "The two-version fluid comparison failed. The Java 1.21.4 client saw air above a double slab in one of three runs. Java 1.21.8 matched all three runs.",
+    "On each release, a delayed pair of uses while the world clock was frozen produced three slot updates in Circuit and four on the official server. The final inventory matched.",
+    "Fish, axolotl and tadpole buckets, placing powder snow and modified bucket stacks remain outside this comparison."
+  ]
 }

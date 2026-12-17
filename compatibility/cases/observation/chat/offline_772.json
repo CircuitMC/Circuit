@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "location": "tests/net/chat_cases.cpp and tests/view/chat_cases.cpp",
+  "status": "passing",
+  "description": "Compare 17 unsigned broadcasts and 55 player chat packets by recipient, including visibility changes. Check the timestamp against the server run and require the same value for all recipients before excluding it from the byte comparison. Check 3 hidden-chat replies and 6 disconnects separately. Check the message index on each receiving connection."
+}

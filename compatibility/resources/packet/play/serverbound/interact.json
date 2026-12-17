@@ -1,9 +1,17 @@
 {
-  "impl": "missing",
-  "evidence": "none",
+  "impl": "partial",
+  "evidence": "compared",
   "cases": [
     "client/combat",
-    "client/spectators"
+    "client/spectators",
+    "observation/animals/milking_769",
+    "observation/animals/milking_772",
+    "observation/animals/milking_frozen_769",
+    "observation/animals/milking_frozen_772"
   ],
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with NET1 and VIEW1. First generation: Its layout stays in src/server/wire.cpp or the protocol tables. Attacks on players (client/combat) and a spectator's camera (client/spectators); other interactions are not modeled"
+  "note": "A generic use can milk a tracked stationary adult cow. A point interaction alone gives no milk. Two generic uses can consume two buckets.",
+  "deviations": [
+    "On each release, a delayed pair of uses while the world clock was frozen produced three slot updates in Circuit and four on the official server. The final inventory matched.",
+    "The cow comparison does not establish general animal interactions, automatic food selection, attacks or spectator behavior. Closely spaced requests can cross a posture update on the official server."
+  ]
 }
