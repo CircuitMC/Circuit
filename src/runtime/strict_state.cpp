@@ -100,6 +100,7 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
     for (const auto& [pos, entries] : store.awaiting_first_load())
         for (const auto& e : entries) {
             if (gameplay::animal_species(e->kind)) invalid("stationary animal without terrain");
+            if (e->command_summoned_item()) invalid("command item without terrain");
             by_id.emplace(e->id, e.get());
         }
     for (const auto& event : events)
@@ -181,6 +182,9 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!present.insert(p.player).second) invalid("duplicate presence");
         for (const auto& e : l.entities) {
             validate_entity(e, shape, state);
+            if (!e.supports_item_origin(bundle()) ||
+                (e.command_summoned_item() && e.last_tick > state.time))
+                invalid("invalid command item");
             if (!ids.insert(e.id).second) invalid("duplicate entity id");
         }
         std::set<BlockPos> positions;

@@ -14,21 +14,22 @@ namespace runtime = circuit::runtime;
 namespace storage = circuit::storage;
 
 constexpr circuit::entity::Uuid ns{61, 59};
-std::array<CommandBody, 5> extensions() {
+std::array<CommandBody, 6> extensions() {
     PlayerUse use;
     use.slot = hotbar_first;
     use.player = {7, 19};
     use.wear_stream = 0;
     return {SpawnAnimal{AnimalSpecies::cow, {0, 1, 0}}, use, PlayerBreak{{7, 19}, {}, true, hotbar_first, false, 123},
-            SetBlock{{}, 0, std::nullopt, true}, SetBlock{{}, 0, Generation{0}, true}};
+            SetBlock{{}, 0, std::nullopt, true}, SetBlock{{}, 0, Generation{0}, true}, SpawnItem{{}, {}, {1, 1}, 10000, 0, true}};
 }
 
-std::array<CommandBody, 4> malformed() {
+std::array<CommandBody, 5> malformed() {
     auto inputs = extensions();
     std::get<SpawnAnimal>(inputs[0]).egg_lay_time = 0;
     std::get<PlayerUse>(inputs[1]).spared = true;
     std::get<PlayerBreak>(inputs[2]).spared = true;
-    return {inputs[0], inputs[1], inputs[2], SpawnAnimal{AnimalSpecies::chicken, {0, 1, 0}}};
+    std::get<SpawnItem>(inputs[5]).velocity.x = 2;
+    return {inputs[0], inputs[1], inputs[2], SpawnAnimal{AnimalSpecies::chicken, {0, 1, 0}}, inputs[5]};
 }
 
 WorldDump empty_state() {
@@ -48,7 +49,7 @@ CIRCUIT_TEST("reserved inputs are refused before admission or any effects of the
                 "an invalid input consumes no admission");
     require(q.admit(SetBlock{{}, 0, Generation{0}}) == 18 && q.drain().size() == 2, "direct set remains admissible");
     for (const auto& body : extensions()) require(q.admit(body).has_value(), "valid input in a version-neutral queue");
-    require(q.drain().size() == 5, "all command shapes");
+    require(q.drain().size() == extensions().size(), "all command shapes");
     const auto bad = malformed();
     const auto valid = extensions();
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {

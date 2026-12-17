@@ -26,6 +26,7 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
+// 59: one command-origin flag per item, outermost, player snapshots only;
 // 58: stationary animal records, outside any 57 and 56 markers, base 55 only;
 // 57: sequence-only levels retained, followed by 53, 54, 55 or 56 and its base;
 // 56: an explicit base (53 to 55) with two additional floats per dropped item;
@@ -208,16 +209,19 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l) {
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool summoned_items = base == detail::summoned_items_format;
+    if (summoned_items) base = r.i32().value_or(0);
     const bool animals = base == detail::animal_format;
     if (animals) base = r.i32().value_or(0);
     const bool sparse = base == detail::sparse_sequence_format;
     if (sparse) base = r.i32().value_or(0);
     const bool rotations = base == detail::rotation_format;
     if (rotations) base = r.i32().value_or(0);
-    return {base, rotations, sparse, animals};
+    return {base, rotations, sparse, animals, summoned_items};
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.summoned_items) w.i32(detail::summoned_items_format);
     if (format.animals) w.i32(detail::animal_format);
     if (format.sparse_sequences) w.i32(detail::sparse_sequence_format);
     if (format.rotations) w.i32(detail::rotation_format);
@@ -235,41 +239,50 @@ bool has_sparse_sequences(const gameplay::LevelDump& level) {
     return !level.sequences.empty() && level.chunks.empty() && level.presences.empty() && !level.last_active;
 }
 
-bool has_rotations(const gameplay::LevelDump& level) {
-    return std::ranges::any_of(level.entities, [](const auto& e) {
-        return e.kind == gameplay::EntityKind::item && e.item().rotation.bits();
-    });
+// A single pass collects all entity extensions for a column or generation.
+// Never infer a command origin from counters on an unmarked item.
+void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
+    if (e.kind == gameplay::EntityKind::item) {
+        format.rotations |= e.item().rotation.bits() != 0;
+        format.summoned_items |= e.item().command_summon;
+    } else if (gameplay::animal_species(e.kind)) format.animals = true;
 }
 
-bool has_animals(const gameplay::LevelDump& level) {
-    return std::ranges::any_of(level.entities, [](const auto& e) { return gameplay::animal_species(e.kind).has_value(); });
+Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.rotations != expected.rotations) return std::unexpected("inconsistent item rotation marker");
+    if (actual.animals != expected.animals) return std::unexpected("inconsistent stationary animal marker");
+    if (actual.summoned_items != expected.summoned_items) return std::unexpected("inconsistent item summon marker");
+    return {};
 }
 
-// Stationary animals cannot cross into an ungenerated column. Check hosts
-// before splitting and after assembly, including unloaded and returning entities.
-Status check_animals(const Checkpoint& c) {
+// Check before splitting and after assembly. Both stationary animals and
+// command-summoned items must have a generated host, even when unloaded.
+Status check_hosts(const Checkpoint& c) {
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
     if (!bundle || c.rules_id != contracts::player_rules || !c.state.entity_namespace)
-        return std::unexpected("stationary animals require player rules and persistent identities");
+        return std::unexpected("hosted entities require player rules and persistent identities");
     if (auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
     for (const auto& level : c.state.levels) {
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(level.dimension))) return std::unexpected("invalid dimension");
         const auto& shape = (*bundle)->shape(level.dimension);
         std::set<contracts::ChunkPos> required;
         for (const auto& e : level.entities) {
-            if (!gameplay::animal_species(e.kind)) continue;
+            if (!gameplay::animal_species(e.kind) && !e.command_summoned_item()) continue;
+            if (!e.supports_item_origin(**bundle)) return std::unexpected("command item on another release");
             if (const auto fault = gameplay::entity_payload_fault(e)) return std::unexpected(std::string(*fault));
-            if (!contracts::within_border(e.position) || !shape.contains_position_y(e.position.y))
-                return std::unexpected("invalid stationary animal position");
+            if (!contracts::within_border(e.position) ||
+                (e.command_summoned_item() ? e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0
+                                         : !shape.contains_position_y(e.position.y)))
+                return std::unexpected("invalid hosted entity position");
             if (e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
-                return std::unexpected("invalid stationary animal tick");
+                return std::unexpected("invalid hosted entity tick");
             required.insert(chunk_of(contracts::block_of(e.position)));
         }
         for (const auto& chunk : level.chunks) {
             if (required.empty()) break;
             required.erase(chunk.pos);
         }
-        if (!required.empty()) return std::unexpected("stationary animal without a generated column");
+        if (!required.empty()) return std::unexpected("hosted entity without a generated column");
     }
     return {};
 }
@@ -299,6 +312,9 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
         w.boolean(e.seeded).i64(static_cast<std::int64_t>(e.own_random));
         if (format.rotations && e.kind == gameplay::EntityKind::item)
             w.f32(fields.item_rotation.yaw).f32(fields.item_rotation.pitch);
+        if (fields.command_summon && (!format.summoned_items || !format.valid() || gameplay::entity_payload_fault(e)))
+            throw std::invalid_argument("invalid command item encoding");
+        if (format.summoned_items && e.kind == gameplay::EntityKind::item) w.boolean(fields.command_summon);
         if (fields.animal) {
             if (!format.animals || !format.valid() || gameplay::entity_payload_fault(e))
                 throw std::invalid_argument("invalid stationary animal encoding");
@@ -459,6 +475,7 @@ struct BodyReader {
     std::int32_t version{};
     bool rotations{};
     bool animals{};
+    bool summoned_items{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -789,6 +806,7 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
         }
         if (b.rotations && tag == gameplay::EntityKind::item &&
             (!b.get(b.r.f32(), fields.item_rotation.yaw) || !b.get(b.r.f32(), fields.item_rotation.pitch))) return false;
+        if (b.summoned_items && tag == gameplay::EntityKind::item && !b.get(b.r.boolean(), fields.command_summon)) return false;
         if (gameplay::animal_species(tag)) {
             if (!b.animals) {
                 b.error = "unmarked stationary animal";
@@ -1212,7 +1230,8 @@ constexpr std::array column_fields{
 
 std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, std::int32_t format) {
     Writer record;
-    const CheckpointFormat layout{format, has_rotations(column), false, has_animals(column)};
+    CheckpointFormat layout{format};
+    for (const auto& e : column.entities) observe(layout, e);
     record.raw(protocol::as_bytes(column_magic));
     write_format(record, layout);
     record.u8(static_cast<std::uint8_t>(column.dimension));
@@ -1259,13 +1278,14 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
             return std::unexpected("unknown or duplicate column field");
         const auto payload = r.raw(*size);
         if (!payload) return std::unexpected("truncated column field");
-        BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals};
+        BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
         return std::unexpected("invalid column table");
-    if (layout.rotations != has_rotations(column)) return std::unexpected("inconsistent item rotation marker");
-    if (layout.animals != has_animals(column)) return std::unexpected("inconsistent stationary animal marker");
+    CheckpointFormat actual{format};
+    for (const auto& e : column.entities) observe(actual, e);
+    if (auto ok = check_markers(actual, layout); !ok) return std::unexpected(ok.error());
     return column;
 }
 
@@ -1317,18 +1337,18 @@ detail::CheckpointFormat detail::checkpoint_format(std::span<const std::byte> by
 
 std::expected<detail::CheckpointFormat, std::string> detail::saving_format(const Checkpoint& c) {
     const auto base = c.rules_id == contracts::player_rules ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
-    bool rotations = false, animals = false;
-    for (const auto& level : c.state.levels)
+    CheckpointFormat format{base};
+    for (const auto& level : c.state.levels) {
+        format.sparse_sequences |= has_sparse_sequences(level);
         for (const auto& e : level.entities) {
             if (!e.matches_kind()) return std::unexpected("entity state of another kind");
-            if (gameplay::animal_species(e.kind)) animals = true;
-            if (e.kind != gameplay::EntityKind::item) continue;
-            if (!e.item().rotation.finite()) return std::unexpected("invalid item rotation");
-            if (e.item().rotation.bits()) rotations = true;
+            if (e.kind == gameplay::EntityKind::item && !e.item().rotation.finite())
+                return std::unexpected("invalid item rotation");
+            observe(format, e);
         }
-    const CheckpointFormat format{base, rotations, std::ranges::any_of(c.state.levels, has_sparse_sequences), animals};
-    if (animals)
-        if (auto ok = check_animals(c); !ok) return std::unexpected(ok.error());
+    }
+    if (format.animals || format.summoned_items)
+        if (auto ok = check_hosts(c); !ok) return std::unexpected(ok.error());
     if (format.extended() && (!extension_rules(c, base) || (base >= identity_format) != c.state.entity_namespace.has_value()))
         return std::unexpected("extended checkpoint format does not match the world rules");
     return format;
@@ -1342,12 +1362,12 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
         return std::unexpected("unmarked sparse random sequences require checkpoint format 57");
     }
     if (format.sparse_sequences && !sparse) return std::unexpected("redundant sparse sequence marker");
-    if (format.rotations != std::ranges::any_of(c.state.levels, has_rotations))
-        return std::unexpected("inconsistent item rotation marker");
-    if (format.animals != std::ranges::any_of(c.state.levels, has_animals))
-        return std::unexpected("inconsistent stationary animal marker");
-    if (format.animals)
-        if (auto ok = check_animals(c); !ok) return ok;
+    CheckpointFormat actual{format.base};
+    for (const auto& level : c.state.levels)
+        for (const auto& e : level.entities) observe(actual, e);
+    if (auto ok = check_markers(actual, format); !ok) return ok;
+    if (format.animals || format.summoned_items)
+        if (auto ok = check_hosts(c); !ok) return ok;
     gameplay::canonicalize(c.state);
     return {};
 }
@@ -1459,7 +1479,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (!body) return std::unexpected("checkpoint body does not inflate");
     if (format.extended() && !extension_rules(c, format.base))
         return std::unexpected("extended checkpoint format does not match the world rules");
-    BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals};
+    BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());

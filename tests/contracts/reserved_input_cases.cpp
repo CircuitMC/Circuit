@@ -77,6 +77,72 @@ void malformed(CommandBody body) {
     require(refused, "an unchecked writer cannot silently change this command");
 }
 
+CIRCUIT_TEST("operator item summons distinguish zero counters and explicit counters from ordinary drops") {
+    for (bool counters : {false, true}) {
+        SpawnItem command{{}, {}, {1, 1}};
+        if (counters) {
+            command.pickup_delay = 10000;
+            command.age = 101;
+        }
+        auto bytes = record(counters ? 22 : 3, {});
+        bytes.resize(bytes.size() + 48);
+        bytes.insert(bytes.end(), {std::byte{1}, std::byte{}, std::byte{1}});
+        bytes.resize(bytes.size() + 6);
+        if (counters) bytes.insert(bytes.end(), {std::byte{16}, std::byte{39}, std::byte{101}, std::byte{}, std::byte{}, std::byte{}});
+        check_bytes(command, bytes);
+        command.command_summon = true;
+        bytes.at(20) = std::byte{63};
+        if (!counters) bytes.resize(bytes.size() + 6);
+        check_bytes(command, bytes);
+        // Three double-precision components start at offset 46.
+        command.velocity = {1., -1., 0.125};
+        bytes[52] = bytes[60] = std::byte{0xf0};
+        bytes[53] = bytes[69] = std::byte{0x3f};
+        bytes[61] = std::byte{0xbf};
+        bytes[68] = std::byte{0xc0};
+        check_bytes(command, bytes);
+        bytes[72] = std::byte{65};
+        require(!decode_tick_input(bytes), "over the ordinary count bound");
+        bytes[72] = std::byte{1};
+        bytes[46] = std::byte{1};
+        require(!decode_tick_input(bytes), "one bit above the launch bound");
+        bytes[46] = std::byte{};
+        bytes[53] = std::byte{0x7f};
+        require(!decode_tick_input(bytes), "infinite launch");
+        bytes[46] = std::byte{1};
+        require(!decode_tick_input(bytes), "NaN launch");
+        bytes[46] = bytes[52] = std::byte{};
+        bytes[53] = std::byte{0x80};
+        require(!decode_tick_input(bytes), "noncanonical negative zero");
+        command.command_summon = false;
+        command.velocity.x = -0.0;
+        bytes[20] = counters ? std::byte{22} : std::byte{3};
+        if (!counters) bytes.resize(bytes.size() - 6);
+        check_bytes(command, bytes);
+        command.velocity.x = 2.;
+        bytes[53] = std::byte{0x40};
+        check_bytes(command, bytes);
+    }
+    SpawnItem item{{}, {}, {1, 1}, 0, 0, true};
+    const auto reject = [&](auto update) {
+        auto changed = item;
+        update(changed);
+        malformed(changed);
+    };
+    reject([](auto& v) { v.stack.count = 0; });
+    reject([](auto& v) { v.stack.count = 65; });
+    reject([](auto& v) { v.stack.damage = 1; });
+    reject([](auto& v) { v.velocity.x = std::nextafter(1., 2.); });
+    reject([](auto& v) { v.velocity.y = std::nextafter(-1., -2.); });
+    reject([](auto& v) { v.velocity.z = -0.; });
+    reject([](auto& v) { v.velocity.z = std::numeric_limits<double>::quiet_NaN(); });
+    reject([](auto& v) { v.velocity.x = std::numeric_limits<double>::infinity(); });
+    reject([](auto& v) { v.position.x = std::numeric_limits<double>::infinity(); });
+    reject([](auto& v) { v.pickup_delay = 32768; });
+    reject([](auto& v) { v.age = 32768; });
+    reject([](auto& v) { v.age = -32769; });
+}
+
 CIRCUIT_TEST("reserved command placement reuses direct set bytes and the optional generation") {
     const std::array<std::optional<Generation>, 4> generations{
         std::nullopt, Generation{0}, Generation{0x08070605}, Generation{UINT32_MAX}};

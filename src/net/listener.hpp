@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "connection_ids.hpp"
+#include "resource_pack.hpp"
 #include <circuit/auth.hpp>
 #include <circuit/auth/crypto.hpp>
 #include <circuit/net/link.hpp>
@@ -55,6 +56,8 @@ struct ListenerConfig {
     std::shared_ptr<const std::atomic_uint32_t> online_players{};
     // Optional status data. Admission continues to use online_players.
     std::shared_ptr<const PlayerListingSource> player_listing{};
+    // Independent of the server data packs selected during configuration.
+    std::optional<ResourcePackOffer> resource_pack{};
 };
 
 // Start and stop on the owning reactor. Both calls are idempotent and

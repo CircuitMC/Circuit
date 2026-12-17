@@ -22,8 +22,8 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <utility>
 #include <variant>
-#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -190,7 +190,15 @@ struct ItemPayload {
     ItemStack stack;
     std::int32_t age{}, health{item_health}, fire{};
     std::uint16_t pickup_delay{};
+    bool command_summon{};
     ItemRotation rotation{};
+
+    // Use the padding before the angles while keeping the old argument order.
+    ItemPayload() = default;
+    ItemPayload(ItemStack value, std::int32_t ticks = 0, std::int32_t hp = item_health, std::int32_t burn = 0,
+                std::uint16_t delay = 0, ItemRotation angles = {}, bool summoned = false)
+        : stack(std::move(value)), age(ticks), health(hp), fire(burn), pickup_delay(delay),
+          command_summon(summoned), rotation(angles) {}
     bool operator==(const ItemPayload&) const = default;
 };
 struct OrbPayload {
@@ -272,6 +280,7 @@ struct EntityFields {
     bool flipped{};
     ItemRotation item_rotation{};
     std::optional<AnimalPayload> animal{};
+    bool command_summon{};
     bool operator==(const EntityFields&) const = default;
 };
 
@@ -313,6 +322,13 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
         return matches_kind() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
                                   (rules == contracts::player_rules && animal_species(kind)));
+    }
+    [[nodiscard]] bool command_summoned_item() const noexcept {
+        return kind == EntityKind::item && matches_kind() && item().command_summon;
+    }
+    [[nodiscard]] bool supports_item_origin(const contracts::VersionBundle& bundle) const noexcept {
+        return !command_summoned_item() || ((bundle.protocol == 769 || bundle.protocol == 772) &&
+                                           bundle.rules && bundle.rules->id == contracts::player_rules);
     }
     [[nodiscard]] EntityFields fields() const;
     // Reject foreign payloads before replacing the record. Preserve inactive

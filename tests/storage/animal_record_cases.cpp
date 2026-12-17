@@ -186,6 +186,77 @@ CIRCUIT_TEST("stationary animal checkpoints reject invalid records before direct
     }
 }
 
+CIRCUIT_TEST("command item markers nest with earlier extensions and disappear with the last commanded item") {
+    using namespace storage::detail;
+    for (bool animals : {false, true}) for (bool rotations : {false, true}) for (bool sparse : {false, true}) {
+        auto c = initial("java-1.21.4");
+        auto& level = c.state.level(ow);
+        if (!animals) level.entities.erase(level.entities.begin());
+        if (rotations) level.entities.back().item().rotation.pitch = -0.0f;
+        if (sparse) c.state.level(nether).sequences.emplace_back("minecraft:blocks/stone", RandomSequence{9, 5});
+        auto& drop = c.state.level(ow).entities.emplace_back();
+        drop.position = {2.5, 0, 1};
+        drop.id = {c.state.next_entity_id++};
+        drop.uuid = {39, 45};
+        drop.item().stack = {items::stone, 1};
+        drop.item().health = 0;
+        drop.item().command_summon = true;
+        const auto bytes = storage::encode_checkpoint(c);
+        std::size_t at = 11;
+        require(bytes.at(at) == std::byte{59}, "the generation advertises command items");
+        if (animals) require(bytes.at(at += 4) == std::byte{58}, "animal marker");
+        if (sparse) require(bytes.at(at += 4) == std::byte{57}, "sparse marker");
+        if (rotations) require(bytes.at(at += 4) == std::byte{56}, "angle marker");
+        require(bytes.at(at + 4) == std::byte{55}, "player base");
+        same(c, storage::decode_checkpoint(bytes).value());
+        auto stripped = bytes;
+        stripped.erase(stripped.begin() + 8, stripped.begin() + 12);
+        require(!storage::decode_checkpoint(reseal(stripped)), "hidden mandatory flag");
+        auto duplicate = bytes;
+        duplicate.insert(duplicate.begin() + 8, bytes.begin() + 8, bytes.begin() + 12);
+        require(!storage::decode_checkpoint(reseal(duplicate)), "duplicate marker");
+        auto wrong = bytes;
+        wrong[at + 4] = std::byte{54};
+        require(!storage::decode_checkpoint(reseal(wrong)), "older base");
+        auto other = c;
+        other.bundle_id = "java-1.21.8";
+        other.state.level(ow).entities.back().item().health = 5;
+        same(other, storage::decode_checkpoint(storage::encode_checkpoint(other)).value());
+        other.rules_id = std::string(identity_rules);
+        require(!saving_format(other), "v13 cannot use the origin marker");
+        drop.item().command_summon = false;
+        require(storage::encode_checkpoint(c) == encode_header(c, {55, rotations, sparse, animals}), "old bytes without the command origin");
+        require(!storage::decode_checkpoint(encode_header(c, {55, rotations, sparse, animals, true})), "unused marker");
+    }
+}
+
+CIRCUIT_TEST("command item columns validate the boolean and the owner") {
+    using namespace storage::detail;
+    auto c = initial("java-1.21.4");
+    auto& level = c.state.level(ow);
+    level.entities.erase(level.entities.begin());
+    level.chunks.erase(level.chunks.begin());
+    auto& e = level.entities.front();
+    e.item().health = 0;
+    e.item().command_summon = true;
+    const ChunkKey key{ow, {0, 0}};
+    const auto saved = encode_column(level, 55);
+    require(saved[11] == std::byte{59} && decode_column(saved, key, 55) == level, "column marker round trip");
+    auto marker = std::ranges::search(saved, protocol::as_bytes("ticks"));
+    require(!marker.empty() && marker.begin()[-2] == std::byte{1}, "flag ends the entity field");
+    const auto offset = static_cast<std::size_t>(marker.begin() - saved.begin() - 2);
+    for (int flag : {0, 2, 255}) {
+        auto changed = saved;
+        changed.at(offset) = std::byte(flag);
+        require(!decode_column(changed, key, 55), "noncanonical command flag");
+    }
+    auto short_record = saved;
+    short_record.resize(offset);
+    require(!decode_column(short_record, key, 55), "truncated field");
+    level.chunks.clear();
+    require(!saving_format(c), "a command cannot create a command item without terrain");
+}
+
 CIRCUIT_TEST("stationary animal columns validate their own marker and all timer flags") {
     using namespace storage::detail;
     for (auto id : releases) {
@@ -278,6 +349,64 @@ CIRCUIT_TEST("stationary animal recovery keeps the v14 WAL and falls back on ord
         const auto earlier = directory(damaged).recover().value().value();
         same(older, earlier.checkpoint);
         require(earlier.inputs == std::vector<TickInput>{{1, {}}, {2, {}}} && !earlier.notes.empty(), "restore the older WAL prefix");
+    }
+}
+
+CIRCUIT_TEST("summoned item counters advance only on active steps after WAL replay and checkpoint reload") {
+    for (auto id : releases) for (bool columns : {false, true}) for (bool summoned : {false, true}) {
+        Checkpoint c{id, std::string(player_rules), 7, {}, {}};
+        c.state.entity_namespace = ns;
+        c.state.next_entity_id = 1;
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        const bool legacy = summoned && bundle.protocol == 769;
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, c.seed, {}, &c.state);
+        MemoryFilesystem fs;
+        WorldDirectory dir(fs, root, id, c.rules_id, ns);
+        const auto save = [&] {
+            if (columns) dir.checkpoint_columns(c).value();
+            else dir.checkpoint(c).value();
+        };
+        save();
+        Admissions admit;
+        circuit::entity::Uuid uuid;
+        for (Tick tick = 1; tick <= 8; ++tick) {
+            TickInput input{tick, {}};
+            if (tick == 1) input.commands = admit({AddTicket{1, {0, 0}, 0, TicketType::unknown, 33}});
+            if (tick == 2) input.commands = admit({SpawnItem{{5.5, 20, 9.5}, {}, {items::stone, 1}, 10000, 0, summoned}});
+            if (tick == 6) input.commands = admit({RemoveTicket{1}, ticket(2, {0, 0}, 0)});
+            dir.append(input, true).value();
+            auto crash = fs.crashed();
+            const auto interrupted = WorldDirectory(crash, root, id, c.rules_id, ns).recover().value().value();
+            same(c, interrupted.checkpoint);
+            require(interrupted.inputs == std::vector{input}, "durable input survived the crash");
+            auto strict = circuit::runtime::strict_engine_factory()(bundle, c.seed, {}, &interrupted.checkpoint.state);
+            strict->advance(interrupted.inputs.front().commands);
+            oracle->advance(input.commands);
+            c.state = strict->dump();
+            require(c.state == oracle->dump() && strict->trace() == oracle->trace() &&
+                    strict->persistence() == oracle->persistence(), "ordered replay and uninterrupted simulation");
+            if (tick >= 2) {
+                const auto& entries = c.state.overworld().entities;
+                require(entries.size() == 1, "one durable item");
+                const auto& e = entries.front();
+                if (tick == 2) uuid = e.uuid;
+                const int age = tick >= 6 ? static_cast<int>(tick - 5) : 0;
+                require(e.uuid == uuid && e.item().age == age && e.item().pickup_delay == 10000 - age,
+                        "no delay or age lost during suspension");
+                require(e.item().health == (legacy ? 0 : 5) && e.item().fire == (legacy && age ? -1 : 0) &&
+                        e.command_summoned_item() == summoned, "origin and first actual item step");
+                const auto marker = storage::encode_checkpoint(c).at(11);
+                require(marker == (summoned ? std::byte{59} : std::byte{55}), "only command summons require 59");
+                if (!age) require(e.position == Vec3{5.5, 20, 9.5} && e.velocity == Vec3{}, "inactive exact launch");
+                if (age == 1) require(e.position.y == 20.0 - 0.04 && e.velocity.y == -0.04 * 0.98, "first active motion");
+            }
+            dir.mark_dirty(tick, strict->persistence().columns);
+            save();
+            auto saved = fs.crashed();
+            const auto durable = WorldDirectory(saved, root, id, c.rules_id, ns).recover().value().value();
+            same(c, durable.checkpoint);
+            require(durable.inputs.empty(), "no input consumed twice");
+        }
     }
 }
 

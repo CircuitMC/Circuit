@@ -151,21 +151,29 @@ void verify(const std::vector<net::Bytes>& packets, bool legacy, bool stone, Vec
     const auto home = stone ? protocol::WirePosition{0, -60, 0} : protocol::WirePosition{8, -64, 8};
     std::set<ChunkPos> columns;
     int positions = 0, spawns = 0, centers = 0, abilities = 0;
+    bool clock = false, waiting = false;
     for (const auto& packet : packets) {
         Reader r(packet);
         const auto id = r.varint().value();
         if (id == (legacy ? 0x3a : 0x39)) {
             require(++abilities == 1 && r.u8() == 13 && r.f32() == 0.05f && r.f32() == 0.1f && !r.remaining(),
                     "creative, flight permitted but inactive");
+        } else if (id == (legacy ? 0x6b : 0x6a) && !centers) {
+            require(positions == 1 && !clock && !spawns, "the joining clock follows the first teleport");
+            clock = true;
         } else if (id == (legacy ? 0x5b : 0x5a)) {
-            require(++spawns == 1 && r.position() == home && r.f32() == 0 && !r.remaining(), "shared world spawn");
+            require(clock && ++spawns == 1 && r.position() == home && r.f32() == 0 && !r.remaining(), "shared world spawn");
         } else if (id == (legacy ? 0x42 : 0x41)) {
-            require(++positions == 1 && r.varint() == 1 && r.f64() == feet.x && r.f64() == feet.y && r.f64() == feet.z,
+            require(abilities && ++positions == 1 && r.varint() == 1 && r.f64() == feet.x && r.f64() == feet.y && r.f64() == feet.z,
                     "initial teleport and exact feet");
             require(r.f64() == 0 && r.f64() == 0 && r.f64() == 0 && r.f32() == 0 && r.f32() == 0 &&
                     r.i32() == 0 && !r.remaining(), "absolute, stationary and unrotated");
+        } else if (id == (legacy ? 0x23 : 0x22)) {
+            require(spawns && !waiting && r.u8() == 13 && r.f32() == 0 && !r.remaining(),
+                    "begin loading terrain after the world spawn");
+            waiting = true;
         } else if (id == (legacy ? 0x58 : 0x57)) {
-            require(++centers == 1 && r.varint() == 0 && r.varint() == 0 && !r.remaining(),
+            require(waiting && ++centers == 1 && r.varint() == 0 && r.varint() == 0 && !r.remaining(),
                     "one center at the origin");
         } else if (id == (legacy ? 0x28 : 0x27)) {
             const ChunkPos pos{r.i32().value(), r.i32().value()};

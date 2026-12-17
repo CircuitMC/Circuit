@@ -214,6 +214,7 @@ std::string text(const Entity& e) {
                        fields.pickup_delay, e.returns, fields.carried.raw(), fields.fall_time, fields.fuse, fields.health, fields.in_ground, fields.life, fields.fire, fields.variant, fields.status, fields.last_dy, fields.in_water, e.piston_tick,
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
+    if (fields.command_summon) result += " command_summon";
     if (fields.animal) {
         const auto& t = fields.animal->timers;
         result += std::format(" animal_age={} in_love={} egg_lay_time={} no_ai={} no_gravity={}", t.age, t.in_love,
@@ -455,6 +456,11 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(UINT64_MAX);
                 h.add(bits);
             }
+            // A zero bit pair is not a rotation extension. Keep old states byte-identical.
+            if (fields.command_summon) {
+                h.add(UINT64_MAX);
+                h.add(0);
+            }
             if (fields.animal) {
                 const auto& t = fields.animal->timers;
                 h.add(static_cast<std::uint32_t>(t.age));
@@ -633,6 +639,7 @@ EntityFields Entity::fields() const {
         f.fire = item().fire;
         f.pickup_delay = item().pickup_delay;
         f.item_rotation = item().rotation;
+        f.command_summon = item().command_summon;
         break;
     case EntityKind::experience_orb:
         f.experience = orb().experience;
@@ -670,7 +677,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     if (!entity_descriptor(k) || !f.item_rotation.finite() || (k != EntityKind::item && f.item_rotation.bits())) return false;
     Entity next(k);
     switch (k) {
-    case EntityKind::item: next.item() = {f.stack, f.age, f.health, f.fire, f.pickup_delay, f.item_rotation}; break;
+    case EntityKind::item: next.item() = {f.stack, f.age, f.health, f.fire, f.pickup_delay, f.item_rotation, f.command_summon}; break;
     case EntityKind::experience_orb: next.orb() = {f.experience, f.orbs, f.age, f.health}; break;
     case EntityKind::falling_block: next.falling() = {f.carried, f.fall_time}; break;
     case EntityKind::primed_tnt: next.tnt() = {f.fuse}; break;
@@ -717,6 +724,8 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         // loading, performs the removal check. Both NBT counters are signed.
         if (it.health < -32768 || it.health > 32767) return "item health";
         if (it.fire < -32768 || it.fire > 32767) return "item fire";
+        if (it.command_summon && (!valid_velocity(e.velocity) || it.stack.damage || !it.stack.components.empty()))
+            return "invalid command item";
         break;
     }
     case EntityKind::falling_block: {

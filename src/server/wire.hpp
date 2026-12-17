@@ -277,6 +277,7 @@ public:
         std::int32_t simulation_distance{};
         std::int32_t dimension_type{};
         std::uint8_t game_mode{};
+        std::int64_t hashed_seed{};
     };
     Bytes join_game(const JoinGame& j) const;
     // Respawning in the overworld after death, keeping no client data.

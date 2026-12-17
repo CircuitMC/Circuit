@@ -134,6 +134,8 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
         e.item().stack = c.stack;
         e.item().pickup_delay = c.pickup_delay;
         e.item().age = c.age;
+        e.item().command_summon = c.command_summon;
+        if (c.command_summon && ctx.bundle().protocol == 769) e.item().health = 0;
         detail::record_spawn(ctx, ctx.spawn_entity(e), e);
     };
 }

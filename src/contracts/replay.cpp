@@ -8,7 +8,7 @@
 namespace circuit::contracts {
 namespace {
 constexpr std::uint8_t magic[4]{'C', 'R', 'P', 'L'};
-// 25: player input (tags 49 to 58), animal, wear and placement inputs (tags 59 to 62);
+// 25: player input (tags 49 to 58), animal, wear, placement and item summons (tags 59 to 63);
 // 24: closed windows that name their block (tag 35);
 // 23: window buttons of creative players (tag 34);
 // 22: names typed into anvils (tag 32) and experience changes (tag 33);
@@ -167,9 +167,10 @@ private:
 // 45 LoseExperience, 46 PlayerBreak whose tool's wear is spared (tag 8's
 // is not), 47 PlayerUse whose held item's wear is spared (tag 25's is
 // not), 48 WearArmor with the points spared each piece (tag 43 spares none).
-// Tags 49 to 62 require player histories. Reserved tags 59, 60 and 61
+// Tags 49 to 63 require player histories. Reserved tags 59, 60 and 61
 // encode an animal, a use with a wear stream and a break with a wear stream.
 // Reserved tag 62 is command placement with the same payload as direct set (0).
+// Tag 63 is a command-summoned item. It includes both counters even if zero.
 std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerMove>(body)) return 49;
     if (std::holds_alternative<PlayerMode>(body)) return 50;
@@ -182,6 +183,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<SpawnAnimal>(body)) return 59;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
     if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream) return 61;
+    if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon) return 63;
     if (const auto* set = std::get_if<SetBlock>(&body); set && set->command_placement) return 62;
     if (const auto* wear = std::get_if<WearArmor>(&body); wear && wear->spared != std::array<std::int32_t, 4>{}) return 48;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->spared) return 47;
@@ -258,7 +260,7 @@ void encode_command(Writer& w, const Command& c) {
             w.vec(body.position);
             w.vec(body.velocity);
             w.stack(body.stack);
-            if (body.pickup_delay != 0 || body.age != 0) {
+            if (body.command_summon || body.pickup_delay != 0 || body.age != 0) {
                 w.put(body.pickup_delay);
                 w.put(body.age);
             }
@@ -973,12 +975,13 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = b;
         return true;
     }
-    case 22: {
+    case 22: case 63: {
         SpawnItem b;
+        b.command_summon = tag == 63;
         if (!r.vec(b.position) || !r.vec(b.velocity) || !r.stack(b.stack) || !r.get(b.pickup_delay) || !r.get(b.age)) return false;
-        if (b.pickup_delay == 0 && b.age == 0) return false; // written as tag 3
+        if (tag == 22 && b.pickup_delay == 0 && b.age == 0) return false; // written as tag 3
         c.body = b;
-        return true;
+        return valid_extension(c);
     }
     case 23: case 31: {
         SummonEntity b;

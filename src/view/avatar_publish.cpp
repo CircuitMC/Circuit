@@ -328,7 +328,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         p.yaw = p.pitch = 0;
         out.send(p.id, wire_.player_abilities(avatar.game_mode == 1 ? 0x0d : avatar.game_mode == 3 ? 7 : 0, 0.05f, 0.1f));
         out.send(p.id, wire_.respawn({p.number, config_.max_players, config_.view_distance, config_.simulation_distance,
-                                      dimension_type_, avatar.game_mode}));
+                                      dimension_type_, avatar.game_mode, config_.hashed_seed}));
     }
     a.fresh = fresh;
     a.new_body = respawn;

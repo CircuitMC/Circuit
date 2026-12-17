@@ -17,7 +17,7 @@ namespace {
 // The spawn information that login and respawn share.
 void spawn_info(Writer& w, const Wire::JoinGame& j) {
     w.varint(j.dimension_type).string("minecraft:overworld");
-    w.i64(0);                                    // hashed seed
+    w.i64(j.hashed_seed);
     w.u8(j.game_mode).i8(-1);                    // game mode, previous game mode
     w.boolean(false).boolean(true);              // debug, flat
     w.boolean(false);                            // no death location

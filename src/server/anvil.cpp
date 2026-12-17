@@ -1732,6 +1732,7 @@ public:
             if (!inside_world(chunk.pos)) return std::unexpected("cannot export a chunk outside the world");
         for (const auto& entity : state_.entities) {
             if (!entity.has_active_kind()) return std::unexpected("cannot export an invalid or inactive entity kind");
+            if (entity.command_summoned_item()) return std::unexpected("Anvil cannot preserve a command item origin");
             if (!contracts::within_border(entity.position)) return std::unexpected("cannot export an entity outside the world");
             if (entity.kind == gameplay::EntityKind::item && (!entity.matches_kind() || !entity.item().rotation.finite()))
                 return std::unexpected("invalid item rotation");
