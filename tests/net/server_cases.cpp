@@ -3,12 +3,10 @@
 #include "../../src/net/server.hpp"
 #include "../support/check.hpp"
 #include <arpa/inet.h>
-#include <array>
 #include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <csignal>
-#include <fcntl.h>
 #include <poll.h>
 #include <spawn.h>
 #include <sys/resource.h>
@@ -17,21 +15,25 @@
 #include <thread>
 #include <unistd.h>
 
-// PACE handles descriptor exhaustion within accept(). Count the real
-// failures on the target port without replacing any socket operation.
+// Observe descriptor exhaustion and successful accepts on the target
+// port without replacing any socket operation.
 namespace {
-std::atomic<unsigned> exhausted{};
+std::atomic<unsigned> exhausted{}, accepted{}, accepting{};
 std::atomic<in_port_t> watched_port{};
 
 int observe_accept(int fd, int result) {
-    if (result < 0 && (errno == EMFILE || errno == ENFILE)) {
+    const auto port = watched_port.load();
+    if (port && (result >= 0 || errno == EMFILE || errno == ENFILE)) {
         const auto saved = errno;
         sockaddr_in local{};
         socklen_t size = sizeof(local);
-        if (getsockname(fd, reinterpret_cast<sockaddr*>(&local), &size) == 0 && local.sin_port == watched_port.load())
-            ++exhausted;
+        if (getsockname(fd, reinterpret_cast<sockaddr*>(&local), &size) == 0 && local.sin_port == port) {
+            if (result >= 0) ++accepted;
+            else ++exhausted;
+        }
         errno = saved;
     }
+    --accepting;
     return result;
 }
 } // namespace
@@ -39,9 +41,11 @@ int observe_accept(int fd, int result) {
 extern "C" int __real_accept(int, sockaddr*, socklen_t*);
 extern "C" int __real_accept4(int, sockaddr*, socklen_t*, int);
 extern "C" int __wrap_accept(int fd, sockaddr* address, socklen_t* size) {
+    ++accepting;
     return observe_accept(fd, __real_accept(fd, address, size));
 }
 extern "C" int __wrap_accept4(int fd, sockaddr* address, socklen_t* size, int flags) {
+    ++accepting;
     return observe_accept(fd, __real_accept4(fd, address, size, flags));
 }
 
@@ -51,27 +55,21 @@ using test::require;
 using namespace std::chrono_literals;
 using Endpoint = pace::tcp::endpoint;
 
-// Already-open client sockets can connect while the process has no spare
-// descriptors for accept. Only this child test process's soft limit changes.
+// Already-open sockets can still connect. A zero soft limit prevents
+// a concurrent close from creating a spare slot during the shortage.
 struct Shortage {
     struct rlimit prior{};
-    std::array<int, 128> held{};
-    unsigned used{};
 
     Shortage() {
         require(getrlimit(RLIMIT_NOFILE, &prior) == 0, "read descriptor limit");
         auto limit = prior;
-        limit.rlim_cur = std::min<rlim_t>(limit.rlim_cur, held.size());
+        limit.rlim_cur = 0;
         require(setrlimit(RLIMIT_NOFILE, &limit) == 0, "lower descriptor limit");
-        while (used < held.size()) {
-            const int fd = open("/dev/null", O_RDONLY | O_CLOEXEC);
-            if (fd < 0) break;
-            held[used++] = fd;
-        }
     }
     ~Shortage() {
-        for (unsigned i = 0; i < used; ++i) close(held[i]);
-        if (setrlimit(RLIMIT_NOFILE, &prior) != 0) std::terminate();
+        struct rlimit limit{};
+        if (setrlimit(RLIMIT_NOFILE, &prior) != 0 || getrlimit(RLIMIT_NOFILE, &limit) != 0 ||
+            limit.rlim_cur != prior.rlim_cur || limit.rlim_max != prior.rlim_max) std::terminate();
     }
 };
 
@@ -86,17 +84,27 @@ struct Client {
         peer.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
         peer.sin_port = htons(server.endpoints().at(index).port);
         watched_port = peer.sin_port;
+        const auto served = accepted.load();
         Shortage shortage;
+        struct rlimit limit{};
+        require(getrlimit(RLIMIT_NOFILE, &limit) == 0 && limit.rlim_cur == 0, "no spare descriptor slots");
+        // Finish any nonblocking accept that began under the old limit.
+        const auto until = std::chrono::steady_clock::now() + 3s;
+        while (accepting.load()) {
+            require(std::chrono::steady_clock::now() < until, "pending accept completed");
+            std::this_thread::yield();
+        }
         require(::connect(fd, reinterpret_cast<const sockaddr*>(&peer), sizeof(peer)) == 0, "queue pending connection");
         const auto start = std::chrono::steady_clock::now();
         // Other listeners may hit the process descriptor limit too.
         const auto before = exhausted.load();
-        const auto until = start + 3s;
         while (exhausted.load() < before + 2 && !server.stop_requested() && std::chrono::steady_clock::now() < until)
             std::this_thread::sleep_for(2ms);
         require(exhausted.load() >= before + 2 && !server.stop_requested(), "temporary accept error retried");
         require(std::chrono::steady_clock::now() - start >= 20ms, "accept retries yield under resource pressure");
         if (stop) server.stop();
+        require(accepted.load() == served, "connection stayed queued during shortage");
+        watched_port = 0;
     }
 
     void ping() const {
