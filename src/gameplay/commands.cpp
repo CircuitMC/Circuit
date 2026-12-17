@@ -272,22 +272,21 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
     };
     std::optional<bool> fire_item;
     if (!held.empty()) fire_item = detail::fire_item(held.item);
-    // Blocks are used with the main hand only, and not while sneaking with an item.
+    // A non-sneaking player can use shears with either hand. Older histories
+    // only activate the block with the main hand.
+    if (!c.sneaking && (!off_hand || ctx.bundle().rules->id == contracts::player_rules) &&
+        held.item == items::shears && (detail::shears_carve(clicked) || detail::full_hive(clicked)))
+        return [&ctx, c, clicked] {
+            if (detail::shears_carve(clicked)) detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
+            else detail::harvest_hive(ctx, c.pos);
+            if (!c.survival || c.spared) return;
+            auto& inv = ctx.player(c.player);
+            auto& slot = inv.slots[c.slot];
+            if (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)) return;
+            if (const auto* info = items::info(slot.item); info && ++slot.damage >= info->max_damage) slot = {};
+            detail::record_slot(ctx, inv, c.slot);
+        };
     if (!off_hand && !(c.sneaking && holding)) {
-        // Shears carve a pumpkin, and take a full hive's honeycomb, wearing
-        // by one outside creative mode unless unbreaking spared them
-        // (shears_use, client/shears_items, client/ench_unbreaking).
-        if (held.item == items::shears && (detail::shears_carve(clicked) || detail::full_hive(clicked)))
-            return [&ctx, c, clicked] {
-                if (detail::shears_carve(clicked)) detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
-                else detail::harvest_hive(ctx, c.pos);
-                if (!c.survival || c.spared) return;
-                auto& inv = ctx.player(c.player);
-                auto& slot = inv.slots[c.slot];
-                if (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)) return;
-                if (const auto* info = items::info(slot.item); info && ++slot.damage >= info->max_damage) slot = {};
-                detail::record_slot(ctx, inv, c.slot);
-            };
         // TNT used with flint and steel or a fire charge is primed.
         if (fire_item && detail::is_tnt(clicked))
             return [&ctx, c, spend_fire_item, charge = *fire_item] {
