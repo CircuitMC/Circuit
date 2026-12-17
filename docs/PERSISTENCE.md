@@ -22,7 +22,7 @@ Only a v14 player history can use the following additional commands. The WAL and
 | 62 | Operator placement | The block, coordinates and optional generation guard as in a direct write |
 | 63 | Operator item summon | Position, three launch velocities, an ordinary stack, pickup delay and age, including zero counters |
 | 64 | Use an animal | Player UUID, current 64-bit simulation entity ID and hand byte (0 main, 1 offhand) |
-| 65 | Feed an animal | Same fields as 64, with a separate action tag. Reserved until the feeding rule is active. |
+| 65 | Feed an animal | Same fields as 64. The action rechecks the food in the selected hand and uses the animal’s current age. |
 
 The simulation checks the item actually equipped after earlier inputs. A zero state is a real stream. It cannot be combined with an explicit exemption. Existing tags for a use or break retain the recorded outcome. A command placement can schedule an observer pulse on a repeated write. The direct input used by fixtures retains its prior semantics. These records describe the engine interface. See [server commands](SERVER.md) for the exposed subset.
 
@@ -31,6 +31,11 @@ Tag 63 selects the release-specific initial state for an item summoned through a
 Tag 64 stores a resolved target. Network entity numbers and client posture flags are never written. Replay checks the effective posture at this point in the ordered inputs and reads the current inventory. A reloaded entity with a different simulation ID does not accept a stale interaction. Milk uses the existing inventory and ordinary item formats.
 
 Tag 58 presses sneak and tag 66 releases it. Each carries only the player UUID. A release needs a nonzero UUID and a v14 history. It clears the voluntary key state for subsequent commands and the environment in that tick. A low ceiling can still force a crouch. Neither input survives the tick boundary.
+
+Tags 67 and 68 are reserved for player histories. The codec accepts them, and the simulation rejects the entire tick until the corresponding rules are enabled.
+
+- Tag 67 records the slot, eye, orientation, reach and game mode flag from the item use. Its hit flag must be zero. Reach is 4.5 blocks in survival and 5 in creative. Tag 26 retains its original interpretation of an explicit hit or a missing target.
+- Tag 68 records the same UUID, entity ID and hand as tag 64. It requests a decision from the equipped item at that point in the tick. Tag 64 still requests only milking and tag 65 only feeding.
 
 The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
 

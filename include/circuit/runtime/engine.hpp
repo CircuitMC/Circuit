@@ -159,6 +159,13 @@ public:
     // columns have no snapshot.
     [[nodiscard]] virtual std::optional<ColumnSnapshot> column(contracts::ChunkKey key) const = 0;
 
+    // Motion at the start of the last tick, before any commands, including
+    // stored columns. A saved piston can retract as soon as its column loads.
+    // Before the first advance this reads the initial or restored state.
+    // Absent for any position without a moving piston in that snapshot.
+    [[nodiscard]] virtual std::optional<gameplay::Motion> piston_motion_at_start(contracts::DimensionId level,
+                                                                               contracts::BlockPos pos) const = 0;
+
     // Reads of the state at the end of the last tick, in a level.
     // out_of_bounds outside the world height, unloaded_chunk where no column
     // is loaded.

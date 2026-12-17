@@ -169,6 +169,13 @@ public:
         return *candidates_;
     }
 
+    std::optional<gameplay::Motion> piston_motion_at_start(DimensionId id, BlockPos pos) const override {
+        const auto& entries = world_.previous.level(id).block_entities;
+        const auto it = std::ranges::lower_bound(entries, pos, {}, [](const auto& e) { return e.first; });
+        if (it == entries.end() || it->first != pos || it->second.kind != gameplay::BlockType::moving_piston)
+            return std::nullopt;
+        return gameplay::Motion::unpack(it->second.motion);
+    }
     contracts::Result<BlockState> block(DimensionId id, BlockPos pos) const override {
         if (!bundle_.shape(id).contains_y(pos.y)) return std::unexpected(ErrorCode::out_of_bounds);
         const auto view = world_.level(id).store.section(pos);

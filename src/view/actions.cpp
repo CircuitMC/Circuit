@@ -193,7 +193,14 @@ std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runti
     const auto cutoff = consume(inbox, out, [&](std::uint64_t arrival, const Player& p, const server::Intent& intent) {
         handle(arrival, players_.at(p.id), intent, out, engine, fallback);
     }, now, &engine);
-    for (auto& [_, c] : clients_) {
+    for (auto& [id, c] : clients_) {
+        c.sneak_before_key.reset();
+        if (c.reported_sneak) {
+            auto& p = players_.at(id);
+            if (p.sneaking != *c.reported_sneak) moved_.insert(id);
+            p.sneaking = *c.reported_sneak;
+            c.reported_sneak.reset();
+        }
         if (c.initialized) continue;
         c.initialized = true;
         c.resync = true;
@@ -237,6 +244,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                       net::Outbox& out, const runtime::Engine& engine, const Dispatch& fallback) {
     const auto id = p.id;
     auto& client = clients_.at(id);
+    if (const auto* target = std::get_if<input::Interact>(&intent)) {
+        request_animal(p, *target, engine);
+        return;
+    }
     // A block click and its item use may straddle the inbox cutoff.
     // An idle movement heartbeat is not a new interaction.
     if (client.hit && !std::holds_alternative<input::Use>(intent)) {
@@ -278,6 +289,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         return;
     } else if (const auto* sneak = std::get_if<input::Sneak>(&intent)) {
         moved_.insert(id);
+        if (avatars()) {
+            if (!client.sneak_before_key) client.sneak_before_key = p.sneaking;
+            client.reported_sneak.reset();
+        }
         p.sneaking = sneak->sneaking;
         return;
     } else if (const auto* held = std::get_if<input::HeldSlot>(&intent)) {

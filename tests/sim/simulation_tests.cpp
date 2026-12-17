@@ -222,6 +222,9 @@ public:
     }
     const std::vector<ChunkKey>& light_candidates() const override { return inner_->light_candidates(); }
     std::optional<circuit::runtime::ColumnSnapshot> column(ChunkKey key) const override { return inner_->column(key); }
+    std::optional<circuit::gameplay::Motion> piston_motion_at_start(DimensionId level, BlockPos pos) const override {
+        return inner_->piston_motion_at_start(level, pos);
+    }
     circuit::contracts::Result<BlockState> block(DimensionId level, BlockPos pos) const override { return inner_->block(level, pos); }
     circuit::contracts::Result<std::optional<circuit::gameplay::BlockEntity>> block_entity(DimensionId level, BlockPos pos) const override {
         return inner_->block_entity(level, pos);

@@ -77,8 +77,6 @@ CIRCUIT_TEST("reserved inputs are refused before admission or any effects of the
             }
         };
         check(player_rules, bad);
-        // Until the rule is enabled, even a valid tag 65 must be refused before advancing time.
-        check(player_rules, std::span{valid}.last(1));
         check(identity_rules, valid);
         check((*BundleRegistry::select_for_simulation(id))->rules->id, valid);
     }

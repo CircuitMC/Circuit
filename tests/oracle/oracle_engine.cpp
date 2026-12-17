@@ -133,6 +133,15 @@ public:
         return result;
     }
 
+    std::optional<gameplay::Motion> piston_motion_at_start(DimensionId level, BlockPos pos) const override {
+        const auto* l = find_level(before_, level);
+        if (!l) return std::nullopt;
+        const auto it = std::ranges::lower_bound(l->block_entities, pos, {}, [](const auto& e) { return e.first; });
+        if (it == l->block_entities.end() || it->first != pos) return std::nullopt;
+        const auto& entity = it->second;
+        if (entity.kind != gameplay::BlockType::moving_piston) return std::nullopt;
+        return gameplay::Motion::unpack(entity.motion);
+    }
     contracts::Result<gameplay::BlockState> block(DimensionId level, BlockPos pos) const override {
         const auto& shape = bundle_.shape(level);
         if (!shape.contains_y(pos.y)) return std::unexpected(ErrorCode::out_of_bounds);

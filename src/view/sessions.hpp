@@ -81,6 +81,8 @@ public:
         bool sneaking{};
         float yaw{}, pitch{};
         std::int32_t number{1};
+        std::uint8_t chat_visibility{};
+        std::uint32_t chat_index{}; // per connection, only on protocol 772
         [[nodiscard]] contracts::PlayerKey key() const { return {profile.uuid.high, profile.uuid.low}; }
     };
 
@@ -139,11 +141,13 @@ private:
         std::int32_t pose;
     };
     void request_move(Player& player, const server::intent::Move& move, bool reported = false);
+    void request_animal(Player&, const server::intent::Interact&, const runtime::Engine&);
     void flight_report(const runtime::Engine&, const MotionReport&);
     bool grounded_departure(const runtime::Engine&, const AvatarView&) const;
     static bool flight_expired(AvatarView&, const gameplay::PlayerAvatar&);
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
     void leave(net::ConnId id, net::Outbox& out);
+    bool chat(Player&, const server::Intent&, net::Outbox&);
     static protocol::nbt::Tag display_name(const Player&, bool modern);
     [[nodiscard]] net::Bytes difficulty_packet() const;
     void difficulty_command(const Player&, std::string_view input, net::Outbox&);
@@ -186,6 +190,9 @@ private:
         std::int32_t teleport{1};
         bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{};
         std::optional<contracts::PlayerMove> motion{};
+        // A key change is immediate for movement. The eye height on an
+        // entity use is sampled before this entire inbound prefix.
+        std::optional<bool> sneak_before_key{}, reported_sneak{};
         std::optional<std::tuple<float, std::int32_t, float>> health{};
         std::vector<std::int32_t> acknowledgements{};
         struct Hit {

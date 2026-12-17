@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "animal_internal.hpp"
 #include <limits>
 #include <stdexcept>
 #include <tuple>
@@ -789,7 +790,7 @@ void launch_orb(Entity& orb, contracts::OrbMotion motion) {
     detail::keep_random(orb, r);
 }
 
-namespace {
+namespace detail {
 // At maturity the unobstructed box keeps its center. Constrain only
 // the vertical adjustment, preserving X/Z and the owning column.
 Vec3 mature_position(RuleContext& ctx, Vec3 feet, contracts::AnimalSpecies species) {
@@ -811,6 +812,9 @@ Vec3 mature_position(RuleContext& ctx, Vec3 feet, contracts::AnimalSpecies speci
     return feet;
 }
 
+} // namespace detail
+
+namespace {
 void lay_egg(RuleContext& ctx, Vec3 position, std::uint64_t seed) {
     // Circuit derives a separate launch stream from the renewal. The
     // observed range does not identify the servers' random draw order.
@@ -831,7 +835,7 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
     const auto& timers = e.animal().timers;
     const auto next = animal::advance({species, timers, e.own_random}).value();
     const auto start = e.position;
-    const auto feet = timers.age == -1 ? mature_position(ctx, start, species) : start;
+    const auto feet = timers.age == -1 ? detail::mature_position(ctx, start, species) : start;
     // Both target releases laid eggs under all four combinations of
     // doMobLoot and doEntityDrops. Commit the timer only after spawning.
     if (next.laid_egg) lay_egg(ctx, feet, next.after.random_state);

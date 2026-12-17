@@ -89,6 +89,109 @@ struct Actions {
 
 SetBlock command(BlockPos p, BlockState s) { return {p, s.raw(), std::nullopt, true}; }
 
+CIRCUIT_TEST("feeding charges the selected hand and preserves distinct age, growth and love fields") {
+    constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
+    constexpr PlayerFeedAnimal adult{who, {1}}, calf{who, {2}}, sheep{who, {3}}, chick{who, {4}, 1};
+    const ItemStack wheat{items::wheat, 1}, seeds{items::wheat_seeds, 1};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        const auto slot = [&](int index) { return w.server->player(who)->slots[index]; };
+        const auto animal = [&](std::size_t i) { return w.saved.state.overworld().entities.at(i - 1).animal(); };
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SpawnAnimal{AnimalSpecies::cow, at, 0, -8},
+                SpawnAnimal{AnimalSpecies::cow, at, -219, 100}, SpawnAnimal{AnimalSpecies::sheep, at, 2},
+                SpawnAnimal{AnimalSpecies::chicken, at, -1, 0, 6800}, SetPlayerSlot{who, 36, {items::wheat, 3}},
+                SetPlayerSlot{who, 45, seeds}, PlayerUseAnimal{who, {1}}, calf, calf, sheep, PlayerFeedAnimal{who, {4}},
+                chick, chick, adult, adult});
+        require(slot(36).empty() && slot(45).empty() &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 5,
+                "bucket action, cooldown, wrong food and two empty hands refused");
+        require(animal(1).timers.in_love == 599 && animal(1).love_cause == who && animal(1).forced_age == 0,
+                "negative prior love replaced by the current player");
+        require(animal(2).timers.age == -198 && animal(2).forced_age == 20 && !animal(2).timers.in_love &&
+                !animal(2).love_cause, "two uses at -219 and -199 before one active tick");
+        require(animal(3).timers.age == 1 && !animal(3).love_cause, "positive cooldown blocks feeding");
+        require(animal(4).timers.age == 0 && !animal(4).forced_age && !animal(4).love_cause &&
+                animal(4).timers.egg_lay_time == 6799, "last seed spent a tick before maturity");
+        w.recover();
+        w.step({SetPlayerSlot{who, 36, wheat}, adult, sheep, SetPlayerSlot{who, 45, seeds}});
+        require(slot(36) == wheat && animal(3).timers.age == 0 &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 2, "positive love or age refuses");
+        w.step({sheep, PlayerMode{who, 1}, chick, chick});
+        require(slot(36).empty() && slot(45) == seeds && animal(3).love_cause == who && animal(4).love_cause == who &&
+                animal(3).timers.in_love == 599 && animal(4).timers.in_love == 599,
+                "newly eligible sheep, creative offhand and repeated request");
+        w.recover();
+        w.step({SetPlayerSlot{who, 36, {items::bucket, 1}}, calf, PlayerMode{who, 3}, chick,
+                PlayerMode{who, 0}, RemoveEntity{{2}}, SetPlayerSlot{who, 36, wheat}, calf});
+        require(slot(36) == wheat && of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 3,
+                "feeding never milks, stale target and spectator are refused");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("animal feeding uses the effective pose and the current juvenile box") {
+    constexpr Vec3 at{8.5, 1, 4.5};
+    constexpr PlayerFeedAnimal use{who, {1}};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        const double dy = static_cast<double>(1.27f) - static_cast<double>(.7f) / 2;
+        const double reach = at.z + .4f / 4 + std::sqrt(36 - dy * dy);
+        const Vec3 inside{at.x, 1, reach - .00001}, outside{at.x, 1, reach + .00001};
+        const ItemStack seeds{items::wheat_seeds, 2};
+        w.step({PlayerPresence{who, inside}, PlayerMode{who, 0}, SpawnAnimal{AnimalSpecies::chicken, at, -400, 0, 6800},
+                SetPlayerSlot{who, 36, seeds}, use, PlayerSneak{who}, use});
+        require(w.server->player(who)->slots[36] == ItemStack{items::wheat_seeds, 1} &&
+                w.saved.state.overworld().entities.front().animal().forced_age == 40 &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 1, "inside only after crouching");
+        w.step({PlayerPresence{who, outside}, PlayerSneak{who}, use});
+        require(w.server->player(who)->slots[36].count == 1 && of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 1,
+                "outside even after crouching");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("feeding rounds whole seconds in single precision and updates signed counters without undefined overflow") {
+    constexpr Vec3 at{8.5, 4, 4.5};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        w.step({PlayerPresence{who, {8.5, 1, 6.5}}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, {items::wheat, 8}},
+                SpawnAnimal{AnimalSpecies::cow, at, INT32_MIN}, PlayerFeedAnimal{who, {1}},
+                SpawnAnimal{AnimalSpecies::cow, at, -2147483647}, PlayerFeedAnimal{who, {2}},
+                SpawnAnimal{AnimalSpecies::cow, at, -2147483601}, PlayerFeedAnimal{who, {3}}});
+        const auto& first = w.saved.state.overworld().entities;
+        require(first.at(0).position == at && first[0].animal().forced_age == INT32_MIN &&
+                first[0].animal().timers.age == INT32_MIN + 1, "minimum age before the first tick");
+        require(first.at(1).animal().forced_age == 214748380 && first.at(2).animal().forced_age == 214748360,
+                "integer division alone and scaling the original tick count both disagree");
+        w.recover();
+        auto checkpoint = w.saved;
+        auto& animals = checkpoint.state.level(ow).entities;
+        animals[0].animal().timers.age = INT32_MIN;
+        animals[0].animal().forced_age = INT32_MAX;
+        animals[1].animal().timers.age = -24000;
+        animals[1].animal().forced_age = INT32_MAX;
+        animals[2].animal().timers.age = -200;
+        animals[2].animal().forced_age = -35;
+        animals[2].animal().love_cause = PlayerKey{};
+        const auto snapshot = storage::decode_checkpoint(storage::encode_checkpoint(checkpoint)).value();
+        const auto commands = w.admit({PlayerFeedAnimal{who, {1}}, PlayerFeedAnimal{who, {2}}, PlayerFeedAnimal{who, {3}}});
+        for (const auto& factory : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory(),
+                                    runtime::server_engine_factory()}) {
+            auto engine = factory(w.bundle, 13, w.options, &snapshot.state);
+            engine->advance(commands);
+            const auto state = engine->dump();
+            const auto& after = state.overworld().entities;
+            require(after.at(0).animal().timers.age == 0 && after[0].animal().forced_age == -1 &&
+                    after[0].position.y == at.y - static_cast<double>(1.4f) / 2,
+                    "growth crosses zero, returns to -1 and matures again on the active tick");
+            require(after.at(1).animal().timers.age == -21599 && after[1].animal().forced_age == -2147481249,
+                    "forced growth wraps independently");
+            require(after.at(2).animal().timers.age == -179 && after[2].animal().forced_age == -15 &&
+                    after[2].animal().love_cause == PlayerKey{}, "a juvenile retains the explicit previous cause");
+        }
+    }
+}
+
 CIRCUIT_TEST("milk uses the current player, current hand and adult cow at command time") {
     constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
     constexpr PlayerUseAnimal main{who, {1}}, other{who, {1}, 1};

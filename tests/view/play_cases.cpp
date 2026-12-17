@@ -378,6 +378,7 @@ struct Effects final : runtime::Engine {
         return none;
     }
     Result<BlockState> block(DimensionId, BlockPos) const override { return blocks::chest(); }
+    std::optional<gameplay::Motion> piston_motion_at_start(DimensionId, BlockPos) const override { return std::nullopt; }
     Result<std::optional<BlockEntity>> block_entity(DimensionId, BlockPos) const override {
         BlockEntity beacon{};
         beacon.kind = BlockType::beacon;

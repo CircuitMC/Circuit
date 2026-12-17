@@ -212,7 +212,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     latest_[slot] = id.generation;
     const auto& identity = request.identity;
     const auto uuid = player_uuid(identity.uuid);
-    if (!uuid || request.main_hand > 1 || request.peer->protocol() != wire_.protocol() ||
+    if (!uuid || request.main_hand > 1 || request.chat_visibility > 2 || request.peer->protocol() != wire_.protocol() ||
         !valid_registry_layout(request.registry_layout)) {
         out.kick(id, "Invalid play session");
         return;
@@ -262,6 +262,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     Player p{id, {*uuid, identity.name, {}, mode}, identity.verified, std::move(request.locale), radius,
              request.skin_parts, request.main_hand, request.allow_server_listings, spawn,
              static_cast<std::uint32_t>(next_ticket_)};
+    p.chat_visibility = request.chat_visibility;
     p.profile.show_hat = (p.skin_parts & hat_layer) != 0;
     for (auto& property : request.identity.properties)
         p.profile.properties.push_back({std::move(property.name), std::move(property.value), std::move(property.signature)});
@@ -389,6 +390,28 @@ bool Sessions::relocate_camera(Player& p, Vec3 accepted) {
     p.position = accepted;
     p.presence_dirty = true;
     return true;
+}
+
+void Sessions::request_animal(Player& p, const server::intent::Interact& use, const runtime::Engine& engine) {
+    auto& client = clients_.at(p.id);
+    if (p.awaiting_position || client.correction || client.awaiting_resume || p.profile.game_mode == 3 ||
+        !client.avatar || client.avatar->respawning || !client.avatar->previous || client.avatar->previous->living.dead)
+        return;
+    const auto target = view_.resolve(p.id, use.entity);
+    if (!target || target->first != level) return;
+    const auto animal = engine.entity(level, target->second);
+    if (!animal || animal->returns || animal->kind != gameplay::EntityKind::cow ||
+        !animal->animal().no_gravity || !animal->animal().timers.no_ai) return;
+    // A point interaction can influence the next pose, but cannot milk.
+    // No input in this prefix changes the eye height for its own action.
+    client.reported_sneak = use.sneaking;
+    if (use.point) return;
+    const PlayerUseAnimal command{p.key(), target->second, static_cast<std::uint8_t>(use.hand)};
+    const bool sampled = client.sneak_before_key.value_or(p.sneaking);
+    const bool active = client.avatar->sneak_submitted;
+    // Keep forced posture, later movement and other avatars independent.
+    if (sampled == active) submit(commands_, {command});
+    else submit(commands_, {PlayerSneak{p.key(), sampled}, command, PlayerSneak{p.key(), active}});
 }
 
 void Sessions::request_move(Player& p, const server::intent::Move& move, bool reported) {
@@ -564,8 +587,8 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
-    // Unhandled entity uses must not reset a paired block hit or reach the fallback.
-    if (std::holds_alternative<server::intent::Interact>(intent)) return;
+    // Legacy sessions must not forward entity uses to a custom dispatcher.
+    if (std::holds_alternative<server::intent::Interact>(intent) && !avatars()) return;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {
         if (fields.remaining()) return malformed();
         // The first teleport is provisional until a same-tick handoff
@@ -592,6 +615,7 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         }
         p.main_hand = settings->main_hand;
         p.allow_server_listings = settings->allow_server_listings;
+        p.chat_visibility = settings->chat_visibility;
         return;
     }
     if (const auto* move = std::get_if<server::intent::Move>(&intent)) {
@@ -604,6 +628,7 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         fields.remaining()) return malformed();
     if (std::holds_alternative<server::intent::Command>(intent) &&
         packet->id == wire_.serverbound(protocol::State::play, "chat_command") && fields.remaining()) return malformed();
+    if (chat(p, intent, out)) return;
     if (dispatch) dispatch(event.arrival, p, intent);
 }
 

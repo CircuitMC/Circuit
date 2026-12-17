@@ -20,6 +20,14 @@ Observations on both versions in a flat plains world found ordinary eggs under a
 
 Circuit derives a separate launch stream from the chicken's random state immediately after renewal. It chooses a yaw in [0, 360) degrees and horizontal velocity components in [-0.1, 0.1) blocks per tick, then saves the resulting stream on the drop. This deterministic policy preserves the renewal sequence. The observed ranges do not establish the original random generator or its draw order.
 
+## Feeding
+
+The player rules accept wheat for a stationary cow or sheep and wheat seeds for a stationary chicken. The command rechecks the current hand, target, effective eye position and nearest point of the animal's box. The eye must be strictly within six blocks in survival or eight in creative. The stack must be ordinary and unmodified. Survival consumes one item per accepted action. Creative keeps the stack.
+
+At age zero, a positive love timer blocks feeding. Otherwise feeding sets that timer to 600 ticks and records the acting player's UUID. Expiry leaves the cause intact. A positive age blocks feeding. A negative age permits feeding even with a positive love timer. Growth converts the remaining whole seconds to single precision, multiplies by 0.1, truncates and converts back to ticks. The applied increase also goes into forced growth. Even a zero increase costs one item in survival.
+
+Signed age and forced growth updates wrap at 32 bits. When an update passes through zero, the accumulated counter becomes the age. This can happen with the minimum signed age. In the observed open-air cases the transition uses the same vertical adjustment as natural maturity once the animal has ticked. The normal timer still runs on the active step. The observations do not establish general AI mating, other foods, or escape from lateral obstructions.
+
 ## Encoding
 
 Format 58 is present exactly when at least one animal is stored. The full checkpoint and generation header use `[61] [60] [59] 58 [57] [56] 55`, including when every animal belongs to an unchanged column. An animal column uses `[61] [60] [59] 58 [56] 55`. Removing the final animal restores the previous format. Worlds without animals retain their original bytes.
