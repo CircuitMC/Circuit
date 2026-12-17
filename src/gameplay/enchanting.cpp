@@ -5,6 +5,7 @@
 // the seeding of each draw fitted to both official servers' windows through
 // a protocol client).
 #include "internal.hpp"
+#include "level_cost.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -205,11 +206,7 @@ void enchant_by_offer(RuleContext& ctx, PlayerInventory& inv, BlockPos table, st
     record_slot(ctx, inv, contracts::enchant_first);
     // The levels it took, and a new seed (one of Circuit's own; the official
     // servers draw it at random).
-    const auto before = inv.xp_total;
-    experience::give_levels(inv, -price);
-    if (inv.xp_total != before)
-        ctx.record(TraceKind::player_experience_changed, table, inv.player.hi, inv.player.lo,
-                   static_cast<std::uint64_t>(static_cast<std::uint32_t>(inv.xp_total)));
+    spend_levels(ctx, inv, table, price);
     inv.xp_seed = static_cast<std::int32_t>(static_cast<std::uint32_t>(
         Rng::derive({static_cast<std::uint64_t>(static_cast<std::uint32_t>(experience::enchantment_seed(inv))), ctx.now(), inv.player.hi, inv.player.lo})
             .next()));

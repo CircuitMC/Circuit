@@ -52,6 +52,24 @@ CIRCUIT_TEST("loopback experience publishes level-only changes and validates uni
         h.tick();
         require(h.engine->player(player)->xp_level == 5 &&
                 h.selected({xp}) == std::vector<Bytes>{h.wire.set_experience(0, 5, 0)}, "negative increment");
+        const auto content = h.packet("container_set_content");
+        h.command("xp set Alice 50 points");
+        h.tick();
+        require(h.selected({xp, content}).empty(), "a rejected point count changes neither balance nor inventory");
+        h.command("xp set Alice 30 levels");
+        h.command("xp set Alice 50 points");
+        h.tick();
+        require(h.selected({xp, content}) == std::vector<Bytes>{h.wire.set_experience(50.0f / 112, 30, 0)},
+                "validate against a new level in the same tick");
+        h.command("xp set Alice 3 levels");
+        h.command("xp set Alice 50 points");
+        h.tick();
+        require(h.selected({xp, content}) == std::vector<Bytes>{h.wire.set_experience(50.0f / 112, 3, 0)},
+                "rejection preserves an earlier successful change");
+        h.command("xp set Alice 3 levels");
+        h.tick();
+        require(h.selected({xp, content}) == std::vector<Bytes>{h.wire.set_experience(50.0f / 112, 3, 0)},
+                "acknowledge setting the same level");
     }
 }
 

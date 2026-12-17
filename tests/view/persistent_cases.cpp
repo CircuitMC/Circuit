@@ -246,6 +246,65 @@ CIRCUIT_TEST("item pickup keeps the existing container and predicted slot correc
     }
 }
 
+CIRCUIT_TEST("workstation costs publish the new level after the menu even when total points stay unchanged") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        for (bool anvil : {false, true}) {
+            Host h(version, player_rules, nullptr, 0, true, data);
+            h.join();
+            h.tick();
+            const int xp = h.packet("set_experience");
+            const auto cost = [&] {
+                return anvil ? h.engine->player(player)->anvil_cost : h.engine->player(player)->enchant_costs[2];
+            };
+            const auto shift = [&](int slot) {
+                h.input(h.play("container_click").varint(1).varint(0).i16(slot).i8(0).varint(1).varint(0).u8(0).take());
+                h.tick();
+            };
+            const auto take = [&] {
+                if (anvil) shift(2);
+                else {
+                    h.input(h.play("container_button_click").varint(1).varint(2).take());
+                    h.tick();
+                }
+            };
+            const BlockPos at{1, 0, 2};
+            const ItemStack tool = anvil ? ItemStack{items::iron_pickaxe, 1, 200} : ItemStack{items::diamond_sword, 1};
+            const ItemStack material{anvil ? items::iron_ingot : items::lapis_lazuli, 3};
+            h.tick({place({1, -1, 2}, blocks::stone()), place(at, registry_block(anvil ? "anvil" : "enchanting_table")),
+                    SetPlayerSlot{player, 36, tool}, SetPlayerSlot{player, 37, material}});
+            h.input(h.play("use_item_on").varint(0).position({at.x, at.y, at.z}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                        .boolean(false).boolean(false).varint(1).take());
+            h.tick();
+            require(h.selected({h.packet("open_screen")}).size() == 1, "workstation opened");
+            shift(anvil ? 30 : 29);
+            shift(anvil ? 31 : 30);
+            require(cost() >= 3, "third offer or three ingots");
+            take();
+            require(cost() >= 3 && h.selected({xp}).empty(), "refused with no levels");
+            h.command("xp set Alice 30 levels");
+            h.command("xp add Alice 28 points");
+            h.tick();
+            require(h.selected({xp}) == std::vector<Bytes>{h.wire.set_experience(0.25f, 30, 28)}, "starting balance");
+            take();
+            const auto result = h.engine->player(player).value();
+            require(result.xp_level == 27 && result.xp_total == 28 && result.xp_progress == 0.25f && cost() == 0,
+                    "three levels spent without changing progress or total");
+            const auto frames = h.selected({h.packet("container_set_slot"), h.packet("container_set_data"),
+                                            h.packet("container_set_content"), xp});
+            const auto update = h.wire.set_experience(0.25f, 27, 28);
+            require(frames.size() > 1 && frames.back() == update && std::ranges::count(frames, update) == 1,
+                    anvil ? "publish anvil debit after the result" : "publish enchanting debit after the offers");
+            take();
+            h.tick();
+            require(h.selected({xp}).empty(), "no debit for an empty result or a spent offer");
+        }
+    }
+}
+
 CIRCUIT_TEST("closing a chest publishes the final off hand once in the player menu") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules, nullptr, 1, true);

@@ -250,7 +250,7 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, closing{}, orb{};
+        bool dropped{}, closing{}, orb{}, experience_command{};
         std::uint64_t previous_wear{};
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
