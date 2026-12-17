@@ -19,13 +19,33 @@ server::BlockPalette make_palette(const contracts::VersionBundle& bundle) {
     return {*tables, *mapping};
 }
 
+constexpr std::string_view biome_registry = "minecraft:worldgen/biome";
+
+// A caller can supply a different entry order. Validate its keys before
+// looking up IDs, since a first match would hide ambiguous registrations.
+void validate_biomes(const std::vector<server::RegistryEntries>& registries) {
+    bool seen = false;
+    for (const auto& r : registries) {
+        if (r.registry != biome_registry) continue;
+        if (seen || !std::in_range<std::int32_t>(r.entries.size()))
+            throw std::invalid_argument("view: invalid biome registry");
+        seen = true;
+        auto keys = r.entries;
+        for (auto name : keys)
+            if (!name.contains(':') || name.starts_with(':') || !protocol::valid_identifier(name))
+                throw std::invalid_argument("view: invalid biome key");
+        std::ranges::sort(keys);
+        if (std::ranges::adjacent_find(keys) != keys.end()) throw std::invalid_argument("view: duplicate biome key");
+    }
+}
+
 std::int32_t minimal_plains(const contracts::VersionBundle& bundle) {
     const auto* registries = server::registries_with_data(bundle.schema.registries);
     if (registries)
         for (const auto& r : *registries) {
-            if (r.registry != "minecraft:worldgen/biome") continue;
+            if (r.registry != biome_registry) continue;
             for (std::size_t i = 0; i < r.entries.size(); ++i)
-                if (r.entries[i].first == "minecraft:plains") return static_cast<std::int32_t>(i);
+                if (r.entries[i].first == default_flat_biome) return static_cast<std::int32_t>(i);
         }
     throw std::invalid_argument("view: missing plains in minimal registries");
 }
@@ -62,20 +82,26 @@ struct Heightmaps {
 };
 } // namespace
 
-ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<server::RegistryEntries>* standard)
+ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<server::RegistryEntries>* standard,
+                     std::string_view flat_biome)
     : bundle_(bundle), wire_(bundle.protocol), palette_(make_palette(bundle)),
       direct_bits_(std::bit_width(static_cast<unsigned>(protocol::ContentTables::for_protocol(bundle.protocol)->state_count() - 1))) {
-    if (!standard) standard = server::synced_registries(bundle.schema.registries);
-    if (!standard) throw std::invalid_argument("view: missing chunk registries");
-    const auto plains = server::registry_index(*standard, "minecraft:worldgen/biome", "minecraft:plains");
-    if (!plains) throw std::invalid_argument("view: missing plains in standard registries");
-    const auto prepare = [&](net::RegistryLayout layout, std::int32_t id) {
+    const auto* canonical = server::synced_registries(bundle.schema.registries);
+    if (!canonical || !server::registry_index(*canonical, biome_registry, flat_biome))
+        throw std::invalid_argument("view: unknown flat biome");
+    if (standard) validate_biomes(*standard);
+    else standard = canonical;
+    const auto plains = server::registry_index(*standard, biome_registry, default_flat_biome);
+    const auto flat = server::registry_index(*standard, biome_registry, flat_biome);
+    if (!plains || !flat) throw std::invalid_argument("view: missing biome in standard registries");
+    const auto prepare = [&](std::int32_t id) {
         Writer empty;
         server::encode_section(empty, {}, id, direct_bits_, bundle.protocol < 770, 0);
-        encodings_.at(std::to_underlying(layout)) = {id, empty.take()};
+        return Encoding{id, empty.take()};
     };
-    prepare(net::RegistryLayout::standard, *plains);
-    prepare(net::RegistryLayout::minimal, minimal_plains(bundle));
+    encodings_.at(std::to_underlying(net::RegistryLayout::standard)) = prepare(*plains);
+    encodings_.at(std::to_underlying(net::RegistryLayout::minimal)) = prepare(minimal_plains(bundle));
+    if (flat != plains) overworld_ = prepare(*flat);
 }
 
 std::optional<ColumnSnapshot> ChunkView::read(const runtime::Engine& engine, contracts::ChunkKey key) const {
@@ -117,7 +143,7 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
             if (gameplay::motion_blocking(block)) maps.motion[cell] = height;
             if (modern && gameplay::motion_blocking_no_leaves(block)) maps.no_leaves[cell] = height;
         }
-        server::encode_section(data, states, encoding.plains, direct_bits_, !modern, non_air);
+        server::encode_section(data, states, encoding.biome, direct_bits_, !modern, non_air);
     }
 
     Writer out;
@@ -149,12 +175,15 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
 
 std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contracts::ChunkKey key,
                                              net::RegistryLayout layout) {
+    if (!supports(layout)) throw std::invalid_argument("view: incompatible biome layout");
     auto column = read(engine, key);
     if (!column) {
         forget(key);
         return std::nullopt;
     }
-    auto bytes = encode(*column, encodings_.at(std::to_underlying(layout)));
+    const auto& encoding = overworld_ && key.dimension == contracts::DimensionId::overworld
+                               ? *overworld_ : encodings_.at(std::to_underlying(layout));
+    auto bytes = encode(*column, encoding);
     // Another watcher joining this generation must not advance the
     // baseline of existing watchers, even if light is still pending.
     auto [it, fresh] = sent_.try_emplace(key);

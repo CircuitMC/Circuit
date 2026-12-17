@@ -267,4 +267,55 @@ CIRCUIT_TEST("Anvil flat layers require explicit feature and structure settings 
         }
     }
 }
+
+CIRCUIT_TEST("Anvil fixed biome import requires an explicit reader and supported flat layers") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        Generator gen;
+        gen.settings.set("features", Tag::boolean(false));
+        gen.settings.set("structure_overrides", Tag::list(TagType::end));
+        gen.settings.set("biome", Tag::string("minecraft:desert"));
+        const auto write = [&](const Generator& source) {
+            auto data = Tag::compound();
+            data.set("WorldGenSettings", source.world_gen());
+            write_level(dir.path, bundle, std::move(data));
+        };
+        write(gen);
+        const auto legacy = anvil::import_world(dir.path, bundle);
+        require(legacy && legacy->report.flat_layers.empty() && legacy->report.flat_biome == "minecraft:plains" &&
+                std::ranges::any_of(legacy->report.notes, [](const auto& s) { return s.contains("generator"); }),
+                "legacy readers warn and omit the whole non-plains generator");
+        const auto read = anvil::import_world(dir.path, bundle, {.read_flat_biome = true});
+        const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 2}, {"minecraft:grass_block", 1}};
+        require(read && read->report.flat_layers == layers && read->report.flat_biome == "minecraft:desert",
+                "read the complete flat generator even without saved columns");
+
+        const auto reject = [&](std::string key, Tag value) {
+            auto invalid = gen;
+            invalid.settings.set(std::move(key), std::move(value));
+            write(invalid);
+            for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                const auto result = anvil::import_world(dir.path, bundle, {.unsupported = policy, .read_flat_biome = true});
+                require(!result && result.error().contains("level.dat"), "refuse to lose a fixed biome");
+            }
+        };
+        const auto invalid_export = [&](anvil::ExportOptions options) {
+            const auto target = dir.path / "invalid";
+            const auto saved = anvil::export_world({}, bundle, target, options);
+            require(!saved && !fs::exists(target) && !fs::exists(dir.path / "invalid.partial"), "no partial biome export");
+        };
+        for (auto name : {"", "desert", "other:desert", "minecraft:Desert", "minecraft:missing"}) {
+            reject("biome", Tag::string(name));
+            invalid_export({.flat_layers = layers, .flat_biome = name});
+        }
+        reject("biome", Tag::int_(0));
+        reject("features", Tag::boolean(true));
+        reject("lakes", Tag::boolean(true));
+        reject("layers", Tag::list(TagType::compound));
+        reject("structure_overrides", Tag::string("minecraft:villages"));
+        invalid_export({.flat_biome = "minecraft:desert"});
+        invalid_export({.flat_layers = {{"minecraft:stone", 383}}, .flat_biome = "minecraft:desert"});
+    }
+}
 } // namespace

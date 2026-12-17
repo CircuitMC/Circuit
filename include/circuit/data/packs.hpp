@@ -39,13 +39,15 @@ using RegistryLookup = std::function<std::optional<bool>(std::string_view regist
 
 class DataPacks {
 public:
-    // For inspection, one experiment from the verified jar can be layered
-    // between vanilla and external packs. It is not a gameplay option.
+    // One built-in experiment may be loaded after vanilla and before any
+    // external packs. This selects resources, without enabling game rules.
     static std::expected<DataPacks, std::string> load(const contracts::VersionBundle& bundle, const PackOptions& options,
                                                       const RegistryLookup& registries, std::string_view experiment = {});
 
     [[nodiscard]] const std::vector<PackInfo>& packs() const noexcept { return packs_; }
     [[nodiscard]] bool empty() const noexcept { return packs_.empty(); }
+    // Only a verified nested pack can set this. External names do not count.
+    [[nodiscard]] std::string_view builtin_experiment() const noexcept { return builtin_experiment_; }
     // Identity of the loaded data: "none", or "data-" and 16 hex digits of
     // SHA-256 over the packs' names and digests in order.
     [[nodiscard]] const std::string& fingerprint() const noexcept { return fingerprint_; }
@@ -63,6 +65,7 @@ public:
 
 private:
     std::vector<PackInfo> packs_;
+    std::string builtin_experiment_;
     std::string fingerprint_{"none"};
     std::map<std::string, std::map<std::string, std::vector<std::string>>> tags_;
     std::map<std::string, std::map<std::string, std::vector<std::string>>> ordered_tags_;

@@ -25,4 +25,9 @@ std::expected<protocol::nbt::Tag, std::string> project_registry_entry(
 std::expected<std::vector<protocol::Bytes>, std::string> project_registries(
     std::int32_t protocol, const data::DataPacks& packs, std::span<const RegistryEntries> registries);
 
+// The explicit selection must match the verified built-in stack. Inspection
+// with additional user packs cannot produce a standard configuration.
+std::expected<std::vector<protocol::Bytes>, std::string> project_registries(
+    std::int32_t protocol, const data::DataPacks& packs, std::span<const RegistryEntries> registries, std::string_view experiment);
+
 } // namespace circuit::server

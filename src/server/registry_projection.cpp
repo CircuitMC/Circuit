@@ -375,6 +375,11 @@ Result project_registry_entry(std::int32_t version, std::string_view registry, s
 
 std::expected<std::vector<protocol::Bytes>, std::string> project_registries(
     std::int32_t version, const data::DataPacks& packs, std::span<const RegistryEntries> registries) {
+    return project_registries(version, packs, registries, {});
+}
+
+std::expected<std::vector<protocol::Bytes>, std::string> project_registries(
+    std::int32_t version, const data::DataPacks& packs, std::span<const RegistryEntries> registries, std::string_view experiment) {
     const auto* canonical = synced_registries(version);
     if (!canonical || (version != 769 && version != 772)) return std::unexpected("unsupported configuration protocol");
     // A user directory could also be named vanilla. Compare the digest
@@ -382,8 +387,10 @@ std::expected<std::vector<protocol::Bytes>, std::string> project_registries(
     const std::string_view expected = version == 769
         ? "1066970b09e9c671844572291c4a871cc1ac2b85838bf7004fa0e778e10f1358"
         : "2349d9a8f0d4be2c40e7692890ef46a4b07015e7955b075460d02793be7fbbe7";
-    if (packs.packs().size() != 1 || packs.packs().front().name != "vanilla" || packs.packs().front().sha256 != expected)
-        return std::unexpected("complete configuration requires one verified vanilla pack");
+    const auto& stack = packs.packs();
+    if (stack.size() != (experiment.empty() ? 1U : 2U) || stack.front().name != "vanilla" || stack.front().sha256 != expected ||
+        packs.builtin_experiment() != experiment || (!experiment.empty() && stack.back().name != experiment))
+        return std::unexpected("complete configuration requires the selected built-in packs from the verified jar");
     const bool modern = version == 772;
     const Wire wire(version);
     std::vector<protocol::Bytes> result;

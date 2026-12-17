@@ -105,7 +105,7 @@ Circuit numbers tags for blocks, items, entity types, fluids, game events, point
 
 ## Configuration and registry IDs
 
-Circuit offers one known pack, `minecraft:core` for the selected release. A client receives registry entries by name only when its response contains exactly that one entry. An empty list, a different namespace, name or release, a duplicate entry or any extra pack selects the fallback with data. A malformed response or a second selection packet during configuration prevents admission.
+By default, Circuit offers one known pack, `minecraft:core` for the selected release. A client receives registry entries by name only when its response contains exactly that one entry. An empty list, a different namespace, name or release, a duplicate entry or any extra pack selects the fallback with data. A malformed response or a second selection packet during configuration prevents admission.
 
 When the operator supplies the matching verified official jar alone, Circuit prepares the complete definitions at data load, in the packet and entry order observed on the official servers. A client that selects the core pack receives entries by name. Other clients receive every entry with its definition. Both paths send the same tags and use the same entry IDs for play, including chunk biomes. The server refuses to load incomplete, reordered or unsupported core definitions.
 
@@ -120,7 +120,15 @@ The 1.21.8 `test_environment`, `test_instance` and `dialog` registries use only 
 
 With no data packs, a client selecting the core pack receives 11 or 17 named registries respectively and only the tags needed for that subset. With an external pack, the named path uses the configured registries and tags.
 
-Without a verified official jar, or with any external pack layered on top, a client that does not select the matching core pack still receives only three definitions with data (overworld, plains and chat). This limited fallback has its own IDs and omits the other definitions and tags. Even an empty overlay selects this compatibility behavior. Built-in experiments remain confined to data reports.
+Without a verified official jar, or with any external pack layered on top, a client that does not select the matching core pack still receives only three definitions with data (overworld, plains and chat). This limited fallback has its own IDs and omits the other definitions and tags. Even an empty overlay selects this compatibility behavior.
+
+### Experimental configuration for embedded listeners
+
+The internal C++ entry point `load_experimental_server_data` prepares a listener with one of the three built-in experiments listed above. It requires the matching official jar and rejects external packs. The result records the protocol, experiment name and pack fingerprint. A listener for another protocol rejects it. A report can inspect overlays independently. Neither a report nor an external pack with the same name activates a listener feature.
+
+The listener offers `minecraft:core` followed by the experiment, both at the selected release. Only a response matching the complete list in order selects the shared definitions. Empty, partial and reversed selections receive full definitions. Both responses have the standard registry IDs. In the feature flags packet, `minecraft:redstone_experiments` comes before `minecraft:vanilla`. The other two experiments follow vanilla. Only `trade_rebalance` changes the synchronized tags, adding 14 enchantment tags with 28 members on each release.
+
+This interface covers configuration and login. The server application has no experiment setting, and this interface does not implement experimental gameplay or record an experimental world selection.
 
 ## Consumers
 

@@ -261,6 +261,7 @@ public:
     Bytes config_keep_alive(std::int64_t id) const;
     Bytes feature_flags(const std::vector<std::string_view>& flags) const;
     Bytes known_packs(std::string_view version) const;
+    Bytes known_packs(std::string_view version, std::string_view experiment) const;
     Bytes registry_data(std::string_view registry, const std::vector<std::string_view>& entries) const;
     Bytes registry_data(std::string_view registry,
                         const std::vector<std::pair<std::string_view, protocol::nbt::Tag>>& entries) const;

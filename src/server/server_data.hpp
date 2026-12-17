@@ -8,11 +8,13 @@
 #include <circuit/data/packs.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/protocol/components.hpp>
+#include <cstdint>
 #include <expected>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 // What a server takes from the data packs its operator configures: the
@@ -36,16 +38,30 @@ struct ServerData {
     std::shared_ptr<const RecipeBook> recipe_book;
     [[nodiscard]] const std::string& fingerprint() const;
 
+    // Empty on the default path. The pack fingerprint identifies the whole
+    // selected stack, including an experiment with no JSON resources.
+    [[nodiscard]] std::string_view experiment() const noexcept;
+    [[nodiscard]] std::optional<std::int32_t> experiment_protocol() const noexcept;
+
     // Unframed registry packets from a verified, unmodified operator jar.
     // Empty for other configurations. The source and IDs must still match.
     [[nodiscard]] std::span<const protocol::Bytes> registry_packets() const;
 
 private:
     friend std::expected<ServerData, std::string> load_server_data(const contracts::VersionBundle&, const data::PackOptions&);
+    friend std::expected<ServerData, std::string> load_experimental_server_data(
+        const contracts::VersionBundle&, const data::PackOptions&, std::string_view);
+    struct Experiment {
+        std::int32_t protocol;
+        std::string name;
+        std::string sha256;
+        std::vector<NumberedTags> tags;
+    };
     struct RegistryPackets {
         std::string jar_sha256;
         std::vector<RegistryEntries> ids;
         std::vector<protocol::Bytes> packets;
+        std::optional<Experiment> experiment;
     };
     std::optional<RegistryPackets> complete_;
 };
@@ -53,6 +69,11 @@ private:
 // Loads the data packs `vanilla_jar` and `packs` name (none: the public
 // tables only) for `bundle`.
 std::expected<ServerData, std::string> load_server_data(const contracts::VersionBundle& bundle, const data::PackOptions& options);
+
+// Embedded configuration only. Requires the matching operator jar and one
+// built-in experiment with no external packs. It does not select world rules.
+std::expected<ServerData, std::string> load_experimental_server_data(
+    const contracts::VersionBundle& bundle, const data::PackOptions& options, std::string_view experiment);
 
 // One line per pack, the fingerprint, tag counts per registry, resource
 // counts and notes: what `circuit-server --data-report` prints.

@@ -8,6 +8,7 @@
 #include "../../src/server/server_data.hpp"
 #include "../support/check.hpp"
 #include "session_fixture.hpp"
+#include <circuit/server/data_report.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <pace/runtime/operation.hpp>
 #include <pace/runtime/run.hpp>
@@ -115,6 +116,10 @@ Bytes hello(int version, std::string_view name = "Steve") {
     return Writer().raw(protocol::encode_frame(handshake)).raw(protocol::encode_frame(login)).take();
 }
 
+struct ExperimentOffer {
+    std::string_view name, flags, packs_769, packs_772;
+};
+
 struct Client {
     pace::tcp::stream socket;
     int threshold;
@@ -128,7 +133,7 @@ struct Client {
     }
     Bytes frame(const Writer& writer) const { return protocol::encode_frame(writer.bytes(), threshold); }
 
-    pace::task<void> login(int version, bool pipeline = false) {
+    pace::task<void> login(int version, bool pipeline = false, const ExperimentOffer* experiment = nullptr) {
         auto start = hello(version);
         const auto acknowledge = frame(Writer().varint(3));
         if (pipeline) start.insert(start.end(), acknowledge.begin(), acknowledge.end());
@@ -146,14 +151,22 @@ struct Client {
                                     0x44, 0x18, 0x36, 0x41, 5, 'S', 't', 'e', 'v', 'e', 0});
         require(co_await next() == success, "offline Login Success with no properties");
         if (!pipeline) co_await socket.write_all(acknowledge);
-        co_await offer(version);
+        co_await offer(version, experiment);
     }
 
-    pace::task<void> offer(int version) {
+    pace::task<void> offer(int version, const ExperimentOffer* experiment = nullptr) {
         const auto brand = Writer().u8(1).string("minecraft:brand").string("circuit").take();
+        require(co_await next() == brand, "brand");
+        if (experiment) {
+            const auto flags = co_await next();
+            const auto offered = co_await next();
+            require(storage::sha256_hex(flags) == experiment->flags, "observed experimental feature order");
+            require(storage::sha256_hex(offered) == (version == 769 ? experiment->packs_769 : experiment->packs_772),
+                    "observed ordered core and experiment tuples");
+            co_return;
+        }
         const auto features = Writer().u8(12).u8(1).string("minecraft:vanilla").take();
         const auto packs = Writer().u8(14).u8(1).string("minecraft").string("core").string(version == 769 ? "1.21.4" : "1.21.8").take();
-        require(co_await next() == brand, "brand");
         require(co_await next() == features, "feature flags");
         require(co_await next() == packs, "offered the server's core pack");
     }
@@ -328,10 +341,13 @@ pace::task<void> configured(Client& client, int version, const server::ServerDat
     const auto packet = co_await client.next();
     // Registry and tag key order varies across cold boots. Normalize those two maps by key,
     // keeping the observed sequence of member IDs (6,609 and 6,775 IDs respectively).
-    require(storage::sha256_hex(packet) == (version == 769
-                ? "4e9e411e4c9820d3e64de2eff70c4c2b76b49bf47ae3253d698125519327850f"
-                : "67787083afe37adfc1d41dbf651b1f670dbcc23a004e49dd654686fbfa277272"),
-            "all named tags match the official ID sequences in deterministic key order");
+    // The trade experiment has 14 additional enchantment tags. All its
+    // member sequences are checked against both releases in content_tests.
+    if (data.experiment() != "trade_rebalance")
+        require(storage::sha256_hex(packet) == (version == 769
+                    ? "4e9e411e4c9820d3e64de2eff70c4c2b76b49bf47ae3253d698125519327850f"
+                    : "67787083afe37adfc1d41dbf651b1f670dbcc23a004e49dd654686fbfa277272"),
+                "all named tags match the official ID sequences in deterministic key order");
     protocol::Reader r(packet);
     require(r.u8() == 13 && r.varint() == static_cast<int>(data.tags.size()), "all tag registries");
     for (const auto& registry : data.tags) {
@@ -467,6 +483,141 @@ CIRCUIT_TEST("a user pack named vanilla cannot enable complete registry transmis
             require(host.joins.size() == 1 && host.joins.front().registry_layout == net::RegistryLayout::minimal,
                     "a user pack keeps the minimal fallback and its IDs");
         });
+    }
+}
+
+CIRCUIT_TEST("experimental login shares only the ordered pair and keeps standard IDs on both protocols") {
+    // SHA-256 over unframed feature and known-pack packets from independent
+    // official cold starts and restarts, with one experiment at a time.
+    constexpr ExperimentOffer profiles[]{
+        {"minecart_improvements", "a7b489232ed4452fde7cce74ab3635574a59e401e476656c4b9ffa6af832069f",
+         "58792eedec59e0167b8c27c91da33beeedd8ca8ee57da1f77562f8a94b80ccdb",
+         "61b56613beeeaff91e004b86d05fcfb2cff5d5d3cf59bd69805601169b7c0600"},
+        {"redstone_experiments", "9d140fbf961681b15a2d20637d3ff67ae3b33d935e20a938c154f28c4ceee687",
+         "5aeeba6bd7e8cde6c474c472072985a59775e18eddaeca0facd6e4ac68380c19",
+         "d0f927c95ae61be1fd4e869487e3aee4aa3c8572fb3411560b319e0eb00c1374"},
+        {"trade_rebalance", "2fa5985e7be09dbd693f337d9d53dbbfb70804bc097d8bb42b17d0235f8d0124",
+         "37cc7408b8840ac7088999ae0b35a00e3bf0729190e06fa1f471dd366d4efb47",
+         "15f38c4a3ba9087698cd7d0d48cf0c5bbc573cf284844f8046c4040c6c5dd133"},
+    };
+    for (const int version : {769, 772}) {
+        const auto* jar = test::official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto& bundle = **contracts::BundleRegistry::find(version == 769 ? "java-1.21.4" : "java-1.21.8");
+        for (const auto& profile : profiles) {
+            auto loaded = server::load_experimental_server_data(bundle, {jar, {}}, profile.name);
+            require(loaded.has_value(), loaded ? "" : loaded.error());
+            const auto data = std::make_shared<const server::ServerData>(std::move(*loaded));
+            const auto definitions = data->registry_packets();
+            using Pack = std::array<std::string_view, 3>;
+            const Pack core{"minecraft", "core", bundle.game_version};
+            const Pack extra{"minecraft", profile.name, bundle.game_version};
+            const Pack wrong{"minecraft", profile.name, version == 769 ? "1.21.8" : "1.21.4"};
+            const Pack other{"probe", profile.name, bundle.game_version};
+            const std::vector<std::pair<std::vector<Pack>, bool>> choices{
+                {{core, extra}, true}, {{}, false}, {{core}, false}, {{extra}, false}, {{extra, core}, false},
+                {{core, extra}, true}, {{core, extra}, true}, {{core, core}, false}, {{core, extra, extra}, false},
+                {{core, wrong}, false}, {{core, other}, false},
+            };
+            for (const int threshold : {-1, 0, 1, 256}) {
+                probe({.version = std::string(bundle.id), .offline_login = true, .compression_threshold = threshold, .data = data},
+                      [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+                    for (const auto& [packs, shared] : choices) {
+                        Client client{co_await pace::tcp::connect(endpoint), threshold};
+                        co_await client.login(version, false, &profile);
+                        Writer selection;
+                        selection.varint(7).varint(static_cast<int>(packs.size()));
+                        for (const auto& [ns, key, release] : packs) selection.string(ns).string(key).string(release);
+                        const auto request = client.frame(selection);
+                        co_await client.socket.write_all(request);
+                        co_await configured(client, version, *data, shared, definitions);
+                        const auto ack = client.frame(Writer().varint(3));
+                        co_await client.socket.write_all(ack);
+                        co_await client.closed();
+                    }
+                    require(host.joins.size() == choices.size() && std::ranges::all_of(host.joins, [](const auto& join) {
+                                return join.registry_layout == net::RegistryLayout::standard;
+                            }), "shared and full experimental connections use the same numeric IDs");
+                });
+            }
+            probe({.version = std::string(bundle.id), .offline_login = true, .compression_threshold = 0, .data = data},
+                  [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+                for (bool repeat : {false, true}) {
+                    Client client{co_await pace::tcp::connect(endpoint), 0};
+                    co_await client.login(version, false, &profile);
+                    Writer selection;
+                    selection.varint(7).varint(2).string("minecraft").string("core").string(bundle.game_version)
+                             .string("minecraft").string(profile.name);
+                    if (repeat) selection.string(bundle.game_version);
+                    const auto request = client.frame(selection);
+                    co_await client.socket.write_all(request);
+                    if (repeat) {
+                        co_await configured(client, version, *data, true, definitions);
+                        co_await client.socket.write_all(request);
+                    }
+                    const auto error = co_await client.next();
+                    protocol::Reader reader(error);
+                    require(reader.u8() == 2 && protocol::nbt::read_network(reader) && !reader.remaining(),
+                            "truncated or repeated experimental selection disconnected");
+                    co_await client.closed();
+                }
+                require(host.joins.empty(), "malformed configuration cannot enter play");
+            });
+        }
+    }
+}
+
+CIRCUIT_TEST("external packs and injected or stale data cannot activate an experiment") {
+    const UserPack pack;
+    constexpr auto name = "trade_rebalance";
+    const auto folder = pack.root / name;
+    std::filesystem::rename(pack.folder(), folder);
+    for (const int version : {769, 772}) {
+        const auto* jar = test::official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto& bundle = **contracts::BundleRegistry::find(version == 769 ? "java-1.21.4" : "java-1.21.8");
+        const data::PackOptions overlay{jar, {folder}};
+        require(!server::load_experimental_server_data(bundle, overlay, name) &&
+                !server::load_experimental_server_data(bundle, {folder / "pack.mcmeta", {}}, name),
+                "overlays and unverified sources cannot enable an experiment");
+        require(server::data_report(bundle, overlay, name).has_value(), "reports can still inspect overlays");
+        auto regular = server::load_server_data(bundle, overlay);
+        require(regular && regular->packs && regular->packs->packs().back().name == name &&
+                regular->packs->builtin_experiment().empty() && regular->experiment().empty() &&
+                !regular->experiment_protocol() && regular->registry_packets().empty(),
+                "an ordinary overlay named after an experiment stays ordinary");
+        require(!server::project_registries(version, *regular->packs, regular->registries, name),
+                "a same-name external pack lacks built-in provenance");
+        const auto rejected = [&](const std::shared_ptr<server::ServerData>& candidate, std::string_view id = {}) {
+            try {
+                net::BoundedInbox inbox;
+                net::Server wrong({{}}, inbox, {.version = std::string(id.empty() ? bundle.id : id),
+                                                 .offline_login = true, .data = candidate});
+            } catch (const std::invalid_argument&) {
+                return true;
+            }
+            return false;
+        };
+        auto loaded = server::load_experimental_server_data(bundle, {jar, {}}, name);
+        require(loaded.has_value(), loaded ? "" : loaded.error());
+        const auto active = std::make_shared<server::ServerData>(std::move(*loaded));
+        require(rejected(active, version == 769 ? "java-1.21.8" : "java-1.21.4"),
+                "a verified experiment cannot be offered by a listener for the other protocol");
+        std::swap(active->packs, regular->packs);
+        require(rejected(active), "same-name external data cannot replace a verified experiment");
+        std::swap(active->packs, regular->packs);
+        const auto injected = std::make_shared<server::ServerData>();
+        injected->registries = active->registries;
+        injected->packs = std::move(active->packs);
+        require(injected->experiment().empty() && !injected->experiment_protocol() && rejected(injected),
+                "inspection data alone cannot supply a prepared experiment");
+        active->packs = std::move(injected->packs);
+        require(!active->tags.empty() && active->tags.front().tags.size() > 1, "two tags to reorder");
+        std::swap(active->tags.front().tags[0], active->tags.front().tags[1]);
+        require(rejected(active), "a stale tag layout is rejected");
+        std::swap(active->tags.front().tags[0], active->tags.front().tags[1]);
+        active->game = regular->game;
+        require(rejected(active), "data from another selection cannot use the experiment");
     }
 }
 

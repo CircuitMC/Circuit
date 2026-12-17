@@ -1175,24 +1175,64 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
 
 std::expected<ServerData, std::string> load_server_data(const contracts::VersionBundle& bundle, const data::PackOptions& options) {
     auto loaded = compile_data(bundle, options, {});
-    // Experiments use compile_data directly and are confined to reports.
     // A user pack, even one named vanilla, cannot opt into this layout.
     if (!loaded || options.vanilla_jar.empty() || !options.packs.empty()) return loaded;
     if (!loaded->packs) return std::unexpected("missing operator pack");
     auto packets = project_registries(bundle.protocol, *loaded->packs, loaded->registries);
     if (!packets) return std::unexpected(packets.error());
-    loaded->complete_.emplace(loaded->packs->packs().front().sha256, loaded->registries, std::move(*packets));
+    loaded->complete_.emplace(loaded->packs->packs().front().sha256, loaded->registries, std::move(*packets), std::nullopt);
     return loaded;
 }
 
+std::expected<ServerData, std::string> load_experimental_server_data(
+    const contracts::VersionBundle& bundle, const data::PackOptions& options, std::string_view experiment) {
+    if (experiment != "minecart_improvements" && experiment != "redstone_experiments" && experiment != "trade_rebalance")
+        return std::unexpected("expected a single supported built-in experiment");
+    if (options.vanilla_jar.empty() || !options.packs.empty())
+        return std::unexpected("a server experiment requires the official jar without external packs");
+    const auto known = contracts::BundleRegistry::find(bundle.id);
+    if (!known || (*known)->protocol != bundle.protocol || (*known)->game_version != bundle.game_version ||
+        (*known)->schema.registries != bundle.schema.registries || (*known)->schema.content_release != bundle.schema.content_release ||
+        (*known)->schema.component_schema != bundle.schema.component_schema)
+        return std::unexpected("unsupported experimental configuration version");
+    auto loaded = compile_data(bundle, options, experiment);
+    if (!loaded) return loaded;
+    if (!loaded->packs) return std::unexpected("missing operator pack");
+    auto packets = project_registries(bundle.protocol, *loaded->packs, loaded->registries, experiment);
+    if (!packets) return std::unexpected(packets.error());
+    const auto& stack = loaded->packs->packs();
+    ServerData::Experiment selected{bundle.protocol, std::string(experiment), stack.back().sha256, loaded->tags};
+    loaded->complete_.emplace(stack.front().sha256, loaded->registries, std::move(*packets), std::move(selected));
+    return loaded;
+}
+
+std::string_view ServerData::experiment() const noexcept {
+    if (!complete_ || !complete_->experiment) return {};
+    return complete_->experiment->name;
+}
+
+std::optional<std::int32_t> ServerData::experiment_protocol() const noexcept {
+    if (!complete_ || !complete_->experiment) return std::nullopt;
+    return complete_->experiment->protocol;
+}
+
 std::span<const protocol::Bytes> ServerData::registry_packets() const {
+    if (packs && packs->builtin_experiment() != experiment())
+        throw std::invalid_argument("experimental data requires a matching prepared configuration");
     if (!complete_) return {};
     // Embedded callers can replace the named tables before constructing a
     // listener. Never pair cached definitions with different numeric IDs.
     const auto same = [](const auto& a, const auto& b) { return a.registry == b.registry && a.entries == b.entries; };
-    if (!packs || packs->packs().size() != 1 || packs->packs().front().sha256 != complete_->jar_sha256 ||
+    const auto& selected = complete_->experiment;
+    if (!packs || packs->packs().size() != (selected ? 2U : 1U) || packs->packs().front().sha256 != complete_->jar_sha256 ||
         tags.empty() || !std::ranges::equal(registries, complete_->ids, same))
         throw std::invalid_argument("configured data does not match the prepared registry definitions");
+    if (selected) {
+        const auto same_tags = [](const auto& a, const auto& b) { return a.registry == b.registry && a.tags == b.tags; };
+        if (packs->packs().back().sha256 != selected->sha256 || !game || game->fingerprint != fingerprint() ||
+            !std::ranges::equal(tags, selected->tags, same_tags))
+            throw std::invalid_argument("configured data does not match the prepared experiment");
+    }
     return complete_->packets;
 }
 

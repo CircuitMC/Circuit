@@ -56,6 +56,8 @@ struct ImportOptions {
     // from Anvil. Each source entry must have a unique nonzero UUID.
     std::optional<entity::Uuid> entity_namespace{};
     std::vector<contracts::PlayerKey> reserved_players{};
+    // Opt in only when the destination retains flat_biome with flat_layers.
+    bool read_flat_biome{};
 };
 
 struct ImportReport {
@@ -69,11 +71,13 @@ struct ImportReport {
     // means the import failed.
     std::map<std::string, std::size_t> unsupported;
     std::vector<std::string> notes; // data that is ignored or regenerated
-    // A supported feature-free plains generator, if found in level.dat.
+    // A supported feature-free flat generator, if found in level.dat.
     gameplay::FlatLayers flat_layers{};
     // Permanent overworld forced chunks, sorted by (x, z) without duplicates.
     // The destination assigns its own ticket IDs, even for ungenerated columns.
     std::vector<contracts::ChunkPos> forced_chunks{};
+    // Only read_flat_biome can select another biome for explicit layers.
+    std::string flat_biome{"minecraft:plains"};
 };
 
 struct ImportResult {
@@ -101,6 +105,8 @@ struct ExportOptions {
     // Explicit permanent overworld selection, sorted by (x, z) without
     // duplicates. A dump alone cannot distinguish legacy session tickets.
     std::vector<contracts::ChunkPos> forced_chunks{};
+    // A non-plains biome requires explicit layers and applies to every section.
+    std::string flat_biome{"minecraft:plains"};
 };
 
 struct ExportReport {

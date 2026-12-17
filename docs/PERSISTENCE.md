@@ -259,7 +259,13 @@ Circuit can use [superflat](https://minecraft.wiki/w/Superflat) layers from `lev
 
 - In `Data.WorldGenSettings`, both `generate_features` and `bonus_chest` must be present as Byte tags set to 0.
 - In `dimensions`, the `minecraft:overworld` entry must have type `minecraft:overworld` and its generator must have type `minecraft:flat`.
-- The generator's `settings` compound must contain exactly the five [supported settings](SERVER.md#layered-flat-overworld). The biome must be `minecraft:plains`, `features` and `lakes` must be Byte tags set to 0, and `structure_overrides` must be an empty list. Each entry in `layers` must contain only a supported String `block` and an Int `height`. The stack must leave at least two blocks of headroom.
+- The generator's `settings` compound must contain exactly the five [supported settings](SERVER.md#layered-flat-overworld). By default the biome must be `minecraft:plains`, `features` and `lakes` must be Byte tags set to 0, and `structure_overrides` must be an empty list. Each entry in `layers` must contain only a supported String `block` and an Int `height`. The stack must leave at least two blocks of headroom.
+
+The low-level Anvil API also supports a single standard biome for explicit flat layers. Callers that retain both fields can set `ImportOptions::read_flat_biome` and take `ImportReport::flat_biome` together with `flat_layers`. With the default setting, a non-plains generator is omitted with a warning and saved terrain is still eligible for import. The server command uses this default.
+
+When enabled, the reader requires a fully qualified biome name from the selected version's registry in the flat settings. A non-plains biome requires the complete supported generator. Each imported full column must declare all 24 section heights exactly once, including air sections, in any order. Each must have a single String palette entry matching that biome and no packed biome data. Only extra light sections just above or below the world are allowed. The reader checks duplicate NBT keys in `level.dat` and, for a non-plains generator, in terrain records. Both import policies reject malformed or conflicting fixed biome data.
+
+`ExportOptions::flat_biome` defaults to `minecraft:plains`. Export writes the name into the generator and every section. Other names require valid explicit layers and a matching registry entry.
 
 Import rejects conflicting settings supplied by the caller. A single stone layer above optional air can use the earlier floor representation. The conversion API can export a legacy floor anywhere from Y −64 through 319. Floors at 318 and 319 lack the headroom required to restore the generator on import. With an unsupported generator, existing columns can still be imported subject to the content limits below. New columns then use Circuit's floor generator and may diverge from the original terrain.
 
@@ -345,7 +351,7 @@ Export refuses a state whose items hold a component without a save form, and lis
 The report lists every replacement. Substitution changes behavior: for example, an enchanted tool or a container with a loot table is dropped. A substituted world is therefore not evidence about the original machine.
 
 **Not kept.** Import keeps none of the following:
-- light, heightmaps and biomes;
+- light, heightmaps and spatial variations in biome.
 - structures and pending post-processing;
 - player data, raids, scoreboards and the world border (of the saved data, only forced chunks, random sequences and maps are read), and maps' banners and frames;
 - the order of creation of block entities and entities in the source world. Circuit orders them by chunk position.
@@ -354,7 +360,7 @@ Positions and motion are kept as the doubles they are; motion is limited to 64 b
 - `level.dat`, with a superflat generator matching the saved layer stack or single stone floor;
 - `data/random_sequences.dat` and, for a nonempty selection, `data/chunks.dat`;
 - region files, written with zlib compression, and entity region files;
-- `minecraft:plains` as the biome of every section.
+- a single biome in every section, `minecraft:plains` by default.
 
 Unsupported compression schemes (LZ4 and custom) are refused with an error.
 

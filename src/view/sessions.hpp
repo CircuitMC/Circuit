@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <random>
+#include <string>
 #include <tuple>
 
 namespace circuit::server { struct ServerData; }
@@ -52,6 +53,8 @@ public:
         // Wire-input playback can supply a fixed seed. Command replay
         // already records the exemption on each admitted tool action.
         std::optional<std::uint64_t> tool_seed{};
+        // Fixed overworld biome, resolved against this world's registry at startup.
+        std::string flat_biome{default_flat_biome};
     };
 
     struct Player {

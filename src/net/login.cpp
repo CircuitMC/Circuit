@@ -71,16 +71,16 @@ std::optional<Bytes> success_frame(const server::Wire& wire, const Identity& ide
     }
 }
 
-std::optional<bool> shares_core(protocol::Reader& r, std::string_view release) {
+std::optional<bool> shares_packs(protocol::Reader& r, std::string_view release, std::string_view experiment) {
     const auto count = r.length(64, 3);
     if (!count) return std::nullopt;
     // Only the complete offered list selects shared definitions. Still
     // parse every entry so a malformed alternative cannot select fallback.
-    bool exact = *count == 1;
+    bool exact = *count == (experiment.empty() ? 1U : 2U);
     for (std::size_t i = 0; i < *count; ++i) {
         const auto ns = r.string(), pack = r.string(), version = r.string();
         if (!ns || !pack || !version) return std::nullopt;
-        if (*ns != "minecraft" || *pack != "core" || *version != release) exact = false;
+        if (*ns != "minecraft" || *pack != (i == 0 ? "core" : experiment) || *version != release) exact = false;
     }
     if (r.remaining()) return std::nullopt;
     return exact;
@@ -138,6 +138,8 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
         if (!loaded) throw std::invalid_argument(loaded.error());
         tables = std::make_shared<const server::ServerData>(std::move(*loaded));
     } else {
+        if (const auto protocol = tables->experiment_protocol(); protocol && *protocol != bundle.protocol)
+            throw std::invalid_argument("experimental data does not match " + std::string(bundle.id));
         // The enchantment packet sits between base registries. Data packs
         // can also append registries, without renumbering any base entry.
         const auto* base = server::synced_registries(bundle.schema.registries);
@@ -152,8 +154,18 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
     Writer offer, shared, data;
     const auto add = [this](Writer& out, const Bytes& packet) { out.raw(protocol::encode_frame(packet, threshold_)); };
     add(offer, wire_.config_plugin_message("minecraft:brand", Writer().string("circuit").bytes()));
-    add(offer, wire_.feature_flags({"minecraft:vanilla"}));
-    add(offer, wire_.known_packs(release_));
+    experiment_ = tables->experiment();
+    std::vector<std::string_view> features{"minecraft:vanilla"};
+    std::string feature;
+    if (!experiment_.empty()) {
+        feature = "minecraft:" + experiment_;
+        features.push_back(feature);
+        // Both releases list redstone first in the feature flags. The
+        // known-pack offer always starts with core for all three experiments.
+        if (experiment_ == "redstone_experiments") std::swap(features.front(), features.back());
+    }
+    add(offer, wire_.feature_flags(features));
+    add(offer, wire_.known_packs(release_, experiment_));
     for (const auto& r : tables->registries) add(shared, wire_.registry_data(r.registry, r.entries));
     if (definitions.empty()) {
         const auto* fallback = server::registries_with_data(bundle.schema.registries);
@@ -283,9 +295,9 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
         const auto id = message->id;
         auto& fields = message->fields;
         if (id == wire_.serverbound(State::configuration, "select_known_packs")) {
-            const auto core = shares_core(fields, release_);
-            if (pending || finish_sent || !core) break;
-            pending = *core ? &shared_core_ : &with_data_;
+            const auto shared = shares_packs(fields, release_, experiment_);
+            if (pending || finish_sent || !shared) break;
+            pending = *shared ? &shared_core_ : &with_data_;
             join.registry_layout = pending->layout;
         } else if (id == wire_.serverbound(State::configuration, "client_information")) {
             if (!client_information(fields, join)) break;
