@@ -6,5 +6,5 @@
   ],
   "location": "external: circuit-clienttest/collision.js",
   "status": "passing",
-  "description": "19 moves against a chest, repeaters, a hopper and a full block"
+  "description": "The last position correction or its absence for each of 19 moves around a chest, a repeater, a hopper and an observer. Two isolated runs on each version matched the full official transcript."
 }

@@ -1,15 +1,22 @@
 {
   "name": "Inventory and window synchronization",
   "milestone": "C10",
-  "impl": "missing",
-  "evidence": "none",
+  "impl": "partial",
+  "evidence": "compared",
   "cases": [
     "client/windows",
     "client/own_grid_counts",
-    "client/window_sync"
+    "client/window_sync",
+    "observation/player/windows_drag_772",
+    "observation/player/windows_throw_half_769",
+    "observation/player/windows_throw_one_769",
+    "observation/player/windows_throw_stack_769"
   ],
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1. First generation: The server keeps each client's view of its window and sends the slots that differ after a tick, the whole window when the client describes another one or clicked on a stale state id; each window counts its own state ids. As both official servers do, an item use that changes the stack it takes from sends the whole own window (with a chest open, before the chest window's changes), one that leaves its stack as it was sends only what else changed, and a drop's change of the held slot is not sent",
+  "note": "Both versions matched the complete player, chest and hopper window program in two isolated runs. This covers sampled slot and cursor contents for dragging, offhand swaps, throws, pickup, closing a window, equipping a helmet and moving items between chest halves. The program does not compare state IDs, intermediate packets or other menu types.",
   "packages": [
     "VIEW1"
+  ],
+  "deviations": [
+    "During a concurrent build, one Java 1.21.4 run differed at all three throw snapshots. A Java 1.21.8 run differed at one cursor snapshot during a drag. Neither mismatch has a confirmed cause."
   ]
 }

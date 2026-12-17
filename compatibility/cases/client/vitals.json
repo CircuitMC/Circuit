@@ -6,5 +6,5 @@
   ],
   "location": "external: circuit-clienttest/vitals.js",
   "status": "passing",
-  "description": "Wall correction, falls, regeneration, death, respawn, the void and the floating kick"
+  "description": "Eight records cover the wall correction, falls, regeneration, death, respawn, the void and the floating kick. Two isolated runs on each version matched the full official transcript. A separate Java 1.21.8 run differed at the wall correction."
 }
