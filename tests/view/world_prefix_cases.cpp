@@ -3,6 +3,7 @@
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iterator>
@@ -349,6 +350,82 @@ CIRCUIT_TEST("a damaged activation checkpoint replays the prior ordinary log and
                     fallback.commands().next_admission() == expected.commands().next_admission(),
                     "ordinary history and complete groups survive checkpoint fallback");
         }
+    }
+}
+
+CIRCUIT_TEST("saving a frozen pose does not acknowledge it or block later prefix recovery") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto memory = player_world(id);
+        const auto data = server::load_server_data(memory.bundle(), {}).value();
+        for (bool confirm : {false, true}) {
+            TemporaryWorld dir;
+            auto disk = memory;
+            disk.world = dir.path;
+            World whole(memory, data, World::Open::play);
+            setup(whole);
+            pose(whole);
+            if (confirm) {
+                use(whole);
+                whole.advance();
+            }
+            {
+                World active(disk, data, World::Open::play);
+                setup(active);
+                pose(active);
+                require(!active.apply_frozen(next_ticket) && active.pending_commands() == 3, "staged movement only");
+                active.save(next_ticket);
+                require(!dir.manifest().contains("wal19 ") && active.pending_commands() == 3, "no early activation");
+                if (confirm) {
+                    use(active);
+                    const auto group = active.apply_frozen(next_ticket);
+                    require(group && group->admitted.size() == 4 && group->receipt.slots.size() == 2,
+                            "the saved admission cursor did not cut off an earlier staged command");
+                    require(dir.manifest().contains("wal19 "), "first acknowledged interaction");
+                }
+            }
+            World recovered(disk, data, World::Open::existing);
+            require(recovered.engine().dump() == whole.engine().dump() && !recovered.pending_commands(),
+                    "recover all and only confirmed inputs");
+            require(recovered.commands().next_admission() == whole.commands().next_admission(),
+                    "unused admissions at a save remain reserved");
+        }
+    }
+}
+
+CIRCUIT_TEST("a rejected frozen use keeps its root without producing an inventory receipt") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto config = player_world(id);
+        const auto data = server::load_server_data(config.bundle(), {}).value();
+        World active(config, data, World::Open::play);
+        World whole(config, data, World::Open::play);
+        for (auto* w : {&active, &whole}) {
+            setup(*w);
+            w->commands().admit(PlayerUseAnimal{actor, {9999}, 0, true}).value();
+        }
+        const auto refused = active.apply_frozen(next_ticket);
+        require(refused && refused->receipt.slots.empty() && refused->receipt.first_root == 0,
+                "a request for a missing entity makes no slot change");
+        require(std::ranges::count(refused->receipt.events, TraceKind::command_rejected, &TraceRecord::kind) == 1,
+                "exactly one failure in command order");
+        for (auto* w : {&active, &whole}) use(*w);
+        const auto success = active.apply_frozen(next_ticket);
+        require(success && success->receipt.first_root == 1 && success->receipt.slots.size() == 2,
+                "the next action follows the failed root");
+        for (auto* w : {&active, &whole}) {
+            w->commands().admit(PlayerPresence{actor, {16.5, -60, 0.5}}).value();
+            use(*w);
+        }
+        require(!active.apply_frozen(next_ticket) && active.pending_commands() == 4, "a teleport blocks immediate handoff");
+        require(active.read_engine().player(actor)->slots[36] == ItemStack{items::bucket, 16},
+                "ordinary session reads stay on the last complete tick");
+        active.advance();
+        whole.advance();
+        require(active.engine().dump() == whole.engine().dump() && active.engine().events() == whole.engine().events() &&
+                active.engine().changes() == whole.engine().changes(), "close once, with the same rejections and hand changes");
+        active.save(next_ticket, World::SavePoint::shutdown);
+        bool stopped = false;
+        try { (void)active.apply_frozen(next_ticket); } catch (const std::logic_error&) { stopped = true; }
+        require(stopped, "no further command groups after shutdown");
     }
 }
 } // namespace

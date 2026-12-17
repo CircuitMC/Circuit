@@ -82,7 +82,7 @@ void serve(const Config& config, bool read_console) {
         }
     };
     const auto take = [&] {
-        sessions.process(inbox, *out, engine, [&](auto, const Sessions::Player& p, const server::Intent& intent) {
+        sessions.process(inbox, *out, world.read_engine(), [&](auto, const Sessions::Player& p, const server::Intent& intent) {
             const auto* move = std::get_if<server::intent::Move>(&intent);
             if (!move || !move->position) return;
             // Basic displacement and world bounds only. Collision and
@@ -93,7 +93,7 @@ void serve(const Config& config, bool read_console) {
         });
     };
     const auto advance = [&] {
-        sessions.prepare_tick(engine);
+        sessions.prepare_tick(world.read_engine());
         world.advance();
     };
 
@@ -108,6 +108,7 @@ void serve(const Config& config, bool read_console) {
     const auto& bound = server.endpoints().front();
     std::cout << "Serving " << bundle.id << " strict offline at " << bound.address << ":" << bound.port
               << " tick " << engine.time() << std::endl;
+    bool delayed_save = false;
     const auto checkpoint = [&] {
         world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.save_forced_chunks());
     };
@@ -187,6 +188,9 @@ void serve(const Config& config, bool read_console) {
         case ConsoleCommand::save:
             if (config.world.empty()) {
                 std::cout << "No world directory configured" << std::endl;
+            } else if (world.has_open_tick()) {
+                delayed_save = true;
+                std::cout << "Save deferred until the next completed tick" << std::endl;
             } else {
                 checkpoint();
                 std::cout << "Saved at tick " << engine.time() << std::endl;
@@ -235,14 +239,21 @@ void serve(const Config& config, bool read_console) {
         if (!backlogged) take();
         const auto now = Sessions::Clock::now();
         if (sessions.size()) active = now;
-        const bool run = control.should_run(world.commands().size() || config.pause_seconds <= 0 ||
+        const bool run = control.should_run(world.pending_commands() || config.pause_seconds <= 0 ||
                                             now - active < seconds(config.pause_seconds));
-        backlogged = !run && world.commands().size() >= World::command_capacity / 2;
         if (run) {
             advance();
-            world.save_if_due(sessions.next_ticket(), sessions.save_forced_chunks());
+            if (delayed_save) {
+                checkpoint();
+                delayed_save = false;
+                std::cout << "Saved at tick " << engine.time() << std::endl;
+            } else world.save_if_due(sessions.next_ticket(), sessions.save_forced_chunks());
+        } else if (control.frozen()) {
+            if (auto group = world.apply_frozen(sessions.next_ticket()))
+                sessions.commit_prefix(group->admitted, group->receipt);
         }
-        sessions.publish(engine, *out);
+        backlogged = !run && world.pending_commands() >= World::command_capacity / 2;
+        sessions.publish(world.read_engine(), *out);
         // Publishing can retire a player. Sample after both phases, even while paused.
         publish_listing();
         out->flush();
@@ -276,7 +287,7 @@ void serve(const Config& config, bool read_console) {
     take();
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     publish_listing();
-    if (world.commands().size()) advance();
+    if (world.pending_commands()) advance();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.save_forced_chunks());
     std::cout << "Stopped at tick " << engine.time() << std::endl;
 }
