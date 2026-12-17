@@ -1,0 +1,11 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "profile": "redstone_experiments",
+  "location": "tests/net/login_cases.cpp",
+  "status": "passing",
+  "description": "The redstone_experiments profile offered core then the experiment at the selected release. The experimental flag preceded vanilla. Across creation, restart and restart after import, nine ordered pairs per release selected shared definitions. Twelve empty, partial or reversed replies selected complete definitions. All entered play."
+}

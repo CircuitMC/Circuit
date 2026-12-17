@@ -5,5 +5,6 @@
     "XP1"
   ],
   "impl": "missing",
-  "evidence": "none"
+  "evidence": "none",
+  "note": "Profile selection and synchronization are tracked under V04 and V33. V34 covers saved selection. Gameplay changes require separate observations."
 }

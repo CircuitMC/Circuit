@@ -61,7 +61,7 @@
         "minecraft:vanilla",
         "minecraft:minecart_improvements"
       ],
-      "status": "missing"
+      "status": "partial"
     },
     {
       "id": "redstone_experiments",
@@ -70,10 +70,10 @@
         "redstone_experiments"
       ],
       "feature_flags": [
-        "minecraft:vanilla",
-        "minecraft:redstone_experiments"
+        "minecraft:redstone_experiments",
+        "minecraft:vanilla"
       ],
-      "status": "missing"
+      "status": "partial"
     },
     {
       "id": "trade_rebalance",
@@ -85,7 +85,7 @@
         "minecraft:vanilla",
         "minecraft:trade_rebalance"
       ],
-      "status": "missing"
+      "status": "partial"
     }
   ],
   "circuit_schemas": {

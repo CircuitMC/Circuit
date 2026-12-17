@@ -1,0 +1,11 @@
+{
+  "kind": "round_trip",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "profile": "trade_rebalance",
+  "location": "tests/anvil/experiment_cases.cpp and tests/storage/live/server_recovery.cpp",
+  "status": "passing",
+  "description": "With trade_rebalance, four exported levels per release matched the observed pack and flag sequences through creation, restart and conversion. The same selection survived two official starts per release in exported flat worlds. Reimport from those starts checked level metadata only."
+}

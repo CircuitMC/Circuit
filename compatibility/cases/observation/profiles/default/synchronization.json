@@ -1,0 +1,11 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "profile": "default",
+  "location": "tests/net/login_cases.cpp",
+  "status": "passing",
+  "description": "With the verified server pack, both releases matched the official registry packet hashes, entry order and presence masks on all 22 admitted attempts per release. The 12 and 21 registry packets carried 325 and 363 entries respectively. Tags were compared by group and key with the member order preserved."
+}
