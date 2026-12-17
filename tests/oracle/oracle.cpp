@@ -481,6 +481,7 @@ bool Oracle::Level::resumed(ChunkPos chunk, Tick now) const {
 
 void Oracle::advance(const std::vector<contracts::Command>& commands) {
     if (failed_) throw std::logic_error("oracle: previous tick failed");
+    if (contracts::has_reserved_input(commands)) throw std::invalid_argument("oracle: unsupported command");
     if (time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
     failed_ = true; // Cleared only when the whole tick completes.
     if (identities_) identities_->begin(dump());

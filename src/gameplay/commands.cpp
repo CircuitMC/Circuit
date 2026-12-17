@@ -885,6 +885,7 @@ Plan plan(RuleContext&, const contracts::LevelsStarted&) { return std::unexpecte
 Plan plan(RuleContext&, const contracts::SetGameRule&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetDayTime&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetWeather&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::SpawnAnimal&) { return std::unexpected(ErrorCode::unsupported); }
 Plan plan(RuleContext&, const contracts::SetDifficulty&) { return std::unexpected(ErrorCode::unknown_command); }
 } // namespace
 
@@ -897,6 +898,10 @@ void player_death(RuleContext& ctx, contracts::PlayerKey key, const PlayerAvatar
 }
 
 void apply_command(RuleContext& ctx, const contracts::Command& command) {
+    if (contracts::reserved_input(command.body)) {
+        ctx.record(TraceKind::command_rejected, {}, command.admission, static_cast<std::uint64_t>(ErrorCode::unsupported));
+        return;
+    }
     if (ctx.bundle().rules->id == contracts::player_rules) {
         // A stale click must not act as a creative hand after a mode or slot change.
         const auto matches = [&](auto& use, bool survival) {

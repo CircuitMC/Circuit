@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../support/check.hpp"
+#include <circuit/contracts/replay.hpp>
+#include <circuit/contracts/version.hpp>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <stdexcept>
+
+namespace {
+using namespace circuit::contracts;
+using circuit::test::require;
+
+using Bytes = std::vector<std::byte>;
+
+Bytes record(std::uint8_t tag, std::initializer_list<std::uint8_t> data) {
+    const std::uint8_t header[]{1,0,0,0,0,0,0,0, 1,0,0,0, 1,0,0,0,0,0,0,0, tag,0};
+    const auto prefix = std::as_bytes(std::span(header));
+    Bytes result(prefix.begin(), prefix.end());
+    for (const auto n : data) result.push_back(static_cast<std::byte>(n));
+    return result;
+}
+
+void check_bytes(CommandBody body, const Bytes& bytes) {
+    const TickInput one{1, {{1, body}}};
+    require(encode_tick_input(one) == bytes && decode_tick_input(bytes) == one, "stable tag and payload");
+    require(encode_tick_input(one, {.max_bytes = bytes.size()}) == bytes, "exact byte budget");
+    require(encode_tick_input(one, {.max_bytes = bytes.size() - 1}) == std::unexpected(ErrorCode::record_too_large),
+            "all bytes count");
+    const auto part = std::span(bytes);
+    for (std::size_t i = 0; i < part.size(); ++i)
+        require(!decode_tick_input(part.first(i)), "truncated body");
+    auto longer = bytes;
+    longer.push_back(std::byte{});
+    require(!decode_tick_input(longer), "trailing byte");
+    const bool inactive = reserved_input(body);
+    require(decode_tick_input(bytes, {}, true, true, true, false).has_value() != inactive, "historical tick input");
+    if (inactive)
+        require(!decode_tick_input(bytes, {}, false) && !decode_tick_input(bytes, {}, true, false) &&
+                !decode_tick_input(bytes, {}, true, true, false), "older tick encodings cannot carry reserved inputs");
+
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {player_rules, identity_rules, (*BundleRegistry::select_for_simulation(id))->rules->id}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(id, rules);
+            ReplayLog log{id, std::string(rules), 17, {one}, std::string(bundle.rules->block_registry)};
+            const auto encoded = encode_replay(log);
+            if (rules != player_rules && inactive) {
+                require(encoded == std::unexpected(ErrorCode::rules_mismatch), "no historical downgrade");
+                continue;
+            }
+            require(encoded && encoded->at(4) == static_cast<std::byte>(rules == player_rules ? 25 : 24) &&
+                    std::ranges::equal(std::span(*encoded).last(bytes.size()), bytes) && decode_replay(*encoded) == log,
+                    "replay and tick encodings agree");
+            require(check_replay_rules(log, bundle).has_value() != inactive, "offline decoding does not authorize execution");
+            if (inactive) {
+                auto legacy = *encoded;
+                legacy[4] = std::byte{24};
+                require(!decode_replay(legacy), "v14 requires format 25");
+            }
+        }
+    }
+}
+
+void malformed(CommandBody body) {
+    const TickInput input{1, {{1, body}}};
+    const ReplayLog log{"java-1.21.4", std::string(player_rules), 0, {input}, "blocks"};
+    require(encode_replay(log) == std::unexpected(ErrorCode::malformed_record) &&
+            encode_tick_input(input, {}) == std::unexpected(ErrorCode::malformed_record), "refuse malformed input");
+    bool refused = false;
+    try { (void)encode_tick_input(input); }
+    catch (const std::invalid_argument&) { refused = true; }
+    require(refused, "an unchecked writer cannot silently change this command");
+}
+
+CIRCUIT_TEST("reserved command placement reuses direct set bytes and the optional generation") {
+    const std::array<std::optional<Generation>, 4> generations{
+        std::nullopt, Generation{0}, Generation{0x08070605}, Generation{UINT32_MAX}};
+    for (auto generation : generations) {
+        const SetBlock direct{{-1, 2, 3}, 0x04030201, generation};
+        auto placed = direct;
+        placed.command_placement = true;
+        require(!reserved_input(direct) && reserved_input(placed) && direct != placed, "only explicit placement is reserved");
+        auto bytes = record(0, {255,255,255,255, 2,0,0,0, 3,0,0,0, 1,2,3,4, 0});
+        const auto flag = bytes.size() - 1;
+        if (generation) {
+            bytes.at(flag) = std::byte{1};
+            for (unsigned shift = 0; shift < 32; shift += 8)
+                bytes.push_back(static_cast<std::byte>((generation->value >> shift) & 255));
+        }
+        check_bytes(direct, bytes);
+        bytes.at(20) = std::byte{62};
+        check_bytes(placed, bytes);
+        const TickInput mixed{1, {{1, direct}, {2, placed, DimensionId::the_end}, {3, direct}}};
+        require(decode_tick_input(encode_tick_input(mixed)) == mixed, "a placement cannot shift the next record");
+        for (auto tag : {std::byte{0}, std::byte{62}}) {
+            bytes.at(20) = tag;
+            bytes.at(flag) = std::byte{2};
+            require(!decode_tick_input(bytes), "the generation marker must be boolean");
+            bytes.at(flag) = generation ? std::byte{0} : std::byte{1};
+            require(!decode_tick_input(bytes), "missing generation or trailing generation bytes");
+        }
+    }
+}
+
+CIRCUIT_TEST("reserved animal inputs require a finite position and the matching signed timer") {
+    const SpawnAnimal first{AnimalSpecies::chicken, {1, 0, -2}, -1, 2, -3};
+    const auto chicken = record(59, {1, 0,0,0,0,0,0,240,63, 0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,192,
+                                    255,255,255,255, 2,0,0,0, 1, 253,255,255,255});
+    check_bytes(first, chicken);
+    for (auto species : {AnimalSpecies::cow, AnimalSpecies::sheep}) {
+        auto data = chicken;
+        data.at(22) = static_cast<std::byte>(species);
+        require(!decode_tick_input(data), "non-chicken with a timer");
+        data.resize(data.size() - 4);
+        data.back() = std::byte{};
+        check_bytes(SpawnAnimal{species, first.position, first.age, first.in_love}, data);
+        data.at(22) = std::byte{1};
+        require(!decode_tick_input(data), "chicken without timer");
+        malformed(SpawnAnimal{species, {}, 0, 0, 0});
+    }
+    malformed(SpawnAnimal{AnimalSpecies::chicken, {}});
+    malformed(SpawnAnimal{});
+    auto bad = first;
+    bad.position.y = std::numeric_limits<double>::infinity();
+    malformed(bad);
+    bad.position = {world_border, 0, 0};
+    malformed(bad);
+    for (const auto index : {22U, 55U}) {
+        auto damaged = chicken;
+        damaged.at(index) = std::byte{255};
+        require(!decode_tick_input(damaged), "unknown species or non-boolean presence");
+    }
+}
+
+CIRCUIT_TEST("reserved wear streams retain zero and preserve legacy use break and spare tags") {
+    PlayerUse use;
+    use.player = {1, 2};
+    use.slot = 36;
+    use.survival = true;
+    PlayerBreak mine{{1,2}, {}, true};
+    auto clicked = record(25, {1,0,0,0,0,0,0,0, 2,0,0,0,0,0,0,0, 36, 0,0,0,0, 0,0,0,0, 0,0,0,0,
+                               0,2,2,0,1,0,0, 0,0,0,63, 0,0,0,63, 0,0,0,63, 0,0,0,0});
+    auto broken = record(8, {1,0,0,0,0,0,0,0, 2,0,0,0,0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,0, 1,36});
+    check_bytes(use, clicked);
+    check_bytes(mine, broken);
+    use.spared = mine.spared = true;
+    clicked.at(20) = std::byte{47};
+    broken.at(20) = std::byte{46};
+    check_bytes(use, clicked);
+    check_bytes(mine, broken);
+    use.wear_stream = mine.wear_stream = 0;
+    malformed(use);
+    malformed(mine);
+    use.spared = mine.spared = false;
+    clicked.at(20) = std::byte{60};
+    broken.at(20) = std::byte{61};
+    for (const std::uint64_t value : std::array<std::uint64_t, 3>{0, 0x0807060504030201ULL, UINT64_MAX}) {
+        use.wear_stream = mine.wear_stream = value;
+        auto a = clicked;
+        auto b = broken;
+        for (unsigned shift = 0; shift < 64; shift += 8) {
+            const auto octet = static_cast<std::byte>((value >> shift) & 255);
+            a.push_back(octet);
+            b.push_back(octet);
+        }
+        check_bytes(use, a);
+        check_bytes(mine, b);
+    }
+    use.yaw = std::numeric_limits<float>::quiet_NaN();
+    malformed(use);
+    use.wear_stream.reset();
+    const auto legacy = encode_tick_input({1, {{1, use}}});
+    require(!decode_tick_input(legacy), "legacy malformed angles still reach the reader");
+}
+} // namespace

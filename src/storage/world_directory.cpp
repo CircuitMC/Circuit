@@ -38,7 +38,7 @@ constexpr std::string_view manifest_file = "manifest";
 // tag 34, a format 16 record none of tag 35. Formats 7 to 17 write
 // positions and velocities as doubles instead of 1/4096 block units.
 constexpr std::string_view segment_prefix{"CIRCWAL", 7};
-constexpr char segment_format = 18; // v14 player inputs 49 through 58
+constexpr char segment_format = 18; // v14 player inputs 49 through 58, reserved tags 59 through 62
 constexpr char original_segment_format = 17;
 constexpr std::size_t segment_magic_size = 8;
 constexpr contracts::ReplayLimits wal_limits{.max_bytes = 64u << 20, .max_commands_per_tick = 1u << 20};
@@ -261,6 +261,8 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
         // decode or does not continue the history means the log is corrupt.
         auto input = contracts::decode_tick_input(payload, wal_limits, format >= 1, format >= 2, format >= 7, format == segment_format);
         if (!input) return std::unexpected(std::format("{}: undecodable record after tick {}: {}", name, tick, contracts::error_name(input.error())));
+        if (contracts::has_reserved_input(input->commands))
+            return std::unexpected(std::format("{}: unsupported command after tick {}", name, tick));
         if (input->tick != tick + 1)
             return std::unexpected(std::format("{}: record for tick {} after tick {}", name, input->tick, tick));
         tick = input->tick;
@@ -658,6 +660,7 @@ Status WorldDirectory::append(const contracts::TickInput& input, bool sync) {
     if (segment_.empty()) return std::unexpected("no checkpoint: the log has no segment");
     if (input.commands.size() > wal_limits.max_commands_per_tick) return std::unexpected("too many commands for a log record");
     for (const auto& cmd : input.commands) {
+        if (contracts::reserved_input(cmd.body)) return std::unexpected("unsupported command in log input");
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(cmd.dimension)))
             return std::unexpected("command in unknown dimension");
         if (rules_id_ != contracts::player_rules) {

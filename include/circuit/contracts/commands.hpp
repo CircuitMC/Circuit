@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/contracts/animal.hpp>
 #include <circuit/contracts/errors.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <algorithm>
@@ -21,6 +22,9 @@ struct SetBlock {
     BlockPos pos;
     std::uint32_t state{}; // Encoded by the selected rule set's block registry.
     std::optional<Generation> expected_generation; // Rejects a write prepared for an older chunk lifetime.
+    // Reserved command placement has its own history tag. Ordinary
+    // direct writes keep the original behavior and byte representation.
+    bool command_placement{};
     bool operator==(const SetBlock&) const = default;
 };
 // Interaction with a block, as a player's use: toggles a lever, cycles a
@@ -195,6 +199,9 @@ struct PlayerUse {
     // Whether the held item's enchantments spare it the wear of this use
     // (unbreaking: the server's draw; client/ench_unbreaking).
     bool spared{};
+    // Reserved for a recorded wear stream. Zero is a stream, and
+    // a stream cannot be combined with a precomputed spared result.
+    std::optional<std::uint64_t> wear_stream{};
     bool operator==(const PlayerUse&) const = default;
 };
 // The block a player's view meets first: the block, the face it enters and
@@ -240,6 +247,9 @@ struct PlayerBreak {
     bool survival{};
     std::uint8_t slot{hotbar_first}; // the main hand's inventory slot
     bool spared{};
+    // Reserved for a recorded wear stream. Zero is a stream, and
+    // a stream cannot be combined with a precomputed spared result.
+    std::optional<std::uint64_t> wear_stream{};
     bool operator==(const PlayerBreak&) const = default;
 };
 // A player picks up an item entity they touch; applied only once its pickup
@@ -607,7 +617,7 @@ using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, Remo
                                  PlayerDeath, PlayerPresence, LevelsStarted, SetGameRule, SetDayTime, SetWeather, SummonEntity, PlayerUseItem,
                                  SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
                                  SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
-                                 PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak>;
+                                 PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak, SpawnAnimal>;
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.
@@ -620,6 +630,18 @@ struct Command {
     bool operator==(const Command&) const = default;
 };
 
+// These records may be inspected offline. No current rule set executes
+// them, so they must stay out of both live histories and restored ticks.
+[[nodiscard]] constexpr bool reserved_input(const CommandBody& body) noexcept {
+    if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement;
+    if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
+    if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
+    return std::holds_alternative<SpawnAnimal>(body);
+}
+[[nodiscard]] constexpr bool has_reserved_input(const std::vector<Command>& commands) noexcept {
+    return std::ranges::any_of(commands, reserved_input, &Command::body);
+}
+
 // Single-owner (coordinator) queue. Cancellation succeeds only before the
 // command is drained into a tick.
 class CommandQueue {
@@ -629,6 +651,7 @@ public:
     explicit CommandQueue(std::size_t capacity = 65536, std::uint64_t first_admission = 1)
         : capacity_(capacity), next_(first_admission) {}
     Result<std::uint64_t> admit(CommandBody body, DimensionId dimension = DimensionId::overworld) {
+        if (reserved_input(body)) return std::unexpected(ErrorCode::unsupported);
         if (pending_.size() >= capacity_) return std::unexpected(ErrorCode::capacity_exceeded);
         // Records store a game rule's name in at most 64 letters.
         if (const auto* rule = std::get_if<SetGameRule>(&body);
