@@ -34,6 +34,7 @@ const Json& field(const Json& object, std::string_view name, Json::Kind type) {
 struct FlatSettings {
     gameplay::FlatLayers layers;
     std::string biome;
+    std::optional<gameplay::VoidPreset> void_preset{};
 };
 
 FlatSettings parse_flat_settings(std::string_view text) {
@@ -52,15 +53,21 @@ FlatSettings parse_flat_settings(std::string_view text) {
             throw std::invalid_argument("flat layer heights require integer literals");
     }
 
-    // Exact member counts plus all required fields exclude duplicate and unknown keys.
-    if (json->members().size() != 5)
-        throw std::invalid_argument("generator-settings needs exactly biome, lakes, features, structure_overrides and layers");
+    // Empty terrain is explicit. An ordinary choice of the same biome can
+    // still have layers, and omission of the settings selects the legacy floor.
     const auto& biome = field(*json, "biome", Json::Kind::string).as_string();
-    if (field(*json, "lakes", Json::Kind::boolean).as_bool() || field(*json, "features", Json::Kind::boolean).as_bool() ||
-        !field(*json, "structure_overrides", Json::Kind::array).items().empty())
-        throw std::invalid_argument("flat generation does not support lakes, features or structures");
     const auto& layers = field(*json, "layers", Json::Kind::array).items();
-    if (layers.empty()) throw std::invalid_argument("generator-settings needs a nonempty layer list");
+    const bool structures = json->find("structure_overrides") != nullptr;
+    if (json->members().size() != (structures ? 5u : 4u))
+        throw std::invalid_argument("unexpected or duplicate flat generator setting");
+    if (field(*json, "lakes", Json::Kind::boolean).as_bool() || field(*json, "features", Json::Kind::boolean).as_bool() ||
+        (structures && !field(*json, "structure_overrides", Json::Kind::array).items().empty()))
+        throw std::invalid_argument("flat generation does not support lakes, features or structures");
+    if (layers.empty()) {
+        if (biome != "minecraft:the_void") throw std::invalid_argument("empty layers require minecraft:the_void");
+        return {{}, biome, gameplay::VoidPreset{structures}};
+    }
+    if (!structures) throw std::invalid_argument("positive flat layers require empty structure_overrides");
     gameplay::FlatLayers result;
     result.reserve(layers.size());
     for (const auto& layer : layers) {
@@ -139,10 +146,11 @@ void Config::set(std::string_view key, const std::string& value) {
             throw std::invalid_argument("expected a single level-type=minecraft:flat");
         flat_type = true;
     } else if (key == "generator-settings") {
-        if (!flat_layers.empty()) throw std::invalid_argument("duplicate generator-settings");
+        if (void_preset || !flat_layers.empty()) throw std::invalid_argument("duplicate generator-settings");
         auto settings = parse_flat_settings(value);
         flat_layers = std::move(settings.layers);
         flat_biome = std::move(settings.biome);
+        void_preset = settings.void_preset;
     } else if (key == "seed") seed = number<std::uint64_t>(value, 0, INT64_MAX);
     else if (key.starts_with("game-rule.") && key.size() > 10)
         rules[std::string(key.substr(10))] = value == "true" ? 1 : value == "false" ? 0 : number(value, INT32_MIN, INT32_MAX);
@@ -158,16 +166,19 @@ const contracts::VersionBundle& Config::bundle() const {
                                            : contracts::BundleRegistry::select_for_simulation(version);
     if (!selected) throw std::invalid_argument("no executable rules for " + version);
     const auto& b = **selected;
-    const bool has_layers = !flat_layers.empty();
-    if (flat_type != has_layers)
+    if (flat_type != (void_preset || !flat_layers.empty()))
         throw std::invalid_argument("level-type=minecraft:flat and generator-settings must be specified together");
-    if (!has_layers && flat_biome != "minecraft:plains")
-        throw std::invalid_argument("a non-default biome requires explicit flat layers");
-    if (has_layers) {
+    if (!flat_type && flat_biome != "minecraft:plains")
+        throw std::invalid_argument("a non-default biome requires explicit generator settings");
+    if (flat_type) {
+        if (void_preset && (!flat_layers.empty() || flat_biome != "minecraft:the_void"))
+            throw std::invalid_argument("invalid empty generator");
         if (!known_flat_biome(b, flat_biome)) throw std::invalid_argument("unknown flat biome for " + version);
         if (explicit_floor) throw std::invalid_argument("flat layers cannot be combined with floor-y");
-        if (auto column = gameplay::expand_flat_layers(b, flat_layers); !column)
-            throw std::invalid_argument(column.error());
+        if (!void_preset) {
+            if (auto column = gameplay::expand_flat_layers(b, flat_layers); !column)
+                throw std::invalid_argument(column.error());
+        }
     } else if (!b.world.contains_y(floor_y) || !b.world.contains_y(floor_y + 2))
         throw std::invalid_argument("floor-y must leave room for spawn");
     for (const auto& [name, value] : rules)

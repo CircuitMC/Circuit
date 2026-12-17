@@ -30,6 +30,7 @@ struct Config {
 
     std::string builtin_pack{};
     std::string flat_biome{"minecraft:plains"};
+    std::optional<gameplay::VoidPreset> void_preset{};
 
     void set(std::string_view key, const std::string& value);
     [[nodiscard]] const contracts::VersionBundle& bundle() const;

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace circuit::view {
 using namespace contracts;
@@ -25,6 +26,10 @@ bool reachable(const Sessions::Player& p, BlockPos at) {
     const auto e = eye(p);
     const auto x = axis(e.x, at.x), y = axis(e.y, at.y), z = axis(e.z, at.z);
     return x * x + y * y + z * z <= reach(p) * reach(p);
+}
+
+std::uint64_t wear_seed(std::uint64_t seed, PlayerKey key, std::uint64_t admission) {
+    return gameplay::Rng::derive_seed({seed, key.hi, key.lo, admission});
 }
 
 bool wears_on_use(std::uint16_t item) {
@@ -79,58 +84,76 @@ Sessions::Client::Hands& Sessions::Client::hands(std::uint64_t admission) {
         pending_hands->cursor = cursor;
         pending_hands->dragging = dragging;
     }
-    pending_hands->through = admission;
+    pending_hands->through = std::max(pending_hands->through, admission);
     return *pending_hands;
 }
 
-Sessions::Client::Hands& Sessions::Client::menu_hands(std::uint64_t admission) {
-    auto& projected = hands(admission);
-    if (!pending_wear.through) return projected;
-    for (std::size_t i = 0; i < pending_wear.attempts.size(); ++i) {
-        const auto attempts = pending_wear.attempts[i];
+Sessions::Client::Hands& Sessions::project_hands(ConnId id, std::uint64_t admission) {
+    auto& client = clients_.at(id);
+    auto& projected = client.hands(admission);
+    auto& wear = client.pending_wear;
+    if (!wear.through) return projected;
+
+    // A later menu or dig may depend on whether a tool could have broken.
+    // Only then replay the possible charges on the known stack. These
+    // estimates never change the recorded streams or the published slots.
+    const auto key = players_.at(id).key();
+    for (std::size_t i = 0; i < wear.slots.size(); ++i) {
         auto& slot = projected.slots[hotbar_first + i];
-        if (!attempts || !slot) continue;
+        const auto& pending = wear.slots[i];
+        if (!slot || !pending.attempts) continue;
         const auto* info = gameplay::items::info(slot->item);
-        if (!info || slot->damage + attempts >= info->max_damage) slot.reset();
-        else slot->damage += attempts;
+        if (!info) {
+            slot.reset();
+            continue;
+        }
+        auto charges = pending.attempts;
+        if (pending.last) {
+            charges = 0;
+            auto previous = pending.last;
+            while (previous) {
+                const auto it = actions_.find(previous);
+                if (it == actions_.end()) {
+                    slot.reset();
+                    break;
+                }
+                const auto stream = wear_seed(*config_.tool_seed, key, previous);
+                previous = it->second.previous_wear;
+                if (gameplay::spares_durability(*slot, config_.data->game.get(), stream)) continue;
+                ++charges;
+                if (slot->damage + charges >= info->max_damage) break;
+            }
+        }
+        if (!slot || slot->damage + charges >= info->max_damage) slot.reset();
+        else slot->damage += charges;
     }
-    pending_wear = {};
+    wear = {};
     return projected;
 }
 
-bool Sessions::spare_tool(const Player& p, std::uint8_t slot, bool block_use) const {
-    if (!config_.tool_seed || p.profile.game_mode != 0) return false;
-    const auto& held = clients_.at(p.id).tool(slot);
-    if (held.empty() || held.components.empty()) return false;
-    if (block_use && !wears_on_use(held.item)) return false;
-    const auto* info = gameplay::items::info(held.item);
-    if (!info || !info->max_damage) return false;
-
-    // Each action may cost one point. Only the outcome crosses into the
-    // command log. Derive a separate stream so no other draws are shifted.
-    const auto& game = *config_.data->game;
-    const auto key = p.key();
-    auto random = gameplay::Rng::derive({*config_.tool_seed, key.hi, key.lo, commands_.next_admission()});
-    for (const auto& [id, level] : game.enchantments_of(held.components, false)) {
-        const auto it = game.enchantment_effects.find(id);
-        if (level <= 0 || it == game.enchantment_effects.end()) continue;
-        for (const auto& effect : it->second.item_damage) {
-            if (effect.requirement && !effect.requirement->matches(info->name)) continue;
-            const float draw = static_cast<float>(random.next() >> 40) * 0x1p-24f;
-            if (draw < effect.chance.at(level)) return true;
-        }
-    }
-    return false;
-}
-
-void Sessions::admit(CommandBody body, Action&& action) {
+void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined) {
     const auto* click = std::get_if<ContainerClick>(&body);
     const bool creative = click && click->creative;
     const bool closing = std::holds_alternative<CloseContainer>(body);
     const bool recipe = std::holds_alternative<PlaceRecipe>(body);
     const bool menu = config_.tool_seed && (click || closing || recipe || std::holds_alternative<ContainerButton>(body));
-    const auto* digging = std::get_if<PlayerBreak>(&body);
-    const auto* using_item = std::get_if<PlayerUse>(&body);
+    auto* digging = std::get_if<PlayerBreak>(&body);
+    auto* using_item = std::get_if<PlayerUse>(&body);
+    const auto wear = [&](auto* command, bool use) {
+        if (!command || !command->survival || !config_.tool_seed) return;
+        const auto stream = wear_seed(*config_.tool_seed, command->player, commands_.next_admission());
+        // Earlier commands may change the stack even when this view has
+        // no tool in that slot. The player rules resolve it when applied.
+        if (avatars()) {
+            command->wear_stream = stream;
+            return;
+        }
+        const auto& held = clients_.at(action.id).tool(command->slot);
+        if (!use || wears_on_use(held.item))
+            command->spared = gameplay::spares_durability(held, config_.data->game.get(), stream);
+    };
+    wear(digging, false);
+    wear(using_item, true);
     const bool block_use = using_item && using_item->survival && !using_item->spared;
     std::uint8_t worn{};
     if (block_use) worn = using_item->slot;
@@ -138,7 +161,7 @@ void Sessions::admit(CommandBody body, Action&& action) {
     const auto admission = commands_.admit(std::move(body), level);
     if (!admission) throw std::overflow_error("play command admission failed");
     if (menu) {
-        auto& projected = clients_.at(action.id).menu_hands(*admission);
+        auto& projected = project_hands(action.id, *admission);
         if (action.click) projected.click(*action.click, creative);
         else {
             projected.returned(recipe);
@@ -151,9 +174,14 @@ void Sessions::admit(CommandBody body, Action&& action) {
         auto& client = clients_.at(action.id);
         const auto& tool = client.tool(worn);
         const auto* info = gameplay::items::info(tool.item);
-        if (info && info->max_damage && (!block_use || wears_on_use(tool.item))) {
-            auto& attempts = client.pending_wear.attempts[worn - hotbar_first];
-            if (attempts < info->max_damage) ++attempts;
+        const bool can_wear = block_use ? wears_on_use(tool.item)
+            : !avatars() || !mined || tool.item == gameplay::items::shears || gameplay::hardness(*mined) != 0.0f;
+        if (info && info->max_damage && can_wear) {
+            auto& pending = client.pending_wear.slots[worn - hotbar_first];
+            if (avatars() && !tool.components.empty())
+                action.previous_wear = std::exchange(pending.last, *admission);
+            if (pending.attempts < info->max_damage) ++pending.attempts;
+            if (tool.damage + pending.attempts >= info->max_damage) client.pending_wear.may_break = true;
             client.pending_wear.through = *admission;
         }
     }
@@ -175,10 +203,11 @@ std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runti
     return cutoff;
 }
 
-float Sessions::dig_progress(const Player& p, BlockPos at, const runtime::Engine& engine) const {
+float Sessions::dig_progress(const Player& p, gameplay::BlockState state, const runtime::Engine& engine) {
     bool ground = true, submerged = false;
     const auto* data = config_.data ? config_.data->game.get() : nullptr;
     const auto& client = clients_.at(p.id);
+    if (avatars() && client.pending_wear.may_break) project_hands(p.id, client.pending_wear.through);
     const auto slot = static_cast<std::uint8_t>(hotbar_first + p.held);
     const auto& tool = client.tool(slot);
     gameplay::DigEffects effects;
@@ -188,8 +217,8 @@ float Sessions::dig_progress(const Player& p, BlockPos at, const runtime::Engine
         ground = current->avatar->on_ground;
         current->avatar->held = p.held;
         if (client.pending_hands) {
-            // Only the local snapshot changes. Mining attributes and wear
-            // must see the same tools, including a swap before publication.
+            // Estimate mining speed from the latest known hands. The
+            // simulation keeps its own inventory for actual tool damage.
             current->slots[slot] = tool;
             current->slots[offhand_slot] = client.tool(offhand_slot);
         }
@@ -201,8 +230,7 @@ float Sessions::dig_progress(const Player& p, BlockPos at, const runtime::Engine
             engine.block(level, cell.relative(Direction::up)).value_or(gameplay::blocks::air()));
         submerged = height > 0 && cell.y + static_cast<double>(height) > point.y;
     }
-    return gameplay::destroy_progress(engine.block(level, at).value_or(gameplay::blocks::air()),
-                                     tool, ground, submerged, data, effects);
+    return gameplay::destroy_progress(state, tool, ground, submerged, data, effects);
 }
 
 void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& intent,
@@ -286,7 +314,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             const auto* info = gameplay::items::info(item.item);
             if (item.empty() || (info && item.count <= info->max_stack && item.damage <= info->max_damage)) {
                 client.hands(admission).slots[slot] = item;
-                if (slot >= hotbar_first) client.pending_wear.attempts[slot - hotbar_first] = 0;
+                if (slot >= hotbar_first) client.pending_wear.slots[slot - hotbar_first] = {};
             }
         }
         return;
@@ -297,7 +325,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             if (config_.tool_seed) {
                 auto& slots = client.hands(admission).slots;
                 std::swap(slots[hand], slots[offhand_slot]);
-                auto& wear = client.pending_wear.attempts;
+                auto& wear = client.pending_wear.slots;
                 std::swap(wear[hand - hotbar_first], wear[offhand_slot - hotbar_first]);
             }
             return;
@@ -315,7 +343,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             admit(DropItem{p.key(), hand, dig->status == 3, position, velocity}, std::move(action));
             if (config_.tool_seed) {
                 client.hands(admission).slots[hand].reset();
-                client.pending_wear.attempts[hand - hotbar_first] = 0;
+                client.pending_wear.slots[hand - hotbar_first] = {};
             }
             return;
         }
@@ -328,8 +356,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
         if (creative && dig->status != 0) return;
+        std::optional<gameplay::BlockState> mined;
         if (!creative) {
-            const auto progress = dig_progress(p, at, engine);
+            mined = engine.block(level, at).value_or(gameplay::blocks::air());
+            const auto progress = dig_progress(p, *mined, engine);
             if (dig->status == 0) {
                 client.digging = Client::Dig{at, engine.time()};
                 if (progress < 1) return;
@@ -342,7 +372,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             }
             client.digging.reset();
         }
-        admit(PlayerBreak{p.key(), at, !creative, hand, spare_tool(p, hand, false)}, {id, {at}});
+        admit(PlayerBreak{p.key(), at, !creative, hand}, {id, {at}}, mined);
         return;
     } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {
         client.acknowledgements.push_back(use->sequence);
@@ -375,7 +405,6 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
                           cursor(use->cursor_y), cursor(use->cursor_z), yaw};
-        command.spared = spare_tool(p, command.slot, true);
         client.hit = Client::Hit{engine.time(), command.slot, client.items[command.slot].item,
                                  {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
         admit(command, {id, {at, beside}});
@@ -440,9 +469,9 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
             if (!state || state->is(gameplay::BlockType::air) || !reachable(p, at) || p.awaiting_position ||
                 !view_.columns().watching(id, {level, chunk_of(at)})) {
                 request.reset();
-            } else if (dig_progress(p, at, engine) * static_cast<float>(engine.time() - request->start + 1) >= 1) {
+            } else if (dig_progress(p, *state, engine) * static_cast<float>(engine.time() - request->start + 1) >= 1) {
                 const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
-                admit(PlayerBreak{p.key(), at, true, hand, spare_tool(p, hand, false)}, {id, {at}});
+                admit(PlayerBreak{p.key(), at, true, hand}, {id, {at}}, *state);
                 request.reset();
             }
         }

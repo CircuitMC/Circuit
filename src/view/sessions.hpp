@@ -50,8 +50,8 @@ public:
         bool hide_online_players{};
         // Set explicitly when playing a first-generation recording.
         ChunkProjection chunk_projection{ChunkProjection::current};
-        // Wire-input playback can supply a fixed seed. Command replay
-        // already records the exemption on each admitted tool action.
+        // Wire-input playback can supply a fixed seed. Player histories
+        // carry each wear stream. Earlier histories retain the decision.
         std::optional<std::uint64_t> tool_seed{};
         // Fixed overworld biome, resolved against this world's registry at startup.
         std::string flat_biome{default_flat_biome};
@@ -217,15 +217,19 @@ private:
             void returned(bool recipe);
         };
         std::unique_ptr<Hands> pending_hands{};
-        // An attempted use is not proof of wear. Only a later menu operation
-        // needs a bound on whether a hand could have become available.
+        // Bounds follow the stack across swaps. Component-bearing tools
+        // also link to the pending actions that can change the estimate.
         struct Wear {
+            struct Slot {
+                std::uint64_t last{};
+                std::uint16_t attempts{};
+            };
             std::uint64_t through{};
-            std::array<std::uint16_t, contracts::player_slots - contracts::hotbar_first> attempts{};
+            std::array<Slot, contracts::player_slots - contracts::hotbar_first> slots{};
+            bool may_break{};
         } pending_wear{};
         const contracts::ItemStack& tool(std::uint8_t slot) const;
         Hands& hands(std::uint64_t admission);
-        Hands& menu_hands(std::uint64_t admission);
     };
     struct Action {
         net::ConnId id;
@@ -236,6 +240,7 @@ private:
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
         bool dropped{}, closing{}, orb{};
+        std::uint64_t previous_wear{};
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
     void open_window(const Player&, contracts::BlockPos, const runtime::Engine&, net::Outbox&);
@@ -287,11 +292,11 @@ private:
     std::int32_t spawn_radius_{};
     contracts::Vec3 spawn_point(contracts::Vec3 home, const runtime::Engine& engine);
 
-    bool spare_tool(const Player&, std::uint8_t slot, bool block_use) const;
-    float dig_progress(const Player&, contracts::BlockPos, const runtime::Engine&) const;
+    Client::Hands& project_hands(net::ConnId id, std::uint64_t admission);
+    float dig_progress(const Player&, gameplay::BlockState, const runtime::Engine&);
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
                 const runtime::Engine& engine, const Dispatch& fallback);
-    void admit(contracts::CommandBody body, Action&& action);
+    void admit(contracts::CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined = {});
     void correct(const runtime::Engine& engine, net::Outbox& out, net::ConnId to, contracts::BlockPos at);
     void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
     void inventories(const runtime::Engine& engine, net::Outbox& out);

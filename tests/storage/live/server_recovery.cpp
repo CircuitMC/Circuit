@@ -1211,6 +1211,135 @@ bool refuses_start(F&& action) {
     return false;
 }
 
+CIRCUIT_TEST("empty void terrain survives startup, replay, Anvil and later column generation without a floor") {
+    for (const auto* game : {"java-1.21.4", "java-1.21.8"}) for (bool list : {false, true}) {
+        Temp temp;
+        app::Config c;
+        c.version = game;
+        c.world = temp.path / "world";
+        c.sync = 1;
+        c.rules["spawnChunkRadius"] = 0;
+        c.flat_type = true;
+        c.void_preset = gameplay::VoidPreset{list};
+        c.flat_biome = "minecraft:the_void";
+        const auto& bundle = c.bundle();
+        const auto data = server::load_server_data(bundle, {}).value();
+        constexpr auto level = DimensionId::overworld;
+        const Vec3 spawn{8.5, -64, 8.5};
+        const auto terrain = [&](World& w, int x) {
+            require(w.void_preset() && w.flat_biome() == c.flat_biome && w.spawn() == spawn, "preserve minimum-height spawn and biome");
+            for (int y = -64; y < 320; ++y)
+                require(w.engine().block(level, {x, y, 0}) == blocks::air(), "empty generated column");
+        };
+        WorldDump expected;
+        {
+            World w(c, data, World::Open::play);
+            w.commands().admit(ticket(1000, {}, 0)).value();
+            w.advance();
+            terrain(w, 0);
+            w.save(1001);
+            w.commands().admit(ticket(1001, {3, 0}, 0)).value();
+            w.advance();
+            terrain(w, 48);
+            expected = w.engine().dump();
+        }
+        storage::PosixFilesystem fs;
+        {
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(bundle.rules->id));
+            const auto recovered = dir.recover().value().value();
+            const auto& bytes = recovered.checkpoint.extras.at("circuit:server");
+            require(bytes.front() == std::byte{8} && bytes.back() == (list ? std::byte{1} : std::byte{}) && recovered.inputs.size() == 1,
+                    "preserve generator and structure flag before the first journal-only access");
+        }
+        const auto manifest = fs.read_file(c.world / "manifest").value();
+        app::Config bare;
+        bare.version = game;
+        bare.world = c.world;
+        auto conflicting = c;
+        conflicting.void_preset = gameplay::VoidPreset{!list};
+        auto solid = c;
+        solid.void_preset.reset();
+        solid.flat_layers = {{"minecraft:stone", 1}};
+        auto floor = bare;
+        floor.explicit_floor = true;
+        for (auto& bad : {conflicting, solid, floor})
+            require(refuses_start([&] { World rejected(bad, data, World::Open::play); }) &&
+                    fs.read_file(c.world / "manifest").value() == manifest, "refuse a new generator before replay");
+        {
+            World w(bare, data, World::Open::play);
+            require(w.engine().dump() == expected, "the first new column is reconstructed from the journal");
+            terrain(w, 48);
+            w.save(1002);
+        }
+        const auto target = temp.path / "export";
+        {
+            World w(bare, data, World::Open::existing);
+            w.export_to(target);
+        }
+        for (auto bad : {conflicting, solid, floor}) {
+            bad.world = temp.path / "refused";
+            require(refuses_start([&] { app::import_from(bad, data, target, false); }) &&
+                    !std::filesystem::exists(bad.world), "import conflict before publication");
+        }
+        bare.world = temp.path / "import";
+        auto report = app::import_from(bare, data, target, false);
+        require(report.void_preset == c.void_preset && report.flat_layers.empty() && report.flat_biome == c.flat_biome &&
+                report.spawn == BlockPos{8, -65, 8}, "preserve the empty generator across conversion");
+        World w(bare, data, World::Open::play);
+        w.commands().admit(ticket(2000, {6, 0}, 0)).value();
+        w.advance();
+        terrain(w, 96);
+    }
+}
+
+CIRCUIT_TEST("empty void metadata rejects a forged floor, spawn, biome, experiment or structure flag") {
+    for (const auto* game : {"java-1.21.4", "java-1.21.8"}) {
+        app::Config c;
+        c.version = game;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        const auto base = anvil_checkpoint(c, 0);
+        const auto bytes = [&](int floor, int y, std::string_view biome, int count = 0, std::string_view pack = {}) {
+            protocol::Writer w;
+            w.varint(8).i32(floor).i32(8).i32(y).i32(8).i64(1).i32(1000).string(data.fingerprint(), 64)
+                .boolean(true).varint(count);
+            if (count) w.string("minecraft:stone", 64).varint(1);
+            w.string(biome, 64).string(pack, 64).boolean(true);
+            return w.take();
+        };
+        const auto verify = [&](protocol::Bytes metadata, bool ok) {
+            Temp temp;
+            c.world = temp.path;
+            auto snapshot = base;
+            snapshot.extras["circuit:server"] = std::move(metadata);
+            write_snapshot(c, std::move(snapshot));
+            storage::PosixFilesystem fs;
+            const auto before = fs.read_file(c.world / "manifest").value();
+            const bool refused = refuses_start([&] { World w(c, data, World::Open::play); });
+            require(refused != ok && (ok || fs.read_file(c.world / "manifest").value() == before),
+                    "check the complete generator before publishing a checkpoint");
+        };
+        const auto name = "minecraft:the_void";
+        const auto good = bytes(-65, -65, name);
+        verify(good, true);
+        verify(bytes(-64, -65, name), false);
+        verify(bytes(-65, INT32_MAX, name), false);
+        verify(bytes(-65, INT32_MIN, name), false);
+        verify(bytes(-65, -66, name), false);
+        verify(bytes(-65, -64, name), false);
+        verify(bytes(-65, -65, "minecraft:plains"), false);
+        verify(bytes(-65, -65, name, 1), false);
+        verify(bytes(-65, -65, name, 0, "unknown"), false);
+        auto damaged = good;
+        damaged.back() = std::byte{2};
+        verify(damaged, false);
+        damaged.pop_back();
+        verify(damaged, false);
+        damaged = good;
+        damaged.push_back(std::byte{});
+        verify(damaged, false);
+    }
+}
+
 CIRCUIT_TEST("built-in pack selection and deferred startup cannot publish an unverified world") {
     Temp temp;
     app::Config c;
@@ -1256,13 +1385,17 @@ CIRCUIT_TEST("built-in packs persist the generator, stack and release across rep
     for (const bool recent : {false, true}) {
         const auto* jar = official_jar(recent ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
         if (!jar) continue;
-        for (const std::string name : {"minecart_improvements", "redstone_experiments", "trade_rebalance"}) {
+        for (const bool empty : {false, true}) for (const std::string name : {"minecart_improvements", "redstone_experiments", "trade_rebalance"}) {
             Temp temp;
             auto c = app::parse_config("builtin-pack=" + name + "\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
             c.version = recent ? "java-1.21.8" : "java-1.21.4";
             c.packs.vanilla_jar = jar;
             c.world = temp.path / "world";
-            if (name != "minecart_improvements") {
+            if (empty) {
+                c.flat_type = true;
+                c.flat_biome = "minecraft:the_void";
+                c.void_preset = gameplay::VoidPreset{name == "trade_rebalance"};
+            } else if (name != "minecart_improvements") {
                 c.flat_type = true;
                 c.flat_layers = {{"minecraft:stone", 4}};
                 if (name == "trade_rebalance") c.flat_biome = "minecraft:desert";
@@ -1290,7 +1423,8 @@ CIRCUIT_TEST("built-in packs persist the generator, stack and release across rep
             {
                 storage::WorldDirectory dir(fs, c.world, c.version, std::string(bundle.rules->id));
                 const auto recovered = dir.recover().value().value();
-                require(recovered.checkpoint.extras.at("circuit:server").front() == std::byte{7} && recovered.inputs.size() == 1,
+                require(recovered.checkpoint.extras.at("circuit:server").front() == (empty ? std::byte{8} : std::byte{7}) &&
+                        recovered.inputs.size() == 1,
                         "experimental application header and one journalled tick");
             }
             app::Config reopen;
@@ -1308,7 +1442,7 @@ CIRCUIT_TEST("built-in packs persist the generator, stack and release across rep
                 World w(reopen, World::Open::existing);
                 const auto data = w.loaded_data();
                 require(data && data->experiment() == name && data->fingerprint() == prepared->fingerprint() &&
-                        w.engine().dump() == expected && w.flat_biome() == c.flat_biome,
+                        w.engine().dump() == expected && w.flat_biome() == c.flat_biome && w.void_preset() == empty,
                         "saved identity supplies the selection before recovery");
                 const auto report = w.export_to(target);
                 require(report.experiment && report.experiment->name == name &&
@@ -1327,6 +1461,7 @@ CIRCUIT_TEST("built-in packs persist the generator, stack and release across rep
                     !std::filesystem::exists(c.world), "prepared data alone cannot opt in an import");
             const auto report = app::import_from(c, *prepared, target, false);
             require(report.experiment && report.experiment->name == name && report.flat_biome == c.flat_biome &&
+                    report.void_preset == c.void_preset &&
                     report.experiment->fingerprint == prepared->fingerprint(), "imported verified identity");
             reopen.world = c.world;
             wrong.world = c.world;
@@ -1338,7 +1473,8 @@ CIRCUIT_TEST("built-in packs persist the generator, stack and release across rep
                     fs.read_file(c.world / "manifest").value() == before, "same protection with an empty WAL");
             World imported(reopen, *prepared, World::Open::existing);
             const auto second = imported.export_to(temp.path / "second");
-            require(imported.flat_biome() == c.flat_biome && second.experiment && second.experiment->name == name &&
+            require(imported.void_preset() == empty && imported.flat_biome() == c.flat_biome &&
+                    second.experiment && second.experiment->name == name &&
                     second.experiment->fingerprint == prepared->fingerprint(), "immediate second export retains the selection");
         }
     }
