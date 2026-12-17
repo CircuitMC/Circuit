@@ -307,8 +307,15 @@ private:
     void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
     void inventories(const runtime::Engine& engine, net::Outbox& out);
     using PickupRemovals = std::vector<EntityView::Removal>;
-    void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots);
-    void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered);
+    struct PistonAction {
+        std::size_t event;
+        contracts::Direction facing;
+        std::vector<std::pair<std::vector<net::ConnId>, net::Frame>> after;
+    };
+    void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
+                 std::span<const PistonAction> pistons);
+    void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
+                std::vector<PistonAction>& pistons);
     void relocate(net::ConnId id, contracts::Vec3 previous, std::optional<contracts::Vec3> next);
     [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance) const;
     [[nodiscard]] server::WireStack stack(const contracts::ItemStack& item) const;
