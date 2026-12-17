@@ -679,7 +679,7 @@ bool honey_slide(RuleContext& ctx, contracts::Vec3 position, contracts::Vec3& ve
 std::vector<registry::Box> moving_block_boxes(RuleContext& ctx, BlockPos pos);
 
 // The box of an entity (items and snowballs: 0.25 wide and tall; arrows
-// 0.5; falling blocks and primed TNT 0.98).
+// 0.5; falling blocks and primed TNT 0.98). Animal sizes depend on age.
 [[nodiscard]] physics::Aabb entity_box(const Entity& e);
 // Ids of entities whose box intersects `area` (faces that only touch do
 // not), ascending.

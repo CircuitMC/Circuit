@@ -140,6 +140,9 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
 }
 
 void StrictWorld::restore(const WorldDump& state) {
+    for (const auto& level : state.levels)
+        for (const auto& e : level.entities)
+            if (!e.has_active_kind()) invalid("invalid or inactive entity kind");
     if (!gameplay::valid_avatars(state, bundle().rules->id == contracts::player_rules)) invalid("player avatar");
     if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);

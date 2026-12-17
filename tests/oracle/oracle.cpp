@@ -281,6 +281,9 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
+    for (const auto& level : state.levels)
+        for (const auto& e : level.entities)
+            if (!e.has_active_kind()) bad("invalid or inactive entity kind");
     if (!gameplay::valid_avatars(state, bundle_.rules->id == contracts::player_rules)) bad("player avatar");
     if (contracts::persistent_rules(bundle_.rules->id)) identities_.emplace(state);
     else if (state.has_entity_identity()) bad("persistent entity identities require newer rules");

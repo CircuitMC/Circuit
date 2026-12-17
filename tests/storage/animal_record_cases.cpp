@@ -1,0 +1,281 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/storage/columns.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include "memory_fs.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/protocol/framing.hpp>
+#include <circuit/protocol/codec.hpp>
+#include <circuit/storage/world_directory.hpp>
+#include <limits>
+#include <set>
+#include <stdexcept>
+
+namespace {
+using namespace circuit::test;
+namespace storage = circuit::storage;
+namespace protocol = circuit::protocol;
+using storage::Checkpoint;
+using storage::WorldDirectory;
+using protocol::Bytes;
+constexpr auto ow = DimensionId::overworld;
+constexpr auto nether = DimensionId::the_nether;
+constexpr auto releases = {"java-1.21.4", "java-1.21.8"};
+constexpr circuit::entity::Uuid ns{17, 19};
+const Path root = "/animals";
+
+Checkpoint initial(const char* id, EntityKind kind = EntityKind::chicken) {
+    Checkpoint c{id, std::string(player_rules), 7, {}, {}};
+    c.state.entity_namespace = ns;
+    c.state.next_entity_id = 3;
+    auto& level = c.state.level(ow);
+    level.chunks.push_back({{-1, 0}, 1, ChunkLevel::unloaded, 34, 34});
+    level.chunks.push_back({{0, 0}, 1, ChunkLevel::unloaded, 34, 34});
+    auto& e = level.entities.emplace_back(kind);
+    e.position = {-0.25, -64, 1};
+    e.id = {1};
+    e.uuid = {31, 41};
+    e.seeded = true;
+    e.own_random = (std::uint64_t{1} << 48) - 1;
+    e.returns = 3;
+    e.animal() = {{INT32_MIN, INT32_MAX, {}, true}, true};
+    if (kind == EntityKind::chicken) e.animal().timers.egg_lay_time = -123456;
+    auto& item = level.entities.emplace_back();
+    item.position = {1, 0, 1};
+    item.id = {2};
+    item.uuid = {37, 43};
+    item.item().stack = {items::stone, 1};
+    return c;
+}
+
+void same(const Checkpoint& expected, const Checkpoint& actual) {
+    require(expected == actual && digest(expected.state) == digest(actual.state), "all fields including persistent identities");
+}
+
+Bytes reseal(Bytes bytes) {
+    bytes.resize(bytes.size() - 32);
+    const auto hex = storage::sha256_hex(bytes);
+    for (std::size_t i = 0; i < hex.size(); i += 2) bytes.push_back(std::byte(std::stoi(hex.substr(i, 2), nullptr, 16)));
+    return bytes;
+}
+
+// Format 13 introduced the first explicit entity kind. A raw checkpoint
+// can reach finish_checkpoint without going through the current writer.
+Bytes legacy_entity(const char* id, std::string_view rules, EntityKind kind) {
+    protocol::Writer body;
+    body.varlong(0).varlong(2).varlong(0).varint(0).varlong(0); // tick, IDs, rules, day time
+    body.varint(0).varint(0).varint(0).u8(0).i32(0).i32(0); // weather
+    body.varint(1).u8(0).varlong(0).varlong(0).varlong(0).varlong(5).varint(0); // one level
+    body.varint(1).i32(0).i32(0).varint(1).u8(0).u8(34).u8(34).varlong(0).varlong(0).varint(0); // column
+    body.varint(0).varint(1).varlong(1).u8(static_cast<std::uint8_t>(kind)); // one entity
+    body.f64(0.25).f64(4).f64(1).f64(0).f64(0).f64(0);
+    Bytes empty;
+    write_patch(empty, {});
+    body.u16(items::stone).u8(1).u16(0).raw(empty).varint(0).varlong(0).boolean(false).u16(0);
+    body.varint(0).varint(0).varint(0).varint(0).varint(0); // ticks, events, tickets, players, extras
+    const auto data = protocol::deflate_bytes(body.bytes());
+    protocol::Writer header;
+    header.raw(protocol::as_bytes(std::string_view{"CIRCKPT\0", 8})).i32(13).string(id, 64).string(rules, 128).string(registry::id(), 64);
+    header.i64(7).i64(0).i64(static_cast<std::int64_t>(body.bytes().size())).i64(static_cast<std::int64_t>(data.size())).raw(data);
+    auto bytes = header.take();
+    bytes.resize(bytes.size() + 32);
+    return reseal(std::move(bytes));
+}
+
+CIRCUIT_TEST("stationary animal tags cannot enter a raw legacy checkpoint") {
+    for (auto id : releases) {
+        const std::string rules((**BundleRegistry::select_for_simulation(id)).rules->id);
+        MemoryFilesystem fs;
+        WorldDirectory dir(fs, root, id, rules);
+        for (auto kind : {EntityKind::chicken, EntityKind::cow, EntityKind::sheep}) {
+            const auto invalid = legacy_entity(id, rules, kind);
+            require(!storage::decode_checkpoint(invalid) && !dir.finish_checkpoint(dir.begin_checkpoint(0).value(), invalid) &&
+                    !fs.exists(root / "manifest"), "reject unsupported tags before publication");
+        }
+        const auto bytes = legacy_entity(id, rules, EntityKind::item);
+        dir.finish_checkpoint(dir.begin_checkpoint(0).value(), bytes).value();
+        auto disk = fs.crashed();
+        const auto saved = WorldDirectory(disk, root, id, rules).recover().value().value();
+        same(storage::decode_checkpoint(bytes).value(), saved.checkpoint);
+    }
+}
+
+CIRCUIT_TEST("stationary animal checkpoints wrap only player snapshots and preserve independent markers") {
+    using namespace storage::detail;
+    for (auto id : releases) for (auto kind : {EntityKind::chicken, EntityKind::cow, EntityKind::sheep})
+        for (bool sparse : {false, true}) for (bool rotated : {false, true}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+            auto c = initial(id, kind);
+            if (rotated) c.state.level(ow).entities.back().item().rotation.yaw = -0.0f;
+            if (sparse) c.state.level(nether).sequences.emplace_back("minecraft:blocks/stone", RandomSequence{17, 42});
+            const auto bytes = storage::encode_checkpoint(c);
+            std::size_t offset = 11;
+            require(bytes.at(offset) == std::byte{58}, "animal marker is outermost");
+            if (sparse) require(bytes.at(offset += 4) == std::byte{57}, "sparse sequence marker");
+            if (rotated) require(bytes.at(offset += 4) == std::byte{56}, "rotation marker");
+            require(bytes.at(offset + 4) == std::byte{55}, "v14 base");
+            same(c, storage::decode_checkpoint(bytes).value());
+
+            std::vector<std::vector<storage::ColumnSections>> sections(c.state.levels.size());
+            sections[0].resize(2);
+            storage::SectionCache cache;
+            require(storage::encode_checkpoint(c, sections, bundle, &cache) == bytes, "section snapshots use the same layout");
+            auto stripped = bytes;
+            stripped.erase(stripped.begin() + 8, stripped.begin() + 12);
+            require(!storage::decode_checkpoint(reseal(stripped)), "older layouts never accept these kinds");
+            auto duplicate = bytes;
+            duplicate.insert(duplicate.begin() + 8, bytes.begin() + 8, bytes.begin() + 12);
+            require(!storage::decode_checkpoint(reseal(duplicate)), "duplicate marker");
+            for (auto wrong : {53, 54}) {
+                auto invalid = bytes;
+                invalid[offset + 4] = std::byte(wrong);
+                require(!storage::decode_checkpoint(reseal(invalid)), "invalid base");
+            }
+            auto& saved = c.state.level(ow).entities;
+            const auto uuid = saved.front().uuid;
+            const auto stream = saved.front().own_random;
+            saved.front().id = {c.state.next_entity_id++};
+            saved.front().returns = 0;
+            std::ranges::reverse(saved);
+            const auto again = storage::decode_checkpoint(storage::encode_checkpoint(c)).value();
+            same(c, again);
+            const auto& returned = again.state.overworld().entities.back();
+            require(returned.uuid == uuid && returned.own_random == stream, "a logical rekey never reseeds the animal");
+            saved.pop_back();
+            require(storage::encode_checkpoint(c) == encode_header(c, {55, rotated, sparse}), "last animal removes only 58");
+            require(!storage::decode_checkpoint(encode_header(c, {55, rotated, sparse, true})), "superfluous animal marker");
+        }
+}
+
+CIRCUIT_TEST("stationary animal checkpoints reject invalid records before directory publication") {
+    for (auto id : releases) {
+        const auto reject = [&](auto mutate) {
+            auto c = initial(id);
+            mutate(c, c.state.level(ow).entities.front());
+            bool refused = false;
+            try { storage::encode_checkpoint(c); }
+            catch (const std::invalid_argument&) { refused = true; }
+            require(refused, "direct writer rejects invalid animal");
+            MemoryFilesystem fs;
+            WorldDirectory dir(fs, root, id, c.rules_id, c.state.entity_namespace);
+            require(!dir.checkpoint(c) && !dir.checkpoint_columns(c) && !fs.exists(root / "manifest"),
+                    "no invalid state in a manifest");
+        };
+        reject([](auto& c, auto&) { c.rules_id = identity_rules; });
+        reject([](auto& c, auto&) { c.rules_id = BundleRegistry::select_for_simulation(c.bundle_id).value()->rules->id; });
+        reject([](auto& c, auto&) { c.state.entity_namespace.reset(); });
+        reject([](auto& c, auto&) { c.bundle_id = "missing"; });
+        reject([](auto&, auto& e) { e.uuid = {}; });
+        reject([](auto&, auto& e) { e.kind = EntityKind::cow; });
+        reject([](auto&, auto& e) { e.returns = 0; e.position.x = 16.25; }); // adjacent waiting slot
+        reject([](auto&, auto& e) { e.position.x = std::numeric_limits<double>::quiet_NaN(); });
+        reject([](auto&, auto& e) { e.position.y = 320; });
+        reject([](auto&, auto& e) { e.last_tick = 1; });
+        reject([](auto& c, auto& e) { c.state.time = e.returns; });
+        reject([](auto&, auto& e) { e.animal().timers.egg_lay_time.reset(); });
+        reject([](auto&, auto& e) { e.animal().no_gravity = false; });
+        reject([](auto&, auto& e) { e.velocity.z = 1; });
+        reject([](auto&, auto& e) { e.seeded = false; e.own_random = 0; });
+        auto c = initial(id);
+        c.state.level(ow).dimension = nether;
+        require(!storage::detail::saving_format(c), "the Nether rejects overworld-only heights");
+        c.state.level(nether).entities.front().position.y = 255.75;
+        same(c, storage::decode_checkpoint(storage::encode_checkpoint(c)).value());
+    }
+}
+
+CIRCUIT_TEST("stationary animal columns validate their own marker and all timer flags") {
+    using namespace storage::detail;
+    for (auto id : releases) {
+        auto c = initial(id);
+        auto& l = c.state.level(ow);
+        l.chunks.pop_back();
+        l.entities.back().position.x = -1;
+        l.entities.back().item().rotation.pitch = 1.5f;
+        const auto saved = encode_column(l, 55);
+        const ChunkKey key{ow, {-1, 0}};
+        require(saved[11] == std::byte{58} && saved[15] == std::byte{56} && saved[19] == std::byte{55} &&
+                decode_column(saved, key, 55) == l, "mixed typed column");
+        auto wrong = saved;
+        wrong[15] = std::byte{57};
+        require(!decode_column(wrong, key, 55), "no sparse marker on a column");
+        auto stripped = saved;
+        stripped.erase(stripped.begin() + 8, stripped.begin() + 12);
+        require(!decode_column(stripped, key, 55), "reject an unmarked column");
+        const auto record = protocol::Writer{}.i32(INT32_MIN).i32(INT32_MAX).u8(1).u8(1).u8(1).i32(-123456).take();
+        for (int field : {8, 9, 10}) for (int bad : {0, 2}) {
+            auto invalid = saved;
+            const auto at = std::ranges::search(invalid, record);
+            require(!at.empty(), "complete animal record");
+            at.begin()[field] = std::byte(bad);
+            require(!decode_column(invalid, key, 55), "invalid flag or wrong egg presence");
+        }
+    }
+}
+
+CIRCUIT_TEST("stationary animal generations retain the marker when every column is reused") {
+    using namespace storage::detail;
+    for (auto id : releases) {
+        auto c = initial(id);
+        c.state.level(ow).entities.back().item().rotation.pitch = -0.0f;
+        c.state.level(nether).sequences.emplace_back("minecraft:blocks/stone", RandomSequence{17, 42});
+        MemoryFilesystem fs;
+        std::set<std::string> damaged;
+        const std::set<ChunkKey> none, first{{ow, {-1, 0}}};
+        const auto stage = [&](const ColumnIndex& old, const std::set<ChunkKey>* dirty) {
+            return stage_columns(fs, root, 1, c, old, dirty, damaged).value();
+        };
+        const auto check = [&](const storage::detail::Generation& g, int marker) {
+            const auto header = std::ranges::search(g.bytes, protocol::as_bytes("CIRCKPT"));
+            require(!header.empty() && header.begin()[11] == std::byte(marker), "marker visible before reading columns");
+            ColumnIndex index;
+            bool unsupported{};
+            same(c, load_columns(fs, root, 1, g.bytes, 55, index, unsupported, damaged).value());
+        };
+        const auto original = stage({}, nullptr);
+        check(original, 58);
+        const auto writes = fs.writes().size();
+        const auto reused = stage(original.columns, &none);
+        require(reused.bytes == original.bytes && fs.writes().size() == writes, "unchanged immutable slots");
+        check(reused, 58);
+        auto& saved = c.state.level(ow).entities;
+        saved.front().animal().timers.egg_lay_time = 0;
+        const auto updated = stage(reused.columns, &first);
+        require(updated.columns.at({ow, {}}) == original.columns.at({ow, {}}) &&
+                updated.columns.at({ow, {-1, 0}}) != original.columns.at({ow, {-1, 0}}), "only the timer's column changes");
+        check(updated, 58);
+        saved.erase(saved.begin());
+        check(stage(updated.columns, &first), 57);
+    }
+}
+
+CIRCUIT_TEST("stationary animal recovery keeps the v14 WAL and falls back on ordinary damage") {
+    for (auto id : releases) for (bool columns : {false, true}) {
+        auto c = initial(id, EntityKind::sheep);
+        const auto older = c;
+        const auto directory = [&](MemoryFilesystem& fs) { return WorldDirectory(fs, root, id, c.rules_id, ns); };
+        MemoryFilesystem fs;
+        {
+            auto dir = directory(fs);
+            const auto save = [&] { return columns ? dir.checkpoint_columns(c) : dir.checkpoint(c); };
+            save().value();
+            dir.append({1, {}}, true).value();
+            c.state.time = 1;
+            save().value();
+            dir.append({2, {}}, true).value();
+        }
+        auto fresh = fs.crashed();
+        const auto current = directory(fresh).recover().value().value();
+        same(c, current.checkpoint);
+        require(current.inputs == std::vector<TickInput>{{2, {}}} && current.notes.empty(), "only the tail follows the snapshot");
+        const auto name = columns ? "gen-00000000000000000001-0000000002.bin" : "ckpt-00000000000000000001-0000000002.bin";
+        auto damaged = fs.crashed();
+        auto* bytes = damaged.bytes(root / name);
+        require(bytes && !bytes->empty(), "current generation present");
+        bytes->back() ^= std::byte{1};
+        const auto earlier = directory(damaged).recover().value().value();
+        same(older, earlier.checkpoint);
+        require(earlier.inputs == std::vector<TickInput>{{1, {}}, {2, {}}} && !earlier.notes.empty(), "restore the older WAL prefix");
+    }
+}
+} // namespace

@@ -206,7 +206,7 @@ std::string text(const std::pair<BlockPos, BlockEntity>& b) {
 }
 std::string text(const Entity& e) {
     const auto fields = e.fields();
-    return std::format("entity {} {} uuid={:016x}{:016x} pos=({},{},{}) vel=({},{},{}) ticks={} stack={}x{}/{} age={} last_tick={} ground={} pickup_delay={} "
+    auto result = std::format("entity {} {} uuid={:016x}{:016x} pos=({},{},{}) vel=({},{},{}) ticks={} stack={}x{}/{} age={} last_tick={} ground={} pickup_delay={} "
                        "returns={} carried={:#x} fall_time={} fuse={} health={} in_ground={} life={} fire={} variant={} status={} last_dy={} in_water={} piston_tick={} piston_push=({},{},{}) yaw={} flipped={} fall_distance={} "
                        "experience={}x{} own_random={}:{:#x} item_rotation=({},{})",
                        e.id.value, entity_kind_name(e.kind), e.uuid.high, e.uuid.low, e.position.x, e.position.y, e.position.z, e.velocity.x, e.velocity.y,
@@ -214,6 +214,12 @@ std::string text(const Entity& e) {
                        fields.pickup_delay, e.returns, fields.carried.raw(), fields.fall_time, fields.fuse, fields.health, fields.in_ground, fields.life, fields.fire, fields.variant, fields.status, fields.last_dy, fields.in_water, e.piston_tick,
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
+    if (fields.animal) {
+        const auto& t = fields.animal->timers;
+        result += std::format(" animal_age={} in_love={} egg_lay_time={} no_ai={} no_gravity={}", t.age, t.in_love,
+                              t.egg_lay_time ? std::to_string(*t.egg_lay_time) : "none", t.no_ai, fields.animal->no_gravity);
+    }
+    return result;
 }
 std::string text(const LevelDump::PendingTick& t) {
     return std::format("tick list={} {} block={} due={} priority={} suborder={}", static_cast<int>(t.list),
@@ -449,6 +455,15 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(UINT64_MAX);
                 h.add(bits);
             }
+            if (fields.animal) {
+                const auto& t = fields.animal->timers;
+                h.add(static_cast<std::uint32_t>(t.age));
+                h.add(static_cast<std::uint32_t>(t.in_love));
+                h.add(t.egg_lay_time.has_value());
+                h.add(static_cast<std::uint32_t>(t.egg_lay_time.value_or(0)));
+                h.add(t.no_ai);
+                h.add(fields.animal->no_gravity);
+            }
         }
         h.add(l.ticks.size());
         for (const auto& t : l.ticks) {
@@ -542,6 +557,27 @@ struct Entity::Legacy {
     float yaw;
 };
 
+namespace {
+constexpr std::size_t slot(EntityKind kind) { return static_cast<std::size_t>(kind) - 1; }
+
+auto& animal_payload(EntityKind kind, auto& payload) {
+    switch (kind) {
+    case EntityKind::chicken: return std::get<slot(EntityKind::chicken)>(payload);
+    case EntityKind::cow: return std::get<slot(EntityKind::cow)>(payload);
+    case EntityKind::sheep: return std::get<slot(EntityKind::sheep)>(payload);
+    default: throw std::bad_variant_access{};
+    }
+}
+
+bool stationary_animal(const EntityHeader& e, contracts::AnimalSpecies species, const AnimalPayload& payload) {
+    return payload.no_gravity && e.seeded && e.velocity == Vec3{} && !e.piston_tick && e.piston_push == Vec3{} &&
+           e.fall_distance == 0 && animal::valid({species, payload.timers, e.own_random});
+}
+} // namespace
+
+AnimalPayload& Entity::animal() { return animal_payload(kind, payload_); }
+const AnimalPayload& Entity::animal() const { return animal_payload(kind, payload_); }
+
 void Entity::set_kind(EntityKind k) {
     switch (k) {
     case EntityKind::item: payload_.emplace<ItemPayload>(); break;
@@ -552,6 +588,9 @@ void Entity::set_kind(EntityKind k) {
     case EntityKind::minecart: payload_.emplace<MinecartPayload>(); break;
     case EntityKind::boat: payload_.emplace<BoatPayload>(); break;
     case EntityKind::experience_orb: payload_.emplace<OrbPayload>(); break;
+    case EntityKind::chicken: payload_.emplace<slot(EntityKind::chicken)>(); break;
+    case EntityKind::cow: payload_.emplace<slot(EntityKind::cow)>(); break;
+    case EntityKind::sheep: payload_.emplace<slot(EntityKind::sheep)>(); break;
     default: throw std::invalid_argument("entity kind");
     }
     kind = k;
@@ -620,6 +659,9 @@ EntityFields Entity::fields() const {
         f.variant = boat().variant;
         f.status = boat().status;
         break;
+    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
+        f.animal = animal();
+        break;
     }
     return f;
 }
@@ -636,6 +678,12 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     case EntityKind::snowball: break;
     case EntityKind::minecart: next.minecart() = {f.in_water, f.yaw, f.flipped}; break;
     case EntityKind::boat: next.boat() = {f.variant, f.status, f.last_dy}; break;
+    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
+        if (!f.animal || !stationary_animal(*this, *animal_species(k), *f.animal)) return false;
+        // These records have no legacy encodings with inactive metadata.
+        if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
+        next.animal() = *f.animal;
+        break;
     }
     // An inactive stack with actual contents or a nonzero foreign field
     // cannot be represented by this kind. Reject it before discarding data.
@@ -700,6 +748,9 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         if (!std::isfinite(e.minecart().yaw) || std::abs(e.minecart().yaw) >= 360.0f) return "minecart yaw";
         break;
     case EntityKind::snowball: break;
+    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
+        if (!stationary_animal(e, *animal_species(e.kind), e.animal())) return "stationary animal state";
+        break;
     }
     return std::nullopt;
 }
