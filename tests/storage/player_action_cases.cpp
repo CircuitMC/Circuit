@@ -632,4 +632,40 @@ CIRCUIT_TEST("an offhand use at the last durability point follows the stack at e
         w.recover();
     }
 }
+CIRCUIT_TEST("automatic animal use reads the live hand and keeps bucket and food histories distinct") {
+    constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
+    constexpr PlayerUseAnimal use{who, {1}, 0, true}, bucket_only{who, {1}};
+    constexpr PlayerFeedAnimal feed_only{who, {1}};
+    const ItemStack bucket{items::bucket, 1}, milk{items::milk_bucket, 1}, wheat{items::wheat, 1};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SpawnAnimal{AnimalSpecies::cow, at},
+                SetPlayerSlot{who, 36, {items::wheat, 3}}, SetPlayerSlot{who, 37, bucket},
+                bucket_only, use, PlayerResume{who, 1}, feed_only, use, use});
+        auto inv = w.server->player(who).value();
+        require(inv.slots[36] == ItemStack{items::wheat, 2} && inv.slots[37] == milk && inv.avatar->held == 1 &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 3, "only the requested actions succeeded");
+        const auto& cow = w.saved.state.overworld().entities.front().animal();
+        require(cow.love_cause == who && cow.timers.in_love == 599, "feed before switching to a bucket");
+        w.recover();
+        constexpr PlayerUseAnimal sheep{who, {2}, 0, true}, chicken{who, {3}, 1, true};
+        w.step({SpawnAnimal{AnimalSpecies::sheep, at, -400}, SpawnAnimal{AnimalSpecies::chicken, at, 0, 0, 6800},
+                SetPlayerSlot{who, 37, bucket}, SetPlayerSlot{who, offhand_slot, {items::wheat_seeds, 2}},
+                sheep, PlayerResume{who, 0}, sheep, sheep, chicken, chicken});
+        inv = w.server->player(who).value();
+        const auto& live = w.saved.state.overworld().entities;
+        require(inv.slots[36].empty() && inv.slots[37] == bucket && inv.slots[offhand_slot] == ItemStack{items::wheat_seeds, 1},
+                "two servings for the juvenile and one for the adult chicken");
+        require(live.at(1).animal().timers.age == -339 && live.at(1).animal().forced_age == 60 &&
+                live.at(2).animal().timers.in_love == 599 && live.at(2).animal().love_cause == who &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 2, "each use sees previous changes");
+        w.recover();
+        w.step({SetPlayerSlot{who, 36, wheat}, SetPlayerSlot{who, offhand_slot, bucket}, chicken,
+                SetPlayerSlot{who, 36, named(items::wheat, 1, "custom", 0, w.bundle.protocol)}, sheep});
+        inv = w.server->player(who).value();
+        require(inv.slots[36].count == 1 && inv.slots[offhand_slot] == bucket &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 2, "no other hand or custom food fallback");
+        w.recover();
+    }
+}
 } // namespace

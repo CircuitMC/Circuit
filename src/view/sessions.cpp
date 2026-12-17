@@ -400,13 +400,13 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
     const auto target = view_.resolve(p.id, use.entity);
     if (!target || target->first != level) return;
     const auto animal = engine.entity(level, target->second);
-    if (!animal || animal->returns || animal->kind != gameplay::EntityKind::cow ||
+    if (!animal || animal->returns || !gameplay::animal_species(animal->kind) ||
         !animal->animal().no_gravity || !animal->animal().timers.no_ai) return;
-    // A point interaction can influence the next pose, but cannot milk.
+    // A point interaction can influence the next pose but carries no use action.
     // No input in this prefix changes the eye height for its own action.
     client.reported_sneak = use.sneaking;
     if (use.point) return;
-    const PlayerUseAnimal command{p.key(), target->second, static_cast<std::uint8_t>(use.hand)};
+    const PlayerUseAnimal command{p.key(), target->second, static_cast<std::uint8_t>(use.hand), true};
     const bool sampled = client.sneak_before_key.value_or(p.sneaking);
     const bool active = client.avatar->sneak_submitted;
     // Keep forced posture, later movement and other avatars independent.

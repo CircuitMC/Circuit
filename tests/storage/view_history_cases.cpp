@@ -56,7 +56,7 @@ CIRCUIT_TEST("view and hand queries keep their order in a player WAL and cannot 
                 reject(bad);
                 reject(PlayerUseAnimal{hand.player, hand.target, 2, true});
                 reject(ray);
-                reject(hand);
+                if (rules != player_rules) reject(hand);
                 engine->advance({{2, SetDayTime{20}}});
                 require(engine->time() == 2, "the first supported input still executes");
             }

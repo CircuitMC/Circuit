@@ -22,6 +22,8 @@ Circuit derives a separate launch stream from the chicken's random state immedia
 
 ## Feeding
 
+A visible stationary animal can receive one ordinary interaction per request. A pointed interaction does not use an item. An ordinary interaction reads the requested hand when the command runs, including any earlier slot selection or inventory change in the same tick. Each accepted action consumes or replaces items according to its own rule. Unrecognized stacks do not switch hands.
+
 The player rules accept wheat for a stationary cow or sheep and wheat seeds for a stationary chicken. The command rechecks the current hand, target, effective eye position and nearest point of the animal's box. The eye must be strictly within six blocks in survival or eight in creative. The stack must be ordinary and unmodified. Survival consumes one item per accepted action. Creative keeps the stack.
 
 At age zero, a positive love timer blocks feeding. Otherwise feeding sets that timer to 600 ticks and records the acting player's UUID. Expiry leaves the cause intact. A positive age blocks feeding. A negative age permits feeding even with a positive love timer. Growth converts the remaining whole seconds to single precision, multiplies by 0.1, truncates and converts back to ticks. The applied increase also goes into forced growth. Even a zero increase costs one item in survival.
