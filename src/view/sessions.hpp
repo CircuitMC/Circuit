@@ -130,6 +130,10 @@ public:
     void prepare_tick(const runtime::Engine& engine);
     // Restore the pending block-event parameters alongside a restored engine.
     void restore(const gameplay::WorldDump& state);
+    // The owner has committed the complete admitted group for the next
+    // tick. Publish once with the last closed snapshot before another
+    // group or advance. Keep all command verdicts for ordered().
+    void commit_prefix(std::span<const contracts::Command> admitted, const runtime::CommandPrefix& receipt);
     // The observer sees every G12 record at its exact position. It can
     // drive additional player systems without requiring a diagnostic trace.
     using Observe = std::function<void(const contracts::TraceRecord&)>;
@@ -414,6 +418,21 @@ private:
     std::vector<MotionReport> reports_;
     using BlockKey = std::tuple<contracts::BlockPos, std::uint64_t, std::uint64_t>;
     std::map<BlockKey, std::deque<std::uint8_t>> queued_;
+    // The latest durable stacks for one open command phase. A new
+    // connection to this world inherits its own inventory by player key.
+    using SlotKey = std::pair<contracts::PlayerKey, std::uint8_t>;
+    struct CommittedPrefix {
+        contracts::Tick target{};
+        std::uint64_t roots{}, admission{};
+        std::size_t records{};
+        contracts::TraceRecord last{};
+        bool pending{};
+        std::map<SlotKey, contracts::ItemStack> slots;
+    };
+    std::optional<CommittedPrefix> prefix_;
+    [[nodiscard]] std::optional<gameplay::PlayerInventory> inventory_at(const runtime::Engine& engine,
+                                                                       contracts::PlayerKey key) const;
+    [[nodiscard]] bool published_slot(const Client&, std::size_t index, const contracts::TraceRecord&) const;
     std::optional<contracts::Tick> published_;
     Clock::time_point now_{};
     std::uint64_t nonce_{}, sound_seed_{};

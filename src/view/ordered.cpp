@@ -334,7 +334,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             auto& client = clients_.at(owner->second);
             if (e.kind == player_slot_changed) {
                 const auto slot = static_cast<int>(e.c >> 48);
-                if (slot <= player_slots) client.dirty.insert(slot);
+                if (slot <= player_slots && (!prefix_ || !published_slot(client, i, e))) client.dirty.insert(slot);
                 if (pickup.collector == owner->second && slot >= 9 && slot < player_slots &&
                     !client.predictions.contains(slot)) pickup.changed_slot = true;
                 if (closing == owner->second && e.key.phase == Phase::commands && slot >= 5 && slot < player_slots)

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <stdexcept>
 #include <utility>
 
 namespace circuit::view {
@@ -417,7 +418,7 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         const bool orb = std::exchange(c.collected_orb, false);
         if (!c.window && !c.resync && !c.experience && !c.health_after_slots &&
             !c.refresh_hands && c.hidden_slots.empty() && c.dirty.empty() && c.predictions.empty()) continue;
-        const auto current = engine.player(players_.at(id).key());
+        const auto current = inventory_at(engine, players_.at(id).key());
         const gameplay::PlayerInventory empty{};
         const auto& inventory = current ? *current : empty;
         // Preserve the last stack visible in menu zero. Ordinary containers
@@ -503,6 +504,11 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
 
 void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
     const bool advanced = published_ != engine.time();
+    if (advanced && prefix_) {
+        if (prefix_->pending || engine.time() != prefix_->target || engine.events().size() < prefix_->records ||
+            engine.events()[prefix_->records - 1] != prefix_->last)
+            throw std::logic_error("incomplete frozen command publication");
+    }
     if (advanced) {
         weather(engine, out);
         if (avatars()) update_avatars(engine, out);
@@ -580,6 +586,10 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         published_ = engine.time();
     });
+    if (prefix_) {
+        if (advanced) prefix_.reset();
+        else prefix_->pending = false;
+    }
     inventories(engine, out);
     // The old entity number belongs to this connection generation. A
     // replacement can already have been announced under a fresh number.
