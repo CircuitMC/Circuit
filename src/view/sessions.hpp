@@ -59,6 +59,10 @@ public:
         bool void_preset{};
         // Opaque value shared by login and every respawn in the same world.
         std::int64_t hashed_seed{};
+        // Exempt connections from the floating check without granting flight.
+        bool allow_flight{};
+        // Set only for the local operator interface. Never sent on login.
+        std::optional<std::int64_t> local_seed{};
     };
 
     struct Player {

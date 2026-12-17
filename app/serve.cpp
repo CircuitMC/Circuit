@@ -69,6 +69,8 @@ void serve(const Config& config, bool read_console) {
         .flat_biome = world.flat_biome(),
         .void_preset = world.void_preset(),
         .hashed_seed = world.hashed_seed(),
+        .allow_flight = config.allow_flight,
+        .local_seed = config.allow_local_commands ? std::optional{world.seed()} : std::nullopt,
     };
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());

@@ -148,6 +148,7 @@ void Config::set(std::string_view key, const std::string& value) {
     if (key == "bind-address") address = value;
     else if (key == "port") port = number<std::uint16_t>(value, 0, 65535);
     else if (key == "allow-local-commands") allow_local_commands = choice(value, {"false", "true"}) == 1;
+    else if (key == "allow-flight") allow_flight = choice(value, {"false", "true"}) == 1;
     else if (key == "player-rules") player_rules = choice(value, {"false", "true"}) == 1;
     else if (key == "entity-namespace") entity_namespace = world_namespace(value);
     else if (key == "game-version") version = value;

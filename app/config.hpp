@@ -32,6 +32,7 @@ struct Config {
     std::string builtin_pack{};
     std::string flat_biome{"minecraft:plains"};
     std::optional<gameplay::VoidPreset> void_preset{};
+    bool allow_flight{};
 
     // Keep the raw properties independent so the order in the file is immaterial.
     struct ClientPack {
