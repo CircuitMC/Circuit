@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
 #include <circuit/gameplay/animal.hpp>
+#include <circuit/gameplay/physics.hpp>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -227,4 +228,142 @@ CIRCUIT_TEST("animal timers reject invalid or unsolicited fresh intervals") {
     rejected({-2, 0, 1}, 7108, TimerError::unexpected_egg_delay);
     rejected({0, 0, low}, 7108, TimerError::unexpected_egg_delay);
 }
+namespace animal = circuit::gameplay::animal;
+using circuit::contracts::AnimalSpecies;
+using circuit::contracts::BundleRegistry;
+using circuit::contracts::SpawnAnimal;
+
+CIRCUIT_TEST("stationary animal bounds match the two sets of official selector probes") {
+    namespace physics = circuit::gameplay::physics;
+    // A unit selection cube on the positive X or Y side. The probe starts
+    // at the given decimal offset, then at its single-precision value.
+    struct Probe {
+        AnimalSpecies species;
+        double half_width, height;
+        std::string_view x_hits;
+    };
+    constexpr std::array probes{
+        Probe{AnimalSpecies::cow, 0.45, 1.4, "100100"},
+        Probe{AnimalSpecies::sheep, 0.45, 1.3, "100100"},
+        Probe{AnimalSpecies::chicken, 0.2, 0.7, "110100"},
+    };
+    double x = 4130.5;
+    for (const auto& probe : probes) {
+        for (int age : {0, -20000}) {
+            const auto size = animal::dimensions(probe.species, age);
+            require(size.has_value(), "known species");
+            const auto box = physics::box_at({x, 66, 0.5}, size->width, size->height);
+            for (bool horizontal : {true, false}) {
+                const auto d = (horizontal ? probe.half_width : probe.height) * (age < 0 ? 0.5 : 1.0);
+                const double f = static_cast<float>(d);
+                const auto hits = horizontal ? probe.x_hits : std::string_view{"100100"};
+                std::size_t i = 0;
+                for (double offset : {d - 1e-5, d, d + 1e-5, f - 1e-8, f, f + 1e-8}) {
+                    const auto a = horizontal ? x + offset : x;
+                    const auto b = horizontal ? 66.0 : 66.0 + offset;
+                    require(box.intersects({a, b, 0.5, a + 1, b + 1, 1.5}) == (hits[i++] == '1'), "selector result");
+                }
+            }
+            x += 2;
+        }
+    }
+    require(!animal::dimensions(static_cast<AnimalSpecies>(255), 0), "unknown species has no bounds");
+}
+
+CIRCUIT_TEST("stationary animal state validates type, identity, world and saved stream before use") {
+    const auto shape = (**BundleRegistry::select_for_simulation("java-1.21.8")).world;
+    const SpawnAnimal hen{AnimalSpecies::chicken, {0, 64, 0}, -1, 5, 1};
+    const auto start = [&](SpawnAnimal input) { return animal::initialize(input, {7}, shape); };
+    auto state = start(hen);
+    require(state && animal::valid(*state) && state->timers == Timers{-1, 5, 1, true}, "stationary hen");
+    require(!animal::initialize(hen, {}, shape) && !animal::initialize(hen, {UINT64_MAX}, shape), "identity outside allocation");
+    for (auto species : {AnimalSpecies::cow, AnimalSpecies::sheep, AnimalSpecies{}}) {
+        auto input = hen;
+        input.species = species;
+        require(!start(input), "no egg countdown for this type");
+        input.egg_lay_time.reset();
+        require(start(input).has_value() == (species != AnimalSpecies{}), "known non-layer only");
+    }
+    auto input = hen;
+    input.egg_lay_time.reset();
+    require(!start(input), "no implicit chicken countdown");
+    using Position = circuit::contracts::Vec3;
+    for (auto pos : {Position{0, -64.01, 0}, Position{0, 320, 0}, Position{0, 0, 30000000},
+                     Position{std::numeric_limits<double>::infinity(), 1, 0},
+                     Position{1, std::numeric_limits<double>::quiet_NaN(), 1}}) {
+        input = hen;
+        input.position = pos;
+        require(!start(input), "outside the world");
+    }
+    for (auto invalid : {animal::Snapshot{AnimalSpecies::chicken, {-1, 5, 1, false}, 0},
+                         animal::Snapshot{AnimalSpecies::chicken, {0, 0, {}, true}, 0},
+                         animal::Snapshot{AnimalSpecies::cow, {0, 0, 42, true}, 0},
+                         animal::Snapshot{AnimalSpecies::sheep, {0, 0, {}, true}, 1ULL << 48}}) {
+        require(!animal::valid(invalid) && !animal::advance(invalid), "malformed state cannot advance");
+    }
+}
+
+CIRCUIT_TEST("animal advances never consume an interval on passive ticks and commit a rejected draw only once") {
+    for (auto species : {AnimalSpecies::cow, AnimalSpecies::sheep}) {
+        const animal::Snapshot original{species, {-1, 7, {}, true}, 123};
+        const auto result = animal::advance(original);
+        require(result && !result->laid_egg && result->after == animal::Snapshot{species, {0, 6, {}, true}, 123},
+                "mature without drawing");
+    }
+    const animal::Snapshot chick{AnimalSpecies::chicken, {-2, 0, 1, true}, 0x817bb27b1744ULL};
+    const auto first = animal::advance(chick);
+    require(first && !first->laid_egg && first->after.random_state == chick.random_state &&
+            first->after.timers == Timers{-1, 0, 1, true}, "baby countdown does not run");
+    const auto saved = first->after;
+    const auto laid = animal::advance(saved);
+    // The first candidate was 2^31-1, outside the last complete group of 6000.
+    require(laid && laid->laid_egg && laid->after.random_state == 0xfffa2113199eULL &&
+            laid->after.timers == Timers{0, 0, 11273, true}, "maturity and rejection sampling");
+    require(first->after == saved && animal::advance(first->after) == laid, "repeat from the saved state");
+    const auto next = animal::advance(laid->after);
+    require(next && !next->laid_egg && next->after.random_state == laid->after.random_state &&
+            next->after.timers == Timers{0, 0, 11272, true}, "no draw while counting down");
+    const auto wrap = animal::advance({AnimalSpecies::chicken, {0, 0, low, true}, 0});
+    require(wrap && !wrap->laid_egg && wrap->after.random_state == 0 &&
+            wrap->after.timers == Timers{0, 0, high, true}, "minimum signed timer wraps before the due test");
+}
+
+CIRCUIT_TEST("stationary chicken renewal streams preserve state and satisfy both official distribution checks") {
+    // 128 stable identities per version and 1,024 forced renewals per
+    // identity, as in the official measurement. Sequence equality checks
+    // Circuit's persistence contract independently of the frequency test.
+    std::uint64_t id = 0;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto shape = (**BundleRegistry::select_for_simulation(version)).world;
+        std::array<int, 6> bins{};
+        bool lower = false, upper = false;
+        for (int i = 0; i < 128; ++i) {
+            const SpawnAnimal spawn{AnimalSpecies::chicken, {4096.5 + 2 * (i % 16), 66, 0.5 + 2 * (i / 16)}, 0, 0, 1};
+            auto state = animal::initialize(spawn, {++id}, shape);
+            auto reference = id ^ 25214903917ULL;
+            require(state && state->random_state == reference, "id seeds the initial stream");
+            for (int round = 0; round < 1024; ++round) {
+                state->timers.egg_lay_time = 1;
+                const auto result = animal::advance(*state);
+                std::uint64_t raw;
+                do {
+                    reference = (reference * 25214903917ULL + 11) % (1ULL << 48);
+                    raw = reference >> 17;
+                } while (raw >= ((1ULL << 31) / 6000) * 6000);
+                const auto interval = static_cast<std::int32_t>(6000 + raw % 6000);
+                require(result && result->laid_egg && result->after.random_state == reference &&
+                        result->after.timers == Timers{0, 0, interval, true}, "interval and saved state");
+                state = result->after;
+                lower |= interval == 6000;
+                upper |= interval == 11999;
+                ++bins[static_cast<std::size_t>((interval - 6000) / 1000)];
+            }
+        }
+        double statistic = 0;
+        constexpr auto expected = 131072.0 / 6;
+        for (auto frequency : bins) statistic += (frequency - expected) * (frequency - expected) / expected;
+        require(lower && upper && statistic < 25, "both endpoints and six equal-width bins");
+    }
+}
+
 } // namespace

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/animal.hpp>
+#include <circuit/gameplay/level_random.hpp>
 #include <limits>
 
 namespace circuit::gameplay::animal {
@@ -33,6 +34,35 @@ std::expected<TickResult, TimerError> tick(Timers timers, std::optional<std::int
     }
     if (egg_delay) return std::unexpected(TimerError::unexpected_egg_delay);
     return TickResult{timers, false};
+}
+
+bool valid(const Snapshot& before) noexcept {
+    return before.timers.no_ai && contracts::valid_animal(before.species, before.timers.egg_lay_time.has_value()) &&
+           before.random_state <= LevelRandom::mask;
+}
+
+std::optional<Snapshot> initialize(const contracts::SpawnAnimal& spawn, contracts::EntityId id,
+                                   contracts::WorldShape shape) noexcept {
+    if (!contracts::within_border(spawn.position) || !shape.contains_position_y(spawn.position.y) ||
+        !contracts::valid_animal(spawn.species, spawn.egg_lay_time.has_value()) ||
+        id.value == 0 || id.value == std::numeric_limits<std::uint64_t>::max()) return std::nullopt;
+    const auto seed = LevelRandom(static_cast<std::int64_t>(id.value)).state();
+    return Snapshot{spawn.species, {spawn.age, spawn.in_love, spawn.egg_lay_time, true}, seed};
+}
+
+std::optional<Advance> advance(const Snapshot& before) noexcept {
+    if (!valid(before)) return std::nullopt;
+    auto result = tick(before.timers);
+    auto state = before.random_state;
+    if (!result && result.error() == TimerError::egg_delay_required) {
+        // Bounds and frequencies were checked on each target server.
+        // The deterministic entity stream belongs to Circuit.
+        auto rng = LevelRandom::from_state(state);
+        result = tick(before.timers, 6000 + rng.next_int(6000));
+        state = rng.state();
+    }
+    if (!result) return std::nullopt;
+    return Advance{{before.species, result->timers, state}, result->laid_egg};
 }
 
 } // namespace circuit::gameplay::animal
