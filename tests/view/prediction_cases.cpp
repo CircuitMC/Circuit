@@ -261,8 +261,17 @@ CIRCUIT_TEST("private block corrections distinguish two toggles with no net leve
         const auto lit = p.update(lamp, blocks::lamp(true));
         require(p.engine->block(level, above) == off && p.engine->block(level, lamp) == blocks::lamp(true),
                 "the lever returns immediately and the lamp turns off later");
-        require(p.mine() == p.after_two_clicks({p.update(above, on), lit, p.update(above, off), lit, lit}, 5, 6) &&
-                p.other() == std::vector<Bytes>{lit}, "each pair includes synchronous changes, with only the net shared delta");
+        p.kinds.push_back(p.packet("section_blocks_update"));
+        auto shared = lit;
+        if (!p.recorded) {
+            // In local section (0,0,0), the lever at packed coordinate
+            // 0x120 precedes the lamp at 0x220 in the shared update.
+            shared = protocol::Writer{}.varint(p.packet("section_blocks_update")).i64(0).varint(2)
+                         .varlong(std::int64_t{p.palette.wire(off)} * 4096 + 0x120)
+                         .varlong(std::int64_t{p.palette.wire(blocks::lamp(true))} * 4096 + 0x220).take();
+        }
+        require(p.mine() == p.after_two_clicks({p.update(above, on), lit, p.update(above, off), lit, shared}, 5, 6) &&
+                p.other() == std::vector<Bytes>{shared}, "private corrections, shared terminal update and receipts");
     }
 }
 
