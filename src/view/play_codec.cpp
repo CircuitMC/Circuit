@@ -197,12 +197,12 @@ Bytes Wire::block_event(WirePosition pos, std::uint8_t event, std::uint8_t param
     block_event(w, pos, event, param, block);
     return w.take();
 }
-void Wire::level_event(Writer& w, std::int32_t event, WirePosition pos, std::int32_t data) const {
-    w.varint(id_->level_event).i32(event).position(pos).i32(data).boolean(false);
+void Wire::level_event(Writer& w, std::int32_t event, WirePosition pos, std::int32_t data, bool global) const {
+    w.varint(id_->level_event).i32(event).position(pos).i32(data).boolean(global);
 }
-Bytes Wire::level_event(std::int32_t event, WirePosition pos, std::int32_t data) const {
+Bytes Wire::level_event(std::int32_t event, WirePosition pos, std::int32_t data, bool global) const {
     Writer w;
-    level_event(w, event, pos, data);
+    level_event(w, event, pos, data, global);
     return w.take();
 }
 void Wire::block_changed_ack(Writer& w, std::int32_t sequence) const {

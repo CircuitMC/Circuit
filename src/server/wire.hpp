@@ -236,7 +236,7 @@ public:
     void chunk_batch_finished(protocol::Writer& out, std::int32_t count) const;
     void block_update(protocol::Writer& out, WirePosition pos, std::int32_t state) const;
     void block_event(protocol::Writer& out, WirePosition pos, std::uint8_t event, std::uint8_t param, std::int32_t block) const;
-    void level_event(protocol::Writer& out, std::int32_t event, WirePosition pos, std::int32_t data) const;
+    void level_event(protocol::Writer& out, std::int32_t event, WirePosition pos, std::int32_t data, bool global = false) const;
     void block_changed_ack(protocol::Writer& out, std::int32_t sequence) const;
     void keep_alive(protocol::Writer& out, std::int64_t id) const;
     void take_item_entity(protocol::Writer& out, std::int32_t collected, std::int32_t collector, std::int32_t count) const;
@@ -336,9 +336,9 @@ public:
     };
     Bytes map_item_data(std::int32_t map, std::uint8_t scale, bool locked, std::optional<std::span<const gameplay::MapMarker>> markers,
                         const MapPatch& patch) const;
-    // A level event (sounds and particles clients make themselves; 1500 a
-    // composter taking an item), heard within its volume.
-    Bytes level_event(std::int32_t event, WirePosition pos, std::int32_t data) const;
+    // The caller chooses the receiver and position. The global flag is
+    // carried in this packet independently of that choice.
+    Bytes level_event(std::int32_t event, WirePosition pos, std::int32_t data, bool global = false) const;
     Bytes block_changed_ack(std::int32_t sequence) const;
     Bytes player_rotation(float yaw, float pitch) const;
     Bytes player_look_at(Vec3 point, std::optional<std::int32_t> entity, bool eyes) const;
