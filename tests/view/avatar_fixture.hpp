@@ -34,11 +34,13 @@ struct Host {
          bool commands = false, std::shared_ptr<const server::ServerData> data = {}, bool spread = false,
          std::int32_t max_players = 2, bool allow_flight = false,
          runtime::EngineFactory factory = runtime::server_engine_factory(),
-         std::size_t soft_limit = std::numeric_limits<std::size_t>::max())
+         std::size_t soft_limit = std::numeric_limits<std::size_t>::max(),
+         view::ChunkProjection camera = view::ChunkProjection::current)
         : bundle(**BundleRegistry::select_for_replay(version, rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{max_players, 2, 1, 64, 1000, start, mode};
               config.soft_limit = soft_limit;
+              config.chunk_projection = camera;
               config.allow_local_commands = commands;
               config.allow_flight = allow_flight;
               config.use_spawn_radius = spread;

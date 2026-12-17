@@ -564,7 +564,14 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (avatars()) follow(engine, out);
     }
     for (auto& [id, c] : clients_) {
-        for (auto sequence : c.acknowledgements) out.send(id, wire_.block_changed_ack(sequence));
+        // A normal sequence acknowledges earlier actions in this publication.
+        // Keep existing per-action replies for earlier rules and recordings.
+        auto receipts = std::span<const std::int32_t>{c.acknowledgements};
+        if (receipts.size() > 1 && avatars() && config_.chunk_projection == ChunkProjection::current) {
+            const auto [low, high] = std::ranges::minmax_element(receipts);
+            if (*low >= 0) receipts = std::span{high, std::size_t{1}};
+        }
+        for (auto sequence : receipts) out.send(id, wire_.block_changed_ack(sequence));
         c.acknowledgements.clear();
         if (avatars()) avatar_finish(players_.at(id), out);
     }

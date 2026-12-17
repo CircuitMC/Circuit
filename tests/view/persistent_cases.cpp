@@ -641,8 +641,11 @@ CIRCUIT_TEST("persistent view keeps death through reconnect, allows spectators a
 }
 
 CIRCUIT_TEST("persistent view publishes the lit lamp before all four acknowledgements for a single creative batch") {
+    for (auto camera : {view::ChunkProjection::first_generation, view::ChunkProjection::current})
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
-        Host h(version, player_rules, nullptr, 1);
+        const bool recorded = camera == view::ChunkProjection::first_generation;
+        Host h(version, player_rules, nullptr, 1, false, {}, false, 2, false,
+               runtime::server_engine_factory(), std::numeric_limits<std::size_t>::max(), camera);
         h.join();
         h.tick();
         const std::vector<int> kinds{h.packet("block_update"), h.packet("block_changed_ack")};
@@ -684,12 +687,14 @@ CIRCUIT_TEST("persistent view publishes the lit lamp before all four acknowledge
             h.wire.block_update({2, -1, 2}, palette.wire(blocks::stone())),
             h.wire.block_update({2, 0, 2}, palette.wire(unlit)), updates[1],
             h.wire.block_update({2, 1, 2}, palette.wire(blocks::air()))};
-        require(packets.size() == 15 && std::ranges::equal(std::span(packets).first(8), replies),
+        require(packets.size() == (recorded ? 15u : 12u) && std::ranges::equal(std::span(packets).first(8), replies),
                 "each click sees the committed state before later commands power the lamp");
         require(std::ranges::is_permutation(std::span(packets).subspan(8, 3), updates),
                 "only final states in shared updates, including lit lamp");
-        for (int i = 0; i < 4; ++i)
-            require(packets[11 + i] == h.wire.block_changed_ack(1 + i), "acknowledgements in click order");
+        if (recorded) {
+            for (int i = 0; i < 4; ++i)
+                require(packets[11 + i] == h.wire.block_changed_ack(1 + i), "acknowledgements in click order");
+        } else require(packets[11] == h.wire.block_changed_ack(4), "all four actions acknowledged after the lamp");
     }
 }
 
