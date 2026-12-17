@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "block_ray.hpp"
+#include <circuit/gameplay/physics.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+
+namespace circuit::gameplay::detail {
+using contracts::Vec3;
+
+// Where the segment from `from` to `to` first meets a block's collision
+// box, visiting the cells it passes through in order.
+std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 to, RayPurpose purpose) {
+    const auto& release = ctx.bundle().schema.content_release;
+    const std::array<double, 3> start{from.x, from.y, from.z}, delta{to.x - from.x, to.y - from.y, to.z - from.z};
+    std::array<std::int32_t, 3> cell{static_cast<std::int32_t>(std::floor(from.x)), static_cast<std::int32_t>(std::floor(from.y)),
+                                     static_cast<std::int32_t>(std::floor(from.z))};
+    const std::array<std::int32_t, 3> last{static_cast<std::int32_t>(std::floor(to.x)), static_cast<std::int32_t>(std::floor(to.y)),
+                                           static_cast<std::int32_t>(std::floor(to.z))};
+    std::array<int, 3> step{};
+    std::array<double, 3> t_max{}, t_delta{};
+    for (int i = 0; i < 3; ++i) {
+        step[i] = delta[i] > 0.0 ? 1 : delta[i] < 0.0 ? -1 : 0;
+        if (step[i] == 0) {
+            t_max[i] = t_delta[i] = 2.0;
+            continue;
+        }
+        const double boundary = step[i] > 0 ? std::floor(start[i]) + 1.0 : std::floor(start[i]);
+        t_max[i] = (boundary - start[i]) / delta[i];
+        t_delta[i] = static_cast<double>(step[i]) / delta[i];
+    }
+    double entered_cell = 0;
+    for (int guard = 0; guard < 4096; ++guard) {
+        const BlockPos p{cell[0], cell[1], cell[2]};
+        const auto at = [&](double t, int axis) {
+            return BlockIntersection{{from.x + t * delta[0], from.y + t * delta[1], from.z + t * delta[2]}, p, axis, t};
+        };
+        if (purpose == RayPurpose::item && !contracts::within_border(p)) return at(entered_cell, 0);
+        const auto s = ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
+        if (purpose == RayPurpose::item && s.is_unloaded()) return at(entered_cell, 0);
+        if (!s.is_air()) {
+            std::optional<double> best;
+            int axis = 0;
+            const auto boxes = s.is_unloaded() ? std::span<const registry::Box>{} : physics::collision_boxes(s, release);
+            for (const auto& b : boxes) {
+                const std::array<double, 3> low{p.x + b.min_x, p.y + b.min_y, p.z + b.min_z};
+                const std::array<double, 3> high{p.x + b.max_x, p.y + b.max_y, p.z + b.max_z};
+                double t0 = 0.0, t1 = 1.0;
+                int entered = -1;
+                bool inside = true, missed = false;
+                for (int i = 0; i < 3 && !missed; ++i) {
+                    if (delta[i] == 0.0) {
+                        if (start[i] < low[i] || start[i] > high[i]) missed = true;
+                        inside = inside && start[i] > low[i] && start[i] < high[i];
+                        continue;
+                    }
+                    double ta = (low[i] - start[i]) / delta[i], tb = (high[i] - start[i]) / delta[i];
+                    if (ta > tb) std::swap(ta, tb);
+                    inside = inside && ta < 0.0;
+                    if (ta > t0) t0 = ta, entered = i;
+                    t1 = std::min(t1, tb);
+                    if (t0 > t1) missed = true;
+                }
+                if (missed) continue;
+                // A segment that starts inside a box hits it at once.
+                const double t = inside ? 0.001 : t0;
+                if (!best || t < *best) {
+                    best = t;
+                    // Inside: the face its main motion leads to.
+                    axis = entered >= 0 ? entered
+                         : std::abs(delta[0]) >= std::abs(delta[1]) && std::abs(delta[0]) >= std::abs(delta[2]) ? 0
+                         : std::abs(delta[1]) >= std::abs(delta[2])                                         ? 1
+                                                                                                           : 2;
+                }
+            }
+            if (best) return at(*best, axis);
+        }
+        if (cell == last) return std::nullopt;
+        const int axis = t_max[0] <= t_max[1] ? (t_max[0] <= t_max[2] ? 0 : 2) : (t_max[1] <= t_max[2] ? 1 : 2);
+        if (t_max[axis] > 1.0) return std::nullopt;
+        entered_cell = t_max[axis];
+        cell[axis] += step[axis];
+        t_max[axis] += t_delta[axis];
+    }
+    return std::nullopt;
+}
+
+} // namespace circuit::gameplay::detail

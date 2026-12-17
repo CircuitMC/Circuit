@@ -192,6 +192,77 @@ CIRCUIT_TEST("feeding rounds whole seconds in single precision and updates signe
     }
 }
 
+CIRCUIT_TEST("item histories use the live hand, player position and collision shape at admission") {
+    constexpr PlayerUseItem ray{who, 36, {8.5, 2.62, 6.5}, 0, 0, 4.5, true, {}, true};
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    constexpr BlockPos wall{8, 2, 5}, source{8, 2, 7};
+    const ItemStack bucket{items::bucket, 1}, water{items::water_bucket, 1};
+    const auto low = registry_block("oak_slab", {{"type", "bottom"}, {"waterlogged", "false"}});
+    const auto wet = registry_block("oak_slab", {{"type", "bottom"}, {"waterlogged", "true"}});
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        const auto hand = [&] { return w.server->player(who)->slots[36]; };
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, bucket},
+                command(wall, blocks::stone()), command(source, blocks::water_source()), ray});
+        require(hand() == bucket && w.server->block(ow, source) == blocks::water_source(),
+                "the supplied eye beyond a wall cannot reach through it");
+        w.step({command(wall, low), PlayerSneak{who}, ray});
+        require(hand() == bucket && w.server->block(ow, source) == blocks::water_source(),
+                "lowering the eyes brings the bottom slab into view");
+        w.step({PlayerSneak{who}, PlayerSneak{who, false}, PlayerResume{who, 1}, ray});
+        require(hand() == bucket, "the original slot is no longer the selected hand");
+        w.step({PlayerResume{who, 0}, ray});
+        require(hand() == water && w.server->block(ow, source) == blocks::air(),
+                "the standing player can see the source over the slab");
+        w.recover();
+        w.step({PlayerSneak{who}, ray});
+        require(hand() == bucket && w.server->block(ow, wall) == wet, "fill the slab hit by the crouching player");
+        w.step({ray});
+        require(hand() == water && w.server->block(ow, wall) == low, "drain the water above the solid portion");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a face at exactly the interaction distance is excluded for both player modes") {
+    constexpr BlockPos target{8, 2, 8}, poured{8, 2, 7};
+    const ItemStack water{items::water_bucket, 1}, bucket{items::bucket, 1};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (bool survival : {true, false}) {
+        Actions w(id);
+        const double range = survival ? 4.5 : 5;
+        const Vec3 feet{8.5, 1, 8 - range};
+        const PlayerUseItem ray{who, 45, {8.5, 2.62, feet.z}, 0, 0, range, survival, {}, true};
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, std::uint8_t(!survival)}, SetPlayerSlot{who, 45, water},
+                command(target, blocks::stone()), ray});
+        require(w.server->block(ow, poured) == blocks::air() && w.server->player(who)->slots[45] == water,
+                "the exact endpoint is a miss");
+        w.step({PlayerPresence{who, {feet.x, feet.y, feet.z + 0.01}}, ray});
+        require(w.server->block(ow, poured) == blocks::water_source() &&
+                w.server->player(who)->slots[45] == (survival ? bucket : water),
+                "a relocation before use changes the accepted origin");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a recorded click still controls old bucket inputs after checkpoint recovery") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    constexpr BlockPos floor{8, 0, 5}, poured{8, 1, 5};
+    constexpr PlayerUseItem click{who, 36, {8.5, 2.62, 3.5}, 0, 0, 5.5, true,
+                                  BlockHit{floor, Direction::up, 0.5f, 1, 0.5f}};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        auto miss = click;
+        miss.hit.reset();
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, {items::water_bucket, 1}},
+                command({8, 2, 6}, blocks::stone()), miss});
+        require(w.server->block(ow, {8, 2, 5}) == blocks::air() &&
+                w.server->player(who)->slots[36].item == items::water_bucket, "no inferred hit for tag 26");
+        w.step({click});
+        require(w.server->block(ow, poured) == blocks::water_source() &&
+                w.server->player(who)->slots[36].item == items::bucket, "explicit click retained even at pitch zero");
+        w.recover();
+    }
+}
+
 CIRCUIT_TEST("milk uses the current player, current hand and adult cow at command time") {
     constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
     constexpr PlayerUseAnimal main{who, {1}}, other{who, {1}, 1};

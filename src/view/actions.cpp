@@ -248,7 +248,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         request_animal(p, *target, engine);
         return;
     }
-    // A block click and its item use may straddle the inbox cutoff.
+    // In older sessions a block click and its use may straddle the inbox cutoff.
     // An idle movement heartbeat is not a new interaction.
     if (client.hit && !std::holds_alternative<input::Use>(intent)) {
         const auto* move = std::get_if<input::Move>(&intent);
@@ -420,8 +420,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
                           cursor(use->cursor_y), cursor(use->cursor_z), yaw};
-        client.hit = Client::Hit{engine.time(), command.slot, client.items[command.slot].item,
-                                 {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
+        if (!avatars())
+            client.hit = Client::Hit{engine.time(), command.slot, client.items[command.slot].item,
+                                     {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
         admit(command, {id, {at, beside}});
         return;
     } else if (const auto* use = std::get_if<input::Use>(&intent)) {
@@ -440,6 +441,13 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         action.hand = slot;
         const auto yaw = std::isfinite(use->yaw) ? std::fmod(use->yaw, 360.0f) : p.yaw;
         const auto pitch = std::isfinite(use->pitch) ? std::clamp(use->pitch, -90.0f, 90.0f) : p.pitch;
+        if (avatars()) {
+            // The block packet cannot supply a target for a later use. The
+            // current world, pose and held item are resolved in admission order.
+            admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, creative ? 5.0 : 4.5, !creative, {}, true},
+                  std::move(action));
+            return;
+        }
         std::optional<BlockHit> target;
         if (hit && hit->slot == slot && hit->item == used.item && engine.time() - hit->tick <= 1 && allowed(hit->block.pos))
             target = hit->block;

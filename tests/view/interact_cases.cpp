@@ -57,8 +57,8 @@ CIRCUIT_TEST("malformed entity interaction closes the session before any followi
 }
 
 CIRCUIT_TEST("unknown entity interaction between paired bucket inputs does not consume the block hit") {
-    for (auto version : releases) {
-        Host h(version, player_rules, nullptr, 1, true);
+    for (auto version : releases) for (auto rules : {identity_rules, player_rules}) {
+        Host h(version, rules, nullptr, 1, true);
         h.join();
         h.tick();
         h.give(36, items::water_bucket);
@@ -70,7 +70,7 @@ CIRCUIT_TEST("unknown entity interaction between paired bucket inputs does not c
         h.tick();
         unknown(h, true);
         unknown(h, false);
-        h.input(h.play("use_item").varint(0).varint(2).f32(0).f32(0).take());
+        h.input(h.play("use_item").varint(0).varint(2).f32(0).f32(rules == player_rules ? 39 : 0).take());
         h.tick();
         require(h.engine->block(level, {0, 0, 2})->is(BlockType::water) &&
                 h.engine->player(player)->slots[36].item == items::bucket, "same-hand use across one cutoff");

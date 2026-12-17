@@ -1018,7 +1018,23 @@ Plan plan(RuleContext& ctx, const contracts::KnowRecipes& c) {
         known = std::move(out);
     };
 }
-Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c) { return detail::plan_use_item(ctx, c); }
+Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses* poses) {
+    if (!c.trace_view) return detail::plan_use_item(ctx, c);
+    const auto* inv = ctx.peek_player(c.player);
+    const auto presence = ctx.presence_of(c.player);
+    if (!poses || !inv || !inv->avatar || !presence || presence->spectator) return std::unexpected(ErrorCode::not_usable);
+    const auto& a = *inv->avatar;
+    if (a.living.dead || a.living.health <= 0 || a.dimension != ctx.dimension() || a.position != presence->position ||
+        a.held > 8 || a.held != presence->held || (a.game_mode != 0 && a.game_mode != 1))
+        return std::unexpected(ErrorCode::not_usable);
+    // Position and forced pose belong to the simulation. The use packet
+    // supplies its own rotation, independent of the last movement packet.
+    const auto pose = poses->get(c.player).pose.id();
+    auto live = c;
+    live.eye = a.position;
+    live.eye.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
+    return detail::plan_use_item(ctx, live);
+}
 
 // The name a player types into their anvil window: the result follows it.
 Plan plan(RuleContext& ctx, const contracts::RenameItem& c) {
@@ -1108,6 +1124,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     const auto planned = std::visit(overloaded{
         [&](const contracts::PlayerUseAnimal& body) { return plan(ctx, body, poses, command.admission); },
         [&](const contracts::PlayerFeedAnimal& body) { return plan(ctx, body, poses); },
+        [&](const contracts::PlayerUseItem& body) { return plan(ctx, body, poses); },
         [&](const auto& body) { return plan(ctx, body); }
     }, command.body);
     if (!planned) {
