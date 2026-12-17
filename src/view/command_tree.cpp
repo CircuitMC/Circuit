@@ -37,7 +37,7 @@ struct Node {
 };
 } // namespace
 
-net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty) {
+net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty, bool include_seed) {
     const auto* ids = protocol::PacketIds::for_protocol(bundle.protocol);
     if (!ids) throw std::invalid_argument("unknown protocol for local command tree");
     const bool modern = bundle.protocol == 772;
@@ -60,6 +60,7 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const auto fill = placement ? add(0, "fill") : 0;
     const auto force = add(0, "forceload");
     const auto rule = add(0, "gamerule");
+    if (placement && include_seed) add(0, "seed", true);
     const auto setblock = placement ? add(0, "setblock") : 0;
     const auto time = add(0, "time");
     const auto weather = add(0, "weather");

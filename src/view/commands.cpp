@@ -13,6 +13,38 @@
 namespace circuit::view {
 using namespace contracts;
 namespace {
+protocol::nbt::Tag seed_reply(std::int64_t seed, bool modern) {
+    using protocol::nbt::Tag;
+    const auto wrap = [](std::string key, Tag value) {
+        auto values = Tag::list(protocol::nbt::TagType::compound);
+        values.push(std::move(value));
+        auto message = Tag::compound();
+        message.set("with", std::move(values));
+        message.set("translate", Tag::string(std::move(key)));
+        return message;
+    };
+    auto body = Tag::compound(), click = Tag::compound(), hover = Tag::compound(), hint = Tag::compound();
+    const auto text = std::to_string(seed);
+    click.set("action", Tag::string("copy_to_clipboard"));
+    click.set("value", Tag::string(text));
+    hint.set("translate", Tag::string("chat.copy.click"));
+    if (modern) {
+        hover.set("action", Tag::string("show_text"));
+        hover.set("value", std::move(hint));
+        body.set("click_event", std::move(click));
+    } else {
+        hover.set("contents", std::move(hint));
+        hover.set("action", Tag::string("show_text"));
+        body.set("hoverEvent", std::move(hover));
+        body.set("clickEvent", std::move(click));
+    }
+    body.set("color", Tag::string("green"));
+    body.set("insertion", Tag::string(text));
+    body.set("text", Tag::string(text));
+    if (modern) body.set("hover_event", std::move(hover));
+    return wrap("commands.seed.success", wrap("chat.square_brackets", std::move(body)));
+}
+
 using Words = std::vector<std::string_view>;
 
 Words split(std::string_view text) {
@@ -164,6 +196,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     // Only the explicitly enabled loopback server dispatches these commands.
     // Use complete tokens and never interpret an arbitrary target as the sender.
     if (text.size() > 1024) return;
+    if (avatars() && config_.local_seed && text == "seed") {
+        out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));
+        return;
+    }
     if (difficulty_ && (text == "difficulty" || text.starts_with("difficulty ")))
         return difficulty_command(sender, text, out);
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);

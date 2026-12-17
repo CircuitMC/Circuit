@@ -21,6 +21,7 @@ Use `--game-version java-1.21.4` and a separate world directory for 1.21.4. Circ
 
 | Command | Effect |
 | --- | --- |
+| `seed` | Print the active world seed. |
 | `tick query` | Print the current tick and admitted player count. After a clock control, also show state, pending advances, target rate, sample count and elapsed work in milliseconds. |
 | `time query gametime` | Print the simulation tick modulo 2,147,483,647. |
 | `tick freeze`, `tick unfreeze` | Pause or resume simulation and cancel pending steps or sprints. |
@@ -108,6 +109,7 @@ game-rule.spawnChunkRadius=1
 | `game-mode` | `survival` | Initial `survival` or `creative` mode |
 | `allow-local-commands` | `false` | Give every connected player access to the local testing commands. Requires offline login and a literal `127.0.0.1` or `::1` bind address |
 | `difficulty` | `easy` | `peaceful`, `easy`, `normal` or `hard` |
+| `level-seed` | Unset | A signed integer or text for the new world. See the seed rules below. |
 | `seed`, `floor-y` | 1, −61 | New worlds retain these values across restarts. The seed is a signed 64-bit decimal integer. |
 | `level-type`, `generator-settings` | Unset | Set both for a [layered flat overworld](#layered-flat-overworld) |
 | `game-rule.<name>` | Bundle defaults | Initial boolean or integer rule value for a new world |
@@ -140,6 +142,10 @@ An offer waits for a terminal response before play. Accepting the offer or repor
 ### Layered flat overworld
 
 The login and respawn packets carry the hash derived from the saved seed. Changing the configured seed affects only new worlds.
+
+Choose one of `seed` and `level-seed`. The former accepts signed decimal integers in the 64-bit range. The latter reads a single UTF-8 line, decodes Java property escapes such as `\u4e16` and strips leading and trailing characters through U+0020. A signed 64-bit decimal value supplies the seed directly. All other nonempty text, including an overflowing decimal value, uses the signed 32-bit [Java string hash](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/lang/String.html#hashCode()). An explicitly blank `level-seed` selects a random value. Omitting both properties retains the default of `1`. Circuit does not read multiline property continuations.
+
+Use `seed` in the console to check the saved value. With player rules and local commands enabled, `/seed` sends the value to the requesting player. A saved world keeps its original seed even when the configured value changes.
 
 For either supported version, add these lines to a new world's Circuit configuration. Keep the JSON on one line. This example places bedrock at Y −64, dirt at −63 and −62, and a grass block at −61.
 

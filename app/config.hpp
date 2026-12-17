@@ -21,6 +21,8 @@ struct Config {
     std::size_t connections{256}, queued_bytes{16 << 20};
     std::uint32_t login_timeout{30}, keep_alive_timeout{30}, autosave{6000}, sync{20};
     std::uint64_t seed{1};
+    enum class SeedSource { implicit, numeric, level };
+    SeedSource seed_source{SeedSource::implicit};
     std::int32_t floor_y{-61};
     gameplay::FlatLayers flat_layers{};
     bool flat_type{}, explicit_floor{};

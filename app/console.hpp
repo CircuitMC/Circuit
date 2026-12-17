@@ -11,7 +11,7 @@ namespace circuit::app {
 struct ConsoleCommand {
     enum Kind {
         query, save, stop, invalid, too_long, input_error,
-        freeze, unfreeze, step, cancel_step, sprint, cancel_sprint, rate, game_time
+        freeze, unfreeze, step, cancel_step, sprint, cancel_sprint, rate, game_time, seed
     };
 
     constexpr ConsoleCommand(Kind k, std::uint32_t count = 0, float target = 0) noexcept
