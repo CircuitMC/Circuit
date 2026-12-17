@@ -20,6 +20,13 @@ struct FlatLayer {
 
 using FlatLayers = std::vector<FlatLayer>;
 
+// A deliberately empty flat generator has no surface. Preserve whether
+// the saved preset explicitly disabled structures with an empty list.
+struct VoidPreset {
+    bool explicit_structure_overrides{};
+    bool operator==(const VoidPreset&) const = default;
+};
+
 // Resolve once per generator. The result includes intervening air. Its last
 // cell is the spawn surface and must have room above it for a player.
 std::expected<std::vector<BlockState>, std::string> expand_flat_layers(

@@ -318,4 +318,167 @@ CIRCUIT_TEST("Anvil fixed biome import requires an explicit reader and supported
         invalid_export({.flat_layers = {{"minecraft:stone", 383}}, .flat_biome = "minecraft:desert"});
     }
 }
+
+Generator empty_flat(bool explicit_list) {
+    Generator gen;
+    gen.settings.set("layers", Tag::list(TagType::compound));
+    gen.settings.set("biome", Tag::string("minecraft:the_void"));
+    gen.settings.set("features", Tag::boolean(false));
+    if (explicit_list) gen.settings.set("structure_overrides", Tag::list(TagType::string));
+    return gen;
+}
+
+Tag empty_level(const Generator& gen) {
+    auto data = Tag::compound();
+    data.set("WorldGenSettings", gen.world_gen()).set("seed", Tag::long_(41));
+    data.set("SpawnX", Tag::int_(8));
+    data.set("SpawnY", Tag::int_(-64));
+    data.set("SpawnZ", Tag::int_(8));
+    data.set("SpawnAngle", Tag::float_(0));
+    return data;
+}
+
+CIRCUIT_TEST("Anvil void presets require an explicit reader and preserve both structure list forms") {
+    using circuit::contracts::BlockPos;
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        for (bool explicit_list : {false, true}) {
+            TemporaryDirectory dir;
+            write_level(dir.path, bundle, empty_level(empty_flat(explicit_list)));
+            for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                for (bool fixed : {false, true}) for (bool empty : {false, true}) {
+                    if (fixed && empty) continue;
+                    const auto read = anvil::import_world(dir.path, bundle,
+                        {.unsupported = policy, .read_flat_biome = fixed, .read_empty_flat = empty});
+                    require(!read && read.error().contains("level.dat"), "an omitted preset would create a floor");
+                }
+            }
+            const auto read_void = [&](const fs::path& source) {
+                auto read = anvil::import_world(source, bundle, {.read_flat_biome = true, .read_empty_flat = true});
+                require(read.has_value(), read ? "" : read.error());
+                const auto& r = read->report;
+                require(r.void_preset && r.void_preset->explicit_structure_overrides == explicit_list &&
+                        r.flat_layers.empty() && r.flat_biome == "minecraft:the_void" && r.seed == 41 &&
+                        r.spawn == BlockPos{8, bundle.world.min_y - 1, 8} && r.unsupported.empty() &&
+                        std::ranges::none_of(r.notes, [](const auto& s) { return s.contains("generator"); }),
+                        "zero layers, matching structure override, biome and feet at min_y");
+                return r;
+            };
+            const auto source = read_void(dir.path);
+            for (auto floor : {anvil::ExportOptions{}.floor_y, source.spawn.y}) {
+                const auto target = dir.path / std::to_string(floor);
+                const auto saved = anvil::export_world({}, bundle, target, {.seed = source.seed, .floor_y = floor,
+                    .spawn = source.spawn, .flat_biome = source.flat_biome, .void_preset = source.void_preset});
+                require(saved.has_value(), saved ? "" : saved.error());
+                read_void(target);
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil void presets refuse lossy generator and spawn changes under either policy") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        const auto reject = [&](Tag level) {
+            write_level(dir.path, bundle, std::move(level));
+            for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                const auto read = anvil::import_world(dir.path, bundle,
+                    {.unsupported = policy, .read_flat_biome = true, .read_empty_flat = true});
+                require(!read && read.error().contains("level.dat"), "unsupported empty flat generator or spawn");
+            }
+        };
+        const auto invalid = [&](auto change) {
+            auto gen = empty_flat(true);
+            change(gen);
+            reject(empty_level(gen));
+        };
+        invalid([](auto& g) { g.type = "minecraft:noise"; });
+        invalid([](auto& g) { g.structures.reset(); });
+        invalid([](auto& g) { g.structures = true; });
+        invalid([](auto& g) { g.bonus = true; });
+        invalid([](auto& g) { g.settings.set("extra", Tag::int_(0)); });
+        invalid([](auto& g) { g.settings.set("features", Tag::boolean(true)); });
+        invalid([](auto& g) { g.settings.set("lakes", Tag::int_(0)); });
+        invalid([](auto& g) { g.settings.set("layers", Tag::string("")); });
+        invalid([](auto& g) { g.settings.set("biome", Tag::string("minecraft:plains")); });
+        invalid([](auto& g) { g.settings.set("biome", Tag::string("minecraft:desert")); });
+        invalid([](auto& g) { g.settings.set("structure_overrides", Tag::compound()); });
+        invalid([](auto& g) {
+            g.settings.set("structure_overrides", Tag::list(TagType::string)).push(Tag::string("minecraft:villages"));
+        });
+        auto seed = empty_level(empty_flat(true));
+        seed.set("WorldGenSettings", empty_flat(true).world_gen()).set("seed", Tag::string("41"));
+        reject(std::move(seed));
+        const auto bad_spawn = [&](const char* key, Tag value) {
+            auto data = empty_level(empty_flat(false));
+            data.set(key, std::move(value));
+            reject(std::move(data));
+        };
+        bad_spawn("SpawnAngle", Tag::float_(90));
+        bad_spawn("SpawnAngle", Tag::string("0"));
+        bad_spawn("SpawnY", Tag::int_(-63));
+        bad_spawn("SpawnX", Tag::int_(30000000));
+        bad_spawn("SpawnZ", Tag::int_(-30000001));
+    }
+}
+
+CIRCUIT_TEST("Anvil void export rejects ambiguous inputs and keeps nonempty terrain in the same biome") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        const auto reject = [&](auto change) {
+            anvil::ExportOptions options{.spawn = {8, bundle.world.min_y - 1, 8}, .flat_biome = "minecraft:the_void",
+                                         .void_preset = circuit::gameplay::VoidPreset{}};
+            change(options);
+            const auto saved = anvil::export_world({}, bundle, dir.path / "invalid", options);
+            require(!saved && fs::is_empty(dir.path), "no partial void world");
+        };
+        reject([](auto& o) { o.void_preset.reset(); });
+        reject([](auto& o) { o.flat_biome = "minecraft:plains"; });
+        reject([](auto& o) { o.flat_layers = {{"minecraft:stone", 1}}; });
+        reject([](auto& o) { o.spawn.y = -64; });
+        reject([](auto& o) { o.spawn.y = INT32_MAX; });
+        reject([](auto& o) { o.spawn.x = 30000000; });
+        reject([](auto& o) { o.floor_y = -64; });
+        const anvil::ExportOptions layers{.flat_layers = {{"minecraft:stone", 4}}, .flat_biome = "minecraft:the_void"};
+        const auto target = dir.path / "layers";
+        require(anvil::export_world({}, bundle, target, layers).has_value(), "ordinary nonempty layers");
+        for (bool empty : {false, true}) {
+            const auto read = anvil::import_world(target, bundle, {.read_flat_biome = true, .read_empty_flat = empty});
+            require(read && read->report.flat_layers == layers.flat_layers && !read->report.void_preset &&
+                    read->report.flat_biome == layers.flat_biome, "biome alone never implies an empty generator");
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil void columns keep edits and require the selected biome even for air") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        circuit::gameplay::WorldDump state;
+        auto& level = state.level(circuit::contracts::DimensionId::overworld);
+        level.chunks.push_back({.pos = {0, 0}, .level = circuit::gameplay::ChunkLevel::unloaded});
+        const auto bedrock = circuit::gameplay::expand_flat_layers(bundle, FlatLayers{{"minecraft:bedrock", 1}});
+        require(bedrock.has_value(), "resolve the marker block");
+        level.blocks.emplace_back(circuit::contracts::BlockPos{2, -64, 3}, bedrock->front().raw());
+        const auto target = dir.path / "edited";
+        const auto saved = anvil::export_world(state, bundle, target, {.spawn = {8, -65, 8},
+            .flat_biome = "minecraft:the_void", .void_preset = circuit::gameplay::VoidPreset{}});
+        require(saved && saved->chunks == 1, "export one saved column");
+        const auto read = anvil::import_world(target, bundle, {.read_flat_biome = true, .read_empty_flat = true});
+        require(read && read->report.void_preset && read->report.chunks == 1 && read->report.blocks == 1 &&
+                read->state.overworld().blocks == level.blocks, "preserve exactly one edited block without a floor");
+
+        level.blocks.clear();
+        const auto conflict = dir.path / "conflict";
+        require(anvil::export_world(state, bundle, conflict).has_value(), "save a column of air with plains biomes");
+        write_level(conflict, bundle, empty_level(empty_flat(false)));
+        for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+            const auto result = anvil::import_world(conflict, bundle,
+                {.unsupported = policy, .read_flat_biome = true, .read_empty_flat = true});
+            require(!result && result.error().contains("biome"), "the saved air column contradicts the preset");
+        }
+    }
+}
 } // namespace
