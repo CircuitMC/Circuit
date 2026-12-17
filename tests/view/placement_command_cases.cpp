@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include <circuit/evidence/content.hpp>
 
 namespace circuit::test::avatar {
 namespace {
@@ -74,6 +75,149 @@ CIRCUIT_TEST("block commands admit the chunk ticking controls with a retracted u
     }
 }
 
+CIRCUIT_TEST("block commands complete only omitted placement properties under player rules") {
+    struct Example {
+        BlockState base;
+        std::string_view abbreviated{};
+        BlockState specified{};
+    };
+    constexpr Example examples[]{
+        {blocks::chest(), "chest[facing=east]", blocks::chest(Direction::east)},
+        {blocks::comparator(Direction::south), "comparator[facing=east]", blocks::comparator(Direction::west)},
+        {blocks::hopper(), "hopper[facing=east]", blocks::hopper(Direction::east)},
+        {blocks::lever(false, Direction::north, blocks::LeverFace::wall), "lever[face=floor]", blocks::lever()},
+        {blocks::observer(Direction::south), "observer[facing=east]", blocks::observer(Direction::east)},
+        {blocks::piston(Direction::north), "piston[facing=east]", blocks::piston(Direction::east)},
+        {blocks::lamp()},
+        {blocks::wire(), "redstone_wire[power=0]", blocks::wire()},
+        {blocks::repeater(Direction::south), "repeater[delay=3]", blocks::repeater(Direction::south, 3)},
+        {blocks::piston(Direction::north, true), "sticky_piston[facing=east]", blocks::piston(Direction::east, true)},
+        {blocks::chest(Direction::north, blocks::ChestType::single, true), "trapped_chest[facing=east]",
+         blocks::chest(Direction::east, blocks::ChestType::single, true)},
+        {blocks::water_source()},
+        {blocks::wheat()},
+    };
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {identity_rules, player_rules}) {
+            Host h(version, rules, nullptr, 1, true);
+            h.join();
+            h.tick();
+            const auto& mapping = *evidence::ContentMapping::for_game_version(h.bundle.schema.content_release);
+            const bool active = rules == player_rules;
+            const auto check = [&](bool fill, std::string_view input, BlockState expected, bool accepted_before) {
+                const auto first = h.queue.next_admission();
+                h.command(std::string(fill ? "fill 4 5 2 4 5 2 " : "setblock 4 5 2 ") + std::string(input));
+                h.sessions.process(h.network, h.out, *h.engine);
+                const auto writes = h.queue.drain();
+                if (!active && !accepted_before) {
+                    require(writes.empty() && h.queue.next_admission() == first, input);
+                    return;
+                }
+                require(writes.size() == 1 && writes.front().admission == first && writes.front().dimension == level &&
+                        std::get<SetBlock>(writes.front().body) == SetBlock{{4, 5, 2}, expected.raw(), {}, active}, input);
+            };
+            for (const auto& row : examples) {
+                const auto full = mapping.notation(row.base);
+                const auto name = full.substr(0, full.find('['));
+                require(!mapping.block(name), "command defaults must not change the trace grammar");
+                check(false, full, row.base, true);
+                check(false, name, row.base, false);
+                check(true, full, row.base, true);
+                check(true, name.substr(std::string_view("minecraft:").size()), row.base, false);
+                if (row.abbreviated.empty()) continue;
+                // The trace mapping already supplies omitted sides for dust with explicit power.
+                const bool legacy = row.abbreviated == "redstone_wire[power=0]";
+                require(mapping.block("minecraft:" + std::string(row.abbreviated)).has_value() == legacy, row.abbreviated);
+                check(false, mapping.notation(row.specified), row.specified, true);
+                check(false, row.abbreviated, row.specified, legacy);
+            }
+            check(true, "chest[waterlogged=true,facing=east]", blocks::chest(Direction::east).with_flag(true), false);
+            check(false, "repeater[powered=true,delay=4]", blocks::repeater(Direction::south, 4, true), false);
+            check(true, "sticky_piston[extended=true]", blocks::piston(Direction::north, true).with_flag(true), false);
+        }
+    }
+}
+
+CIRCUIT_TEST("block commands preserve versioned registry defaults and reject foreign properties") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {identity_rules, player_rules}) {
+            Host h(version, rules, nullptr, 1, true);
+            h.join();
+            h.tick();
+            const bool current = h.bundle.protocol == 772;
+            const auto& mapping = *evidence::ContentMapping::for_game_version(h.bundle.schema.content_release);
+            const auto check = [&](std::string_view input, std::string_view expected) {
+                const auto first = h.queue.next_admission();
+                h.command(std::string("setblock 4 5 2 ") + std::string(input));
+                h.sessions.process(h.network, h.out, *h.engine);
+                const auto writes = h.queue.drain();
+                if (expected.empty()) {
+                    require(writes.empty() && h.queue.next_admission() == first, input);
+                    return;
+                }
+                const auto state = mapping.block(expected);
+                require(state && mapping.notation(*state) == expected && writes.size() == 1 &&
+                        writes[0].admission == first &&
+                        std::get<SetBlock>(writes[0].body) == SetBlock{{4, 5, 2}, state->raw(), {}, rules == player_rules}, input);
+            };
+            check("creaking_heart[axis=x]", current ? "minecraft:creaking_heart[axis=x,creaking_heart_state=uprooted,natural=false]"
+                                                     : "minecraft:creaking_heart[active=false,axis=x,natural=false]");
+            check(current ? "creaking_heart[active=false]" : "creaking_heart[creaking_heart_state=uprooted]", {});
+            check("dried_ghast", current ? "minecraft:dried_ghast[facing=north,hydration=0,waterlogged=false]" : "");
+            check("end_portal_frame", "minecraft:end_portal_frame[eye=false,facing=north]");
+            check("end_portal_frame[facing=west,eye=true]", "minecraft:end_portal_frame[eye=true,facing=west]");
+            check("end_portal_frame[eye=true]", "minecraft:end_portal_frame[eye=true,facing=north]");
+            check("end_portal_frame[facing=up]", {});
+            check("end_portal", "minecraft:end_portal");
+            check("end_portal[eye=true]", {});
+            // Keep the accepted short-arm default, but no new defaults for transient piston parts.
+            check("piston_head[type=sticky,facing=north]", "minecraft:piston_head[facing=north,short=false,type=sticky]");
+            check("moving_piston[type=normal,facing=up]", "minecraft:moving_piston[facing=up,type=normal]");
+            check("piston_head[type=normal]", {});
+            check("moving_piston[type=sticky]", {});
+        }
+    }
+}
+
+CIRCUIT_TEST("block commands preserve permission, legacy piston spelling and atomic fill admission") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {identity_rules, player_rules}) {
+            for (bool enabled : {false, true}) {
+                Host h(version, rules, nullptr, 1, enabled);
+                h.join();
+                h.tick();
+                const auto first = h.queue.next_admission();
+                h.command("setblock 4 5 2 piston");
+                h.command("setblock 4 5 2 piston[extended=false]");
+                h.command("setblock 4 5 2 sticky_piston[facing=up]");
+                h.command("fill 5 5 2 6 5 2 hopper");
+                h.sessions.process(h.network, h.out, *h.engine);
+                const auto writes = h.queue.drain();
+                if (!enabled || rules == identity_rules) {
+                    require(writes.empty() && h.queue.next_admission() == first, "short forms need placement rules and permission");
+                    continue;
+                }
+                const auto north = blocks::piston(Direction::north).raw(), up = blocks::piston(Direction::up, true).raw();
+                require(writes.size() == 5 && std::get<SetBlock>(writes[0].body) == SetBlock{{4, 5, 2}, north, {}, true} &&
+                        std::get<SetBlock>(writes[1].body) == SetBlock{{4, 5, 2}, north, {}, true} &&
+                        std::get<SetBlock>(writes[2].body) == SetBlock{{4, 5, 2}, up, {}, true},
+                        "omitted facing or extension uses the default");
+                for (int i = 0; i < 2; ++i)
+                    require(std::get<SetBlock>(writes[3 + i].body) == SetBlock{{5 + i, 5, 2}, blocks::hopper().raw(), {}, true},
+                            "fill applies the same resolved hopper to every cell");
+                h.queue = CommandQueue(2, h.queue.next_admission());
+                h.command("setblock 4 5 2 piston");
+                h.command("fill 5 5 2 6 5 2 hopper");
+                h.sessions.process(h.network, h.out, *h.engine);
+                const auto retained = h.queue.drain();
+                require(retained.size() == 1 && retained.front().admission == first + 5 &&
+                        std::get<SetBlock>(retained.front().body) == SetBlock{{4, 5, 2}, north, {}, true},
+                        "a saturated queue rolls back the entire abbreviated fill and preserves the earlier write");
+            }
+        }
+    }
+}
+
 CIRCUIT_TEST("command placement validates observer properties, permissions and complete admission before a tick") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         for (const bool enabled : {false, true}) {
@@ -86,9 +230,16 @@ CIRCUIT_TEST("command placement validates observer properties, permissions and c
                              "setblock 4 5 2 observer[facing=sideways]", "setblock 4 5 2 observer[powered=false,]",
                              "setblock 4 5 2 observer[lit=false]", "fill 4 5 2 6 5 2 redstone_lamp[lit=1]",
                              "setblock 4 5 2 observer strict", "fill 4 5 2 6 5 2 observer replace",
-                             "setblock 4 5 2 piston[facing=up,extended=yes]", "setblock 4 5 2 piston",
-                             "setblock 4 5 2 piston[facing=sideways]", "setblock 4 5 2 piston[extended=false]",
-                             "setblock 4 5 2 sticky_piston[facing=up]", "setblock 4 5 2 observer{}", "setblock 4 5 2 observer[]"})
+                             "setblock 4 5 2 piston[facing=up,extended=yes]", "setblock 4 5 2 piston[facing=sideways]",
+                             "setblock 4 5 2 observer{}", "setblock 4 5 2 observer[]", "setblock 4 5 2 chest[facing=up]",
+                             "fill 4 5 2 4 5 2 chest[facing=north,facing=east]", "setblock 4 5 2 trapped_chest[type=missing]",
+                             "fill 4 5 2 4 5 2 repeater[delay=0]", "setblock 4 5 2 piston[extended=maybe]",
+                             "fill 4 5 2 4 5 2 hopper[facing=up]", "setblock 4 5 2 redstone_wire[power=18]",
+                             "fill 4 5 2 4 5 2 wheat[age=9]", "setblock 4 5 2 lever[foo=on]",
+                             "fill 4 5 2 4 5 2 sticky_piston[facing=bad]", "setblock 4 5 2 water[level=16]",
+                             "fill 4 5 2 4 5 2 comparator[mode=wrong]", "setblock 4 5 2 unknown_block",
+                             "setblock 4 5 2 moving_piston", "setblock 4 5 2 piston_head", "setblock 4 5 2 piston_head[facing=east]",
+                             "setblock 4 5 2 moving_piston[facing=west]", "fill 4 5 2 4 5 2 foreign:piston"})
                 h.command(bad);
             h.sessions.process(h.network, h.out, *h.engine);
             require(!h.queue.size() && h.queue.next_admission() == first, "invalid inputs consume no admissions");
