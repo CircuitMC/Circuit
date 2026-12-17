@@ -25,6 +25,39 @@ std::uint16_t Section::slot(std::uint32_t index) const noexcept {
     return static_cast<std::uint16_t>((words_[index / per] >> shift) & ((1u << bits_) - 1));
 }
 
+bool Section::same_blocks(const Section& other) const noexcept {
+    if (!bits_ || !other.bits_) return !bits_ && !other.bits_;
+    if (bits_ == other.bits_ && size_ == other.size_ &&
+        std::equal(palette_.get(), palette_.get() + size_, other.palette_.get())) {
+        const auto per = 64u / bits_;
+        const auto words = (cells + per - 1) / per;
+        return std::equal(words_.get(), words_.get() + words, other.words_.get());
+    }
+    // The import order need not match the generator's palette order.
+    const auto a = view(), b = other.view();
+    for (std::uint32_t i = 0; i < cells; ++i)
+        if (a.at(i) != b.at(i)) return false;
+    return true;
+}
+
+Section Section::clone() const {
+    Section result;
+    if (!bits_) return result;
+    const auto capacity = 1u << bits_;
+    const auto per = 64u / bits_;
+    const auto words = (cells + per - 1) / per;
+    result.palette_ = std::make_unique_for_overwrite<gameplay::BlockState[]>(capacity);
+    result.uses_ = std::make_unique<std::uint16_t[]>(capacity);
+    result.words_ = std::make_unique_for_overwrite<std::uint64_t[]>(words);
+    std::copy_n(palette_.get(), size_, result.palette_.get());
+    std::copy_n(uses_.get(), size_, result.uses_.get());
+    std::copy_n(words_.get(), words, result.words_.get());
+    result.size_ = size_;
+    result.random_ticking_ = random_ticking_;
+    result.bits_ = bits_;
+    return result;
+}
+
 void Section::grow() {
     const auto width = bits_ + 1;
     const auto capacity = 1u << width;
@@ -104,19 +137,47 @@ ColumnStore::Payload& ColumnStore::Column::data() {
     return *payload;
 }
 
-const Section& ColumnStore::Column::at(std::int32_t y) const {
-    static const Section air;
-    const auto it = std::ranges::lower_bound(sections, y, {}, &Entry::y);
-    return it == sections.end() || it->y != y ? air : it->section;
+const Section* ColumnStore::Sections::find(std::int32_t y) const {
+    const auto it = std::ranges::lower_bound(entries, y, {}, &Entry::y);
+    return it == entries.end() || it->y != y ? nullptr : &it->section;
 }
 
-Section* ColumnStore::Column::find_or_create(std::int32_t y, bool create) {
-    auto it = std::ranges::lower_bound(sections, y, {}, &Entry::y);
-    if (it == sections.end() || it->y != y) {
+Section* ColumnStore::Sections::find_or_create(std::int32_t y, bool create) {
+    auto it = std::ranges::lower_bound(entries, y, {}, &Entry::y);
+    if (it == entries.end() || it->y != y) {
         if (!create) return nullptr;
-        it = sections.insert(it, Entry{y, {}});
+        it = entries.insert(it, Entry{y, {}});
     }
     return &it->section;
+}
+
+void ColumnStore::set_flat_terrain(std::span<const std::pair<std::int32_t, gameplay::BlockState>> rows) {
+    if (!flat_.entries.empty()) throw std::logic_error("flat terrain already installed");
+    Sections terrain;
+    std::optional<std::int32_t> previous;
+    for (const auto& [y, state] : rows) {
+        if (!shape_.contains_y(y) || (previous && *previous >= y) || state.is_air() || state.is_unloaded())
+            throw std::invalid_argument("invalid flat terrain row");
+        auto* section = terrain.find_or_create(y >> 4, true);
+        const auto first = contracts::section_local_index({0, y, 0});
+        for (std::uint32_t i = first; i < first + 256; ++i) section->restore_cell(i, state);
+        previous = y;
+    }
+    flat_ = std::move(terrain);
+    if (flat_.entries.empty()) return;
+    for (auto& [pos, column] : columns_) {
+        // A missing saved section means air, even below the surface.
+        // Such columns cannot fall back to the template on a miss.
+        auto& saved = column.blocks.entries;
+        if (saved.size() < flat_.entries.size() ||
+            !std::ranges::all_of(flat_.entries, [&](const auto& e) { return column.blocks.find(e.y); }))
+            continue;
+        column.generated = true;
+        std::erase_if(saved, [&](const auto& e) {
+            const auto* section = flat_.find(e.y);
+            return section && e.section.same_blocks(*section);
+        });
+    }
 }
 
 inline void ColumnStore::visit([[maybe_unused]] ChunkPos pos) const {
@@ -153,7 +214,7 @@ ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, 
         const auto state = gameplay::BlockState::decode(raw);
         if (!state) throw std::invalid_argument("invalid block state");
         if (*state == gameplay::blocks::air()) continue;
-        owner(pos).find_or_create(pos.y >> 4, true)->restore_cell(contracts::section_local_index(pos), *state);
+        owner(pos).blocks.find_or_create(pos.y >> 4, true)->restore_cell(contracts::section_local_index(pos), *state);
     }
     if (mode == Import::light_blocks) return;
     for (const auto& entry : initial.block_entities)
@@ -221,7 +282,13 @@ ColumnStore::Payload& ColumnStore::ensure_payload(ChunkPos pos) {
 const Section* ColumnStore::readable(BlockPos pos) const {
     if (!shape_.contains_y(pos.y) || !contracts::within_border(pos)) return nullptr;
     const auto* column = loaded(contracts::chunk_of(pos));
-    return column ? &column->at(pos.y >> 4) : nullptr;
+    if (!column) return nullptr;
+    const auto y = pos.y >> 4;
+    if (const auto* own = column->blocks.find(y)) return own;
+    if (column->generated)
+        if (const auto* shared = flat_.find(y)) return shared;
+    static const Section air;
+    return &air;
 }
 
 std::optional<gameplay::SectionView> ColumnStore::section(BlockPos pos) const {
@@ -303,6 +370,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         touch(pos);
         auto& column = columns_.try_emplace(pos).first->second;
         column.record = {pos, 0, next, levels.load, levels.simulation};
+        column.generated = !flat_.entries.empty();
         if (auto waiting = awaiting_.extract(pos)) column.data().entities = std::move(waiting.mapped());
         return;
     }
@@ -381,7 +449,13 @@ void ColumnStore::append_column(LevelDump& level, ChunkPos pos, Tick now) const 
     auto record = column.record;
     if (record.resumes <= now) record.resumes = 0;
     level.chunks.push_back(record);
-    for (const auto& entry : column.sections) entry.section.append_blocks(contracts::chunk_origin(pos, entry.y * 16), level);
+    const auto append = [&](const Entry& entry) {
+        entry.section.append_blocks(contracts::chunk_origin(pos, entry.y * 16), level);
+    };
+    if (column.generated)
+        for (const auto& entry : flat_.entries)
+            if (!column.blocks.find(entry.y)) append(entry);
+    for (const auto& entry : column.blocks.entries) append(entry);
     if (!column.payload) return;
     const auto& data = *column.payload;
     for (const auto& [at, be] : data.block_entities) level.block_entities.emplace_back(at, *be);

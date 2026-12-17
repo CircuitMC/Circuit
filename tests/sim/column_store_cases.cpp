@@ -61,6 +61,86 @@ void round_trip(const VersionBundle& bundle, const WorldDump& expected, bool rev
     require(actual == expected, first_difference(actual, expected));
     require(digest(actual) == digest(expected), "canonical digest agrees");
 }
+
+CIRCUIT_TEST("fresh flat columns share immutable sections until the first unequal write") {
+    ColumnStore store({-64, 384});
+    const std::vector<std::pair<std::int32_t, BlockState>> rows{
+        {-64, blocks::stone()}, {-63, blocks::glass()}, {-48, blocks::stone()}, {16, blocks::wheat()}};
+    store.set_flat_terrain(rows);
+    const BlockPos a{-1, -64, 2}, b{0, -64, 2}, high{-1, -48, 2}, other{0, -48, 2};
+    const auto left = chunk_of(a), right = chunk_of(b);
+    store.set_levels(left, active, 1, no_cursor);
+    store.set_levels(right, active, 1, no_cursor);
+    const auto base = store.section(a).value();
+    require(base.words && base.words == store.section(b)->words && base.palette == store.section(b)->palette,
+            "the floor uses the same immutable storage on both sides");
+    int drops = 0;
+    const auto drop = [&] { ++drops; };
+    store.write(a, blocks::stone(), drop);
+    store.write({-1, -62, 2}, blocks::cave_air(), drop);
+    require(!drops && store.section(a)->words == base.words, "writing the existing value does not copy");
+    store.write(a, blocks::glass(), drop);
+    require(drops == 1 && store.section(a)->words != base.words && store.section(b)->words == base.words,
+            "drop the cursor even when the palette already has the replacement");
+    require(read(store, a) == blocks::glass() && read(store, b) == blocks::stone(), "only one column changed");
+    require(store.section(high)->words == store.section(other)->words, "unrelated sections remain shared");
+    store.write(a, blocks::air(), drop);
+    store.write({-2, -64, 2}, blocks::obsidian(), drop);
+    store.write({-3, -64, 2}, blocks::redstone_block(), drop);
+    require(read(store, {-2, -64, 2}) == blocks::obsidian() && read(store, {1, -64, 2}) == blocks::stone(),
+            "private palette growth leaves the template intact");
+    store.set_levels(left, {}, 2, no_cursor);
+    require(read(store, a) == missing && read(store, b) == blocks::stone(), "the saved side has no borrowed view");
+    store.set_levels(left, active, 5, no_cursor);
+    require(read(store, a) == blocks::air() && store.section(high)->words == store.section(other)->words,
+            "unload and resume preserve the override and shared rows");
+    require(store.ticks_randomly({-1, 16, 2}) && store.ticks_randomly({0, 16, 2}), "shared tick counters");
+    for (int x = -16; x < 0; ++x)
+        for (int z = 0; z < 16; ++z) store.write({x, 16, z}, blocks::air(), no_cursor);
+    require(!store.ticks_randomly({-1, 16, 2}) && store.ticks_randomly({0, 16, 2}), "private tick counters");
+    LevelDump out;
+    store.append_to(out, 5);
+    require(out.blocks.size() == 7 * 256 - 1, "a fully erased section shadows all of its generated cells");
+    ColumnStore restored({-64, 384}, out);
+    restored.set_flat_terrain(rows);
+    restored.set_levels({1, 0}, active, 6, no_cursor);
+    require(read(restored, a) == blocks::air() && read(restored, {-1, 16, 2}) == blocks::air() &&
+            read(restored, {16, 16, 2}) == blocks::wheat(), "restore does not populate holes or omitted sections");
+    const BlockPos fresh{16, -64, 2};
+    require(restored.section(b)->words == restored.section(fresh)->words,
+            "a restored exact match uses the template again");
+    restored.write(b, blocks::air(), no_cursor);
+    require(read(restored, b) == blocks::air() && read(restored, fresh) == blocks::stone(),
+            "a restored column detaches without modifying its neighbour");
+    LevelDump saved;
+    restored.append_to(saved, 6);
+    std::ranges::reverse(saved.blocks);
+    ColumnStore again({-64, 384}, saved);
+    again.set_flat_terrain(rows);
+    require(read(again, b) == blocks::air() &&
+            again.section(b)->words != again.section(fresh)->words &&
+            again.section(other)->words == again.section({16, -48, 2})->words,
+            "check the entire section and share only identical sections after a second reopen");
+    again.set_levels({2, 0}, active, 7, no_cursor);
+    require(again.section(fresh)->words == again.section({32, -64, 2})->words,
+            "reverse block order still restores the same two-state terrain");
+}
+
+CIRCUIT_TEST("flat section templates reject bad rows without publishing a partial surface") {
+    ColumnStore store({-64, 384});
+    using Rows = std::vector<std::pair<std::int32_t, BlockState>>;
+    for (const auto& bad : {Rows{{-65, blocks::stone()}}, Rows{{320, blocks::glass()}},
+                            Rows{{-64, blocks::stone()}, {-64, blocks::glass()}},
+                            Rows{{2, blocks::stone()}, {-2, blocks::stone()}},
+                            Rows{{0, missing}}, Rows{{0, blocks::air()}}})
+        reject([&] { store.set_flat_terrain(bad); });
+    const Rows valid{{0, blocks::glass()}};
+    store.set_flat_terrain(valid);
+    store.set_levels({}, active, 1, no_cursor);
+    reject([&] { store.set_flat_terrain(valid); });
+    require(read(store, {0, -64, 0}) == blocks::air() && read(store, {0, 0, 0}) == blocks::glass(),
+            "invalid definitions leave no cells behind");
+}
 } // namespace
 
 CIRCUIT_TEST("column index matches the oracle in both insertion orders across versions, dimensions and reloads") {

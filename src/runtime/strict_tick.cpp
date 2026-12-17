@@ -166,16 +166,7 @@ void StrictWorld::update_levels() {
         } else {
             lv.loaded.insert_or_assign(pos, target);
         }
-        const bool generate = !terrain.empty() && dimension() == DimensionId::overworld && !lv.store.record(pos);
         lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, live_columns);
-        if (generate && status != ChunkLevel::unloaded) {
-            // Initial terrain has no placement reactions or admission event.
-            const auto origin = chunk_origin(pos);
-            for (const auto& [y, state] : terrain)
-                for (int z = 0; z < 16; ++z)
-                    for (int x = 0; x < 16; ++x)
-                        lv.store.write({origin.x + x, y, origin.z + z}, state, [] {});
-        }
         lv.update_activity(pos);
         if (status == ChunkLevel::unloaded) continue;
         const auto before = gameplay::status_of(prior.load);
