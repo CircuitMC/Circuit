@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.8"
+  ],
+  "location": "tests/view/milk_cases.cpp and src/view/sessions.cpp",
+  "status": "failing",
+  "description": "With the world clock frozen, a crouching player used a stack of 16 empty buckets on a stationary adult cow twice, sending a client tick end in between. Only the second use reported sneaking. One recording with an 8,135-microsecond gap ended with 15 empty buckets and one milk bucket. Both slot updates arrived after the second use. Two fresh runs on each server had shorter gaps and ended with 14 empty buckets and two milk buckets. A further official run with an 8,236-microsecond gap gave one milk bucket, but both updates arrived before the second use. The original result remains unresolved."
+}

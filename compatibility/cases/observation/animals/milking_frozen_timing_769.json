@@ -1,0 +1,9 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4"
+  ],
+  "location": "app/world.cpp and src/view/command_prefix.cpp",
+  "status": "failing",
+  "description": "A crouching player uses a stack of 16 empty buckets on a stationary adult cow twice while the world clock is frozen. Twenty schedules vary the first sneaking flag, the client tick end and the delay between uses. The slot contents and order matched in 19 of 20 pairs. The number of updates before the second use matched in 15 pairs. Those 15 matched on both measures. With gaps of 8,202 microseconds on the official server and 8,209 on Circuit, the player received one milk bucket on the official server and two on Circuit."
+}

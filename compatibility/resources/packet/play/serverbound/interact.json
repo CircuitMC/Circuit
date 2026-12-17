@@ -7,11 +7,15 @@
     "observation/animals/milking_769",
     "observation/animals/milking_772",
     "observation/animals/milking_frozen_769",
-    "observation/animals/milking_frozen_772"
+    "observation/animals/milking_frozen_772",
+    "observation/animals/milking_frozen_tick_end_772",
+    "observation/animals/milking_frozen_timing_769",
+    "observation/animals/milking_frozen_timing_772"
   ],
   "note": "A generic use can milk a tracked stationary adult cow. A point interaction alone gives no milk. Two generic uses can consume two buckets.",
   "deviations": [
-    "On each release, a delayed pair of uses while the world clock was frozen produced three slot updates in Circuit and four on the official server. The final inventory matched.",
+    "In one Java 1.21.8 recording, a crouching player reported sneaking only on the second use, with a client tick end between the two uses. The player obtained one milk bucket. With shorter gaps, two fresh runs on each server yielded two milk buckets.",
+    "In a separate timing test, 15 of 20 scheduled pairs on each release matched both the slot contents in order and the number of updates before the second use. One matching pair on Java 1.21.8 missed its requested timing window on the official server.",
     "The cow comparison does not establish general animal interactions, automatic food selection, attacks or spectator behavior. Closely spaced requests can cross a posture update on the official server."
   ]
 }
