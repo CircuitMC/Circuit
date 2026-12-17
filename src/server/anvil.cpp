@@ -72,10 +72,10 @@ std::expected<void, std::string> write_file(const fs::path& p, std::span<const s
     return {};
 }
 
-enum class NbtFile { general, forced_chunks, random_sequences };
+enum class NbtFile { general, forced_chunks, random_sequences, flat_biomes };
 
-// The two saved-data files require exactly one complete stream. Only
-// chunks.dat requires gzip. Other imports also accept zlib.
+// Strict readers require one complete stream. Only chunks.dat requires
+// gzip. Other imports also accept zlib.
 std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max, NbtFile file = NbtFile::general) {
     z_stream z{};
     if (inflateInit2(&z, file == NbtFile::forced_chunks ? 15 + 16 : 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
@@ -121,8 +121,8 @@ std::vector<std::byte> gzip(std::span<const std::byte> in) {
 std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes, NbtFile file = NbtFile::general) {
     protocol::Reader r(data);
     std::string name;
-    auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes,
-                                         .reject_duplicate_keys = file == NbtFile::random_sequences});
+    const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes;
+    auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes, .reject_duplicate_keys = unique});
     if (!tag || tag->type() != TagType::compound || (file != NbtFile::general && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
 }
@@ -281,7 +281,7 @@ struct StoredChunk {
 
 // Reads every chunk of one region file. Fails on any malformed entry.
 std::expected<std::vector<StoredChunk>, std::string> read_region(const fs::path& file, std::int32_t rx, std::int32_t rz,
-                                                                  std::size_t max_chunk_bytes) {
+                                                                  std::size_t max_chunk_bytes, NbtFile mode) {
     auto data = read_file(file, max_region_bytes);
     if (!data) return std::unexpected(data.error());
     const std::span<const std::byte> d(*data);
@@ -308,12 +308,12 @@ std::expected<std::vector<StoredChunk>, std::string> read_region(const fs::path&
             type &= 127;
         }
         std::expected<std::vector<std::byte>, std::string> raw;
-        if (type == 1 || type == 2) raw = inflate_any(payload, max_chunk_bytes);
+        if (type == 1 || type == 2) raw = inflate_any(payload, max_chunk_bytes, mode);
         else if (type == 3) raw = std::vector<std::byte>(payload.begin(), payload.end());
         else if (type == 4) return std::unexpected(where + ": LZ4 compression is not supported; save the world with zlib");
         else return std::unexpected(std::format("{}: unsupported compression type {}", where, type));
         if (!raw) return std::unexpected(where + ": " + raw.error());
-        auto root = parse_nbt(*raw, max_chunk_bytes);
+        auto root = parse_nbt(*raw, max_chunk_bytes, mode);
         if (!root) return std::unexpected(where + ": " + root.error());
         out.push_back({pos, std::move(*root)});
     }
@@ -506,9 +506,17 @@ private:
 
 // ---- import -------------------------------------------------------------------
 
-// Preserve a generator only when level.dat explicitly describes the supported
-// subset. An unrecognized generator does not invalidate already saved terrain.
-gameplay::FlatLayers read_flat_layers(const Tag& gen, const contracts::VersionBundle& bundle) {
+constexpr std::string_view plains = "minecraft:plains";
+
+bool known_biome(const contracts::VersionBundle& bundle, std::string_view id) {
+    const auto* registries = synced_registries(bundle.schema.registries);
+    return registries && id.starts_with("minecraft:") && registry_index(*registries, "minecraft:worldgen/biome", id).has_value();
+}
+
+// Older callers only retain layers. Let them keep importing saved
+// terrain with a warning when its generator cannot be represented.
+std::expected<void, std::string> read_flat_layers(const Tag& gen, const contracts::VersionBundle& bundle,
+                                                   bool read_biome, ImportReport& report) {
     const auto disabled = [](const Tag& tag, std::string_view key) {
         const auto* flag = child(tag, key, TagType::byte_);
         return flag && flag->integer() == 0;
@@ -517,28 +525,75 @@ gameplay::FlatLayers read_flat_layers(const Tag& gen, const contracts::VersionBu
     const auto* overworld = dimensions ? child(*dimensions, "minecraft:overworld", TagType::compound) : nullptr;
     const auto* generator = overworld ? child(*overworld, "generator", TagType::compound) : nullptr;
     const auto* settings = generator ? child(*generator, "settings", TagType::compound) : nullptr;
-    // The five settings and each layer's two fields must all survive a round trip.
-    if (!settings || settings->keys().size() != 5 ||
-        text(*overworld, "type") != "minecraft:overworld" || text(*generator, "type") != "minecraft:flat" ||
-        !disabled(gen, "generate_features") || !disabled(gen, "bonus_chest") ||
-        text(*settings, "biome") != "minecraft:plains" || !disabled(*settings, "features") || !disabled(*settings, "lakes"))
+    if (!settings || text(*overworld, "type") != "minecraft:overworld" || text(*generator, "type") != "minecraft:flat")
         return {};
+    const auto* biome = child(*settings, "biome", TagType::string);
+    if (read_biome && (!biome || !known_biome(bundle, biome->text())))
+        return std::unexpected("level.dat: missing or unknown flat biome");
+    if (!biome || (!read_biome && biome->text() != plains)) return {};
+    const auto unsupported = [&]() -> std::expected<void, std::string> {
+        if (biome->text() != plains) return std::unexpected("level.dat: unsupported generator for a fixed non-plains biome");
+        return {};
+    };
+    if (settings->keys().size() != 5 || !disabled(gen, "generate_features") || !disabled(gen, "bonus_chest") ||
+        !disabled(*settings, "features") || !disabled(*settings, "lakes"))
+        return unsupported();
 
     // Empty structure lists on disk have End as their element type.
     const auto* structures = child(*settings, "structure_overrides", TagType::list);
     const auto* layers = child(*settings, "layers", TagType::list);
     if (!structures || !structures->items().empty() || !layers || layers->element() != TagType::compound ||
         layers->items().size() > static_cast<std::size_t>(bundle.world.height - 2))
-        return {};
+        return unsupported();
     gameplay::FlatLayers result;
     for (const auto& layer : layers->items()) {
         const auto* name = child(layer, "block", TagType::string);
         const auto* height = child(layer, "height", TagType::int_);
-        if (!name || !height || layer.keys().size() != 2) return {};
+        if (!name || !height || layer.keys().size() != 2) return unsupported();
         result.push_back({name->text(), static_cast<std::int32_t>(height->integer())});
     }
-    if (!gameplay::expand_flat_layers(bundle, result)) return {};
-    return result;
+    if (!gameplay::expand_flat_layers(bundle, result)) return unsupported();
+    report.flat_layers = std::move(result);
+    report.flat_biome = biome->text();
+    return {};
+}
+
+// A fixed non-plains generator can only represent saved columns whose
+// biome data agrees throughout. Check air sections and palette-only
+// sections before the block reader skips sections without block states.
+std::expected<void, std::string> check_flat_biomes(const Tag* sections, const contracts::WorldShape& shape, std::string_view biome) {
+    const auto count = static_cast<std::size_t>(shape.sections());
+    if (!sections || sections->element() != TagType::compound || sections->items().size() < count ||
+        sections->items().size() > count + 2)
+        return std::unexpected("incomplete or invalid fixed biome sections");
+    const auto bottom = shape.min_y >> 4;
+    std::vector<bool> seen(count + 2); // one extra light section at either end
+    for (const auto& section : sections->items()) {
+        const auto* y = child(section, "Y", TagType::byte_);
+        if (!y || y->integer() < bottom - 1 || y->integer() > bottom + shape.sections())
+            return std::unexpected("invalid fixed biome section height");
+        const auto index = static_cast<std::size_t>(y->integer() - bottom + 1);
+        if (seen[index]) return std::unexpected("duplicate fixed biome section height");
+        seen[index] = true;
+        if (index == 0 || index == count + 1) {
+            if (section.keys().size() < 2) return std::unexpected("empty section outside the world height");
+            for (const auto& key : section.keys()) {
+                if (key == "Y") continue;
+                const auto* light = child(section, key, TagType::byte_array);
+                if ((key != "BlockLight" && key != "SkyLight") || !light || light->array().size() != 2048)
+                    return std::unexpected("invalid light section outside the world height");
+            }
+            continue;
+        }
+        const auto* data = child(section, "biomes", TagType::compound);
+        const auto* palette = data ? child(*data, "palette", TagType::list) : nullptr;
+        if (!palette || data->keys().size() != 1 || palette->element() != TagType::string ||
+            palette->items().size() != 1 || palette->items().front().text() != biome)
+            return std::unexpected(std::format("section {} does not have fixed biome {}", y->integer(), biome));
+    }
+    if (std::find(seen.begin() + 1, seen.end() - 1, false) != seen.end() - 1)
+        return std::unexpected("missing fixed biome section");
+    return {};
 }
 
 std::expected<void, std::string> check_forced_chunks(std::span<const ChunkPos> positions, const contracts::RuleLimits& limits) {
@@ -828,9 +883,10 @@ private:
     std::expected<void, std::string> read_level(const fs::path& file) {
         auto data = read_file(file, max_level_bytes);
         if (!data) return std::unexpected(data.error());
-        auto raw = inflate_any(*data, max_level_bytes);
+        const auto mode = options_.read_flat_biome ? NbtFile::flat_biomes : NbtFile::general;
+        auto raw = inflate_any(*data, max_level_bytes, mode);
         if (!raw) return std::unexpected("level.dat: " + raw.error());
-        auto root = parse_nbt(*raw, max_level_bytes);
+        auto root = parse_nbt(*raw, max_level_bytes, mode);
         if (!root) return std::unexpected("level.dat: " + root.error());
         const auto* level = child(*root, "Data", TagType::compound);
         if (!level) return std::unexpected("level.dat has no Data compound");
@@ -893,9 +949,11 @@ private:
         if (const auto* gen = child(*level, "WorldGenSettings", TagType::compound)) {
             report().seed = static_cast<std::uint64_t>(integer(*gen, "seed").value_or(0));
             if (gen->find("dimensions")) {
-                report().flat_layers = read_flat_layers(*gen, bundle_);
+                if (auto ok = read_flat_layers(*gen, bundle_, options_.read_flat_biome, report()); !ok) return ok;
                 if (report().flat_layers.empty())
-                    note("overworld generator settings were omitted because they do not describe supported feature-free plains layers");
+                    note(options_.read_flat_biome
+                        ? "overworld generator settings were omitted because they do not describe supported feature-free flat layers"
+                        : "overworld generator settings were omitted because they do not describe supported feature-free plains layers");
             }
         }
         // Missing coordinates have defaults. A supplied coordinate must fit
@@ -925,8 +983,9 @@ private:
         std::ranges::sort(files);
         if (std::ranges::adjacent_find(files, [](const auto& a, const auto& b) { return a.first == b.first; }) != files.end())
             return std::unexpected("duplicate region coordinates in " + dir.string());
+        const auto mode = !entities && report().flat_biome != plains ? NbtFile::flat_biomes : NbtFile::general;
         for (const auto& [rc, path] : files) {
-            auto chunks = read_region(path, rc.first, rc.second, options_.max_chunk_bytes);
+            auto chunks = read_region(path, rc.first, rc.second, options_.max_chunk_bytes, mode);
             if (!chunks) return std::unexpected(chunks.error());
             std::ranges::sort(*chunks, {}, [](const StoredChunk& c) { return std::pair{c.pos.x, c.pos.z}; });
             for (auto& c : *chunks) {
@@ -972,13 +1031,18 @@ private:
             omitted("fluid_ticks", "scheduled fluid tick in a skipped chunk");
             return {};
         }
+        const auto* sections = child(root, "sections", TagType::list);
+        if (report().flat_biome != plains) {
+            if (auto ok = check_flat_biomes(sections, bundle_.world, report().flat_biome); !ok)
+                return std::unexpected(where + ": " + ok.error());
+        }
         ++report().chunks;
         imported_.insert(c.pos);
         // read_tick converts each relative delay to a tick on this clock.
         // The first load shifts only the time elapsed since import.
         result_.state.level(contracts::DimensionId::overworld).chunks.push_back(
             {.pos = c.pos, .level = gameplay::ChunkLevel::unloaded, .saved_at = time_});
-        if (const auto* sections = child(root, "sections", TagType::list))
+        if (sections)
             for (const auto& s : sections->items())
                 if (s.type() == TagType::compound)
                     if (auto ok = read_section(c.pos, s, where); !ok) return ok;
@@ -1555,6 +1619,8 @@ public:
             return std::unexpected("data/chunks.dat: " + valid.error());
         // SpawnY counts from the player's feet, one block above the ground.
         if (options_.spawn.y == INT32_MAX) return std::unexpected("SpawnY exceeds the signed Int range");
+        if (options_.flat_biome != plains && (options_.flat_layers.empty() || !known_biome(bundle_, options_.flat_biome)))
+            return std::unexpected("a fixed non-plains biome requires explicit flat layers and a known biome ID");
         if (options_.flat_layers.empty()) {
             if (!bundle_.world.contains_y(options_.floor_y)) return std::unexpected("floor height outside the overworld");
         } else {
@@ -1639,7 +1705,7 @@ private:
             if (auto ok = write_region(dir / "entities" / std::format("r.{}.{}.mca", rc.first, rc.second), chunks); !ok) return ok;
         report_.regions = regions.size();
         report_.notes.push_back("light and heightmaps are left for the game to compute");
-        report_.notes.push_back("biomes are written as minecraft:plains");
+        report_.notes.push_back("biomes are written as " + options_.flat_biome);
         if (auto ok = write_file(dir / "data" / "random_sequences.dat", gzip(named_nbt(sequences_tag()))); !ok) return ok;
         if (!options_.forced_chunks.empty())
             if (auto ok = write_file(dir / "data" / "chunks.dat", gzip(named_nbt(forced_chunks_tag()))); !ok) return ok;
@@ -1753,7 +1819,7 @@ private:
             section.set("block_states", block_states(ids));
             auto biomes = Tag::compound();
             auto biome_palette = Tag::list(TagType::string);
-            biome_palette.push(Tag::string("minecraft:plains"));
+            biome_palette.push(Tag::string(options_.flat_biome));
             biomes.set("palette", std::move(biome_palette));
             section.set("biomes", std::move(biomes));
             list.push(std::move(section));
@@ -2183,7 +2249,7 @@ private:
         }
         auto settings = Tag::compound();
         settings.set("layers", std::move(layers));
-        settings.set("biome", Tag::string("minecraft:plains"));
+        settings.set("biome", Tag::string(options_.flat_biome));
         settings.set("features", Tag::boolean(false));
         settings.set("lakes", Tag::boolean(false));
         settings.set("structure_overrides", Tag::list(TagType::string));

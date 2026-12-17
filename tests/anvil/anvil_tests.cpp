@@ -12,6 +12,8 @@
 #include <circuit/protocol/nbt.hpp>
 #include "../support/engine_run.hpp"
 #include <circuit/server/anvil.hpp>
+#include <algorithm>
+#include <span>
 #include <cstdlib>
 #include <cstring>
 #include <set>
@@ -1540,6 +1542,121 @@ int main() {
                 require(!anvil::export_world(state, selected, bad) && !fs::exists(bad) && !fs::exists(bad.string() + ".partial"),
                         "check the position before locating the entity's chunk");
             }
+        }
+    });
+
+    suite.run("Anvil fixed biome export covers every section of a full column", [&] {
+        for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            circuit::gameplay::WorldDump state;
+            state.level(circuit::contracts::DimensionId::overworld).chunks.push_back(
+                {.pos = {0, 0}, .level = circuit::gameplay::ChunkLevel::unloaded});
+            const circuit::gameplay::FlatLayers layers{{"minecraft:stone", 4}};
+            for (auto path : {"plains", "desert", "forest"}) {
+                const auto name = std::string("minecraft:") + path;
+                const auto dir = root / "fixed-export" / version / path;
+                const auto saved = anvil::export_world(state, selected, dir, {.flat_layers = layers, .flat_biome = name});
+                require(saved && saved->chunks == 1, "export empty but generated terrain");
+                const auto actual = anvil::import_world(dir, selected, {.read_flat_biome = true});
+                require(actual && actual->report.chunks == 1 && actual->report.blocks == 0 &&
+                        actual->report.flat_layers == layers && actual->report.flat_biome == name,
+                        "all saved air sections agree with the generator");
+            }
+        }
+    });
+
+    suite.run("Anvil fixed biome import checks heights and palettes before skipping sections without blocks", [&] {
+        for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dir = root / "fixed-sections" / version;
+            const auto saved = anvil::export_world({}, selected, dir, {.flat_layers = {{"minecraft:stone", 4}},
+                                                                      .flat_biome = "minecraft:desert"});
+            require(saved.has_value(), "write fixed biome metadata");
+            const auto file = dir / "region/r.0.0.mca";
+            const auto palette = [](std::string name = "minecraft:desert") {
+                auto biomes = Tag::compound();
+                biomes.set("palette", Tag::list(TagType::string)).push(Tag::string(std::move(name)));
+                return biomes;
+            };
+            const auto section = [](std::int8_t y, Tag biomes = {}) {
+                auto entry = Tag::compound();
+                entry.set("Y", Tag::byte(y));
+                if (biomes.type() != TagType::end) entry.set("biomes", std::move(biomes));
+                return entry;
+            };
+            const auto sections = [&](Tag highest) {
+                auto list = Tag::list(TagType::compound);
+                list.push(std::move(highest));
+                for (std::int8_t y = 18; y >= -4; --y) list.push(section(y, palette()));
+                return list;
+            };
+            const auto terrain = [&](Tag list) {
+                auto column = chunk({}, {block("minecraft:air")});
+                column.set("DataVersion", Tag::int_(selected.data_version));
+                column.set("sections", std::move(list));
+                return column;
+            };
+            auto light = section(20);
+            light.set("SkyLight", Tag::byte_array(std::vector<std::int8_t>(2048)));
+            auto valid = sections(section(19, palette()));
+            valid.push(light);
+            write(file, region({{{0, 0}, terrain(valid)}}));
+            const auto result = anvil::import_world(dir, selected, {.read_flat_biome = true});
+            require(result && result->report.chunks == 1 && result->report.flat_biome == "minecraft:desert",
+                    "section order is immaterial and light can extend beyond the world height");
+
+            const auto reject = [&] {
+                for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute})
+                    require(!anvil::import_world(dir, selected, {.unsupported = policy, .read_flat_biome = true}),
+                            "a fixed biome must describe every section exactly once");
+            };
+            const auto invalid = [&](Tag list) {
+                write(file, region({{{0, 0}, terrain(std::move(list))}}));
+                reject();
+            };
+            invalid(Tag::list(TagType::compound));
+            invalid(sections(light)); // Y = 19 missing despite 24 entries
+            invalid(sections(section(18, palette())));
+            invalid(sections(section(21, palette())));
+            invalid(sections(Tag::compound()));
+            invalid(sections(section(19)));
+            invalid(sections(section(19, Tag::string("minecraft:desert"))));
+            invalid(sections(section(19, palette("minecraft:plains"))));
+            auto wrong_height = section(19, palette());
+            wrong_height.set("Y", Tag::int_(19));
+            invalid(sections(wrong_height));
+            auto malformed = palette();
+            malformed.set("palette", Tag::list(TagType::int_)).push(Tag::int_(0));
+            invalid(sections(section(19, malformed)));
+            auto multiple = palette();
+            auto& names = multiple.set("palette", Tag::list(TagType::string));
+            names.push(Tag::string("minecraft:desert"));
+            names.push(Tag::string("minecraft:desert"));
+            invalid(sections(section(19, multiple)));
+            auto packed = palette();
+            packed.set("data", Tag::long_array({0}));
+            invalid(sections(section(19, packed)));
+            auto bad_light = section(-5);
+            bad_light.set("BlockLight", Tag::byte_array({1}));
+            auto malformed_light = valid;
+            malformed_light.push(std::move(bad_light));
+            invalid(malformed_light);
+            valid.push(section(-5, palette()));
+            invalid(valid);
+
+            // Construct a repeated NBT key on the wire. Tag::set replaces it in memory.
+            auto repeated = section(19, palette("minecraft:plains"));
+            repeated.set("biomex", palette());
+            auto bytes = region({{{0, 0}, terrain(sections(repeated))}}, 3);
+            constexpr std::string_view key = "biomex";
+            const auto match = std::ranges::search(bytes, std::as_bytes(std::span{key}));
+            require(!match.empty(), "find the temporary NBT key");
+            match.back() = std::byte{'s'};
+            write(file, bytes);
+            reject();
+            const auto legacy = anvil::import_world(dir, selected);
+            require(legacy && legacy->report.chunks == 1 && legacy->report.flat_layers.empty(),
+                    "legacy import still keeps saved terrain and omits the non-plains generator");
         }
     });
 
