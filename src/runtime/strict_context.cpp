@@ -148,7 +148,8 @@ void StrictWorld::create_block_entity(BlockPos pos, BlockType kind) {
     if (lv.next_block_entity == UINT64_MAX) throw std::overflow_error("strict: block entity order exhausted");
     remove_block_entity(pos);
     auto& entries = lv.store.ensure_payload(chunk_of(pos)).block_entities;
-    BlockEntity be{kind, lv.next_block_entity++, std::vector<contracts::ItemStack>(gameplay::container_size(kind)), 0};
+    BlockEntity be{kind, lv.next_block_entity++, std::vector<contracts::ItemStack>(gameplay::container_size(kind)),
+                   BlockEntity::initial_cooldown(kind, bundle())};
     entries.emplace_back(pos, std::make_unique<BlockEntity>(std::move(be)));
     lv.update_activity(chunk_of(pos));
 }

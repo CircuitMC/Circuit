@@ -6,10 +6,25 @@
 #include <algorithm>
 #include <bit>
 #include <format>
+#include <set>
 #include <stdexcept>
 
 namespace circuit::gameplay {
 using contracts::ErrorCode;
+
+// Snapshots assembled from columns need not yet be in position order.
+bool LevelDump::pending_hoppers_have_blocks() const {
+    std::set<BlockPos> pending;
+    for (const auto& [pos, be] : block_entities)
+        if (be.cooldown < 0 && !pending.insert(pos).second) return false;
+    for (const auto& [pos, raw] : blocks) {
+        if (pending.empty()) break;
+        if (!pending.erase(pos)) continue;
+        const auto state = BlockState::decode(raw);
+        if (!state || !state->is(BlockType::hopper)) return false;
+    }
+    return pending.empty();
+}
 
 namespace {
 // Every chunk a ticket loads must stay within the border, checked at full width.
@@ -418,7 +433,7 @@ std::uint64_t digest(const WorldDump& d) {
         for (const auto& [p, s] : l.blocks) { h.add(p); h.add(s); }
         h.add(l.block_entities.size());
         for (const auto& [p, be] : l.block_entities) {
-            h.add(p); h.add(static_cast<std::uint64_t>(be.kind)); h.add(be.order); h.add(be.cooldown); h.add(be.signal);
+            h.add(p); h.add(static_cast<std::uint64_t>(be.kind)); h.add(be.order); h.add(static_cast<std::uint64_t>(be.cooldown)); h.add(be.signal);
             h.add(be.moving); h.add(be.progress); h.add(be.motion); h.add(be.ticked);
             h.add(static_cast<std::uint32_t>(be.lit_time)); h.add(static_cast<std::uint32_t>(be.lit_total));
             h.add(static_cast<std::uint32_t>(be.cook_time)); h.add(static_cast<std::uint32_t>(be.cook_total));

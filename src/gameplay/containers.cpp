@@ -347,10 +347,9 @@ void tick_hopper(RuleContext& ctx, BlockPos pos) {
     auto* self_entity = ctx.block_entity(pos);
     if (!self_entity) return;
     self_entity->ticked = ctx.now();
-    if (self_entity->cooldown > 0) {
-        --self_entity->cooldown;
-        if (self_entity->cooldown > 0) return;
-    }
+    // Consume the initial state even when disabled. A ready hopper may transfer immediately.
+    if (self_entity->cooldown > 0 && --self_entity->cooldown > 0) return;
+    self_entity->cooldown = 0;
     if (!s.flag()) return;
     const auto self = Inventory::open(ctx, pos);
     bool moved = false;

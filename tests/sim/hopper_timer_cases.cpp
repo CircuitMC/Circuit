@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../support/check.hpp"
+#include "../support/engine_under_test.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
+
+namespace {
+using namespace circuit::test;
+namespace runtime = circuit::runtime;
+constexpr auto versions = {"java-1.21.4", "java-1.21.8"};
+constexpr auto ow = DimensionId::overworld;
+constexpr BlockPos hopper{5, 3, 5};
+constexpr AddTicket loading{1, {}, 0, TicketType::player_loading};
+
+struct Replay {
+    const VersionBundle& bundle;
+    std::unique_ptr<runtime::Engine> strict, oracle;
+    Admissions admit;
+
+    explicit Replay(const VersionBundle& b) : bundle(b) {
+        WorldDump state;
+        if (persistent_rules(b.rules->id)) state.entity_namespace = circuit::entity::Uuid{53, 19};
+        state.next_entity_id = 1;
+        open(state);
+    }
+
+    void open(const WorldDump& state) {
+        strict = runtime::strict_engine_factory()(bundle, 7, {}, &state);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &state);
+        require(strict->dump() == oracle->dump(), "same restored state");
+    }
+
+    WorldDump step(std::vector<CommandBody> input = {}) {
+        const auto commands = admit(std::move(input));
+        strict->advance(commands);
+        oracle->advance(commands);
+        const auto state = strict->dump();
+        require(state == oracle->dump() && digest(state) == digest(oracle->dump()) &&
+                strict->trace() == oracle->trace() && strict->changes() == oracle->changes() &&
+                strict->events() == oracle->events() && strict->persistence() == oracle->persistence(),
+                "both schedulers agree including dirty columns");
+        return state;
+    }
+};
+
+void timer(const WorldDump& state, BlockPos pos, int expected, Tick ticked) {
+    const auto* be = block_entity_at(state, pos);
+    require(be && be->cooldown == expected && be->ticked == ticked, "cooldown and last tick");
+}
+
+CIRCUIT_TEST("pending hopper waits for its first eligible tick on player worlds only") {
+    for (auto version : versions) {
+        for (const auto* bundle : {*BundleRegistry::select_for_simulation(version),
+                                  *BundleRegistry::select_for_replay(version, identity_rules),
+                                  *BundleRegistry::select_for_replay(version, player_rules)}) {
+            const auto initial = bundle->rules->id == player_rules ? -1 : 0;
+            Replay run(*bundle);
+            run.step({loading});
+            timer(run.step({place(hopper, blocks::hopper())}), hopper, initial, 0);
+            timer(run.step({place(hopper, blocks::hopper(Direction::east))}), hopper, initial, 0);
+            const auto saved = run.step({RemoveTicket{1}});
+            timer(saved, hopper, initial, 0);
+            run.open(saved);
+            timer(run.step(), hopper, initial, 0);
+            timer(run.step({ticket(2, {}, 0)}), hopper, initial, 0);
+            for (Tick t = 1; t < reload_resume; ++t) timer(run.step(), hopper, initial, 0);
+            const auto resumed = run.step();
+            timer(resumed, hopper, 0, resumed.time);
+        }
+    }
+}
+
+CIRCUIT_TEST("pending hopper takes no extra tick when powered, transferring or receiving") {
+    for (auto version : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        const BlockPos bottom{5, 2, 5}, source{10, 3, 5}, target{11, 3, 5}, disabled{5, 3, 10};
+        for (bool receiver_first : {false, true}) {
+            Replay run(bundle);
+            run.step({loading});
+            const auto from = place(source, blocks::hopper(Direction::east));
+            const auto to = place(target, blocks::hopper());
+            const auto waiting = run.step({place(hopper, blocks::hopper()), place(bottom, blocks::chest()),
+                                           insert(hopper, 0, items::stone, 2), receiver_first ? to : from,
+                                           receiver_first ? from : to, insert(source, 0, items::stone, 2),
+                                           place(disabled, blocks::hopper()), place({4, 3, 10}, blocks::redstone_block())});
+            for (auto pos : {hopper, disabled, source, target}) timer(waiting, pos, -1, 0);
+            require(!state_at(waiting, disabled).flag(), "hopper is disabled");
+            run.open(waiting);
+            const auto first = run.step({ticket(2, {}, 0)});
+            timer(first, disabled, 0, first.time);
+            timer(first, hopper, 8, first.time);
+            timer(first, source, 8, first.time);
+            timer(first, target, 7, first.time);
+            for (auto pos : {hopper, bottom, source, target})
+                require(block_entity_at(first, pos) && block_entity_at(first, pos)->slots.front().count == 1,
+                        "one item transferred immediately");
+            require(std::ranges::find(run.strict->persistence().columns, ChunkKey{ow, {}}) != run.strict->persistence().columns.end(),
+                    "first tick dirties the hopper column");
+            const auto next = run.step();
+            timer(next, hopper, 7, next.time);
+            timer(next, target, 6, next.time);
+            timer(next, disabled, 0, next.time);
+        }
+    }
+}
+
+CIRCUIT_TEST("pending hopper requires a valid block, timer and rule set at restore") {
+    for (auto version : versions) {
+        for (const auto* bundle : {*BundleRegistry::select_for_simulation(version),
+                                  *BundleRegistry::select_for_replay(version, identity_rules),
+                                  *BundleRegistry::select_for_replay(version, player_rules)}) {
+            Replay run(*bundle);
+            run.step({loading});
+            const auto valid = run.step({place(hopper, blocks::hopper())});
+            for (int timer : {0, 255}) {
+                auto state = valid;
+                state.level(ow).block_entities.front().second.cooldown = static_cast<std::int16_t>(timer);
+                run.open(state);
+                const auto active = run.step({ticket(2, {}, 0)});
+                const auto* be = block_entity_at(active, hopper);
+                require(be && be->cooldown == (timer ? timer - 1 : 0), "historical timers count down without reinterpretation");
+                if (bundle->rules->id == player_rules)
+                    require(digest(state) != digest(valid) &&
+                            runtime::persistence_between(valid, state) == runtime::PersistenceChanges{false, {}, {{ow, {}}}},
+                            "pending differs from every historical sentinel candidate");
+            }
+            for (const auto& factory : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+                const auto invalid = [&](auto modify) {
+                    auto state = valid;
+                    auto& l = state.level(ow);
+                    modify(l, l.block_entities.front().second);
+                    bool refused = false;
+                    try { (void)factory(*bundle, 7, {}, &state); } catch (const std::invalid_argument&) { refused = true; }
+                    require(refused, "invalid cooldown rejected before execution");
+                };
+                invalid([](auto&, auto& be) { be.cooldown = -2; });
+                invalid([](auto&, auto& be) { be.cooldown = 256; });
+                if (bundle->rules->id != player_rules) {
+                    invalid([](auto&, auto& be) { be.cooldown = -1; });
+                    continue;
+                }
+                invalid([](auto&, auto& be) { be.ticked = 1; });
+                invalid([](auto&, auto& be) { be.kind = BlockType::chest; });
+                invalid([](auto&, auto& be) { be.slots.pop_back(); });
+                invalid([](auto& level, auto&) { level.blocks.clear(); });
+                invalid([](auto& level, auto&) { level.blocks.front().second = blocks::chest().raw(); });
+            }
+        }
+    }
+}
+} // namespace

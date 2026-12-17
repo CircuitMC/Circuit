@@ -108,7 +108,8 @@ public:
     BlockEntity* block_entity(BlockPos pos) override { return find_block_entity(pos); }
     void create_block_entity(BlockPos pos, BlockType kind) override {
         lv().block_entities[pos] = BlockEntity{kind, lv().next_block_entity_order++,
-                                               std::vector<contracts::ItemStack>(container_size(kind)), 0};
+                                               std::vector<contracts::ItemStack>(container_size(kind)),
+                                               BlockEntity::initial_cooldown(kind, bundle())};
     }
     void remove_block_entity(BlockPos pos) override { lv().block_entities.erase(pos); }
 
@@ -347,8 +348,10 @@ void Oracle::restore(const WorldDump& state) {
             lv.blocks[pos] = *s;
             if (ticks_section_randomly(*s)) ++lv.random_ticking[{chunk, (pos.y - shape.min_y) >> 4}];
         }
+        if (!l.pending_hoppers_have_blocks()) bad("missing hopper block");
         for (const auto& [pos, be] : l.block_entities) {
             column(pos);
+            if (!be.valid_cooldown(bundle_.rules->id == contracts::player_rules)) bad("block entity cooldown");
             if (!lv.block_entities.emplace(pos, be).second) bad("duplicate block entity");
         }
         // Entities may be above or below the world height (falling out of it),
