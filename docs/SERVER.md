@@ -115,10 +115,31 @@ game-rule.spawnChunkRadius=1
 | `autosave-ticks`, `log-sync-ticks` | 6000, 20 | Checkpoint and input-log synchronization intervals |
 | `entity-namespace` | Unset | Persistent identity UUID, equivalent to `--entity-namespace` |
 | `player-rules` | `false` | Save player state and validate movement. Requires `entity-namespace` |
+| `resource-pack` | Empty | Client resource pack URL offered at login |
+| `resource-pack-id` | Derived | Nonzero lowercase UUID in dashed form |
+| `resource-pack-sha1` | Empty | Optional 40-character hexadecimal digest |
+| `resource-pack-prompt` | Empty | Optional JSON string or object with a single string field named `text` |
+| `require-resource-pack` | `false` | Disconnect a client that explicitly declines the offer |
 | `builtin-pack` | Unset | One [built-in experiment](#built-in-experiments) from the matching official jar |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
 
+### Client resource pack
+
+To offer one pack during connection setup, give clients a URL they can reach. Set each property once in the configuration file. The server sends the URL, identifier, optional SHA-1, prompt and requirement flag. The client downloads the pack. The operator supplies and hosts the content.
+
+```properties
+resource-pack=https://example.org/server-resources.zip
+resource-pack-prompt={"text":"Use the server resources?"}
+require-resource-pack=false
+```
+
+Omitting the identifier derives a version 3 UUID from the exact UTF-8 URL. With no URL, omit the other values or leave them empty and keep the requirement disabled. This setting leaves the gameplay data pack stack unchanged.
+
+An offer waits for a terminal response before play. Accepting the offer or reporting a completed download is an intermediate step. An explicit decline disconnects the client if the pack is required. A client that reports a failed download, invalid URL, failed reload or discarded pack can still reach play on either release. The response does not prove what the client loaded.
+
 ### Layered flat overworld
+
+The login and respawn packets carry the hash derived from the saved seed. Changing the configured seed affects only new worlds.
 
 For either supported version, add these lines to a new world's Circuit configuration. Keep the JSON on one line. This example places bedrock at Y −64, dirt at −63 and −62, and a grass block at −61.
 

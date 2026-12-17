@@ -108,7 +108,42 @@ bool known_flat_biome(const contracts::VersionBundle& bundle, std::string_view n
     return registries && server::registry_index(*registries, "minecraft:worldgen/biome", name).has_value();
 }
 
+std::optional<net::ResourcePackOffer> Config::ClientPack::resolve() const {
+    const auto given = [](const auto& property) { return property && !property->empty(); };
+    if (!given(url)) {
+        if (given(id) || given(sha1) || given(prompt) || required.value_or(false))
+            throw std::invalid_argument("resource-pack is required when configuring a client pack");
+        return {};
+    }
+    // The client resolves the location. Preserve the exact bytes supplied by
+    // the operator, including any query, when computing the pack identity.
+    if (std::ranges::any_of(*url, [](unsigned char c) { return c < 0x20 || c == 0x7f; }))
+        throw std::invalid_argument("control character in resource-pack");
+    std::optional<std::string> message;
+    if (given(prompt)) {
+        const auto component = Json::parse(*prompt, 2);
+        if (!component) throw std::invalid_argument("expected a JSON text component in resource-pack-prompt");
+        if (component->kind() == Json::Kind::string) message = component->as_string();
+        else if (component->kind() == Json::Kind::object && component->members().size() == 1) {
+            const auto* text = component->find("text");
+            if (text && text->kind() == Json::Kind::string) message = text->as_string();
+        }
+        if (!message) throw std::invalid_argument("resource-pack-prompt supports literal text only");
+    }
+    return net::make_resource_pack_offer(*url, id.value_or(""), sha1.value_or(""), required.value_or(false),
+                                         std::move(message));
+}
+
 void Config::set(std::string_view key, const std::string& value) {
+    const auto once = [&](auto& field, auto parsed) {
+        if (field) throw std::invalid_argument("duplicate " + std::string(key));
+        field = std::move(parsed);
+    };
+    if (key == "resource-pack") return once(client_pack.url, value);
+    if (key == "resource-pack-id") return once(client_pack.id, value);
+    if (key == "resource-pack-sha1") return once(client_pack.sha1, value);
+    if (key == "resource-pack-prompt") return once(client_pack.prompt, value);
+    if (key == "require-resource-pack") return once(client_pack.required, choice(value, {"false", "true"}) == 1);
     if (value.empty() && key != "motd") throw std::invalid_argument("missing value for " + std::string(key));
     if (key == "bind-address") address = value;
     else if (key == "port") port = number<std::uint16_t>(value, 0, 65535);
@@ -158,6 +193,7 @@ void Config::set(std::string_view key, const std::string& value) {
 }
 
 const contracts::VersionBundle& Config::bundle() const {
+    (void)client_pack.resolve();
     if (allow_local_commands && (!offline || (address != "127.0.0.1" && address != "::1")))
         throw std::invalid_argument("allow-local-commands requires offline login and a loopback address");
     if (player_rules && !entity_namespace) throw std::invalid_argument("--player-rules requires --entity-namespace");

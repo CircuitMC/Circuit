@@ -31,6 +31,7 @@ void serve(const Config& config, bool read_console) {
     listener.offline_login = true;
     listener.compression_threshold = config.compression;
     listener.play_input = true;
+    listener.resource_pack = config.client_pack.resolve();
     listener.max_queued_bytes = config.queued_bytes;
     // Resolve any saved pack while holding the world lock. Bind before
     // publishing the startup checkpoint, including for a new world.
@@ -67,6 +68,7 @@ void serve(const Config& config, bool read_console) {
         .hide_online_players = config.hide_online_players,
         .flat_biome = world.flat_biome(),
         .void_preset = world.void_preset(),
+        .hashed_seed = world.hashed_seed(),
     };
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
