@@ -212,7 +212,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     latest_[slot] = id.generation;
     const auto& identity = request.identity;
     const auto uuid = player_uuid(identity.uuid);
-    if (!uuid || request.main_hand > 1 || request.peer->protocol() != wire_.protocol() ||
+    if (!uuid || request.main_hand > 1 || request.chat_visibility > 2 || request.peer->protocol() != wire_.protocol() ||
         !valid_registry_layout(request.registry_layout)) {
         out.kick(id, "Invalid play session");
         return;
@@ -262,6 +262,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     Player p{id, {*uuid, identity.name, {}, mode}, identity.verified, std::move(request.locale), radius,
              request.skin_parts, request.main_hand, request.allow_server_listings, spawn,
              static_cast<std::uint32_t>(next_ticket_)};
+    p.chat_visibility = request.chat_visibility;
     p.profile.show_hat = (p.skin_parts & hat_layer) != 0;
     for (auto& property : request.identity.properties)
         p.profile.properties.push_back({std::move(property.name), std::move(property.value), std::move(property.signature)});
@@ -592,6 +593,7 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         }
         p.main_hand = settings->main_hand;
         p.allow_server_listings = settings->allow_server_listings;
+        p.chat_visibility = settings->chat_visibility;
         return;
     }
     if (const auto* move = std::get_if<server::intent::Move>(&intent)) {
@@ -604,6 +606,7 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         fields.remaining()) return malformed();
     if (std::holds_alternative<server::intent::Command>(intent) &&
         packet->id == wire_.serverbound(protocol::State::play, "chat_command") && fields.remaining()) return malformed();
+    if (chat(p, intent, out)) return;
     if (dispatch) dispatch(event.arrival, p, intent);
 }
 

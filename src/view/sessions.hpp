@@ -81,6 +81,8 @@ public:
         bool sneaking{};
         float yaw{}, pitch{};
         std::int32_t number{1};
+        std::uint8_t chat_visibility{};
+        std::uint32_t chat_index{}; // per connection, only on protocol 772
         [[nodiscard]] contracts::PlayerKey key() const { return {profile.uuid.high, profile.uuid.low}; }
     };
 
@@ -144,6 +146,7 @@ private:
     static bool flight_expired(AvatarView&, const gameplay::PlayerAvatar&);
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
     void leave(net::ConnId id, net::Outbox& out);
+    bool chat(Player&, const server::Intent&, net::Outbox&);
     static protocol::nbt::Tag display_name(const Player&, bool modern);
     [[nodiscard]] net::Bytes difficulty_packet() const;
     void difficulty_command(const Player&, std::string_view input, net::Outbox&);
