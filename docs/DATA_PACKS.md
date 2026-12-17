@@ -130,6 +130,16 @@ The listener offers `minecraft:core` followed by the experiment, both at the sel
 
 This interface covers configuration and login. The server application has no experiment setting, and this interface does not implement experimental gameplay or record an experimental world selection.
 
+### Single-experiment Anvil metadata
+
+The ordinary reader refuses an enabled built-in experiment, even when unsupported blocks may be substituted. Older ordinary levels without a pack list and worlds with ordinary external file packs remain readable. A repeated compound key in `level.dat` is an error.
+
+The separate internal converter requires a matching, verified single-experiment server configuration. It checks the enabled pack order, disabled packs and enabled feature IDs against that selection. It reports the experiment name and the fingerprint of the local pack stack used for the conversion. The fingerprint comes from the selected jar. Anvil metadata itself does not authenticate a jar.
+
+For the minecart experiment, an absent speed rule or the explicit default is accepted. Both releases store the default `minecartMaxSpeed` as the string `"8"`. The converter writes that default and refuses an unsupported nondefault setting, including when block substitution is requested.
+
+This conversion concerns world metadata. It does not enable experimental simulation. The command-line report still cannot activate a server profile.
+
 ## Consumers
 
 - **Tags for clients** let clients using the standard registry layout predict mining speeds from the same block tags as the server.
