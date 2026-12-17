@@ -544,6 +544,8 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
+    // Unhandled entity uses must not reset a paired block hit or reach the fallback.
+    if (std::holds_alternative<server::intent::Interact>(intent)) return;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {
         if (fields.remaining()) return malformed();
         // The first teleport is provisional until a same-tick handoff
