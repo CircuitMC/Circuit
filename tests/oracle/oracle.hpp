@@ -4,6 +4,8 @@
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/gameplay/avatars.hpp>
+#include <circuit/runtime/engine.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/level_random.hpp>
@@ -14,6 +16,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <span>
 #include <vector>
@@ -51,12 +54,15 @@ public:
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
 
+    [[nodiscard]] runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands);
+    [[nodiscard]] bool open() const noexcept { return batch_.has_value(); }
+    [[nodiscard]] bool entity_occupied(entity::Uuid uuid) const { return identities_ && identities_->entity_occupied(uuid); }
     // Executes one tick. A capacity failure throws and leaves the oracle unusable.
     void advance(const std::vector<contracts::Command>& commands);
     [[nodiscard]] const auto& appearances() const noexcept { return appearances_; }
     [[nodiscard]] const std::vector<contracts::TraceRecord>& trace() const noexcept { return trace_; }
     [[nodiscard]] gameplay::WorldDump dump() const;
-    [[nodiscard]] contracts::Tick time() const noexcept { return time_; }
+    [[nodiscard]] contracts::Tick time() const noexcept { return open() ? time_ - 1 : time_; }
 
 private:
     Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const gameplay::WorldDump* state,
@@ -134,6 +140,17 @@ private:
     std::uint8_t difficulty_{};
     gameplay::Weather weather_;
     std::uint8_t sky_darken_{}; // as the overworld's last tick computed it
+    struct Batch {
+        explicit Batch(gameplay::Rng rng) : weather(rng) {}
+        gameplay::Rng weather;
+        gameplay::AvatarPoses poses;
+        gameplay::Ignitions ignitions;
+        gameplay::AttackHands hands;
+        std::uint64_t roots{};
+    };
+    void start();
+    void execute(const std::vector<contracts::Command>& commands);
+    std::optional<Batch> batch_;
     bool failed_{};
     std::array<Level, contracts::dimension_count> levels_;
     gameplay::TicketSet tickets_;

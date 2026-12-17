@@ -11,6 +11,7 @@ class IdentityIndex {
 public:
     explicit IdentityIndex(const gameplay::WorldDump& state);
     [[nodiscard]] Uuid world_namespace() const { return namespace_; }
+    [[nodiscard]] bool entity_occupied(Uuid uuid) const { return entities_.contains(uuid); }
     // Reserve player references from the tick boundary and commands in
     // admission order. No transient reservation carries into another tick.
     void begin(const gameplay::WorldDump& state);
