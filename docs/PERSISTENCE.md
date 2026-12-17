@@ -32,6 +32,11 @@ Tag 64 stores a resolved target. Network entity numbers and client posture flags
 
 Tag 58 presses sneak and tag 66 releases it. Each carries only the player UUID. A release needs a nonzero UUID and a v14 history. It clears the voluntary key state for subsequent commands and the environment in that tick. A low ceiling can still force a crouch. Neither input survives the tick boundary.
 
+Tags 67 and 68 are reserved for player histories. The codec accepts them, and the simulation rejects the entire tick until the corresponding rules are enabled.
+
+- Tag 67 records the slot, eye, orientation, reach and game mode flag from the item use. Its hit flag must be zero. Reach is 4.5 blocks in survival and 5 in creative. Tag 26 retains its original interpretation of an explicit hit or a missing target.
+- Tag 68 records the same UUID, entity ID and hand as tag 64. It requests a decision from the equipped item at that point in the tick. Tag 64 still requests only milking and tag 65 only feeding.
+
 The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
 
 Before changing builds, stop the old server cleanly and back up the complete directory. If it crashed, recover a copy on the original build first. Two builds can read the same format and still resolve an outstanding input differently. For example, the current v14 rules apply exhaustion to successful survival mining and account for rain when a player is burning. The current v14 rules also allow offhand shears to carve pumpkins and harvest full hives. Replay any pending uses on the original build before upgrading. Use the same build, data packs and rules when testing exact replay.

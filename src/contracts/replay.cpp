@@ -183,7 +183,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerAttack>(body)) return 55;
     if (const auto* key = std::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
     if (std::holds_alternative<SpawnAnimal>(body)) return 59;
-    if (std::holds_alternative<PlayerUseAnimal>(body)) return 64;
+    if (const auto* use = std::get_if<PlayerUseAnimal>(&body)) return use->inspect_hand ? 68 : 64;
     if (std::holds_alternative<PlayerFeedAnimal>(body)) return 65;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
     if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream) return 61;
@@ -211,7 +211,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (const auto* close = std::get_if<CloseContainer>(&body); close && close->drop) return 28;
     if (std::holds_alternative<SummonEntity>(body)) return 23;
     if (std::holds_alternative<PlayerUse>(body)) return 25;
-    if (std::holds_alternative<PlayerUseItem>(body)) return 26;
+    if (const auto* use = std::get_if<PlayerUseItem>(&body)) return use->trace_view ? 67 : 26;
     if (std::holds_alternative<SetDifficulty>(body)) return 27;
     if (const auto* spawn = std::get_if<SpawnItem>(&body); spawn && (spawn->pickup_delay != 0 || spawn->age != 0)) return 22;
     if (std::holds_alternative<SetGameRule>(body)) return 19;
@@ -548,13 +548,13 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = body;
         return true;
     }
-    case 64: case 65: {
+    case 64: case 65: case 68: {
         PlayerKey player;
         EntityId target;
         std::uint8_t hand{};
         if (!r.player(player) || !r.get(target.value) || !r.get(hand)) return false;
-        if (tag == 64) c.body = PlayerUseAnimal{player, target, hand};
-        else c.body = PlayerFeedAnimal{player, target, hand};
+        if (tag == 65) c.body = PlayerFeedAnimal{player, target, hand};
+        else c.body = PlayerUseAnimal{player, target, hand, tag == 68};
         return valid_player_extension(c.body, c.dimension);
     }
     case 59: {
@@ -678,8 +678,9 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = b;
         return true;
     }
-    case 26: {
+    case 26: case 67: {
         PlayerUseItem b;
+        b.trace_view = tag == 67;
         std::uint32_t yaw{}, pitch{};
         std::uint64_t reach{};
         std::uint8_t survival{}, hit{};
@@ -707,7 +708,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
             b.hit = h;
         }
         c.body = b;
-        return true;
+        return valid_player_extension(c.body, c.dimension);
     }
     case 8: case 46: case 61: {
         PlayerBreak b;

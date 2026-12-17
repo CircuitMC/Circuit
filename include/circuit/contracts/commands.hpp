@@ -220,8 +220,8 @@ struct BlockHit {
 // A player uses the held item along their view rather than on a block (a
 // bucket), resolved when applied. The view starts at `eye` and goes `reach`
 // blocks along `yaw` and `pitch` (degrees: yaw 0 south and 90 west, pitch 90
-// straight down); `hit` is the block it meets first, as the client reported
-// clicking it, absent when it meets none within reach. An empty bucket
+// straight down). Tag 26 uses the recorded click, including a missing target.
+// Tag 67 records only the ray and requires an empty hit. An empty bucket
 // takes the first fluid source on the view before that block, or from the
 // block; a filled one pours into the block or beside it. In survival the
 // bucket changes in the hand. A piece of armor or an elytra is put on,
@@ -238,6 +238,7 @@ struct PlayerUseItem {
     double reach{};
     bool survival{};
     std::optional<BlockHit> hit;
+    bool trace_view{};
     bool operator==(const PlayerUseItem&) const = default;
 };
 // A player breaks a block, resolved when applied: air and piston parts
@@ -593,6 +594,7 @@ struct PlayerUseAnimal {
     PlayerKey player;
     EntityId target;
     std::uint8_t hand{}; // 0 main hand, 1 off hand
+    bool inspect_hand{}; // tag 68 chooses the interaction from the current stack
     bool operator==(const PlayerUseAnimal&) const = default;
 };
 // Feeding is a separate recorded action. Tag 64 always uses a bucket.
@@ -655,6 +657,7 @@ struct Command {
     if (const auto* key = std::get_if<PlayerSneak>(&body)) return !key->held;
     if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon;
     if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement;
+    if (const auto* item = std::get_if<PlayerUseItem>(&body)) return item->trace_view;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
     if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
     return std::holds_alternative<SpawnAnimal>(body) || std::holds_alternative<PlayerUseAnimal>(body) ||
@@ -672,6 +675,13 @@ struct Command {
         return level && within_border(item->position) && speed(v.x) && speed(v.y) && speed(v.z) &&
                !item->stack.empty() && item->stack.count <= 64 && !item->stack.damage && item->stack.components.empty() &&
                item->pickup_delay <= 32767 && item->age >= -32768 && item->age <= 32767;
+    }
+    if (const auto* use = std::get_if<PlayerUseItem>(&body); use && use->trace_view) {
+        // Admitted feet are within +/-4096 and the eye is less than two blocks higher.
+        return level && use->player != PlayerKey{} && use->slot >= hotbar_first && use->slot <= offhand_slot &&
+               within_border(use->eye) && use->eye.y >= -4096 && use->eye.y <= 4098 &&
+               std::abs(use->yaw) <= 360.0f && std::abs(use->pitch) <= 90.0f &&
+               use->reach == (use->survival ? 4.5 : 5.0) && !use->hit;
     }
     const auto valid_target = [level](const auto& c) {
         return level && c.player != PlayerKey{} && c.target.value && c.target.value != UINT64_MAX && c.hand <= 1;

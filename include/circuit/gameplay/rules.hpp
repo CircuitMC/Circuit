@@ -20,6 +20,8 @@ class AvatarPoses;
 // the entire batch before allocating identities or advancing the clock.
 [[nodiscard]] inline bool executable_inputs(const std::vector<contracts::Command>& inputs, std::string_view rules) noexcept {
     return std::ranges::all_of(inputs, [rules](const auto& command) {
+        if (const auto* use = std::get_if<contracts::PlayerUseItem>(&command.body); use && use->trace_view) return false;
+        if (const auto* use = std::get_if<contracts::PlayerUseAnimal>(&command.body); use && use->inspect_hand) return false;
         return !std::holds_alternative<contracts::PlayerFeedAnimal>(command.body) && contracts::supports_extension(command, rules);
     });
 }

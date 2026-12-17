@@ -77,6 +77,69 @@ void malformed(CommandBody body) {
     require(refused, "an unchecked writer cannot silently change this command");
 }
 
+CIRCUIT_TEST("view use distinguishes a ray from a missing click at every history boundary") {
+    PlayerUseItem ray{{7, 19}, 36, {0.5, 1.62, -3}, 0, 0, 5.0, false, {}, true};
+    auto bytes = record(67, {7,0,0,0,0,0,0,0, 19,0,0,0,0,0,0,0, 36,
+                             0,0,0,0,0,0,224,63, 236,81,184,30,133,235,249,63, 0,0,0,0,0,0,8,192,
+                             0,0,0,0, 0,0,0,0, 0,0,0,0,0,0,20,64, 0,0});
+    check_bytes(ray, bytes);
+    auto old = ray;
+    old.trace_view = false;
+    bytes[20] = std::byte{26};
+    check_bytes(old, bytes);
+    old.hit = BlockHit{{0, 1, 0}, Direction::north, 0.5f, 0.62f, 0};
+    auto click = encode_tick_input({1, {{1, old}}});
+    check_bytes(old, click);
+    click[20] = std::byte{67};
+    require(!decode_tick_input(click), "a complete recorded click cannot be reinterpreted as a ray");
+    ray.survival = true;
+    ray.reach = 4.5;
+    ray.slot = offhand_slot;
+    bytes[20] = std::byte{67};
+    bytes[38] = std::byte{45};
+    bytes[77] = std::byte{18};
+    bytes[79] = std::byte{1};
+    check_bytes(ray, bytes);
+    for (const auto index : {21, 38, 46, 54, 62, 66, 70, 78, 79, 80}) {
+        auto bad = bytes;
+        bad[index] = std::byte{255};
+        require(!decode_tick_input(bad), "invalid dimension, slot, coordinates, angles, reach or flags");
+    }
+    bytes[79] = std::byte{0};
+    require(!decode_tick_input(bytes), "survival reach in creative");
+    const auto reject = [&](auto set) {
+        auto copy = ray;
+        set(copy);
+        malformed(copy);
+    };
+    reject([](auto& r) { r.player = {}; });
+    reject([](auto& r) { r.slot = 35; });
+    reject([](auto& r) { r.slot = 46; });
+    reject([](auto& r) { r.yaw = std::numeric_limits<float>::quiet_NaN(); });
+    reject([](auto& r) { r.yaw = 361; });
+    reject([](auto& r) { r.pitch = -91; });
+    reject([](auto& r) { r.eye.x = world_border; });
+    reject([](auto& r) { r.eye.z = -world_border - 1; });
+    reject([](auto& r) { r.eye.y = 4099; });
+    reject([](auto& r) { r.eye.y = -4097; });
+    reject([](auto& r) { r.reach = 5; });
+    reject([](auto& r) { r.hit = BlockHit{}; });
+}
+
+CIRCUIT_TEST("automatic animal interaction keeps its own tag and exactly one target and hand") {
+    for (std::uint8_t hand : {0, 1}) {
+        const PlayerUseAnimal use{{7, 19}, {1}, hand, true};
+        auto bytes = record(68, {7,0,0,0,0,0,0,0, 19,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0, hand});
+        check_bytes(use, bytes);
+        bytes[46] = std::byte{2};
+        require(!decode_tick_input(bytes), "no third hand");
+    }
+    malformed(PlayerUseAnimal{{}, {1}, 0, true});
+    malformed(PlayerUseAnimal{{7, 19}, {}, 0, true});
+    malformed(PlayerUseAnimal{{7, 19}, {UINT64_MAX}, 0, true});
+    malformed(PlayerUseAnimal{{7, 19}, {1}, 2, true});
+}
+
 CIRCUIT_TEST("animal feeding and bucket use have separate action tags with identical target and hand fields") {
     for (std::uint8_t hand : {0, 1}) {
         PlayerFeedAnimal feed{{7, 19}, {1}, hand};
