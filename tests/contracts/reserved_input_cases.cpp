@@ -33,9 +33,9 @@ void check_bytes(CommandBody body, const Bytes& bytes) {
     auto longer = bytes;
     longer.push_back(std::byte{});
     require(!decode_tick_input(longer), "trailing byte");
-    const bool inactive = reserved_input(body);
-    require(decode_tick_input(bytes, {}, true, true, true, false).has_value() != inactive, "historical tick input");
-    if (inactive)
+    const bool extension = player_extension(body);
+    require(decode_tick_input(bytes, {}, true, true, true, false).has_value() != extension, "historical tick input");
+    if (extension)
         require(!decode_tick_input(bytes, {}, false) && !decode_tick_input(bytes, {}, true, false) &&
                 !decode_tick_input(bytes, {}, true, true, false), "older tick encodings cannot carry reserved inputs");
 
@@ -44,15 +44,17 @@ void check_bytes(CommandBody body, const Bytes& bytes) {
             const auto& bundle = **BundleRegistry::select_for_replay(id, rules);
             ReplayLog log{id, std::string(rules), 17, {one}, std::string(bundle.rules->block_registry)};
             const auto encoded = encode_replay(log);
-            if (rules != player_rules && inactive) {
+            if (rules != player_rules && extension) {
                 require(encoded == std::unexpected(ErrorCode::rules_mismatch), "no historical downgrade");
+                require(check_replay_rules(log, bundle) == std::unexpected(ErrorCode::unsupported),
+                        "a hand-built log cannot bypass the rule gate");
                 continue;
             }
             require(encoded && encoded->at(4) == static_cast<std::byte>(rules == player_rules ? 25 : 24) &&
                     std::ranges::equal(std::span(*encoded).last(bytes.size()), bytes) && decode_replay(*encoded) == log,
                     "replay and tick encodings agree");
-            require(check_replay_rules(log, bundle).has_value() != inactive, "offline decoding does not authorize execution");
-            if (inactive) {
+            require(check_replay_rules(log, bundle).has_value(), "the selected history authorizes these tags");
+            if (extension) {
                 auto legacy = *encoded;
                 legacy[4] = std::byte{24};
                 require(!decode_replay(legacy), "v14 requires format 25");
@@ -62,6 +64,9 @@ void check_bytes(CommandBody body, const Bytes& bytes) {
 }
 
 void malformed(CommandBody body) {
+    CommandQueue queue;
+    require(queue.admit(body) == std::unexpected(ErrorCode::invalid_argument) && queue.next_admission() == 1,
+            "reject a malformed extension before numbering");
     const TickInput input{1, {{1, body}}};
     const ReplayLog log{"java-1.21.4", std::string(player_rules), 0, {input}, "blocks"};
     require(encode_replay(log) == std::unexpected(ErrorCode::malformed_record) &&
@@ -79,7 +84,7 @@ CIRCUIT_TEST("reserved command placement reuses direct set bytes and the optiona
         const SetBlock direct{{-1, 2, 3}, 0x04030201, generation};
         auto placed = direct;
         placed.command_placement = true;
-        require(!reserved_input(direct) && reserved_input(placed) && direct != placed, "only explicit placement is reserved");
+        require(!player_extension(direct) && player_extension(placed) && direct != placed, "only explicit placement needs a player history");
         auto bytes = record(0, {255,255,255,255, 2,0,0,0, 3,0,0,0, 1,2,3,4, 0});
         const auto flag = bytes.size() - 1;
         if (generation) {
@@ -111,7 +116,7 @@ CIRCUIT_TEST("reserved animal inputs require a finite position and the matching 
         auto data = chicken;
         data.at(22) = static_cast<std::byte>(species);
         require(!decode_tick_input(data), "non-chicken with a timer");
-        data.resize(data.size() - 4);
+        data.erase(data.end() - 4, data.end());
         data.back() = std::byte{};
         check_bytes(SpawnAnimal{species, first.position, first.age, first.in_love}, data);
         data.at(22) = std::byte{1};

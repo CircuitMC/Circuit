@@ -278,6 +278,15 @@ struct EntityFields {
 struct Entity : EntityHeader {
     Entity() = default;
     explicit Entity(EntityKind k) { set_kind(k); }
+    // Seed a stationary animal before publishing its first appearance.
+    // Returning entities keep their stored stream across id changes.
+    void assign_spawn_id(EntityId assigned) noexcept {
+        id = assigned;
+        if (animal_species(kind) && !seeded) {
+            own_random = animal::birth_random(id);
+            seeded = true;
+        }
+    }
     void set_kind(EntityKind); // start with that kind's defaults, keeping the common header
     ItemPayload& item() { return std::get<ItemPayload>(payload_); }
     const ItemPayload& item() const { return std::get<ItemPayload>(payload_); }

@@ -264,8 +264,8 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
     // Every state of a torch updates around it.
     case BlockType::redstone_torch: case BlockType::redstone_wall_torch: torch_updates(ctx, pos, state); break;
     case BlockType::observer:
-        // An observer moved by a piston fires at its new position (observed in
-        // target-version traces); other placements do not.
+        // A piston move starts a pulse here. Explicit operator placements
+        // schedule their check before the write in the command handler.
         if (moved_in) schedule(ctx, TickList::block, pos, BlockType::observer, 2, 0);
         break;
     case BlockType::coral_fan: case BlockType::coral_wall_fan:

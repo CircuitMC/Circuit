@@ -3,6 +3,7 @@
 #include <circuit/contracts/animal.hpp>
 #include <circuit/contracts/errors.hpp>
 #include <circuit/contracts/ids.hpp>
+#include <circuit/contracts/version.hpp>
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -22,7 +23,7 @@ struct SetBlock {
     BlockPos pos;
     std::uint32_t state{}; // Encoded by the selected rule set's block registry.
     std::optional<Generation> expected_generation; // Rejects a write prepared for an older chunk lifetime.
-    // Reserved command placement has its own history tag. Ordinary
+    // Operator command placement has its own history tag. Ordinary
     // direct writes keep the original behavior and byte representation.
     bool command_placement{};
     bool operator==(const SetBlock&) const = default;
@@ -199,7 +200,7 @@ struct PlayerUse {
     // Whether the held item's enchantments spare it the wear of this use
     // (unbreaking: the server's draw; client/ench_unbreaking).
     bool spared{};
-    // Reserved for a recorded wear stream. Zero is a stream, and
+    // Use this stream with the stack at execution. Zero is a stream, and
     // a stream cannot be combined with a precomputed spared result.
     std::optional<std::uint64_t> wear_stream{};
     bool operator==(const PlayerUse&) const = default;
@@ -247,7 +248,7 @@ struct PlayerBreak {
     bool survival{};
     std::uint8_t slot{hotbar_first}; // the main hand's inventory slot
     bool spared{};
-    // Reserved for a recorded wear stream. Zero is a stream, and
+    // Use this stream with the stack at execution. Zero is a stream, and
     // a stream cannot be combined with a precomputed spared result.
     std::optional<std::uint64_t> wear_stream{};
     bool operator==(const PlayerBreak&) const = default;
@@ -630,16 +631,41 @@ struct Command {
     bool operator==(const Command&) const = default;
 };
 
-// These records may be inspected offline. No current rule set executes
-// them, so they must stay out of both live histories and restored ticks.
-[[nodiscard]] constexpr bool reserved_input(const CommandBody& body) noexcept {
+// Tags 59 through 62 require a player history. The corresponding direct
+// writes and precomputed wear decisions keep their old behavior.
+[[nodiscard]] constexpr bool player_extension(const CommandBody& body) noexcept {
     if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
     if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
     return std::holds_alternative<SpawnAnimal>(body);
 }
-[[nodiscard]] constexpr bool has_reserved_input(const std::vector<Command>& commands) noexcept {
-    return std::ranges::any_of(commands, reserved_input, &Command::body);
+
+[[nodiscard]] inline bool valid_player_extension(const CommandBody& body, DimensionId dimension) noexcept {
+    const bool level = valid_dimension(static_cast<std::uint8_t>(dimension));
+    if (const auto* animal = std::get_if<SpawnAnimal>(&body))
+        return level && valid_animal(animal->species, animal->egg_lay_time.has_value()) && within_border(animal->position);
+    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) {
+        const auto inside = [](float v) { return v >= 0.0f && v <= 1.0f; };
+        return level && !use->spared && use->face <= Direction::east && use->look <= Direction::east &&
+               use->horizontal <= Direction::east && is_horizontal(use->horizontal) && use->reach <= 3 && use->free <= 3 &&
+               inside(use->cursor_x) && inside(use->cursor_y) && inside(use->cursor_z) &&
+               use->yaw >= -360.0f && use->yaw <= 360.0f;
+    }
+    if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream)
+        return level && !mine->spared;
+    if (const auto* set = std::get_if<SetBlock>(&body); set && set->command_placement) return level;
+    return true;
+}
+
+// Check the whole batch before the first identity reservation, clock
+// update or write. Decoding bytes alone does not select a rule set.
+[[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
+    return !player_extension(command.body) ||
+           (rules == player_rules && valid_player_extension(command.body, command.dimension));
+}
+
+[[nodiscard]] inline bool supports_extensions(const std::vector<Command>& commands, std::string_view rules) noexcept {
+    return std::ranges::all_of(commands, [rules](const Command& c) { return supports_extension(c, rules); });
 }
 
 // Single-owner (coordinator) queue. Cancellation succeeds only before the
@@ -651,7 +677,7 @@ public:
     explicit CommandQueue(std::size_t capacity = 65536, std::uint64_t first_admission = 1)
         : capacity_(capacity), next_(first_admission) {}
     Result<std::uint64_t> admit(CommandBody body, DimensionId dimension = DimensionId::overworld) {
-        if (reserved_input(body)) return std::unexpected(ErrorCode::unsupported);
+        if (!valid_player_extension(body, dimension)) return std::unexpected(ErrorCode::invalid_argument);
         if (pending_.size() >= capacity_) return std::unexpected(ErrorCode::capacity_exceeded);
         // Records store a game rule's name in at most 64 letters.
         if (const auto* rule = std::get_if<SetGameRule>(&body);

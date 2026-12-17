@@ -69,6 +69,7 @@ struct Advance {
 };
 
 [[nodiscard]] bool valid(const Snapshot&) noexcept;
+[[nodiscard]] std::uint64_t birth_random(contracts::EntityId id) noexcept;
 [[nodiscard]] std::optional<Snapshot> initialize(const contracts::SpawnAnimal&, contracts::EntityId id,
                                                  contracts::WorldShape shape) noexcept;
 // Invalid state has no successor. The caller commits both the successor
