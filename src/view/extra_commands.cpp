@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "animal_summon.hpp"
 #include "avatar.hpp"
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
@@ -115,6 +116,12 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
     }
     if (action == "summon") {
         if (count < 5) return false;
+        if (const auto species = summon_species(args[1])) {
+            if (!avatars()) return false;
+            auto animal = stationary_summon(bundle_, *species, std::span(args).subspan(2));
+            if (!animal || !engine.block(level, block_of(animal->position))) return false;
+            return commands_.admit(*animal, level).has_value();
+        }
         std::string text(action);
         for (std::size_t i = 1; i < count; ++i) {
             text += ' ';
