@@ -194,14 +194,14 @@ BlockState lit(BlockState s) {
 
 // The fire set at an empty cell where it can stay: soul fire on soul sand
 // and soul soil, else fire with the faces of its flammable neighbors.
-std::optional<BlockState> fire_to_set(RuleContext& ctx, BlockPos target) {
+std::optional<BlockState> fire_to_set(RuleContext& ctx, BlockPos target, std::optional<Direction> face = {}) {
     if (!in_world(ctx.world(), target) || !ctx.block(target).is_air()) return std::nullopt;
     const auto below = name_of(ctx.block(target.relative(Direction::down)));
     const auto release = ctx.bundle().schema.content_release;
     const auto fire = below == "soul_sand" || below == "soul_soil"
                           ? BlockState::registered(registry::block(*registry::find_block(release, "soul_fire")).default_state)
                           : fire_of_age(ctx, target, 0);
-    if (!stays(ctx, target, fire)) return std::nullopt;
+    if (!stays(ctx, target, fire) && (!face || !can_light_portal(ctx, target, *face))) return std::nullopt;
     return fire;
 }
 
@@ -227,18 +227,24 @@ std::optional<bool> fire_item(std::uint16_t item) {
 // servers; flint_and_steel_use, fire_charge_use, client/fire_items): an unlit
 // campfire, soul campfire, candles or candle cake not in water is lit;
 // otherwise fire goes into the cell beside the face when it is air and fire
-// can stay there (soul fire on soul sand and soul soil). The sound's pitch
+// can stay there (soul fire on soul sand and soul soil). On a complete
+// portal frame a player can also ignite the opening from a side or the ceiling. The pitch
 // draws from the level random first: one float for flint and steel, two for
 // a fire charge; fire set draws its tick's delay after that. Nothing else
 // does anything, nor draws. Flint and steel's sound (item.flintandsteel.use,
 // heard by the others: client/ench_unbreaking; its pitch 0.8 to 1.2 by
 // minecraft.wiki, from that draw) plays at the block lit or the fire set;
-// a fire charge's is not sent (not recorded).
+// under player rules a successful charge reaches the user too.
+// Its two draws preserve the existing random stream. A triangular
+// pitch agrees with the measured distribution on both releases.
 bool light_with(RuleContext& ctx, BlockPos pos, Direction face, bool charge, contracts::PlayerKey user) {
     const auto sound = [&](BlockPos at) {
         const float draw = ctx.random_float();
-        if (charge) (void)ctx.random_float();
-        else play_sound(ctx, at, contracts::SoundEvent::flint_and_steel_use, 0.8f + draw * 0.4f, user);
+        if (charge) {
+            const float second = ctx.random_float();
+            if (ctx.bundle().rules->id == contracts::player_rules)
+                play_sound(ctx, at, contracts::SoundEvent::fire_charge_use, 1.0f + (draw - second) * 0.2f);
+        } else play_sound(ctx, at, contracts::SoundEvent::flint_and_steel_use, 0.8f + draw * 0.4f, user);
     };
     if (const auto s = ctx.block(pos); lightable(s)) {
         sound(pos);
@@ -246,7 +252,7 @@ bool light_with(RuleContext& ctx, BlockPos pos, Direction face, bool charge, con
         return true;
     }
     const auto target = pos.relative(face);
-    const auto fire = fire_to_set(ctx, target);
+    const auto fire = fire_to_set(ctx, target, face);
     if (!fire) return false;
     sound(target);
     set_block(ctx, target, *fire);
@@ -382,7 +388,8 @@ bool fire_supported(BlockState s, const Near& near, std::string_view release) {
 
 void fire_placed(RuleContext& ctx, BlockPos pos, BlockState s, BlockState previous) {
     if (is_fire(s)) schedule_fire(ctx, pos);
-    if (!same_block(previous, s) && !stays(ctx, pos, s)) set_block(ctx, pos, blocks::air());
+    if (same_block(previous, s)) return;
+    if (!ignite_portal(ctx, pos) && !stays(ctx, pos, s)) set_block(ctx, pos, blocks::air());
 }
 
 void fire_shape_update(RuleContext& ctx, BlockPos pos, BlockState s) {
