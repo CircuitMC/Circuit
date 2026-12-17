@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/storage/columns.hpp"
+#include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include "memory_fs.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <circuit/protocol/codec.hpp>
+#include <circuit/runtime/strict.hpp>
 #include <circuit/storage/world_directory.hpp>
 #include <limits>
 #include <set>
@@ -276,6 +278,67 @@ CIRCUIT_TEST("stationary animal recovery keeps the v14 WAL and falls back on ord
         const auto earlier = directory(damaged).recover().value().value();
         same(older, earlier.checkpoint);
         require(earlier.inputs == std::vector<TickInput>{{1, {}}, {2, {}}} && !earlier.notes.empty(), "restore the older WAL prefix");
+    }
+}
+
+CIRCUIT_TEST("stationary animal WAL replays pending return, renewal and the first cross-column item move") {
+    for (auto id : releases) for (bool columns : {false, true}) {
+        auto c = initial(id);
+        auto& entities = c.state.level(ow).entities;
+        entities.pop_back();
+        auto& first = entities.front();
+        first.position = {-0.000001, 72, 3.5};
+        first.returns = 0;
+        first.own_random = 99;
+        first.animal().timers = {-1, 7, 1, true};
+        const auto uuid = first.uuid;
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, c.seed, {}, &c.state);
+        MemoryFilesystem fs;
+        WorldDirectory dir(fs, root, id, c.rules_id, ns);
+        const auto save = [&] {
+            if (columns) dir.checkpoint_columns(c).value();
+            else dir.checkpoint(c).value();
+        };
+        save();
+        Admissions admit;
+        for (Tick tick = 1; tick <= 5; ++tick) {
+            TickInput input{tick, {}};
+            if (tick == 1) input.commands = admit({ticket(1, {-1, 0}, 1), SetGameRule{"doMobLoot", 0}, SetGameRule{"doEntityDrops", 0}});
+            dir.append(input, true).value();
+            auto crash = fs.crashed();
+            const auto interrupted = WorldDirectory(crash, root, id, c.rules_id, ns).recover().value().value();
+            same(c, interrupted.checkpoint);
+            require(interrupted.inputs == std::vector{input}, "one durable tick past the checkpoint");
+            auto strict = circuit::runtime::strict_engine_factory()(bundle, c.seed, {}, &interrupted.checkpoint.state);
+            strict->advance(interrupted.inputs.front().commands);
+            oracle->advance(input.commands);
+            c.state = strict->dump();
+            require(c.state == oracle->dump() && digest(c.state) == digest(oracle->dump()) &&
+                    strict->trace() == oracle->trace() && strict->persistence() == oracle->persistence(),
+                    "replayed output equals uninterrupted simulation");
+            const auto& active = c.state.overworld().entities;
+            require(active.front().uuid == uuid && active.size() == (tick < 3 ? 1u : 2u), "stable parent, one egg only");
+            if (tick == 1) require(active.front().returns == 2, "save during pending return");
+            if (tick == 2) require(!active.front().returns && active.front().id.value == 3, "reassigned once");
+            if (tick >= 3) {
+                const auto& egg = active.back();
+                require(egg.id.value == 4 && egg.item().stack == ItemStack{items::egg, 1} && egg.item().age == int(tick) - 3 &&
+                        egg.item().rotation.yaw > 0 && egg.item().rotation.yaw < 360, "restored item, age and rotation");
+                require((egg.position.x < 0) == (tick == 3), "moves across the edge only after birth");
+                if (tick == 4) {
+                    const auto& changed = strict->persistence().columns;
+                    require(std::ranges::find(changed, ChunkKey{ow, {0, 0}}) != changed.end() &&
+                            std::ranges::find(changed, ChunkKey{ow, {-1, 0}}) != changed.end(), "both owning columns are dirty");
+                }
+            }
+            dir.mark_dirty(tick, strict->persistence().columns);
+            save();
+            auto saved = fs.crashed();
+            const auto durable = WorldDirectory(saved, root, id, c.rules_id, ns).recover().value().value();
+            same(c, durable.checkpoint);
+            require(durable.inputs.empty(), "recovered tail consumed exactly once");
+        }
     }
 }
 } // namespace

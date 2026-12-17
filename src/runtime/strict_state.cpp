@@ -43,6 +43,8 @@ void validate_entity(const Entity& e, const contracts::WorldShape& shape, const 
     if (e.returns && e.returns <= state.time) invalid("entity return");
     if (!contracts::within_border(e.position)) invalid("entity position");
     if (e.position.y < floor || e.position.y >= ceiling) invalid("entity height");
+    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !shape.contains_position_y(e.position.y)))
+        invalid("stationary animal tick or position");
     if (!gameplay::valid_velocity(e.velocity)) invalid("entity velocity");
     if (e.piston_tick > state.time || !contracts::finite(e.piston_push) ||
         std::max({std::abs(e.piston_push.x), std::abs(e.piston_push.y), std::abs(e.piston_push.z)}) > 0.51)
@@ -96,7 +98,10 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
         if (!scheduled.emplace(pending.list, t.pos, t.block).second) invalid("scheduled tick");
     }
     for (const auto& [pos, entries] : store.awaiting_first_load())
-        for (const auto& e : entries) by_id.emplace(e->id, e.get());
+        for (const auto& e : entries) {
+            if (gameplay::animal_species(e->kind)) invalid("stationary animal without terrain");
+            by_id.emplace(e->id, e.get());
+        }
     for (const auto& event : events)
         if (!gameplay::in_world(shape, event.pos) || !store.record(chunk_of(event.pos))) invalid("event position");
     for (const auto& [name, s] : state.sequences)
@@ -142,7 +147,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
 void StrictWorld::restore(const WorldDump& state) {
     for (const auto& level : state.levels)
         for (const auto& e : level.entities)
-            if (!e.has_active_kind()) invalid("invalid or inactive entity kind");
+            if (!e.has_active_kind(bundle().rules->id)) invalid("invalid or inactive entity kind");
     if (!gameplay::valid_avatars(state, bundle().rules->id == contracts::player_rules)) invalid("player avatar");
     if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);

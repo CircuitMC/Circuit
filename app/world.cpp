@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "world.hpp"
+#include "../src/server/anvil_experiment.hpp"
 #include "../src/server/wire.hpp"
 #include <circuit/runtime/strict.hpp>
 #include <algorithm>
@@ -73,6 +74,9 @@ std::int32_t flat_surface(const VersionBundle& bundle, const gameplay::FlatLayer
     return bundle.world.min_y + static_cast<std::int32_t>(states->size()) - 1;
 }
 
+// Version 7 records an experiment with the pack fingerprint. The
+// manifest already binds the release. Store the biome even for plains
+// and use a zero layer count for an ordinary single-floor generator.
 // Version 6 appends a non-plains biome to the explicit layer list.
 // Version 5 adds the layer list for explicitly layered worlds. Keep the
 // version 4 representation for single-floor worlds and historical upgrades.
@@ -81,18 +85,19 @@ std::int32_t flat_surface(const VersionBundle& bundle, const gameplay::FlatLayer
 // Version 3 introduced typed tickets, version 2 data packs.
 std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t admission, std::uint64_t ticket,
                               const std::string& fingerprint, bool typed, const gameplay::FlatLayers& layers,
-                              std::string_view biome) {
+                              std::string_view biome, std::string_view experiment) {
     if (admission > INT64_MAX || ticket > INT32_MAX) throw std::overflow_error("world counters exhausted");
     protocol::Writer w;
-    const auto version = biome != "minecraft:plains" ? 6 : layers.empty() ? 4 : 5;
-    if (version == 6 && layers.empty()) throw std::logic_error("missing flat layers for saved biome");
+    const auto version = !experiment.empty() ? 7 : biome != "minecraft:plains" ? 6 : layers.empty() ? 4 : 5;
+    if (biome != "minecraft:plains" && layers.empty()) throw std::logic_error("missing flat layers for saved biome");
     w.varint(version).i32(floor).i32(spawn.x).i32(spawn.y).i32(spawn.z)
         .i64(static_cast<std::int64_t>(admission)).i32(static_cast<std::int32_t>(ticket)).string(fingerprint, 64).boolean(typed);
-    if (!layers.empty()) {
+    if (version >= 5) {
         w.varint(static_cast<std::int32_t>(layers.size()));
         for (const auto& layer : layers) w.string(layer.block, 64).varint(layer.height);
-        if (version == 6) w.string(biome, 64);
     }
+    if (version >= 6) w.string(biome, 64);
+    if (version == 7) w.string(experiment, 64);
     return w.take();
 }
 
@@ -136,33 +141,63 @@ void check_items(const server::Wire& wire, const storage::Recovery& recovery) {
                 if constexpr (requires { body.stack.components; }) check(body.stack.components);
             }, command.body);
 }
+void check_selection(const Config& config, const VersionBundle& bundle, const server::ServerData& data) {
+    if (data.experiment() != config.builtin_pack || (data.packs && data.packs->builtin_experiment() != data.experiment()))
+        throw std::invalid_argument("built-in pack and prepared data disagree");
+    if (!config.builtin_pack.empty() &&
+        (config.packs.vanilla_jar.empty() || !config.packs.packs.empty() || data.experiment_protocol() != bundle.protocol ||
+         data.registry_packets().empty()))
+        throw std::invalid_argument("built-in pack requires the matching verified configuration");
+}
 } // namespace
+
+std::shared_ptr<const server::ServerData> load_world_data(const Config& config) {
+    const auto& bundle = config.bundle();
+    auto loaded = config.builtin_pack.empty() ? server::load_server_data(bundle, config.packs)
+        : server::load_experimental_server_data(bundle, config.packs, config.builtin_pack);
+    if (!loaded) throw std::runtime_error("data packs: " + loaded.error());
+    return std::make_shared<server::ServerData>(std::move(*loaded));
+}
+
+void World::select_data() {
+    if (!data_) {
+        loaded_ = load_world_data(config_);
+        data_ = loaded_.get();
+    }
+    check_selection(config_, bundle_, *data_);
+}
 
 runtime::EngineOptions World::options() const {
     runtime::EngineOptions result;
-    result.data = data_.game;
+    result.data = data_->game;
     result.chunk_lifecycle = lifecycle_;
     if (config_.flat_layers.empty()) result.overworld_floor_y = config_.floor_y;
     else result.flat_layers = config_.flat_layers;
     return result;
 }
 
-World::World(const Config& config, const server::ServerData& data, Open mode)
+World::World(const Config& config, Open mode) : World(config, mode, nullptr) {}
+World::World(const Config& config, const server::ServerData& data, Open mode) : World(config, mode, &data) {}
+
+World::World(const Config& config, Open mode, const server::ServerData* data)
     : config_(config), bundle_(config_.bundle()), data_(data), spawn_{0, config_.floor_y, 0} {
     if (!config_.autosave || !config_.sync)
         throw std::invalid_argument("save and log sync intervals must be positive");
-    if (mode == Open::existing && (config_.world.empty() || !fs_.exists(config_.world / "manifest")))
-        throw std::invalid_argument("a saved --world is required");
+    const bool saved = !config_.world.empty() && fs_.exists(config_.world / "manifest");
+    if (mode == Open::existing && !saved) throw std::invalid_argument("a saved --world is required");
     if (!config_.world.empty()) {
         check_directory(config_.world, false);
         directory_ = std::make_unique<storage::WorldDirectory>(fs_, config_.world, std::string(bundle_.id),
                                                                 std::string(bundle_.rules->id), config_.entity_namespace);
+    }
+    if (saved) {
         auto recovered = directory_->recover();
         if (!recovered) throw std::runtime_error(recovered.error());
-        if (*recovered) restore(**recovered);
-    }
-    if (!engine_) {
-        if (mode == Open::existing) throw std::invalid_argument("no saved world");
+        if (!*recovered) throw std::runtime_error("saved world disappeared during startup");
+        restore(**recovered);
+    } else {
+        creating_ = directory_ != nullptr;
+        select_data();
         if (!config_.flat_layers.empty()) {
             config_.floor_y = flat_surface(bundle_, config_.flat_layers);
             spawn_.y = config_.floor_y;
@@ -174,7 +209,8 @@ World::World(const Config& config, const server::ServerData& data, Open mode)
             gameplay::set_game_rule(bundle_, state.game_rules, {name, value});
         engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
     }
-    if (mode == Open::play) initialize();
+    prepared_ = mode != Open::existing;
+    if (mode == Open::play) start();
 }
 
 void World::restore(storage::Recovery& recovery) {
@@ -183,6 +219,7 @@ void World::restore(storage::Recovery& recovery) {
     extras_ = std::move(recovery.checkpoint.extras);
     std::uint64_t admission = 1;
     std::string fingerprint = "none";
+    std::string experiment;
     std::string biome = "minecraft:plains";
     gameplay::FlatLayers layers;
     lifecycle_ = runtime::ChunkLifecycle::legacy;
@@ -191,7 +228,7 @@ void World::restore(storage::Recovery& recovery) {
         const auto v = r.varint(), floor = r.i32(), x = r.i32(), y = r.i32(), z = r.i32();
         const auto counter = r.i64();
         const auto ticket = r.i32();
-        if (!v || *v < 1 || *v > 6 || !floor || !bundle_.world.contains_y(*floor) || !x || !y || !z ||
+        if (!v || *v < 1 || *v > 7 || !floor || !bundle_.world.contains_y(*floor) || !x || !y || !z ||
             !counter || *counter < 1 || !ticket || *ticket < 2)
             throw std::runtime_error("invalid server metadata");
         if (*v >= 2) {
@@ -208,21 +245,27 @@ void World::restore(storage::Recovery& recovery) {
         }
         if (*v >= 5) {
             const auto count = r.length(bundle_.world.height, 2);
-            if (!count || !*count) throw std::runtime_error("invalid saved flat layer count");
+            if (!count || (!*count && *v != 7)) throw std::runtime_error("invalid saved flat layer count");
             for (std::size_t i = 0; i < *count; ++i) {
                 auto block = r.string(64);
                 const auto height = r.varint();
                 if (!block || !height) throw std::runtime_error("invalid saved flat layer");
                 layers.push_back({std::move(*block), *height});
             }
-            if (flat_surface(bundle_, layers) != *floor)
+            if (!layers.empty() && flat_surface(bundle_, layers) != *floor)
                 throw std::runtime_error("saved flat layers disagree with the surface height");
         }
-        if (*v == 6) {
+        if (*v >= 6) {
             auto saved = r.string(64);
-            if (!saved || *saved == "minecraft:plains" || !known_flat_biome(bundle_, *saved))
+            if (!saved || (*v == 6 && *saved == "minecraft:plains") || (layers.empty() && *saved != "minecraft:plains") ||
+                !known_flat_biome(bundle_, *saved))
                 throw std::runtime_error("invalid saved flat biome");
             biome = std::move(*saved);
+        }
+        if (*v == 7) {
+            auto saved = r.string(64);
+            if (!saved || saved->empty() || !typed_) throw std::runtime_error("invalid saved experiment");
+            experiment = std::move(*saved);
         }
         if (r.remaining()) throw std::runtime_error("trailing server metadata");
         config_.floor_y = *floor;
@@ -240,9 +283,15 @@ void World::restore(storage::Recovery& recovery) {
     config_.flat_biome = std::move(biome);
     config_.flat_type = !layers.empty();
     config_.flat_layers = std::move(layers);
-    if (!recovery.inputs.empty() && fingerprint != data_.fingerprint())
-        throw std::runtime_error("replaying the world log requires the original data packs");
-    check_items(server::Wire(bundle_.protocol, data_.components), recovery);
+    if (!config_.builtin_pack.empty() && config_.builtin_pack != experiment)
+        throw std::invalid_argument("built-in pack conflicts with the saved world");
+    config_.builtin_pack = std::move(experiment);
+    select_data();
+    if (fingerprint != data_->fingerprint()) {
+        if (!config_.builtin_pack.empty()) throw std::runtime_error("saved experiment requires the original data packs");
+        if (!recovery.inputs.empty()) throw std::runtime_error("replaying the world log requires the original data packs");
+    }
+    check_items(server::Wire(bundle_.protocol, data_->components), recovery);
     engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &recovery.checkpoint.state);
     for (const auto& input : recovery.inputs) {
         engine_->advance(input.commands);
@@ -265,7 +314,16 @@ gameplay::WorldDump World::session_state() const {
     return state;
 }
 
-void World::initialize() {
+void World::start() {
+    if (!prepared_) throw std::logic_error("world not prepared for startup");
+    // Do not create even a lock file in a fresh directory until the
+    // requested data has loaded and the listener has bound successfully.
+    if (creating_) {
+        check_directory(config_.world, true);
+        auto recovered = directory_->recover();
+        if (!recovered) throw std::runtime_error(recovered.error());
+        if (*recovered) throw std::runtime_error("world created during startup");
+    }
     const auto state = engine_->dump();
     const bool upgrade = lifecycle_ == runtime::ChunkLifecycle::legacy;
     if (upgrade) {
@@ -293,11 +351,13 @@ void World::initialize() {
     // Only publish after validating every startup command and counter.
     // A second generation on upgrade leaves a live fallback for the first
     // WAL segment written with the new lifecycle.
+    prepared_ = false;
     if (upgrade) save(ticket_);
     save(ticket_);
 }
 
 void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
+    if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("world already stopped");
     if (!directory_ || !engine_->time()) return;
     const auto interval = config_.autosave;
@@ -314,6 +374,7 @@ void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
 }
 
 void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_chunks) {
+    if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("world already stopped");
     if (!directory_) {
         stopped_ = point == SavePoint::shutdown;
@@ -321,7 +382,7 @@ void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_ch
     }
     if (lifecycle_ != runtime::ChunkLifecycle::live) throw std::logic_error("cannot save a historical replay");
     extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
-                               data_.fingerprint(), typed_, config_.flat_layers, config_.flat_biome);
+                               data_->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack);
     auto state = engine_->dump();
     bool replaced = false;
     if (bundle_.data_version == 4189 && config_.allow_local_commands) {
@@ -374,6 +435,7 @@ bool World::entity_occupied(protocol::Uuid uuid) {
 }
 
 void World::advance() {
+    if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("cannot advance a stopped world");
     TickInput input{engine_->time() + 1, commands_.drain()};
     // Tickets take effect together in the chunk stage. Keep every rule
@@ -425,7 +487,7 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     out.flat_biome = config_.flat_biome;
     out.flat_layers = config_.flat_layers;
     out.spawn = spawn_;
-    out.components = data_.components;
+    if (config_.builtin_pack.empty()) out.components = data_->components;
     out.expected_entity_namespace = config_.entity_namespace;
     const auto state = engine_->dump();
     bool omitted = false;
@@ -437,7 +499,8 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     std::ranges::sort(out.forced_chunks);
     const auto duplicates = std::ranges::unique(out.forced_chunks);
     out.forced_chunks.erase(duplicates.begin(), duplicates.end());
-    auto report = server::anvil::export_world(state, bundle_, target, out);
+    auto report = config_.builtin_pack.empty() ? server::anvil::export_world(state, bundle_, target, out)
+        : server::anvil::export_experimental_world(state, bundle_, target, *data_, out);
     if (!report) throw std::runtime_error(report.error());
     if (omitted) report->notes.emplace_back("portal or nonstandard forced tickets are not exported");
     return std::move(*report);
@@ -447,14 +510,16 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
                                         const std::filesystem::path& source, bool substitute) {
     if (config.world.empty()) throw std::invalid_argument("import requires --world");
     const auto& bundle = config.bundle();
+    check_selection(config, bundle, data);
     disjoint(source, config.world);
     check_directory(config.world, true);
     server::anvil::ImportOptions in;
     in.read_flat_biome = true;
-    in.components = data.components;
+    if (config.builtin_pack.empty()) in.components = data.components;
     in.entity_namespace = config.entity_namespace;
     if (substitute) in.unsupported = server::anvil::Unsupported::substitute;
-    auto imported = server::anvil::import_world(source, bundle, in);
+    auto imported = config.builtin_pack.empty() ? server::anvil::import_world(source, bundle, in)
+        : server::anvil::import_experimental_world(source, bundle, data, in);
     if (!imported) throw std::runtime_error(imported.error());
     runtime::EngineOptions options;
     options.data = data.game;
@@ -485,7 +550,7 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     runtime::server_engine_factory()(bundle, imported->report.seed, options, &imported->state);
     const auto radius = gameplay::game_rule_value(bundle, imported->state.game_rules, "spawnChunkRadius");
     (void)start_ticket(bundle, imported->report.spawn, radius);
-    auto extra = encode(floor, imported->report.spawn, 1, next_ticket, data.fingerprint(), true, layers, biome);
+    auto extra = encode(floor, imported->report.spawn, 1, next_ticket, data.fingerprint(), true, layers, biome, config.builtin_pack);
     check_directory(config.world, true);
     storage::PosixFilesystem files;
     storage::WorldDirectory directory(files, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);

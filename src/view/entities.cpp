@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "entities.hpp"
 #include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 namespace circuit::view {
@@ -26,6 +27,52 @@ protocol::Uuid display_uuid(const Entity& e) {
     // Unmigrated worlds have no persistent UUID. Keep the first server's
     // wire-only fallback and never write it back into the simulation.
     return {0x43697263756974ULL, e.id.value};
+}
+
+struct AnimalDefaults {
+    float health, speed;
+};
+
+// Stationary chickens, cows and sheep have no custom health or equipment.
+// Both servers widen the single-precision base speed for the attribute.
+AnimalDefaults animal_defaults(AnimalSpecies species) {
+    switch (species) {
+    case AnimalSpecies::chicken: return {4, 0.25F};
+    case AnimalSpecies::cow: return {10, 0.2F};
+    case AnimalSpecies::sheep: return {8, 0.23F};
+    }
+    throw std::logic_error("unknown animal species");
+}
+
+protocol::Writer packet(const server::Wire& wire, std::string_view name) {
+    protocol::Writer writer;
+    writer.varint(wire.ids().id(protocol::State::play, protocol::Bound::clientbound, name));
+    return writer;
+}
+
+protocol::Bytes animal_metadata(const server::Wire& wire, std::int32_t id, const gameplay::AnimalPayload& state,
+                                float health, bool initial) {
+    auto w = packet(wire, "set_entity_data");
+    w.varint(id);
+    const bool baby = state.timers.age < 0;
+    if (initial) {
+        if (state.no_gravity) w.u8(5).varint(8).boolean(true);
+        w.u8(9).varint(3).f32(health);
+        if (state.timers.no_ai) w.u8(15).varint(0).u8(1);
+    }
+    // The default adult flag is absent on spawn, explicit on a transition.
+    if (!initial || baby) w.u8(16).varint(8).boolean(baby);
+    return w.u8(0xff).take();
+}
+
+protocol::Bytes animal_speed(const server::Wire& wire, std::int32_t id, float speed) {
+    // Same movement_speed IDs as player attributes, with the species base.
+    const int movement_speed = wire.ids().protocol() >= 772 ? 22 : 21;
+    return packet(wire, "update_attributes").varint(id).varint(1).varint(movement_speed).f64(speed).varint(0).take();
+}
+
+protocol::Bytes vertical_move(const server::Wire& wire, std::int32_t id, std::int16_t dy, bool grounded) {
+    return packet(wire, "move_entity_pos").varint(id).i16(0).i16(dy).i16(0).boolean(grounded).take();
 }
 } // namespace
 
@@ -104,9 +151,10 @@ std::optional<std::int32_t> EntityView::network_id(ConnId id, Target target) con
     return entry->second.number;
 }
 
-void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net::Outbox& out) {
+void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net::Outbox& out, bool born) {
     const auto to = observer.id;
     const bool spawn = !c.visible;
+    const auto species = gameplay::animal_species(e.kind);
     if (spawn) {
         if (!c.number) {
             const Target target{observer.camera.dimension, e.id};
@@ -135,16 +183,46 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 if (!falling_blocks_) falling_blocks_.emplace(tables_, mapping_);
                 data = falling_blocks_->wire(e.falling().carried);
             }
+            if (species) out.send(to, packet(wire_, "bundle_delimiter").bytes());
             out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, 0, 0, 0, data, e.velocity));
         }
         observer.visible.emplace(c.number, e.id);
         c.visible = true;
     } else if (e.position != c.position || e.on_ground != c.grounded) {
-        out.send(to, wire_.entity_position(c.number, e.position, 0, 0, e.on_ground));
+        // Growth may move the feet vertically. Quantize both positions
+        // before subtraction, including half units at negative heights.
+        const auto unit = [](double y) { return std::floor(y * 4096 + 0.5); };
+        const auto dy = species ? unit(e.position.y) - unit(c.position.y) : 0;
+        if (species && e.position.x == c.position.x && e.position.z == c.position.z && dy >= INT16_MIN && dy <= INT16_MAX) {
+            if (dy != 0 || e.on_ground != c.grounded)
+                out.send(to, vertical_move(wire_, c.number, static_cast<std::int16_t>(dy), e.on_ground));
+        } else {
+            out.send(to, wire_.entity_position(c.number, e.position, 0, 0, e.on_ground));
+        }
     }
     c.position = e.position;
     c.grounded = e.on_ground;
-    if (e.kind == EntityKind::item && (spawn || c.stack != e.item().stack)) {
+    if (species) {
+        const bool baby = e.animal().timers.age < 0;
+        if (!spawn && c.value == baby) return;
+        c.value = baby;
+        const auto defaults = animal_defaults(*species);
+        const auto metadata = animal_metadata(wire_, c.number, e.animal(), defaults.health, spawn);
+        out.send(to, metadata);
+        if (!spawn) return;
+
+        // A viewer returning to a live animal gets its attributes inside
+        // the bundle. A new animal instead resends its tracked state and
+        // publishes its speed after the first tick's movement and age.
+        c.animal = born ? AnimalState::awaiting_speed : AnimalState::current;
+        if (!born) out.send(to, animal_speed(wire_, c.number, defaults.speed));
+        out.send(to, packet(wire_, "bundle_delimiter").bytes());
+        if (born) {
+            out.send(to, vertical_move(wire_, c.number, 0, e.on_ground));
+            out.send(to, metadata);
+            initial_speeds_.push_back({to, {observer.camera.dimension, e.id}, c.number, defaults.speed});
+        }
+    } else if (e.kind == EntityKind::item && (spawn || c.stack != e.item().stack)) {
         const auto& s = e.item().stack;
         const auto item = tables_.item_id(mapping_.item_name(s.item)).value();
         out.send(to, wire_.item_metadata(c.number, {item, s.count, s.damage, s.components}));
@@ -174,8 +252,10 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         }
         pending_orb_values_.clear();
     }
+    const auto due = published_ != engine.time() ? initial_speeds_.size() : 0;
     if (events) events();
     if (observers_.empty()) {
+        initial_speeds_.clear();
         published_ = engine.time();
         return;
     }
@@ -225,7 +305,10 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
             if (it == candidates.end()) continue;
             auto& c = it->second;
             if (c.visible) {
-                removed.push_back(c.number);
+                // These animals leave the tracker one at a time. Preserve
+                // the existing batches for all unrelated entity kinds.
+                if (c.animal == AnimalState::none) removed.push_back(c.number);
+                else out.send(peer, wire_.remove_entities({c.number}));
                 observer.visible.erase(c.number);
                 c.visible = false;
             }
@@ -239,6 +322,18 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         if (!removed.empty()) out.send(peer, wire_.remove_entities(removed));
         for (const auto* e : shown) display(observer, observer.candidates.at(e->id), *e, out);
     }
+
+    // New announcements above belong to the following tick. Verify the
+    // original viewer and number even when the logical ID was reused.
+    for (std::size_t i = 0; i < due; ++i) {
+        const auto& initial = initial_speeds_[i];
+        if (network_id(initial.viewer, initial.target) != initial.number) continue;
+        auto& c = observers_.at(slot(initial.viewer)).candidates.at(initial.target.second);
+        if (c.animal != AnimalState::awaiting_speed) continue;
+        c.animal = AnimalState::current;
+        out.send(initial.viewer, animal_speed(wire_, initial.number, initial.speed));
+    }
+    if (due) initial_speeds_.erase(initial_speeds_.begin(), initial_speeds_.begin() + due);
 }
 
 } // namespace circuit::view

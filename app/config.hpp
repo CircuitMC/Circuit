@@ -28,6 +28,7 @@ struct Config {
     std::optional<entity::Uuid> entity_namespace{};
     std::map<std::string, std::int32_t> rules{};
 
+    std::string builtin_pack{};
     std::string flat_biome{"minecraft:plains"};
 
     void set(std::string_view key, const std::string& value);

@@ -287,6 +287,7 @@ void StrictWorld::tick_block_entities() {
 
 void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
     if (failed) throw std::logic_error("strict: previous tick failed");
+    if (contracts::has_reserved_input(inputs)) throw std::invalid_argument("strict: unsupported command");
     failed = true;
     if (header.time == UINT64_MAX) throw std::overflow_error("strict: time exhausted");
     ++header.time;

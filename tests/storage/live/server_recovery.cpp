@@ -1203,6 +1203,193 @@ CIRCUIT_TEST("saved biome validation rejects missing, noncanonical, unknown and 
     }
 }
 
+template <typename F>
+bool refuses_start(F&& action) {
+    try { action(); }
+    catch (const std::runtime_error&) { return true; }
+    catch (const std::invalid_argument&) { return true; }
+    return false;
+}
+
+CIRCUIT_TEST("built-in pack selection and deferred startup cannot publish an unverified world") {
+    Temp temp;
+    app::Config c;
+    c.world = temp.path / "world";
+    c.set("builtin-pack", "trade_rebalance");
+    require(refuses_start([&] { c.set("builtin-pack", "trade_rebalance"); }) &&
+            refuses_start([] { (void)app::parse_config("builtin-pack=\n"); }) &&
+            refuses_start([] { (void)app::parse_config("builtin-pack=trade_rebalance\nbuiltin-pack=minecart_improvements\n"); }),
+            "a built-in selection is explicit and singular across settings");
+    const auto regular = server::load_server_data(c.bundle(), {}).value();
+    require(refuses_start([&] { World missing(c, World::Open::play); }) &&
+            refuses_start([&] { World substituted(c, regular, World::Open::play); }) &&
+            !std::filesystem::exists(c.world), "missing data leaves the target unused");
+    c.builtin_pack.clear();
+    {
+        World prepared(c, World::Open::prepare);
+        require(prepared.loaded_data() && prepared.loaded_data()->experiment().empty(), "ordinary initial data");
+        for (int action = 0; action < 3; ++action) {
+            bool refused = false;
+            try {
+                if (action == 0) prepared.advance();
+                if (action == 1) prepared.save(1000);
+                if (action == 2) prepared.save_if_due(1000, true);
+            } catch (const std::logic_error&) { refused = true; }
+            require(refused, "a listener must bind before publication");
+        }
+    }
+    require(!std::filesystem::exists(c.world), "abandoning startup leaves a fresh destination clean");
+    World late(c, World::Open::prepare);
+    {
+        World first(c, World::Open::play);
+        first.advance();
+        first.save(1000);
+    }
+    storage::PosixFilesystem fs;
+    const auto initial = fs.read_file(c.world / "manifest").value();
+    c.builtin_pack = "trade_rebalance";
+    require(refuses_start([&] { late.start(); }) && refuses_start([&] { World upgrade(c, World::Open::play); }) &&
+            fs.read_file(c.world / "manifest").value() == initial, "a new or different selection cannot replace an existing world");
+}
+
+CIRCUIT_TEST("built-in packs persist the generator, stack and release across replay, fallback and Anvil conversion") {
+    for (const bool recent : {false, true}) {
+        const auto* jar = official_jar(recent ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        for (const std::string name : {"minecart_improvements", "redstone_experiments", "trade_rebalance"}) {
+            Temp temp;
+            auto c = app::parse_config("builtin-pack=" + name + "\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+            c.version = recent ? "java-1.21.8" : "java-1.21.4";
+            c.packs.vanilla_jar = jar;
+            c.world = temp.path / "world";
+            if (name != "minecart_improvements") {
+                c.flat_type = true;
+                c.flat_layers = {{"minecraft:stone", 4}};
+                if (name == "trade_rebalance") c.flat_biome = "minecraft:desert";
+            }
+            const auto& bundle = c.bundle();
+            WorldDump expected;
+            std::shared_ptr<const server::ServerData> prepared;
+            {
+                World w(c, World::Open::prepare);
+                prepared = w.loaded_data();
+                require(prepared && prepared->experiment() == name && prepared->experiment_protocol() == bundle.protocol &&
+                        !prepared->registry_packets().empty(), "verified listener and simulation source");
+                w.start();
+                bool duplicate = false;
+                try { w.start(); } catch (const std::logic_error&) { duplicate = true; }
+                require(duplicate, "exactly one startup");
+                w.commands().admit(ticket(1000, {}, 0)).value();
+                w.advance();
+                w.save(1001);
+                w.commands().admit(ticket(1001, {3, 0}, 0)).value();
+                w.advance();
+                expected = w.engine().dump();
+            }
+            storage::PosixFilesystem fs;
+            {
+                storage::WorldDirectory dir(fs, c.world, c.version, std::string(bundle.rules->id));
+                const auto recovered = dir.recover().value().value();
+                require(recovered.checkpoint.extras.at("circuit:server").front() == std::byte{7} && recovered.inputs.size() == 1,
+                        "experimental application header and one journalled tick");
+            }
+            app::Config reopen;
+            reopen.version = c.version;
+            reopen.world = c.world;
+            const auto initial = fs.read_file(c.world / "manifest").value();
+            auto wrong = c;
+            wrong.builtin_pack = name == "trade_rebalance" ? "redstone_experiments" : "trade_rebalance";
+            require(refuses_start([&] { World w(reopen, World::Open::play); }) &&
+                    refuses_start([&] { World w(wrong, *prepared, World::Open::play); }) &&
+                    fs.read_file(c.world / "manifest").value() == initial, "no implicit downgrade or conflicting selection");
+            reopen.packs.vanilla_jar = jar;
+            const auto target = temp.path / "output";
+            {
+                World w(reopen, World::Open::existing);
+                const auto data = w.loaded_data();
+                require(data && data->experiment() == name && data->fingerprint() == prepared->fingerprint() &&
+                        w.engine().dump() == expected && w.flat_biome() == c.flat_biome,
+                        "saved identity supplies the selection before recovery");
+                const auto report = w.export_to(target);
+                require(report.experiment && report.experiment->name == name &&
+                        report.experiment->fingerprint == prepared->fingerprint(), "explicit experimental export");
+            }
+            require(fs.read_file(c.world / "manifest").value() == initial, "export preserves the manifest");
+            damage_latest_generation(c.world);
+            {
+                World w(reopen, *prepared, World::Open::existing);
+                require(w.engine().dump() == expected, "older generation and both journal segments share the same identity");
+            }
+            c.world = temp.path / "imported";
+            auto plain = c;
+            plain.builtin_pack.clear();
+            require(refuses_start([&] { app::import_from(plain, *prepared, target, false); }) &&
+                    !std::filesystem::exists(c.world), "prepared data alone cannot opt in an import");
+            const auto report = app::import_from(c, *prepared, target, false);
+            require(report.experiment && report.experiment->name == name && report.flat_biome == c.flat_biome &&
+                    report.experiment->fingerprint == prepared->fingerprint(), "imported verified identity");
+            reopen.world = c.world;
+            wrong.world = c.world;
+            const auto before = fs.read_file(c.world / "manifest").value();
+            auto overlay = reopen;
+            overlay.packs.packs.emplace_back(temp.path / "overlay");
+            require(refuses_start([&] { World altered(wrong, World::Open::play); }) &&
+                    refuses_start([&] { World altered(overlay, World::Open::play); }) &&
+                    fs.read_file(c.world / "manifest").value() == before, "same protection with an empty WAL");
+            World imported(reopen, *prepared, World::Open::existing);
+            const auto second = imported.export_to(temp.path / "second");
+            require(imported.flat_biome() == c.flat_biome && second.experiment && second.experiment->name == name &&
+                    second.experiment->fingerprint == prepared->fingerprint(), "immediate second export retains the selection");
+        }
+    }
+}
+
+CIRCUIT_TEST("malformed built-in pack metadata and forged stack fingerprints cannot start even without a journal") {
+    for (const bool recent : {false, true}) {
+        const auto* jar = official_jar(recent ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        auto c = app::parse_config("builtin-pack=trade_rebalance\ngame-rule.spawnChunkRadius=0\n");
+        c.version = recent ? "java-1.21.8" : "java-1.21.4";
+        c.packs.vanilla_jar = jar;
+        const auto data = app::load_world_data(c);
+        const auto base = anvil_checkpoint(c, 0);
+        const auto metadata = [&](std::string_view pack, std::string_view fingerprint, std::string_view biome, bool typed) {
+            protocol::Writer w;
+            w.varint(7).i32(c.floor_y).i32(0).i32(c.floor_y).i32(0).i64(1).i32(1000)
+                .string(fingerprint, 64).boolean(typed).varint(0).string(biome, 64).string(pack, 64);
+            return w.take();
+        };
+        const auto& fingerprint = data->fingerprint();
+        const auto valid = metadata(c.builtin_pack, fingerprint, "minecraft:plains", true);
+        const auto verify = [&](protocol::Bytes bytes, bool valid_record) {
+            Temp temp;
+            c.world = temp.path;
+            auto snapshot = base;
+            snapshot.extras["circuit:server"] = std::move(bytes);
+            write_snapshot(c, std::move(snapshot));
+            storage::PosixFilesystem fs;
+            const auto before = fs.read_file(c.world / "manifest").value();
+            const bool refused = refuses_start([&] { World w(c, *data, World::Open::play); });
+            require(refused != valid_record && (valid_record || fs.read_file(c.world / "manifest").value() == before),
+                    "validate the entire descriptor before publishing a generation");
+        };
+        verify(valid, true);
+        verify(metadata(c.builtin_pack, std::string(64, '0'), "minecraft:plains", true), false);
+        verify(metadata(c.builtin_pack, fingerprint, "minecraft:desert", true), false);
+        verify(metadata(c.builtin_pack, fingerprint, "minecraft:plains", false), false);
+        for (const auto* pack : {"", "minecraft:trade_rebalance", "unknown", "redstone_experiments"})
+            verify(metadata(pack, fingerprint, "minecraft:plains", true), false);
+        auto tail = valid;
+        tail.pop_back();
+        verify(tail, false);
+        tail.resize(valid.size() - c.builtin_pack.size() - 1);
+        verify(tail, false);
+        tail = valid;
+        tail.push_back(std::byte{});
+        verify(tail, false);
+    }
+}
+
 CIRCUIT_TEST("Anvil forced chunks survive immediate export and load existing and missing columns on the first tick") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Temp temp;

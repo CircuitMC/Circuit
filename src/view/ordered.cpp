@@ -67,7 +67,7 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
     return ids;
 }
 
-void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out) {
+void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born) {
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
         auto& observer = observers_.at(slot(id));
         const auto& camera = observer.camera;
@@ -76,7 +76,7 @@ void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outb
         if (dx * dx + dz * dz > limit * limit) continue;
         auto [it, added] = observer.candidates.try_emplace(entity.id);
         if (added) subscribers_[{dimension, entity.id}].insert(id);
-        display(observer, it->second, entity, out);
+        display(observer, it->second, entity, out, born);
     }
 }
 
@@ -226,7 +226,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 events[i + 2].kind != entity_spawn_velocity || events[i + 1].dimension != level || events[i + 2].dimension != level)
                 throw std::logic_error("incomplete entity spawn");
             if (const auto entity = appearance(engine, e, unpack(events[i + 1]), unpack(events[i + 2])))
-                view_.announce(level, *entity, out);
+                view_.announce(level, *entity, out, e.kind == entity_spawned);
             break;
         }
         case entity_removed: {

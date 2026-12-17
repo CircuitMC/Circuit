@@ -17,7 +17,7 @@ constexpr auto usage =
     "  --serve --offline [--port N] [--world <dir>] [--console]\n"
     "  --import-anvil <source> --world <dir> [--substitute-unsupported]\n"
     "  --export-anvil <new-dir> --world <dir>\n"
-    "  --data-report [--builtin-pack <id>]\n"
+    "  --data-report\n"
     "  --check-fixture <file> [--check-fixture <file> ...]\n"
     "  --record-fixture <skeleton> --output <file>\n"
     "  --diff-fixtures <first> <second> [--tolerance <blocks>]\n"
@@ -26,10 +26,11 @@ constexpr auto usage =
     "Options: --game-version java-1.21.8|java-1.21.4, --vanilla-jar <file>, --data-pack <dir-or-zip> ...\n"
     "Use --entity-namespace <uuid> for persistent identity worlds. Keep the same UUID on every open.\n"
     "Add --player-rules with --entity-namespace for persistent overworld players.\n"
+    "         --builtin-pack <id> (one built-in experiment for server, Anvil or data report)\n"
     "Use --config <file> for server, Anvil and data commands. Anvil requires the matching world version.\n";
 
 int run(int argc, char** argv) {
-    std::string command, anvil, file, experiment;
+    std::string command, anvil, file;
     std::vector<std::pair<std::string, std::string>> settings;
     bool substitute = false, network = false, console = false;
     for (int i = 1; i < argc; ++i) {
@@ -68,10 +69,8 @@ int run(int argc, char** argv) {
             if (arg == "--offline") settings.emplace_back("online-mode", "false");
             else settings.emplace_back("port", value());
         } else if (arg == "--world") settings.emplace_back("world-directory", value());
-        else if (arg == "--builtin-pack") {
-            if (!experiment.empty()) throw std::invalid_argument("choose one built-in pack");
-            experiment = value();
-        } else if (arg == "--vanilla-jar") settings.emplace_back("vanilla-server-jar", value());
+        else if (arg == "--builtin-pack") settings.emplace_back("builtin-pack", value());
+        else if (arg == "--vanilla-jar") settings.emplace_back("vanilla-server-jar", value());
         else if (arg == "--data-pack" || arg == "--game-version" || arg == "--entity-namespace") settings.emplace_back(arg.substr(2), value());
         else throw std::invalid_argument("unknown option " + arg);
     }
@@ -79,7 +78,6 @@ int run(int argc, char** argv) {
         std::cerr << usage;
         return 2;
     }
-    if (!experiment.empty() && command != "--data-report") throw std::invalid_argument("--builtin-pack requires --data-report");
     if (substitute && command != "--import-anvil") throw std::invalid_argument("substitution requires --import-anvil");
     if (network && command != "--serve") throw std::invalid_argument("network options require --serve");
     if (console) {
@@ -98,23 +96,23 @@ int run(int argc, char** argv) {
     const auto& bundle = config.bundle();
     if (!anvil.empty() && !bundle.save_conversion) throw std::invalid_argument("Anvil conversion unavailable for the selected version");
     if (command == "--data-report") {
-        const auto report = server::data_report(bundle, config.packs, experiment);
+        const auto report = server::data_report(bundle, config.packs, config.builtin_pack);
         if (!report) throw std::runtime_error(report.error());
         std::cout << *report;
         return 0;
     }
-    auto loaded = server::load_server_data(bundle, config.packs);
-    if (!loaded) throw std::runtime_error("data packs: " + loaded.error());
-    if (command == "--serve") serve(config, std::make_shared<server::ServerData>(std::move(*loaded)), console);
+    if (command == "--serve") serve(config, console);
     else if (command == "--import-anvil") {
-        const auto report = import_from(config, *loaded, anvil, substitute);
+        const auto report = import_from(config, *load_world_data(config), anvil, substitute);
+        if (report.experiment) std::cout << "Imported built-in pack " << report.experiment->name << '\n';
         std::cout << "Imported " << report.chunks << " chunks, " << report.entities << " entities\n";
         for (const auto& [kind, count] : report.unsupported) std::cout << "Substituted " << count << " " << kind << '\n';
         for (const auto& note : report.notes) std::cout << note << '\n';
     } else {
         check_export_paths(config.world, anvil);
-        World world(config, *loaded, World::Open::existing);
+        World world(config, World::Open::existing);
         const auto report = world.export_to(anvil);
+        if (report.experiment) std::cout << "Exported built-in pack " << report.experiment->name << '\n';
         std::cout << "Exported " << report.chunks << " chunks, " << report.entities << " entities\n";
         for (const auto& note : report.notes) std::cout << note << '\n';
     }

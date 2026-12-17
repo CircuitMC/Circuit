@@ -5,6 +5,7 @@
 #include <circuit/runtime/engine.hpp>
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/world_directory.hpp>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -16,8 +17,14 @@ namespace circuit::app {
 class World {
 public:
     static constexpr std::size_t command_capacity = 65536;
-    enum class Open { play, existing };
+    // prepare resolves and validates the world like play but defers
+    // publication until the server has bound its listener and calls start.
+    enum class Open { play, existing, prepare };
+    World(const Config& config, Open mode);
+    // An embedded owner may supply data that outlives this world.
     World(const Config& config, const server::ServerData& data, Open mode);
+    [[nodiscard]] std::shared_ptr<const server::ServerData> loaded_data() const { return loaded_; }
+    void start();
     runtime::Engine& engine() { return *engine_; }
     // Startup view for sessions before queued ticket cleanup takes effect.
     [[nodiscard]] gameplay::WorldDump session_state() const;
@@ -36,13 +43,16 @@ public:
     server::anvil::ExportReport export_to(const std::filesystem::path& target) const;
 
 private:
+    World(const Config& config, Open mode, const server::ServerData* data);
+    void select_data();
     void restore(storage::Recovery& recovery);
-    void initialize();
     runtime::EngineOptions options() const;
 
     Config config_;
     const contracts::VersionBundle& bundle_;
-    const server::ServerData& data_;
+    std::shared_ptr<const server::ServerData> loaded_;
+    const server::ServerData* data_;
+    bool prepared_{}, creating_{};
     storage::PosixFilesystem fs_;
     std::unique_ptr<storage::WorldDirectory> directory_;
     std::unique_ptr<runtime::Engine> engine_;
@@ -58,6 +68,7 @@ private:
     std::set<protocol::Uuid> occupied_;
 };
 
+[[nodiscard]] std::shared_ptr<const server::ServerData> load_world_data(const Config& config);
 void check_export_paths(const std::filesystem::path& world, const std::filesystem::path& target);
 server::anvil::ImportReport import_from(const Config& config, const server::ServerData& data,
                                         const std::filesystem::path& source, bool substitute);

@@ -2,6 +2,7 @@
 #include "../support/check.hpp"
 #include "../support/engine_under_test.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
 
 namespace {
 using namespace circuit::test;
@@ -59,11 +60,11 @@ CIRCUIT_TEST("inactive animal kinds are unavailable to restoration and legacy su
                 const auto state = saved(kind);
                 bool refused = false;
                 try {
-                    factory(bundle, 7, {}, &state);
+                    factory(**BundleRegistry::select_for_replay(id, identity_rules), 7, {}, &state);
                 } catch (const std::invalid_argument& ex) {
                     refused = std::string_view(ex.what()).contains("inactive entity kind");
                 }
-                require(refused, "inactive kind must not enter simulation");
+                require(refused, "v13 cannot admit stationary animals");
                 const auto before = engine->dump().next_entity_id;
                 engine->advance(admit({SummonEntity{std::string(entity_kind_name(kind)), {-0.25, 8, 2}, {}}}));
                 const auto after = engine->dump();
@@ -71,6 +72,122 @@ CIRCUIT_TEST("inactive animal kinds are unavailable to restoration and legacy su
                 require(std::ranges::any_of(engine->trace(), [](const auto& r) {
                     return r.kind == TraceKind::command_rejected && r.b == static_cast<std::uint64_t>(ErrorCode::unknown_command);
                 }), "legacy input has no stationary animal state");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("stationary animal restoration requires a real host and a valid timer snapshot") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        for (const auto& factory : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+            const auto invalid = [&](auto modify) {
+                auto state = saved(EntityKind::chicken);
+                modify(state, state.level(ow).entities.front());
+                bool refused = false;
+                try { (void)factory(bundle, 7, {}, &state); } catch (const std::invalid_argument&) { refused = true; }
+                require(refused, "reject invalid animal before it can run");
+            };
+            invalid([](auto&, auto& e) { e.position.x = 0.25; }); // acceptable for a first-load item only
+            invalid([](auto&, auto& e) { e.position.y = 320; });
+            invalid([](auto&, auto& e) { e.last_tick = 1; });
+            invalid([](auto&, auto& e) { e.animal().timers.egg_lay_time.reset(); });
+            invalid([](auto&, auto& e) { e.animal().timers.no_ai = false; });
+            invalid([](auto&, auto& e) { e.velocity.x = 1; });
+            invalid([](auto&, auto& e) { e.own_random = std::uint64_t{1} << 48; });
+            invalid([](auto&, auto& e) { e.returns = 5; }); // pending return on unloaded terrain
+            invalid([](auto& state, auto&) { state.entity_namespace.reset(); });
+        }
+    }
+}
+
+CIRCUIT_TEST("stationary animal timers advance only on active ticks across unload and return") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::chicken, EntityKind::cow, EntityKind::sheep}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        auto start = saved(kind);
+        auto& first = start.level(ow).entities.front();
+        first.animal().timers.age = -2;
+        first.animal().timers.in_love = 7;
+        if (kind == EntityKind::chicken) first.animal().timers.egg_lay_time = 1;
+        auto strict = runtime::strict_engine_factory()(bundle, 7, {}, &start);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &start);
+        Admissions admit;
+        const auto step = [&](std::vector<CommandBody> bodies = {}) {
+            const auto inputs = admit(std::move(bodies));
+            strict->advance(inputs);
+            oracle->advance(inputs);
+            const auto state = strict->dump();
+            require(state == oracle->dump() && digest(state) == digest(oracle->dump()) &&
+                    strict->trace() == oracle->trace() && strict->changes() == oracle->changes() &&
+                    strict->events() == oracle->events() && strict->persistence() == oracle->persistence(),
+                    "same state, ordering, projections and dirty columns");
+            return state.overworld().entities;
+        };
+        const auto restart = [&] {
+            auto state = strict->dump();
+            strict = runtime::strict_engine_factory()(bundle, 7, {}, &state);
+            require(strict->dump() == state, "restart at the same logical tick");
+        };
+
+        const auto waiting = step({AddTicket{1, {-1, 0}, 0, TicketType::unknown, 33}}).front();
+        require(waiting.returns && waiting.id == first.id, "saved until its return");
+        restart();
+        const auto loaded = step().front();
+        require(!loaded.returns && loaded.id != first.id && loaded.uuid == first.uuid, "new logical ID only");
+        require(step().front() == loaded && loaded.animal() == first.animal() && loaded.own_random == first.own_random,
+                "loaded outside entity simulation");
+        const auto younger = step({RemoveTicket{1}, ticket(2, {-1, 0}, 0)}).front();
+        require(younger.animal().timers.age == -1 && !younger.animal().timers.in_love && younger.tick_count == 1 &&
+                younger.own_random == first.own_random, "first active tick");
+        require(step({RemoveTicket{2}}).front() == younger, "unload before another step");
+        restart();
+        for (int i = 0; i < 120; ++i) require(step().front() == younger, "frozen throughout unloaded interval");
+        require(step({ticket(3, {-1, 0}, 0)}).front().returns != 0, "second pending return");
+        restart();
+        const auto returned = step().front();
+        require(returned.uuid == first.uuid && returned.id != younger.id && returned.tick_count == 0 &&
+                returned.animal() == younger.animal() && returned.own_random == first.own_random, "rekey without reseeding");
+        const auto active = step();
+        const auto& adult = active.front();
+        const bool lays = kind == EntityKind::chicken;
+        const auto expected = animal::advance({*animal_species(kind), younger.animal().timers, first.own_random}).value();
+        require(adult.animal().timers == expected.after.timers && adult.own_random == expected.after.random_state &&
+                adult.tick_count == 1 && adult.uuid == first.uuid && active.size() == (lays ? 2u : 1u), "maturity on return");
+        if (lays) require(active.back().item().age == 0 && active.back().position == adult.position &&
+                          active.back().uuid != adult.uuid && !active.back().tick_count, "new egg waits until next tick");
+        restart();
+        const auto next = step();
+        if (lays) require(next.size() == 2 && next.back().item().age == 1 && next.back().item().pickup_delay == 9,
+                          "egg starts ordinary item movement");
+    }
+}
+
+CIRCUIT_TEST("stationary animal motion stays valid during a cross-column piston push") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        auto start = saved(EntityKind::cow);
+        const auto feet = start.overworld().entities.front().position;
+        auto strict = runtime::strict_engine_factory()(bundle, 7, {}, &start);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &start);
+        Admissions admit;
+        for (int t = 1; t <= 8; ++t) {
+            std::vector<CommandBody> inputs;
+            if (t == 1) inputs = {ticket(1, {-1, 0}, 1)};
+            if (t == 4) inputs = {place({-3, 8, 2}, blocks::piston(Direction::east)), place({-2, 8, 2}, blocks::slime()),
+                                  SpawnItem{{-0.25, 8.5, 2.5}, {}, {items::stone, 1}}, place({-4, 8, 2}, blocks::redstone_block())};
+            const auto commands = admit(std::move(inputs));
+            strict->advance(commands);
+            oracle->advance(commands);
+            const auto state = strict->dump();
+            require(state == oracle->dump() && strict->trace() == oracle->trace(), "same motion and trace");
+            const auto& cow = state.overworld().entities.front();
+            require(cow.kind == EntityKind::cow && cow.position == feet && !entity_payload_fault(cow),
+                    "no unsupported motion or push state in the stationary model");
+            if (t == 8) {
+                require(state_at(state, {-1, 8, 2}) == blocks::slime() && state.overworld().entities.back().position.x > 0,
+                        "the piston pushes the ordinary item into the next column");
+                const auto loaded = runtime::strict_engine_factory()(bundle, 7, {}, &state);
+                require(loaded->dump() == state, "the state remains restorable");
             }
         }
     }

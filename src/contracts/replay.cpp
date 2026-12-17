@@ -3,11 +3,12 @@
 #include <circuit/contracts/version.hpp>
 #include <algorithm>
 #include <bit>
+#include <stdexcept>
 
 namespace circuit::contracts {
 namespace {
 constexpr std::uint8_t magic[4]{'C', 'R', 'P', 'L'};
-// 25: player movement, mode, damage, effects, resume, respawn, melee, effect flags, item effects and sneaking (tags 49 to 58);
+// 25: player input (tags 49 to 58), reserved animal, wear and placement inputs (tags 59 to 62);
 // 24: closed windows that name their block (tag 35);
 // 23: window buttons of creative players (tag 34);
 // 22: names typed into anvils (tag 32) and experience changes (tag 33);
@@ -128,6 +129,7 @@ public:
     void components(bool on) { components_ = on; }
     void levels(bool on) { levels_ = on; }
     [[nodiscard]] bool levels() const { return levels_; }
+    [[nodiscard]] bool current_encoding() const { return components_ && levels_ && doubles_; }
     bool player(PlayerKey& k) { return get(k.hi) && get(k.lo); }
     bool bytes(std::size_t n, std::string& s) {
         if (in_.size() - at_ < n) return false;
@@ -165,7 +167,9 @@ private:
 // 45 LoseExperience, 46 PlayerBreak whose tool's wear is spared (tag 8's
 // is not), 47 PlayerUse whose held item's wear is spared (tag 25's is
 // not), 48 WearArmor with the points spared each piece (tag 43 spares none).
-// Tags 49 to 58 belong only to explicit player histories.
+// Tags 49 to 62 require player histories. Reserved tags 59, 60 and 61
+// encode an animal, a use with a wear stream and a break with a wear stream.
+// Reserved tag 62 is command placement with the same payload as direct set (0).
 std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerMove>(body)) return 49;
     if (std::holds_alternative<PlayerMode>(body)) return 50;
@@ -175,6 +179,10 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerRespawn>(body)) return 54;
     if (std::holds_alternative<PlayerAttack>(body)) return 55;
     if (std::holds_alternative<PlayerSneak>(body)) return 58;
+    if (std::holds_alternative<SpawnAnimal>(body)) return 59;
+    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
+    if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream) return 61;
+    if (const auto* set = std::get_if<SetBlock>(&body); set && set->command_placement) return 62;
     if (const auto* wear = std::get_if<WearArmor>(&body); wear && wear->spared != std::array<std::int32_t, 4>{}) return 48;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->spared) return 47;
     if (const auto* broken = std::get_if<PlayerBreak>(&body); broken && broken->spared) return 46;
@@ -215,6 +223,26 @@ std::uint8_t tag_of(const CommandBody& body) {
     return static_cast<std::uint8_t>(body.index());
 }
 
+// Preserve the historical writer's treatment of existing commands.
+// Validate the new record forms independently of which ones the engine
+// currently accepts.
+bool valid_extension(const Command& command) {
+    const bool level = valid_dimension(static_cast<std::uint8_t>(command.dimension));
+    if (const auto* animal = std::get_if<SpawnAnimal>(&command.body))
+        return level && valid_animal(animal->species, animal->egg_lay_time.has_value()) && within_border(animal->position);
+    if (const auto* use = std::get_if<PlayerUse>(&command.body); use && use->wear_stream) {
+        const auto inside = [](float v) { return v >= 0.0f && v <= 1.0f; };
+        return level && !use->spared && use->face <= Direction::east && use->look <= Direction::east &&
+               use->horizontal <= Direction::east && is_horizontal(use->horizontal) && use->reach <= 3 && use->free <= 3 &&
+               inside(use->cursor_x) && inside(use->cursor_y) && inside(use->cursor_z) &&
+               use->yaw >= -360.0f && use->yaw <= 360.0f;
+    }
+    if (const auto* mine = std::get_if<PlayerBreak>(&command.body); mine && mine->wear_stream)
+        return level && !mine->spared;
+    if (const auto* set = std::get_if<SetBlock>(&command.body); set && set->command_placement) return level;
+    return true;
+}
+
 void encode_command(Writer& w, const Command& c) {
     w.put(c.admission);
     w.put(tag_of(c.body));
@@ -232,6 +260,13 @@ void encode_command(Writer& w, const Command& c) {
             w.pos(body.pos);
             w.put(body.slot);
             w.stack(body.stack);
+        } else if constexpr (std::is_same_v<T, SpawnAnimal>) {
+            w.put(static_cast<std::uint8_t>(body.species));
+            w.vec(body.position);
+            w.put(body.age);
+            w.put(body.in_love);
+            w.put(static_cast<std::uint8_t>(body.egg_lay_time.has_value()));
+            if (body.egg_lay_time) w.put(*body.egg_lay_time);
         } else if constexpr (std::is_same_v<T, SpawnItem>) {
             w.vec(body.position);
             w.vec(body.velocity);
@@ -290,6 +325,7 @@ void encode_command(Writer& w, const Command& c) {
             w.put(std::bit_cast<std::uint32_t>(body.cursor_y));
             w.put(std::bit_cast<std::uint32_t>(body.cursor_z));
             w.put(std::bit_cast<std::uint32_t>(body.yaw));
+            if (body.wear_stream) w.put(*body.wear_stream);
         } else if constexpr (std::is_same_v<T, PlayerUseItem>) {
             w.player(body.player);
             w.put(body.slot);
@@ -311,6 +347,7 @@ void encode_command(Writer& w, const Command& c) {
             w.pos(body.pos);
             w.put(static_cast<std::uint8_t>(body.survival));
             w.put(body.slot);
+            if (body.wear_stream) w.put(*body.wear_stream);
         } else if constexpr (std::is_same_v<T, SetPlayerSlot>) {
             w.player(body.player);
             w.put(body.slot);
@@ -486,6 +523,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.dimension = static_cast<DimensionId>(level);
     }
     if (tag >= 49 && !player_commands) return false;
+    if (tag >= 59 && !r.current_encoding()) return false;
     switch (tag) {
     case 49: {
         PlayerMove body;
@@ -510,6 +548,17 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         std::uint32_t amount{};
         if (!r.player(body.player) || !r.get(amount) || !r.get(body.kind)) return false;
         body.amount = std::bit_cast<float>(amount);
+        c.body = body;
+        return true;
+    }
+    case 59: {
+        SpawnAnimal body;
+        std::uint8_t species{}, timer{};
+        if (!r.get(species) || !r.vec(body.position) || !within_border(body.position) ||
+            !r.get(body.age) || !r.get(body.in_love) || !r.get(timer) || timer > 1) return false;
+        body.species = static_cast<AnimalSpecies>(species);
+        if (!valid_animal(body.species, timer != 0)) return false;
+        if (timer && !r.get(body.egg_lay_time.emplace())) return false;
         c.body = body;
         return true;
     }
@@ -552,8 +601,9 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = body;
         return true;
     }
-    case 0: {
+    case 0: case 62: {
         SetBlock b;
+        b.command_placement = tag == 62;
         std::uint8_t has{};
         if (!r.pos(b.pos) || !r.get(b.state) || !r.get(has) || has > 1) return false;
         if (has) {
@@ -585,7 +635,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         return true;
     }
     case 6: { RemoveTicket b; if (!r.get(b.ticket)) return false; c.body = b; return true; }
-    case 7: case 24: case 25: case 47: {
+    case 7: case 24: case 25: case 47: case 60: {
         PlayerUse b;
         std::uint8_t face{}, horizontal{}, look{}, sneaking{}, survival{};
         if (!r.player(b.player) || !r.get(b.slot) || !r.pos(b.pos) || !r.get(face) || !r.get(horizontal) || !r.get(look)
@@ -601,7 +651,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
             for (const float v : {b.cursor_x, b.cursor_y, b.cursor_z})
                 if (!(v >= 0.0f && v <= 1.0f)) return false;
         }
-        if (tag == 25 || tag == 47) {
+        if (tag == 25 || tag == 47 || tag == 60) {
             std::uint32_t yaw{};
             if (!r.get(yaw)) return false;
             b.yaw = std::bit_cast<float>(yaw);
@@ -612,11 +662,12 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         b.look = static_cast<Direction>(look);
         if (!is_horizontal(b.horizontal)) return false;
         // Earlier uses have the yaw of their horizontal facing.
-        if (tag != 25 && tag != 47)
+        if (tag == 7 || tag == 24)
             b.yaw = b.horizontal == Direction::south ? 0.0f : b.horizontal == Direction::west ? 90.0f : b.horizontal == Direction::north ? 180.0f : 270.0f;
         b.sneaking = sneaking == 1;
         b.survival = survival == 1;
         b.spared = tag == 47;
+        if (tag == 60 && !r.get(b.wear_stream.emplace())) return false;
         c.body = b;
         return true;
     }
@@ -651,12 +702,13 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = b;
         return true;
     }
-    case 8: case 46: {
+    case 8: case 46: case 61: {
         PlayerBreak b;
         std::uint8_t survival{};
         if (!r.player(b.player) || !r.pos(b.pos) || !r.get(survival) || survival > 1 || !r.get(b.slot)) return false;
         b.survival = survival == 1;
         b.spared = tag == 46;
+        if (tag == 61 && !r.get(b.wear_stream.emplace())) return false;
         c.body = b;
         return true;
     }
@@ -981,6 +1033,7 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
             if (const auto* p = std::get_if<PlayerPresence>(&c.body); p && log.rules_id != player_rules &&
                 (p->held > 8 || !finite(p->position))) return std::unexpected(ErrorCode::malformed_record);
             if (tag_of(c.body) >= 49 && log.rules_id != player_rules) return std::unexpected(ErrorCode::rules_mismatch);
+            if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;
         }
@@ -1049,6 +1102,7 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
 }
 
 std::vector<std::byte> encode_tick_input(const TickInput& input) {
+    if (!std::ranges::all_of(input.commands, valid_extension)) throw std::invalid_argument("invalid reserved command");
     Writer w;
     write_tick(w, input);
     return std::move(w.out);
@@ -1057,6 +1111,7 @@ std::vector<std::byte> encode_tick_input(const TickInput& input) {
 Result<std::vector<std::byte>> encode_tick_input(const TickInput& input, const ReplayLimits& limits) {
     if (input.commands.size() > limits.max_commands_per_tick || input.commands.size() > UINT32_MAX)
         return std::unexpected(ErrorCode::record_too_large);
+    if (!std::ranges::all_of(input.commands, valid_extension)) return std::unexpected(ErrorCode::malformed_record);
     Writer counter;
     counter.remaining = limits.max_bytes;
     write_tick(counter, input);
@@ -1089,6 +1144,8 @@ Result<void> check_replay_rules(const ReplayLog& log, const VersionBundle& bundl
     if (!bundle.rules) return std::unexpected(ErrorCode::unsupported_version);
     if (log.bundle_id != bundle.id || log.rules_id != bundle.rules->id || log.block_registry_id != bundle.rules->block_registry)
         return std::unexpected(ErrorCode::rules_mismatch);
+    for (const auto& tick : log.ticks)
+        if (has_reserved_input(tick.commands)) return std::unexpected(ErrorCode::unsupported);
     return {};
 }
 

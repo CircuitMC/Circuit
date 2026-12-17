@@ -127,7 +127,10 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "autosave-ticks") autosave = number(value, 20, 1728000);
     else if (key == "log-sync-ticks") sync = number(value, 1, 1200);
     else if (key == "vanilla-server-jar") packs.vanilla_jar = value;
-    else if (key == "data-pack") packs.packs.emplace_back(value);
+    else if (key == "builtin-pack") {
+        if (!builtin_pack.empty()) throw std::invalid_argument("choose one built-in pack");
+        builtin_pack = value;
+    } else if (key == "data-pack") packs.packs.emplace_back(value);
     else if (key == "floor-y") {
         floor_y = number(value, -2048, 2047);
         explicit_floor = true;

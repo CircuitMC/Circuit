@@ -628,8 +628,8 @@ void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e);
 
 // Explosions (explosion.cpp): one of `power` centered at `center`.
 void explode(RuleContext& ctx, contracts::Vec3 center, float power);
-// `ids` in the order the target versions find entities in an area: by
-// chunk section, then by when each entered its section.
+// Only for forces, in chunk section order and then by entry order.
+// Excludes stationary animals. Use entities_intersecting for read-only queries.
 std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids);
 
 // What the water an entity's box touches does to it: whether it is in water,
