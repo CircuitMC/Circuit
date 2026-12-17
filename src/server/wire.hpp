@@ -45,6 +45,7 @@ struct PlayerListEntry {
     std::int32_t game_mode{};
     bool listed{true};
     std::int32_t latency{};
+    bool show_hat{};
 };
 
 // Serverbound play packets the server acts on.
@@ -328,7 +329,9 @@ public:
     Bytes player_position(std::int32_t teleport_id, Vec3 pos, float yaw, float pitch) const;
     Bytes keep_alive(std::int64_t id) const;
     Bytes system_chat(const protocol::nbt::Tag& text, bool overlay = false) const;
-    Bytes player_info_add(const std::vector<PlayerListEntry>& players) const;
+    // Offline initialization includes an absent chat session and all list fields.
+    Bytes player_info_add(const std::vector<PlayerListEntry>& players, bool initialize = false) const;
+    Bytes player_info_hat(Uuid player, bool visible) const;
     // A player's new game mode for the player list (player_info_update, that action alone).
     Bytes player_info_game_mode(Uuid player, std::int32_t game_mode) const;
     // What the client's view follows (set_camera): an entity, or its own player.

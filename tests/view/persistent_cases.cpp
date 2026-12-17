@@ -591,6 +591,34 @@ CIRCUIT_TEST("persistent view preserves interleaved peer admissions when a login
     }
 }
 
+namespace {
+struct OfflineEntry {
+    const server::PlayerListEntry& profile;
+    bool hat{true};
+};
+
+// Encode the two observed wire layouts independently of the production codec.
+Bytes initial_list(const Host& h, std::initializer_list<OfflineEntry> entries) {
+    protocol::Writer writer;
+    writer.varint(h.bundle.protocol == 769 ? 0x40 : 0x3f).u8(0xff).varint(static_cast<int>(entries.size()));
+    for (const auto& [profile, hat] : entries) {
+        writer.uuid(profile.uuid).string(profile.name, 16).varint(0).boolean(false);
+        writer.varint(profile.game_mode).boolean(true).varint(0).boolean(false).varint(0).boolean(hat);
+    }
+    return writer.take();
+}
+
+Bytes hat_update(const Host& h, protocol::Uuid id, bool visible) {
+    return protocol::Writer{}.varint(h.bundle.protocol == 769 ? 0x40 : 0x3f)
+        .u8(0x80).varint(1).uuid(id).boolean(visible).take();
+}
+
+Bytes appearance(const Host& h, std::uint8_t skin, bool consent) {
+    return h.play("client_information").string("en_us").i8(2).varint(0).boolean(true)
+        .u8(skin).varint(1).boolean(false).boolean(consent).varint(0).take();
+}
+} // namespace
+
 CIRCUIT_TEST("login projects existing profiles and the returning camera with the periodic clock at a frozen tick") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         for (bool original : {false, true}) {
@@ -634,9 +662,9 @@ CIRCUIT_TEST("login projects existing profiles and the returning camera with the
             const auto shared = h.wire.spawn_position({0, 0, 0}, 0);
             const auto clock = h.wire.set_time(19, 6127, true);
             const auto waiting = h.wire.game_event(13, 0);
-            const auto empty = h.wire.player_info_add({});
-            const auto roster = h.wire.player_info_add({bob});
-            const auto newcomer = h.wire.player_info_add({alice});
+            const auto empty = initial_list(h, {});
+            const auto roster = original ? h.wire.player_info_add({bob}) : initial_list(h, {{bob}});
+            const auto newcomer = original ? h.wire.player_info_add({alice}) : initial_list(h, {{alice}});
             const auto first = h.wire.player_position(1, spawn, 0, 0);
             const auto second = h.wire.player_position(1, away, -91, 22);
             const auto center = h.wire.chunk_center(0, 0);
@@ -711,7 +739,7 @@ CIRCUIT_TEST("play lists follow admission order across slot reuse without sampli
             status();
             std::size_t read = 0;
             require(h.selected(c->id(), read, types) ==
-                        std::vector<Bytes>{h.wire.player_info_add({bob, alice}), h.wire.player_info_add({cara})},
+                        std::vector<Bytes>{initial_list(h, {{bob}, {alice}}), initial_list(h, {{cara}})},
                     "play admission can differ from connection order");
             const auto old_ticket = sessions.find(b->id())->ticket;
             h.network.leave(b->id());
@@ -723,11 +751,11 @@ CIRCUIT_TEST("play lists follow admission order across slot reuse without sampli
             require(sessions.find(returning->id())->ticket > old_ticket && !sessions.find(b->id()),
                     "the returning profile occupies only its new position");
             require(h.selected(c->id(), read, types) ==
-                        std::vector<Bytes>{h.wire.player_info_remove({bob.uuid}), h.wire.player_info_add({bob})},
+                        std::vector<Bytes>{h.wire.player_info_remove({bob.uuid}), initial_list(h, {{bob}})},
                     "a continuing peer receives the removal and exactly one re-addition");
             std::size_t rejoined = 0;
             require(h.selected(returning->id(), rejoined, types) ==
-                        std::vector<Bytes>{h.wire.player_info_add({alice, cara}), h.wire.player_info_add({bob})},
+                        std::vector<Bytes>{initial_list(h, {{alice}, {cara}}), initial_list(h, {{bob}})},
                     "the returning player is absent from its previous roster");
             h.network.leave(a->id());
             const auto last = h.network.connect(h.bundle.protocol);
@@ -736,8 +764,100 @@ CIRCUIT_TEST("play lists follow admission order across slot reuse without sampli
             status();
             std::size_t latest = 0;
             require(h.selected(last->id(), latest, types) ==
-                        std::vector<Bytes>{h.wire.player_info_add({cara, bob}), h.wire.player_info_add({dan})},
+                        std::vector<Bytes>{initial_list(h, {{cara}, {bob}}), initial_list(h, {{dan}})},
                     "a late join sees remaining peers in their most recent order of admission");
+        }
+    }
+}
+
+CIRCUIT_TEST("offline profiles keep the hat independent of listing consent and game mode") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 0, true, {}, false, 3);
+        const server::PlayerListEntry alice{{1, 5}, "Alice", {}}, bob{{2, 6}, "Bob", {}}, cara{{3, 7}, "Cara", {}};
+        const auto join = [&](const auto& entry, std::uint8_t skin, bool consent) {
+            auto peer = h.network.connect(h.bundle.protocol);
+            h.network.admit({peer, {entry.uuid.text(), entry.name, false, {}}, "en_us", 2, skin, 1, consent});
+            h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+            return peer->id();
+        };
+        const auto types = std::vector{h.packet("player_info_update"), h.packet("player_info_remove")};
+        h.id = join(alice, 0, false);
+        const auto other = join(bob, 63, true);
+        h.tick();
+        std::size_t read = 0;
+        require(h.selected(types) == std::vector<Bytes>{initial_list(h, {}), initial_list(h, {{alice, false}}),
+                                                       initial_list(h, {{bob, false}})} &&
+                h.selected(other, read, types) == std::vector<Bytes>{initial_list(h, {{alice, false}}),
+                                                                     initial_list(h, {{bob, false}})},
+                "both offline players are listed even with the outer head layer and sampling disabled");
+        h.input(appearance(h, 64, false));
+        h.input(appearance(h, 127, false));
+        h.input(appearance(h, 127, true));
+        h.network.receive(other, appearance(h, 0, true));
+        h.tick();
+        const auto shown = std::vector<Bytes>{hat_update(h, alice.uuid, true)};
+        require(h.selected(types) == shown && h.selected(other, read, types) == shown &&
+                h.sessions.find(h.id)->allow_server_listings && h.sessions.find(h.id)->skin_parts == 127,
+                "one hat transition reaches self and peer, other layers and consent are independent");
+
+        h.command("gamemode spectator Bob");
+        h.tick();
+        auto spectator = bob;
+        spectator.game_mode = 3;
+        const auto changed = std::vector<Bytes>{h.wire.player_info_game_mode(bob.uuid, 3)};
+        require(h.selected(types) == changed && h.selected(other, read, types) == changed,
+                "a mode change keeps its own action");
+        const auto last = join(cara, 64, false);
+        h.tick();
+        std::size_t last_read = 0;
+        require(h.selected(last, last_read, types) ==
+                    std::vector<Bytes>{initial_list(h, {{alice}, {spectator, false}}), initial_list(h, {{cara}})},
+                "a newcomer receives the latest mode and layer state");
+        h.selected(types);
+        h.selected(other, read, types);
+        h.network.receive(last, appearance(h, 63, false));
+        h.tick();
+        const auto hidden = std::vector<Bytes>{hat_update(h, cara.uuid, false)};
+        require(h.selected(types) == hidden && h.selected(other, read, types) == hidden &&
+                h.selected(last, last_read, types) == hidden, "hide the layer for every recipient including spectators");
+    }
+}
+
+CIRCUIT_TEST("offline profile actions preserve verified and property-bearing identities") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool verified : {false, true}) {
+            Host h(version, player_rules);
+            h.join();
+            h.tick();
+            h.selected({});
+            const server::PlayerListEntry alice{{1, 5}, "Alice", {}};
+            server::PlayerListEntry bob{{2, 6}, "Bob", {}};
+            auto peer = h.network.connect(h.bundle.protocol);
+            net::JoinRequest request{peer, {bob.uuid.text(), bob.name, verified, {}}, "en_us", 2, 127, 1};
+            if (!verified) {
+                bob.properties.push_back({"textures", "texture", "signature"});
+                request.identity.properties.push_back({"textures", "texture", "signature"});
+            }
+            h.network.admit(std::move(request));
+            h.tick();
+            const auto types = std::vector{h.packet("player_info_update")};
+            const auto basic = h.wire.player_info_add({bob});
+            std::size_t read = 0;
+            require(h.selected(types) == std::vector<Bytes>{basic} &&
+                    h.selected(peer->id(), read, types) == std::vector<Bytes>{h.wire.player_info_add({alice}), basic},
+                    "keep the basic profile fields and any signature");
+            h.input(appearance(h, 0, false));
+            h.network.receive(peer->id(), appearance(h, 0, false));
+            h.tick();
+            require(h.selected(types) == std::vector<Bytes>{hat_update(h, alice.uuid, false)} &&
+                    h.selected(peer->id(), read, types).empty(), "do not synthesize online profile actions");
+            h.network.leave(h.id);
+            h.join();
+            h.read = 0;
+            h.tick();
+            require(h.selected(types) == std::vector<Bytes>{basic, initial_list(h, {{alice}})} &&
+                    h.selected(peer->id(), read, types) == std::vector<Bytes>{h.wire.player_info_add({alice})},
+                    "a mixed snapshot and the verified recipient keep the basic action set on rejoin");
         }
     }
 }
@@ -762,8 +882,8 @@ CIRCUIT_TEST("play menus publish the joining inventory and book before health, a
         std::vector<int> seen;
         for (const auto& packet : welcome) seen.push_back(protocol::open_packet(packet)->id);
         require(seen == order, "first unlock and inventory precede health, experience follows it");
-        require(welcome[9] == h.wire.player_info_add({}) &&
-                welcome[10] == h.wire.player_info_add({h.sessions.find(h.id)->profile}),
+        require(welcome[9] == initial_list(h, {}) &&
+                welcome[10] == initial_list(h, {{h.sessions.find(h.id)->profile}}),
                 "empty existing roster precedes the joining profile");
         require(welcome[15] == h.wire.container_content(0, 1, std::vector<server::WireStack>(player_slots), {}),
                 "initial own state starts at one");

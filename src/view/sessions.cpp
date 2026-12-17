@@ -17,6 +17,7 @@ namespace {
 constexpr auto level = DimensionId::overworld;
 constexpr std::int32_t first_legacy_entity = 2;
 constexpr std::int32_t initial_position = 1;
+constexpr std::uint8_t hat_layer = 0x40;
 
 std::optional<protocol::Uuid> player_uuid(const std::string& text) {
     if (text.size() != 36) return std::nullopt;
@@ -261,6 +262,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     Player p{id, {*uuid, identity.name, {}, mode}, identity.verified, std::move(request.locale), radius,
              request.skin_parts, request.main_hand, request.allow_server_listings, spawn,
              static_cast<std::uint32_t>(next_ticket_)};
+    p.profile.show_hat = (p.skin_parts & hat_layer) != 0;
     for (auto& property : request.identity.properties)
         p.profile.properties.push_back({std::move(property.name), std::move(property.value), std::move(property.signature)});
     tickets(p, chunk_of(block_of(spawn)), false);
@@ -305,16 +307,27 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     const auto roster = [&] {
         std::vector<server::PlayerListEntry> entries;
         entries.reserve(players_.size() + !current);
+        const bool initialize = current && offline_roster(p);
+        bool initialize_all = initialize;
         if (current) {
-            for (const auto peer : listing_order_) entries.push_back(players_.at(peer).profile);
+            for (const auto peer : listing_order_) {
+                const auto& other = players_.at(peer);
+                entries.push_back(other.profile);
+                initialize_all &= offline_roster(other);
+            }
         } else {
             for (const auto& [_, other] : players_) entries.push_back(other.profile);
             entries.push_back(p.profile);
         }
-        out.send(id, wire_.player_info_add(entries));
-        const auto joined = wire_.player_info_add({p.profile});
+        // A single action mask covers every entry in the snapshot. Never
+        // clear a signed session when an embedder mixes identity sources.
+        out.send(id, wire_.player_info_add(entries, initialize_all));
+        const auto joined = out.share(wire_.player_info_add({p.profile}, initialize));
         if (current) out.send(id, joined);
-        for (const auto& [other, _] : players_) out.send(other, joined);
+        net::Frame basic;
+        if (initialize && !initialize_all) basic = out.share(wire_.player_info_add({p.profile}));
+        for (const auto& [peer, other] : players_)
+            out.send(peer, basic && !offline_roster(other) ? basic : joined);
     };
     if (synchronize) {
         out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
@@ -549,6 +562,12 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         }
         if (p.skin_parts != settings->skin_parts || p.main_hand != settings->main_hand) moved_.insert(p.id);
         p.skin_parts = settings->skin_parts;
+        const bool hat = (p.skin_parts & hat_layer) != 0;
+        if (std::exchange(p.profile.show_hat, hat) != hat && offline_roster(p)) {
+            const auto update = out.share(wire_.player_info_hat(p.profile.uuid, hat));
+            for (const auto& [peer, other] : players_)
+                if (offline_roster(other)) out.send(peer, update);
+        }
         p.main_hand = settings->main_hand;
         p.allow_server_listings = settings->allow_server_listings;
         return;
