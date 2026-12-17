@@ -139,6 +139,7 @@ private:
         std::int32_t pose;
     };
     void request_move(Player& player, const server::intent::Move& move, bool reported = false);
+    void request_animal(Player&, const server::intent::Interact&, const runtime::Engine&);
     void flight_report(const runtime::Engine&, const MotionReport&);
     bool grounded_departure(const runtime::Engine&, const AvatarView&) const;
     static bool flight_expired(AvatarView&, const gameplay::PlayerAvatar&);
@@ -186,6 +187,9 @@ private:
         std::int32_t teleport{1};
         bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{};
         std::optional<contracts::PlayerMove> motion{};
+        // A key change is immediate for movement. The eye height on an
+        // entity use is sampled before this entire inbound prefix.
+        std::optional<bool> sneak_before_key{}, reported_sneak{};
         std::optional<std::tuple<float, std::int32_t, float>> health{};
         std::vector<std::int32_t> acknowledgements{};
         struct Hit {

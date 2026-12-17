@@ -391,6 +391,28 @@ bool Sessions::relocate_camera(Player& p, Vec3 accepted) {
     return true;
 }
 
+void Sessions::request_animal(Player& p, const server::intent::Interact& use, const runtime::Engine& engine) {
+    auto& client = clients_.at(p.id);
+    if (p.awaiting_position || client.correction || client.awaiting_resume || p.profile.game_mode == 3 ||
+        !client.avatar || client.avatar->respawning || !client.avatar->previous || client.avatar->previous->living.dead)
+        return;
+    const auto target = view_.resolve(p.id, use.entity);
+    if (!target || target->first != level) return;
+    const auto animal = engine.entity(level, target->second);
+    if (!animal || animal->returns || animal->kind != gameplay::EntityKind::cow ||
+        !animal->animal().no_gravity || !animal->animal().timers.no_ai) return;
+    // A point interaction can influence the next pose, but cannot milk.
+    // No input in this prefix changes the eye height for its own action.
+    client.reported_sneak = use.sneaking;
+    if (use.point) return;
+    const PlayerUseAnimal command{p.key(), target->second, static_cast<std::uint8_t>(use.hand)};
+    const bool sampled = client.sneak_before_key.value_or(p.sneaking);
+    const bool active = client.avatar->sneak_submitted;
+    // Keep forced posture, later movement and other avatars independent.
+    if (sampled == active) submit(commands_, {command});
+    else submit(commands_, {PlayerSneak{p.key(), sampled}, command, PlayerSneak{p.key(), active}});
+}
+
 void Sessions::request_move(Player& p, const server::intent::Move& move, bool reported) {
     auto& c = clients_.at(p.id);
     // Even a rotation or ground report would submit the old position after
@@ -564,8 +586,8 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
-    // Unhandled entity uses must not reset a paired block hit or reach the fallback.
-    if (std::holds_alternative<server::intent::Interact>(intent)) return;
+    // Legacy sessions must not forward entity uses to a custom dispatcher.
+    if (std::holds_alternative<server::intent::Interact>(intent) && !avatars()) return;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {
         if (fields.remaining()) return malformed();
         // The first teleport is provisional until a same-tick handoff
