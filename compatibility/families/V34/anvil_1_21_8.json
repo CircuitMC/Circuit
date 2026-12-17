@@ -19,5 +19,10 @@
     "anvil/showcase",
     "anvil/components",
     "anvil/forced_chunks"
-  ]
+  ],
+  "profile_cases": {
+    "minecart_improvements": "observation/profiles/minecart_improvements/metadata",
+    "redstone_experiments": "observation/profiles/redstone_experiments/metadata",
+    "trade_rebalance": "observation/profiles/trade_rebalance/metadata"
+  }
 }

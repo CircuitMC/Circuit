@@ -4,7 +4,15 @@
   "packages": [
     "XP1"
   ],
-  "impl": "missing",
-  "evidence": "none",
-  "note": "minecart_improvements, redstone_experiments, trade_rebalance in both releases"
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "The default control advertises vanilla alone. With a verified server pack, one built-in experiment may be selected at world creation. Combinations and experimental gameplay remain unverified.",
+  "cases": [
+    "observation/profiles/default/selection"
+  ],
+  "profile_cases": {
+    "minecart_improvements": "observation/profiles/minecart_improvements/selection",
+    "redstone_experiments": "observation/profiles/redstone_experiments/selection",
+    "trade_rebalance": "observation/profiles/trade_rebalance/selection"
+  }
 }

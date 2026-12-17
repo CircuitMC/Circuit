@@ -6,7 +6,15 @@
     "VIEW1",
     "CI2"
   ],
-  "impl": "missing",
-  "evidence": "none",
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with NET1, VIEW1. First generation: its deviations: no reconfiguration"
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "Initial offline configuration was compared through play admission. Reconfiguration, disconnect encoding and timing require separate checks.",
+  "cases": [
+    "observation/profiles/default/selection"
+  ],
+  "profile_cases": {
+    "minecart_improvements": "observation/profiles/minecart_improvements/selection",
+    "redstone_experiments": "observation/profiles/redstone_experiments/selection",
+    "trade_rebalance": "observation/profiles/trade_rebalance/selection"
+  }
 }

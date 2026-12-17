@@ -35,7 +35,7 @@ class ChunkView {
 public:
     explicit ChunkView(const contracts::VersionBundle& bundle,
                        const std::vector<server::RegistryEntries>* standard = nullptr,
-                       std::string_view flat_biome = default_flat_biome);
+                       std::string_view flat_biome = default_flat_biome, bool void_preset = false);
 
     // A connection's layout must allow a later return to the overworld.
     [[nodiscard]] bool supports(net::RegistryLayout layout) const {
@@ -57,7 +57,15 @@ private:
         std::int32_t biome;
         protocol::Bytes empty_section;
     };
-    [[nodiscard]] protocol::Bytes encode(const runtime::ColumnSnapshot& column, const Encoding& encoding) const;
+    // Neighbourhoods overlap across the batch. Keep only the occupancy
+    // verdicts for one tick, never owned snapshots or light arrays.
+    struct VoidLighting {
+        contracts::Tick tick{};
+        std::unordered_map<contracts::ChunkKey, bool> empty;
+    };
+    [[nodiscard]] bool implicit_light(const runtime::Engine& engine, const runtime::ColumnSnapshot& column);
+    [[nodiscard]] protocol::Bytes encode(const runtime::ColumnSnapshot& column, const Encoding& encoding,
+                                          bool omit_light) const;
     [[nodiscard]] std::optional<runtime::ColumnSnapshot> read(const runtime::Engine& engine, contracts::ChunkKey key) const;
 
     contracts::VersionBundle bundle_;
@@ -66,6 +74,7 @@ private:
     std::int32_t direct_bits_;
     std::array<Encoding, 2> encodings_;
     std::optional<Encoding> overworld_; // non-default biome, standard layout only
+    std::optional<VoidLighting> void_lighting_;
     std::unordered_map<contracts::ChunkKey, SentLight> sent_;
 };
 

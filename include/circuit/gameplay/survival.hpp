@@ -9,6 +9,10 @@
 // harvest requirements (PrismarineJS minecraft-data at the pinned commit).
 namespace circuit::gameplay {
 
+// Test one point of wear using the actual stack and the recorded
+// stream. The caller decides whether this action costs durability.
+[[nodiscard]] bool spares_durability(const contracts::ItemStack& held, const GameData* data, std::uint64_t stream);
+
 // Destroy time of a block; negative for blocks players cannot break.
 float hardness(BlockState s) noexcept;
 // Whether the tool harvests the block (gets its drops). With `data`, blocks

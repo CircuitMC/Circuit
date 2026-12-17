@@ -58,6 +58,8 @@ struct ImportOptions {
     std::vector<contracts::PlayerKey> reserved_players{};
     // Opt in only when the destination retains flat_biome with flat_layers.
     bool read_flat_biome{};
+    // Requires read_flat_biome for a preset with no terrain layers.
+    bool read_empty_flat{};
 };
 
 // Reported only by explicit single-experiment conversion. A report
@@ -83,9 +85,11 @@ struct ImportReport {
     // Permanent overworld forced chunks, sorted by (x, z) without duplicates.
     // The destination assigns its own ticket IDs, even for ungenerated columns.
     std::vector<contracts::ChunkPos> forced_chunks{};
-    // Only read_flat_biome can select another biome for explicit layers.
+    // Only read_flat_biome can select another biome.
     std::string flat_biome{"minecraft:plains"};
     std::optional<ExperimentIdentity> experiment{};
+    // When present, no floor is implied by an empty layer vector.
+    std::optional<gameplay::VoidPreset> void_preset{};
 };
 
 struct ImportResult {
@@ -113,8 +117,10 @@ struct ExportOptions {
     // Explicit permanent overworld selection, sorted by (x, z) without
     // duplicates. A dump alone cannot distinguish legacy session tickets.
     std::vector<contracts::ChunkPos> forced_chunks{};
-    // A non-plains biome requires explicit layers and applies to every section.
+    // A non-plains biome requires explicit layers or the void preset.
     std::string flat_biome{"minecraft:plains"};
+    // With no layers, minecraft:the_void and spawn.y one below min_y.
+    std::optional<gameplay::VoidPreset> void_preset{};
 };
 
 struct ExportReport {

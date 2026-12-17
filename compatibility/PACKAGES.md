@@ -326,7 +326,7 @@ Evidence prerequisites: EF5 for player vibrations.
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V04.tags` Tag synchronization and evaluation | C1 | missing | missing | VIEW1, NET1, CD3, WG4 |
+| `V04.tags` Tag synchronization and evaluation | C1 | partial | partial | VIEW1, NET1, CD3, WG4 |
 | `V14.sensors` Daylight detectors, sculk sensors, lightning rods and other sources | C4 | partial | partial | BL1 |
 | `V16.trapped_chests` Trapped chests and chest openers | C5 | partial | partial | CI1 |
 | `V16.barrels` Barrels | C5 | partial | partial | CI1 |
@@ -459,7 +459,7 @@ Weighted pools, every loot function and condition, entity, chest, fishing, archa
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V04.tags` Tag synchronization and evaluation | C1 | missing | missing | VIEW1, NET1, BL2, WG4 |
+| `V04.tags` Tag synchronization and evaluation | C1 | partial | partial | VIEW1, NET1, BL2, WG4 |
 | `V04.pack_stack` Data-pack stack, selection, ordering and reload | C9 | partial | partial | — |
 | `V30.functions` Functions and macros | C9 | missing | missing | — |
 
@@ -519,7 +519,7 @@ Evidence prerequisites: EF2 (entities), EF6 (riders), WG1.
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V04.tags` Tag synchronization and evaluation | C1 | missing | missing | VIEW1, NET1, BL2, CD3 |
+| `V04.tags` Tag synchronization and evaluation | C1 | partial | partial | VIEW1, NET1, BL2, CD3 |
 | `V05.ticket_types` Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial | partial | EF7, WG3, MB5 |
 | `V10.nether_portals` Nether portal creation, search, scaling and arrival | C7 | missing | missing | — |
 | `V10.end_portals` End portals, strongholds and End gateways | C7 | missing | missing | WG9 |
@@ -653,10 +653,10 @@ Signed chat and chat sessions, reconfiguration, resource-pack offers, cookies an
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V04.known_packs` Known-pack exchange and registry data by name | C10 | missing | missing | VIEW1, NET1 |
-| `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | missing | missing | VIEW1, NET1 |
+| `V04.known_packs` Known-pack exchange and registry data by name | C10 | partial | partial | VIEW1, NET1 |
+| `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | partial | partial | VIEW1, NET1 |
 | `V04.resource_packs` Server resource-pack offers and responses | C10 | missing | missing | — |
-| `V33.configuration` Configuration phase and reconfiguration | C10 | missing | missing | NET1, VIEW1 |
+| `V33.configuration` Configuration phase and reconfiguration | C10 | partial | partial | NET1, VIEW1 |
 | `V33.signed_chat` Signed chat and chat sessions | C10 | missing | missing | — |
 | `V33.cookies_transfer_links` Cookies, transfers, server links and custom payloads | C10 | missing | missing | — |
 | `V33.dialogs` Server dialogs | C10 | not_applicable | missing | — |
@@ -737,11 +737,11 @@ Listener and connection coroutines, handshake, status, login with encryption and
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V04.known_packs` Known-pack exchange and registry data by name | C10 | missing | missing | VIEW1, CI2 |
-| `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | missing | missing | VIEW1, CI2 |
-| `V04.tags` Tag synchronization and evaluation | C1 | missing | missing | VIEW1, BL2, CD3, WG4 |
+| `V04.known_packs` Known-pack exchange and registry data by name | C10 | partial | partial | VIEW1, CI2 |
+| `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | partial | partial | VIEW1, CI2 |
+| `V04.tags` Tag synchronization and evaluation | C1 | partial | partial | VIEW1, BL2, CD3, WG4 |
 | `V33.handshake_status_login` Handshake, status, login, compression, encryption and session verification | C10 | partial | partial | VIEW1 |
-| `V33.configuration` Configuration phase and reconfiguration | C10 | missing | missing | VIEW1, CI2 |
+| `V33.configuration` Configuration phase and reconfiguration | C10 | partial | partial | VIEW1, CI2 |
 
 ### VIEW1 Player view and server assembly
 
@@ -749,9 +749,9 @@ A deterministic packet-stream corpus of the first generation's server; the chunk
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V04.known_packs` Known-pack exchange and registry data by name | C10 | missing | missing | NET1, CI2 |
-| `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | missing | missing | NET1, CI2 |
-| `V04.tags` Tag synchronization and evaluation | C1 | missing | missing | NET1, BL2, CD3, WG4 |
+| `V04.known_packs` Known-pack exchange and registry data by name | C10 | partial | partial | NET1, CI2 |
+| `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | partial | partial | NET1, CI2 |
+| `V04.tags` Tag synchronization and evaluation | C1 | partial | partial | NET1, BL2, CD3, WG4 |
 | `V05.view_and_simulation_distance` View distance and simulation distance | C2 | partial | partial | CH1 |
 | `V19.tracking` Entity tracking ranges, metadata and visibility for clients | C10 | missing | missing | EF3 |
 | `V31.grammar` Command grammar, suggestions and the command tree | C9 | partial | partial | CD1 |
@@ -763,7 +763,7 @@ A deterministic packet-stream corpus of the first generation's server; the chunk
 | `V32.maps_books_signs` Maps, books, signs and displays | C10 | missing | missing | EF8, BL6 |
 | `V32.inventories` Inventory and window synchronization | C10 | missing | missing | — |
 | `V33.handshake_status_login` Handshake, status, login, compression, encryption and session verification | C10 | partial | partial | NET1 |
-| `V33.configuration` Configuration phase and reconfiguration | C10 | missing | missing | NET1, CI2 |
+| `V33.configuration` Configuration phase and reconfiguration | C10 | partial | partial | NET1, CI2 |
 | `V36.regression_suites` Debug and sanitizer regression suites | C12 | partial | partial | — |
 
 ### PORT1 First-generation player behavior as rules
@@ -852,7 +852,7 @@ Isolate each built-in experiment, including data selection, advertised flags, wo
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V04.experimental_profiles` Experimental feature flags and built-in experimental packs | C12 | missing | missing | — |
+| `V04.experimental_profiles` Experimental feature flags and built-in experimental packs | C12 | partial | partial | — |
 | `V35.experiment_minecart_improvements` Experimental profile: minecart improvements | C12 | missing | missing | — |
 | `V35.experiment_redstone` Experimental profile: redstone experiments | C12 | missing | missing | — |
 | `V35.experiment_trade_rebalance` Experimental profile: villager trade rebalance | C12 | missing | missing | — |

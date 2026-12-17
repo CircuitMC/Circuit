@@ -41,12 +41,16 @@ bool valid(const Snapshot& before) noexcept {
            before.random_state <= LevelRandom::mask;
 }
 
+std::uint64_t birth_random(contracts::EntityId id) noexcept {
+    return LevelRandom(static_cast<std::int64_t>(id.value)).state();
+}
+
 std::optional<Snapshot> initialize(const contracts::SpawnAnimal& spawn, contracts::EntityId id,
                                    contracts::WorldShape shape) noexcept {
     if (!contracts::within_border(spawn.position) || !shape.contains_position_y(spawn.position.y) ||
         !contracts::valid_animal(spawn.species, spawn.egg_lay_time.has_value()) ||
         id.value == 0 || id.value == std::numeric_limits<std::uint64_t>::max()) return std::nullopt;
-    const auto seed = LevelRandom(static_cast<std::int64_t>(id.value)).state();
+    const auto seed = birth_random(id);
     return Snapshot{spawn.species, {spawn.age, spawn.in_love, spawn.egg_lay_time, true}, seed};
 }
 

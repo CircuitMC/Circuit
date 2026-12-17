@@ -6,11 +6,17 @@
     "NET1",
     "CI2"
   ],
-  "impl": "missing",
-  "evidence": "none",
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1, NET1. First generation: Each bundle names its registry set: 17 registries for 1.21.8 and 11 for 1.21.4 sent by name to clients with the vanilla pack, the same entries as the official servers; clients without the pack get a documented minimal set with data; its deviations: 1.21.8 dialogs and game-test registries are not sent; clients without the vanilla pack get only dimension types, plains and the chat type with data; enchantments are sent only with the official jar's data pack",
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "With a verified server pack, shared and complete replies use the same release-specific layout. Custom stacks and the limited fallback without that pack are outside the comparison.",
   "cases": [
     "registries/official",
-    "data/official_packs"
-  ]
+    "data/official_packs",
+    "observation/profiles/default/synchronization"
+  ],
+  "profile_cases": {
+    "minecart_improvements": "observation/profiles/minecart_improvements/synchronization",
+    "redstone_experiments": "observation/profiles/redstone_experiments/synchronization",
+    "trade_rebalance": "observation/profiles/trade_rebalance/synchronization"
+  }
 }

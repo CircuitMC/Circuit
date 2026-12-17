@@ -67,9 +67,9 @@ PACKAGE_SIZES = ["S", "M", "L", "XL"]
 PACKAGE_STATES = ["planned", "active", "closed"]
 # Keys the hand-written entries may use.
 MECHANIC_KEYS = {"id", "name", "milestone", "packages", "tier", "impl", "evidence", "absent_reason", "cases", "cases_planned",
-                 "deviations", "note", "prerequisites"}
+                 "deviations", "note", "prerequisites", "profile_cases"}
 OVERRIDE_KEYS = {"impl", "evidence", "cases", "deviations", "note", "milestone"}
-CASE_KEYS = {"id", "kind", "versions", "location", "status", "description"}
+CASE_KEYS = {"id", "kind", "versions", "location", "status", "description", "profile"}
 PACKAGE_KEYS = {"id", "title", "content", "size", "hard", "evidence", "evidence_note", "state", "note", "mechanics"}
 # The entry for open mechanics that no package covers. It takes no mechanic besides those it lists.
 HOLDING = "UNASSIGNED"
@@ -434,7 +434,7 @@ def build(inputs):
                 records[b] = rec
             feature = {"id": f"{family['id']}.{m['id']}", "family": family["id"], "kind": "mechanic", "name": m["name"],
                        "milestone": m["milestone"], "tier": m.get("tier", "L0"), "versions": records}
-            for key in ("note", "cases_planned", "prerequisites", "packages"):
+            for key in ("note", "cases_planned", "prerequisites", "packages", "profile_cases"):
                 if key in m:
                     feature[key] = m[key]
             add(feature)
@@ -523,6 +523,83 @@ def ledger_text(ledger):
 
 # ---- validation --------------------------------------------------------------
 
+PROFILES = ("default", "minecart_improvements", "redstone_experiments", "trade_rebalance")
+PROFILE_PREFIX = "observation/profiles/"
+# These observations cover only the configuration and saved identity of a
+# single selected profile. Behavior and interactions need their own cases.
+PROFILE_SCOPES = {
+    "selection": ("V04.known_packs", "V04.experimental_profiles", "V33.configuration"),
+    "synchronization": ("V04.registry_sync", "V04.tags"),
+    "metadata": ("V04.pack_stack", "V34.internal_world_directory", "V34.anvil_1_21_4", "V34.anvil_1_21_8"),
+}
+
+
+def validate_profiles(ledger, manifests):
+    errors = []
+    for bundle, manifest in manifests.items():
+        if bundle != "java-" + str(manifest.get("release")):
+            errors.append(f"{bundle}: profile release mismatch")
+        profiles = manifest.get("profiles")
+        if not isinstance(profiles, list) or not all(
+                isinstance(p, dict) and isinstance(p.get("id"), str) for p in profiles):
+            errors.append(f"{bundle}: invalid profiles")
+            continue
+        if Counter(p["id"] for p in profiles) != Counter(PROFILES):
+            errors.append(f"{bundle}: expected exactly the default and three built-in profiles")
+        for p in profiles:
+            name = p["id"]
+            packs = ["vanilla"] if name == "default" else ["vanilla", name]
+            flags = [f"minecraft:{key}" for key in packs]
+            if name == "redstone_experiments":
+                flags.reverse()
+            if p.get("packs") != packs or p.get("feature_flags") != flags or p.get("status") != "partial":
+                errors.append(f"{bundle}/{name}: inconsistent profile packs, flags or status")
+
+    # Check both directions. Never allow a new test to acquire coverage by
+    # reusing an unrelated case, a different profile or an ordinary trace.
+    expected = {f"{PROFILE_PREFIX}{profile}/{scope}": (profile, scope)
+                for profile in PROFILES for scope in PROFILE_SCOPES
+                if profile != "default" or scope != "metadata"}
+    for case in ledger["cases"]:
+        name = case["id"]
+        if name not in expected:
+            if name.startswith(PROFILE_PREFIX) or "profile" in case:
+                errors.append(f"{name}: unexpected profile observation")
+            continue
+        profile, scope = expected.pop(name)
+        storage = scope == "metadata"
+        source = ("tests/anvil/experiment_cases.cpp and tests/storage/live/server_recovery.cpp"
+                  if storage else "tests/net/login_cases.cpp")
+        if (case.get("profile") != profile or case["versions"] != ledger["versions"] or
+                case["kind"] != ("round_trip" if storage else "black_box") or
+                case["status"] != "passing" or case["location"] != source or
+                not isinstance(case["description"], str) or not case["description"].strip()):
+            errors.append(f"{name}: invalid profile observation")
+    for name in expected:
+        errors.append(f"{name}: missing profile observation")
+
+    scopes = {feature: scope for scope, features in PROFILE_SCOPES.items() for feature in features}
+    for feature in ledger["features"]:
+        fid = feature["id"]
+        scope = scopes.pop(fid, None)
+        required = {p: f"{PROFILE_PREFIX}{p}/{scope}" for p in PROFILES[1:]} if scope else {}
+        if (feature.get("profile_cases", {}) != required or
+                any(case.startswith(PROFILE_PREFIX) for case in feature.get("cases_planned", []))):
+            errors.append(f"{fid}: wrong profile cases")
+        default = [f"{PROFILE_PREFIX}default/{scope}"] if scope in ("selection", "synchronization") else []
+        for bundle, record in feature["versions"].items():
+            if scope and fid.startswith("V34.anvil_"):
+                applicable = fid == "V34.anvil_" + bundle.removeprefix("java-").replace(".", "_")
+                if applicable != (record["impl"] != "not_applicable"):
+                    errors.append(f"{fid} ({bundle}): wrong profile storage version")
+            linked = [name for name in record["cases"] if name.startswith(PROFILE_PREFIX)]
+            if linked != default or (default and (record["impl"], record["evidence"]) != ("partial", "compared")):
+                errors.append(f"{fid} ({bundle}): wrong default profile evidence")
+    for fid in scopes:
+        errors.append(f"{fid}: missing profile mechanic")
+    return errors
+
+
 def validate(ledger, manifests, family_ids, inputs):
     errors = list(inputs.get("source_errors", []))
     bundles = ledger["versions"]
@@ -554,8 +631,6 @@ def validate(ledger, manifests, family_ids, inputs):
         for a in m.get("reference_artifacts", []):
             if not re.fullmatch(r"[0-9a-f]{40}", a.get("sha1", "")) or not re.fullmatch(r"[0-9a-f]{64}", a.get("sha256", "")):
                 errors.append(f"{b}: artifact {a.get('kind')} lacks a hash")
-        if not any(p["id"] == "default" for p in m.get("profiles", [])):
-            errors.append(f"{b}: no default profile")
     commits = {m["public_data"]["commit"] for m in manifests.values()}
     if len(commits) != 1:
         errors.append("manifests pin different minecraft-data commits")
@@ -666,6 +741,7 @@ def validate(ledger, manifests, family_ids, inputs):
     for c in inputs["cases"]["cases"]:
         for key in sorted(set(c) - CASE_KEYS):
             errors.append(f"case {c['id']}: unknown key {key}")
+    errors += validate_profiles(ledger, manifests)
     errors += validate_packages(ledger, inputs["packages"])
     return errors
 
@@ -798,6 +874,10 @@ def summary(ledger, manifests):
         w(f"| {label} | " + " | ".join(f(manifests[b]) for b in bundles) + " |")
     w("")
     w("The values were read from the official jars, whose hashes equal Mojang's published version metadata.")
+    w("")
+    w("Feature states and counts use the default profile. The separate "
+      "[single-experiment cases](../compatibility/cases/observation/profiles/) cover initial configuration, "
+      "registry and tag synchronization, and selected world metadata. Experimental gameplay remains unverified.")
     w("")
     w("## Families")
     w("")

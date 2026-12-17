@@ -14,13 +14,21 @@ namespace runtime = circuit::runtime;
 namespace storage = circuit::storage;
 
 constexpr circuit::entity::Uuid ns{61, 59};
-std::array<CommandBody, 5> reserved() {
+std::array<CommandBody, 5> extensions() {
     PlayerUse use;
     use.slot = hotbar_first;
     use.player = {7, 19};
     use.wear_stream = 0;
     return {SpawnAnimal{AnimalSpecies::cow, {0, 1, 0}}, use, PlayerBreak{{7, 19}, {}, true, hotbar_first, false, 123},
             SetBlock{{}, 0, std::nullopt, true}, SetBlock{{}, 0, Generation{0}, true}};
+}
+
+std::array<CommandBody, 4> malformed() {
+    auto inputs = extensions();
+    std::get<SpawnAnimal>(inputs[0]).egg_lay_time = 0;
+    std::get<PlayerUse>(inputs[1]).spared = true;
+    std::get<PlayerBreak>(inputs[2]).spared = true;
+    return {inputs[0], inputs[1], inputs[2], SpawnAnimal{AnimalSpecies::chicken, {0, 1, 0}}};
 }
 
 WorldDump empty_state() {
@@ -33,31 +41,41 @@ WorldDump empty_state() {
 CIRCUIT_TEST("reserved inputs are refused before admission or any effects of their batch") {
     CommandQueue q(8, 17);
     require(q.admit(SetDayTime{3}) == 17, "ordinary admission");
-    for (const auto& body : reserved()) {
-        require(q.admit(body) == std::unexpected(ErrorCode::unsupported) && q.size() == 1 && q.next_admission() == 18,
-                "an unsupported input consumes no admission");
-    }
+    // The tags are still reserved on both older histories. Every
+    // history rejects an invalid payload, even a v14 player world.
+    for (const auto& body : malformed())
+        require(q.admit(body) == std::unexpected(ErrorCode::invalid_argument) && q.size() == 1 && q.next_admission() == 18,
+                "an invalid input consumes no admission");
     require(q.admit(SetBlock{{}, 0, Generation{0}}) == 18 && q.drain().size() == 2, "direct set remains admissible");
+    for (const auto& body : extensions()) require(q.admit(body).has_value(), "valid input in a version-neutral queue");
+    require(q.drain().size() == 5, "all command shapes");
+    const auto bad = malformed();
+    const auto valid = extensions();
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
-        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
-        for (const auto& factory : {circuit::oracle::oracle_engine_factory(), runtime::strict_engine_factory(),
-                                    runtime::server_engine_factory()}) {
-            const auto state = empty_state();
-            const auto engine = factory(bundle, 7, {}, &state);
-            engine->advance({{1, SetDayTime{10}}});
-            const auto before = engine->dump();
-            const auto trace = engine->trace();
-            const auto events = engine->events();
-            for (const auto& body : reserved()) {
-                bool refused = false;
-                try { engine->advance({{2, SetDayTime{20}}, {3, body}}); }
-                catch (const std::invalid_argument&) { refused = true; }
-                require(refused && engine->time() == 1 && engine->dump() == before && engine->trace() == trace &&
-                        engine->events() == events, "reject the entire batch before time or identity reservations change");
+        const auto check = [&](std::string_view rules, std::span<const CommandBody> rejected) {
+            const auto& bundle = **BundleRegistry::select_for_replay(id, rules);
+            for (const auto& factory : {circuit::oracle::oracle_engine_factory(), runtime::strict_engine_factory(),
+                                        runtime::server_engine_factory()}) {
+                const auto state = persistent_rules(rules) ? empty_state() : WorldDump{};
+                const auto engine = factory(bundle, 7, {}, &state);
+                engine->advance({{1, SetDayTime{10}}});
+                const auto before = engine->dump();
+                const auto trace = engine->trace();
+                const auto events = engine->events();
+                for (const auto& body : rejected) {
+                    bool refused = false;
+                    try { engine->advance({{2, SetDayTime{20}}, {3, body}}); }
+                    catch (const std::invalid_argument&) { refused = true; }
+                    require(refused && engine->time() == 1 && engine->dump() == before && engine->trace() == trace &&
+                            engine->events() == events, "reject the entire batch before time or identity reservations change");
+                }
+                engine->advance({{2, SetDayTime{20}}});
+                require(engine->time() == 2, "preflight refusal does not poison a later supported tick");
             }
-            engine->advance({{2, SetDayTime{20}}});
-            require(engine->time() == 2, "preflight refusal does not poison a later supported tick");
-        }
+        };
+        check(player_rules, bad);
+        check(identity_rules, valid);
+        check((*BundleRegistry::select_for_simulation(id))->rules->id, valid);
     }
 }
 
@@ -85,20 +103,29 @@ CIRCUIT_TEST("reserved WAL inputs cannot be appended or recovered as supported h
             const auto header = fs.read_file(segment).value();
             require(header.at(7) == static_cast<std::byte>(rules == player_rules ? 18 : 17), "history format");
             const auto operations = fs.operations();
-            for (const auto& body : reserved())
+            const auto bad = malformed();
+            const auto valid = extensions();
+            const auto rejected = rules == player_rules ? std::span<const CommandBody>{bad} : std::span<const CommandBody>{valid};
+            for (const auto& body : rejected)
                 require(!world.append({1, {{1, SetDayTime{50}}, {2, body}}}, true) && !world.last_tick() &&
                         fs.operations() == operations && fs.read_file(segment) == header, "reject before writing any command");
             world.append(active, true).value();
-            for (const auto& body : reserved()) {
+            for (const auto& body : valid) {
                 auto crash = fs.crashed();
                 auto& file = *crash.bytes(segment);
-                frame(file, {2, {{2, SetDayTime{300}}, {3, body}}});
+                const TickInput next{2, {{2, SetDayTime{300}}, {3, body}}};
+                frame(file, next);
                 const auto complete = file;
                 storage::WorldDirectory reader(crash, root, id, std::string(rules), uuid);
                 const auto attempt = reader.recover();
-                require(!attempt && attempt.error().contains(rules == player_rules ? "unsupported command" : "undecodable record"),
-                        "a complete record cannot be discarded as a torn tail");
-                require(!reader.append({2, {}}, true) && file == complete, "preserve failed recovery for diagnosis");
+                if (rules == player_rules) {
+                    require(attempt && *attempt && (**attempt).inputs == std::vector{active, next} && file == complete,
+                            "complete player records recover in admission order");
+                } else {
+                    require(!attempt && attempt.error().contains("undecodable record"),
+                            "a complete record cannot be discarded as a torn tail");
+                    require(!reader.append({2, {}}, true) && file == complete, "preserve failed recovery for diagnosis");
+                }
                 file.pop_back();
                 const auto recovered = reader.recover().value().value();
                 require(recovered.inputs == std::vector{active} && !recovered.notes.empty(), "actual torn suffix preserves prior inputs");

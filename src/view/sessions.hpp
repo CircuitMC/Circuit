@@ -55,6 +55,8 @@ public:
         std::optional<std::uint64_t> tool_seed{};
         // Fixed overworld biome, resolved against this world's registry at startup.
         std::string flat_biome{default_flat_biome};
+        // Set from the persisted generator. The same biome can have a floor.
+        bool void_preset{};
     };
 
     struct Player {

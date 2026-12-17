@@ -137,7 +137,7 @@ public:
         if (o_.next_entity_id_ == UINT64_MAX) throw std::overflow_error("oracle: entity ids exhausted");
         const EntityId id{o_.next_entity_id_};
         auto e = prototype;
-        e.id = id;
+        e.assign_spawn_id(id);
         if (o_.identities_) e.uuid = o_.identities_->birth(id);
         o_.appearances_.emplace(std::pair{dimension(), id}, e);
         ++o_.next_entity_id_;
@@ -483,7 +483,8 @@ bool Oracle::Level::resumed(ChunkPos chunk, Tick now) const {
 
 void Oracle::advance(const std::vector<contracts::Command>& commands) {
     if (failed_) throw std::logic_error("oracle: previous tick failed");
-    if (contracts::has_reserved_input(commands)) throw std::invalid_argument("oracle: unsupported command");
+    if (!contracts::supports_extensions(commands, bundle_.rules->id))
+        throw std::invalid_argument("oracle: unsupported command");
     if (time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
     failed_ = true; // Cleared only when the whole tick completes.
     if (identities_) identities_->begin(dump());

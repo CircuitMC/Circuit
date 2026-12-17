@@ -2,6 +2,10 @@
 
 Checkpoints with the v14 player rules and persistent identities can restore stationary chickens, cows and sheep. On both Java targets the strict and reference engines advance their age, love timer and chicken egg timer on active entity ticks. This subset requires NoAI, NoGravity, zero velocity and a generated host column. It has no pathfinding, breeding, natural spawning or general response to forces. The legacy summon input and Anvil export still reject these records.
 
+## Engine input
+
+The typed `SpawnAnimal` command is available with the v14 player rules. It requires a loaded column, a position inside the target dimension and explicit stationary timers. The engine assigns an ID and UUID and seeds the entity's stream before publishing the first appearance. An unloaded position or a height outside the dimension consumes no ID. This input does not enable ordinary animal movement or spawning.
+
 ## State and time
 
 The stable kind tags are 9 for chicken, 10 for cow and 11 for sheep. Age and love time are signed 32-bit integers. Chickens also require an explicit signed 32-bit egg timer, including when the value is zero or negative. The entity owns its UUID, logical ID and seeded 48-bit random stream. Returning after an unload can change the logical ID while preserving the UUID, timers and stream. The saved counters stay frozen during unloaded time and pending return.

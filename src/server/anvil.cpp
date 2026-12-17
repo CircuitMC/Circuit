@@ -509,16 +509,21 @@ private:
 // ---- import -------------------------------------------------------------------
 
 constexpr std::string_view plains = "minecraft:plains";
+constexpr std::string_view empty_biome = "minecraft:the_void";
+
+bool valid_void_spawn(BlockPos ground, const contracts::WorldShape& world) {
+    return contracts::within_border(ground) && static_cast<std::int64_t>(ground.y) + 1 == world.min_y;
+}
 
 bool known_biome(const contracts::VersionBundle& bundle, std::string_view id) {
     const auto* registries = synced_registries(bundle.schema.registries);
     return registries && id.starts_with("minecraft:") && registry_index(*registries, "minecraft:worldgen/biome", id).has_value();
 }
 
-// Older callers only retain layers. Let them keep importing saved
-// terrain with a warning when its generator cannot be represented.
+// For nonempty terrain keep the legacy warning when a reader cannot
+// retain the generator. Empty terrain needs an explicit preset reader.
 std::expected<void, std::string> read_flat_layers(const Tag& gen, const contracts::VersionBundle& bundle,
-                                                   bool read_biome, ImportReport& report) {
+                                                   const ImportOptions& options, ImportReport& report) {
     const auto disabled = [](const Tag& tag, std::string_view key) {
         const auto* flag = child(tag, key, TagType::byte_);
         return flag && flag->integer() == 0;
@@ -527,12 +532,35 @@ std::expected<void, std::string> read_flat_layers(const Tag& gen, const contract
     const auto* overworld = dimensions ? child(*dimensions, "minecraft:overworld", TagType::compound) : nullptr;
     const auto* generator = overworld ? child(*overworld, "generator", TagType::compound) : nullptr;
     const auto* settings = generator ? child(*generator, "settings", TagType::compound) : nullptr;
-    if (!settings || text(*overworld, "type") != "minecraft:overworld" || text(*generator, "type") != "minecraft:flat")
-        return {};
+    if (!settings) return {};
+    const bool flat = text(*overworld, "type") == "minecraft:overworld" && text(*generator, "type") == "minecraft:flat";
     const auto* biome = child(*settings, "biome", TagType::string);
-    if (read_biome && (!biome || !known_biome(bundle, biome->text())))
+    const auto* layers = child(*settings, "layers", TagType::list);
+    const auto* structures = child(*settings, "structure_overrides", TagType::list);
+    // An omitted generator would silently reintroduce a floor. Recognize
+    // the empty list before any of the legacy generator fallbacks.
+    if ((layers && layers->items().empty()) || (!layers && biome && biome->text() == empty_biome)) {
+        if (!options.read_empty_flat || !options.read_flat_biome)
+            return std::unexpected("level.dat: empty flat terrain requires a void preset reader");
+        const bool explicit_list = settings->find("structure_overrides") != nullptr;
+        const auto empty_list = [](const Tag* list, TagType type) {
+            return list && list->items().empty() && (list->element() == TagType::end || list->element() == type);
+        };
+        if (!flat || !biome || biome->text() != empty_biome || !known_biome(bundle, biome->text()) ||
+            !empty_list(layers, TagType::compound) || settings->keys().size() != (explicit_list ? 5u : 4u) ||
+            (explicit_list && !empty_list(structures, TagType::string)) ||
+            !disabled(gen, "generate_features") || !disabled(gen, "bonus_chest") ||
+            !disabled(*settings, "features") || !disabled(*settings, "lakes") ||
+            (gen.find("seed") && !integer(gen, "seed")))
+            return std::unexpected("level.dat: unsupported empty flat generator");
+        report.void_preset = gameplay::VoidPreset{explicit_list};
+        report.flat_biome = biome->text();
+        return {};
+    }
+    if (!flat) return {};
+    if (options.read_flat_biome && (!biome || !known_biome(bundle, biome->text())))
         return std::unexpected("level.dat: missing or unknown flat biome");
-    if (!biome || (!read_biome && biome->text() != plains)) return {};
+    if (!biome || (!options.read_flat_biome && biome->text() != plains)) return {};
     const auto unsupported = [&]() -> std::expected<void, std::string> {
         if (biome->text() != plains) return std::unexpected("level.dat: unsupported generator for a fixed non-plains biome");
         return {};
@@ -541,9 +569,6 @@ std::expected<void, std::string> read_flat_layers(const Tag& gen, const contract
         !disabled(*settings, "features") || !disabled(*settings, "lakes"))
         return unsupported();
 
-    // Empty structure lists on disk have End as their element type.
-    const auto* structures = child(*settings, "structure_overrides", TagType::list);
-    const auto* layers = child(*settings, "layers", TagType::list);
     if (!structures || !structures->items().empty() || !layers || layers->element() != TagType::compound ||
         layers->items().size() > static_cast<std::size_t>(bundle.world.height - 2))
         return unsupported();
@@ -1043,8 +1068,8 @@ private:
         if (const auto* gen = child(*level, "WorldGenSettings", TagType::compound)) {
             report().seed = static_cast<std::uint64_t>(integer(*gen, "seed").value_or(0));
             if (gen->find("dimensions")) {
-                if (auto ok = read_flat_layers(*gen, bundle_, options_.read_flat_biome, report()); !ok) return ok;
-                if (report().flat_layers.empty())
+                if (auto ok = read_flat_layers(*gen, bundle_, options_, report()); !ok) return ok;
+                if (report().flat_layers.empty() && !report().void_preset)
                     note(options_.read_flat_biome
                         ? "overworld generator settings were omitted because they do not describe supported feature-free flat layers"
                         : "overworld generator settings were omitted because they do not describe supported feature-free plains layers");
@@ -1064,6 +1089,9 @@ private:
         if (!feet || *feet == INT32_MIN) return std::unexpected("level.dat: invalid SpawnY");
         if (!z) return std::unexpected("level.dat: invalid SpawnZ");
         report().spawn = {*x, *feet - 1, *z};
+        if (report().void_preset && (!valid_void_spawn(report().spawn, bundle_.world) ||
+            (level->find("SpawnAngle") && real(*level, "SpawnAngle") != 0.0)))
+            return std::unexpected("level.dat: unsupported void spawn");
         return {};
     }
 
@@ -1716,13 +1744,20 @@ public:
             return std::unexpected("data/chunks.dat: " + valid.error());
         // SpawnY counts from the player's feet, one block above the ground.
         if (options_.spawn.y == INT32_MAX) return std::unexpected("SpawnY exceeds the signed Int range");
-        if (options_.flat_biome != plains && (options_.flat_layers.empty() || !known_biome(bundle_, options_.flat_biome)))
-            return std::unexpected("a fixed non-plains biome requires explicit flat layers and a known biome ID");
-        if (options_.flat_layers.empty()) {
-            if (!bundle_.world.contains_y(options_.floor_y)) return std::unexpected("floor height outside the overworld");
+        if (options_.void_preset) {
+            if (options_.flat_biome != empty_biome || !known_biome(bundle_, options_.flat_biome) || !options_.flat_layers.empty() ||
+                !valid_void_spawn(options_.spawn, bundle_.world) ||
+                (options_.floor_y != ExportOptions{}.floor_y && options_.floor_y != options_.spawn.y))
+                return std::unexpected("incompatible void preset, biome, floor or spawn");
         } else {
-            const auto valid = gameplay::expand_flat_layers(bundle_, options_.flat_layers);
-            if (!valid) return std::unexpected(valid.error());
+            if (options_.flat_biome != plains && (options_.flat_layers.empty() || !known_biome(bundle_, options_.flat_biome)))
+                return std::unexpected("a fixed non-plains biome requires explicit flat layers and a known biome ID");
+            if (options_.flat_layers.empty()) {
+                if (!bundle_.world.contains_y(options_.floor_y)) return std::unexpected("floor height outside the overworld");
+            } else {
+                const auto valid = gameplay::expand_flat_layers(bundle_, options_.flat_layers);
+                if (!valid) return std::unexpected(valid.error());
+            }
         }
         std::error_code ec;
         if (fs::exists(target, ec)) return std::unexpected(std::format("{} already exists", target.string()));
@@ -2327,7 +2362,7 @@ private:
         return root;
     }
 
-    // The overworld uses the supplied layers or the original stone floor.
+    // The overworld uses supplied layers, empty terrain or the legacy floor.
     // The other dimensions use their presets.
     Tag world_gen() const {
         auto gen = Tag::compound();
@@ -2341,7 +2376,7 @@ private:
             l.set("height", Tag::int_(height));
             return l;
         };
-        if (options_.flat_layers.empty()) {
+        if (options_.flat_layers.empty() && !options_.void_preset) {
             const auto air_below = options_.floor_y - bundle_.world.min_y;
             if (air_below > 0) layers.push(layer("minecraft:air", air_below));
             layers.push(layer("minecraft:stone", 1));
@@ -2353,7 +2388,8 @@ private:
         settings.set("biome", Tag::string(options_.flat_biome));
         settings.set("features", Tag::boolean(false));
         settings.set("lakes", Tag::boolean(false));
-        settings.set("structure_overrides", Tag::list(TagType::string));
+        if (!options_.void_preset || options_.void_preset->explicit_structure_overrides)
+            settings.set("structure_overrides", Tag::list(TagType::string));
         auto generator = Tag::compound();
         generator.set("type", Tag::string("minecraft:flat"));
         generator.set("settings", std::move(settings));

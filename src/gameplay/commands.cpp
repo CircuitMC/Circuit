@@ -42,6 +42,16 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c) {
     // Piston heads, moving pistons and extended pistons only arise from piston actions.
     if (state->is(BlockType::piston_head) || state->is(BlockType::moving_piston) || (is_piston(state->type()) && state->flag()))
         return std::unexpected(ErrorCode::invalid_block_state);
+    if (c.command_placement && state->is(BlockType::observer)) {
+        return [&ctx, pos = c.pos, s = *state] {
+            // Both command forms check the requested state even when
+            // the block is unchanged. A fresh powered observer clears
+            // without a pulse. Rewriting an existing one can hold it on.
+            if (!s.flag()) detail::schedule(ctx, TickList::block, pos, BlockType::observer, 2, 0);
+            const bool fresh = !ctx.block(pos).is(BlockType::observer);
+            set_block(ctx, pos, fresh ? s.with_flag(false) : s);
+        };
+    }
     return [&ctx, pos = c.pos, s = *state] { set_block(ctx, pos, s); };
 }
 
@@ -124,6 +134,21 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
         e.item().stack = c.stack;
         e.item().pickup_delay = c.pickup_delay;
         e.item().age = c.age;
+        detail::record_spawn(ctx, ctx.spawn_entity(e), e);
+    };
+}
+
+Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
+    if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
+        return std::unexpected(ErrorCode::out_of_bounds);
+    if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());
+    const auto kind = animal_kind(c.species);
+    if (!kind || !contracts::valid_animal(c.species, c.egg_lay_time.has_value()))
+        return std::unexpected(ErrorCode::invalid_argument);
+    return [&ctx, c, kind = *kind] {
+        Entity e{kind};
+        e.position = c.position;
+        e.animal() = {{c.age, c.in_love, c.egg_lay_time, true}, true};
         detail::record_spawn(ctx, ctx.spawn_entity(e), e);
     };
 }
@@ -232,9 +257,10 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
     // Flint and steel or a fire charge wears by one (unless unbreaking spared
     // it), or is used up, outside creative mode once it acted.
     const auto spend_fire_item = [&ctx, c](bool charge) {
-        if (!c.survival || (!charge && c.spared)) return;
+        if (!c.survival) return;
         auto& inv = ctx.player(c.player);
         auto& slot = inv.slots[c.slot];
+        if (!charge && (c.spared || (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)))) return;
         if (charge) {
             if (--slot.count == 0) slot = {};
         } else if (const auto* info = items::info(slot.item); info && ++slot.damage >= info->max_damage) {
@@ -256,6 +282,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
                 if (!c.survival || c.spared) return;
                 auto& inv = ctx.player(c.player);
                 auto& slot = inv.slots[c.slot];
+                if (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)) return;
                 if (const auto* info = items::info(slot.item); info && ++slot.damage >= info->max_damage) slot = {};
                 detail::record_slot(ctx, inv, c.slot);
             };
@@ -452,7 +479,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         // Shears wear on every block, those broken at once too (client/shears_items);
         // a tool unbreaking spared does not (client/ench_unbreaking).
         const bool shears = tool.item == items::shears;
-        if (c.survival && !c.spared && (hardness(s) != 0.0f || shears) && tool.item != 0) {
+        if (c.survival && !c.spared && (hardness(s) != 0.0f || shears) && tool.item != 0 &&
+            (!c.wear_stream || !spares_durability(tool, ctx.data(), *c.wear_stream))) {
             // The tool wears by one and breaks at its durability.
             if (const auto* info = items::info(tool.item); info && info->max_damage > 0) {
                 auto& inv = ctx.player(c.player);
@@ -885,7 +913,6 @@ Plan plan(RuleContext&, const contracts::LevelsStarted&) { return std::unexpecte
 Plan plan(RuleContext&, const contracts::SetGameRule&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetDayTime&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetWeather&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::SpawnAnimal&) { return std::unexpected(ErrorCode::unsupported); }
 Plan plan(RuleContext&, const contracts::SetDifficulty&) { return std::unexpected(ErrorCode::unknown_command); }
 } // namespace
 
@@ -898,7 +925,7 @@ void player_death(RuleContext& ctx, contracts::PlayerKey key, const PlayerAvatar
 }
 
 void apply_command(RuleContext& ctx, const contracts::Command& command) {
-    if (contracts::reserved_input(command.body)) {
+    if (!contracts::supports_extension(command, ctx.bundle().rules->id)) {
         ctx.record(TraceKind::command_rejected, {}, command.admission, static_cast<std::uint64_t>(ErrorCode::unsupported));
         return;
     }

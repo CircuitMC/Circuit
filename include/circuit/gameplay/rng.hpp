@@ -28,10 +28,16 @@ public:
     }
     [[nodiscard]] constexpr std::uint64_t draws() const noexcept { return draws_; }
 
-    static constexpr Rng derive(std::initializer_list<std::uint64_t> parts) noexcept {
+    // Store the initial state in a history when the eventual item is
+    // still unknown. The draw sequence is the same as derive(parts).
+    static constexpr std::uint64_t derive_seed(std::initializer_list<std::uint64_t> parts) noexcept {
         std::uint64_t h = 0x6A09E667F3BCC909ULL;
         for (auto p : parts) h = mix(h ^ mix(p + 0x9E3779B97F4A7C15ULL));
-        return Rng(h);
+        return h;
+    }
+
+    static constexpr Rng derive(std::initializer_list<std::uint64_t> parts) noexcept {
+        return Rng(derive_seed(parts));
     }
 
 private:

@@ -6,7 +6,6 @@ Unlike a release qualification, the inventory includes missing and unverified
 work. Use --official to include resources from both pinned server artifacts.
 """
 import argparse
-from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -17,7 +16,7 @@ from zipfile import BadZipFile
 import compat_ledger
 import official_inventory
 
-PROFILES = ("default", "minecart_improvements", "redstone_experiments", "trade_rebalance")
+PROFILES = compat_ledger.PROFILES
 # A resource needs an owner even when no mechanic names that resource yet.
 # Each row gives its primary group, package, source and acceptance test area.
 FAMILIES = {
@@ -91,19 +90,7 @@ def validate(ledger, manifests):
         errors.append("expected a manifest for every version")
     if {f["id"] for f in ledger["families"]} != set(FAMILIES):
         errors.append("each behavior family needs its own assignment")
-    for bundle, manifest in manifests.items():
-        profiles = manifest.get("profiles", [])
-        if not isinstance(profiles, list) or not all(
-                isinstance(p, dict) and isinstance(p.get("id"), str) for p in profiles):
-            errors.append(f"{bundle}: invalid profiles")
-            continue
-        if Counter(p.get("id") for p in profiles) != Counter(PROFILES):
-            errors.append(f"{bundle}: expected exactly the default and three built-in profiles")
-        for p in profiles:
-            name = p.get("id")
-            packs = ["vanilla"] if name == "default" else ["vanilla", name]
-            if p.get("packs") != packs or p.get("feature_flags") != [f"minecraft:{k}" for k in packs]:
-                errors.append(f"{bundle}/{name}: inconsistent profile packs or flags")
+    errors += compat_ledger.validate_profiles(ledger, manifests)
     known = {p["id"] for p in ledger["packages"]}
     for family, (_, package, source, tests) in FAMILIES.items():
         if package not in known or package == compat_ledger.HOLDING:
@@ -128,9 +115,15 @@ def route(family, feature=None):
                 packages=packages, source=source, tests=tests)
 
 
+def linked_cases(feature, bundle, profile):
+    record = feature["versions"][bundle]
+    if profile == "default":
+        return record["cases"]
+    case = feature.get("profile_cases", {}).get(profile)
+    return [case] if case and record["impl"] != "not_applicable" else []
+
+
 def features(ledger, bundle, profile):
-    # The existing ledger's outcomes have no experimental profile key.
-    # Keep the version baseline separate from every experimental run.
     for f in ledger["features"]:
         record = f["versions"][bundle]
         scope = dict(id=f["id"], milestone=f["milestone"], kind=f["kind"], tier=f["tier"],
@@ -141,6 +134,11 @@ def features(ledger, bundle, profile):
                                                        record["evidence"] != "compared"):
                 row["gap"] = f.get("note") or "Verify implementation and compare with an official observation"
             yield row
+        elif cases := linked_cases(f, bundle, profile):
+            gap = ("Only pack identity and flags were checked across restart and conversion"
+                   if cases[0].endswith("/metadata") else
+                   "Only initial configuration with this built-in experiment was compared")
+            yield {**scope, "impl": "partial", "evidence": "compared", "cases": cases, "gap": gap}
         else:
             yield {**scope, "impl": "unknown", "evidence": "none", "cases": [],
                    "gap": "Profile-specific applicability and behavior are unverified"}
@@ -149,14 +147,14 @@ def features(ledger, bundle, profile):
                    impl="unknown", evidence="none", cases=[], gap="Combined observation and restart required")
 
 
-def observations(ledger, bundle, manifest):
+def observations(ledger, bundle, manifest, profile="default"):
     schemas = manifest["circuit_schemas"]
     links = {}
     for f in ledger["features"]:
-        for name in f["versions"][bundle]["cases"]:
+        for name in linked_cases(f, bundle, profile):
             links.setdefault(name, []).append(f["id"])
     for case in ledger["cases"]:
-        if bundle not in case["versions"]:
+        if bundle not in case["versions"] or case.get("profile", "default") != profile:
             continue
         name = case["id"]
         row = dict(id="case/" + name, kind="case", category=case["kind"], status=case["status"],
@@ -245,9 +243,8 @@ def rows(ledger, manifests, official=False):
                        status=profile["status"], official_inventory=official)
             for row in features(ledger, **key):
                 yield {**key, **row}
-            if profile["id"] == "default":
-                for row in observations(ledger, bundle, manifest):
-                    yield {**key, **row}
+            for row in observations(ledger, bundle, manifest, profile["id"]):
+                yield {**key, **row}
             if observed:
                 for row in resources(observed, profile["id"]):
                     yield {**key, **row}

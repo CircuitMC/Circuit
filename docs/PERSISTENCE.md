@@ -10,7 +10,18 @@ The current [offline server](SERVER.md) writes [column generations](#column-gene
 | v13 | `--entity-namespace <uuid>` | 54 | 17 | 24 |
 | v14 | `--entity-namespace <uuid> --player-rules` | 55 | 18 | 25 |
 
-The checkpoint numbers above are the base layouts. A save with explicit dropped-item angles uses [format 56](#checkpoint-format) over the corresponding base. Keep the namespace and startup options with your backup. A namespace must be nonzero and specific to the world. The server refuses a mismatched namespace or rule set. Changing the flags does not upgrade an existing world.
+The checkpoint numbers above are the base layouts. A save with explicit dropped-item angles uses [format 56](#checkpoint-format) over the corresponding base. The writer also preserves sparse random sequences with marker 57 and [stationary animals](ANIMAL_STATE.md) with marker 58. Keep the namespace and startup options with your backup. A namespace must be nonzero and specific to the world. The server refuses a mismatched namespace or rule set. Changing the flags does not upgrade an existing world.
+
+Only a v14 player history can use the following additional commands. The WAL and replay format numbers in the table are unchanged. A reader without these extensions rejects a complete record with an unknown tag. Back up the world before moving between builds.
+
+| Tag | Recorded input | Interpretation |
+| --- | --- | --- |
+| 59 | Stationary animal | Species, position, signed age and love timer, plus a signed egg timer for a chicken |
+| 60 | Block use with a wear stream | The use and an initial 64-bit random state |
+| 61 | Block break with a wear stream | The break and an initial 64-bit random state |
+| 62 | Operator placement | The block, coordinates and optional generation guard as in a direct write |
+
+The simulation checks the item actually equipped after earlier inputs. A zero state is a real stream. It cannot be combined with an explicit exemption. Existing tags for a use or break retain the recorded outcome. A command placement can schedule an observer pulse on a repeated write. The direct input used by fixtures retains its prior semantics. These records describe the engine interface. See [server commands](SERVER.md) for the exposed subset.
 
 The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
 
@@ -160,13 +171,15 @@ The server fails closed on storage errors. If a log record cannot be written, th
 
 ## Checkpoint format
 
-A checkpoint begins with `CIRCKPT\0` and 32-bit version words. The current layout is `[57] [56] base`, with each optional marker appearing at most once in that order. The base is 53, 54 or 55 for rules v12, v13 or v14 respectively. It determines the UUID and player fields. The remaining header holds the bundle and rule-set IDs, block registry ID, seed, tick, and raw and compressed body sizes. A zlib-compressed body follows, then a SHA-256 digest of all preceding bytes. Readers reject a different block registry.
+A checkpoint begins with `CIRCKPT\0` and 32-bit version words. The current layout is `[58] [57] [56] base`, with each optional marker appearing at most once in that order. The base is 53, 54 or 55 for rules v12, v13 or v14 respectively. It determines the UUID and player fields. The remaining header holds the bundle and rule-set IDs, block registry ID, seed, tick, and raw and compressed body sizes. A zlib-compressed body follows, then a SHA-256 digest of all preceding bytes. Readers reject a different block registry.
 
-Marker 56 stores yaw and pitch as two finite 32-bit floats after the random state of each dropped item. All other entity records retain the base layout. Without 56 both angles default to positive zero. Writers include 56 exactly when a dropped item has a nonzero bit pattern in either angle, including negative zero.
+Marker 56 stores yaw and pitch as two finite 32-bit floats after the random state of each dropped item. Marker 56 alone leaves other entity records unchanged. Without 56 both angles default to positive zero. Writers include 56 exactly when a dropped item has a nonzero bit pattern in either angle, including negative zero.
 
 Marker 57 retains a dimension with named random sequences but no columns, no player presences and zero last-active time. Writers include 57 exactly when at least one dimension needs this protection. Its existing sequence records carry the stream states. A dimension with none of these features remains absent. Worlds without such sparse sequences keep their original bytes and digest.
 
-The generation header uses the format selected for the entire snapshot, including waiting items and items in unchanged columns. Each column may carry 56 over the same base and never carries 57. The generation index version still describes ownership. Readers check both markers after attaching the columns, so a split header without its terrain cannot trigger a false rejection. Earlier readers refuse an enhanced checkpoint or generation even with a readable previous generation. Only an original version 53 checkpoint qualifies for format 53 identity migration.
+Marker 58 enables stationary chickens, cows and sheep on base 55 with a persistent namespace. See [animal state and encoding](ANIMAL_STATE.md#encoding) for the record and validity requirements.
+
+The generation header uses the format selected for the entire snapshot, including waiting items and entities in unchanged columns. Each column may carry 58 or 56, or both in that order, over the same base and never carries 57. The generation index version still describes ownership. Readers check the markers after attaching the columns, so a split header without its terrain cannot trigger a false rejection. Earlier readers refuse an enhanced checkpoint or generation even with a readable previous generation. Only an original version 53 checkpoint qualifies for format 53 identity migration.
 
 Named sequences first appeared in version 24. A complete snapshot in versions 24–56 that relies on a sequence alone to retain a dimension is noncanonical. Readers explicitly reject this case and refuse to fall back to an older generation that could overwrite those sequences. Ordinary checksum damage still permits recovery from a valid previous generation.
 

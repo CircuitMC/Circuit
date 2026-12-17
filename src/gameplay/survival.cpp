@@ -4,6 +4,24 @@
 #include <circuit/gameplay/survival.hpp>
 
 namespace circuit::gameplay {
+
+bool spares_durability(const contracts::ItemStack& held, const GameData* data, std::uint64_t stream) {
+    if (held.empty() || held.components.empty() || !data || !data->enchantments_of) return false;
+    const auto* info = items::info(held.item);
+    if (!info || !info->max_damage) return false;
+    Rng random(stream);
+    for (const auto& [id, level] : data->enchantments_of(held.components, false)) {
+        const auto it = data->enchantment_effects.find(id);
+        if (level <= 0 || it == data->enchantment_effects.end()) continue;
+        for (const auto& effect : it->second.item_damage) {
+            if (effect.requirement && !effect.requirement->matches(info->name)) continue;
+            const float draw = static_cast<float>(random.next() >> 40) * 0x1p-24f;
+            if (draw < effect.chance.at(level)) return true;
+        }
+    }
+    return false;
+}
+
 namespace {
 enum class Tool : std::uint8_t { none, pickaxe, axe, shovel, hoe, sword };
 struct ToolInfo {

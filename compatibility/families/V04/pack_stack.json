@@ -10,6 +10,11 @@
   "deviations": [
     "No runtime pack selection or /reload",
     "Filters accept a bounded ASCII subset of Java patterns including simple character classes and ranges. Nested classes, intersections, groups, alternatives, counted repetitions, lookarounds and backreferences are rejected.",
-    "Only --data-report can inspect one built-in experiment at a time. Experimental gameplay and client feature negotiation are unavailable."
-  ]
+    "A verified server pack allows one built-in experiment. Other overlays cannot be combined with it. Selection and synchronization do not establish experimental gameplay."
+  ],
+  "profile_cases": {
+    "minecart_improvements": "observation/profiles/minecart_improvements/metadata",
+    "redstone_experiments": "observation/profiles/redstone_experiments/metadata",
+    "trade_rebalance": "observation/profiles/trade_rebalance/metadata"
+  }
 }

@@ -3,5 +3,10 @@
   "milestone": "C11",
   "impl": "implemented",
   "evidence": "none",
-  "note": "Circuit's own format"
+  "note": "Circuit's own format",
+  "profile_cases": {
+    "minecart_improvements": "observation/profiles/minecart_improvements/metadata",
+    "redstone_experiments": "observation/profiles/redstone_experiments/metadata",
+    "trade_rebalance": "observation/profiles/trade_rebalance/metadata"
+  }
 }

@@ -63,8 +63,17 @@ class Coverage(unittest.TestCase):
                 continue
             self.assertTrue(row["owner"] and row["packages"] and row["source"] and row["tests"])
             self.assertNotIn(compat_ledger.HOLDING, row["packages"])
+            if row["kind"] == "case":
+                if row["profile"] != "default":
+                    self.assertTrue(row["id"].startswith(f"case/observation/profiles/{row['profile']}/"))
+                    self.assertTrue(row["features"])
+                continue
             if row["profile"] != "default":
-                self.assertEqual((row["impl"], row["evidence"], row["cases"]), ("unknown", "none", []))
+                if row["kind"] == "mechanic" and row["impl"] != "unknown":
+                    self.assertEqual((row["impl"], row["evidence"]), ("partial", "compared"))
+                    self.assertTrue(row["gap"])
+                else:
+                    self.assertEqual((row["impl"], row["evidence"], row["cases"]), ("unknown", "none", []))
         self.assertEqual(profiles, {(b, p) for b in self.ledger["versions"] for p in coverage.PROFILES})
 
     def test_wrong_pack_order_duplicate_missing_flag(self):
@@ -73,6 +82,65 @@ class Coverage(unittest.TestCase):
             manifests = copy.deepcopy(self.manifests)
             damage(next(iter(manifests.values()))["profiles"])
             self.assertTrue(coverage.validate(self.ledger, manifests))
+
+    def test_profile_observations_and_links(self):
+        for bundle, manifest in self.manifests.items():
+            anvil = "V34.anvil_" + manifest["release"].replace(".", "_")
+            for profile in manifest["profiles"]:
+                name = profile["id"]
+                packs = ["vanilla"] if name == "default" else ["vanilla", name]
+                self.assertEqual(profile["packs"], packs)
+                flags = [f"minecraft:{p}" for p in packs]
+                if name == "redstone_experiments":
+                    flags.reverse()
+                self.assertEqual(profile["feature_flags"], flags)
+                self.assertEqual(profile["status"], "partial")
+                expected = {"selection": {"V04.known_packs", "V04.experimental_profiles", "V33.configuration"},
+                            "synchronization": {"V04.registry_sync", "V04.tags"}}
+                if name != "default":
+                    expected["metadata"] = {"V04.pack_stack", "V34.internal_world_directory", anvil}
+                prefix = f"observation/profiles/{name}/"
+                observed = {r["id"].removeprefix("case/"): r
+                            for r in coverage.observations(self.ledger, bundle, manifest, name)
+                            if r["id"].startswith("case/observation/profiles/")}
+                self.assertEqual(set(observed), {prefix + scope for scope in expected})
+                for scope, ids in expected.items():
+                    case = observed[prefix + scope]
+                    self.assertEqual(case["status"], "passing")
+                    self.assertEqual(case["category"], "round_trip" if scope == "metadata" else "black_box")
+                    self.assertEqual(case["features"], sorted(ids))
+                if name != "default":
+                    rows = {r["id"]: r for r in coverage.features(self.ledger, bundle, name)
+                            if r["impl"] != "unknown"}
+                    self.assertEqual(set(rows), set().union(*expected.values()))
+                    for scope, ids in expected.items():
+                        for fid in ids:
+                            self.assertEqual(rows[fid]["cases"], [prefix + scope])
+
+    def test_profile_order_and_status_per_version(self):
+        for bundle in self.manifests:
+            manifests = copy.deepcopy(self.manifests)
+            manifests[bundle]["release"] = "1.21.5"
+            self.assertTrue(coverage.validate(self.ledger, manifests))
+            for field, value in (("packs", ["redstone_experiments", "vanilla"]),
+                                 ("feature_flags", ["minecraft:vanilla", "minecraft:redstone_experiments"]),
+                                 ("status", "implemented")):
+                manifests = copy.deepcopy(self.manifests)
+                redstone = next(p for p in manifests[bundle]["profiles"] if p["id"] == "redstone_experiments")
+                redstone[field] = value
+                self.assertTrue(coverage.validate(self.ledger, manifests))
+
+    def test_profile_provenance(self):
+        name = "observation/profiles/trade_rebalance/selection"
+        cases = self.ledger["cases"]
+        case = next(c for c in cases if c["id"] == name)
+        others = [c for c in cases if c["id"] != name]
+        for damage in (dict(profile="default"), dict(profile="minecart_improvements"), dict(kind="round_trip"),
+                       dict(versions=["java-1.21.8"]), dict(status="planned"), dict(location="tests/anvil/experiment_cases.cpp")):
+            ledger = dict(self.ledger, cases=others + [{**case, **damage}])
+            self.assertTrue(coverage.validate(ledger, self.manifests))
+        for changed in (others, cases + [case]):
+            self.assertTrue(coverage.validate(dict(self.ledger, cases=changed), self.manifests))
 
     def test_independent_performance_obligations(self):
         first = self.ledger["versions"][0]
@@ -159,6 +227,23 @@ class LedgerValidation(Mutations):
         ghast = next(f for f in ledger["features"] if f["id"] == "entity/minecraft:happy_ghast")
         self.assertEqual(ghast["versions"]["java-1.21.4"]["impl"], "not_applicable")
         self.assertEqual(ghast["versions"]["java-1.21.8"]["impl"], "missing")
+
+    def test_profile_observation_isolation(self):
+        case = "observation/profiles/redstone_experiments/selection"
+        self.assert_rejected(lambda i: self.mechanic(i, "V04", "known_packs")["cases"].append(case),
+                             "wrong default profile evidence")
+        self.assert_rejected(lambda i: self.mechanic(i, "V04", "known_packs")["profile_cases"].update(
+            trade_rebalance=case), "wrong profile cases")
+        self.assert_rejected(lambda i: self.mechanic(i, "V35", "experiment_redstone").update(
+            profile_cases={"redstone_experiments": case}), "wrong profile cases")
+        self.assert_rejected(lambda i: self.mechanic(i, "V04", "registry_sync").pop("profile_cases"),
+                             "wrong profile cases")
+
+    def test_profile_anvil_release(self):
+        def change(i):
+            m = self.mechanic(i, "V34", "anvil_1_21_4")
+            m["impl"]["java-1.21.8"] = "partial"
+        self.assert_rejected(change, "wrong profile storage version")
 
     def test_duplicate_case(self):
         self.assert_rejected(lambda i: i["cases"]["cases"].append(copy.deepcopy(i["cases"]["cases"][0])), "defined twice")

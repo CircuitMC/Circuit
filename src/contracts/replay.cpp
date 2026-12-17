@@ -8,7 +8,7 @@
 namespace circuit::contracts {
 namespace {
 constexpr std::uint8_t magic[4]{'C', 'R', 'P', 'L'};
-// 25: player input (tags 49 to 58), reserved animal, wear and placement inputs (tags 59 to 62);
+// 25: player input (tags 49 to 58), animal, wear and placement inputs (tags 59 to 62);
 // 24: closed windows that name their block (tag 35);
 // 23: window buttons of creative players (tag 34);
 // 22: names typed into anvils (tag 32) and experience changes (tag 33);
@@ -227,20 +227,7 @@ std::uint8_t tag_of(const CommandBody& body) {
 // Validate the new record forms independently of which ones the engine
 // currently accepts.
 bool valid_extension(const Command& command) {
-    const bool level = valid_dimension(static_cast<std::uint8_t>(command.dimension));
-    if (const auto* animal = std::get_if<SpawnAnimal>(&command.body))
-        return level && valid_animal(animal->species, animal->egg_lay_time.has_value()) && within_border(animal->position);
-    if (const auto* use = std::get_if<PlayerUse>(&command.body); use && use->wear_stream) {
-        const auto inside = [](float v) { return v >= 0.0f && v <= 1.0f; };
-        return level && !use->spared && use->face <= Direction::east && use->look <= Direction::east &&
-               use->horizontal <= Direction::east && is_horizontal(use->horizontal) && use->reach <= 3 && use->free <= 3 &&
-               inside(use->cursor_x) && inside(use->cursor_y) && inside(use->cursor_z) &&
-               use->yaw >= -360.0f && use->yaw <= 360.0f;
-    }
-    if (const auto* mine = std::get_if<PlayerBreak>(&command.body); mine && mine->wear_stream)
-        return level && !mine->spared;
-    if (const auto* set = std::get_if<SetBlock>(&command.body); set && set->command_placement) return level;
-    return true;
+    return valid_player_extension(command.body, command.dimension);
 }
 
 void encode_command(Writer& w, const Command& c) {
@@ -1102,7 +1089,7 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
 }
 
 std::vector<std::byte> encode_tick_input(const TickInput& input) {
-    if (!std::ranges::all_of(input.commands, valid_extension)) throw std::invalid_argument("invalid reserved command");
+    if (!std::ranges::all_of(input.commands, valid_extension)) throw std::invalid_argument("invalid player extension");
     Writer w;
     write_tick(w, input);
     return std::move(w.out);
@@ -1145,7 +1132,7 @@ Result<void> check_replay_rules(const ReplayLog& log, const VersionBundle& bundl
     if (log.bundle_id != bundle.id || log.rules_id != bundle.rules->id || log.block_registry_id != bundle.rules->block_registry)
         return std::unexpected(ErrorCode::rules_mismatch);
     for (const auto& tick : log.ticks)
-        if (has_reserved_input(tick.commands)) return std::unexpected(ErrorCode::unsupported);
+        if (!supports_extensions(tick.commands, log.rules_id)) return std::unexpected(ErrorCode::unsupported);
     return {};
 }
 
