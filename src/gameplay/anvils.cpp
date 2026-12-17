@@ -4,8 +4,8 @@
 // and "Anvil mechanics"; compared with both official servers through a
 // protocol client).
 #include "internal.hpp"
+#include "level_cost.hpp"
 #include <circuit/gameplay/block_registry.hpp>
-#include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/rng.hpp>
@@ -202,14 +202,7 @@ bool anvil_result_takeable(const PlayerInventory& inv, bool creative) {
 void use_anvil(RuleContext& ctx, PlayerInventory& inv, std::optional<BlockPos> at, bool creative) {
     const auto* data = ctx.data();
     const auto forged = data ? forge(*data, inv.anvil[0], inv.anvil[1], inv.anvil_name, creative) : Forged{};
-    // The levels it cost, outside creative mode.
-    if (!creative) {
-        const auto before = inv.xp_total;
-        experience::give_levels(inv, -inv.anvil_cost);
-        if (inv.xp_total != before)
-            ctx.record(TraceKind::player_experience_changed, at.value_or(BlockPos{}), inv.player.hi, inv.player.lo,
-                       static_cast<std::uint64_t>(static_cast<std::uint32_t>(inv.xp_total)));
-    }
+    if (!creative) spend_levels(ctx, inv, at.value_or(BlockPos{}), inv.anvil_cost);
     // The left input is used up; the right one too, or as many of it as the
     // repair used.
     auto right = inv.anvil[1];

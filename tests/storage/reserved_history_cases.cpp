@@ -14,22 +14,24 @@ namespace runtime = circuit::runtime;
 namespace storage = circuit::storage;
 
 constexpr circuit::entity::Uuid ns{61, 59};
-std::array<CommandBody, 6> extensions() {
+std::array<CommandBody, 7> extensions() {
     PlayerUse use;
     use.slot = hotbar_first;
     use.player = {7, 19};
     use.wear_stream = 0;
     return {SpawnAnimal{AnimalSpecies::cow, {0, 1, 0}}, use, PlayerBreak{{7, 19}, {}, true, hotbar_first, false, 123},
-            SetBlock{{}, 0, std::nullopt, true}, SetBlock{{}, 0, Generation{0}, true}, SpawnItem{{}, {}, {1, 1}, 10000, 0, true}};
+            SetBlock{{}, 0, std::nullopt, true}, SetBlock{{}, 0, Generation{0}, true}, SpawnItem{{}, {}, {1, 1}, 10000, 0, true},
+            PlayerUseAnimal{{7, 19}, {1}, 1}};
 }
 
-std::array<CommandBody, 5> malformed() {
+std::array<CommandBody, 6> malformed() {
     auto inputs = extensions();
     std::get<SpawnAnimal>(inputs[0]).egg_lay_time = 0;
     std::get<PlayerUse>(inputs[1]).spared = true;
     std::get<PlayerBreak>(inputs[2]).spared = true;
     std::get<SpawnItem>(inputs[5]).velocity.x = 2;
-    return {inputs[0], inputs[1], inputs[2], SpawnAnimal{AnimalSpecies::chicken, {0, 1, 0}}, inputs[5]};
+    return {inputs[0], inputs[1], inputs[2], SpawnAnimal{AnimalSpecies::chicken, {0, 1, 0}}, inputs[5],
+            PlayerUseAnimal{{7, 19}, {1}, 2}};
 }
 
 WorldDump empty_state() {

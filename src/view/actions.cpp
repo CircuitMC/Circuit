@@ -262,7 +262,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     if (menu_action(p, intent, pending, out) || book_action(p, intent)) return;
     if (const auto* m = std::get_if<input::Move>(&intent)) {
         if (avatars()) {
-            request_move(p, *m);
+            request_move(p, *m, true);
             return;
         }
         if (m->rotation) {

@@ -3,6 +3,7 @@
 #include "wire_ids.hpp"
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <stdexcept>
 
@@ -165,28 +166,26 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         return done(intent::ClientCommand{*action});
     }
     if (id == i.sb_interact) {
-        // The entity, the action (0 interact, 1 attack, 2 interact at a
-        // point: its x, y, z and hand; 0 its hand), then sneaking: attacks
-        // only for now.
         TRY(entity, r.varint());
         TRY(action, r.varint());
-        if (*action < 0 || *action > 2) return std::unexpected(CodecError::malformed);
+        if (*action == 1) {
+            TRY(sneaking, r.boolean());
+            if (r.remaining()) return std::unexpected(CodecError::malformed);
+            return done(intent::Attack{*entity, *sneaking});
+        }
+        if (*action != 0 && *action != 2) return std::unexpected(CodecError::malformed);
+        std::optional<intent::Interact::Point> point;
         if (*action == 2) {
             TRY(x, r.f32());
             TRY(y, r.f32());
             TRY(z, r.f32());
-            (void)x;
-            (void)y;
-            (void)z;
+            if (!std::isfinite(*x) || !std::isfinite(*y) || !std::isfinite(*z)) return std::unexpected(CodecError::malformed);
+            point = intent::Interact::Point{*x, *y, *z};
         }
-        if (*action != 1) {
-            TRY(hand, r.varint());
-            (void)hand;
-        }
+        TRY(hand, r.varint());
         TRY(sneaking, r.boolean());
-        (void)sneaking;
-        if (*action != 1) return std::optional<Intent>{};
-        return done(intent::Attack{*entity});
+        if ((*hand != 0 && *hand != 1) || r.remaining()) return std::unexpected(CodecError::malformed);
+        return done(intent::Interact{*entity, *hand, *sneaking, point});
     }
     if (id == i.sb_teleport_to_entity) {
         TRY(target, r.uuid());

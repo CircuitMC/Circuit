@@ -2,6 +2,9 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include "../rules/rule_stub.hpp"
+#include <circuit/gameplay/avatars.hpp>
+#include <circuit/gameplay/rules.hpp>
 #include "memory_fs.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -9,6 +12,8 @@
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/world_directory.hpp>
 #include <set>
+#include <bit>
+#include <cmath>
 
 namespace {
 using namespace circuit::test;
@@ -83,6 +88,183 @@ struct Actions {
 };
 
 SetBlock command(BlockPos p, BlockState s) { return {p, s.raw(), std::nullopt, true}; }
+
+CIRCUIT_TEST("milk uses the current player, current hand and adult cow at command time") {
+    constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
+    constexpr PlayerUseAnimal main{who, {1}}, other{who, {1}, 1};
+    const ItemStack milk{items::milk_bucket, 1}, bucket{items::bucket, 1}, pair{items::bucket, 2};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        const auto slot = [&](int index) { return w.server->player(who)->slots[index]; };
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SpawnAnimal{AnimalSpecies::cow, at},
+                SpawnAnimal{AnimalSpecies::cow, at, -1}, SpawnAnimal{AnimalSpecies::sheep, at},
+                SpawnAnimal{AnimalSpecies::chicken, at, 0, 0, 6000}, SpawnAnimal{AnimalSpecies::cow, at, 1200},
+                SetPlayerSlot{who, 36, bucket}, other, PlayerUseAnimal{who, {2}}, PlayerUseAnimal{who, {3}},
+                PlayerUseAnimal{who, {4}}, PlayerUseAnimal{who, {6}}, PlayerUseAnimal{{77, 88}, {1}}});
+        require(slot(36) == bucket && of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 6,
+                "empty offhand, juvenile, other species, missing target and absent player");
+        w.step({PlayerUseAnimal{who, {2}}, main, SetPlayerSlot{who, 45, pair}, other});
+        require(slot(36) == milk && slot(37) == milk && slot(45) == bucket, "new adult, used hand and offhand stack");
+        w.step({SetPlayerSlot{who, 37, pair}, PlayerResume{who, 1}, PlayerUseAnimal{who, {5}}, main, other});
+        require(slot(36) == milk && slot(37) == milk && slot(38) == milk && slot(45) == milk,
+                "repeated use, selection, positive cow age and offhand in one tick");
+        w.recover();
+        w.step({SetPlayerSlot{who, 37, pair}, PlayerMode{who, 1}, main, main});
+        require(slot(37) == pair && slot(39).empty(), "creative already has milk");
+        w.step({SetPlayerSlot{who, 36, {}}, SetPlayerSlot{who, 38, {}}, main});
+        require(slot(36).empty(), "an existing offhand milk bucket suppresses a creative duplicate");
+        w.step({SetPlayerSlot{who, 45, {}}, main, main});
+        require(slot(36) == milk && slot(37) == pair && slot(38).empty(), "one milk, no cost in creative");
+        w.step({PlayerMode{who, 3}, main, PlayerMode{who, 0}, SetPlayerSlot{who, 37, {items::wheat, 1}},
+                main, SetPlayerSlot{who, 37, bucket}, PlayerPresence{who, {}, false, false}, main});
+        require(slot(37) == bucket && of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 3,
+                "spectator, unsupported food and disconnected player cannot act");
+        w.step({PlayerResume{who, 1}, RemoveEntity{{1}}, main});
+        require(slot(37) == bucket && !w.server->entity(ow, {1}), "retired simulation ID");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("animal use resolves eye distance with the effective pose in admission order") {
+    const ItemStack bucket{items::bucket, 1};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        w.step({SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 4.5}},
+                SpawnAnimal{AnimalSpecies::cow, {1.5, 1.0 + 1.62f + 6.0, 4.5}}});
+        const auto probe = [&](Vec3 camera, std::uint8_t mode, bool expected, std::uint64_t target = 1) {
+            w.step({PlayerPresence{who, camera}, PlayerMode{who, mode}, SetPlayerSlot{who, 36, bucket},
+                    PlayerUseAnimal{who, {target}}});
+            require(w.server->player(who)->slots[36].item == (expected && mode == 0 ? items::milk_bucket : items::bucket),
+                    "survival reach or creative preservation");
+            require(of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == (expected ? 0u : 1u),
+                    "strict nearest-point distance");
+        };
+        probe({8.5, 1, 10.945965297135777}, 0, true);
+        probe({8.5, 1, 10.945965297135778}, 0, false);
+        probe({8.5, 1, 12.946974415161572}, 1, true);
+        probe({8.5, 1, 12.946974415161574}, 1, false);
+        probe({13.15, 1, 9.15}, 0, true);
+        probe({13.25, 1, 9.25}, 0, false);
+        probe({1.5, 1, 4.5}, 0, false, 2);
+        probe({8.5, 1, 10.948}, 0, false);
+        w.step({PlayerUseAnimal{who, {1}}, PlayerSneak{who}, PlayerUseAnimal{who, {1}}});
+        require(w.server->player(who)->slots[36].item == items::milk_bucket &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 1,
+                "only the second use benefits from crouching");
+        w.step({SetPlayerSlot{who, 36, bucket}, PlayerUseAnimal{who, {1}}});
+        require(w.server->player(who)->slots[36] == bucket, "sneak does not persist into the next batch");
+        w.step({place({8, 2, 10}, blocks::stone())});
+        w.step({PlayerSneak{who}, PlayerUseAnimal{who, {1}}});
+        require(w.server->player(who)->slots[36] == bucket &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 1,
+                "a crawl space cannot be treated as ordinary crouching");
+        w.step({place({8, 2, 10}, blocks::air()), place({8, 3, 10}, blocks::stone()),
+                PlayerPresence{who, {8.5, 1.5, 10.948}}, SpawnAnimal{AnimalSpecies::cow, {8.5, 1.5, 4.5}}});
+        w.step({PlayerUseAnimal{who, {3}}});
+        require(w.server->player(who)->slots[36].item == items::milk_bucket,
+                "a forced crouch benefits from the lower eye even without a key press");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a full survival inventory drops one milk with a replayable pose-dependent launch") {
+    constexpr Vec3 feet{8.5, 1, 6.5};
+    constexpr PlayerUseAnimal use{who, {1}};
+    const ItemStack bucket{items::bucket, 1}, full{items::bucket, 16};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        std::vector<CommandBody> setup{PlayerPresence{who, feet}, PlayerMove{who, feet, 180, 0, true},
+                                       SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 4.5}}};
+        for (std::uint8_t i = 9; i < 45; ++i) setup.emplace_back(SetPlayerSlot{who, i, {items::stone, 64}});
+        setup.emplace_back(SetPlayerSlot{who, 36, full});
+        setup.emplace_back(use);
+        w.step(std::move(setup));
+        const auto held = [&] { return w.server->player(who)->slots[36]; };
+        require(held() == full && w.saved.state.next_entity_id == 2, "full creative inventory makes no drop");
+        w.step({PlayerMode{who, 0}, SetPlayerSlot{who, 36, bucket}, use});
+        require(held() == ItemStack{items::milk_bucket, 1} && w.saved.state.next_entity_id == 2,
+                "a full bag does not prevent a single bucket being filled in place");
+        w.recover();
+        for (const bool crouch : {false, true}) {
+            std::vector<CommandBody> actions{SetPlayerSlot{who, 36, full}};
+            if (crouch) actions.emplace_back(PlayerSneak{who});
+            actions.emplace_back(use);
+            w.step(std::move(actions));
+            const auto pos = of_kind(w.oracle->trace(), TraceKind::entity_spawn_position);
+            const auto motion = of_kind(w.oracle->trace(), TraceKind::entity_spawn_velocity);
+            const auto launched = [&](std::uint64_t bits) { return std::bit_cast<double>(bits); };
+            require(held() == ItemStack{items::bucket, 15} && pos.size() == 1 && motion.size() == 1,
+                    "exchange one bucket for one drop");
+            require(launched(pos[0].a) == feet.x && launched(pos[0].c) == feet.z &&
+                    launched(pos[0].b) == feet.y + (crouch ? 1.27f : 1.62f) - 0.3f,
+                    "drop at the current eye position less the float offset");
+            require(std::abs(launched(motion[0].a)) < .04 && std::abs(launched(motion[0].c) + .3) < .04 &&
+                    launched(motion[0].b) > 0 && launched(motion[0].b) < .2, "facing negative Z with upward spread");
+            const auto& e = w.saved.state.overworld().entities.back();
+            const auto& item = e.item();
+            require(e.id.value == (crouch ? 3u : 2u) && e.uuid != circuit::entity::Uuid{} &&
+                    item.stack == ItemStack{items::milk_bucket, 1} && item.pickup_delay == 39 && item.age == 1 &&
+                    item.health == 5 && item.fire == (w.bundle.protocol == 769 ? -1 : 0) && !item.command_summon &&
+                    item.rotation.yaw >= 0 && item.rotation.yaw < 360 && item.rotation.pitch == 0, "first drop step");
+            w.recover();
+        }
+        w.step();
+        require(w.saved.state.overworld().entities.size() == 3, "independent nonstackable drops survive restoration");
+    }
+}
+
+CIRCUIT_TEST("animal use refuses unavailable state before applying any effect") {
+    struct Context final : rules::RuleStub {
+        using RuleStub::RuleStub;
+        PlayerInventory inv;
+        Entity cow{EntityKind::cow};
+        std::optional<Generation> column{Generation{1}};
+        bool rejected{};
+        std::optional<Generation> chunk_generation(ChunkPos) override { return column; }
+        const Entity* peek_entity(EntityId id) override { return id == cow.id ? &cow : nullptr; }
+        std::optional<Presence> presence_of(PlayerKey) override { return Presence{who, {8.5, 1, 6.5}}; }
+        const PlayerInventory* peek_player(PlayerKey) override { return &inv; }
+        std::uint32_t record(TraceKind kind, BlockPos, std::uint64_t, std::uint64_t, std::uint64_t) override {
+            require(!rejected && kind == TraceKind::command_rejected, "one rejection, no side effects");
+            rejected = true;
+            return 0;
+        }
+    };
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, player_rules);
+        Context ctx(b);
+        ctx.inv.player = who;
+        auto& actor = ctx.inv.avatar.emplace();
+        actor.position = {8.5, 1, 6.5};
+        actor.game_mode = 0;
+        ctx.inv.slots[36] = {items::bucket, 1};
+        ctx.cow.id = {1};
+        ctx.cow.position = {8.5, 1, 4.5};
+        ctx.cow.animal() = {{0, 0, {}, true}, true};
+        AvatarPoses poses;
+        const auto attempt = [&](const AvatarPoses* sample) {
+            const auto before = ctx.inv;
+            ctx.rejected = false;
+            apply_command(ctx, {1, PlayerUseAnimal{who, {1}}}, sample);
+            require(ctx.rejected && ctx.inv == before, "refusal precedes mutable access or random draws");
+        };
+        attempt(nullptr);
+        actor.living.dead = true;
+        attempt(&poses);
+        actor.living.dead = false;
+        actor.dimension = DimensionId::the_nether;
+        attempt(&poses);
+        actor.dimension = ow;
+        ctx.cow.returns = 9;
+        attempt(&poses);
+        ctx.cow.returns = 0;
+        ctx.column.reset();
+        attempt(&poses);
+        ctx.column = Generation{1};
+        ctx.inv.slots[36] = named(items::bucket, 1, "named", 0, b.protocol);
+        attempt(&poses);
+    }
+}
 
 CIRCUIT_TEST("operator observer pulses reproduce the six directions without changing direct sets") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {

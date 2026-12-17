@@ -123,6 +123,7 @@ void Sessions::send_position(Player& p, net::Outbox& out) {
     auto& c = clients_.at(p.id);
     if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
     p.awaiting_position = true;
+    if (c.avatar) c.avatar->flight = {};
     out.send(p.id, wire_.player_position(++c.teleport, p.position, p.yaw, p.pitch));
 }
 
@@ -133,6 +134,10 @@ void Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& out) {
     auto& client = clients_.at(p.id);
     client.digging.reset();
     client.sprinting = false;
+    if (client.avatar && (mode == 1 || mode == 3)) {
+        client.avatar->flight = {};
+        client.avatar->flight.ignore_before = commands_.next_admission();
+    }
     const auto abilities = wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f);
     out.send(p.id, abilities);
     out.send(p.id, wire_.game_event(3, static_cast<float>(mode)));
@@ -274,7 +279,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (avatars()) {
             // Order the relocation before later selection and departure inputs.
             // Confirm only after the rules have resolved preceding movement.
-            admit(PlayerPresence{p.key(), to, p.profile.game_mode == 3, true, p.held}, {p.id});
+            Action relocation{p.id};
+            relocation.teleport = true;
+            admit(PlayerPresence{p.key(), to, p.profile.game_mode == 3, true, p.held}, std::move(relocation));
             c.turn_after_load = false;
             if (turn) {
                 if (engine.column({DimensionId::overworld, chunk_of(block_of(to))}))

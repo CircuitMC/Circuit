@@ -97,7 +97,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, gamepl
             if (static_cast<std::uint8_t>(w->kind) >= contracts::weather_kind_count || w->duration < 0) result = invalid;
             else gameplay::set_weather(header.weather, *w, weather);
         } else {
-            gameplay::apply_command(*this, input);
+            gameplay::apply_command(*this, input, &poses);
             continue;
         }
         record(result ? TraceKind::command_applied : TraceKind::command_rejected, {}, input.admission,

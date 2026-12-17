@@ -319,7 +319,15 @@ void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInv
         case BlockType::furnace: data = {be.lit_time, be.lit_total, be.cook_time, be.cook_total}; break;
         case BlockType::brewing_stand: data = {be.cook_time, be.lit_time}; break;
         case BlockType::lectern:
-            if (be.slots.empty() || be.slots.front().empty()) return close_window(p, out, true);
+            if (be.slots.empty() || be.slots.front().empty()) {
+                // Taking a book first clears the slot and resets the page.
+                // Close on the next update, once the client saw the empty slot.
+                if (!avatars() || w.remote.empty() || !w.remote.front() || !w.remote.front()->count)
+                    return close_window(p, out, true);
+                slots.emplace_back();
+                data = {0};
+                break;
+            }
             slots.push_back(stack(be.slots.front()));
             data = {be.cook_time};
             break;

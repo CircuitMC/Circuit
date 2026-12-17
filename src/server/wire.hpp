@@ -133,9 +133,17 @@ struct ClientInformation {
     bool allow_server_listings{};
     std::int8_t view_distance{8}; // raw client preference before server limits
 };
-// An attack on an entity (interact, its attack action), by its entity id.
+// Interact uses the connection's network entity number. The reported
+// sneaking bit is independent of the player's effective pose.
 struct Attack {
     std::int32_t entity{};
+    bool sneaking{};
+};
+struct Interact {
+    struct Point { float x{}, y{}, z{}; };
+    std::int32_t entity{}, hand{}; // 0 main, 1 off
+    bool sneaking{};
+    std::optional<Point> point{}; // Entity-relative hit for action 2 only.
 };
 // A spectator's teleport to an entity, from the spectator menu (teleport_to_entity).
 struct TeleportToEntity {
@@ -205,7 +213,8 @@ using Intent = std::variant<intent::Move, intent::ConfirmTeleport, intent::Dig, 
                             intent::Flying, intent::Loaded, intent::ContainerClick, intent::ContainerClose,
                             intent::ClientCommand, intent::Sprint, intent::ContainerButton, intent::SlotState, intent::RenameItem,
                             intent::RecipeSeen, intent::RecipeBookSettings, intent::PlaceRecipe, intent::EditBook,
-                            intent::SetBeacon, intent::ClientInformation, intent::Attack, intent::TeleportToEntity, intent::Swing>;
+                            intent::SetBeacon, intent::ClientInformation, intent::Attack, intent::TeleportToEntity, intent::Swing,
+                            intent::Interact>;
 
 class Wire {
 public:

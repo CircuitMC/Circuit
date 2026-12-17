@@ -586,6 +586,14 @@ struct PlayerRespawn {
     Vec3 position;
     bool operator==(const PlayerRespawn&) const = default;
 };
+// The session resolves a visible network ID before admission. The
+// command stores the simulation ID and checks the current hand on use.
+struct PlayerUseAnimal {
+    PlayerKey player;
+    EntityId target;
+    std::uint8_t hand{}; // 0 main hand, 1 off hand
+    bool operator==(const PlayerUseAnimal&) const = default;
+};
 // Only the session knows the elapsed ticks since the last swing or change
 // of held item, and which shield the target has been using for five ticks.
 // The rule tick validates the slot, stack, direction, modes and positions.
@@ -620,7 +628,7 @@ using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, Remo
                                  PlayerDeath, PlayerPresence, LevelsStarted, SetGameRule, SetDayTime, SetWeather, SummonEntity, PlayerUseItem,
                                  SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
                                  SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
-                                 PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak, SpawnAnimal>;
+                                 PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak, SpawnAnimal, PlayerUseAnimal>;
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.
@@ -633,14 +641,14 @@ struct Command {
     bool operator==(const Command&) const = default;
 };
 
-// Tags 59 through 63 require a player history. The corresponding direct
+// Tags 59 through 64 require a player history. The corresponding direct
 // writes and precomputed wear decisions keep their old behavior.
 [[nodiscard]] constexpr bool player_extension(const CommandBody& body) noexcept {
     if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon;
     if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
     if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
-    return std::holds_alternative<SpawnAnimal>(body);
+    return std::holds_alternative<SpawnAnimal>(body) || std::holds_alternative<PlayerUseAnimal>(body);
 }
 
 [[nodiscard]] inline bool valid_player_extension(const CommandBody& body, DimensionId dimension) noexcept {
@@ -653,6 +661,8 @@ struct Command {
                !item->stack.empty() && item->stack.count <= 64 && !item->stack.damage && item->stack.components.empty() &&
                item->pickup_delay <= 32767 && item->age >= -32768 && item->age <= 32767;
     }
+    if (const auto* use = std::get_if<PlayerUseAnimal>(&body))
+        return level && use->player != PlayerKey{} && use->target.value && use->target.value != UINT64_MAX && use->hand <= 1;
     if (const auto* animal = std::get_if<SpawnAnimal>(&body))
         return level && valid_animal(animal->species, animal->egg_lay_time.has_value()) && within_border(animal->position);
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) {

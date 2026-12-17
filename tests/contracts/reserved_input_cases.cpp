@@ -77,6 +77,28 @@ void malformed(CommandBody body) {
     require(refused, "an unchecked writer cannot silently change this command");
 }
 
+CIRCUIT_TEST("animal use records the resolved entity and hand only in player histories") {
+    for (std::uint8_t hand : {0, 1}) {
+        PlayerUseAnimal command{{7, 19}, {0x1020304050607080ULL}, hand};
+        auto bytes = record(64, {7,0,0,0,0,0,0,0, 19,0,0,0,0,0,0,0, 128,112,96,80,64,48,32,16, hand});
+        check_bytes(command, bytes);
+        bytes.back() = std::byte{2};
+        require(!decode_tick_input(bytes), "invalid hand");
+        bytes.back() = std::byte{hand};
+        for (auto fill : {std::byte{0}, std::byte{255}}) {
+            std::fill(bytes.end() - 9, bytes.end() - 1, fill);
+            require(!decode_tick_input(bytes), "invalid simulation ID");
+        }
+        std::fill(bytes.begin() + 22, bytes.end(), std::byte{});
+        bytes[38] = std::byte{1};
+        require(!decode_tick_input(bytes), "invalid player");
+    }
+    malformed(PlayerUseAnimal{{7, 19}, {1}, 2});
+    malformed(PlayerUseAnimal{{7, 19}, {0}});
+    malformed(PlayerUseAnimal{{7, 19}, {UINT64_MAX}});
+    malformed(PlayerUseAnimal{{}, {1}});
+}
+
 CIRCUIT_TEST("operator item summons distinguish zero counters and explicit counters from ordinary drops") {
     for (bool counters : {false, true}) {
         SpawnItem command{{}, {}, {1, 1}};

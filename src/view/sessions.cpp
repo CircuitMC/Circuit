@@ -391,7 +391,7 @@ bool Sessions::relocate_camera(Player& p, Vec3 accepted) {
     return true;
 }
 
-void Sessions::request_move(Player& p, const server::intent::Move& move) {
+void Sessions::request_move(Player& p, const server::intent::Move& move, bool reported) {
     auto& c = clients_.at(p.id);
     // Even a rotation or ground report would submit the old position after
     // the queued teleport. Its verdict either starts confirmation or frees
@@ -420,12 +420,16 @@ void Sessions::request_move(Player& p, const server::intent::Move& move) {
         c.avatar->sneak_submitted = true;
     } else submit(commands_, {request});
     c.motion = request;
+    if (reported && !config_.allow_flight && c.avatar && p.profile.game_mode == 0) {
+        const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
+        reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose.id()});
+    }
 }
 
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
     departures_.clear();
-    avatar_events(engine.events());
-    std::vector<ConnId> lost;
+    avatar_events(engine);
+    std::vector<ConnId> lost, floating;
     for (auto& [id, p] : players_) {
         const auto inventory = engine.player(p.key());
         if (!inventory || !inventory->avatar) {
@@ -445,6 +449,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         const auto* previous = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
         const bool respawn = previous && previous->living.dead && !avatar.living.dead;
         const bool died = previous && !previous->living.dead && avatar.living.dead;
+        const bool relocating = c.avatar && c.avatar->events.relocated && c.awaiting_resume &&
+                                !c.turn_after_load && !avatar.living.dead && !respawn &&
+                                avatar.dimension == level && avatar.position == p.position;
+        const bool from_floor = relocating && !config_.allow_flight && grounded_departure(engine, *c.avatar);
         avatar_publish(p, *inventory, engine, out);
         if (c.first_vitals && has_book()) book_tick(p, c, out, engine);
         const auto health = std::exchange(c.avatar->completion_health, {}).value_or(avatar.living.health);
@@ -452,15 +460,20 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         const auto changed = !c.health || std::get<0>(*c.health) != health ||
                              std::get<1>(*c.health) != avatar.food ||
                              (std::get<2>(*c.health) == 0) != (avatar.saturation == 0);
+        bool health_after_position = false;
         if (changed && !c.avatar->hold_health) {
             c.health = status;
             // Death clears the dropped stacks before showing zero health.
             // On respawn the new menu precedes health and the second XP update.
             if (died || respawn) c.health_after_slots = true;
+            else if (relocating && !c.first_vitals) health_after_position = true;
             else out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));
         }
         if (c.first_vitals) first_vitals(p, c, *inventory, engine, out);
-        if (avatar.living.dead) continue;
+        if (avatar.living.dead) {
+            c.avatar->flight = {};
+            continue;
+        }
         if (avatar.dimension != level) {
             lost.push_back(id);
             continue;
@@ -491,7 +504,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         if (c.correction) {
             c.correction = false;
             send_position(p, out);
+            if (from_floor) c.avatar->flight.grounded_teleport = engine.time();
         }
+        if (health_after_position) out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));
+        if (flight_expired(*c.avatar, avatar)) floating.push_back(id);
         if (respawn) {
             const auto base = block_of(c.avatar->spawn.value_or(avatar.position));
             const auto spawn = wire_.spawn_position({base.x, base.y, base.z}, 0);
@@ -515,6 +531,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         for (const auto& packet : c.avatar->respawn_data) out.send(id, packet);
         c.avatar->respawn_data.clear();
+    }
+    for (auto id : floating) {
+        out.kick(id, "translate:multiplayer.disconnect.flying");
+        leave(id, out);
     }
     for (auto id : lost) {
         out.kick(id, "Saved player unavailable in the overworld");
@@ -544,6 +564,8 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
+    // Unhandled entity uses must not reset a paired block hit or reach the fallback.
+    if (std::holds_alternative<server::intent::Interact>(intent)) return;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {
         if (fields.remaining()) return malformed();
         // The first teleport is provisional until a same-tick handoff

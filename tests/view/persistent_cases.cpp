@@ -246,6 +246,188 @@ CIRCUIT_TEST("item pickup keeps the existing container and predicted slot correc
     }
 }
 
+CIRCUIT_TEST("workstation costs publish the new level after the menu even when total points stay unchanged") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        for (bool anvil : {false, true}) {
+            Host h(version, player_rules, nullptr, 0, true, data);
+            h.join();
+            h.tick();
+            const int xp = h.packet("set_experience");
+            const auto cost = [&] {
+                return anvil ? h.engine->player(player)->anvil_cost : h.engine->player(player)->enchant_costs[2];
+            };
+            const auto shift = [&](int slot) {
+                h.input(h.play("container_click").varint(1).varint(0).i16(slot).i8(0).varint(1).varint(0).u8(0).take());
+                h.tick();
+            };
+            const auto take = [&] {
+                if (anvil) shift(2);
+                else {
+                    h.input(h.play("container_button_click").varint(1).varint(2).take());
+                    h.tick();
+                }
+            };
+            const BlockPos at{1, 0, 2};
+            const ItemStack tool = anvil ? ItemStack{items::iron_pickaxe, 1, 200} : ItemStack{items::diamond_sword, 1};
+            const ItemStack material{anvil ? items::iron_ingot : items::lapis_lazuli, 3};
+            h.tick({place({1, -1, 2}, blocks::stone()), place(at, registry_block(anvil ? "anvil" : "enchanting_table")),
+                    SetPlayerSlot{player, 36, tool}, SetPlayerSlot{player, 37, material}});
+            h.input(h.play("use_item_on").varint(0).position({at.x, at.y, at.z}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                        .boolean(false).boolean(false).varint(1).take());
+            h.tick();
+            require(h.selected({h.packet("open_screen")}).size() == 1, "workstation opened");
+            shift(anvil ? 30 : 29);
+            shift(anvil ? 31 : 30);
+            require(cost() >= 3, "third offer or three ingots");
+            take();
+            require(cost() >= 3 && h.selected({xp}).empty(), "refused with no levels");
+            h.command("xp set Alice 30 levels");
+            h.command("xp add Alice 28 points");
+            h.tick();
+            require(h.selected({xp}) == std::vector<Bytes>{h.wire.set_experience(0.25f, 30, 28)}, "starting balance");
+            take();
+            const auto result = h.engine->player(player).value();
+            require(result.xp_level == 27 && result.xp_total == 28 && result.xp_progress == 0.25f && cost() == 0,
+                    "three levels spent without changing progress or total");
+            const auto frames = h.selected({h.packet("container_set_slot"), h.packet("container_set_data"),
+                                            h.packet("container_set_content"), xp});
+            const auto update = h.wire.set_experience(0.25f, 27, 28);
+            require(frames.size() > 1 && frames.back() == update && std::ranges::count(frames, update) == 1,
+                    anvil ? "publish anvil debit after the result" : "publish enchanting debit after the offers");
+            take();
+            h.tick();
+            require(h.selected({xp}).empty(), "no debit for an empty result or a spent offer");
+        }
+    }
+}
+
+CIRCUIT_TEST("closing a chest publishes the final off hand once in the player menu") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        const BlockPos at{1, 0, 2};
+        h.give(9, items::redstone, 30);
+        h.give(offhand_slot, items::stone, 5);
+        h.tick({place(at, blocks::chest())});
+        h.command("gamemode survival");
+        h.tick();
+        const auto types = std::vector{h.packet("container_set_slot"), h.packet("container_set_content"),
+                                       h.packet("container_close"), h.packet("set_player_inventory")};
+        h.selected({});
+        const server::WireStack dust{h.item(items::redstone), 30};
+        const server::WireStack stones{h.item(items::stone), 5};
+        int window = 0, state = 0;
+        const auto open = [&] {
+            h.input(h.play("use_item_on").varint(0).position({at.x, at.y, at.z}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                        .boolean(false).boolean(false).varint(++window).take());
+            h.tick();
+            require(h.selected({h.packet("open_screen")}).size() == 1, "chest opened");
+            state = 1;
+        };
+        const auto swap = [&](int index, const server::WireStack& expected) {
+            h.input(h.play("container_click").varint(window).varint(state).i16(index).i8(40).varint(2)
+                        .varint(0).u8(0).take());
+            h.tick();
+            require(h.selected(types) == std::vector<Bytes>{h.wire.container_slot(window, ++state, index, expected)},
+                    "only the mirrored slot is visible through the chest");
+        };
+        const auto close = [&](std::vector<Bytes> expected) {
+            h.input(h.play("container_close").varint(window).take());
+            h.tick();
+            require(h.selected(types) == expected, "one net off-hand change in player menu order");
+            h.tick();
+            require(h.selected(types).empty(), "off-hand change was acknowledged");
+        };
+
+        open();
+        swap(27, stones);
+        close({h.wire.container_slot(0, 2, offhand_slot, dust)});
+        open();
+        swap(27, dust);
+        swap(27, stones);
+        close({});
+        open();
+        swap(0, dust);
+        close({h.wire.container_slot(0, 3, offhand_slot, {})});
+        open();
+        swap(0, {});
+        h.tick({place(at, blocks::air())});
+        require(h.selected(types) == std::vector<Bytes>{h.wire.close_screen(window)}, "server closes the removed chest");
+        h.tick();
+        require(h.selected(types) == std::vector<Bytes>{h.wire.container_slot(0, 4, offhand_slot, dust)},
+                "the off hand appears on return to the player menu");
+        h.tick();
+        require(h.selected(types).empty() && h.engine->player(player)->slots[offhand_slot].count == 30,
+                "no duplicate correction or second swap");
+    }
+}
+
+CIRCUIT_TEST("taking a lectern book clears the page then returns its components to the player") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
+        const std::array<std::string, 3> pages{"one", "two", "three"};
+        const ItemStack book{items::writable_book, 1, 0, codec->with_book_pages({}, pages, data->components).value()};
+        const BlockPos at{1, 0, 2};
+        for (const auto page : {0, 2}) {
+            Host h(version, player_rules, nullptr, 0, false, data);
+            h.join();
+            h.tick();
+            h.input(h.play("set_carried_item").i16(4).take());
+            h.tick({place(at, blocks::lectern(Direction::north)), SetPlayerSlot{player, 36, {items::stone, 1}},
+                    SetPlayerSlot{player, 37, {items::stone, 1}}, SetPlayerSlot{player, 38, {items::stone, 1}},
+                    SetPlayerSlot{player, 39, {items::stone, 1}}, SetPlayerSlot{player, 40, book}});
+            const std::vector types{h.packet("container_set_slot"), h.packet("container_set_data"),
+                                    h.packet("container_close"), h.packet("container_set_content")};
+            h.selected({});
+            const auto use = [&](int sequence) {
+                h.input(h.play("use_item_on").varint(0).position({at.x, at.y, at.z}).varint(1).f32(0.5f).f32(1).f32(0.5f)
+                            .boolean(false).boolean(false).varint(sequence).take());
+                h.tick();
+            };
+            use(1);
+            require(h.engine->player(player)->slots[40].empty(), "the book was placed");
+            const auto sent = h.selected({h.packet("container_set_slot")});
+            require(sent.size() == 1, "one change to the hand");
+            auto reader = protocol::open_packet(sent[0])->fields;
+            require(reader.varint() == 0, "player window");
+            const int state = reader.varint().value();
+            require(reader.i16() == 40, "changed hotbar slot");
+            use(2);
+            require(h.selected({h.packet("open_screen")}).size() == 1, "a book opens its lectern");
+            const auto button = [&](int n) {
+                h.input(h.play("container_button_click").varint(1).varint(n).take());
+                h.tick();
+            };
+            if (page) {
+                button(100 + page);
+                require(h.selected(types) == std::vector<Bytes>{h.wire.container_data(1, 0, page)}, "page changed");
+            }
+            button(3);
+            std::vector<Bytes> cleared{h.wire.container_slot(1, 2, 0, {})};
+            if (page) cleared.push_back(h.wire.container_data(1, 0, 0));
+            require(h.selected(types) == cleared && h.engine->player(player)->slots[40] == book,
+                    "the lectern empties before its menu closes");
+            h.tick();
+            require(h.selected(types) == std::vector<Bytes>{h.wire.close_screen(1)}, "server closes the empty lectern");
+            h.tick();
+            const server::WireStack stack{h.item(book.item), 1, 0, book.components};
+            require(h.selected(types) == std::vector<Bytes>{h.wire.container_slot(0, (state + 1) & 32767, 40, stack)},
+                    "the book returns exactly once with all pages");
+            h.tick();
+            require(h.selected(types).empty(), "no repeat after menu zero was updated");
+        }
+    }
+}
+
 CIRCUIT_TEST("persistent view snapshots the complete transient stack at birth and return") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host first(version, identity_rules);

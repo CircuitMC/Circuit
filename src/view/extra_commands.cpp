@@ -161,9 +161,9 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
         std::int32_t amount;
         if (!chosen || !integer(args[3], amount) || (set && amount < 0)) return false;
         if (count == 5 && args[4] != "levels" && args[4] != "points") return false;
-        admit(ChangeExperience{chosen->key(), amount, count == 5 && args[4] == "levels", set}, {chosen->id});
-        // Adding levels alone may leave total points unchanged.
-        clients_.at(chosen->id).experience = true;
+        Action change{chosen->id};
+        change.experience_command = true;
+        admit(ChangeExperience{chosen->key(), amount, count == 5 && args[4] == "levels", set}, std::move(change));
         return true;
     }
     if (action == "kill" && count == 2 && args[1] == "@e[type=item]") {
