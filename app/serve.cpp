@@ -71,6 +71,7 @@ void serve(const Config& config, bool read_console) {
         .hashed_seed = world.hashed_seed(),
         .allow_flight = config.allow_flight,
         .local_seed = config.allow_local_commands ? std::optional{world.seed()} : std::nullopt,
+        .motd = config.motd,
     };
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
@@ -112,6 +113,11 @@ void serve(const Config& config, bool read_console) {
     };
     Console console(read_console ? STDIN_FILENO : -1);
     TickControl control;
+    using Notice = Sessions::TickNotice;
+    const auto notify = [&](Notice notice) {
+        const auto steps = control.sprinting() ? 0u : control.remaining();
+        sessions.ticking({control.rate(), control.frozen(), steps}, notice, *out);
+    };
     TickTimes times;
     bool report_clock = false;
     std::chrono::steady_clock::duration sprint_work{};
@@ -141,17 +147,24 @@ void serve(const Config& config, bool read_console) {
         case ConsoleCommand::freeze:
         case ConsoleCommand::unfreeze:
             control.freeze(command.kind == ConsoleCommand::freeze);
+            notify(Notice::state);
             std::cout << (control.frozen() ? "Ticking frozen" : "Ticking resumed") << std::endl;
             break;
         case ConsoleCommand::step:
-            if (control.step(command.ticks)) std::cout << "Stepping " << command.ticks << " ticks" << std::endl;
-            else std::cout << "Freeze the world before stepping" << std::endl;
+            if (control.step(command.ticks)) {
+                notify(Notice::steps);
+                std::cout << "Stepping " << command.ticks << " ticks" << std::endl;
+            } else std::cout << "Freeze the world before stepping" << std::endl;
             break;
-        case ConsoleCommand::cancel_step:
-            std::cout << (control.cancel_step() ? "Stepping stopped" : "No step in progress") << std::endl;
+        case ConsoleCommand::cancel_step: {
+            const bool stopped = control.cancel_step();
+            if (stopped) notify(Notice::steps);
+            std::cout << (stopped ? "Stepping stopped" : "No step in progress") << std::endl;
             break;
+        }
         case ConsoleCommand::sprint:
             if (control.sprint(command.ticks)) {
+                notify(Notice::state);
                 sprint_work = {};
                 sprint_ticks = 0;
                 std::cout << "Sprinting from tick " << engine.time() << std::endl;
@@ -160,11 +173,14 @@ void serve(const Config& config, bool read_console) {
             }
             break;
         case ConsoleCommand::cancel_sprint:
-            if (control.cancel_sprint()) std::cout << "Sprint stopped at tick " << engine.time() << std::endl;
-            else std::cout << "No sprint in progress" << std::endl;
+            if (control.cancel_sprint()) {
+                notify(Notice::state);
+                std::cout << "Sprint stopped at tick " << engine.time() << std::endl;
+            } else std::cout << "No sprint in progress" << std::endl;
             break;
         case ConsoleCommand::rate:
             control.rate(command.target_rate);
+            notify(Notice::state);
             std::cout << "Target tick rate " << control.rate() << std::endl;
             break;
 
@@ -237,9 +253,13 @@ void serve(const Config& config, bool read_console) {
                 sprint_work += elapsed;
                 ++sprint_ticks;
             }
+            const bool stepping = control.frozen() && control.remaining();
             const auto done = control.completed();
+            if (stepping) notify(Notice::none);
             if (done == TickControl::Done::step) std::cout << "Stepped to tick " << engine.time() << std::endl;
             if (done == TickControl::Done::sprint) {
+                notify(Notice::state);
+                out->flush();
                 const auto average = duration<double, std::milli>(sprint_work).count() / sprint_ticks;
                 std::cout << "Sprint complete at tick " << engine.time() << ", ticks " << sprint_ticks
                           << ", average ms " << average << std::endl;

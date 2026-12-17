@@ -45,6 +45,10 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->set_held_slot = cb(State::play, "set_held_slot");
     ids->spawn_position = cb(State::play, "set_default_spawn_position");
     ids->set_time = cb(State::play, "set_time");
+    ids->server_data = cb(State::play, "server_data");
+    ids->initialize_border = cb(State::play, "initialize_border");
+    ids->ticking_state = cb(State::play, "ticking_state");
+    ids->ticking_step = cb(State::play, "ticking_step");
     ids->chunk_center = cb(State::play, "set_chunk_cache_center");
     ids->chunk_batch_start = cb(State::play, "chunk_batch_start");
     ids->chunk_batch_finished = cb(State::play, "chunk_batch_finished");

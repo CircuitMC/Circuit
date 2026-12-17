@@ -35,7 +35,7 @@ Durations accept positive decimal numbers in ticks (no suffix or `t`), seconds (
 
 The timing sample covers simulation-thread work from input processing through output submission. Queries summarize up to 100 completed advances using the mean and nearest-rank P50, P95 and P99. Sprint completion reports the mean over that sprint. These measurements exclude pacing and client delivery time.
 
-Freeze and rate controls are local to the running process. While frozen, networking continues and world commands wait for an advance. A large backlog pauses input consumption until a step or resume, so clients can time out. Save writes the state of the last completed tick. Shutdown drains pending commands and disconnects and can advance the clock. This control does not synchronize client animation or implement all player interactions during a freeze.
+Freeze and rate controls are local to the running process. While frozen, networking continues and world commands wait for an advance. A large backlog pauses input consumption until a step or resume, so clients can time out. Save writes the state of the last completed tick. Shutdown drains pending commands and disconnects and can advance the clock. On joining or respawning in the same world, clients receive the target rate, freeze state and remaining step count. A sprint temporarily clears the freeze flag and restores it on completion or cancellation. Clients receive the new state after a successful clock command. The server does not simulate every player interaction during a freeze.
 
 Before the next batch of player input, the console can process up to 16 clock commands from one buffered read. Other commands have their own turn. Commands may start with a slash. Send one line per command, with at most 4,096 bytes before the newline. An oversized line is discarded in full. At end of input the server reads any final unterminated line once and detaches the console. The server keeps running until a stop request.
 
@@ -98,7 +98,7 @@ game-rule.spawnChunkRadius=1
 | `game-version` | `java-1.21.8` | Either bundle listed by `--list-versions` |
 | `bind-address`, `port` | `127.0.0.1`, `25565` | Listening address and port |
 | `online-mode` | `true` | Startup requires `--offline` or `online-mode=false` |
-| `motd` | `A Circuit server` | Server-list text |
+| `motd` | `A Circuit server` | Server-list text sent again on entry to play. An empty value stays empty. |
 | `hide-online-players` | `false` | Omit the player sample from server-list responses |
 | `max-players`, `max-connections` | 20, 256 | Players in play and total open sockets including login and status |
 | `compression-threshold` | 256 | Bytes before compression, or `-1` to disable |
@@ -124,6 +124,12 @@ game-rule.spawnChunkRadius=1
 | `require-resource-pack` | `false` | Disconnect a client that explicitly declines the offer |
 | `builtin-pack` | Unset | One [built-in experiment](#built-in-experiments) from the matching official jar |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
+
+### Joining a world
+
+On entry, Circuit sends the server description without an icon. A description that exceeds the 65,535-byte modified UTF-8 limit for a single NBT string travels as two adjacent literal text components. The entire server-list response, including JSON escapes and server metadata, must still fit in 32,767 UTF-16 units. Formatting across the split has not been verified in the graphical client.
+
+The server announces a fixed world border at entry and again after a same-world respawn. The announcement does not enforce collisions or support border movement. Respawn refreshes the clock without resending the server description.
 
 ### Client resource pack
 

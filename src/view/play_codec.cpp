@@ -79,6 +79,56 @@ Bytes Wire::set_held_slot(std::int32_t slot) const { return packet(id_->set_held
 Bytes Wire::spawn_position(WirePosition pos, float angle) const {
     return packet(id_->spawn_position, Writer().position(pos).f32(angle));
 }
+
+Bytes Wire::server_data(std::string_view motd) const {
+    const auto units = protocol::utf16_units(motd);
+    if (!units || *units > protocol::max_string_units) throw std::invalid_argument("invalid server description");
+    using nbt::Tag;
+    Writer w;
+    if (nbt::to_modified_utf8(motd).size() <= UINT16_MAX) {
+        nbt::write_network(w, Tag::string(std::string(motd)));
+    } else {
+        // Either half of a 32,767-unit description fits in a single NBT
+        // string, even with a supplementary character or a formatting pair
+        // crossing the midpoint. Count only starts of validated scalars.
+        std::size_t split = 0, seen = 0;
+        bool code = false;
+        for (; split < motd.size(); ++split) {
+            const auto lead = static_cast<unsigned char>(motd[split]);
+            if ((lead & 0xc0) == 0x80) continue;
+            if (seen >= *units / 2 && !code) break;
+            seen += lead >= 0xf0 ? 2 : 1;
+            code = !code && motd.substr(split).starts_with("\xc2\xa7");
+        }
+        auto description = Tag::compound();
+        description.set("text", Tag::string(std::string(motd.substr(0, split))));
+        auto suffix = Tag::compound();
+        suffix.set("text", Tag::string(std::string(motd.substr(split))));
+        auto extra = Tag::list(nbt::TagType::compound);
+        extra.push(std::move(suffix));
+        description.set("extra", std::move(extra));
+        nbt::write_network(w, description);
+    }
+    w.boolean(false); // no server icon
+    return packet(id_->server_data, w);
+}
+
+Bytes Wire::initialize_border() const {
+    Writer w;
+    w.f64(0).f64(0).f64(59'999'968).f64(59'999'968);
+    w.varlong(0).varint(29'999'984).varint(5).varint(15);
+    return packet(id_->initialize_border, w);
+}
+
+Bytes Wire::ticking_state(float rate, bool frozen) const {
+    return packet(id_->ticking_state, Writer().f32(rate).boolean(frozen));
+}
+
+Bytes Wire::ticking_step(std::int32_t steps) const {
+    return packet(id_->ticking_step, Writer().varint(steps));
+}
+
+
 Bytes Wire::set_time(std::int64_t world_age, std::int64_t time_of_day, bool advancing) const {
     return packet(id_->set_time, Writer().i64(world_age).i64(time_of_day).boolean(advancing));
 }
