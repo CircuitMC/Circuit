@@ -70,10 +70,7 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
 void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born) {
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
         auto& observer = observers_.at(slot(id));
-        const auto& camera = observer.camera;
-        const auto dx = camera.position.x - entity.position.x, dz = camera.position.z - entity.position.z;
-        const double limit = camera.tracking_distance;
-        if (dx * dx + dz * dz > limit * limit) continue;
+        if (!in_range(observer.camera, entity)) continue;
         auto [it, added] = observer.candidates.try_emplace(entity.id);
         if (added) subscribers_[{dimension, entity.id}].insert(id);
         display(observer, it->second, entity, out, born);

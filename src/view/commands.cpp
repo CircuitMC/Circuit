@@ -256,7 +256,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         const bool turn = args.size() == 7;
         float yaw{}, pitch{};
         if (turn && (!number(args[5], yaw) || !number(args[6], pitch))) return;
+        const bool stationary = to == p.position;
         if (!relocate_camera(p, to)) return;
+        if (stationary) view_.move(p.id, {DimensionId::overworld, to, p.view_distance, config_.tracking_distance});
         auto& c = clients_.at(p.id);
         c.digging.reset();
         c.hit.reset();

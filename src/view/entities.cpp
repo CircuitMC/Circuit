@@ -16,12 +16,6 @@ ChunkKey center(EntityView::Camera camera) {
     return {camera.dimension, chunk_of(block_of({camera.position.x, 0, camera.position.z}))};
 }
 
-bool in_range(EntityView::Camera camera, Vec3 pos) {
-    const auto dx = pos.x - camera.position.x, dz = pos.z - camera.position.z;
-    const double limit = camera.tracking_distance;
-    return dx * dx + dz * dz <= limit * limit;
-}
-
 protocol::Uuid display_uuid(const Entity& e) {
     if (e.uuid != entity::Uuid{}) return {e.uuid.high, e.uuid.low};
     // Unmigrated worlds have no persistent UUID. Keep the first server's
@@ -82,8 +76,21 @@ EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, s
     : chunks_(bundle, soft_limit, standard, projection, flat_biome, void_preset), wire_(bundle.protocol),
       tables_(*protocol::ContentTables::for_protocol(bundle.protocol)),
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
-      first_(static_cast<std::uint32_t>(first_entity)) {
+      first_(static_cast<std::uint32_t>(first_entity)),
+      item_tracking_limits_(bundle.rules && bundle.rules->id == player_rules && projection == ChunkProjection::current) {
     if (first_entity < 2) throw std::invalid_argument("reserve a network ID for the player");
+}
+
+bool EntityView::in_range(const Camera& camera, const Entity& e) const {
+    const auto dx = e.position.x - camera.position.x, dz = e.position.z - camera.position.z;
+    double limit = camera.tracking_distance;
+    if (item_tracking_limits_ && e.kind == EntityKind::item) {
+        // Item tracking uses the horizontal distance, including the boundary.
+        // A sent column can extend beyond the effective view distance.
+        limit = std::min(limit, 96.0);
+        if (camera.view_distance >= 2) limit = std::min(limit, 16.0 * camera.view_distance);
+    }
+    return dx * dx + dz * dz <= limit * limit;
 }
 
 std::int32_t EntityView::allocate_shared() {
@@ -125,10 +132,19 @@ void EntityView::move(ConnId id, Camera camera) {
     const auto it = observers_.find(slot(id));
     if (it == observers_.end() || it->second.id != id) return;
     auto& observer = it->second;
-    if (camera == observer.camera) return;
+    if (camera == observer.camera && !observer.held_item_distance) return;
     chunks_.move(id, center(camera), camera.view_distance);
     // Respawn discards the client-side world but keeps the connection.
     if (camera.dimension != observer.camera.dimension) clear(observer);
+    // A preference change alone keeps existing items in their current
+    // tracking state. Never mask a movement already queued for this tick.
+    const auto& old = observer.camera;
+    const bool preference = item_tracking_limits_ && (!observer.moved || observer.held_item_distance) &&
+        old.position == camera.position && old.dimension == camera.dimension &&
+        old.tracking_distance == camera.tracking_distance && old.view_distance != camera.view_distance &&
+        old.view_distance >= 2 && camera.view_distance >= 2;
+    if (!preference) observer.held_item_distance = 0;
+    else if (!observer.held_item_distance) observer.held_item_distance = old.view_distance;
     observer.camera = camera;
     observer.moved = true;
 }
@@ -296,14 +312,34 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
             const auto& e = read(target);
             const bool watched = e && !e->returns && chunks_.watching(peer, {level, chunk_of(block_of(e->position))});
             auto& candidates = observer.candidates;
-            if (watched && candidates.try_emplace(id).second) subscribers_[target].insert(peer);
-            if (watched && in_range(observer.camera, e->position)) {
-                shown.push_back(&*e);
-                continue;
-            }
-            const auto it = candidates.find(id);
+            const auto [it, added] = watched ? candidates.try_emplace(id) : std::pair{candidates.find(id), false};
             if (it == candidates.end()) continue;
+            if (added) subscribers_[target].insert(peer);
             auto& c = it->second;
+            if (watched) {
+                bool visible = in_range(observer.camera, *e);
+                if (observer.held_item_distance && e->kind == EntityKind::item) {
+                    if (!added && c.position.x == e->position.x && c.position.z == e->position.z) {
+                        visible = c.visible;
+                    } else if (added && visible && observer.held_item_distance < observer.camera.view_distance) {
+                        // A newly sent column can reintroduce old items. Keep
+                        // their previous limit until movement. Ordered births
+                        // were already announced using the new preference.
+                        const auto sent = changes.delivered.find({level, chunk_of(block_of(e->position))});
+                        if (sent != changes.delivered.end() && sent->second.contains(peer)) {
+                            auto camera = observer.camera;
+                            camera.view_distance = observer.held_item_distance;
+                            visible = in_range(camera, *e);
+                        }
+                    }
+                }
+                if (visible) {
+                    shown.push_back(&*e);
+                    continue;
+                }
+                // Remember the position even when this item was never shown.
+                if (e->kind == EntityKind::item) c.position = e->position;
+            }
             if (c.visible) {
                 // These animals leave the tracker one at a time. Preserve
                 // the existing batches for all unrelated entity kinds.
