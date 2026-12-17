@@ -188,8 +188,11 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!ids.insert(e.id).second) invalid("duplicate entity id");
         }
         std::set<BlockPos> positions;
-        for (const auto& entry : l.block_entities)
-            if (!positions.insert(entry.first).second) invalid("duplicate block entity");
+        if (!l.pending_hoppers_have_blocks()) invalid("missing hopper block");
+        for (const auto& [pos, be] : l.block_entities) {
+            if (!positions.insert(pos).second) invalid("duplicate block entity");
+            if (!be.valid_cooldown(bundle().rules->id == contracts::player_rules)) invalid("block entity cooldown");
+        }
         for (const auto& entry : l.turn_offs)
             if (entry.second > state.time) invalid("torch turn-off");
         try {

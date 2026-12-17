@@ -35,6 +35,17 @@ template<class F> bool fails(F f) {
     return false;
 }
 
+CIRCUIT_TEST("allow-flight is an explicit server setting independent of game mode and local commands") {
+    require(!app::parse_config("").allow_flight, "check floating by default");
+    require(!app::parse_config("allow-flight=false").allow_flight, "retain the check");
+    const auto allowed = app::parse_config("allow-flight=true");
+    require(allowed.allow_flight && !allowed.allow_local_commands && !allowed.offline && allowed.game_mode == 0,
+            "flight exemption changes no other permission or mode");
+    for (auto bad : {"", "1", "yes", "TRUE", "false "})
+        require(fails([&] { (void)app::parse_config(std::string("allow-flight=") + bad); }),
+                "reject non-boolean allow-flight");
+}
+
 CIRCUIT_TEST("server listing visibility defaults to open and requires an explicit boolean") {
     require(!app::parse_config("").hide_online_players, "the sample is enabled by default");
     require(app::parse_config("hide-online-players=true").hide_online_players, "suppress the status sample");

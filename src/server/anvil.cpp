@@ -1332,7 +1332,13 @@ private:
         } else if (id == "minecraft:hopper" && expect(BlockType::hopper)) {
             out = {BlockType::hopper, 0, std::vector<contracts::ItemStack>(5), 0};
             read_items(be, out, "hopper");
-            out.cooldown = static_cast<std::uint8_t>(std::clamp<std::int64_t>(integer(be, "TransferCooldown").value_or(0), 0, 8));
+            const auto timer = integer(be, "TransferCooldown");
+            // Keep the historical clamp for older rules and explicit substitution.
+            out.cooldown = static_cast<std::int16_t>(std::clamp<std::int64_t>(timer.value_or(0), 0, 8));
+            if (bundle_.rules && bundle_.rules->id == contracts::player_rules && be.find("TransferCooldown")) {
+                if (!timer || *timer < -1 || *timer > 255) unsupported("hopper TransferCooldown");
+                else out.cooldown = static_cast<std::int16_t>(*timer);
+            }
         } else if ((id == "minecraft:dispenser" || id == "minecraft:dropper") && expect(BlockType::dispenser)
                    && (block->variant() == 1) == (id == "minecraft:dropper")) {
             out = {BlockType::dispenser, 0, std::vector<contracts::ItemStack>(9), 0};
@@ -1737,6 +1743,10 @@ public:
             if (entity.kind == gameplay::EntityKind::item && (!entity.matches_kind() || !entity.item().rotation.finite()))
                 return std::unexpected("invalid item rotation");
         }
+        for (const auto& [pos, be] : state_.block_entities)
+            if (!be.valid_cooldown(bundle_.rules && bundle_.rules->id == contracts::player_rules) ||
+                (be.cooldown < 0 && !at(pos).is(BlockType::hopper)))
+                return std::unexpected("invalid block entity cooldown");
         if (!state_.block_events.empty())
             return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
         if (options_.forced_chunks.size() > ImportOptions{}.max_chunks)

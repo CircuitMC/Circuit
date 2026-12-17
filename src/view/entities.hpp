@@ -18,7 +18,8 @@ public:
                ChunkProjection projection = ChunkProjection::current,
                std::string_view flat_biome = default_flat_biome, bool void_preset = false);
 
-    // The effective tracking distance is a horizontal radius in blocks.
+    // The configured cap is a horizontal radius in blocks. Items in
+    // current player worlds also respect the effective view radius.
     // The containing column must also have been sent to this connection.
     struct Camera {
         contracts::DimensionId dimension;
@@ -30,6 +31,7 @@ public:
     // A login can stage the center before its first position correction.
     bool join(std::shared_ptr<net::Peer> peer, Camera camera, net::Outbox* initial = nullptr,
               net::RegistryLayout layout = net::RegistryLayout::standard);
+    // A teleport to the same position also refreshes item tracking.
     void move(net::ConnId id, Camera camera);
     void resend_chunks(net::ConnId id) { chunks_.resend(id); }
     void leave(net::ConnId id);
@@ -75,12 +77,14 @@ private:
         Camera camera;
         std::uint32_t next;
         bool moved{};
+        std::uint8_t held_item_distance{};
         std::map<contracts::EntityId, Candidate> candidates{};
         std::map<std::int32_t, contracts::EntityId> visible{};
     };
     using Slot = std::pair<std::uint16_t, std::uint32_t>;
     static Slot slot(net::ConnId id) { return {id.reactor, id.slot}; }
 
+    [[nodiscard]] bool in_range(const Camera& camera, const gameplay::Entity& entity) const;
     void unsubscribe(net::ConnId id, Target target);
     void clear(Observer& observer);
     void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity, net::Outbox& out, bool born = false);
@@ -98,6 +102,7 @@ private:
     const evidence::ContentMapping& mapping_;
     std::optional<server::BlockPalette> falling_blocks_;
     std::uint32_t first_, shared_last_{};
+    bool item_tracking_limits_;
     std::map<Target, std::int32_t> shared_numbers_;
     std::map<Slot, Observer> observers_;
     // Also track out-of-range candidates in sent columns. A camera change

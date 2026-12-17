@@ -248,4 +248,81 @@ CIRCUIT_TEST("recorded wear resolves on the actual submitted stack for breaks an
         w.recover();
     }
 }
+
+CIRCUIT_TEST("player shears carve and harvest in either hand across checkpoints and replay") {
+    constexpr BlockPos target{7, 1, 6};
+    constexpr Vec3 home{7.5, 1, 10.5};
+    const auto seeds = items::by_name("minecraft:pumpkin_seeds").value();
+    const auto comb = items::by_name("minecraft:honeycomb").value();
+    const auto shears = items::by_name("minecraft:shears").value();
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto hand : {hotbar_first, offhand_slot}) for (bool sneak : {false, true}) for (bool survival : {true, false}) {
+            Actions w(id);
+            const auto state = [&](std::string_view name, std::vector<registry::Property> props) {
+                const auto type = registry::find_block(w.bundle.schema.content_release, name).value();
+                return BlockState::registered(registry::state_of(type, props).value());
+            };
+            const auto hive = [&](std::string_view name, std::string value) {
+                return state(name, {{"facing", "south"}, {"honey_level", std::move(value)}});
+            };
+            w.step({PlayerPresence{who, home}, PlayerMode{who, static_cast<std::uint8_t>(!survival)},
+                    SetPlayerSlot{who, hotbar_first, {shears, 1}}});
+            if (hand == offhand_slot) w.step({SwapHands{who, hotbar_first}});
+            const auto other = hand == offhand_slot ? hotbar_first : offhand_slot;
+            unsigned damage = 0, seed_count = 0, comb_count = 0;
+            const auto check_use = [&](BlockState before, Direction face, BlockState after, unsigned drops) {
+                PlayerUse use{who, hand, target, face, Direction::south, Direction::south, sneak, survival, 3, 3};
+                if (survival) use.wear_stream = 0;
+                w.step({command(target, before), use});
+                const bool success = !sneak && drops != 0;
+                if (success && survival) ++damage;
+                if (success && drops == 4) seed_count += 4;
+                if (success && drops == 3) comb_count += 3;
+                const auto p = w.server->player(who).value();
+                require(p.slots[other].empty() && p.slots[hand].item == shears && p.slots[hand].count == 1 &&
+                        p.slots[hand].damage == damage, "charge only the hand that used the tool");
+                require(state_at(w.saved.state, target) == (success ? after : before), "face, shift and honey level");
+                require(count_items(w.saved.state, seeds) == seed_count && count_items(w.saved.state, comb) == comb_count,
+                        "four seeds or three pieces of honeycomb per use");
+            };
+            check_use(state("pumpkin", {}), Direction::south, state("carved_pumpkin", {{"facing", "south"}}), 4);
+            check_use(state("pumpkin", {}), Direction::up, state("carved_pumpkin", {{"facing", "north"}}), 4);
+            w.recover();
+            for (const auto name : {"beehive", "bee_nest"})
+                check_use(hive(name, "5"), Direction::south, hive(name, "0"), 3);
+            check_use(hive("beehive", "3"), Direction::south, hive("beehive", "3"), 0);
+            w.recover();
+        }
+    }
+}
+
+CIRCUIT_TEST("an offhand use at the last durability point follows the stack at execution") {
+    auto data = std::make_shared<GameData>();
+    data->enchantments_of = [](const auto&, bool) {
+        return std::vector<std::pair<std::uint32_t, int>>{{3, 1}};
+    };
+    data->enchantment_effects[3].item_damage.emplace_back().chance.a = 1;
+    const auto shears = items::by_name("minecraft:shears").value();
+    const auto last = static_cast<std::uint16_t>(items::info(shears)->max_damage - 1);
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id, data);
+        constexpr BlockPos at{4, 1, 2};
+        const auto protected_tool = named(shears, 1, "protected", last, w.bundle.protocol);
+        const ItemStack plain{shears, 1, last};
+        const auto pumpkin = registry_block("pumpkin");
+        PlayerUse use{who, offhand_slot, at, Direction::east, Direction::north, Direction::north, false, true, 3, 3};
+        use.wear_stream = 1;
+        w.step({PlayerPresence{who, {4.5, 1, 6.5}}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, protected_tool},
+                SetPlayerSlot{who, offhand_slot, plain}});
+        w.step({command(at, pumpkin), SwapHands{who}, use});
+        const auto first = w.server->player(who).value();
+        require(first.slots[offhand_slot] == protected_tool && first.slots[36] == plain &&
+                state_at(w.saved.state, at) != pumpkin, "newly equipped tool is spared");
+        w.step({command(at, pumpkin), SwapHands{who}, use});
+        const auto last_use = w.server->player(who).value();
+        require(last_use.slots[offhand_slot].empty() && last_use.slots[36] == protected_tool &&
+                state_at(w.saved.state, at) != pumpkin, "break only the plain tool");
+        w.recover();
+    }
+}
 } // namespace

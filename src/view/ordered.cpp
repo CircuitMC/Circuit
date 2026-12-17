@@ -70,10 +70,7 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
 void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born) {
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
         auto& observer = observers_.at(slot(id));
-        const auto& camera = observer.camera;
-        const auto dx = camera.position.x - entity.position.x, dz = camera.position.z - entity.position.z;
-        const double limit = camera.tracking_distance;
-        if (dx * dx + dz * dz > limit * limit) continue;
+        if (!in_range(observer.camera, entity)) continue;
         auto [it, added] = observer.candidates.try_emplace(entity.id);
         if (added) subscribers_[{dimension, entity.id}].insert(id);
         display(observer, it->second, entity, out, born);
@@ -129,7 +126,8 @@ void Sessions::restore(const gameplay::WorldDump& state) {
     weather_ = state.weather;
 }
 
-void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots) {
+void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
+                       std::span<const PistonAction> pistons) {
     const auto& events = engine.events();
     auto send = [&](const std::vector<ConnId>& ids, const net::Bytes& bytes) {
         if (!ids.empty()) out.send(ids, out.share(bytes));
@@ -269,11 +267,26 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             break;
         case block_event_executed: {
             const auto it = queued_.find({pos, e.a, e.b});
-            if (it == queued_.end()) break;
-            const auto param = it->second.front();
-            it->second.pop_front();
-            if (it->second.empty()) queued_.erase(it);
-            if (!e.c) break;
+            std::optional<std::uint8_t> param;
+            if (it != queued_.end()) {
+                param = it->second.front();
+                it->second.pop_front();
+                if (it->second.empty()) queued_.erase(it);
+            }
+            if (!pistons.empty() && pistons.front().event == i) {
+                const auto& action = pistons.front();
+                // The open radius starts at the integer cell, independent of
+                // column delivery. The block deltas still use their watchers.
+                const auto ids = nearby({double(pos.x), double(pos.y), double(pos.z)}, 64);
+                const bool sticky = e.a == static_cast<std::uint64_t>(gameplay::BlockType::sticky_piston);
+                const auto block = tables_.block_id(sticky ? "minecraft:sticky_piston" : "minecraft:piston").value();
+                const auto facing = param.value_or(static_cast<std::uint8_t>(action.facing));
+                send(ids, wire_.block_event(wire_pos(pos), static_cast<std::uint8_t>(e.b), facing, block));
+                for (const auto& [watchers, frame] : action.after) out.send(watchers, frame);
+                pistons = pistons.subspan(1);
+                break;
+            }
+            if (!param || !e.c) break;
             const auto state = engine.block(level, pos);
             if (!state || static_cast<std::uint64_t>(state->type()) != e.a) break;
             std::string name;
@@ -285,7 +298,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             } else break;
             auto ids = nearby(center, 64);
             std::erase_if(ids, [&](auto id) { return !view_.columns().watching(id, {level, chunk_of(pos)}); });
-            send(ids, wire_.block_event(wire_pos(pos), static_cast<std::uint8_t>(e.b), param, tables_.block_id("minecraft:" + name).value()));
+            send(ids, wire_.block_event(wire_pos(pos), static_cast<std::uint8_t>(e.b), *param, tables_.block_id("minecraft:" + name).value()));
             break;
         }
         case player_attack: {

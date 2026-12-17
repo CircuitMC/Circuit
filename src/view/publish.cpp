@@ -13,6 +13,37 @@ using net::ConnId;
 namespace {
 constexpr auto level = DimensionId::overworld;
 protocol::WirePosition wire_pos(BlockPos p) { return {p.x, p.y, p.z}; }
+
+// A matching block type is also recorded for cancelled and obstructed
+// events. Only the corresponding base transition in this root proves a
+// movement. The final block can already belong to a different event.
+std::optional<Direction> movement(std::span<const TraceRecord> root) {
+    const auto& event = root.front();
+    const bool sticky = event.a == static_cast<std::uint64_t>(gameplay::BlockType::sticky_piston);
+    if (!event.c || (!sticky && event.a != static_cast<std::uint64_t>(gameplay::BlockType::piston))) return {};
+    const bool pull = event.b == gameplay::piston_event::retract;
+    if (!pull && event.b != gameplay::piston_event::extend) return {};
+    for (const auto& write : root) {
+        if (write.kind != TraceKind::block_changed || write.pos != event.pos || write.dimension != level) continue;
+        const auto before = gameplay::BlockState::decode(static_cast<std::uint32_t>(write.a));
+        if (!before) continue;
+        const auto facing = before->facing();
+        const auto base = gameplay::blocks::piston(facing, sticky);
+        const auto after = pull ? gameplay::blocks::moving_piston(facing, sticky) : base.with_flag(true);
+        if (write.a == base.with_flag(pull).raw() && write.b == after.raw()) return facing;
+    }
+    return {};
+}
+
+struct PistonWrite {
+    std::optional<std::size_t> action; // absent for the later arrival
+    std::uint64_t state;
+};
+
+bool moving(std::uint64_t raw) {
+    const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(raw));
+    return state && state->is(gameplay::BlockType::moving_piston);
+}
 } // namespace
 
 const server::BlockPalette& Sessions::palette() {
@@ -25,7 +56,8 @@ void Sessions::correct(const runtime::Engine& engine, net::Outbox& out, ConnId t
     if (const auto state = engine.block(level, at)) out.send(to, wire_.block_update(wire_pos(at), palette().wire(*state)));
 }
 
-void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch) {
+void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch,
+                      std::vector<PistonAction>& pistons) {
     const auto beacon = [&](BlockPos pos, int levels) {
         auto tag = protocol::nbt::Tag::compound();
         tag.set("Levels", protocol::nbt::Tag::int_(levels));
@@ -46,29 +78,93 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             std::erase_if(ids, [&](auto id) { return sent->second.contains(id); });
         return ids;
     };
+    // Keep only the last writer of each affected cell. The ordered event
+    // stream survives even when the initial and final blocks are identical.
+    std::map<BlockPos, PistonWrite> writes;
+    if (avatars()) {
+        const std::span events{engine.events()};
+        const auto begin = std::ranges::lower_bound(events, std::pair{std::uint8_t{0}, Phase::block_events}, {},
+            [](const auto& e) { return std::pair{e.key.level, e.key.phase}; });
+        for (std::size_t i = begin - events.begin(); i < events.size();) {
+            const auto& e = events[i];
+            if (e.key.level != static_cast<std::uint8_t>(level)) break;
+            if (e.dimension != level) { ++i; continue; }
+            if (e.kind == TraceKind::block_event_executed && e.key.phase == Phase::block_events) {
+                auto end = i + 1;
+                while (end < events.size()) {
+                    const auto& next = events[end];
+                    if (next.key.tick != e.key.tick || next.key.phase != e.key.phase || next.key.level != e.key.level ||
+                        next.key.root != e.key.root || next.kind == TraceKind::block_event_executed) break;
+                    ++end;
+                }
+                const auto root = events.subspan(i, end - i);
+                if (const auto facing = movement(root)) {
+                    const auto action = pistons.size();
+                    pistons.push_back({i, *facing, {}});
+                    const bool pull = e.b == gameplay::piston_event::retract;
+                    std::set<BlockPos> affected{e.pos, e.pos.relative(*facing)};
+                    for (const auto& w : root) {
+                        if (w.kind != TraceKind::block_changed || w.dimension != level || !moving(w.b)) continue;
+                        affected.insert(w.pos);
+                        affected.insert(w.pos.relative(pull ? *facing : opposite(*facing)));
+                    }
+                    for (const auto& w : root) {
+                        if (w.kind != TraceKind::block_changed || w.dimension != level) continue;
+                        if (affected.contains(w.pos)) writes[w.pos] = {action, w.b};
+                        else writes.erase(w.pos);
+                    }
+                    i = end;
+                    continue;
+                }
+            }
+            if (e.kind == TraceKind::block_changed) {
+                if (e.key.phase == Phase::block_entities && moving(e.a) && !moving(e.b)) writes[e.pos] = {{}, e.b};
+                else writes.erase(e.pos);
+            }
+            ++i;
+        }
+    }
+    const auto send = [&](std::optional<std::size_t> action, std::vector<ConnId> ids, const protocol::Writer& packet) {
+        auto frame = out.share(packet.bytes());
+        if (action) pistons[*action].after.emplace_back(std::move(ids), std::move(frame));
+        else out.send(ids, frame);
+    };
     // One fill can exceed the per-peer frame limit even though all its
     // changes fit in a few section packets. Keep the ordered single-block
     // stream for small ticks. G12 gives each position's final state once.
-    using Section = std::pair<ChunkPos, std::int32_t>;
+    using Section = std::tuple<std::optional<std::size_t>, ChunkPos, std::int32_t>;
     std::map<Section, std::vector<const runtime::ChangeFeed::Block*>> sections;
     const auto& blocks = engine.changes().blocks;
     constexpr auto section_volume = 16 * 16 * 16;
     for (const auto& change : blocks) {
         if (change.level != level) continue;
-        if (blocks.size() >= section_volume) {
-            sections[{chunk_of(change.pos), change.pos.y >> 4}].push_back(&change);
+        std::optional<std::size_t> action;
+        const auto it = writes.find(change.pos);
+        const bool affected = it != writes.end() && it->second.state == change.state.raw();
+        if (affected) {
+            action = it->second.action;
+            if (action && change.state.is(gameplay::BlockType::moving_piston)) continue;
+        }
+        if (blocks.size() >= section_volume || (affected && !action)) {
+            sections[{action, chunk_of(change.pos), change.pos.y >> 4}].push_back(&change);
             continue;
         }
-        const auto ids = old(change.pos);
+        auto ids = old(change.pos);
         if (ids.empty()) continue;
         protocol::Writer packet;
         wire_.block_update(packet, wire_pos(change.pos), palette().wire(change.state));
-        out.send(ids, out.share(packet.bytes()));
+        send(action, std::move(ids), packet);
     }
     for (const auto& [section, changes] : sections) {
-        const auto& [column, y] = section;
-        const auto ids = old(chunk_origin(column, y * 16));
+        const auto& [action, column, y] = section;
+        auto ids = old(chunk_origin(column, y * 16));
         if (ids.empty()) continue;
+        // Two or more arrivals in the same section share an update.
+        if (blocks.size() < section_volume && changes.size() == 1) {
+            const auto& change = *changes.front();
+            out.send(ids, out.share(wire_.block_update(wire_pos(change.pos), palette().wire(change.state))));
+            continue;
+        }
         // Signed section coordinates use 22, 22 and 20 bits in XZY order.
         const auto packed = ((std::uint64_t(column.x) & 0x3fffff) << 42) |
                             ((std::uint64_t(column.z) & 0x3fffff) << 20) | (y & 0xfffff);
@@ -80,7 +176,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             const auto local = ((x & 15) << 8) | ((z & 15) << 4) | (height & 15);
             packet.varlong((std::int64_t{palette().wire(change->state)} << 12) | local);
         }
-        out.send(ids, out.share(packet.bytes()));
+        send(action, std::move(ids), packet);
     }
     // Persistent play updates the menu properties when the levels
     // change. The block entity packet accompanies placement and entry.
@@ -304,12 +400,13 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
     }
     PickupRemovals after_slots;
+    std::vector<PistonAction> pistons;
     view_.publish(engine, out, [&](const auto& batch) {
-        blocks(engine, out, batch);
+        blocks(engine, out, batch, pistons);
         participants(batch, out);
     }, [&] {
         if (published_ == engine.time()) return;
-        ordered(engine, out, observe, after_slots);
+        ordered(engine, out, observe, after_slots, pistons);
         // The arm animation follows the interaction it accompanies, and
         // precedes the next velocity update regardless of client order.
         if (avatars()) {

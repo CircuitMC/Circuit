@@ -59,6 +59,10 @@ public:
         bool void_preset{};
         // Opaque value shared by login and every respawn in the same world.
         std::int64_t hashed_seed{};
+        // Exempt connections from the floating check without granting flight.
+        bool allow_flight{};
+        // Set only for the local operator interface. Never sent on login.
+        std::optional<std::int64_t> local_seed{};
     };
 
     struct Player {
@@ -307,8 +311,15 @@ private:
     void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
     void inventories(const runtime::Engine& engine, net::Outbox& out);
     using PickupRemovals = std::vector<EntityView::Removal>;
-    void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots);
-    void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered);
+    struct PistonAction {
+        std::size_t event;
+        contracts::Direction facing;
+        std::vector<std::pair<std::vector<net::ConnId>, net::Frame>> after;
+    };
+    void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
+                 std::span<const PistonAction> pistons);
+    void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
+                std::vector<PistonAction>& pistons);
     void relocate(net::ConnId id, contracts::Vec3 previous, std::optional<contracts::Vec3> next);
     [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance) const;
     [[nodiscard]] server::WireStack stack(const contracts::ItemStack& item) const;

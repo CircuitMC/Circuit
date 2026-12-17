@@ -26,7 +26,8 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
-// 59: one command-origin flag per item, outermost, player snapshots only;
+// 60: signed 16-bit hopper cooldowns, outermost, player snapshots only;
+// 59: one command-origin flag per item, player snapshots only;
 // 58: stationary animal records, outside any 57 and 56 markers, base 55 only;
 // 57: sequence-only levels retained, followed by 53, 54, 55 or 56 and its base;
 // 56: an explicit base (53 to 55) with two additional floats per dropped item;
@@ -186,13 +187,15 @@ void encode_chunks(Writer& w, const gameplay::LevelDump& l, Blocks blocks) {
     }
 }
 
-void encode_block_entities(Writer& w, const gameplay::LevelDump& l) {
+void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::CheckpointFormat format) {
     w.varint(static_cast<std::int32_t>(l.block_entities.size()));
     for (const auto& [p, be] : l.block_entities) {
         pos(w, p);
         w.u8(static_cast<std::uint8_t>(be.kind)).varlong(static_cast<std::int64_t>(be.order)).varint(static_cast<std::int32_t>(be.slots.size()));
         for (const auto& st : be.slots) stack(w, st);
-        w.u8(be.cooldown).u8(be.signal).i32(static_cast<std::int32_t>(be.moving)).u8(be.progress).u8(be.motion);
+        if (format.pending_hoppers && be.kind == gameplay::BlockType::hopper) w.i16(be.cooldown);
+        else w.u8(static_cast<std::uint8_t>(be.cooldown));
+        w.u8(be.signal).i32(static_cast<std::int32_t>(be.moving)).u8(be.progress).u8(be.motion);
         w.varlong(static_cast<std::int64_t>(be.ticked));
         std::vector<std::byte> patch;
         contracts::write_patch(patch, be.components);
@@ -209,6 +212,8 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l) {
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool pending_hoppers = base == detail::pending_hoppers_format;
+    if (pending_hoppers) base = r.i32().value_or(0);
     const bool summoned_items = base == detail::summoned_items_format;
     if (summoned_items) base = r.i32().value_or(0);
     const bool animals = base == detail::animal_format;
@@ -217,10 +222,11 @@ detail::CheckpointFormat read_format(Reader& r) {
     if (sparse) base = r.i32().value_or(0);
     const bool rotations = base == detail::rotation_format;
     if (rotations) base = r.i32().value_or(0);
-    return {base, rotations, sparse, animals, summoned_items};
+    return {base, rotations, sparse, animals, summoned_items, pending_hoppers};
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.pending_hoppers) w.i32(detail::pending_hoppers_format);
     if (format.summoned_items) w.i32(detail::summoned_items_format);
     if (format.animals) w.i32(detail::animal_format);
     if (format.sparse_sequences) w.i32(detail::sparse_sequence_format);
@@ -248,24 +254,51 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
     } else if (gameplay::animal_species(e.kind)) format.animals = true;
 }
 
+Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDump& level) {
+    for (const auto& [pos, be] : level.block_entities) {
+        if (!be.valid_cooldown(format.base == detail::player_format)) return std::unexpected("invalid block entity cooldown");
+        format.pending_hoppers |= be.cooldown < 0;
+    }
+    return {};
+}
+
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.pending_hoppers != expected.pending_hoppers) return std::unexpected("inconsistent pending hopper marker");
     if (actual.rotations != expected.rotations) return std::unexpected("inconsistent item rotation marker");
     if (actual.animals != expected.animals) return std::unexpected("inconsistent stationary animal marker");
     if (actual.summoned_items != expected.summoned_items) return std::unexpected("inconsistent item summon marker");
     return {};
 }
 
-// Check before splitting and after assembly. Both stationary animals and
-// command-summoned items must have a generated host, even when unloaded.
-Status check_hosts(const Checkpoint& c) {
+// Check before splitting and after assembly. Hosts must exist even when unloaded.
+using SnapshotSections = std::span<const std::vector<ColumnSections>>;
+Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
     if (!bundle || c.rules_id != contracts::player_rules || !c.state.entity_namespace)
         return std::unexpected("hosted entities require player rules and persistent identities");
     if (auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
-    for (const auto& level : c.state.levels) {
+    for (std::size_t k = 0; k < c.state.levels.size(); ++k) {
+        const auto& level = c.state.levels[k];
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(level.dimension))) return std::unexpected("invalid dimension");
         const auto& shape = (*bundle)->shape(level.dimension);
         std::set<contracts::ChunkPos> required;
+        if (sections.empty() && !level.pending_hoppers_have_blocks()) return std::unexpected("missing hopper block");
+        std::map<contracts::ChunkPos, std::size_t> indexes;
+        for (const auto& [pos, be] : level.block_entities) {
+            if (be.cooldown >= 0) continue;
+            if (!shape.contains_y(pos.y) || !contracts::within_border(pos)) return std::unexpected("invalid pending hopper position");
+            required.insert(chunk_of(pos));
+            if (sections.empty()) continue;
+            if (indexes.empty())
+                for (std::size_t i = 0; i < level.chunks.size(); ++i) indexes.emplace(level.chunks[i].pos, i);
+            const auto index = indexes.find(chunk_of(pos));
+            if (index == indexes.end()) return std::unexpected("missing hopper column");
+            const auto& column = sections[k][index->second];
+            const auto sy = static_cast<std::size_t>((pos.y - shape.min_y) >> 4);
+            if (sy >= column.size() || !column[sy] ||
+                !(*column[sy])[contracts::section_local_index(pos)].is(gameplay::BlockType::hopper))
+                return std::unexpected("missing hopper block");
+        }
         for (const auto& e : level.entities) {
             if (!gameplay::animal_species(e.kind) && !e.command_summoned_item()) continue;
             if (!e.supports_item_origin(**bundle)) return std::unexpected("command item on another release");
@@ -368,7 +401,7 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, detail::CheckpointFor
         w.i64(static_cast<std::int64_t>(p.player.hi)).i64(static_cast<std::int64_t>(p.player.lo)).f64(p.position.x).f64(p.position.y)
             .f64(p.position.z).boolean(p.spectator).u8(p.held);
     encode_chunks(w, l, blocks);
-    encode_block_entities(w, l);
+    encode_block_entities(w, l, format);
     encode_entities(w, l, format);
     encode_ticks(w, l);
     encode_block_events(w, l);
@@ -476,6 +509,7 @@ struct BodyReader {
     bool rotations{};
     bool animals{};
     bool summoned_items{};
+    bool pending_hoppers{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -618,7 +652,14 @@ bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
         for (auto& st : be.slots)
             if (!b.stack(st)) return false;
         std::int32_t moving{};
-        if (!b.get(b.r.u8(), be.cooldown) || !b.get(b.r.u8(), be.signal) || !b.get(b.r.i32(), moving) || !b.get(b.r.u8(), be.progress)
+        if (b.pending_hoppers && be.kind == gameplay::BlockType::hopper) {
+            if (!b.get(b.r.i16(), be.cooldown)) return false;
+        } else {
+            std::uint8_t timer{};
+            if (!b.get(b.r.u8(), timer)) return false;
+            be.cooldown = timer;
+        }
+        if (!b.get(b.r.u8(), be.signal) || !b.get(b.r.i32(), moving) || !b.get(b.r.u8(), be.progress)
             || !b.get(b.r.u8(), be.motion))
             return false;
         if (b.version >= 3) {
@@ -626,6 +667,7 @@ bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
             if (!b.get(b.r.varlong(), ticked) || ticked < 0) return false;
             be.ticked = static_cast<gameplay::Tick>(ticked);
         }
+        if (!be.valid_cooldown(b.pending_hoppers)) return false;
         if (b.version >= 6) {
             auto rest = b.r.rest();
             const auto size = rest.size();
@@ -1231,6 +1273,8 @@ constexpr std::array column_fields{
 std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, std::int32_t format) {
     Writer record;
     CheckpointFormat layout{format};
+    if (auto ok = observe_timers(layout, column); !ok) throw std::invalid_argument(ok.error());
+    if (layout.pending_hoppers && !column.pending_hoppers_have_blocks()) throw std::invalid_argument("missing hopper block");
     for (const auto& e : column.entities) observe(layout, e);
     record.raw(protocol::as_bytes(column_magic));
     write_format(record, layout);
@@ -1248,7 +1292,7 @@ std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, 
             return packed_sections(sections);
         });
     });
-    field("block_entities", encode_block_entities);
+    field("block_entities", [layout](Writer& w, const gameplay::LevelDump& c) { encode_block_entities(w, c, layout); });
     field("entities", [layout](Writer& w, const gameplay::LevelDump& c) { encode_entities(w, c, layout); });
     field("ticks", encode_ticks);
     field("torch_turn_offs", encode_turn_offs);
@@ -1278,12 +1322,14 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
             return std::unexpected("unknown or duplicate column field");
         const auto payload = r.raw(*size);
         if (!payload) return std::unexpected("truncated column field");
-        BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items};
+        BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
         return std::unexpected("invalid column table");
     CheckpointFormat actual{format};
+    if (auto ok = observe_timers(actual, column); !ok) return std::unexpected(ok.error());
+    if (actual.pending_hoppers && !column.pending_hoppers_have_blocks()) return std::unexpected("missing hopper block");
     for (const auto& e : column.entities) observe(actual, e);
     if (auto ok = check_markers(actual, layout); !ok) return std::unexpected(ok.error());
     return column;
@@ -1335,10 +1381,12 @@ detail::CheckpointFormat detail::checkpoint_format(std::span<const std::byte> by
     return read_format(r);
 }
 
-std::expected<detail::CheckpointFormat, std::string> detail::saving_format(const Checkpoint& c) {
+namespace detail {
+static std::expected<CheckpointFormat, std::string> select_format(const Checkpoint& c, SnapshotSections sections) {
     const auto base = c.rules_id == contracts::player_rules ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
     CheckpointFormat format{base};
     for (const auto& level : c.state.levels) {
+        if (auto ok = observe_timers(format, level); !ok) return std::unexpected(ok.error());
         format.sparse_sequences |= has_sparse_sequences(level);
         for (const auto& e : level.entities) {
             if (!e.matches_kind()) return std::unexpected("entity state of another kind");
@@ -1347,12 +1395,17 @@ std::expected<detail::CheckpointFormat, std::string> detail::saving_format(const
             observe(format, e);
         }
     }
-    if (format.animals || format.summoned_items)
-        if (auto ok = check_hosts(c); !ok) return std::unexpected(ok.error());
+    if (format.animals || format.summoned_items || format.pending_hoppers)
+        if (auto ok = check_hosts(c, sections); !ok) return std::unexpected(ok.error());
     if (format.extended() && (!extension_rules(c, base) || (base >= identity_format) != c.state.entity_namespace.has_value()))
         return std::unexpected("extended checkpoint format does not match the world rules");
     return format;
 }
+
+std::expected<CheckpointFormat, std::string> saving_format(const Checkpoint& c) {
+    return select_format(c, {});
+}
+} // namespace detail
 
 Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* unsupported) {
     const bool sparse = std::ranges::any_of(c.state.levels, has_sparse_sequences);
@@ -1363,18 +1416,21 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
     }
     if (format.sparse_sequences && !sparse) return std::unexpected("redundant sparse sequence marker");
     CheckpointFormat actual{format.base};
-    for (const auto& level : c.state.levels)
+    for (const auto& level : c.state.levels) {
+        if (auto ok = observe_timers(actual, level); !ok) return ok;
         for (const auto& e : level.entities) observe(actual, e);
+    }
+    if (actual.pending_hoppers && !format.pending_hoppers && unsupported) *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
-    if (format.animals || format.summoned_items)
+    if (format.animals || format.summoned_items || format.pending_hoppers)
         if (auto ok = check_hosts(c); !ok) return ok;
     gameplay::canonicalize(c.state);
     return {};
 }
 
 namespace {
-detail::CheckpointFormat checked_format(const Checkpoint& c) {
-    const auto format = detail::saving_format(c);
+detail::CheckpointFormat checked_format(const Checkpoint& c, SnapshotSections sections = {}) {
+    const auto format = detail::select_format(c, sections);
     if (!format) throw std::invalid_argument(format.error());
     return *format;
 }
@@ -1411,7 +1467,7 @@ std::vector<std::byte> encode_checkpoint(const Checkpoint& checkpoint, std::span
     if (!shaped) throw std::invalid_argument("checkpoint: sections must replace the block lists, one entry per column");
     const auto round = cache ? ++cache->round_ : 0;
     Writer body;
-    const auto format = checked_format(checkpoint);
+    const auto format = checked_format(checkpoint, levels);
     encode_body(body, checkpoint, format, [&](std::size_t level, std::size_t i) {
         std::vector<std::pair<std::int32_t, std::vector<std::byte>>> out;
         const auto& list = levels[level][i];
@@ -1479,7 +1535,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (!body) return std::unexpected("checkpoint body does not inflate");
     if (format.extended() && !extension_rules(c, format.base))
         return std::unexpected("extended checkpoint format does not match the world rules");
-    BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items};
+    BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());

@@ -202,16 +202,17 @@ CIRCUIT_TEST("the seed hash on login and respawn follows the checkpoint through 
             Directory directory;
             c.world = directory.path;
             c.set("seed", std::string(example.text));
+            const auto seed = static_cast<std::int64_t>(c.seed);
             {
                 Session host(c, data);
-                require(host.world.hashed_seed() == example.hashed, "initial world seed");
+                require(host.world.seed() == seed && host.world.hashed_seed() == example.hashed, "initial world seed");
                 host.join();
                 host.respawn();
                 host.world.save(host.players.next_ticket(), World::SavePoint::shutdown);
             }
             c.set("seed", "41");
             Session reopened(c, data);
-            require(reopened.world.hashed_seed() == example.hashed, "saved seed takes precedence");
+            require(reopened.world.seed() == seed && reopened.world.hashed_seed() == example.hashed, "saved seed takes precedence");
             reopened.join();
             reopened.respawn();
         }

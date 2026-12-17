@@ -43,7 +43,7 @@ struct BlockEntity {
     BlockType kind{};
     std::uint64_t order{}; // Creation order; also the block-entity tick order.
     std::vector<ItemStack> slots;
-    std::uint8_t cooldown{};
+    std::int16_t cooldown{}; // 0..255, or -1 before the first hopper tick under player rules.
     Tick ticked{};          // Hopper: the last tick it ticked (whether it already ticked this tick).
     std::uint8_t signal{}; // Comparator output, 0-15.
     // Moving piston: the block being moved, ticks of movement completed (0-2),
@@ -79,6 +79,14 @@ struct BlockEntity {
     // the position) and never interpreted.
     contracts::Blob saved{};
     bool operator==(const BlockEntity&) const = default;
+
+    [[nodiscard]] static std::int16_t initial_cooldown(BlockType type, const contracts::VersionBundle& bundle) noexcept {
+        return type == BlockType::hopper && bundle.rules && bundle.rules->id == contracts::player_rules ? -1 : 0;
+    }
+    [[nodiscard]] bool valid_cooldown(bool players) const noexcept {
+        if (cooldown >= 0) return cooldown <= 255;
+        return players && cooldown == -1 && kind == BlockType::hopper && !ticked && slots.size() == 5;
+    }
 };
 
 // Motion of a moving piston: the facing of the piston that moves it, whether
@@ -713,6 +721,7 @@ struct LevelDump {
     // level, the same while only the overworld is reached.
     std::vector<std::pair<std::string, RandomSequence>> sequences;
     bool operator==(const LevelDump&) const = default;
+    [[nodiscard]] bool pending_hoppers_have_blocks() const;
 };
 
 // Canonical, storage-independent view of all simulation state, used to compare

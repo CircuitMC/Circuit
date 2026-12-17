@@ -1602,6 +1602,25 @@ int main() {
                 "TNT primed; in creative mode nothing is used up");
     });
 
+
+    suite.run("older rule sets retain their offhand block response with shears", [] {
+        constexpr PlayerKey player{4, 5};
+        constexpr BlockPos pos{0, 0, 0};
+        const auto pumpkin = registry_block("pumpkin");
+        const ItemStack tool{items::by_name("minecraft:shears").value(), 1};
+        for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **BundleRegistry::select_for_simulation(id);
+            require(b.rules->id != player_rules, "legacy rules");
+            Sim s(b);
+            s.tick({place(pos, pumpkin), SetPlayerSlot{player, offhand_slot, tool},
+                    PlayerUse{player, offhand_slot, pos, Direction::east, Direction::east, Direction::east, false, true, 3, 3}});
+            const auto snapshot = s.oracle.dump();
+            require(s.at(pos) == pumpkin && snapshot.overworld().entities.empty() &&
+                    snapshot.players.size() == 1 && snapshot.players.front().slots[offhand_slot] == tool,
+                    "a historical offhand activation leaves the pumpkin and tool intact");
+        }
+    });
+
     suite.run("shears carve pumpkins, empty full hives, disarm tripwire, cut fast and wear on every block", [] {
         using circuit::contracts::PlayerBreak;
         using circuit::contracts::PlayerUse;

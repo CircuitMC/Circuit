@@ -2652,6 +2652,101 @@ int main() {
         require(!fs::exists(root / "pending") && !fs::exists(root / "pending.partial"), "no partial world");
     });
 
+    suite.run("Anvil preserves pending hopper cooldowns only with player rules", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& legacy = **BundleRegistry::select_for_simulation(version);
+            const auto& identity = **BundleRegistry::select_for_replay(version, identity_rules);
+            const auto& players = **BundleRegistry::select_for_replay(version, player_rules);
+            const circuit::entity::Uuid ns{67, 433};
+            const anvil::ImportOptions in{.entity_namespace = ns};
+            const anvil::ExportOptions out{.expected_entity_namespace = ns};
+            const auto dir = root / std::format("hopper-transfer-{}", version);
+            const auto make = [&](std::optional<Tag> timer, bool present = true) {
+                auto column = chunk({}, {block("minecraft:air"), block("minecraft:hopper", {{"enabled", "true"}, {"facing", "down"}})}, 2);
+                column.set("DataVersion", Tag::int_(players.data_version));
+                auto list = Tag::list(TagType::compound);
+                if (present) {
+                    auto be = Tag::compound();
+                    be.set("id", Tag::string("minecraft:hopper"));
+                    be.set("x", Tag::int_(1));
+                    be.set("y", Tag::int_(0));
+                    be.set("z", Tag::int_(0));
+                    if (timer) be.set("TransferCooldown", std::move(*timer));
+                    list.push(std::move(be));
+                }
+                column.set("block_entities", std::move(list));
+                return hand_made_world(dir / "src", {{{}, std::move(column)}}, level_dat(players.data_version));
+            };
+            const auto check = [](const auto& result, int expected) {
+                const auto* h = block_entity_at(result.state, {1, 0, 0});
+                require(h && h->kind == BlockType::hopper && h->slots.size() == 5 && h->ticked == 0 && h->cooldown == expected,
+                        "explicit cooldown survives, last tick is local to the simulator");
+            };
+            for (int value : {-1, 0, 1, 7, 8, 9, 127, 128, 254, 255}) {
+                const auto source = make(Tag::int_(value));
+                const auto old = std::clamp(value, 0, 8);
+                check(anvil::import_world(source, legacy).value(), old);
+                check(anvil::import_world(source, identity, in).value(), old);
+                const auto imported = anvil::import_world(source, players, in).value();
+                check(imported, value);
+                const auto target = dir / std::format("keep-{}", value);
+                anvil::export_world(imported.state, players, target, out).value();
+                check(anvil::import_world(target, players, in).value(), value);
+            }
+            for (const auto& value : {Tag::byte(-1), Tag::short_(-1), Tag::long_(-1)})
+                check(anvil::import_world(make(value), players, in).value(), -1);
+            for (bool present : {false, true}) {
+                const auto result = anvil::import_world(make({}, present), players, in).value();
+                check(result, 0);
+                require(result.report.unsupported.empty() && result.report.block_entities == std::size_t(present),
+                        "missing data has no explicit initial value");
+                if (!present) require(std::ranges::any_of(result.report.notes, [](const auto& note) {
+                    return note.contains("block entities were missing");
+                }), "missing block entity is reported");
+            }
+            for (const auto& [value, old] : std::vector<std::pair<Tag, int>>{
+                     {Tag::int_(-2), 0}, {Tag::int_(256), 8}, {Tag::long_(INT64_MAX), 8}, {Tag::long_(INT64_MIN), 0},
+                     {Tag::string("-1"), 0}, {Tag::float_(-1), 0}, {Tag::compound(), 0}}) {
+                const auto source = make(value);
+                check(anvil::import_world(source, legacy).value(), old);
+                check(anvil::import_world(source, identity, in).value(), old);
+                const auto result = anvil::import_world(source, players, in);
+                require(!result && result.error().contains("TransferCooldown"), "reject invalid timer");
+                auto relaxed = in;
+                relaxed.unsupported = anvil::Unsupported::substitute;
+                const auto substituted = anvil::import_world(source, players, relaxed).value();
+                check(substituted, old);
+                require(substituted.report.unsupported.size() == 1 &&
+                        substituted.report.unsupported.begin()->first.contains("TransferCooldown") &&
+                        substituted.report.unsupported.begin()->second == 1, "explicit substitution reports the invalid field");
+            }
+            const auto reject = [&](const auto& state, const auto& selected, const auto& options) {
+                const auto target = dir / "refused";
+                const auto result = anvil::export_world(state, selected, target, options);
+                require(!result && result.error().contains("cooldown") && !fs::exists(target) && !fs::exists(target.string() + ".partial"),
+                        "invalid cooldown is refused before publication");
+            };
+            const auto saved = anvil::import_world(make(Tag::int_(-1)), players, in).value();
+            reject(saved.state, identity, out);
+            auto old = saved.state;
+            old.entity_namespace.reset();
+            reject(old, legacy, anvil::ExportOptions{});
+            for (int bad : {-2, 256, -32768, 32767}) {
+                auto copy = saved.state;
+                copy.level(DimensionId::overworld).block_entities.front().second.cooldown = static_cast<std::int16_t>(bad);
+                reject(copy, players, out);
+            }
+            for (int which : {0, 1, 2}) {
+                auto copy = saved.state;
+                auto& be = copy.level(DimensionId::overworld).block_entities.front().second;
+                if (which == 0) be.ticked = 1;
+                if (which == 1) be.kind = BlockType::chest;
+                if (which == 2) be.slots.pop_back();
+                reject(copy, players, out);
+            }
+        }
+    });
+
     // The cases run in finish(); the directory goes after them.
     const int code = suite.finish();
     std::error_code ec;
