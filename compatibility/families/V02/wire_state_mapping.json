@@ -4,7 +4,9 @@
   "impl": "implemented",
   "evidence": "compared",
   "cases": [
-    "trace/dust_shape"
+    "trace/dust_shape",
+    "observation/block_states/report_769",
+    "observation/block_states/report_772"
   ],
-  "note": "Every state of both releases maps to one Circuit state and back"
+  "note": "Every reported wire ID maps to one internal state and back. Of the 27,854 states shared by both releases, 25,803 have different wire IDs."
 }
