@@ -186,6 +186,8 @@ server::WireStack Sessions::stack(const ItemStack& item) const {
 void Sessions::initial_inventory(const Player& p, Client& c, const gameplay::PlayerInventory& inventory,
                                  net::Outbox& out) {
     c.items = inventory.slots;
+    c.cursor = inventory.cursor;
+    c.dragging = inventory.drag_stage != 0;
     c.initialized = true;
     c.first_vitals = true;
     std::vector<server::WireStack> slots;
@@ -214,11 +216,14 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         if (c.avatar && c.avatar->fruit) continue;
         const bool orb = std::exchange(c.collected_orb, false);
         if (!c.window && !c.resync && !c.experience && !c.health_after_slots &&
-            c.dirty.empty() && c.predictions.empty()) continue;
+            !c.refresh_hands && c.dirty.empty() && c.predictions.empty()) continue;
         const auto current = engine.player(players_.at(id).key());
         const gameplay::PlayerInventory empty{};
         const auto& inventory = current ? *current : empty;
         c.items = inventory.slots;
+        c.cursor = inventory.cursor;
+        c.dragging = inventory.drag_stage != 0;
+        c.refresh_hands = false;
         // The points left after mending are published before the repaired items.
         const auto experience = [&] {
             if (c.experience && (!inventory.avatar || !inventory.avatar->living.dead))

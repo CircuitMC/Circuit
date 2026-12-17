@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
+#include "../../src/gameplay/internal.hpp"
+#include "rule_stub.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <format>
@@ -23,6 +25,11 @@ Entity of(EntityKind kind) {
     case EntityKind::boat: e.boat().variant = 2; e.boat().status = 1; break;
     case EntityKind::minecart: e.minecart().yaw = 90.0f; break;
     case EntityKind::arrow: e.arrow().life = 20; e.arrow().fire = 100; break;
+    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
+        e.seeded = true;
+        e.animal().timers.no_ai = e.animal().no_gravity = true;
+        if (kind == EntityKind::chicken) e.animal().timers.egg_lay_time = 0;
+        break;
     default: break;
     }
     return e;
@@ -84,6 +91,8 @@ CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat che
                 !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
         Entity copy;
         copy.id = e.id;
+        copy.seeded = e.seeded;
+        copy.own_random = e.own_random;
         require(copy.restore_fields(k, e.fields()) && d.equal_payload(e, copy) && e == copy, "record round trip");
         const auto before = copy;
         auto foreign = e.fields();
@@ -113,4 +122,99 @@ CIRCUIT_TEST("item rotation belongs to the drop and preserves inactive legacy si
     }
     item.set_kind(EntityKind::item);
     require(!item.item().rotation.bits(), "new drop has positive zeros");
+}
+
+CIRCUIT_TEST("stationary animal records require a species-specific payload and seeded static state") {
+    using Species = circuit::contracts::AnimalSpecies;
+    require(!animal_kind(Species{}) && !animal_kind(static_cast<Species>(255)) && !animal_species(EntityKind::item),
+            "no fallback species");
+    for (auto kind : {EntityKind::chicken, EntityKind::cow, EntityKind::sheep}) {
+        auto e = of(kind);
+        expect(e, std::nullopt, "valid stationary timers");
+        require(animal_kind(*animal_species(kind)) == kind && !e.has_active_kind(), "inactive typed record");
+        auto invalid = [&](auto modify) {
+            auto other = e;
+            modify(other);
+            expect(other, "stationary animal state", "reject invalid payload or header");
+        };
+        invalid([](Entity& v) { v.seeded = false; });
+        invalid([](Entity& v) { v.own_random = std::uint64_t{1} << 48; });
+        invalid([](Entity& v) { v.velocity.z = 0.01; });
+        invalid([](Entity& v) { v.velocity.x = std::numeric_limits<double>::quiet_NaN(); });
+        invalid([](Entity& v) { v.piston_push.y = -0.125; });
+        invalid([](Entity& v) { v.fall_distance = 0.5; });
+        invalid([](Entity& v) { v.animal().no_gravity = false; });
+        invalid([](Entity& v) { v.animal().timers.no_ai = false; });
+        invalid([](Entity& v) {
+            auto& egg = v.animal().timers.egg_lay_time;
+            if (egg) egg.reset();
+            else egg = 0;
+        });
+        auto changed = e;
+        changed.kind = kind == EntityKind::cow ? EntityKind::sheep : EntityKind::cow;
+        require(!changed.matches_kind(), "shared timer schema retains the species slot");
+        const auto original = e;
+        auto f = e.fields();
+        f.stack.damage = 1;
+        require(!e.restore_fields(kind, f) && e == original, "no hidden stack for new kinds");
+        f = e.fields();
+        f.yaw = -0.0f;
+        require(!e.restore_fields(kind, f) && e == original, "no inactive signed zero");
+        f = e.fields();
+        f.animal.reset();
+        require(!e.restore_fields(kind, f) && e == original, "missing payload");
+        f = e.fields();
+        require(!e.restore_fields(EntityKind::snowball, f) && e == original, "animal data cannot hide in an older kind");
+    }
+}
+
+namespace {
+struct AnimalContext final : circuit::test::rules::RuleStub {
+    using RuleStub::RuleStub;
+    Entity saved;
+    const Entity* peek_entity(EntityId id) override { return id == saved.id ? &saved : nullptr; }
+    // The inherited mutable lookup throws on any touch.
+    std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override {
+        const auto cell = circuit::contracts::block_of(saved.position);
+        if (cell.x < low.x || cell.y < low.y || cell.z < low.z || cell.x > high.x || cell.y > high.y || cell.z > high.z)
+            return {};
+        return {saved.id};
+    }
+};
+} // namespace
+
+CIRCUIT_TEST("stationary animal queries use float dimensions and reach two cells below the search") {
+    using Species = circuit::contracts::AnimalSpecies;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        AnimalContext ctx(**circuit::contracts::BundleRegistry::select_for_simulation(id));
+        for (auto species : {Species::chicken, Species::cow, Species::sheep}) {
+            auto& e = ctx.saved;
+            e = of(*animal_kind(species));
+            e.position = {0, -0.125, 0};
+            for (int age : {-1, 0, 1}) {
+                e.animal().timers.age = age;
+                const auto expected = *animal::dimensions(species, age);
+                const auto box = detail::entity_box(e);
+                require(box.min_x == -expected.width / 2.0 && box.max_x == expected.width / 2.0 &&
+                        box.max_y == e.position.y + expected.height && box.min_y == e.position.y,
+                        "exact widened width and height at maturity");
+                const auto hits = detail::entities_intersecting(ctx, {-1, 1, -1, 1, 2, 1});
+                require(hits.size() == (age >= 0 && species != Species::chicken ? 1u : 0u), "negative feet and upper slice");
+                require(detail::entities_intersecting(ctx, {-1, box.max_y, -1, 1, 2, 1}).empty(), "touching faces");
+            }
+        }
+        for (auto kind : {EntityKind::chicken, EntityKind::cow, EntityKind::sheep, EntityKind{}, static_cast<EntityKind>(255)}) {
+            ctx.saved = of(EntityKind::chicken);
+            if (animal_species(kind)) ctx.saved = of(kind);
+            else ctx.saved.kind = kind;
+            const auto original = ctx.saved;
+            bool refused = false;
+            try {
+                run_entity(ctx, ctx.saved.id);
+            } catch (const std::invalid_argument&) {
+                refused = true;
+            }
+            require(refused && ctx.saved == original, "unavailable tick rejected before mutable access");
+        }
+    }
 }

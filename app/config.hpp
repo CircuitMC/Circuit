@@ -28,10 +28,13 @@ struct Config {
     std::optional<entity::Uuid> entity_namespace{};
     std::map<std::string, std::int32_t> rules{};
 
+    std::string flat_biome{"minecraft:plains"};
+
     void set(std::string_view key, const std::string& value);
     [[nodiscard]] const contracts::VersionBundle& bundle() const;
 };
 
+[[nodiscard]] bool known_flat_biome(const contracts::VersionBundle& bundle, std::string_view name);
 Config parse_config(std::string_view text);
 Config load_config(const std::filesystem::path& path);
 

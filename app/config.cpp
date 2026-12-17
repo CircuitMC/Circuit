@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "config.hpp"
+#include "../src/server/registries.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -30,7 +31,12 @@ const Json& field(const Json& object, std::string_view name, Json::Kind type) {
     return *value;
 }
 
-gameplay::FlatLayers parse_flat_layers(std::string_view text) {
+struct FlatSettings {
+    gameplay::FlatLayers layers;
+    std::string biome;
+};
+
+FlatSettings parse_flat_settings(std::string_view text) {
     if (text.size() > 128 * 1024) throw std::invalid_argument("generator-settings exceeds 128 KiB");
     const auto json = Json::parse(text, 3);
     if (!json) throw std::invalid_argument("generator-settings: " + json.error());
@@ -49,10 +55,10 @@ gameplay::FlatLayers parse_flat_layers(std::string_view text) {
     // Exact member counts plus all required fields exclude duplicate and unknown keys.
     if (json->members().size() != 5)
         throw std::invalid_argument("generator-settings needs exactly biome, lakes, features, structure_overrides and layers");
-    if (field(*json, "biome", Json::Kind::string).as_string() != "minecraft:plains" ||
-        field(*json, "lakes", Json::Kind::boolean).as_bool() || field(*json, "features", Json::Kind::boolean).as_bool() ||
+    const auto& biome = field(*json, "biome", Json::Kind::string).as_string();
+    if (field(*json, "lakes", Json::Kind::boolean).as_bool() || field(*json, "features", Json::Kind::boolean).as_bool() ||
         !field(*json, "structure_overrides", Json::Kind::array).items().empty())
-        throw std::invalid_argument("flat generation requires plains without lakes, features or structures");
+        throw std::invalid_argument("flat generation does not support lakes, features or structures");
     const auto& layers = field(*json, "layers", Json::Kind::array).items();
     if (layers.empty()) throw std::invalid_argument("generator-settings needs a nonempty layer list");
     gameplay::FlatLayers result;
@@ -64,7 +70,7 @@ gameplay::FlatLayers parse_flat_layers(std::string_view text) {
         if (height < 1 || height > INT32_MAX) throw std::invalid_argument("flat layer height outside supported range");
         result.push_back({block, static_cast<std::int32_t>(height)});
     }
-    return result;
+    return {std::move(result), biome};
 }
 
 entity::Uuid world_namespace(const std::string& text) {
@@ -89,6 +95,11 @@ std::uint8_t choice(const std::string& value, std::initializer_list<std::string_
     throw std::invalid_argument("unknown value " + value);
 }
 } // namespace
+
+bool known_flat_biome(const contracts::VersionBundle& bundle, std::string_view name) {
+    const auto* registries = server::synced_registries(bundle.schema.registries);
+    return registries && server::registry_index(*registries, "minecraft:worldgen/biome", name).has_value();
+}
 
 void Config::set(std::string_view key, const std::string& value) {
     if (value.empty() && key != "motd") throw std::invalid_argument("missing value for " + std::string(key));
@@ -126,7 +137,9 @@ void Config::set(std::string_view key, const std::string& value) {
         flat_type = true;
     } else if (key == "generator-settings") {
         if (!flat_layers.empty()) throw std::invalid_argument("duplicate generator-settings");
-        flat_layers = parse_flat_layers(value);
+        auto settings = parse_flat_settings(value);
+        flat_layers = std::move(settings.layers);
+        flat_biome = std::move(settings.biome);
     } else if (key == "seed") seed = number<std::uint64_t>(value, 0, INT64_MAX);
     else if (key.starts_with("game-rule.") && key.size() > 10)
         rules[std::string(key.substr(10))] = value == "true" ? 1 : value == "false" ? 0 : number(value, INT32_MIN, INT32_MAX);
@@ -145,7 +158,10 @@ const contracts::VersionBundle& Config::bundle() const {
     const bool has_layers = !flat_layers.empty();
     if (flat_type != has_layers)
         throw std::invalid_argument("level-type=minecraft:flat and generator-settings must be specified together");
+    if (!has_layers && flat_biome != "minecraft:plains")
+        throw std::invalid_argument("a non-default biome requires explicit flat layers");
     if (has_layers) {
+        if (!known_flat_biome(b, flat_biome)) throw std::invalid_argument("unknown flat biome for " + version);
         if (explicit_floor) throw std::invalid_argument("flat layers cannot be combined with floor-y");
         if (auto column = gameplay::expand_flat_layers(b, flat_layers); !column)
             throw std::invalid_argument(column.error());

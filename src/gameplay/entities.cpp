@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include <limits>
+#include <stdexcept>
 #include <tuple>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -718,6 +719,10 @@ void award_experience(RuleContext& ctx, Vec3 at, std::int32_t amount) {
 }
 
 physics::Aabb entity_box(const Entity& e) {
+    if (const auto species = animal_species(e.kind)) {
+        const auto size = *animal::dimensions(*species, e.animal().timers.age);
+        return physics::box_at(e.position, size.width, size.height);
+    }
     const auto& d = *entity_descriptor(e.kind);
     return physics::box_at(e.position, d.width, d.height);
 }
@@ -737,9 +742,9 @@ std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<En
 
 std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aabb& area) {
     // An entity's box reaches less than a block beyond the cell of its
-    // position sideways, and less than a block above it.
+    // position sideways. Adult cows and sheep can reach two cells above it.
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
-    const BlockPos low{cell(area.min_x) - 1, cell(area.min_y) - 1, cell(area.min_z) - 1};
+    const BlockPos low{cell(area.min_x) - 1, cell(area.min_y) - 2, cell(area.min_z) - 1};
     const BlockPos high{cell(area.max_x) + 1, cell(area.max_y), cell(area.max_z) + 1};
     std::vector<EntityId> out;
     for (const auto id : ctx.entities_in_cells(low, high))
@@ -771,6 +776,18 @@ void launch_orb(Entity& orb, contracts::OrbMotion motion) {
     detail::keep_random(orb, r);
 }
 
+namespace {
+[[noreturn]] void inactive_animal(RuleContext&, EntityId, Entity&) {
+    throw std::invalid_argument("stationary animal ticks are not enabled");
+}
+
+constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view name) {
+    const auto adult = *animal::dimensions(*animal_species(kind), 0);
+    return {kind, name, 1, adult.width, adult.height, inactive_animal,
+            [](const Entity& a, const Entity& b) { return a.animal() == b.animal(); }};
+}
+} // namespace
+
 const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
     // Only format 56 carries the second item schema. Older saves use
     // version 1 with implicit positive-zero angles.
@@ -791,6 +808,9 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
          [](const Entity& a, const Entity& b) { return a.boat() == b.boat(); }},
         {EntityKind::experience_orb, "minecraft:experience_orb", 1, orb_size, orb_size, run_orb,
          [](const Entity& a, const Entity& b) { return a.orb() == b.orb(); }},
+        animal_descriptor(EntityKind::chicken, "minecraft:chicken"),
+        animal_descriptor(EntityKind::cow, "minecraft:cow"),
+        animal_descriptor(EntityKind::sheep, "minecraft:sheep"),
     };
     static_assert(std::size(descriptors) == entity_kind_count - 1);
     const auto id = static_cast<unsigned>(k);
@@ -798,6 +818,10 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
 }
 
 void run_entity(RuleContext& ctx, EntityId id) {
+    // Mutable lookup already touches the owning column.
+    const auto* record = ctx.peek_entity(id);
+    if (!record) return;
+    if (!record->has_active_kind()) throw std::invalid_argument("invalid or inactive entity kind");
     auto* e = ctx.entity(id);
     if (!e) return;
     const auto now = ctx.now();

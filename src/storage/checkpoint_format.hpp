@@ -6,25 +6,32 @@
 
 namespace circuit::storage::detail {
 
+constexpr std::int32_t first_entity_kind_format = 13;
 constexpr std::int32_t first_sequence_format = 24;
 constexpr std::int32_t legacy_format = 53;
 constexpr std::int32_t identity_format = 54;
 constexpr std::int32_t player_format = 55;
 constexpr std::int32_t rotation_format = 56;
 constexpr std::int32_t sparse_sequence_format = 57;
+constexpr std::int32_t animal_format = 58;
 
-// Version gates use the base beneath any sparse sequence and rotation markers.
+// Version gates use the base beneath the optional markers.
 // Migration proofs must match the outermost version.
 struct CheckpointFormat {
     std::int32_t base{};
     bool rotations{};
     bool sparse_sequences{};
-    [[nodiscard]] bool extended() const { return rotations || sparse_sequences; }
+    bool animals{};
+    [[nodiscard]] bool extended() const { return rotations || sparse_sequences || animals; }
     [[nodiscard]] std::int32_t wire() const {
+        if (animals) return animal_format;
         if (sparse_sequences) return sparse_sequence_format;
         return rotations ? rotation_format : base;
     }
-    [[nodiscard]] bool valid() const { return base >= (extended() ? legacy_format : 1) && base <= player_format; }
+    [[nodiscard]] bool valid() const {
+        if (animals) return base == player_format;
+        return base >= (extended() ? legacy_format : 1) && base <= player_format;
+    }
 };
 
 // Inspect only the magic and version. Never use this as an integrity check.

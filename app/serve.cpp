@@ -43,15 +43,28 @@ void serve(const Config& config, std::shared_ptr<const server::ServerData> data,
     auto out = server.outbox();
     World world(config, *data, World::Open::play);
     auto& engine = world.engine();
-    Sessions sessions(bundle, {config.players, config.view, config.simulation, 128, world.next_ticket(),
-                               [&](const auto&) { return world.spawn(); }, config.game_mode,
-                               config.queued_bytes / 2, 10s, seconds(config.keep_alive_timeout), data,
-                               [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); }, config.allow_local_commands,
-                               config.player_rules,
-                               config.allow_local_commands ? out->share(view::local_command_tree(bundle, config.difficulty))
-                                                           : net::Frame{},
-                               config.difficulty, config.hide_online_players},
-                      world.commands());
+    Sessions::Config options{
+        .max_players = config.players,
+        .view_distance = config.view,
+        .simulation_distance = config.simulation,
+        .tracking_distance = 128,
+        .first_ticket = world.next_ticket(),
+        .spawn = [&](const auto&) { return world.spawn(); },
+        .initial_game_mode = config.game_mode,
+        .soft_limit = config.queued_bytes / 2,
+        .keep_alive_interval = 10s,
+        .keep_alive_timeout = seconds(config.keep_alive_timeout),
+        .data = data,
+        .entity_occupied = [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); },
+        .allow_local_commands = config.allow_local_commands,
+        .use_spawn_radius = config.player_rules,
+        .local_command_tree = config.allow_local_commands ? out->share(view::local_command_tree(bundle, config.difficulty))
+                                                         : net::Frame{},
+        .difficulty = config.difficulty,
+        .hide_online_players = config.hide_online_players,
+        .flat_biome = world.flat_biome(),
+    };
+    Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
     const auto publish_listing = [&] {
         if (auto snapshot = sessions.refresh_listing(listing_random)) {

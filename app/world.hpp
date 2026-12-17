@@ -23,6 +23,7 @@ public:
     [[nodiscard]] gameplay::WorldDump session_state() const;
     contracts::CommandQueue& commands() { return commands_; }
     [[nodiscard]] std::uint32_t next_ticket() const { return ticket_; }
+    [[nodiscard]] const std::string& flat_biome() const { return config_.flat_biome; }
     [[nodiscard]] contracts::Vec3 spawn() const { return {spawn_.x + 0.5, spawn_.y + 1.0, spawn_.z + 0.5}; }
     [[nodiscard]] bool entity_occupied(protocol::Uuid uuid);
     void advance();

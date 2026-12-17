@@ -2,6 +2,7 @@
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/experience.hpp>
+#include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <cmath>
@@ -118,6 +119,109 @@ void Sessions::close_window(const Player& p, net::Outbox& out, bool notify) {
         c.window.reset();
         c.grid_resends = 0;
     } else admit(CloseContainer{p.key(), position, velocity, false}, std::move(action));
+}
+
+// Returning inputs or results fills empty or partial stacks. A recipe
+// additionally takes plain ingredients. Neither can consume a full,
+// enchanted tool that is already in storage.
+void Sessions::Client::Hands::returned(bool recipe) {
+    for (std::size_t i = 0; i < slots.size(); ++i) {
+        auto& s = slots[i];
+        if (!s) continue;
+        if (i < 9 || s->empty() || s->count < gameplay::items::max_stack(*s) ||
+            (recipe && i != offhand_slot && s->components.empty())) s.reset();
+    }
+}
+
+void Sessions::Client::Hands::click(const input::ContainerClick& c, bool creative) {
+    // Only project operations with a fixed mapping and a known outcome.
+    // An external menu can change before the click is applied.
+    const auto uncertain = [&] {
+        slots.fill(std::nullopt);
+        cursor.reset();
+    };
+    if (c.window) {
+        dragging.reset();
+        return uncertain();
+    }
+    const auto button = static_cast<std::uint8_t>(c.button);
+    if (c.mode == 5) {
+        const auto stage = button & 3;
+        if (stage == 0) {
+            const auto type = (button >> 2) & 3;
+            if (type > (creative ? 2 : 1) || dragging == true || (cursor && cursor->empty())) dragging = false;
+            else if (dragging && cursor) dragging = true;
+            else dragging.reset();
+        } else if (stage != 1) {
+            if (stage == 2 && dragging != false) uncertain();
+            dragging = false;
+        }
+        return;
+    }
+    // The first non-drag click cancels a drag and does nothing else.
+    const auto prior = dragging;
+    dragging = false;
+    if (!prior) return uncertain();
+    if (*prior) return;
+    if (c.mode == 3) {
+        if (creative) cursor.reset();
+        return;
+    }
+    if (c.slot < 0) {
+        if (c.mode == 0 && button == 0) cursor = ItemStack{};
+        else if (c.mode == 0 && button == 1 && cursor && !cursor->empty()) {
+            if (--cursor->count == 0) cursor = ItemStack{};
+        }
+        return;
+    }
+    if (c.mode == 6) {
+        // Collecting onto a nonempty cursor cannot take unstackable tools.
+        if (cursor && (cursor->empty() || cursor->count >= gameplay::items::max_stack(*cursor))) return;
+        for (auto& s : slots)
+            if (s && gameplay::items::max_stack(*s) > 1 && (!cursor || cursor->same_kind(*s))) s.reset();
+        cursor.reset();
+        return;
+    }
+    if (c.mode == 1) {
+        if (button <= 1) {
+            returned(false);
+            slots[c.slot].reset();
+        }
+        return;
+    }
+    if (c.slot == 0) {
+        returned(false);
+        if (c.mode == 0) cursor.reset();
+        return;
+    }
+    auto& slot = slots[c.slot];
+    const bool ordinary = c.slot < 5 || c.slot >= 9;
+    const auto fits = [](const ItemStack& s) {
+        return s.empty() || s.count <= std::min<int>(max_stack_size, gameplay::items::max_stack(s));
+    };
+    if (c.mode == 2 && (button < 9 || button == 40)) {
+        const auto index = button == 40 ? offhand_slot : hotbar_first + button;
+        if (index == c.slot) return;
+        auto& key = slots[index];
+        if (ordinary && key && fits(*key)) std::swap(slot, key);
+        else {
+            // A restricted or oversized stack can require a split and return.
+            returned(false);
+            slot.reset();
+            key.reset();
+        }
+    } else if (c.mode == 0 && button <= 1) {
+        if (ordinary && cursor && slot && fits(*cursor)) {
+            const bool split = button == 1 && ((cursor->empty() && slot->count > 1) ||
+                                              (slot->empty() && cursor->count > 1));
+            if (!split && (cursor->empty() || slot->empty() || !cursor->same_kind(*slot))) {
+                std::swap(cursor, slot);
+                return;
+            }
+        }
+        cursor.reset();
+        slot.reset();
+    } else if (c.mode == 4 && (!cursor || cursor->empty())) slot.reset();
 }
 
 bool Sessions::menu_action(const Player& p, const server::Intent& intent, bool pending, net::Outbox& out) {

@@ -415,9 +415,9 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
     if (!format.valid()) return clear(), std::unexpected("invalid checkpoint version header");
     if (!expected_namespace_ && format.base > detail::legacy_format)
         return clear(), std::unexpected("world directory cannot use newer checkpoint formats");
-    // A caller may supply raw legacy bytes. Format 24 was the first that
-    // could contain random sequences on a level with no terrain.
-    if (expected_namespace_ || format.extended() || format.base >= detail::first_sequence_format) {
+    // Raw legacy data can include an explicit entity kind from format 13,
+    // and sequences without terrain from 24. Validate before publication.
+    if (expected_namespace_ || format.extended() || format.base >= detail::first_entity_kind_format) {
         const auto value = decode_checkpoint(encoded, {.expected_entity_namespace = expected_namespace_});
         if (!value) return clear(), std::unexpected("invalid checkpoint for this world: " + value.error());
         if (value->rules_id != rules_id_ || value->bundle_id != bundle_id_ || value->state.time != pending.tick ||

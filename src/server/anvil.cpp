@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "anvil_experiment.hpp"
 #include "registries.hpp"
+#include "server_data.hpp"
 #include "world_codec.hpp"
 #include <algorithm>
 #include <bit>
@@ -72,7 +74,7 @@ std::expected<void, std::string> write_file(const fs::path& p, std::span<const s
     return {};
 }
 
-enum class NbtFile { general, forced_chunks, random_sequences, flat_biomes };
+enum class NbtFile { general, forced_chunks, random_sequences, flat_biomes, level };
 
 // Strict readers require one complete stream. Only chunks.dat requires
 // gzip. Other imports also accept zlib.
@@ -121,7 +123,7 @@ std::vector<std::byte> gzip(std::span<const std::byte> in) {
 std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes, NbtFile file = NbtFile::general) {
     protocol::Reader r(data);
     std::string name;
-    const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes;
+    const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes || file == NbtFile::level;
     auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes, .reject_duplicate_keys = unique});
     if (!tag || tag->type() != TagType::compound || (file != NbtFile::general && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
@@ -608,10 +610,97 @@ std::expected<void, std::string> check_forced_chunks(std::span<const ChunkPos> p
     return {};
 }
 
+// DataPacks.Enabled is a stack. Disabled packs and enabled features are
+// sets, emitted here in the order observed on both supported releases.
+constexpr std::string_view experiments[]{"minecart_improvements", "redstone_experiments", "trade_rebalance"};
+
+Tag pack_list(std::string_view experiment, bool enabled) {
+    auto list = Tag::list(TagType::string);
+    if (enabled) {
+        list.push(Tag::string("vanilla"));
+        if (!experiment.empty()) list.push(Tag::string(std::string(experiment)));
+    } else if (!experiment.empty()) {
+        for (const auto name : experiments)
+            if (name != experiment) list.push(Tag::string(std::string(name)));
+    }
+    return list;
+}
+
+Tag feature_list(std::string_view experiment) {
+    auto flags = Tag::list(TagType::string);
+    if (experiment == "redstone_experiments") flags.push(Tag::string("minecraft:redstone_experiments"));
+    flags.push(Tag::string("minecraft:vanilla"));
+    if (!experiment.empty() && experiment != "redstone_experiments")
+        flags.push(Tag::string("minecraft:" + std::string(experiment)));
+    return flags;
+}
+
+bool same_members(const Tag* actual, const Tag& expected) {
+    return actual && actual->type() == TagType::list && actual->element() == TagType::string &&
+           actual->items().size() == expected.items().size() &&
+           std::ranges::is_permutation(actual->items(), expected.items());
+}
+
+std::expected<void, std::string> check_level_experiment(
+    const Tag& level, const contracts::VersionBundle& bundle, const std::optional<ExperimentIdentity>& selected) {
+    const auto* packs = level.find("DataPacks");
+    const auto* flags = level.find("enabled_features");
+    if (packs && packs->type() != TagType::compound) return std::unexpected("level.dat: invalid DataPacks");
+    const auto* enabled = packs ? packs->find("Enabled") : nullptr;
+    if (enabled && (enabled->type() != TagType::list || (!enabled->items().empty() && enabled->element() != TagType::string)))
+        return std::unexpected("level.dat: invalid DataPacks.Enabled");
+
+    if (!selected) {
+        // Ordinary legacy and external pack lists do not enable an experiment.
+        // Detect either source independently, even with block substitution.
+        if (flags && !same_members(flags, feature_list({})))
+            return std::unexpected("level.dat: unsupported or unselected enabled_features");
+        if (enabled)
+            for (const auto& pack : enabled->items())
+                if (std::ranges::find(experiments, pack.text()) != std::end(experiments) ||
+                    (pack.text().starts_with("minecraft:") &&
+                     std::ranges::find(experiments, std::string_view(pack.text()).substr(10)) != std::end(experiments)))
+                    return std::unexpected("level.dat: a built-in experiment requires an explicit matching selection");
+        return {};
+    }
+
+    const auto& name = selected->name;
+    if (!child(level, "DataVersion", TagType::int_))
+        return std::unexpected("level.dat: an experimental world requires an Int DataVersion");
+    if (const auto* version = level.find("Version")) {
+        const auto* id = child(*version, "Id", TagType::int_);
+        if (!id || id->integer() != bundle.data_version || text(*version, "Name") != bundle.game_version)
+            return std::unexpected("level.dat: Version conflicts with the selected experiment");
+    }
+    if (!enabled || packs->keys().size() != 2 || *enabled != pack_list(name, true))
+        return std::unexpected("level.dat: DataPacks.Enabled conflicts with the selected experiment");
+    if (!same_members(packs->find("Disabled"), pack_list(name, false)))
+        return std::unexpected("level.dat: DataPacks.Disabled conflicts with the selected experiment");
+    if (!same_members(flags, feature_list(name)))
+        return std::unexpected("level.dat: enabled_features conflicts with the selected experiment");
+
+    // Preserve an implicit default. No experimental rule is simulated here.
+    if (const auto* rules = level.find("GameRules")) {
+        if (rules->type() != TagType::compound) return std::unexpected("level.dat: invalid experimental GameRules");
+        for (const auto& rule : bundle.schema.game_rules) {
+            if (!rule.experimental) continue;
+            const auto* value = rules->find(rule.name);
+            if (!value) continue;
+            if (name != "minecart_improvements" || rule.name != "minecartMaxSpeed" || value->type() != TagType::string ||
+                value->text() != std::to_string(rule.default_value))
+                return std::unexpected(std::format("level.dat: unsupported experimental game rule {}", rule.name));
+        }
+    }
+    return {};
+}
+
 class Importer {
 public:
-    Importer(const contracts::VersionBundle& bundle, const ImportOptions& options)
-        : bundle_(bundle), options_(options), content_(bundle, options.components) {}
+    Importer(const contracts::VersionBundle& bundle, const ImportOptions& options,
+             std::optional<ExperimentIdentity> experiment = {})
+        : bundle_(bundle), options_(options), content_(bundle, options.components) {
+        result_.report.experiment = std::move(experiment);
+    }
 
     std::expected<ImportResult, std::string> run(const fs::path& source) {
         if (options_.entity_namespace == entity::Uuid{} ||
@@ -883,7 +972,8 @@ private:
     std::expected<void, std::string> read_level(const fs::path& file) {
         auto data = read_file(file, max_level_bytes);
         if (!data) return std::unexpected(data.error());
-        const auto mode = options_.read_flat_biome ? NbtFile::flat_biomes : NbtFile::general;
+        // A repeated key must not hide an active experiment on the default path.
+        const auto mode = NbtFile::level;
         auto raw = inflate_any(*data, max_level_bytes, mode);
         if (!raw) return std::unexpected("level.dat: " + raw.error());
         auto root = parse_nbt(*raw, max_level_bytes, mode);
@@ -894,6 +984,7 @@ private:
         if (version != bundle_.data_version)
             return std::unexpected(std::format("the world has DataVersion {}; expected {} (Java Edition {})",
                                                version ? std::to_string(*version) : "none", bundle_.data_version, bundle_.game_version));
+        if (auto ok = check_level_experiment(*level, bundle_, report().experiment); !ok) return ok;
         report().level_name = text(*level, "LevelName").value_or("");
         const auto time = integer(*level, "Time").value_or(0);
         if (time < 0) return std::unexpected("level.dat: negative time");
@@ -926,6 +1017,9 @@ private:
             for (std::size_t i = 0; i < rules->keys().size(); ++i) {
                 const auto& name = rules->keys()[i];
                 const auto* rule = bundle_.schema.game_rule(name);
+                // A selected experiment's rule has already been checked
+                // against its default. It is not a simulation override.
+                if (report().experiment && rule && rule->experimental) continue;
                 if (!rule || rule->experimental || rules->items()[i].type() != TagType::string) {
                     ++ignored;
                     continue;
@@ -1594,8 +1688,10 @@ private:
 class Exporter {
 public:
     // The overworld's state; other levels are refused in run().
-    Exporter(const WorldDump& state, const contracts::VersionBundle& bundle, const ExportOptions& options)
+    Exporter(const WorldDump& state, const contracts::VersionBundle& bundle, const ExportOptions& options,
+             std::optional<ExperimentIdentity> experiment)
         : world_(state), state_(state.overworld()), bundle_(bundle), options_(options), content_(bundle, options.components) {
+        report_.experiment = std::move(experiment);
         for (const auto& [p, raw] : state_.blocks) blocks_.emplace(p, BlockState::decode(raw).value());
     }
 
@@ -1607,6 +1703,7 @@ public:
         for (const auto& chunk : state_.chunks)
             if (!inside_world(chunk.pos)) return std::unexpected("cannot export a chunk outside the world");
         for (const auto& entity : state_.entities) {
+            if (!entity.has_active_kind()) return std::unexpected("cannot export an invalid or inactive entity kind");
             if (!contracts::within_border(entity.position)) return std::unexpected("cannot export an entity outside the world");
             if (entity.kind == gameplay::EntityKind::item && (!entity.matches_kind() || !entity.item().rotation.finite()))
                 return std::unexpected("invalid item rotation");
@@ -2193,7 +2290,11 @@ private:
         data.set("thundering", Tag::boolean(world_.weather.thundering));
         auto rules = Tag::compound();
         for (const auto& rule : bundle_.schema.game_rules) {
-            if (rule.experimental) continue;
+            if (rule.experimental) {
+                if (report_.experiment && report_.experiment->name == "minecart_improvements" && rule.name == "minecartMaxSpeed")
+                    rules.set(std::string(rule.name), Tag::string(std::to_string(rule.default_value)));
+                continue;
+            }
             const auto v = gameplay::game_rule_value(bundle_, world_.game_rules, rule.name);
             rules.set(std::string(rule.name),
                       Tag::string(rule.type == contracts::GameRuleType::boolean ? (v != 0 ? "true" : "false") : std::to_string(v)));
@@ -2209,11 +2310,11 @@ private:
         data.set("SpawnZ", Tag::int_(options_.spawn.z));
         data.set("SpawnAngle", Tag::float_(0.0f));
         auto packs = Tag::compound();
-        auto enabled = Tag::list(TagType::string);
-        enabled.push(Tag::string("vanilla"));
-        packs.set("Enabled", std::move(enabled));
-        packs.set("Disabled", Tag::list(TagType::string));
+        const auto experiment = report_.experiment ? std::string_view(report_.experiment->name) : std::string_view{};
+        packs.set("Enabled", pack_list(experiment, true));
+        packs.set("Disabled", pack_list(experiment, false));
         data.set("DataPacks", std::move(packs));
+        if (report_.experiment) data.set("enabled_features", feature_list(experiment));
         data.set("WorldGenSettings", world_gen());
         // The End has not been visited: the game sets the fight up when it is.
         auto dragon = Tag::compound();
@@ -2433,8 +2534,9 @@ std::expected<ImportResult, std::string> import_world(const fs::path& source, co
     }
 }
 
-std::expected<ExportReport, std::string> export_world(const gameplay::WorldDump& state, const contracts::VersionBundle& bundle,
-                                                      const fs::path& target, const ExportOptions& options) {
+static std::expected<ExportReport, std::string> export_checked(
+    const gameplay::WorldDump& state, const contracts::VersionBundle& bundle, const fs::path& target,
+    const ExportOptions& options, std::optional<ExperimentIdentity> experiment) {
     try {
         if (state.has_entity_identity() || options.expected_entity_namespace) {
             if (!state.entity_namespace || state.entity_namespace != options.expected_entity_namespace)
@@ -2444,10 +2546,69 @@ std::expected<ExportReport, std::string> export_world(const gameplay::WorldDump&
                 for (const auto& e : level.entities)
                     if (auto fault = gameplay::entity_payload_fault(e)) return std::unexpected(std::string(*fault));
         }
-        return Exporter(state, bundle, options).run(target);
+        return Exporter(state, bundle, options, std::move(experiment)).run(target);
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
     }
+}
+
+std::expected<ExportReport, std::string> export_world(const gameplay::WorldDump& state, const contracts::VersionBundle& bundle,
+                                                      const fs::path& target, const ExportOptions& options) {
+    return export_checked(state, bundle, target, options, std::nullopt);
+}
+
+namespace {
+std::expected<ExperimentIdentity, std::string> verified_experiment(const contracts::VersionBundle& bundle, const ServerData& data) {
+    const auto known = contracts::BundleRegistry::find(bundle.id);
+    const auto same_rule = [](const auto& a, const auto& b) {
+        return a.name == b.name && a.type == b.type && a.default_value == b.default_value && a.experimental == b.experimental;
+    };
+    if (!known || (*known)->protocol != bundle.protocol || (*known)->data_version != bundle.data_version ||
+        (*known)->game_version != bundle.game_version || (*known)->schema.registries != bundle.schema.registries ||
+        (*known)->schema.content_release != bundle.schema.content_release ||
+        (*known)->schema.component_schema != bundle.schema.component_schema ||
+        !std::ranges::equal((*known)->schema.game_rules, bundle.schema.game_rules, same_rule) ||
+        data.experiment_protocol() != bundle.protocol || data.experiment().empty())
+        return std::unexpected("a matching prepared experiment is required");
+    try {
+        if (data.registry_packets().empty()) return std::unexpected("missing experimental registry definitions");
+    } catch (const std::invalid_argument& e) {
+        return std::unexpected(e.what());
+    }
+    return ExperimentIdentity{std::string(data.experiment()), data.fingerprint()};
+}
+} // namespace
+
+std::expected<ImportResult, std::string> import_experimental_world(
+    const fs::path& source, const contracts::VersionBundle& bundle, const ServerData& data, const ImportOptions& options) {
+    if (options.components) return std::unexpected("the selected experiment supplies the component context");
+    auto experiment = verified_experiment(bundle, data);
+    if (!experiment) return std::unexpected(experiment.error());
+    auto checked = options;
+    checked.components = component_context(bundle, data.registries);
+    try {
+        return Importer(bundle, checked, std::move(*experiment)).run(source);
+    } catch (const std::invalid_argument& e) {
+        return std::unexpected(e.what());
+    }
+}
+
+std::expected<ExportReport, std::string> export_experimental_world(
+    const gameplay::WorldDump& state, const contracts::VersionBundle& bundle, const fs::path& target,
+    const ServerData& data, const ExportOptions& options) {
+    if (options.components) return std::unexpected("the selected experiment supplies the component context");
+    auto experiment = verified_experiment(bundle, data);
+    if (!experiment) return std::unexpected(experiment.error());
+    // Only ordinary rules are stored as simulation overrides. Never
+    // replace an unsupported override with the experiment's default.
+    for (const auto& entry : state.game_rules) {
+        const auto* rule = bundle.schema.game_rule(entry.first);
+        if (!rule || rule->experimental)
+            return std::unexpected(std::format("cannot export unsupported game rule {}", entry.first));
+    }
+    auto checked = options;
+    checked.components = component_context(bundle, data.registries);
+    return export_checked(state, bundle, target, checked, std::move(*experiment));
 }
 
 } // namespace circuit::server::anvil

@@ -12,6 +12,7 @@
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/entity/uuid.hpp>
+#include <circuit/gameplay/animal.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/maps.hpp>
@@ -101,10 +102,31 @@ inline constexpr double max_entity_speed = 64.0;
     return contracts::finite(v) && std::abs(v.x) <= max_entity_speed && std::abs(v.y) <= max_entity_speed && std::abs(v.z) <= max_entity_speed;
 }
 
-// The kinds of entities the rules model (their registry names in
-// entity_kind_name).
-enum class EntityKind : std::uint8_t { item = 1, falling_block = 2, primed_tnt = 3, arrow = 4, snowball = 5, minecart = 6, boat = 7, experience_orb = 8 };
-inline constexpr std::uint8_t entity_kind_count = 9; // kinds are 1 to entity_kind_count - 1
+// Stable save tags. An entity record can exist before its tick is enabled.
+enum class EntityKind : std::uint8_t {
+    item = 1, falling_block = 2, primed_tnt = 3, arrow = 4, snowball = 5, minecart = 6, boat = 7, experience_orb = 8,
+    chicken = 9, cow = 10, sheep = 11,
+};
+inline constexpr std::uint8_t entity_kind_count = 12; // kinds are 1 to entity_kind_count - 1
+
+[[nodiscard]] constexpr std::optional<contracts::AnimalSpecies> animal_species(EntityKind kind) noexcept {
+    switch (kind) {
+    case EntityKind::chicken: return contracts::AnimalSpecies::chicken;
+    case EntityKind::cow: return contracts::AnimalSpecies::cow;
+    case EntityKind::sheep: return contracts::AnimalSpecies::sheep;
+    default: return std::nullopt;
+    }
+}
+
+[[nodiscard]] constexpr std::optional<EntityKind> animal_kind(contracts::AnimalSpecies species) noexcept {
+    switch (species) {
+    case contracts::AnimalSpecies::chicken: return EntityKind::chicken;
+    case contracts::AnimalSpecies::cow: return EntityKind::cow;
+    case contracts::AnimalSpecies::sheep: return EntityKind::sheep;
+    }
+    return std::nullopt;
+}
+
 std::string_view entity_kind_name(EntityKind kind) noexcept;
 // The entity type of a kind with its spawn record's payload (a boat's kind).
 std::string_view entity_type_name(EntityKind kind, std::uint64_t payload) noexcept;
@@ -205,6 +227,13 @@ struct BoatPayload {
     bool operator==(const BoatPayload&) const = default;
 };
 
+// Kind gives the species. The entity header owns the random stream.
+struct AnimalPayload {
+    animal::Timers timers;
+    bool no_gravity{};
+    bool operator==(const AnimalPayload&) const = default;
+};
+
 // The flat checkpoint and digest projection. The versioned body interleaves
 // these fields with the header, even for kinds which do not use them.
 struct EntityFields {
@@ -242,6 +271,7 @@ struct EntityFields {
     float yaw{};
     bool flipped{};
     ItemRotation item_rotation{};
+    std::optional<AnimalPayload> animal{};
     bool operator==(const EntityFields&) const = default;
 };
 
@@ -265,9 +295,14 @@ struct Entity : EntityHeader {
     const MinecartPayload& minecart() const { return std::get<MinecartPayload>(payload_); }
     BoatPayload& boat() { return std::get<BoatPayload>(payload_); }
     const BoatPayload& boat() const { return std::get<BoatPayload>(payload_); }
+    AnimalPayload& animal();
+    const AnimalPayload& animal() const;
 
     std::int32_t& health() { return kind == EntityKind::item ? item().health : orb().health; }
     [[nodiscard]] bool matches_kind() const noexcept { return payload_.index() + 1 == static_cast<unsigned>(kind); }
+    [[nodiscard]] bool has_active_kind() const noexcept {
+        return kind >= EntityKind::item && kind <= EntityKind::experience_orb && matches_kind();
+    }
     [[nodiscard]] EntityFields fields() const;
     // Reject foreign payloads before replacing the record. Preserve inactive
     // signed zeros and empty-stack metadata that the legacy rules accepted.
@@ -278,9 +313,10 @@ struct Entity : EntityHeader {
     bool operator==(const Entity&) const;
 
 private:
-    // Keep the alternatives in the stable EntityKind order, starting at 1.
+    // Each stable kind owns its slot, including the three kinds that
+    // share a timer schema. Retagging a payload cannot change its species.
     std::variant<ItemPayload, FallingPayload, TntPayload, ArrowPayload, SnowballPayload, MinecartPayload,
-                 BoatPayload, OrbPayload> payload_;
+                 BoatPayload, OrbPayload, AnimalPayload, AnimalPayload, AnimalPayload> payload_;
     struct Legacy;
     std::shared_ptr<const Legacy> legacy_; // absent on canonical records
 };

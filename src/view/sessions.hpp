@@ -201,16 +201,29 @@ private:
         };
         std::optional<Dig> digging{};
         std::array<contracts::ItemStack, contracts::player_slots> items{};
-        // A swap can precede a tool use in the same uncommitted prefix.
-        // The published slots remain authoritative for client corrections.
-        using HandSlots = std::array<std::optional<contracts::ItemStack>, contracts::player_slots - contracts::hotbar_first>;
+        contracts::ItemStack cursor{};
+        bool dragging{}, refresh_hands{};
+        // An admitted prefix can move a tool before its use. Keep the
+        // published inventory intact for corrections and never grant an
+        // unknown stack the attributes of its predecessor.
         struct Hands {
-            std::uint64_t through;
-            std::unique_ptr<HandSlots> slots{}; // Null when a menu made every hand uncertain.
+            std::uint64_t through{};
+            std::array<std::optional<contracts::ItemStack>, contracts::player_slots> slots{};
+            std::optional<contracts::ItemStack> cursor{};
+            std::optional<bool> dragging{};
+            void click(const server::intent::ContainerClick&, bool creative);
+            void returned(bool recipe);
         };
-        std::optional<Hands> pending_hands{};
+        std::unique_ptr<Hands> pending_hands{};
+        // An attempted use is not proof of wear. Only a later menu operation
+        // needs a bound on whether a hand could have become available.
+        struct Wear {
+            std::uint64_t through{};
+            std::array<std::uint16_t, contracts::player_slots - contracts::hotbar_first> attempts{};
+        } pending_wear{};
         const contracts::ItemStack& tool(std::uint8_t slot) const;
-        HandSlots& hands(std::uint64_t admission);
+        Hands& hands(std::uint64_t admission);
+        Hands& menu_hands(std::uint64_t admission);
     };
     struct Action {
         net::ConnId id;

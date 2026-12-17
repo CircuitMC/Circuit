@@ -1078,6 +1078,131 @@ void export_marked_columns(const app::Config& c, const std::filesystem::path& ta
     server::anvil::export_world(state, c.bundle(), target, options).value();
 }
 
+CIRCUIT_TEST("a fixed biome survives recovery, journal-only terrain, a second save and Anvil conversion") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        app::Config c;
+        c.version = game;
+        c.world = temp.path / "world";
+        c.rules["spawnChunkRadius"] = 0;
+        c.sync = 1;
+        c.flat_type = true;
+        c.flat_layers = {{"minecraft:stone", 4}};
+        c.flat_biome = "minecraft:desert";
+        const auto& bundle = c.bundle();
+        const auto data = server::load_server_data(bundle, {}).value();
+        WorldDump expected;
+        {
+            World w(c, data, World::Open::play);
+            require(w.flat_biome() == c.flat_biome, "new world");
+            w.commands().admit(ticket(1000, {}, 0)).value();
+            w.advance();
+            w.save(1001);
+            w.commands().admit(ticket(1001, {3, 0}, 0)).value();
+            w.advance();
+            expected = w.engine().dump();
+        }
+        storage::PosixFilesystem fs;
+        {
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(bundle.rules->id));
+            const auto recovered = dir.recover().value().value();
+            const auto& bytes = recovered.checkpoint.extras.at("circuit:server");
+            require(bytes.front() == std::byte{6} && recovered.inputs.size() == 1, "biome and one logged advance");
+        }
+        const auto before = fs.read_file(c.world / "manifest").value();
+        auto changed = c;
+        for (const auto* name : {"minecraft:plains", "minecraft:forest"}) {
+            changed.flat_biome = name;
+            bool rejected = false;
+            try { World invalid(changed, data, World::Open::play); } catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected && fs.read_file(c.world / "manifest").value() == before, "biome is part of the generator");
+        }
+        app::Config bare;
+        bare.version = game;
+        bare.world = c.world;
+        {
+            World recovered(bare, data, World::Open::play);
+            require(recovered.flat_biome() == c.flat_biome && recovered.engine().dump() == expected, "restore before replay");
+            recovered.save(1002);
+        }
+        const auto target = temp.path / "export";
+        {
+            World existing(c, data, World::Open::existing);
+            require(existing.flat_biome() == c.flat_biome, "second checkpoint");
+            existing.export_to(target);
+        }
+        changed.world = temp.path / "refused";
+        bool refused = false;
+        try { app::import_from(changed, data, target, false); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused && !std::filesystem::exists(changed.world), "check the imported biome before publication");
+        bare.world = temp.path / "import";
+        const auto report = app::import_from(bare, data, target, false);
+        require(report.flat_layers == c.flat_layers && report.flat_biome == c.flat_biome, "read the exported generator");
+        World reader(bare, data, World::Open::existing);
+        require(reader.flat_biome() == c.flat_biome, "imported without explicit configuration");
+    }
+}
+
+CIRCUIT_TEST("an imported stone floor in a different biome retains its explicit layers") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        app::Config c;
+        c.version = game;
+        c.world = temp.path / "world";
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        server::anvil::ExportOptions settings;
+        settings.flat_layers = {{"minecraft:air", 3}, {"minecraft:stone", 1}};
+        settings.flat_biome = "minecraft:desert";
+        const auto source = temp.path / "original";
+        export_marked_columns(c, source, settings);
+        auto floor = c;
+        floor.explicit_floor = true;
+        bool refused = false;
+        try { app::import_from(floor, data, source, false); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused && !std::filesystem::exists(c.world), "a legacy floor would lose the biome");
+        app::import_from(c, data, source, false);
+        World w(c, data, World::Open::existing);
+        const auto copy = temp.path / "copy";
+        w.export_to(copy);
+        const auto round_trip = server::anvil::import_world(copy, c.bundle(), {.read_flat_biome = true}).value();
+        require(round_trip.report.flat_biome == settings.flat_biome && round_trip.report.flat_layers == settings.flat_layers,
+                "keep the selected generator through a second Anvil conversion");
+    }
+}
+
+CIRCUIT_TEST("saved biome validation rejects missing, noncanonical, unknown and trailing fields before publication") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        app::Config c;
+        c.version = game;
+        c.rules["spawnChunkRadius"] = 0;
+        const auto& b = c.bundle();
+        const auto data = server::load_server_data(b, {}).value();
+        for (auto name : {"", "desert", "minecraft:absent", "minecraft:plains", "minecraft:desert"}) {
+            Temp temp;
+            c.world = temp.path;
+            { World initial(c, data, World::Open::play); }
+            storage::PosixFilesystem fs;
+            {
+                storage::WorldDirectory dir(fs, c.world, c.version, std::string(b.rules->id));
+                auto saved = dir.recover().value().value().checkpoint;
+                auto& bytes = saved.extras.at("circuit:server");
+                bytes[0] = std::byte{6};
+                protocol::Writer suffix;
+                suffix.varint(1).string("minecraft:stone", 64).varint(4);
+                if (*name) suffix.string(name, 64);
+                if (std::string_view{name} == "minecraft:desert") suffix.u8(0);
+                auto tail = suffix.take();
+                bytes.insert(bytes.end(), tail.begin(), tail.end());
+                dir.checkpoint_columns(std::move(saved)).value();
+            }
+            const auto before = fs.read_file(c.world / "manifest").value();
+            bool refused = false;
+            try { World invalid(c, data, World::Open::play); } catch (const std::runtime_error&) { refused = true; }
+            require(refused && fs.read_file(c.world / "manifest").value() == before, "invalid biome metadata");
+        }
+    }
+}
+
 CIRCUIT_TEST("Anvil forced chunks survive immediate export and load existing and missing columns on the first tick") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Temp temp;

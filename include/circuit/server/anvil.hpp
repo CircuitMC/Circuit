@@ -60,6 +60,13 @@ struct ImportOptions {
     bool read_flat_biome{};
 };
 
+// Reported only by explicit single-experiment conversion. A report
+// describes its source, without enabling an experiment on a server.
+struct ExperimentIdentity {
+    std::string name;
+    std::string fingerprint;
+};
+
 struct ImportReport {
     std::string level_name;
     std::uint64_t seed{};
@@ -78,6 +85,7 @@ struct ImportReport {
     std::vector<contracts::ChunkPos> forced_chunks{};
     // Only read_flat_biome can select another biome for explicit layers.
     std::string flat_biome{"minecraft:plains"};
+    std::optional<ExperimentIdentity> experiment{};
 };
 
 struct ImportResult {
@@ -112,6 +120,7 @@ struct ExportOptions {
 struct ExportReport {
     std::size_t chunks{}, regions{}, block_entities{}, entities{}, scheduled_ticks{};
     std::vector<std::string> notes;
+    std::optional<ExperimentIdentity> experiment{};
 };
 
 // Writes `state` as a new world at `target`, which must not exist. Fails
