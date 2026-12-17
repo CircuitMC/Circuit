@@ -171,7 +171,7 @@ struct Client {
         require(co_await next() == packs, "offered the server's core pack");
     }
 
-    pace::task<void> registries(int version, bool core) {
+    pace::task<void> registries(int version, bool core, bool expect_finish = true) {
         const auto& names = *server::synced_registries(version);
         const auto& data = *server::registries_with_data(version);
         const auto count = core ? names.size() : data.size();
@@ -203,6 +203,7 @@ struct Client {
             }
             require(!reader.remaining(), "complete tag packet");
         }
+        if (!expect_finish) co_return;
         const auto finish = bytes({3});
         require(co_await next() == finish, "server finished configuration");
     }
@@ -312,7 +313,7 @@ struct UserPack {
 };
 
 pace::task<void> configured(Client& client, int version, const server::ServerData& data, bool core,
-                            std::span<const Bytes> definitions) {
+                            std::span<const Bytes> definitions, bool expect_finish = true) {
     Writer registries;
     for (std::size_t index = 0; index < data.registries.size(); ++index) {
         const auto& registry = data.registries[index];
@@ -359,6 +360,7 @@ pace::task<void> configured(Client& client, int version, const server::ServerDat
         }
     }
     require(!r.remaining(), "tag packet ends with the last ID");
+    if (!expect_finish) co_return;
     const auto finish = bytes({3});
     require(co_await client.next() == finish, "finished after all configured tags");
 }
@@ -978,6 +980,224 @@ pace::task<void> disconnected(Client& client, std::string_view reason) {
     co_await client.closed();
 }
 } // namespace
+
+namespace {
+// Captured body hashes for the same operator-supplied, synthetic empty ZIP
+// on both releases. A probe only sends resource states and never fetches it.
+constexpr auto resource_url = "http://127.0.0.1:25959/circuit-offer-empty.zip";
+constexpr auto optional_offer = "933caab1305b54d1b8861bf51c880722c6efc24d2cd274611fbb9c4d808a7124";
+constexpr auto required_offer = "004f2e8d484cf1940aa9a054713115d8034117c659c26b9ac99a6986dc41a525";
+constexpr auto derived_offer = "420a2c90f17ad4b053d7c7b6a2bc1d6ba952a9c93ad1aeee844194b2237bc560";
+constexpr auto required_disconnect = "3f80fde762ea0a5df1edd8111547ed0af48df459b944387001fa05673d2d39e6";
+
+net::ResourcePackOffer local_resource(bool required) {
+    return net::make_resource_pack_offer(resource_url, "f5aa2aaa-2418-4779-8601-aa55dec78039",
+                                         "b04f3ee8f5e43fa3b162981b50bb72fe1acabb33", required, "Circuit local test");
+}
+
+Bytes choose_core(Client& client, int version, bool core) {
+    Writer w;
+    w.varint(7).varint(core ? 1 : 0);
+    if (core) w.string("minecraft").string("core").string(version == 769 ? "1.21.4" : "1.21.8");
+    return client.frame(w);
+}
+
+Bytes disposition(Client& client, protocol::Uuid uuid, int state) {
+    return client.frame(Writer().varint(6).uuid(uuid).varint(state));
+}
+
+pace::task<void> receive_resource(Client& client, int version, bool core, std::string_view expected) {
+    co_await client.login(version);
+    const auto selection = choose_core(client, version, core);
+    co_await client.socket.write_all(selection);
+    co_await client.registries(version, core, false);
+    const auto offer = co_await client.next();
+    require(storage::sha256_hex(offer) == expected, "resource push follows the selected registry and tag layout");
+}
+} // namespace
+
+CIRCUIT_TEST("resource pack dispositions preserve the negotiated layout and only mandatory refusal disconnects") {
+    struct Trial { std::vector<int> states; bool other_id{}; };
+    const std::vector<Trial> trials{{{0}}, {{1}}, {{2}}, {{5}}, {{6}}, {{7}}, {{3, 4, 0}}, {{3, 2}}, {{3, 4, 6}},
+                                    {{0}, true}, {{1}, true}};
+    for (const int version : {769, 772}) {
+        for (const int threshold : {-1, 0, 1, 256}) {
+            for (const bool required : {false, true}) {
+                net::ListenerConfig config{.version = version == 769 ? "java-1.21.4" : "java-1.21.8", .offline_login = true,
+                                           .compression_threshold = threshold, .resource_pack = local_resource(required)};
+                probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+                    bool core = false;
+                    for (const auto& trial : trials) {
+                        core = !core;
+                        const auto initial = host.joins.size();
+                        Client client{co_await pace::tcp::connect(endpoint), threshold};
+                        co_await receive_resource(client, version, core, required ? required_offer : optional_offer);
+                        auto uuid = config.resource_pack->id;
+                        if (trial.other_id) uuid.low ^= 1;
+                        Writer batch;
+                        for (int state : trial.states) batch.raw(disposition(client, uuid, state));
+                        const bool rejected = required && trial.states.back() == 1;
+                        if (!rejected) batch.raw(protocol::encode_frame(settings(0), threshold));
+                        co_await client.socket.write_all(batch.bytes());
+                        const auto reply = co_await client.next();
+                        require(host.joins.size() == initial, "waiting for acknowledgement before handoff");
+                        if (rejected) {
+                            require(storage::sha256_hex(reply) == required_disconnect, "translated configuration disconnect");
+                            co_await client.closed();
+                            require(host.joins.size() == initial, "no handoff on mandatory decline");
+                            continue;
+                        }
+                        require(reply == bytes({3}), "a terminal response releases finish");
+                        const auto ack = client.frame(Writer().varint(3));
+                        co_await client.socket.write_all(ack);
+                        co_await client.closed();
+                        require(host.joins.size() == initial + 1 && host.joins.back().locale == "fr_fr", "late settings survived");
+                        require(host.joins.back().registry_layout == (core ? net::RegistryLayout::standard : net::RegistryLayout::minimal),
+                                "resource status does not change the registry layout");
+                    }
+                });
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("resource pack follows complete definitions and configured tags with or without shared core") {
+    for (const int version : {769, 772}) {
+        const auto* jar = test::official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) return;
+        const auto& bundle = **contracts::BundleRegistry::find(version == 769 ? "java-1.21.4" : "java-1.21.8");
+        auto loaded = server::load_server_data(bundle, data::PackOptions{jar, {}});
+        require(loaded.has_value(), loaded ? "" : loaded.error());
+        const auto data = std::make_shared<server::ServerData>(std::move(*loaded));
+        net::ListenerConfig config{.version = std::string(bundle.id), .offline_login = true, .data = data,
+                                   .resource_pack = net::make_resource_pack_offer(resource_url)};
+        probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            for (bool core : {false, true}) {
+                Client client{co_await pace::tcp::connect(endpoint), 256};
+                co_await client.login(version);
+                const auto selected = choose_core(client, version, core);
+                co_await client.socket.write_all(selected);
+                co_await configured(client, version, *data, core, data->registry_packets(), false);
+                const auto offer = co_await client.next();
+                require(storage::sha256_hex(offer) == derived_offer, "URL-only resource packet with derived ID");
+                const auto decline = disposition(client, config.resource_pack->id, 1);
+                co_await client.socket.write_all(decline);
+                const auto finish = co_await client.next();
+                require(finish == bytes({3}), "decline accepted for optional pack");
+                const auto ack = client.frame(Writer().varint(3));
+                co_await client.socket.write_all(ack);
+                co_await client.closed();
+            }
+            require(host.joins.size() == 2 && host.joins[0].registry_layout == net::RegistryLayout::standard &&
+                    host.joins[1].registry_layout == net::RegistryLayout::standard, "both configured layouts keep full IDs");
+        });
+    }
+}
+
+CIRCUIT_TEST("resource pack intermediate states and silent clients remain subject to the configuration deadline") {
+    for (int state : {-1, 3, 4}) {
+        net::ListenerConfig config{.timeout = 500ms, .offline_login = true, .resource_pack = local_resource(true)};
+        probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(endpoint), 256};
+            co_await receive_resource(client, 772, false, required_offer);
+            if (state >= 0) {
+                const auto pending = disposition(client, config.resource_pack->id, state);
+                co_await client.socket.write_all(pending);
+            }
+            co_await client.closed();
+            require(host.joins.empty(), "neither finish nor play before timeout");
+        });
+    }
+}
+
+CIRCUIT_TEST("resource pack rejects malformed status, repeated selection and premature configuration finish") {
+    net::ListenerConfig config{.offline_login = true, .resource_pack = local_resource(true)};
+    const auto uuid = config.resource_pack->id;
+    const std::vector<Bytes> bad{
+        bytes({6}), Writer().u8(6).uuid(uuid).take(), Writer().u8(6).uuid(uuid).varint(-1).take(),
+        Writer().u8(6).uuid(uuid).u8(8).take(), Writer().u8(6).uuid(uuid).u8(0).u8(1).take(),
+        bytes({7, 0}), bytes({3}),
+    };
+    probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+        for (const auto& packet : bad) {
+            Client client{co_await pace::tcp::connect(endpoint), 256};
+            co_await receive_resource(client, 772, false, required_offer);
+            const auto request = protocol::encode_frame(packet, 256);
+            co_await client.socket.write_all(request);
+            const auto disconnect = co_await client.next();
+            protocol::Reader reader(disconnect);
+            require(reader.u8() == 2 && protocol::nbt::read_network(reader) == protocol::nbt::text("Invalid configuration") &&
+                    !reader.remaining(), "ordinary malformed configuration response");
+            co_await client.closed();
+        }
+        require(host.joins.empty(), "invalid responses do not admit");
+    });
+    config.resource_pack->sha1 = "bad";
+    bool rejected = false;
+    try {
+        const auto& b = **contracts::BundleRegistry::find(config.version);
+        net::Login invalid(b, config);
+    } catch (const std::invalid_argument&) {
+        rejected = true;
+    }
+    require(rejected, "direct invalid listener options rejected at startup");
+}
+
+CIRCUIT_TEST("resource pack responses are isolated across simultaneous encrypted clients") {
+    net::ListenerConfig config{.compression_threshold = 1, .resource_pack = local_resource(true)};
+    config.verify_session = [](const auth::login_request&) -> pace::task<Verification> { co_return verified_profile(); };
+    probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+        Client first{co_await pace::tcp::connect(endpoint), 1};
+        Client second{co_await pace::tcp::connect(endpoint), 1};
+        for (auto* client : {&first, &second}) {
+            co_await exchange(*client, 772, true);
+            co_await accepted(*client, 772, true);
+            co_await send_encrypted(*client, choose_core(*client, 772, false));
+            co_await client->registries(772, false, false);
+            const auto pack = co_await client->next();
+            require(storage::sha256_hex(pack) == required_offer, "shared offer with independent cipher states");
+        }
+        const auto id = config.resource_pack->id;
+        co_await send_encrypted(first, disposition(first, id, 3));
+        co_await send_encrypted(second, disposition(second, id, 1));
+        const auto refusal = co_await second.next();
+        require(storage::sha256_hex(refusal) == required_disconnect, "decline closes the second connection only");
+        co_await second.closed();
+        co_await send_encrypted(first, disposition(first, id, 0));
+        const auto finish = co_await first.next();
+        require(finish == bytes({3}) && host.joins.empty(), "only the first connection can still join");
+        co_await send_encrypted(first, first.frame(Writer().varint(3)));
+        co_await first.closed();
+        require(host.joins.size() == 1 && host.joins[0].identity.verified, "verified first peer admitted");
+    });
+}
+
+CIRCUIT_TEST("resource pack replies require an active offer only when the listener is configured") {
+    for (const bool enabled : {false, true}) {
+        net::ListenerConfig config{.offline_login = true};
+        if (enabled) config.resource_pack = local_resource(false);
+        probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(endpoint), 256};
+            co_await client.login(772);
+            const auto early = disposition(client, local_resource(false).id, 0);
+            co_await client.socket.write_all(early);
+            if (enabled) {
+                const auto disconnect = co_await client.next();
+                require(!disconnect.empty() && disconnect.front() == std::byte{2}, "cannot claim an unsent pack");
+                co_await client.closed();
+                require(host.joins.empty(), "no handoff without selection");
+            } else {
+                const auto selection = choose_core(client, 772, false);
+                co_await client.socket.write_all(selection);
+                co_await client.registries(772, false);
+                const auto ack = client.frame(Writer().varint(3));
+                co_await client.socket.write_all(ack);
+                co_await client.closed();
+                require(host.joins.size() == 1, "an unused known packet keeps its previous behavior");
+            }
+        });
+    }
+}
 
 CIRCUIT_TEST("encrypted login authenticates the server digest and preserves profile properties across compression") {
     for (const int version : {769, 772}) {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "../src/net/resource_pack.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/data/packs.hpp>
@@ -31,6 +32,14 @@ struct Config {
     std::string builtin_pack{};
     std::string flat_biome{"minecraft:plains"};
     std::optional<gameplay::VoidPreset> void_preset{};
+
+    // Keep the raw properties independent so the order in the file is immaterial.
+    struct ClientPack {
+        std::optional<std::string> url, id, sha1, prompt;
+        std::optional<bool> required;
+        [[nodiscard]] std::optional<net::ResourcePackOffer> resolve() const;
+    };
+    ClientPack client_pack{};
 
     void set(std::string_view key, const std::string& value);
     [[nodiscard]] const contracts::VersionBundle& bundle() const;

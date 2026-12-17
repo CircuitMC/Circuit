@@ -192,9 +192,10 @@ Bytes Wire::system_chat(const nbt::Tag& text, bool overlay) const {
     w.boolean(overlay);
     return packet(id_->system_chat, w);
 }
-Bytes Wire::player_info_add(const std::vector<PlayerListEntry>& players) const {
+Bytes Wire::player_info_add(const std::vector<PlayerListEntry>& players, bool initialize) const {
     Writer w;
-    w.u8(0x01 | 0x04 | 0x08 | 0x10); // add player, game mode, listed, latency
+    constexpr auto basic = 0x01 | 0x04 | 0x08 | 0x10; // add player, game mode, listed, latency
+    w.u8(initialize ? 0xff : basic);
     w.varint(static_cast<std::int32_t>(players.size()));
     for (const auto& p : players) {
         w.uuid(p.uuid).string(p.name, 16).varint(static_cast<std::int32_t>(p.properties.size()));
@@ -202,9 +203,14 @@ Bytes Wire::player_info_add(const std::vector<PlayerListEntry>& players) const {
             w.string(prop.name, 64).string(prop.value).boolean(prop.signature.has_value());
             if (prop.signature) w.string(*prop.signature, 1024);
         }
+        if (initialize) w.boolean(false); // no signed chat session
         w.varint(p.game_mode).boolean(p.listed).varint(p.latency);
+        if (initialize) w.boolean(false).varint(0).boolean(p.show_hat); // no custom display name, default order
     }
     return packet(id_->player_info_update, w);
+}
+Bytes Wire::player_info_hat(Uuid player, bool visible) const {
+    return packet(id_->player_info_update, Writer().u8(0x80).varint(1).uuid(player).boolean(visible));
 }
 Bytes Wire::player_info_game_mode(Uuid player, std::int32_t game_mode) const {
     Writer w;

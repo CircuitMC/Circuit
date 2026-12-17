@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "animal_summon.hpp"
-#include <charconv>
-#include <cmath>
-#include <string>
+#include "summon_arguments.hpp"
 
 namespace circuit::view {
 using namespace contracts;
@@ -16,21 +14,7 @@ std::optional<AnimalSpecies> summon_species(std::string_view name) {
 }
 
 namespace {
-bool coordinate(std::string_view token, double& v, bool center) {
-    if (token.empty() || token.find_first_not_of("-.0123456789") != std::string_view::npos) return false;
-    const auto [end, error] = std::from_chars(token.data(), token.data() + token.size(), v, std::chars_format::fixed);
-    if (error != std::errc{} || end != token.data() + token.size() || !std::isfinite(v)) return false;
-    if (center && !token.contains('.')) v += 0.5;
-    return true;
-}
-
-bool timer(std::string_view token, std::int32_t& v) {
-    if (token.empty()) return false;
-    const auto digits = token.substr(token.starts_with('-') ? 1 : 0);
-    if (digits.size() > 1 && digits.starts_with('0')) return false;
-    const auto [end, error] = std::from_chars(token.data(), token.data() + token.size(), v);
-    return error == std::errc{} && end == token.data() + token.size();
-}
+using summon_arguments::timer;
 
 std::string_view trim(std::string_view field) {
     while (field.starts_with(' ')) field.remove_prefix(1);
@@ -74,18 +58,10 @@ bool attributes(SpawnAnimal& spawn, bool modern, std::string_view data) {
 
 std::optional<SpawnAnimal> stationary_summon(const VersionBundle& bundle, AnimalSpecies species,
                                              std::span<const std::string_view> arguments) {
-    if (arguments.size() < 4) return {};
-    SpawnAnimal spawn{.species = species, .position = {}};
-    auto& pos = spawn.position;
-    if (!coordinate(arguments[0], pos.x, true) || !coordinate(arguments[1], pos.y, false) ||
-        !coordinate(arguments[2], pos.z, true) || !within_border(pos) || !bundle.world.contains_position_y(pos.y))
-        return {};
-    std::string data(arguments[3]);
-    for (auto part : arguments.subspan(4)) {
-        data += ' ';
-        data += part;
-    }
-    if (!attributes(spawn, bundle.protocol == 772, data)) return {};
+    const auto input = summon_arguments::parse(bundle, arguments);
+    if (!input) return {};
+    SpawnAnimal spawn{.species = species, .position = input->position};
+    if (!attributes(spawn, bundle.protocol == 772, input->data)) return {};
     return spawn;
 }
 
