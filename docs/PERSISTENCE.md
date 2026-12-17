@@ -21,10 +21,13 @@ Only a v14 player history can use the following additional commands. The WAL and
 | 61 | Block break with a wear stream | The break and an initial 64-bit random state |
 | 62 | Operator placement | The block, coordinates and optional generation guard as in a direct write |
 | 63 | Operator item summon | Position, three launch velocities, an ordinary stack, pickup delay and age, including zero counters |
+| 64 | Use an animal | Player UUID, current 64-bit simulation entity ID and hand byte (0 main, 1 offhand) |
 
 The simulation checks the item actually equipped after earlier inputs. A zero state is a real stream. It cannot be combined with an explicit exemption. Existing tags for a use or break retain the recorded outcome. A command placement can schedule an observer pulse on a repeated write. The direct input used by fixtures retains its prior semantics. These records describe the engine interface. See [server commands](SERVER.md) for the exposed subset.
 
 Tag 63 selects the release-specific initial state for an item summoned through a command. Each launch velocity is a finite double between -1 and 1, inclusive. Inputs must normalize negative zero to positive zero. A negative zero in this record is invalid. The launch range is a Circuit input limit. Only ordinary, undamaged stacks with no component patch are supported, up to 64 items and subject to the individual registry limit. The reference controls retained two oak boats, 17 buckets and 65 clay balls in a single item and changed explicit zero counts to one. Circuit rejects these inputs. In the dry controls, Java 1.21.4 starts with Health 0 and Fire 0. Fire becomes -1 on the first actual item step. Java 1.21.8 starts with Health 5 and Fire 0. Tags 3 and 22 keep their existing direct-spawn behavior.
+
+Tag 64 stores a resolved target. Network entity numbers and client posture flags are never written. Replay checks the effective posture at this point in the ordered inputs and reads the current inventory. A reloaded entity with a different simulation ID does not accept a stale interaction. Milk uses the existing inventory and ordinary item formats.
 
 The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
 

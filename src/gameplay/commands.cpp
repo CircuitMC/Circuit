@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <functional>
+#include <numbers>
 
 namespace circuit::gameplay {
 namespace {
@@ -245,6 +246,89 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         }
         with_entity(target, state);
         if (second) with_entity(second->first, second->second);
+    };
+}
+
+// Keep this launch independent of level, animal and tool draws. The measured
+// throws constrain the direction and spread, not the server's random stream.
+void drop_milk(RuleContext& ctx, Vec3 position, float yaw, float pitch, std::uint64_t seed) {
+    LevelRandom launch(static_cast<std::int64_t>(seed));
+    const double radians = std::numbers::pi / 180;
+    const double speed = 0.3 * std::cos(pitch * radians);
+    const double angle = 2 * std::numbers::pi * launch.next_double();
+    const double spread = 0.02 * launch.next_double();
+    Entity drop;
+    drop.position = position;
+    drop.velocity = {-std::sin(yaw * radians) * speed + std::cos(angle) * spread,
+                     0.1 - 0.3 * std::sin(pitch * radians) + 0.2 * (launch.next_double() - 0.5),
+                     std::cos(yaw * radians) * speed + std::sin(angle) * spread};
+    drop.item().stack = {items::milk_bucket, 1};
+    drop.item().pickup_delay = 40;
+    drop.item().fire = ctx.bundle().schema.content_release == "1.21.4" ? -1 : 0;
+    drop.item().rotation.yaw = launch.next_float() * 360.0f;
+    detail::keep_random(drop, launch);
+    detail::record_spawn(ctx, ctx.spawn_entity(drop), drop);
+}
+
+Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPoses* poses, std::uint64_t admission) {
+    if (!poses) return std::unexpected(ErrorCode::not_usable);
+    const auto presence = ctx.presence_of(c.player);
+    if (!presence || presence->spectator) return std::unexpected(ErrorCode::not_usable);
+    const auto pose = poses->get(c.player).pose.id();
+    if (pose != 0 && pose != 5) return std::unexpected(ErrorCode::unsupported);
+    const auto* cow = ctx.peek_entity(c.target);
+    if (!cow || cow->returns || cow->kind != EntityKind::cow || !cow->animal().no_gravity ||
+        !cow->animal().timers.no_ai || cow->animal().timers.age < 0)
+        return std::unexpected(ErrorCode::not_usable);
+    if (auto ok = check_loaded(ctx, contracts::block_of(cow->position)); !ok) return std::unexpected(ok.error());
+    const auto box = detail::entity_box(*cow);
+    const auto* inv = ctx.peek_player(c.player);
+    if (!inv || !inv->avatar) return std::unexpected(ErrorCode::not_usable);
+    const auto& a = *inv->avatar;
+    if (a.living.dead || a.living.health <= 0 || a.dimension != ctx.dimension() || (a.game_mode != 0 && a.game_mode != 1) ||
+        a.position != presence->position || a.held > 8 || a.held != presence->held)
+        return std::unexpected(ErrorCode::not_usable);
+    const bool creative = a.game_mode == 1;
+    const std::uint8_t selected = contracts::hotbar_first + a.held;
+    const auto slot = c.hand ? contracts::offhand_slot : selected;
+    const auto& held = inv->slots[slot];
+    if (held.item != items::bucket || !valid_stack(held) || held.damage || !held.components.empty())
+        return std::unexpected(ErrorCode::not_usable);
+
+    // Eye height and actor dimensions are widened from floats. Exact
+    // equality at the nearest point is out of reach in both modes.
+    const Vec3 eye{a.position.x, a.position.y + (pose == 5 ? 1.27f : 1.62f), a.position.z};
+    const auto dx = eye.x - std::clamp(eye.x, box.min_x, box.max_x);
+    const auto dy = eye.y - std::clamp(eye.y, box.min_y, box.max_y);
+    const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
+    if (dx * dx + dy * dy + dz * dz >= (creative ? 64.0 : 36.0)) return std::unexpected(ErrorCode::not_usable);
+
+    const ItemStack milk{items::milk_bucket, 1};
+    if (creative) {
+        const auto carried = std::span(inv->slots).subspan(9);
+        const bool duplicate = std::ranges::find(carried, milk) != carried.end();
+        return [&ctx, c, selected, duplicate, milk] {
+            if (!duplicate) detail::add_to_player(ctx, ctx.player(c.player), milk, selected);
+        };
+    }
+    const bool drops = held.count > 1 && !detail::player_has_room(*inv, milk, selected);
+    const Vec3 at{eye.x, eye.y - 0.3f, eye.z};
+    const auto yaw = a.yaw, pitch = a.pitch;
+    if (drops) {
+        if (!ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
+        if (auto ok = check_loaded(ctx, contracts::block_of(at)); !ok) return std::unexpected(ok.error());
+    }
+    return [&ctx, c, slot, selected, milk, drops, at, yaw, pitch, admission] {
+        auto& inventory = ctx.player(c.player);
+        auto& bucket = inventory.slots[slot];
+        const bool replace = bucket.count == 1;
+        if (replace) bucket = milk;
+        else --bucket.count;
+        detail::record_slot(ctx, inventory, slot);
+        if (drops) {
+            const auto seed = Rng::derive_seed({ctx.now(), admission, c.player.hi, c.player.lo, c.target.value, c.hand});
+            drop_milk(ctx, at, yaw, pitch, seed);
+        } else if (!replace) detail::add_to_player(ctx, inventory, milk, selected);
     };
 }
 
@@ -925,7 +1009,7 @@ void player_death(RuleContext& ctx, contracts::PlayerKey key, const PlayerAvatar
     plan(ctx, contracts::LoseExperience{key, a.position, a.game_mode != 3}).value()();
 }
 
-void apply_command(RuleContext& ctx, const contracts::Command& command) {
+void apply_command(RuleContext& ctx, const contracts::Command& command, const AvatarPoses* poses) {
     if (!contracts::supports_extension(command, ctx.bundle().rules->id)) {
         ctx.record(TraceKind::command_rejected, {}, command.admission, static_cast<std::uint64_t>(ErrorCode::unsupported));
         return;
@@ -949,7 +1033,10 @@ void apply_command(RuleContext& ctx, const contracts::Command& command) {
             return;
         }
     }
-    const auto planned = std::visit([&](const auto& body) { return plan(ctx, body); }, command.body);
+    const auto planned = std::visit(overloaded{
+        [&](const contracts::PlayerUseAnimal& body) { return plan(ctx, body, poses, command.admission); },
+        [&](const auto& body) { return plan(ctx, body); }
+    }, command.body);
     if (!planned) {
         ctx.record(TraceKind::command_rejected, {}, command.admission, static_cast<std::uint64_t>(planned.error()));
         return;

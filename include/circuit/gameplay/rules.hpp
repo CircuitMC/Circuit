@@ -14,9 +14,12 @@
 // is idle. Immediate reactions complete before the function returns.
 namespace circuit::gameplay {
 
+class AvatarPoses;
+
 // Applies one non-ticket command and records command_applied or
 // command_rejected. Ticket commands are executor-owned (see TicketSet).
-void apply_command(RuleContext& ctx, const contracts::Command& command);
+// Animal use requires the sampled pose from this tick.
+void apply_command(RuleContext& ctx, const contracts::Command& command, const AvatarPoses* poses = nullptr);
 
 void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& tick);
 // One chunk's random ticks (random_ticks.cpp): randomTickSpeed precipitation

@@ -571,7 +571,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
                 ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);
             else set_weather(weather_, *weather, weather_rng);
         } else {
-            apply_command(*ctx_, c);
+            apply_command(*ctx_, c, &poses);
             continue;
         }
         if (ticket_result) ctx_->record(TraceKind::command_applied, {}, c.admission, 0, 0);
