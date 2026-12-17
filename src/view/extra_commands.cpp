@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../server/functions.hpp"
 #include "animal_summon.hpp"
 #include "item_summon.hpp"
 #include "avatar.hpp"
@@ -23,23 +24,6 @@ using Words = std::vector<std::string_view>;
 bool integer(std::string_view token, std::int32_t& value) {
     const auto [end, ec] = std::from_chars(token.data(), token.data() + token.size(), value);
     return ec == std::errc{} && end == token.data() + token.size();
-}
-
-std::optional<BlockPos> position_arg(const Words& args, std::size_t first, BlockPos here) {
-    const auto coordinate = [&](std::int32_t& axis) {
-        auto token = args[first++];
-        const bool relative = token.starts_with('~');
-        if (relative) token.remove_prefix(1);
-        if (relative && token.empty()) return true;
-        std::int32_t offset;
-        if (!integer(token, offset)) return false;
-        const auto value = static_cast<std::int64_t>(offset) + (relative ? axis : 0);
-        if (!std::in_range<std::int32_t>(value)) return false;
-        axis = static_cast<std::int32_t>(value);
-        return true;
-    };
-    if (!coordinate(here.x) || !coordinate(here.y) || !coordinate(here.z) || !within_border(here)) return {};
-    return here;
 }
 
 nbt::Tag message(std::string key, std::initializer_list<std::string> values = {}) {
@@ -83,55 +67,8 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
     };
     const auto count = args.size();
     constexpr auto level = DimensionId::overworld;
-    if (action == "setblock" || action == "fill") {
-        const bool fill = action == "fill";
-        if (count != (fill ? 8u : 5u)) return false;
-        const auto here = block_of(p.position);
-        const auto a = position_arg(args, 1, here), b = fill ? position_arg(args, 4, here) : a;
-        if (!a || !b || !bundle_.world.contains_y(a->y) || !bundle_.world.contains_y(b->y)) return false;
-        const BlockPos low{std::min(a->x, b->x), std::min(a->y, b->y), std::min(a->z, b->z)};
-        const BlockPos high{std::max(a->x, b->x), std::max(a->y, b->y), std::max(a->z, b->z)};
-        const auto volume = std::int64_t{high.x - low.x + 1} * (high.z - low.z + 1) * (high.y - low.y + 1);
-        if (volume > 32768) return false;
-        auto name = std::string(args.back());
-        if (!name.contains(':')) name.insert(0, "minecraft:");
-        const bool placement = avatars();
-        auto block = mapping_.block(name);
-        if (!block && placement) {
-            // Complete only these placement states from the selected protocol's
-            // palette. Keep transient piston parts and trace notation explicit.
-            static constexpr std::string_view defaults[]{
-                "minecraft:chest", "minecraft:comparator", "minecraft:hopper", "minecraft:lever",
-                "minecraft:observer", "minecraft:piston", "minecraft:redstone_lamp", "minecraft:redstone_wire",
-                "minecraft:repeater", "minecraft:sticky_piston", "minecraft:trapped_chest", "minecraft:water", "minecraft:wheat",
-            };
-            const auto spec = evidence::parse_state(name);
-            if (!spec || std::ranges::find(defaults, spec->id) == std::end(defaults)) return false;
-            const auto state = tables_.state_id(spec->id, spec->properties);
-            if (!state) return false;
-            const auto full = tables_.notation(*state);
-            if (!full) return false;
-            block = mapping_.block(*full);
-        }
-        if (!block) return false;
-        // Validate the complete box before admission. The queue may already
-        // contain writes at these coordinates from this same input batch.
-        std::vector<std::uint64_t> admitted;
-        for (auto y = low.y; y <= high.y; ++y) {
-            for (auto z = low.z; z <= high.z; ++z) {
-                for (auto x = low.x; x <= high.x; ++x) {
-                    const BlockPos pos{x, y, z};
-                    const auto id = commands_.admit(SetBlock{pos, block->raw(), {}, placement}, level);
-                    if (!id) {
-                        for (auto previous : admitted) commands_.cancel(previous);
-                        return false;
-                    }
-                    admitted.push_back(*id);
-                }
-            }
-        }
-        return true;
-    }
+    if (action == "setblock" || action == "fill")
+        return server::enqueue_placement(args, block_of(p.position), bundle_, commands_);
     if (action == "summon") {
         if (count < 5) return false;
         if (args[1] == "item" || args[1] == "minecraft:item") {

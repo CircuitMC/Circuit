@@ -2,10 +2,12 @@
 #include "sessions.hpp"
 #include "difficulty.hpp"
 #include "avatar.hpp"
+#include "../server/server_data.hpp"
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <format>
 #include <numbers>
 #include <ranges>
 #include <stdexcept>
@@ -46,20 +48,6 @@ protocol::nbt::Tag seed_reply(std::int64_t seed, bool modern) {
 }
 
 using Words = std::vector<std::string_view>;
-
-Words split(std::string_view text) {
-    Words words;
-    while (!text.empty()) {
-        const auto start = text.find_first_not_of(' ');
-        if (start == std::string_view::npos) break;
-        text.remove_prefix(start);
-        const auto end = text.find(' ');
-        words.push_back(text.substr(0, end));
-        if (end == std::string_view::npos) break;
-        text.remove_prefix(end);
-    }
-    return words;
-}
 
 template<class T>
 bool number(std::string_view text, T& value) {
@@ -212,7 +200,21 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         for (auto field : std::views::split(text, ' ')) fields.emplace_back(field.begin(), field.end());
         return calendar_command(sender, fields, out, engine);
     }
-    const auto args = split(text);
+    const auto args = server::command_words(text);
+    if (!args.empty() && args.front() == "function") {
+        const auto fail = [&](std::string_view reason) {
+            out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(std::string(reason), "red")));
+        };
+        if (args.size() != 2) return fail("Expected one function name.");
+        if (!config_.data) return fail("No function data is loaded.");
+        const auto& data = *config_.data;
+        const auto count = data.functions.enqueue(args[1], block_of(sender.position), bundle_, data.fingerprint(),
+                                                  game_rules_, commands_);
+        if (!count) return fail(count.error());
+        out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(
+            std::format("Queued {} block writes for function {}.", *count, args[1]), "gray")));
+        return;
+    }
     if (extra_command(sender, args, out, engine)) return;
     if (args.empty()) return;
     const auto target = [&](std::string_view name) -> Player* {

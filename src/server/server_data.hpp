@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "functions.hpp"
 #include "loot_compiler.hpp"
 #include "recipe_book.hpp"
 #include "recipe_compiler.hpp"
@@ -36,6 +37,7 @@ struct ServerData {
     // The recipe book and the advancements that unlock its recipes; null
     // without data packs.
     std::shared_ptr<const RecipeBook> recipe_book;
+    Functions functions; // validated external pack functions, invoked only through local commands
     [[nodiscard]] const std::string& fingerprint() const;
 
     // Empty on the default path. The pack fingerprint identifies the whole

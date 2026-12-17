@@ -732,6 +732,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
             out.tags.push_back(std::move(numbered));
         }
+        out.functions = Functions::compile(bundle, *packs);
         auto game = std::make_shared<gameplay::GameData>();
         game->fingerprint = packs->fingerprint();
         game->block_tools = block_tools(*packs, bundle.schema.content_release);
@@ -1242,6 +1243,10 @@ std::string describe(const ServerData& data) {
     for (const auto& p : data.packs->packs()) out += std::format("pack {}: {} files from {} (SHA-256 {})\n", p.name, p.files, p.origin, p.sha256);
     out += std::format("fingerprint {}\n", data.fingerprint());
     for (const auto& [registry, tags] : data.packs->tags()) out += std::format("tags {}: {}\n", registry, tags.size());
+    if (data.packs->resources("function")) {
+        out += std::format("functions available: {}\n", data.functions.size());
+        for (const auto& note : data.functions.notes()) out += std::format("note: {}\n", note);
+    }
     for (const auto* kind : {"enchantment", "loot_table", "recipe"})
         if (const auto* r = data.packs->resources(kind)) out += std::format("resources {}: {}\n", kind, r->size());
     out += std::format("registries sent: {}; tag registries sent: {}\n", data.registries.size(), data.tags.size());
