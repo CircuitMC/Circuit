@@ -518,3 +518,215 @@ CIRCUIT_TEST("view distance retires a hidden item and reintroduces it only after
         c.spawn(again[34], 51, scene.entities.front(), {saved.high, saved.low});
     }
 }
+
+namespace {
+// Independent packet fields observed in both versions. Only an actual
+// birth has a second metadata snapshot and a delayed movement attribute.
+struct AnimalPackets {
+    EntityKind kind;
+    std::int32_t type;
+    float health, speed;
+    std::array<std::int16_t, 6> dy;
+    bool later;
+
+    Entity animal(std::int32_t age, double y = -60) const {
+        Entity e(kind);
+        e.id = first;
+        e.uuid = saved;
+        e.position = {2.5, y, 1.5};
+        e.animal().timers = {age, 0, kind == EntityKind::chicken ? std::optional{6800} : std::nullopt, true};
+        e.animal().no_gravity = true;
+        return e;
+    }
+
+    Bytes attributes(std::int32_t id) const {
+        return protocol::Writer().varint(0x7c).varint(id).varint(1).varint(later ? 22 : 21)
+            .f64(speed).varint(0).take();
+    }
+    Bytes movement(std::int32_t id, std::int16_t delta) const {
+        return protocol::Writer().varint(later ? 0x2e : 0x2f).varint(id).i16(0).i16(delta).i16(0).u8(0).take();
+    }
+    Bytes adult(std::int32_t id) const {
+        return protocol::Writer().varint(later ? 0x5c : 0x5d).varint(id).u8(16).u8(8).u8(0).u8(255).take();
+    }
+    std::vector<Bytes> appearance(const Entity& e, std::int32_t id, bool birth) const {
+        const auto spawn = protocol::Writer().varint(1).varint(id).uuid({e.uuid.high, e.uuid.low}).varint(type)
+            .f64(e.position.x).f64(e.position.y).f64(e.position.z)
+            .i8(0).i8(0).i8(0).varint(0).i16(0).i16(0).i16(0).take();
+        protocol::Writer w;
+        w.varint(later ? 0x5c : 0x5d).varint(id).u8(5).u8(8).u8(1).u8(9).u8(3).f32(health).u8(15).u8(0).u8(1);
+        if (e.animal().timers.age < 0) w.u8(16).u8(8).u8(1);
+        const auto metadata = w.u8(255).take();
+        const Bytes delimiter{std::byte{0}};
+        if (birth) return {delimiter, spawn, metadata, delimiter, movement(id, 0), metadata};
+        return {delimiter, spawn, metadata, attributes(id), delimiter};
+    }
+};
+
+std::array<AnimalPackets, 3> animal_packets(const VersionBundle& bundle) {
+    const bool later = bundle.protocol == 772;
+    return {{
+        {EntityKind::chicken, 25, 4, 0.25F, {-717, -716, -717, -717, -717, -717}, later},
+        {EntityKind::cow, 28, 10, 0.2F, {-1434, -1433, -1434, -1434, -1434, -1434}, later},
+        {EntityKind::sheep, later ? 106 : 104, 8, 0.23F, {-1331, -1331, -1331, -1332, -1332, -1332}, later},
+    }};
+}
+
+struct AnimalView {
+    explicit AnimalView(const VersionBundle& bundle) : scene(bundle), view(bundle, 50), c(bundle) {
+        view.allocate_shared();
+        view.join(c.connect(), camera(2.5, 5));
+        view.allocate_shared();
+        view.join(c.connect(), camera(2.5, 5), nullptr, net::RegistryLayout::minimal);
+        view.publish(scene, c.out);
+        require(c.take(a).size() == 4 && c.take(b).size() == 4, "both clients received the empty column");
+    }
+
+    void both(const std::vector<Bytes>& expected) {
+        const auto left = c.take(a), right = c.take(b);
+        require(left == expected && right == expected, "exact ordered packets in both registry layouts");
+    }
+
+    Scene scene;
+    EntityView view;
+    Client c;
+};
+} // namespace
+
+CIRCUIT_TEST("stationary animal births separate initial metadata from active ticks and cooldown") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        for (const auto& p : animal_packets(bundle)) {
+            for (int age : {-2, 0, 3}) {
+                AnimalView s(bundle);
+                auto& e = s.scene.entities.emplace_back(p.animal(age));
+                s.view.announce(world, e, s.c.out);
+                s.both(p.appearance(e, 3, true));
+                s.view.publish(s.scene, s.c.out);
+                s.both({});
+                for (int step = 1; step <= 4; ++step) {
+                    e.animal().timers = animal::tick(e.animal().timers).value().timers;
+                    s.scene.changed({first});
+                    s.view.publish(s.scene, s.c.out);
+                    require(s.scene.reads == 1, "one shared snapshot for two viewers");
+                    if (step == 1) s.both({p.attributes(3)});
+                    else if (age == -2 && step == 2) s.both({p.adult(3)});
+                    else s.both({});
+                }
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("stationary animals announce mature position before age and first attributes") {
+    // Include two negative half-unit ties, which distinguish floor(x + 0.5)
+    // from rounding away from zero or to the nearest even integer.
+    constexpr std::array ys{-53., -53.1, -53.5, -53.999875, -53.0001220703125, -53.0003662109375};
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        for (const auto& p : animal_packets(bundle)) {
+            for (std::size_t i = 0; i < ys.size(); ++i) {
+                AnimalView s(bundle);
+                auto& e = s.scene.entities.emplace_back(p.animal(-1, ys[i]));
+                s.view.announce(world, e, s.c.out);
+                s.both(p.appearance(e, 3, true));
+                e.animal().timers.age = 0;
+                e.position.y -= animal::dimensions(*animal_species(e.kind), 0)->height / 4;
+                s.scene.changed({first});
+                s.view.publish(s.scene, s.c.out);
+                s.both({p.movement(3, p.dy[i]), p.adult(3), p.attributes(3)});
+                s.scene.changed({first});
+                s.view.publish(s.scene, s.c.out);
+                s.both({});
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("stationary animal snapshots on restore and re-entry contain only the current age") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        for (const auto& p : animal_packets(bundle)) {
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(p.animal(-1));
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both(p.appearance(e, 3, false));
+            s.view.move(b, camera(14.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})} &&
+                    !s.view.resolve(b, 3) && s.view.resolve(a, 3) == EntityView::Target{world, first},
+                    "only the departing viewer forgets the animal");
+            e.animal().timers.age = 0;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a) == std::vector<Bytes>{p.adult(3)} && s.c.take(b).empty(), "no update outside tracking range");
+            s.view.move(b, camera(2.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a).empty() && s.c.take(b) == p.appearance(e, 3, false) &&
+                    s.view.resolve(b, 3) == EntityView::Target{world, first}, "complete current appearance on re-entry");
+
+            AnimalView restored(bundle);
+            restored.scene.entities = {e};
+            restored.scene.changed({first});
+            restored.view.publish(restored.scene, restored.c.out);
+            restored.both(p.appearance(e, 3, false));
+            restored.scene.changed({first});
+            restored.view.publish(restored.scene, restored.c.out);
+            restored.both({});
+        }
+    }
+}
+
+CIRCUIT_TEST("stationary animal pending attributes cannot cross retirements or repeat on re-entry") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        const auto kinds = animal_packets(bundle);
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(kinds[0].animal(-1));
+        s.view.announce(world, e, s.c.out);
+        s.both(kinds[0].appearance(e, 3, true));
+        require(!s.view.retire({world, first}, s.c.out, std::nullopt), "retire all old mappings");
+        s.both({s.c.wire.remove_entities({3})});
+        e = kinds[1].animal(-1);
+        ++e.uuid.low;
+        s.view.announce(world, e, s.c.out);
+        s.both(kinds[1].appearance(e, 4, true));
+        s.view.move(b, camera(14.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({4})},
+                "retire one viewer before the first active tick");
+        s.view.move(b, camera(2.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).empty() && s.c.take(b) == kinds[1].appearance(e, 4, false), "current state cancels deferred attributes");
+        e.animal().timers.age = 0;
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a) == std::vector<Bytes>{kinds[1].adult(4), kinds[1].attributes(4)} &&
+                s.c.take(b) == std::vector<Bytes>{kinds[1].adult(4)}, "each live number receives its own attributes once");
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        s.both({});
+    }
+}
+
+CIRCUIT_TEST("stationary animal departures keep unrelated entity removal batches intact") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(v);
+        const auto kinds = animal_packets(bundle);
+        AnimalView s(bundle);
+        auto second = kinds[2].animal(2);
+        second.id = {first.value + 1};
+        ++second.uuid.low;
+        second.position.x += 2;
+        s.scene.entities = {kinds[0].animal(-3), second, item({first.value + 2}, 2.5), item({first.value + 3}, 2.5)};
+        s.scene.changed({first, second.id, {first.value + 2}, {first.value + 3}});
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).size() == 14 && s.c.take(b).size() == 14, "two animal bundles and two item snapshots");
+        s.view.move(b, camera(14.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        const std::vector<Bytes> gone{s.c.wire.remove_entities({3}), s.c.wire.remove_entities({4}),
+                                      s.c.wire.remove_entities({5, 6})};
+        require(s.c.take(a).empty() && s.c.take(b) == gone, "separate animal removals and one item batch");
+    }
+}

@@ -46,7 +46,8 @@ public:
     std::int32_t allocate(net::ConnId id);
     // Call before joining the first persistent player, then once per join.
     std::int32_t allocate_shared();
-    void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out);
+    // A load or a returning viewer receives a complete current snapshot.
+    void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out, bool born = true);
     // Drop all references now. Return the collector's old network ID
     // for later publication only if the item was still visible.
     using Removal = std::pair<net::ConnId, std::int32_t>;
@@ -59,6 +60,7 @@ public:
     [[nodiscard]] std::optional<std::int32_t> network_id(net::ConnId id, Target target) const;
 
 private:
+    enum class AnimalState : std::uint8_t { none, awaiting_speed, current };
     struct Candidate {
         std::int32_t number{};
         bool visible{};
@@ -66,6 +68,7 @@ private:
         contracts::ItemStack stack{};
         std::int32_t value{};
         bool grounded{};
+        AnimalState animal{};
     };
     struct Observer {
         net::ConnId id;
@@ -80,7 +83,14 @@ private:
 
     void unsubscribe(net::ConnId id, Target target);
     void clear(Observer& observer);
-    void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity, net::Outbox& out);
+    void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity, net::Outbox& out, bool born = false);
+
+    struct InitialSpeed {
+        net::ConnId viewer;
+        Target target;
+        std::int32_t number;
+        float speed;
+    };
 
     ChunkWatchers chunks_;
     server::Wire wire_;
@@ -94,6 +104,7 @@ private:
     // can reveal them even with no engine changes and no new chunk data.
     std::map<Target, std::set<net::ConnId>> subscribers_;
     std::map<Target, std::int32_t> pending_orb_values_;
+    std::vector<InitialSpeed> initial_speeds_;
     std::optional<contracts::Tick> published_;
 };
 
