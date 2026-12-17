@@ -223,6 +223,7 @@ struct Projection final : runtime::Engine {
         return none;
     }
     Result<BlockState> block(DimensionId, BlockPos) const override { return blocks::air(); }
+    std::optional<gameplay::Motion> piston_motion_at_start(DimensionId, BlockPos) const override { return std::nullopt; }
     Result<std::optional<BlockEntity>> block_entity(DimensionId, BlockPos) const override { return std::nullopt; }
     std::optional<runtime::ColumnSnapshot> column(ChunkKey) const override { throw std::logic_error("no new column"); }
     std::optional<PlayerInventory> player(PlayerKey key) const override { return world.player(key); }

@@ -79,6 +79,7 @@ struct Scene final : runtime::Engine {
     WorldDump dump() const override { throw std::logic_error("dump"); }
     const runtime::PersistenceChanges& persistence() const override { throw std::logic_error("persistence"); }
     Result<BlockState> block(DimensionId, BlockPos) const override { throw std::logic_error("block"); }
+    std::optional<gameplay::Motion> piston_motion_at_start(DimensionId, BlockPos) const override { return std::nullopt; }
     Result<std::optional<BlockEntity>> block_entity(DimensionId, BlockPos) const override { throw std::logic_error("block entity"); }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId, BlockPos) const override { throw std::logic_error("light"); }
 };
