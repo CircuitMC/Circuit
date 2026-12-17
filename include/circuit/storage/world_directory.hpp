@@ -35,6 +35,8 @@
 // it is destroyed. A second owner is refused before it touches the world.
 namespace circuit::storage {
 
+enum class WalMode { ordinary, prefixes };
+
 struct Recovery {
     Checkpoint checkpoint;
     std::vector<contracts::TickInput> inputs; // ticks after the checkpoint, in order
@@ -53,7 +55,7 @@ public:
     // Persistent rules require the namespace obtained independently of
     // this directory. Legacy rules may only open pre-identity histories.
     WorldDirectory(Filesystem& fs, Path root, std::string bundle_id, std::string rules_id,
-                   std::optional<entity::Uuid> expected_namespace = {});
+                   std::optional<entity::Uuid> expected_namespace = {}, WalMode mode = WalMode::ordinary);
 
     // Takes ownership of the directory, creating it if needed. The other
     // operations take it first themselves; calling this first only reports a
@@ -65,6 +67,11 @@ public:
     // An unreadable checkpoint may fall back to the previous one. All log
     // segments from the chosen checkpoint must be readable and consecutive.
     // After recovery, checkpoint the replayed state before appending.
+    // Prefix mode permits reading v14 histories with prefixes. Until
+    // checkpoint_with_prefix succeeds, ordinary v14 logs remain at 18.
+    // After that transition the manifest requires version 19. Each
+    // segment binds its world, generation, base tick and prior logged
+    // admission. Zero denotes an unknown predecessor at activation.
     std::expected<std::optional<Recovery>, std::string> recover();
 
     // A one-way switch on a recovered, exclusively held format 53 working
@@ -96,6 +103,19 @@ public:
     // describes the actual save, which always uses this checkpoint.
     Status checkpoint_columns(Checkpoint checkpoint, std::string* preparation_error = nullptr);
 
+    // Promote an active v14 column history once. Save the completed
+    // state at T and a nonempty input prefix for T+1 atomically. Only
+    // acknowledge the input after both publication and execution succeed.
+    Status checkpoint_with_prefix(Checkpoint checkpoint, const contracts::TickInput& first,
+                                  std::string* preparation_error = nullptr);
+
+    // Format of the selected history, including after recover(). As with
+    // last_tick(), call recover() after an ambiguous publication error.
+    [[nodiscard]] bool uses_prefix_wal() noexcept {
+        std::lock_guard lock(mutex_);
+        return manifest_ && manifest_->prefix_from.has_value();
+    }
+
     // After each logged tick, supply the complete persistence column set
     // (including deletions) from Engine::persistence(). If tracking is
     // absent or a tick was missed, the next save compares all content.
@@ -121,10 +141,19 @@ public:
     std::expected<PendingCheckpoint, std::string> begin_checkpoint(std::uint64_t tick);
     Status finish_checkpoint(const PendingCheckpoint& pending, std::span<const std::byte> encoded);
 
+    // Requires an explicitly enabled player column log. Durably append a
+    // nonempty prefix without advancing last_tick(). A subsequent append
+    // supplies just the remaining tail (possibly empty) of the same tick.
+    // On interruption, recover() closes the complete prefixes once as a
+    // normal tick and reports this in notes. Save before resuming.
+    Status append_prefix(const contracts::TickInput& input);
+
     // Appends one tick's input to the current segment. Ticks must follow the
     // last checkpoint or record without gaps. With `sync` the record is
     // durable when this returns. Rejected inputs leave the tick available
-    // for retry. An I/O error stops logging until the next checkpoint.
+    // for retry. In prefix mode, append failures with uncertain effects
+    // require recovery before any new save. In ordinary mode the next
+    // checkpoint can resume logging after an I/O error.
     Status append(const contracts::TickInput& input, bool sync);
 
     [[nodiscard]] bool logging() noexcept {
@@ -150,6 +179,8 @@ private:
         std::string checkpoint, checkpoint_sha;
         std::string previous, previous_sha;
         std::vector<std::string> segments;
+        std::optional<std::uint64_t> prefix_from{};
+        bool has_activation{};
     };
     std::expected<std::optional<Recovery>, std::string> recover_locked();
     std::string finish_preparation();
@@ -158,15 +189,30 @@ private:
     std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported,
                                                 std::map<contracts::ChunkKey, std::string>& columns,
                                                 std::set<std::string>& damaged) const;
+    struct Progress {
+        // Generation zero means no version 19 segment has been entered.
+        std::uint64_t admission{}, ordinal{}, base{}, generation{};
+        std::size_t commands{}, bytes{};
+        contracts::ReplayLimits remaining() const;
+        Status consume(const contracts::TickInput&, std::size_t encoded_size, bool prefix);
+    };
+    enum class SegmentKind { ordinary, activation, framed };
+    Status save_columns(Checkpoint, const contracts::TickInput* first, std::string* preparation_error);
+    Status encode_record(const contracts::TickInput&, bool prefix, bool framed, Progress&,
+                         std::vector<std::byte>& out) const;
+    Status append_record(const contracts::TickInput& input, bool sync, bool prefix);
     // Read complete records after `tick` and advance it. Report torn tails in notes.
     Status read_segment(const std::string& name, std::uint64_t& tick, std::vector<contracts::TickInput>& out,
-                        std::vector<std::string>& notes, std::set<std::string>& damaged) const;
+                        std::vector<std::string>& notes, std::set<std::string>& damaged,
+                        SegmentKind kind, Progress& progress) const;
     void remove_unreferenced(const Manifest& m, std::set<std::string> keep = {});
 
     Filesystem& fs_;
     Path root_;
     std::string bundle_id_, rules_id_;
     const std::optional<entity::Uuid> expected_namespace_;
+    const WalMode mode_;
+    Progress progress_;
     std::optional<Manifest> manifest_;
     bool column_layout_{}; // even after a fallback to the imported v1 snapshot
     std::map<contracts::ChunkKey, std::string> columns_; // the last recovered or written index

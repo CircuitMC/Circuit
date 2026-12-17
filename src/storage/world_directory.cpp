@@ -6,6 +6,7 @@
 #include <cstring>
 #include <exception>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <set>
 #include <sstream>
@@ -39,8 +40,18 @@ constexpr std::string_view manifest_file = "manifest";
 // positions and velocities as doubles instead of 1/4096 block units.
 constexpr std::string_view segment_prefix{"CIRCWAL", 7};
 constexpr char segment_format = 18; // v14 player inputs 49 through 58, extensions beginning at tag 59
+// Different magic prevents a flipped format bit (19 -> 18) from
+// exposing durable prefixes to legacy checksum-based tail recovery.
+constexpr std::string_view prefix_magic{"CIRCPFX", 7};
+constexpr char prefix_segment_format = 19;
+constexpr std::size_t tick_header = 8 + 4; // tick plus command count
+constexpr std::byte whole_kind{0}, prefix_kind{1}, tail_kind{2};
+// One kind, a segment-local ordinal, namespace, base tick and generation.
+// Admissions can have gaps after cancellation. Frame ordinals never do.
+constexpr std::size_t frame_identity = 1 + 5 * 8;
 constexpr char original_segment_format = 17;
 constexpr std::size_t segment_magic_size = 8;
+constexpr std::size_t framed_header_size = 52;
 constexpr contracts::ReplayLimits wal_limits{.max_bytes = 64u << 20, .max_commands_per_tick = 1u << 20};
 
 std::uint32_t crc32_of(std::span<const std::byte> data) {
@@ -59,10 +70,30 @@ std::uint64_t get(std::span<const std::byte> in, std::size_t at, int n) {
 }
 std::span<const std::byte> bytes_of(std::string_view s) { return std::as_bytes(std::span(s.data(), s.size())); }
 
-std::vector<std::byte> segment_header(std::uint64_t tick, bool players = false) {
+bool prefix_signature(std::span<const std::byte> bytes) {
+    return bytes.size() >= segment_magic_size &&
+           !std::memcmp(bytes.data(), prefix_magic.data(), prefix_magic.size()) &&
+           std::to_integer<char>(bytes[prefix_magic.size()]) == prefix_segment_format;
+}
+
+// Look only at an unconsumed ordinary record boundary. A complete frame
+// has two independent checks and a different layout from old CRC tails.
+bool misplaced_prefix(std::span<const std::byte> tail) {
+    if (prefix_signature(tail)) return true;
+    if (tail.size() < 12 + frame_identity + tick_header) return false;
+    const auto size = static_cast<std::size_t>(get(tail, 0, 4));
+    return size >= frame_identity + tick_header && size <= wal_limits.max_bytes + frame_identity &&
+           size <= tail.size() - 12 && (size ^ get(tail, 4, 4)) == UINT32_MAX &&
+           crc32_of(tail.subspan(12, size)) == get(tail, 8, 4);
+}
+
+std::vector<std::byte> segment_header(std::uint64_t tick, bool players = false, WalMode mode = WalMode::ordinary) {
     std::vector<std::byte> header(segment_magic_size);
-    std::memcpy(header.data(), segment_prefix.data(), segment_prefix.size());
-    header[segment_prefix.size()] = static_cast<std::byte>(players ? segment_format : original_segment_format);
+    const auto magic = mode == WalMode::prefixes ? prefix_magic : segment_prefix;
+    std::memcpy(header.data(), magic.data(), magic.size());
+    const auto format = mode == WalMode::prefixes ? prefix_segment_format :
+                        players ? segment_format : original_segment_format;
+    header[magic.size()] = static_cast<std::byte>(format);
     put64(header, tick);
     return header;
 }
@@ -100,12 +131,14 @@ std::string segment_name(std::uint64_t tick, std::uint64_t generation) {
 }
 
 WorldDirectory::WorldDirectory(Filesystem& fs, Path root, std::string bundle_id, std::string rules_id,
-                               std::optional<entity::Uuid> expected_namespace)
+                               std::optional<entity::Uuid> expected_namespace, WalMode mode)
     : fs_(fs), root_(std::move(root)), bundle_id_(std::move(bundle_id)), rules_id_(std::move(rules_id)),
-      expected_namespace_(expected_namespace) {}
+      expected_namespace_(expected_namespace), mode_(mode) {}
 
 Status WorldDirectory::acquire() {
     if (lock_) return {};
+    if (mode_ != WalMode::ordinary && (mode_ != WalMode::prefixes || rules_id_ != contracts::player_rules))
+        return std::unexpected("prefix logs require player rules");
     if (contracts::persistent_rules(rules_id_) != expected_namespace_.has_value() || expected_namespace_ == entity::Uuid{})
         return std::unexpected("world namespace does not match the requested rules");
     if (auto ok = fs_.create_directories(root_); !ok) return ok;
@@ -119,7 +152,16 @@ Status WorldDirectory::write_manifest(const Manifest& m) {
     std::string text = std::format("circuit-world {}\nbundle {}\nrules {}\ncheckpoint {} {}\n",
                                    m.checkpoint.starts_with("gen-") ? 2 : 1, bundle_id_, rules_id_, m.checkpoint, m.checkpoint_sha);
     if (!m.previous.empty()) text += std::format("previous {} {}\n", m.previous, m.previous_sha);
-    for (const auto& s : m.segments) text += std::format("wal {}\n", s);
+    for (const auto& s : m.segments) {
+        if (!m.prefix_from) {
+            text += std::format("wal {}\n", s);
+            continue;
+        }
+        const auto generation = parse_segment(s)->generation;
+        if (generation < *m.prefix_from) text += std::format("wal {}\n", s);
+        else if (generation == *m.prefix_from && m.has_activation) text += std::format("wal19 {} first\n", s);
+        else text += std::format("wal19 {}\n", s);
+    }
     const auto tmp = root_ / "manifest.tmp";
     if (auto ok = fs_.write_file(tmp, bytes_of(text)); !ok) return ok;
     if (auto ok = fs_.rename(tmp, root_ / manifest_file); !ok) return ok;
@@ -172,8 +214,22 @@ std::expected<std::optional<WorldDirectory::Manifest>, std::string> WorldDirecto
                 return std::unexpected(std::format("invalid manifest line `{}`", line));
             slot = a;
             (key == "checkpoint" ? m.checkpoint_sha : m.previous_sha) = b;
-        } else if (key == "wal") {
-            if (!parse_segment(a)) return std::unexpected(std::format("invalid manifest line `{}`", line));
+        } else if (key == "wal" || key == "wal19") {
+            const auto log = parse_segment(a);
+            if (!log) return std::unexpected(std::format("invalid manifest line `{}`", line));
+            if (key == "wal19") {
+                if (mode_ != WalMode::prefixes)
+                    return std::unexpected("WAL version 19 requires prefix mode");
+                std::string extra;
+                if ((!b.empty() && b != "first") || (words >> extra))
+                    return std::unexpected("invalid WAL version 19 declaration");
+                if (!m.prefix_from) {
+                    m.prefix_from = log->generation;
+                    m.has_activation = b == "first";
+                    if (!m.segments.empty() && !m.has_activation)
+                        return std::unexpected("missing WAL version 19 activation");
+                } else if (!b.empty()) return std::unexpected("unexpected second WAL activation");
+            } else if (m.prefix_from) return std::unexpected("ordinary log after WAL version 19");
             m.segments.push_back(a);
         } else if (!key.empty()) {
             return std::unexpected(std::format("unknown manifest line `{}`", line));
@@ -181,6 +237,8 @@ std::expected<std::optional<WorldDirectory::Manifest>, std::string> WorldDirecto
     }
     if (!header || !bundle || !rules || m.checkpoint.empty() || columns != m.checkpoint.starts_with("gen-") ||
         (!columns && m.previous.starts_with("gen-"))) return std::unexpected("incomplete manifest");
+    if (m.prefix_from && (!columns || !m.previous.starts_with("gen-")))
+        return std::unexpected("WAL version 19 requires a column generation");
     if (columns) {
         const auto current = *parse_checkpoint(m.checkpoint);
         if (m.segments.empty() || m.segments.back() != segment_name(current.tick, current.generation))
@@ -232,44 +290,143 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     return c;
 }
 
+// A fragmented tick is limited exactly like one ordinary TickInput.
+// Count its fixed header once. The last admission survives a closed tick.
+contracts::ReplayLimits WorldDirectory::Progress::remaining() const {
+    auto limits = wal_limits;
+    limits.max_bytes -= bytes;
+    limits.max_commands_per_tick -= commands;
+    return limits;
+}
+
+Status WorldDirectory::Progress::consume(const contracts::TickInput& input, std::size_t encoded_size, bool prefix) {
+    if (input.tick == 0 || (prefix && input.commands.empty()))
+        return std::unexpected("invalid tick or empty prefix");
+    if (encoded_size < tick_header || encoded_size > remaining().max_bytes ||
+        input.commands.size() > remaining().max_commands_per_tick)
+        return std::unexpected("fragmented tick exceeds log limits");
+    for (const auto& cmd : input.commands) {
+        if (cmd.admission <= admission || cmd.admission >= INT64_MAX)
+            return std::unexpected("invalid admission in prefix log");
+        // The application synthesizes the net spawn ticket at the end
+        // of an ordinary tick. A recovered prefix has no such tail.
+        if (const auto* rule = std::get_if<contracts::SetGameRule>(&cmd.body);
+            prefix && rule && rule->name == "spawnChunkRadius")
+            return std::unexpected("spawn ticket changes require a complete tick");
+        admission = cmd.admission;
+    }
+    commands = prefix ? commands + input.commands.size() : 0;
+    bytes = prefix ? bytes + encoded_size - tick_header : 0;
+    return {};
+}
+
 Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick, std::vector<contracts::TickInput>& out,
-                                    std::vector<std::string>& notes, std::set<std::string>& damaged) const {
+                                    std::vector<std::string>& notes, std::set<std::string>& damaged,
+                                    SegmentKind kind, Progress& progress) const {
     const auto data = fs_.read_file(root_ / name);
     if (!data) return std::unexpected(std::format("cannot read {}: {}", name, data.error()));
     const std::span<const std::byte> in(*data);
-    std::size_t at = segment_magic_size + 8;
+    const bool framed = kind != SegmentKind::ordinary;
+    std::size_t at = framed ? framed_header_size : segment_magic_size + 8;
     if (in.size() < at) {
+        if (framed || prefix_signature(in)) return std::unexpected("incomplete WAL version 19 header");
         notes.push_back(std::format("{} has an incomplete header", name));
         damaged.insert(name);
         return {};
     }
     const auto format = std::to_integer<char>(in[segment_prefix.size()]);
-    if (!std::equal(segment_prefix.begin(), segment_prefix.end(), reinterpret_cast<const char*>(in.data())) ||
-        format < 0 || format > segment_format || get(in, segment_magic_size, 8) != tick)
+    if (framed != (format == prefix_segment_format))
+        return std::unexpected("log header does not match the manifest format");
+    const auto magic = framed ? prefix_magic : segment_prefix;
+    if (!std::equal(magic.begin(), magic.end(), reinterpret_cast<const char*>(in.data())) ||
+        format < 0 || format > prefix_segment_format || get(in, segment_magic_size, 8) != tick)
         return std::unexpected(std::format("{} has an invalid header at tick {}", name, tick));
-    if ((format == segment_format) != (rules_id_ == contracts::player_rules))
+    if ((format >= segment_format) != (rules_id_ == contracts::player_rules))
         return std::unexpected("segment belongs to other player rules");
+    if (framed) {
+        const auto generation = parse_segment(name)->generation;
+        if (get(in, 48, 4) != crc32_of(in.first(48)) || get(in, 16, 8) != generation ||
+            get(in, 24, 8) != expected_namespace_->high || get(in, 32, 8) != expected_namespace_->low)
+            return std::unexpected(std::format("{}: invalid WAL version 19 identity or checksum", name));
+        // A selected activation can know more than its retained ordinary
+        // predecessor. A second framed segment must agree exactly, even if
+        // the intervening segment contained only a header.
+        const auto logged = get(in, 40, 8);
+        if (logged >= INT64_MAX || (kind != SegmentKind::activation && !logged) ||
+            logged < progress.admission || (progress.generation && logged != progress.admission))
+            return std::unexpected(std::format("{}: inconsistent WAL admission", name));
+        progress.admission = logged;
+        progress.ordinal = 0;
+        progress.base = tick;
+        progress.generation = generation;
+    }
     while (at < in.size()) {
-        if (in.size() - at < 8) break;
+        const auto available = in.size() - at;
+        if (available < 8) break;
         const auto length = static_cast<std::size_t>(get(in, at, 4));
-        const auto crc = static_cast<std::uint32_t>(get(in, at + 4, 4));
-        if (in.size() - at - 8 < length) break;
-        if (length > wal_limits.max_bytes) return std::unexpected(std::format("{}: oversized record after tick {}", name, tick));
-        const auto payload = in.subspan(at + 8, length);
-        if (crc32_of(payload) != crc) break;
-        // A record with a valid checksum is not a torn write: one that does not
-        // decode or does not continue the history means the log is corrupt.
-        auto input = contracts::decode_tick_input(payload, wal_limits, format >= 1, format >= 2, format >= 7, format == segment_format);
+        const std::size_t header = framed ? 12 : 8;
+        if (framed && ((length ^ get(in, at + 4, 4)) != UINT32_MAX ||
+                       length < tick_header + frame_identity || length > progress.remaining().max_bytes + frame_identity))
+            return std::unexpected(std::format("{}: invalid frame length after tick {}", name, tick));
+        if (available < header || available - header < length) break;
+        if (!framed && length > wal_limits.max_bytes) return std::unexpected(std::format("{}: oversized record after tick {}", name, tick));
+        const auto crc = static_cast<std::uint32_t>(get(in, at + header - 4, 4));
+        auto payload = in.subspan(at + header, length);
+        if (crc32_of(payload) != crc) {
+            if (framed) return std::unexpected(std::format("{}: invalid frame checksum after tick {}", name, tick));
+            break;
+        }
+        const bool prefix = framed && payload.front() == prefix_kind;
+        if (framed) {
+            if (kind == SegmentKind::activation && !progress.ordinal && !prefix)
+                return std::unexpected("WAL activation must begin with a command prefix");
+            const auto closing = progress.commands ? tail_kind : whole_kind;
+            if (!prefix && payload.front() != closing) return std::unexpected("unexpected WAL frame kind");
+            if (get(payload, 1, 8) != progress.ordinal ||
+                get(payload, 9, 8) != expected_namespace_->high || get(payload, 17, 8) != expected_namespace_->low ||
+                get(payload, 25, 8) != progress.base || get(payload, 33, 8) != progress.generation)
+                return std::unexpected(std::format("{}: misplaced WAL frame {}", name, progress.ordinal));
+            ++progress.ordinal;
+            payload = payload.subspan(frame_identity);
+        }
+        // A record with a valid checksum is not a torn write.
+        auto input = contracts::decode_tick_input(payload, framed ? progress.remaining() : wal_limits,
+                                                  format >= 1, format >= 2, format >= 7, format >= segment_format);
         if (!input) return std::unexpected(std::format("{}: undecodable record after tick {}: {}", name, tick, contracts::error_name(input.error())));
         if (!contracts::supports_extensions(input->commands, rules_id_))
             return std::unexpected(std::format("{}: unsupported command after tick {}", name, tick));
         if (input->tick != tick + 1)
             return std::unexpected(std::format("{}: record for tick {} after tick {}", name, input->tick, tick));
-        tick = input->tick;
-        out.push_back(std::move(*input));
-        at += 8 + length;
+        const bool continuation = progress.commands != 0;
+        if (framed) {
+            if (auto ok = progress.consume(*input, payload.size(), prefix); !ok) return ok;
+        } else if (mode_ == WalMode::prefixes) {
+            for (const auto& cmd : input->commands)
+                progress.admission = std::max(progress.admission, cmd.admission);
+        }
+        if (!prefix) tick = input->tick;
+        if (continuation) {
+            auto& commands = out.back().commands;
+            commands.insert(commands.end(), std::make_move_iterator(input->commands.begin()),
+                            std::make_move_iterator(input->commands.end()));
+        } else {
+            out.push_back(std::move(*input));
+        }
+        at += header + length;
+    }
+    if (kind == SegmentKind::activation && !progress.ordinal)
+        return std::unexpected("missing durable first prefix");
+    // A crash can leave the last durable frame open. No writer may
+    // rotate with an open tick. Replay the accumulated input once, even
+    // if a later fallback must cross this same recovery boundary again.
+    if (progress.commands) {
+        tick = out.back().tick;
+        notes.push_back(std::format("{}: closed interrupted prefix at tick {} ({} commands)", name, tick, progress.commands));
+        progress.commands = progress.bytes = 0;
     }
     if (at < in.size()) {
+        if (!framed && misplaced_prefix(in.subspan(at)))
+            return std::unexpected("WAL version 19 data inside an ordinary log");
         notes.push_back(std::format("{}: discarded {} bytes of an incomplete or damaged tail after tick {}", name, in.size() - at, tick));
         damaged.insert(name);
     }
@@ -287,6 +444,7 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     // Until recovery succeeds, neither an old writer nor a checkpoint may
     // replace a history whose last durable tick is unknown.
     broken_ = true;
+    progress_ = {};
     segment_.clear();
     pending_ = false;
     tracked_through_.reset();
@@ -329,16 +487,22 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     const auto cut = *parse_checkpoint(fallback ? m.previous : m.checkpoint);
     const auto first = std::ranges::find(m.segments, segment_name(cut.tick, cut.generation));
     if (first == m.segments.end()) return std::unexpected("no log for the selected checkpoint");
+    const bool columns_current = m.checkpoint.starts_with("gen-");
     for (auto seg = first; seg != m.segments.end(); ++seg) {
         if (parse_segment(*seg)->tick != tick)
             return std::unexpected(std::format("{} does not continue tick {}", *seg, tick));
-        if (auto ok = read_segment(*seg, tick, r.inputs, r.notes, damaged); !ok) return std::unexpected(ok.error());
+        const auto generation = parse_segment(*seg)->generation;
+        auto kind = SegmentKind::ordinary;
+        if (m.prefix_from && generation >= *m.prefix_from)
+            kind = m.has_activation && generation == *m.prefix_from ? SegmentKind::activation : SegmentKind::framed;
+        if (auto ok = read_segment(*seg, tick, r.inputs, r.notes, damaged, kind, progress_); !ok)
+            return std::unexpected(ok.error());
     }
     broken_ = false;
     damaged_ = std::move(damaged);
     manifest_ = m;
     columns_ = std::move(columns);
-    column_layout_ = m.checkpoint.starts_with("gen-");
+    column_layout_ = columns_current;
     generation_ = parse_checkpoint(m.checkpoint)->generation;
     if (!m.previous.empty()) generation_ = std::max(generation_, parse_checkpoint(m.previous)->generation);
     for (const auto& seg : m.segments) generation_ = std::max(generation_, parse_segment(seg)->generation);
@@ -397,6 +561,9 @@ std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(s
     }
     generation_ = generation;
     segment_ = seg;
+    // The v1 API can explicitly abandon a recovered suffix. Do not
+    // carry observations from those abandoned commands into a later cut.
+    if (tick < last_tick_) progress_ = {};
     last_tick_ = tick;
     pending_ = true;
     return pending;
@@ -530,7 +697,7 @@ void WorldDirectory::mark_dirty(std::uint64_t tick, std::span<const contracts::C
 
 Status WorldDirectory::prepare_columns(Checkpoint c) {
     std::lock_guard lock(mutex_);
-    if (!lock_ || !column_layout_ || !manifest_ || segment_.empty() || pending_ || broken_)
+    if (!lock_ || !column_layout_ || !manifest_ || segment_.empty() || pending_ || broken_ || progress_.commands)
         return std::unexpected("column preparation requires an active column log");
     if (preparation_.valid()) return std::unexpected("a column preparation is already pending");
     if (c.state.time != last_tick_ || c.bundle_id != bundle_id_ || c.rules_id != rules_id_ ||
@@ -574,7 +741,20 @@ std::string WorldDirectory::finish_preparation() {
 }
 
 Status WorldDirectory::checkpoint_columns(Checkpoint c, std::string* preparation_error) {
+    return save_columns(std::move(c), nullptr, preparation_error);
+}
+
+Status WorldDirectory::checkpoint_with_prefix(Checkpoint c, const contracts::TickInput& first,
+                                              std::string* preparation_error) {
+    return save_columns(std::move(c), &first, preparation_error);
+}
+
+Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* first, std::string* preparation_error) {
     std::lock_guard lock(mutex_);
+    if (first && (mode_ != WalMode::prefixes || !manifest_ || !column_layout_ || segment_.empty() ||
+                  manifest_->prefix_from))
+        return std::unexpected("prefix activation requires a writable ordinary player column log");
+    if (progress_.commands) return std::unexpected("cannot checkpoint an open prefix");
     auto warning = finish_preparation();
     if (preparation_error) *preparation_error = std::move(warning);
     if (c.bundle_id != bundle_id_ || c.rules_id != rules_id_) return std::unexpected("checkpoint from other bundle or rules");
@@ -589,6 +769,36 @@ Status WorldDirectory::checkpoint_columns(Checkpoint c, std::string* preparation
     const auto serial = generation_ + 1;
     Manifest next;
     next.checkpoint = std::format("gen-{:020}-{:010}.bin", tick, serial);
+    if (first) {
+        next.prefix_from = serial;
+        next.has_activation = true;
+    } else if (manifest_) {
+        next.prefix_from = manifest_->prefix_from;
+        next.has_activation = manifest_->has_activation;
+    }
+    const bool framed = next.prefix_from.has_value();
+    auto header = segment_header(tick, rules_id_ == contracts::player_rules,
+                                 framed ? WalMode::prefixes : WalMode::ordinary);
+    auto position = progress_;
+    if (framed) {
+        // This is the last logged admission before the new segment.
+        // Zero is reserved for activation without a known predecessor.
+        if ((!first && !position.admission) || position.admission >= INT64_MAX)
+            return std::unexpected("unrepresentable WAL admission");
+        put64(header, serial);
+        put64(header, expected_namespace_->high);
+        put64(header, expected_namespace_->low);
+        put64(header, position.admission);
+        put32(header, crc32_of(header));
+        position.base = tick;
+        position.generation = serial;
+        position.ordinal = 0;
+        // Encode before writing anything. The synced segment, including
+        // this first prefix, must precede durable manifest publication.
+        if (first) {
+            if (auto ok = encode_record(*first, true, true, position, header); !ok) return ok;
+        }
+    }
     if (manifest_) {
         next.previous = manifest_->checkpoint;
         next.previous_sha = manifest_->checkpoint_sha;
@@ -609,7 +819,7 @@ Status WorldDirectory::checkpoint_columns(Checkpoint c, std::string* preparation
     if (auto ok = fs_.rename(tmp, root_ / next.checkpoint); !ok) return ok;
     const auto segment = segment_name(tick, serial);
     next.segments.push_back(segment);
-    if (auto ok = fs_.write_file(root_ / segment, segment_header(tick, rules_id_ == contracts::player_rules)); !ok) return ok;
+    if (auto ok = fs_.write_file(root_ / segment, header); !ok) return ok;
     if (auto ok = fs_.sync_directory(root_); !ok) return ok;
     if (auto ok = write_manifest(next); !ok) {
         broken_ = true;
@@ -620,6 +830,7 @@ Status WorldDirectory::checkpoint_columns(Checkpoint c, std::string* preparation
     manifest_ = next;
     column_layout_ = true;
     generation_ = serial;
+    progress_ = position;
     segment_ = segment;
     last_tick_ = tick;
     tracked_through_ = tick;
@@ -654,13 +865,42 @@ void WorldDirectory::remove_unreferenced(const Manifest& m, std::set<std::string
     }
 }
 
+Status WorldDirectory::append_prefix(const contracts::TickInput& input) {
+    return append_record(input, true, true);
+}
+
 Status WorldDirectory::append(const contracts::TickInput& input, bool sync) {
+    return append_record(input, sync, false);
+}
+
+Status WorldDirectory::append_record(const contracts::TickInput& input, bool sync, bool prefix) {
     std::lock_guard lock(mutex_);
+    const bool framed = manifest_ && manifest_->prefix_from.has_value();
+    if (prefix && !framed) return std::unexpected("append_prefix requires a published WAL version 19");
     if (!lock_) return std::unexpected("the world directory is not owned");
     if (segment_.empty()) return std::unexpected("no checkpoint: the log has no segment");
+    auto next = progress_;
+    std::vector<std::byte> record;
+    if (auto ok = encode_record(input, prefix, framed, next, record); !ok) return ok;
+    if (auto ok = fs_.append(root_ / segment_, record, sync); !ok) {
+        // A partly written record would hide every later one: stop logging to
+        // this segment. An unsignalled write may already be durable.
+        // Recover a prefix log before deciding which tick to checkpoint.
+        segment_.clear();
+        if (framed) broken_ = true;
+        return ok;
+    }
+    if (mode_ == WalMode::prefixes) progress_ = next;
+    if (!prefix) last_tick_ = input.tick;
+    return {};
+}
+
+Status WorldDirectory::encode_record(const contracts::TickInput& input, bool prefix, bool framed, Progress& next,
+                                     std::vector<std::byte>& record) const {
     if (input.commands.size() > wal_limits.max_commands_per_tick) return std::unexpected("too many commands for a log record");
     for (const auto& cmd : input.commands) {
         if (!contracts::supports_extension(cmd, rules_id_)) return std::unexpected("unsupported command in log input");
+        if (!framed && mode_ == WalMode::prefixes) next.admission = std::max(next.admission, cmd.admission);
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(cmd.dimension)))
             return std::unexpected("command in unknown dimension");
         if (rules_id_ != contracts::player_rules) {
@@ -676,21 +916,35 @@ Status WorldDirectory::append(const contracts::TickInput& input, bool sync) {
                    std::holds_alternative<contracts::PlayerAttack>(cmd.body) || std::holds_alternative<contracts::PlayerSneak>(cmd.body);
         })) return std::unexpected("player command requires a player history");
     if (input.tick != last_tick_ + 1) return std::unexpected(std::format("tick {} does not follow {}", input.tick, last_tick_));
-    const auto payload = contracts::encode_tick_input(input, wal_limits);
+    const auto payload = contracts::encode_tick_input(input, framed ? next.remaining() : wal_limits);
     if (!payload) return std::unexpected(std::format("cannot encode log record: {}", contracts::error_name(payload.error())));
-    std::vector<std::byte> record;
-    record.reserve(payload->size() + 8);
-    put32(record, static_cast<std::uint32_t>(payload->size()));
-    put32(record, crc32_of(*payload));
-    record.insert(record.end(), payload->begin(), payload->end());
-    if (auto ok = fs_.append(root_ / segment_, record, sync); !ok) {
-        // A partly written record would hide every later one: stop logging to
-        // this segment. A checkpoint of the state at the last logged tick
-        // starts a new one.
-        segment_.clear();
-        return ok;
+    const auto start = record.size();
+    const auto before = next;
+    const auto length = static_cast<std::uint32_t>(payload->size() + (framed ? frame_identity : 0));
+    record.reserve(start + length + (framed ? 12 : 8));
+    put32(record, length);
+    if (framed) {
+        if (auto ok = next.consume(input, payload->size(), prefix); !ok) return ok;
+        // An acknowledged prefix must be replayable, even on its own.
+        if ((prefix || before.commands) &&
+            !contracts::decode_tick_input(*payload, before.remaining(), true, true, true, true))
+            return std::unexpected("unreadable WAL frame");
+        put32(record, ~length);
+        put32(record, 0);
+        record.push_back(prefix ? prefix_kind : before.commands ? tail_kind : whole_kind);
+        put64(record, next.ordinal++);
+        put64(record, expected_namespace_->high);
+        put64(record, expected_namespace_->low);
+        put64(record, next.base);
+        put64(record, next.generation);
+    } else {
+        put32(record, crc32_of(*payload));
     }
-    last_tick_ = input.tick;
+    record.insert(record.end(), payload->begin(), payload->end());
+    if (framed) {
+        const auto checksum = crc32_of(std::span(record).subspan(start + 12));
+        for (unsigned i = 0; i != 4; ++i) record[start + 8 + i] = static_cast<std::byte>(checksum >> (i * 8));
+    }
     return {};
 }
 

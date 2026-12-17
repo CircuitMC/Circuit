@@ -64,7 +64,7 @@ Opening a world for play reads the original `circuit-world 1` directory, replays
 | `manifest` | Bundle, rules, hashes of the current and previous checkpoints, and their ordered WAL segments |
 | `gen-<tick>-<generation>.bin` | Generation number, a world header in the checkpoint format above, and a sorted index from dimension and column coordinates to SHA-256 |
 | `col-<sha256>.bin` | One immutable column, shared across generations when its contents are unchanged |
-| `wal-<tick>-<generation>.log` | Closed input windows after the indicated tick, each checked with CRC-32 |
+| `wal-<tick>-<generation>.log` | Inputs after the indicated tick, each record checked with CRC-32 |
 
 Each column record starts with `CIRCCOL`, version 1, the checkpoint format and the dimension. Its length-delimited fields are named `sections`, `block_entities`, `entities`, `ticks` and `torch_turn_offs`. The sections field includes the column coordinates, generation and load state. Missing, duplicate and unknown fields cause a read error. Unloaded columns keep their saved entities, pending ticks and return times. A removed column drops out of the index.
 
@@ -82,7 +82,19 @@ The owner waits for any worker before saving, recovering or releasing ownership.
 
 At a tick boundary the writer syncs the old WAL, stages immutable columns, the new index and a fresh WAL, then syncs the directory. It replaces and syncs the manifest before removing files unused by either generation. Recovery selects a complete generation and replays its WAL in order. If the current checkpoint is damaged it can fall back to the previous checkpoint and the retained logs. Damage to a column needed by both prevents opening the directory. An incomplete WAL tail is reported and discarded. A new checkpoint starts a fresh segment before further appends.
 
-Each WAL record holds at most 1,048,576 commands and 64 MiB of encoded input. The writer rejects larger inputs before appending and leaves the tick available for retry. The server also checks the next command admission number after including any derived ticket commands. It must fit the signed 64-bit checkpoint field, so the last admission a server can log is `2^63 − 2`. Recovery stops with an error if a required segment is missing or unreadable, if the next segment starts at the wrong tick, or if a complete record with a valid checksum cannot be decoded or skips a tick. Keep the original files for diagnosis. A short write or a failed checksum still ends the readable prefix of a segment.
+Each tick holds at most 1,048,576 commands and 64 MiB of encoded input. The writer rejects larger inputs before appending and leaves the tick available for retry. The server also checks the next command admission number after including any derived ticket commands. It must fit the signed 64-bit checkpoint field, so the last admission a server can log is `2^63 − 2`. Recovery stops with an error if a required segment is missing or unreadable, if the next segment starts at the wrong tick, or if a complete record with a valid checksum cannot be decoded or skips a tick. Keep the original files for diagnosis. In ordinary logs a short write or a failed checksum ends the readable prefix of a segment.
+
+### Optional WAL for input prefixes
+
+The storage API supports partial inputs for a single tick under player rules v14. The server still writes ordinary logs. Opening a directory with `WalMode::prefixes` permits reading WAL 19 and leaves existing WAL 18 writes unchanged. Other rules keep their ordinary format and reject prefix mode.
+
+To activate WAL 19, call `checkpoint_with_prefix` on a writable column history. This publishes the snapshot at completed tick T and a nonempty prefix of tick T+1 in one manifest replacement. Acknowledge the commands only after both publication and execution succeed. `uses_prefix_wal()` identifies an activated history. After activation, readers without prefix support reject the manifest, even when an earlier ordinary checkpoint exists.
+
+`append_prefix` syncs each additional nonempty prefix without advancing the completed tick. A single `append` closes the tick with the remaining input, which can be empty. With no prefix, `append` writes one whole tick. Admission numbers must increase across frames but can have gaps. The input limits apply to the combined tick. Prefixes cannot set `spawnChunkRadius` because the application derives a ticket at the end of the tick. Checkpointing is disabled while a tick is open.
+
+The version 2 manifest marks the activation segment with `wal19 <name> first` and later segments with `wal19 <name>`. The 52-byte little-endian header contains `CIRCPFX`, version byte 19, the base tick, generation, world namespace (high then low), last logged admission and a CRC-32 of the first 48 bytes. Each number before the checksum occupies eight bytes. If an older history supplies no admission bound, activation records zero. Later segments retain the last logged admission even across empty saves.
+
+Each frame carries a 32-bit length, its bitwise complement and a CRC-32 of the body. The body contains a kind byte (whole, prefix or tail), a consecutive ordinal starting at zero, the namespace, base tick, generation and the ordinary encoded tick input. Recovery rejects complete corrupt frames and an activation missing its first prefix. It reports and discards an incomplete trailing frame. If the last complete frame is a prefix, recovery combines all prefixes of that tick into one input and reports the implicit close. After an uncertain publication or append, recover the directory before writing again. Replay recovered inputs once, then checkpoint the completed state to resume logging.
 
 ## Historical behavior
 
