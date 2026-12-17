@@ -44,6 +44,7 @@ enum class TraceKind : std::uint8_t {
     player_experience_changed = 26, // a = player key high half, b = low half, c = the player's total experience points
     level_event = 27,           // pos, a = the event (1500: a composter took an item), b = its data (1: it added a layer)
                                 // For a = 2001, b is BlockState::raw() of the block just before it broke.
+                                // c = 0 for a local event, 1 for a global event.
     recipe_used = 28,           // a player took what a recipe made: a = player key high half, b = low half, c = kind << 32 | index
                                 // (kind 0 crafting, 1 cooking, 2 stonecutting, 3 smithing: the index in that list of the game data)
     recipe_ghost = 29,          // a recipe a player asked to place is missing items: its ghost is shown; a, b, c as recipe_used's
@@ -57,6 +58,7 @@ enum class TraceKind : std::uint8_t {
     player_strike = 34,         // a and b = target key, c = result of the preceding player_attack (strike flags)
     player_impulse = 35,        // immediately after player_strike with impulse, a/b/c = x/y/z double_bits
     player_hurt = 36,           // a and b = target key, c = non-melee hurt source and flags
+    animal_love_started = 37,   // pos = block at the animal's feet, a = target entity id, b = c = 0
 };
 
 // player_strike flags. The high 32 bits carry the damage indicator count.
