@@ -399,11 +399,19 @@ The report lists every replacement. Substitution changes behavior: for example, 
 - player data, raids, scoreboards and the world border (of the saved data, only forced chunks, random sequences and maps are read), and maps' banners and frames;
 - the order of creation of block entities and entities in the source world. Circuit orders them by chunk position.
 
-Positions and motion are kept as the doubles they are; motion is limited to 64 blocks per tick on each axis. Item ages are kept, -32768 (never) included; an entity's tick count, which the format does not save, starts again at 0. Export writes the following and leaves light and heightmaps to the game:
-- `level.dat`, with a superflat generator matching the saved layer stack or single stone floor;
-- `data/random_sequences.dat` and, for a nonempty selection, `data/chunks.dat`;
-- region files, written with zlib compression, and entity region files;
-- a single biome in every section, `minecraft:plains` by default.
+Circuit preserves positions and motion as doubles and limits motion to 64 blocks per tick on each axis. Item ages include -32768 (never). An entity's tick count starts again at 0 because the format does not save it. The game computes lighting on load.
+
+Export writes these records.
+
+- `level.dat`, with a superflat generator matching the saved layer stack or single stone floor
+- `data/random_sequences.dat` and, for a nonempty selection, `data/chunks.dat`
+- region files, written with zlib compression, and entity region files
+- a single biome in every section, `minecraft:plains` by default
+- four derived heightmaps per terrain column, including empty and unloaded columns
+
+Each height is one above the highest matching block, measured from the minimum world Y. Empty cells have height zero. `WORLD_SURFACE` includes every non-air block. `OCEAN_FLOOR` includes solid blocks. `MOTION_BLOCKING` includes fluids as well, while `MOTION_BLOCKING_NO_LEAVES` excludes leaves even when waterlogged.
+
+Export rejects duplicate block positions, blocks outside the vertical range and blocks without a terrain column. Import uses the block data and ignores any supplied heightmaps.
 
 Unsupported compression schemes (LZ4 and custom) are refused with an error.
 

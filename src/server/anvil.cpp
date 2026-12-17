@@ -12,6 +12,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/level_random.hpp>
+#include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/content.hpp>
@@ -1827,7 +1828,14 @@ private:
             it->second.push_back(&e);
         }
         std::map<ChunkPos, std::vector<const std::pair<BlockPos, std::uint32_t>*>> blocks;
-        for (const auto& b : state_.blocks) blocks[contracts::chunk_of(b.first)].push_back(&b);
+        if (blocks_.size() != state_.blocks.size()) return std::unexpected("duplicate exported block position");
+        for (const auto& c : state_.chunks) blocks.try_emplace(c.pos);
+        for (const auto& b : state_.blocks) {
+            const auto owner = blocks.find(contracts::chunk_of(b.first));
+            if (owner == blocks.end()) return std::unexpected("block outside the exported chunks");
+            if (!bundle_.world.contains_y(b.first.y)) return std::unexpected("block outside the overworld height");
+            owner->second.push_back(&b);
+        }
         for (const auto& c : state_.chunks) {
             const auto region = std::pair{c.pos.x >> 5, c.pos.z >> 5};
             regions[region].emplace_back(c.pos, chunk_tag(c, blocks[c.pos], block_entities[c.pos], ticks[c.pos]));
@@ -1847,7 +1855,7 @@ private:
         for (const auto& [rc, chunks] : entity_regions)
             if (auto ok = write_region(dir / "entities" / std::format("r.{}.{}.mca", rc.first, rc.second), chunks); !ok) return ok;
         report_.regions = regions.size();
-        report_.notes.push_back("light and heightmaps are left for the game to compute");
+        report_.notes.push_back("lighting is left for the game to compute");
         report_.notes.push_back("biomes are written as " + options_.flat_biome);
         if (auto ok = write_file(dir / "data" / "random_sequences.dat", gzip(named_nbt(sequences_tag()))); !ok) return ok;
         if (!options_.forced_chunks.empty())
@@ -1928,6 +1936,36 @@ private:
         return root;
     }
 
+    // Classify each exported palette entry once.
+    struct PaletteEntry {
+        protocol::BlockStateInfo info;
+        bool surface{}, floor{}, motion{}, no_leaves{};
+    };
+
+    struct Heightmaps {
+        std::array<std::uint32_t, 256> surface{}, floor{}, motion{}, no_leaves{};
+
+        void add(BlockPos p, int min_y, const PaletteEntry& state) {
+            // X varies fastest. Sparse blocks may arrive in any order.
+            const auto i = contracts::section_local_index(p) & 255;
+            const auto height = static_cast<std::uint32_t>(p.y - min_y + 1);
+            if (state.surface) surface[i] = std::max(surface[i], height);
+            if (state.floor) floor[i] = std::max(floor[i], height);
+            if (state.motion) motion[i] = std::max(motion[i], height);
+            if (state.no_leaves) no_leaves[i] = std::max(no_leaves[i], height);
+        }
+
+        Tag encode(unsigned height) const {
+            const auto bits = std::bit_width(height);
+            auto maps = Tag::compound();
+            maps.set("WORLD_SURFACE", Tag::long_array(server::pack_entries(surface, bits)));
+            maps.set("OCEAN_FLOOR", Tag::long_array(server::pack_entries(floor, bits)));
+            maps.set("MOTION_BLOCKING", Tag::long_array(server::pack_entries(motion, bits)));
+            maps.set("MOTION_BLOCKING_NO_LEAVES", Tag::long_array(server::pack_entries(no_leaves, bits)));
+            return maps;
+        }
+    };
+
     Tag chunk_tag(const gameplay::LevelDump::Chunk& chunk, const std::vector<const std::pair<BlockPos, std::uint32_t>*>& blocks,
                   const std::vector<const std::pair<BlockPos, BlockEntity>*>& block_entities,
                   const std::vector<const WorldDump::PendingTick*>& ticks) {
@@ -1948,11 +1986,15 @@ private:
         // Per section, 1 + the index of each block's stored state (with display
         // properties); 0 is air.
         std::map<std::int32_t, std::array<std::int32_t, 4096>> sections;
+        Heightmaps maps;
         for (const auto* b : blocks) {
             auto& sec = sections.try_emplace(b->first.y >> 4).first->second;
             const auto s = BlockState::decode(b->second).value();
-            sec[contracts::section_local_index(b->first)] = display_state_id(s, look, b->first) + 1;
+            const auto id = display_state_id(s, look, b->first);
+            sec[contracts::section_local_index(b->first)] = id + 1;
+            maps.add(b->first, bundle_.world.min_y, infos_[static_cast<std::size_t>(id)]);
         }
+        root.set("Heightmaps", maps.encode(static_cast<unsigned>(bundle_.world.height)));
         auto list = Tag::list(TagType::compound);
         for (std::int32_t y = min_section; y < min_section + bundle_.world.sections(); ++y) {
             auto section = Tag::compound();
@@ -2014,7 +2056,13 @@ private:
         const auto key = notation_key(info);
         if (const auto it = ids_.find(key); it != ids_.end()) return it->second;
         const auto id = static_cast<std::int32_t>(infos_.size());
-        infos_.push_back(info);
+        const auto block = gameplay::registry::find_block(bundle_.schema.content_release, info.block);
+        const auto state = block ? gameplay::registry::state_of(*block, info.properties) : std::nullopt;
+        if (!state) ++refused_["unknown heightmap state " + key];
+        // A state unavailable in this version displays as ordinary air.
+        const bool surface = !s.is_air() && info.block != "minecraft:air";
+        infos_.push_back({info, surface, state && gameplay::registry::solid(*state), surface && gameplay::motion_blocking(s),
+                          surface && gameplay::motion_blocking_no_leaves(s)});
         ids_.emplace(key, id);
         return id;
     }
@@ -2038,7 +2086,7 @@ private:
         }
         auto t = Tag::compound();
         auto list = Tag::list(TagType::compound);
-        for (const auto id : palette) list.push(state_tag(infos_[static_cast<std::size_t>(id)]));
+        for (const auto id : palette) list.push(state_tag(infos_[static_cast<std::size_t>(id)].info));
         t.set("palette", std::move(list));
         if (palette.size() > 1) {
             const auto bits = std::max(4u, static_cast<unsigned>(std::bit_width(palette.size() - 1)));
@@ -2434,7 +2482,7 @@ private:
     ExportOptions options_;
     Content content_;
     std::map<BlockPos, BlockState> blocks_;
-    std::vector<protocol::BlockStateInfo> infos_;
+    std::vector<PaletteEntry> infos_;
     std::unordered_map<std::string, std::int32_t> ids_;
     ExportReport report_;
     std::map<std::string, std::size_t> refused_;
