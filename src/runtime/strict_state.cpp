@@ -116,6 +116,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
+    std::vector<std::pair<std::int32_t, BlockState>> terrain;
     if (const auto floor = options.overworld_floor_y) {
         if (!options.flat_layers.empty()) invalid("conflicting overworld generators");
         if (!bundle.shape(DimensionId::overworld).contains_y(*floor)) invalid("overworld floor height");
@@ -141,6 +142,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
         slot->random = gameplay::initial_level_random(seed, id, options.level_random_seed);
         slot->random_tick = gameplay::initial_random_tick(seed, id, options.level_random_seed);
     }
+    level(DimensionId::overworld).store.set_flat_terrain(terrain);
     current = snapshot(true);
     previous = current;
 }

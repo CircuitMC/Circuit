@@ -172,7 +172,6 @@ private:
     gameplay::LevelRandom& level_random() override { return active().random; }
     std::uint32_t& random_tick_state() override { return active().random_tick; }
 
-    std::vector<std::pair<std::int32_t, BlockState>> terrain; // non-air overworld rows by absolute Y
     const bool live_columns;
     const std::uint64_t seed;
     const std::int64_t sequence_seed;

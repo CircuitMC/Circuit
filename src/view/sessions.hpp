@@ -7,6 +7,7 @@
 #include <chrono>
 #include <deque>
 #include <functional>
+#include <map>
 #include <memory>
 #include <random>
 #include <string>
@@ -365,7 +366,15 @@ private:
                 const runtime::Engine& engine, const Dispatch& fallback);
     void admit(contracts::CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined = {});
     void correct(const runtime::Engine& engine, net::Outbox& out, net::ConnId to, contracts::BlockPos at);
-    void predictions(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered);
+    struct InteractionUpdate {
+        runtime::ChangeFeed::Block block;
+        std::uint64_t root;
+        bool first;
+    };
+    using InteractionUpdates = std::map<contracts::BlockPos, InteractionUpdate>;
+    [[nodiscard]] InteractionUpdates interaction_updates(const runtime::Engine& engine) const;
+    void predictions(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
+                     InteractionUpdates& interactions);
     void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
     void inventories(const runtime::Engine& engine, net::Outbox& out);
     using PickupRemovals = std::vector<EntityView::Removal>;
@@ -379,7 +388,7 @@ private:
     void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                  std::span<const PistonAction> pistons);
     void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
-                std::vector<PistonAction>& pistons);
+                std::vector<PistonAction>& pistons, const InteractionUpdates& interactions);
     void relocate(net::ConnId id, contracts::Vec3 previous, std::optional<contracts::Vec3> next);
     [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance) const;
     [[nodiscard]] server::WireStack stack(const contracts::ItemStack& item) const;

@@ -156,6 +156,69 @@ int main() {
         require(data::DataPacks::load(bundle(), {}, lookup)->fingerprint() == "none", "no packs");
     });
 
+    suite.run("external function files select one text through overlays, filters and pack order", [] {
+        TempDir dir;
+        const auto low = dir.path / "low", pack = dir.path / "middle", top = dir.path / "top";
+        const auto archive = dir.path / "middle.zip";
+        const auto manifest = R"({"pack":{"pack_format":61,"supported_formats":[61,81]},
+            "overlays":{"entries":[{"directory":"eight","formats":81}]}})";
+        write(low / "pack.mcmeta", manifest);
+        write(low / "data/probe/function/demo.mcfunction", "# replaced");
+        write(low / "data/probe/function/hide.mcfunction", "# filtered");
+        write(low / "data/probe/functions/legacy.mcfunction", "# not the function directory");
+        write(top / "pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81]},
+            "filter":{"block":[{"namespace":"probe","path":"function/hide\\.mcfunction"}]}})");
+        write(top / "data/probe/function/demo.json", "setblock 1 0 0 air");
+        const std::vector<std::pair<std::string, std::string>> files{
+            {"pack.mcmeta", manifest},
+            {"data/probe/function/demo.mcfunction", "function probe:dir/child\n"},
+            {"data/probe/function/dir/child.mcfunction", "setblock 1 1 1 stone\n"},
+            {"eight/data/probe/function/dir/child.mcfunction", "setblock 1 1 1 dirt\n"}};
+        for (const auto& [name, text] : files) write(pack / name, text);
+        const auto bytes = make_zip(files, true);
+        std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()),
+                                                        static_cast<std::streamsize>(bytes.size()));
+        for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **circuit::contracts::BundleRegistry::select_for_simulation(version);
+            for (const auto& middle : {pack, archive}) {
+                const auto result = data::DataPacks::load(b, {{}, {low, middle, top}}, lookup).value();
+                const auto* found = result.resources("function");
+                require(found && found->size() == 2 && found->at("probe:demo") == "function probe:dir/child\n" &&
+                        found->at("probe:dir/child") == (b.protocol == 772 ? "setblock 1 1 1 dirt\n" : "setblock 1 1 1 stone\n"),
+                        "the selected function text is independent of the container");
+            }
+        }
+    });
+
+    suite.run("external function sources change directory identity and obey read limits", [] {
+        TempDir dir;
+        const auto root = dir.path / "plain", file = root / "data/probe/function/test.mcfunction";
+        write(root / "pack.mcmeta", meta(81));
+        const auto load = [&] { return data::DataPacks::load(bundle(), {{}, {root}}, lookup); };
+        const auto empty = load().value();
+        write(file, "setblock 1 1 1 stone\n");
+        const auto first = load().value();
+        write(file, "setblock 1 1 1 dirt\n");
+        require(!empty.resources("function") && empty.fingerprint() != first.fingerprint() &&
+                first.fingerprint() != load().value().fingerprint(), "identity covers function content");
+        const std::string part = "setblock 1 1 1 stone";
+        const std::string tail = "setblock 1 1 1 air";
+        const std::string other = "data/probe/function/zz.mcfunction";
+        write(file, part + '\0' + other + '\0' + tail);
+        const auto joined = load().value().fingerprint();
+        write(file, part);
+        write(root / other, tail);
+        require(joined != load().value().fingerprint(), "NUL in a disabled function cannot imitate a second file");
+        const std::string large((1u << 20) + 1, '#');
+        write(file, large);
+        require(!load(), "refuse oversized directory source");
+        const auto archive = dir.path / "too-large.zip";
+        const auto bytes = make_zip({{"pack.mcmeta", meta(81)}, {"data/probe/function/test.mcfunction", large}}, true);
+        std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()),
+                                                        static_cast<std::streamsize>(bytes.size()));
+        require(!data::DataPacks::load(bundle(), {{}, {archive}}, lookup), "refuse oversized ZIP source");
+    });
+
     suite.run("format overlays select one file per path before merging directory and ZIP packs", [] {
         // The two releases pick different top layers. Multiple matching layers,
         // partial layers and pack order are observable through loot and block tags.

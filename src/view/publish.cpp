@@ -140,7 +140,7 @@ void Sessions::short_pulses(const runtime::Engine& engine, std::span<PistonActio
 }
 
 void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch,
-                      std::vector<PistonAction>& pistons) {
+                      std::vector<PistonAction>& pistons, const InteractionUpdates& interactions) {
     const auto beacon = [&](BlockPos pos, int levels) {
         auto tag = protocol::nbt::Tag::compound();
         tag.set("Levels", protocol::nbt::Tag::int_(levels));
@@ -209,12 +209,13 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     // One fill can exceed the per-peer frame limit even though all its
     // changes fit in a few section packets. Keep the ordered single-block
     // stream for small ticks. G12 gives each position's final state once.
-    using Section = std::tuple<std::optional<std::size_t>, ChunkPos, std::int32_t>;
+    using Section = std::tuple<std::optional<std::size_t>, std::optional<std::uint64_t>, ChunkPos, std::int32_t>;
     std::map<Section, std::vector<const runtime::ChangeFeed::Block*>> sections;
     const auto& blocks = engine.changes().blocks;
     constexpr auto section_volume = 16 * 16 * 16;
     for (const auto& change : blocks) {
         if (change.level != level) continue;
+        if (!interactions.empty() && interactions.contains(change.pos)) continue;
         std::optional<std::size_t> action;
         const auto it = writes.find(change.pos);
         const bool affected = it != writes.end() && it->second.state == change.state.raw();
@@ -223,7 +224,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (action && change.state.is(gameplay::BlockType::moving_piston)) continue;
         }
         if (blocks.size() >= section_volume || (affected && !action)) {
-            sections[{action, chunk_of(change.pos), change.pos.y >> 4}].push_back(&change);
+            sections[{action, {}, chunk_of(change.pos), change.pos.y >> 4}].push_back(&change);
             continue;
         }
         auto ids = old(change.pos);
@@ -232,15 +233,36 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         wire_.block_update(packet, wire_pos(change.pos), palette().wire(change.state));
         send(action, std::move(ids), packet);
     }
-    for (const auto& [section, changes] : sections) {
-        const auto& [action, column, y] = section;
+    for (const auto& [pos, update] : interactions) {
+        sections[{std::nullopt, update.root, chunk_of(pos), pos.y >> 4}].push_back(&update.block);
+    }
+    for (auto& [section, changes] : sections) {
+        const auto& [action, interaction, column, y] = section;
         auto ids = old(chunk_origin(column, y * 16));
         if (ids.empty()) continue;
         // Two or more arrivals in the same section share an update.
-        if (blocks.size() < section_volume && changes.size() == 1) {
+        if ((interaction || blocks.size() < section_volume) && changes.size() == 1) {
             const auto& change = *changes.front();
             out.send(ids, out.share(wire_.block_update(wire_pos(change.pos), palette().wire(change.state))));
             continue;
+        }
+        if (interaction && changes.size() == 2) {
+            // This section holds just the two cells of one interaction.
+            // Order by descending occupied slot. Cell zero has a separate
+            // slot, and the second write probes forward on a collision.
+            const auto slot = [](BlockPos p) {
+                const auto key = ((p.x & 15) << 8) | ((p.z & 15) << 4) | (p.y & 15);
+                if (!key) return 32U;
+                const std::uint32_t mixed = key * 0x9e3779b9U;
+                return (mixed ^ (mixed >> 16)) & 31U;
+            };
+            auto& a = changes[0];
+            auto& b = changes[1];
+            if (!interactions.at(a->pos).first) std::swap(a, b);
+            const auto i = slot(a->pos);
+            auto j = slot(b->pos);
+            if (i == j) j = (j + 1) & 31U;
+            if (i < j) std::swap(a, b);
         }
         // Signed section coordinates use 22, 22 and 20 bits in XZY order.
         const auto packed = ((std::uint64_t(column.x) & 0x3fffff) << 42) |
@@ -525,8 +547,9 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     PickupRemovals after_slots;
     std::vector<PistonAction> pistons;
     view_.publish(engine, out, [&](const auto& batch) {
-        predictions(engine, out, batch);
-        blocks(engine, out, batch, pistons);
+        InteractionUpdates interactions;
+        predictions(engine, out, batch, interactions);
+        blocks(engine, out, batch, pistons, interactions);
         participants(batch, out);
     }, [&] {
         if (published_ == engine.time()) return;

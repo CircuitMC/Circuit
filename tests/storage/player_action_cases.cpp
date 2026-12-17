@@ -89,6 +89,49 @@ struct Actions {
 
 SetBlock command(BlockPos p, BlockState s) { return {p, s.raw(), std::nullopt, true}; }
 
+CIRCUIT_TEST("adult feeding feedback belongs to one command across a split tick and recovery") {
+    constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
+    constexpr PlayerUseAnimal use{who, {1}, 0, true};
+    constexpr PlayerFeedAnimal seeds{who, {3}, 1};
+    constexpr auto love = TraceKind::animal_love_started;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SpawnAnimal{AnimalSpecies::cow, at},
+                SpawnAnimal{AnimalSpecies::sheep, at, 1}, SpawnAnimal{AnimalSpecies::chicken, at, 0, 0, 6800},
+                SetPlayerSlot{who, 36, {items::wheat, 2}}, SetPlayerSlot{who, 45, {items::wheat_seeds, 1}}});
+        w.recover();
+        auto split = runtime::server_engine_factory()(w.bundle, 13, w.options, &w.saved.state);
+        w.step({use, use});
+        const auto& input = w.journal.back();
+        const auto first = split->apply_command_prefix({input.commands.front()});
+        const auto retry = split->apply_command_prefix({input.commands.back()});
+        require(split->time() + 1 == first.target && first.target == input.tick && first.first_root == 0 &&
+                first.events.size() == 3 && first.events[0].kind == TraceKind::command_applied &&
+                first.events[1] == TraceRecord{{first.target, Phase::commands, 0, 1}, love, {8, 1, 4}, 1} &&
+                first.events[2].kind == TraceKind::player_slot_changed && first.slots.size() == 1,
+                "the visible effect precedes the inventory update while time is stopped");
+        require(retry.first_root == 1 && retry.events.size() == 1 &&
+                retry.events[0].kind == TraceKind::command_rejected && retry.slots.empty(), "already in love");
+        split->advance({});
+        require(split->dump() == w.saved.state && split->events() == w.server->events() &&
+                of_kind(split->events(), love) == std::vector{first.events[1]}, "one command effect in the closed tick");
+        w.recover();
+        w.step();
+        require(of_kind(w.server->events(), love).empty(), "a restored love timer produces no new start");
+
+        w.step({PlayerMode{who, 1}, PlayerFeedAnimal{who, {2}}, seeds, seeds});
+        const auto hearts = of_kind(w.server->events(), love);
+        require(hearts.size() == 2 && hearts[0].a == 2 && hearts[1].a == 3 &&
+                of_kind(w.server->events(), TraceKind::player_slot_changed).empty(),
+                "creative feeding with both hands keeps distinct effects without consumption");
+        w.recover();
+        w.step({PlayerMode{who, 0}, SetPlayerSlot{who, 36, {items::bucket, 1}}, use, seeds});
+        require(w.server->player(who)->slots[36].item == items::milk_bucket &&
+                of_kind(w.server->events(), love).empty(), "neither milking nor repeated feeding starts love");
+        w.recover();
+    }
+}
+
 CIRCUIT_TEST("feeding charges the selected hand and preserves distinct age, growth and love fields") {
     constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
     constexpr PlayerFeedAnimal adult{who, {1}}, calf{who, {2}}, sheep{who, {3}}, chick{who, {4}, 1};

@@ -6,7 +6,10 @@
     "observation/animals/milking_769",
     "observation/animals/milking_772",
     "observation/animals/milking_frozen_769",
-    "observation/animals/milking_frozen_772"
+    "observation/animals/milking_frozen_772",
+    "observation/animals/milking_frozen_tick_end_772",
+    "observation/animals/milking_frozen_timing_769",
+    "observation/animals/milking_frozen_timing_772"
   ],
   "note": "A successful interaction with a stationary adult cow can give a milk bucket. The milking comparison checks the resulting slots.",
   "deviations": [

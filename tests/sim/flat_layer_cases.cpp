@@ -191,4 +191,35 @@ CIRCUIT_TEST("flat layers reject conflicting or invalid generators at constructi
         }
     }
 }
+
+CIRCUIT_TEST("region corner edits preserve identical flat snapshots in both exploration orders") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:air", 14}, {"minecraft:stone", 1},
+                                {"minecraft:glass", 1}};
+        Terrain a(b, layers), z(b, layers);
+        const auto west = border(1, {-33, -1}), east = border(2, {-32, -1});
+        const auto south = border(3, {-33, 0}), corner = border(4, {-32, 0});
+        a.step(a.admit({west, south}));
+        z.step(z.admit({corner, east}));
+        const auto first = a.step(a.admit({east, corner}));
+        require(first == z.step(z.admit({south, west})), "both directions populate all four sides");
+        const BlockPos low{-513, -49, -1}, high{-512, -48, 0};
+        const auto edit = [&](Terrain& t) {
+            return t.step(t.admit({place(low, blocks::air()), place(high, blocks::obsidian()),
+                                   place({-512, -40, -1}, blocks::stone())}));
+        };
+        const auto edited = edit(a);
+        require(edited == edit(z) && state_at(edited, low) == blocks::air() && state_at(edited, high) == blocks::obsidian() &&
+                state_at(edited, {-512, -49, -1}) == blocks::stone() && state_at(edited, {-513, -48, 0}) == blocks::glass(),
+                "holes, new sections and overwrites are local to their targets");
+        const auto saved = a.step(a.admit({RemoveTicket{1}, RemoveTicket{4}}));
+        require(saved == z.step(z.admit({RemoveTicket{1}, RemoveTicket{4}})), "matching saved edits");
+        a.open(&saved);
+        const auto reopen = [&](Terrain& t) { return t.step(t.admit({west, corner, border(5, {-34, 0})})); };
+        const auto after = reopen(a);
+        require(after == reopen(z) && state_at(after, low) == blocks::air() && state_at(after, high) == blocks::obsidian() &&
+                state_at(after, {-544, -49, 0}) == blocks::stone(), "new and previously modified terrain after reopening");
+    }
+}
 } // namespace

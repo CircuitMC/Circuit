@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/replay.hpp>
+#include <circuit/gameplay/flat.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
 #include <future>
@@ -36,6 +37,15 @@
 namespace circuit::storage {
 
 enum class WalMode { ordinary, prefixes };
+
+// Optional write policy for a deterministic overworld. A single stone
+// floor and bottom-up layers are mutually exclusive. Neither means void.
+// Recovery reads the stored rows directly, independent of this setting.
+struct FlatColumns {
+    std::optional<std::int32_t> floor_y{};
+    gameplay::FlatLayers layers{};
+    bool operator==(const FlatColumns&) const = default;
+};
 
 struct Recovery {
     Checkpoint checkpoint;
@@ -93,7 +103,7 @@ public:
     // save or recovery. An error here never replaces the actual save.
     // The POSIX backend can stage files while the owner appends to its WAL.
     // Other backends run synchronously under the directory mutex.
-    Status prepare_columns(Checkpoint checkpoint);
+    Status prepare_columns(Checkpoint checkpoint, std::optional<FlatColumns> flat = {});
 
     // Save a consistent generation of immutable columns, a world header
     // and its next log segment. After replaying a v1 directory, this
@@ -101,13 +111,16 @@ public:
     // The old checkpoint remains available for one generation as fallback.
     // Report any earlier preparation error separately. The return value
     // describes the actual save, which always uses this checkpoint.
-    Status checkpoint_columns(Checkpoint checkpoint, std::string* preparation_error = nullptr);
+    // A flat policy can omit exact terrain matches from the external
+    // column set. Omission preserves the original column clocks.
+    Status checkpoint_columns(Checkpoint checkpoint, std::string* preparation_error = nullptr,
+                              std::optional<FlatColumns> flat = {});
 
     // Promote an active v14 column history once. Save the completed
     // state at T and a nonempty input prefix for T+1 atomically. Only
     // acknowledge the input after both publication and execution succeed.
     Status checkpoint_with_prefix(Checkpoint checkpoint, const contracts::TickInput& first,
-                                  std::string* preparation_error = nullptr);
+                                  std::string* preparation_error = nullptr, std::optional<FlatColumns> flat = {});
 
     // Format of the selected history, including after recover(). As with
     // last_tick(), call recover() after an ambiguous publication error.
@@ -197,7 +210,8 @@ private:
         Status consume(const contracts::TickInput&, std::size_t encoded_size, bool prefix);
     };
     enum class SegmentKind { ordinary, activation, framed };
-    Status save_columns(Checkpoint, const contracts::TickInput* first, std::string* preparation_error);
+    Status save_columns(Checkpoint, const contracts::TickInput* first, std::string* preparation_error,
+                        std::optional<FlatColumns> flat);
     Status encode_record(const contracts::TickInput&, bool prefix, bool framed, Progress&,
                          std::vector<std::byte>& out) const;
     Status append_record(const contracts::TickInput& input, bool sync, bool prefix);
@@ -215,7 +229,8 @@ private:
     Progress progress_;
     std::optional<Manifest> manifest_;
     bool column_layout_{}; // even after a fallback to the imported v1 snapshot
-    std::map<contracts::ChunkKey, std::string> columns_; // the last recovered or written index
+    std::map<contracts::ChunkKey, std::string> columns_; // external files in the last recovered or written index
+    std::optional<FlatColumns> last_flat_;
     std::set<contracts::ChunkKey> dirty_;
     std::optional<std::uint64_t> tracked_through_;
     std::string segment_;          // current log segment; empty while appending is not possible

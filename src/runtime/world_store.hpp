@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <set>
+#include <span>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -38,6 +39,10 @@ public:
     void restore_cell(std::uint32_t index, gameplay::BlockState state) {
         write_raw(index, state, [] {});
     }
+
+    // Copy an immutable terrain section for its first private write.
+    [[nodiscard]] Section clone() const;
+    [[nodiscard]] bool same_blocks(const Section& other) const noexcept;
 
     // Transfer the storage to the saved column. Its old slot becomes empty.
     template <class DropCursor>
@@ -108,9 +113,31 @@ public:
         if (column.record.level == gameplay::ChunkLevel::unloaded) throw std::logic_error("write to saved column");
         if (state.is_unloaded()) throw std::invalid_argument("cannot store an unloaded block");
         touch(contracts::chunk_of(pos));
-        if (auto* section = column.find_or_create(pos.y >> 4, !state.is_air()))
-            section->write(contracts::section_local_index(pos), state, drop_cursor);
+        const auto y = pos.y >> 4;
+        const auto index = contracts::section_local_index(pos);
+        if (column.generated) {
+            if (auto* section = column.blocks.find_or_create(y, false)) {
+                section->write(index, state, drop_cursor);
+                return;
+            }
+            if (const auto* shared = flat_.find(y)) {
+                if (shared->view().at(index) == (state.is_air() ? gameplay::blocks::air() : state)) return;
+                // Even a write of an existing palette entry changes the
+                // borrowed array when this column stops sharing the section.
+                auto copy = shared->clone();
+                copy.write(index, state, [] {});
+                drop_cursor();
+                *column.blocks.find_or_create(y, true) = std::move(copy);
+                return;
+            }
+        }
+        if (auto* section = column.blocks.find_or_create(y, !state.is_air()))
+            section->write(index, state, drop_cursor);
     }
+
+    // Install once during construction, before borrowing any section
+    // views. Restored data is shared only after checking every cell.
+    void set_flat_terrain(std::span<const std::pair<std::int32_t, gameplay::BlockState>> rows);
 
     // Called by the chunk phase with the levels computed from the tickets.
     // The caller handles unload notifications before changing access.
@@ -164,16 +191,22 @@ private:
         std::int32_t y;
         Section section;
     };
-    struct Column {
-        gameplay::LevelDump::Chunk record;
+    struct Sections {
         // Sorted by absolute section Y. Moving a Section moves its owning
         // pointers, never the arrays borrowed by a SectionView.
-        std::vector<Entry> sections;
+        std::vector<Entry> entries;
+        [[nodiscard]] const Section* find(std::int32_t y) const;
+        Section* find_or_create(std::int32_t y, bool create);
+    };
+    struct Column {
+        gameplay::LevelDump::Chunk record;
+        Sections blocks;
         std::unique_ptr<Payload> payload;
+        // A private section shadows the entire corresponding flat section,
+        // including cells that the player removed.
+        bool generated{};
 
         Payload& data();
-        [[nodiscard]] const Section& at(std::int32_t y) const;
-        Section* find_or_create(std::int32_t y, bool create);
     };
 
     struct Earlier {
@@ -186,6 +219,7 @@ private:
     std::set<contracts::ChunkPos> returning_;
     void index(const Column& column, bool add);
 
+    Sections flat_;
     contracts::WorldShape shape_;
     [[maybe_unused]] contracts::DimensionId dimension_;
     void visit(contracts::ChunkPos pos) const;

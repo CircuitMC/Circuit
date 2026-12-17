@@ -449,6 +449,7 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     pending_ = false;
     tracked_through_.reset();
     dirty_.clear();
+    last_flat_.reset();
     auto manifest = read_manifest();
     if (!manifest) return std::unexpected(manifest.error());
     if (!*manifest) {
@@ -695,7 +696,7 @@ void WorldDirectory::mark_dirty(std::uint64_t tick, std::span<const contracts::C
     tracked_through_ = tick;
 }
 
-Status WorldDirectory::prepare_columns(Checkpoint c) {
+Status WorldDirectory::prepare_columns(Checkpoint c, std::optional<FlatColumns> flat) {
     std::lock_guard lock(mutex_);
     if (!lock_ || !column_layout_ || !manifest_ || segment_.empty() || pending_ || broken_ || progress_.commands)
         return std::unexpected("column preparation requires an active column log");
@@ -706,12 +707,13 @@ Status WorldDirectory::prepare_columns(Checkpoint c) {
 
     // An interrupted change feed requires full comparison, just as at the
     // real save. Do not consume the live change feed or retain the index.
-    const bool tracked = tracked_through_ == last_tick_ && last_tick_ > parse_checkpoint(manifest_->checkpoint)->tick;
+    const bool tracked = flat == last_flat_ && tracked_through_ == last_tick_ &&
+                         last_tick_ > parse_checkpoint(manifest_->checkpoint)->tick;
     try {
         auto write = [&fs = fs_, root = root_, snapshot = std::move(c),
                       previous = tracked ? columns_ : detail::ColumnIndex{},
-                      dirty = tracked ? std::optional{dirty_} : std::nullopt]() mutable {
-            return detail::prepare_column_files(fs, root, std::move(snapshot), std::move(previous), std::move(dirty));
+                      dirty = tracked ? std::optional{dirty_} : std::nullopt, flat = std::move(flat)]() mutable {
+            return detail::prepare_column_files(fs, root, std::move(snapshot), std::move(previous), std::move(dirty), flat);
         };
         if (dynamic_cast<PosixFilesystem*>(&fs_)) {
             preparation_ = std::async(std::launch::async, std::move(write));
@@ -740,16 +742,17 @@ std::string WorldDirectory::finish_preparation() {
     return {};
 }
 
-Status WorldDirectory::checkpoint_columns(Checkpoint c, std::string* preparation_error) {
-    return save_columns(std::move(c), nullptr, preparation_error);
+Status WorldDirectory::checkpoint_columns(Checkpoint c, std::string* preparation_error, std::optional<FlatColumns> flat) {
+    return save_columns(std::move(c), nullptr, preparation_error, std::move(flat));
 }
 
 Status WorldDirectory::checkpoint_with_prefix(Checkpoint c, const contracts::TickInput& first,
-                                              std::string* preparation_error) {
-    return save_columns(std::move(c), &first, preparation_error);
+                                              std::string* preparation_error, std::optional<FlatColumns> flat) {
+    return save_columns(std::move(c), &first, preparation_error, std::move(flat));
 }
 
-Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* first, std::string* preparation_error) {
+Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* first, std::string* preparation_error,
+                                    std::optional<FlatColumns> flat) {
     std::lock_guard lock(mutex_);
     if (first && (mode_ != WalMode::prefixes || !manifest_ || !column_layout_ || segment_.empty() ||
                   manifest_->prefix_from))
@@ -810,8 +813,10 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     // leaves the original segment as the only writable history.
     if (!segment_.empty())
         if (auto ok = fs_.append(root_ / segment_, {}, true); !ok) return ok;
-    const bool tracked = tracked_through_ == tick && manifest_ && tick > parse_checkpoint(next.previous)->tick;
-    auto staged = detail::stage_columns(fs_, root_, serial, std::move(c), columns_, tracked ? &dirty_ : nullptr, damaged_);
+    // A policy change requires a fresh comparison, including previously
+    // unmodified columns which may now use a different representation.
+    const bool tracked = flat == last_flat_ && tracked_through_ == tick && manifest_ && tick > parse_checkpoint(next.previous)->tick;
+    auto staged = detail::stage_columns(fs_, root_, serial, std::move(c), columns_, tracked ? &dirty_ : nullptr, damaged_, flat);
     if (!staged) return std::unexpected(staged.error());
     next.checkpoint_sha = sha256_hex(staged->bytes);
     const auto tmp = root_ / (next.checkpoint + ".tmp");
@@ -840,6 +845,7 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     std::set<std::string> keep;
     for (const auto& [_, hash] : columns_) keep.insert(detail::column_name(hash));
     columns_ = std::move(staged->columns);
+    last_flat_ = std::move(flat);
     for (const auto& [_, hash] : columns_) keep.insert(detail::column_name(hash));
     remove_unreferenced(next, std::move(keep));
     return {};

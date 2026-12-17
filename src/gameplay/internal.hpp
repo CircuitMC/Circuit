@@ -387,6 +387,9 @@ std::optional<BlockState> disarmed_tripwire(BlockState s);
 bool fire_supported(BlockState s, const Near& near, std::string_view release);
 // A state of fire set (`previous` was there before): its block tick's delay,
 // and its removal where it cannot stay.
+bool can_light_portal(RuleContext& ctx, BlockPos pos, Direction face);
+bool ignite_portal(RuleContext& ctx, BlockPos pos);
+void portal_shape_update(RuleContext& ctx, BlockPos pos, BlockState current, Direction from);
 void fire_placed(RuleContext& ctx, BlockPos pos, BlockState s, BlockState previous);
 // A shape update: gone unsupported, else its faces again.
 void fire_shape_update(RuleContext& ctx, BlockPos pos, BlockState s);

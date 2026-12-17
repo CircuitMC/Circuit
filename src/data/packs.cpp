@@ -4,6 +4,7 @@
 #include <circuit/data/zip.hpp>
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <format>
 #include <fstream>
 #include <limits>
@@ -54,11 +55,20 @@ struct PackFiles {
 
 // Digest a pack directory in path order. Built-in experiments include
 // pack.mcmeta so two feature-only experiments cannot share a digest.
-std::string digest(const std::map<std::string, std::string>& files) {
+std::string digest(const std::map<std::string, std::string>& files, bool functions = false) {
     std::vector<std::byte> all;
+    // Preserve historical JSON-only digests. In a directory with functions,
+    // a disabled source may contain NUL bytes. Separate this format with an
+    // impossible path start and frame each value with a big-endian length.
+    if (functions) all.push_back(std::byte{0});
     for (const auto& [path, text] : files) {
         for (const auto c : path) all.push_back(static_cast<std::byte>(c));
         all.push_back(std::byte{0});
+        if (functions) {
+            const std::uint64_t size = text.size();
+            for (int shift = 56; shift >= 0; shift -= 8)
+                all.push_back(static_cast<std::byte>((size >> shift) & 0xff));
+        }
         for (const auto c : text) all.push_back(static_cast<std::byte>(c));
         all.push_back(std::byte{0});
     }
@@ -207,7 +217,29 @@ std::expected<std::vector<PackFiles>, std::string> vanilla_packs(const fs::path&
     return out;
 }
 
-std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const contracts::VersionBundle& bundle) {
+constexpr std::string_view function_suffix = ".mcfunction";
+
+bool function_file(std::string_view key) {
+    if (!key.starts_with("data/") || !key.ends_with(function_suffix)) return false;
+    const auto slash = key.find('/', 5);
+    return slash != std::string_view::npos && key.substr(slash).starts_with("/function/");
+}
+
+// Bound all external function sources together, including files hidden by
+// later packs. Charge each selected overlay path once per pack.
+struct FunctionBudget {
+    std::size_t files{4096}, bytes{8 << 20};
+
+    bool charge(std::size_t size) {
+        if (!files || size > bytes) return false;
+        --files;
+        bytes -= size;
+        return true;
+    }
+};
+
+std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const contracts::VersionBundle& bundle,
+                                                  FunctionBudget& budget) {
     auto bytes = read_file(path);
     if (!bytes) return std::unexpected(bytes.error());
     auto zip = ZipArchive::open(*bytes);
@@ -224,7 +256,7 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
     std::map<std::string_view, std::vector<const ZipEntry*>> entries;
     for (const auto& e : zip->entries()) {
         const std::string_view name = e.name;
-        if (!name.ends_with(".json")) continue;
+        if (!name.ends_with(".json") && !name.ends_with(function_suffix)) continue;
         if (name.starts_with("data/")) entries[{}].push_back(&e);
         const auto slash = name.find('/');
         if (slash != std::string_view::npos && slash > 0 && name.substr(slash + 1).starts_with("data/"))
@@ -233,8 +265,10 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
     for (const auto& layer : *layers) {
         for (const auto* e : entries[layer]) {
             auto key = e->name.substr(layer.empty() ? 0 : layer.size() + 1);
-            if (out.files.contains(key)) continue;
-            auto content = zip->read(*e, std::size_t{16} << 20);
+            const bool function = function_file(key);
+            if ((!function && !key.ends_with(".json")) || out.files.contains(key)) continue;
+            if (function && !budget.charge(e->size)) return std::unexpected("function source budget exceeded");
+            auto content = zip->read(*e, function ? 1u << 20 : 16u << 20);
             if (!content) return std::unexpected(content.error());
             out.files.emplace(std::move(key), text_of(*content));
         }
@@ -243,7 +277,8 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
     return out;
 }
 
-std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const contracts::VersionBundle& bundle) {
+std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const contracts::VersionBundle& bundle,
+                                                    FunctionBudget& budget) {
     const auto meta = read_file(root / "pack.mcmeta", 1 << 20);
     if (!meta) return std::unexpected(std::format("{}: no pack.mcmeta", root.string()));
     PackFiles out;
@@ -259,11 +294,17 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
             for (const auto& entry : fs::recursive_directory_iterator(data)) {
                 if (!layer.empty() && entry.is_symlink())
                     return std::unexpected(std::format("{}: symlink in overlay {}", root.string(), layer));
-                if (!entry.is_regular_file() || entry.path().extension() != ".json") continue;
-                auto key = fs::relative(entry.path(), folder).generic_string();
-                if (out.files.contains(key)) continue;
-                auto content = read_file(entry.path(), std::size_t{16} << 20);
+                if (!entry.is_regular_file()) continue;
+                const bool function = entry.path().extension() == ".mcfunction";
+                if (!function && entry.path().extension() != ".json") continue;
+                auto key = function ? entry.path().lexically_relative(folder).generic_string()
+                                    : fs::relative(entry.path(), folder).generic_string();
+                if (function_file(key) != function || out.files.contains(key)) continue;
+                if (function && (entry.is_symlink() || fs::is_symlink(data)))
+                    return std::unexpected("symlink in function source");
+                auto content = read_file(entry.path(), function ? 1u << 20 : 16u << 20);
                 if (!content) return std::unexpected(content.error());
+                if (function && !budget.charge(content->size())) return std::unexpected("function source budget exceeded");
                 out.files.emplace(std::move(key), text_of(*content));
             }
         }
@@ -272,7 +313,8 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
     }
     // A filter changes the stack even if this directory contributes no files.
     if (!out.filter.empty()) out.files.emplace("pack.mcmeta", text_of(*meta));
-    auto hash = digest(out.files);
+    const bool functions = std::ranges::any_of(out.files, [](const auto& entry) { return function_file(entry.first); });
+    auto hash = digest(out.files, functions);
     out.files.erase("pack.mcmeta");
     out.info = {root.filename().string(), root.string(), std::move(hash), out.files.size()};
     return out;
@@ -315,16 +357,17 @@ std::string with_namespace(std::string_view id) {
     return id.find(':') == std::string_view::npos ? "minecraft:" + std::string(id) : std::string(id);
 }
 
-// Splits "data/<namespace>/<kind...>/<path>.json" into kind and id.
+// Split a JSON resource or a function source into its registry and ID.
 struct Located {
     bool tag{};
     std::string kind; // tag registry, or resource kind
     std::string id;
 };
 std::optional<Located> locate(std::string_view path) {
-    if (!path.starts_with("data/") || !path.ends_with(".json")) return std::nullopt;
+    const bool function = function_file(path);
+    if (!path.starts_with("data/") || (!function && !path.ends_with(".json"))) return std::nullopt;
     path.remove_prefix(5);
-    path.remove_suffix(5);
+    path.remove_suffix(function ? function_suffix.size() : 5);
     const auto slash = path.find('/');
     if (slash == std::string_view::npos) return std::nullopt;
     const auto ns = path.substr(0, slash);
@@ -339,6 +382,8 @@ std::optional<Located> locate(std::string_view path) {
     if (kind_end != std::string_view::npos && rest.substr(0, kind_end) == "worldgen") kind_end = rest.find('/', kind_end + 1);
     if (kind_end == std::string_view::npos) return std::nullopt;
     out.kind = std::string(rest.substr(0, kind_end));
+    // A similarly named JSON file cannot supply or replace executable text.
+    if (!out.tag && out.kind == "function" && !function) return std::nullopt;
     out.id = std::string(ns) + ":" + std::string(rest.substr(kind_end + 1));
     return out;
 }
@@ -385,9 +430,10 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
         if (!v) return std::unexpected(v.error());
         packs = std::move(*v);
     }
+    FunctionBudget budget;
     for (const auto& p : options.packs) {
         std::error_code ec;
-        auto pack = fs::is_directory(p, ec) ? directory_pack(p, bundle) : archive_pack(p, bundle);
+        auto pack = fs::is_directory(p, ec) ? directory_pack(p, bundle, budget) : archive_pack(p, bundle, budget);
         if (!pack) return std::unexpected(pack.error());
         packs.push_back(std::move(*pack));
     }

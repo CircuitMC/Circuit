@@ -406,7 +406,8 @@ Plan feed_animal(RuleContext& ctx, contracts::PlayerKey player, const AnimalCont
         next.love_cause = player;
     }
     const bool consume = contact.inventory.avatar->game_mode == 0;
-    return [&ctx, player, id = target.id, slot = contact.slot, next, start, feet, consume] {
+    return [&ctx, player, id = target.id, slot = contact.slot, next, start, feet, consume, adult = age == 0] {
+        if (adult) ctx.record(TraceKind::animal_love_started, contracts::block_of(start), id.value);
         if (consume) {
             auto& inv = ctx.player(player);
             if (--inv.slots[slot].count == 0) inv.slots[slot] = {};

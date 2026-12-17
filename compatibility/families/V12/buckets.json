@@ -15,12 +15,16 @@
     "observation/animals/milking_769",
     "observation/animals/milking_772",
     "observation/animals/milking_frozen_769",
-    "observation/animals/milking_frozen_772"
+    "observation/animals/milking_frozen_772",
+    "observation/animals/milking_frozen_tick_end_772",
+    "observation/animals/milking_frozen_timing_769",
+    "observation/animals/milking_frozen_timing_772"
   ],
   "note": "Players and dispensers can fill and empty water and lava buckets. With the v14 player rules, a generic interaction can milk a visible, stationary adult cow using a plain empty bucket in either hand.",
   "deviations": [
     "The two-version fluid comparison failed. The Java 1.21.4 client saw air above a double slab in one of three runs. Java 1.21.8 matched all three runs.",
-    "On each release, a delayed pair of uses while the world clock was frozen produced three slot updates in Circuit and four on the official server. The final inventory matched.",
+    "In one Java 1.21.8 recording, a crouching player reported sneaking only on the second use, with a client tick end between the two uses. The player obtained one milk bucket. With shorter gaps, two fresh runs on each server yielded two milk buckets.",
+    "In a separate timing test, 15 of 20 scheduled pairs on each release matched both the slot contents in order and the number of updates before the second use. One matching pair on Java 1.21.8 missed its requested timing window on the official server.",
     "Fish, axolotl and tadpole buckets, placing powder snow and modified bucket stacks remain outside this comparison."
   ]
 }

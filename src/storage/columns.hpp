@@ -3,6 +3,7 @@
 #include "checkpoint_format.hpp"
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
+#include <circuit/storage/world_directory.hpp>
 #include <optional>
 #include <set>
 
@@ -32,13 +33,14 @@ struct Generation {
 
 // Stages payloads only. Never publish an index or repair a damaged slot.
 Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint checkpoint, ColumnIndex previous,
-                            std::optional<std::set<contracts::ChunkKey>> dirty);
+                            std::optional<std::set<contracts::ChunkKey>> dirty, const std::optional<FlatColumns>& flat = {});
 
 // Stage immutable columns. The caller syncs the new directory entries and
 // publishes the index with the next segment in a single manifest switch.
 std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation,
                                                     Checkpoint checkpoint, const ColumnIndex& previous,
-                                                    const std::set<contracts::ChunkKey>* dirty, std::set<std::string>& damaged);
+                                                    const std::set<contracts::ChunkKey>* dirty, std::set<std::string>& damaged,
+                                                    const std::optional<FlatColumns>& flat = {});
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,
                                                    std::span<const std::byte> bytes, std::int32_t format, ColumnIndex& columns,
                                                    bool& unsupported, std::set<std::string>& damaged);
