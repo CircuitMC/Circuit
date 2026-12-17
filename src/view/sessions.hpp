@@ -331,8 +331,10 @@ private:
     struct PistonAction {
         std::size_t event;
         contracts::Direction facing;
+        std::uint8_t code;
         std::vector<std::pair<std::vector<net::ConnId>, net::Frame>> after;
     };
+    static void short_pulses(const runtime::Engine&, std::span<PistonAction>);
     void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                  std::span<const PistonAction> pistons);
     void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,

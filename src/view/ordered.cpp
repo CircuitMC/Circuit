@@ -285,7 +285,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 const bool sticky = e.a == static_cast<std::uint64_t>(gameplay::BlockType::sticky_piston);
                 const auto block = tables_.block_id(sticky ? "minecraft:sticky_piston" : "minecraft:piston").value();
                 const auto facing = param.value_or(static_cast<std::uint8_t>(action.facing));
-                send(ids, wire_.block_event(wire_pos(pos), static_cast<std::uint8_t>(e.b), facing, block));
+                send(ids, wire_.block_event(wire_pos(pos), action.code, facing, block));
                 for (const auto& [watchers, frame] : action.after) out.send(watchers, frame);
                 pistons = pistons.subspan(1);
                 break;
