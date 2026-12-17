@@ -27,6 +27,10 @@ bool reachable(const Sessions::Player& p, BlockPos at) {
     return x * x + y * y + z * z <= reach(p) * reach(p);
 }
 
+bool wears_on_use(std::uint16_t item) {
+    return item == gameplay::items::shears || item == gameplay::items::flint_and_steel;
+}
+
 Direction horizontal(float yaw) {
     constexpr Direction facing[]{Direction::south, Direction::west, Direction::north, Direction::east};
     return facing[static_cast<int>(std::floor(yaw / 90.0 + 0.5)) & 3];
@@ -61,32 +65,44 @@ std::vector<ConnId> Sessions::nearby(Vec3 center, double distance) const {
 
 const ItemStack& Sessions::Client::tool(std::uint8_t slot) const {
     if (!pending_hands) return items[slot];
-    if (pending_hands->slots) {
-        const auto& known = (*pending_hands->slots)[slot - hotbar_first];
-        if (known) return *known;
-    }
+    const auto& known = pending_hands->slots[slot];
+    if (known) return *known;
     // An unresolved replacement must not inherit the old tool's effects.
     static const ItemStack empty{};
     return empty;
 }
 
-Sessions::Client::HandSlots& Sessions::Client::hands(std::uint64_t admission) {
+Sessions::Client::Hands& Sessions::Client::hands(std::uint64_t admission) {
     if (!pending_hands) {
-        auto slots = std::make_unique<HandSlots>();
-        std::copy(items.begin() + hotbar_first, items.end(), slots->begin());
-        pending_hands = Hands{admission, std::move(slots)};
-    } else {
-        pending_hands->through = admission;
-        if (!pending_hands->slots) pending_hands->slots = std::make_unique<HandSlots>();
+        pending_hands = std::make_unique<Hands>();
+        std::copy(items.begin(), items.end(), pending_hands->slots.begin());
+        pending_hands->cursor = cursor;
+        pending_hands->dragging = dragging;
     }
-    return *pending_hands->slots;
+    pending_hands->through = admission;
+    return *pending_hands;
+}
+
+Sessions::Client::Hands& Sessions::Client::menu_hands(std::uint64_t admission) {
+    auto& projected = hands(admission);
+    if (!pending_wear.through) return projected;
+    for (std::size_t i = 0; i < pending_wear.attempts.size(); ++i) {
+        const auto attempts = pending_wear.attempts[i];
+        auto& slot = projected.slots[hotbar_first + i];
+        if (!attempts || !slot) continue;
+        const auto* info = gameplay::items::info(slot->item);
+        if (!info || slot->damage + attempts >= info->max_damage) slot.reset();
+        else slot->damage += attempts;
+    }
+    pending_wear = {};
+    return projected;
 }
 
 bool Sessions::spare_tool(const Player& p, std::uint8_t slot, bool block_use) const {
     if (!config_.tool_seed || p.profile.game_mode != 0) return false;
     const auto& held = clients_.at(p.id).tool(slot);
     if (held.empty() || held.components.empty()) return false;
-    if (block_use && held.item != gameplay::items::shears && held.item != gameplay::items::flint_and_steel) return false;
+    if (block_use && !wears_on_use(held.item)) return false;
     const auto* info = gameplay::items::info(held.item);
     if (!info || !info->max_damage) return false;
 
@@ -108,14 +124,39 @@ bool Sessions::spare_tool(const Player& p, std::uint8_t slot, bool block_use) co
 }
 
 void Sessions::admit(CommandBody body, Action&& action) {
-    // The outcome of a menu operation depends on state at application.
-    // A client prediction cannot authorize an exemption on its replacement.
-    const bool menu = config_.tool_seed && (std::holds_alternative<ContainerClick>(body) ||
-        std::holds_alternative<CloseContainer>(body) || std::holds_alternative<PlaceRecipe>(body) ||
-        std::holds_alternative<ContainerButton>(body));
+    const auto* click = std::get_if<ContainerClick>(&body);
+    const bool creative = click && click->creative;
+    const bool closing = std::holds_alternative<CloseContainer>(body);
+    const bool recipe = std::holds_alternative<PlaceRecipe>(body);
+    const bool menu = config_.tool_seed && (click || closing || recipe || std::holds_alternative<ContainerButton>(body));
+    const auto* digging = std::get_if<PlayerBreak>(&body);
+    const auto* using_item = std::get_if<PlayerUse>(&body);
+    const bool block_use = using_item && using_item->survival && !using_item->spared;
+    std::uint8_t worn{};
+    if (block_use) worn = using_item->slot;
+    else if (digging && digging->survival && !digging->spared) worn = digging->slot;
     const auto admission = commands_.admit(std::move(body), level);
     if (!admission) throw std::overflow_error("play command admission failed");
-    if (menu) clients_.at(action.id).pending_hands = Client::Hands{*admission};
+    if (menu) {
+        auto& projected = clients_.at(action.id).menu_hands(*admission);
+        if (action.click) projected.click(*action.click, creative);
+        else {
+            projected.returned(recipe);
+            if (closing) {
+                projected.dragging = false;
+                projected.cursor = ItemStack{};
+            }
+        }
+    } else if (config_.tool_seed && worn) {
+        auto& client = clients_.at(action.id);
+        const auto& tool = client.tool(worn);
+        const auto* info = gameplay::items::info(tool.item);
+        if (info && info->max_damage && (!block_use || wears_on_use(tool.item))) {
+            auto& attempts = client.pending_wear.attempts[worn - hotbar_first];
+            if (attempts < info->max_damage) ++attempts;
+            client.pending_wear.through = *admission;
+        }
+    }
     actions_.emplace(*admission, std::move(action));
 }
 
@@ -241,10 +282,12 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         action.creative_slot = {slot, stack(item)};
         const auto admission = commands_.next_admission();
         admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, std::move(action));
-        if (config_.tool_seed && slot >= hotbar_first) {
+        if (config_.tool_seed) {
             const auto* info = gameplay::items::info(item.item);
-            if (item.empty() || (info && item.count <= info->max_stack && item.damage <= info->max_damage))
-                client.hands(admission)[slot - hotbar_first] = item;
+            if (item.empty() || (info && item.count <= info->max_stack && item.damage <= info->max_damage)) {
+                client.hands(admission).slots[slot] = item;
+                if (slot >= hotbar_first) client.pending_wear.attempts[slot - hotbar_first] = 0;
+            }
         }
         return;
     } else if (const auto* dig = std::get_if<input::Dig>(&intent)) {
@@ -252,8 +295,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             const auto admission = commands_.next_admission();
             admit(SwapHands{p.key(), hand}, {id});
             if (config_.tool_seed) {
-                auto& slots = client.hands(admission);
-                std::swap(slots[hand - hotbar_first], slots[offhand_slot - hotbar_first]);
+                auto& slots = client.hands(admission).slots;
+                std::swap(slots[hand], slots[offhand_slot]);
+                auto& wear = client.pending_wear.attempts;
+                std::swap(wear[hand - hotbar_first], wear[offhand_slot - hotbar_first]);
             }
             return;
         }
@@ -268,7 +313,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             action.dropped = true;
             const auto admission = commands_.next_admission();
             admit(DropItem{p.key(), hand, dig->status == 3, position, velocity}, std::move(action));
-            if (config_.tool_seed) client.hands(admission)[hand - hotbar_first].reset();
+            if (config_.tool_seed) {
+                client.hands(admission).slots[hand].reset();
+                client.pending_wear.attempts[hand - hotbar_first] = 0;
+            }
             return;
         }
         client.acknowledgements.push_back(dig->sequence);

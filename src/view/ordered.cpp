@@ -169,7 +169,12 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto& a = action.mapped();
             if (!find(a.id)) break;
             auto& client = clients_.at(a.id);
-            if (client.pending_hands && client.pending_hands->through == e.a) client.pending_hands.reset();
+            if (client.pending_wear.through == e.a) client.pending_wear = {};
+            if (client.pending_hands && client.pending_hands->through == e.a) {
+                client.pending_hands.reset();
+                // Drag state can change without a slot event.
+                client.refresh_hands = true;
+            }
             if (e.kind == command_rejected) {
                 for (auto at : a.correct) correct(engine, out, a.id, at);
                 if (a.click && a.click->window && client.window) client.window->resync = true;

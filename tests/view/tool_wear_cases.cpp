@@ -92,6 +92,13 @@ struct Tools {
     void dig(int status, BlockPos at = target) {
         network.receive(id, play("player_action").varint(status).position({at.x, at.y, at.z}).i8(1).varint(++seq).take());
     }
+    void click(int slot, int button, int mode, int window = 0) {
+        // Always predict an empty selected slot. Predictions do not describe the
+        // authoritative source of mining speed or wear.
+        network.receive(id, play("container_click").varint(window).varint(0).i16(slot).i8(button).varint(mode)
+                            .varint(1).i16(36).u8(0).u8(0).take());
+    }
+    void close() { network.receive(id, play("container_close").varint(0).take()); }
     void take() { sessions.process(network, out, *engine); }
     void publish() {
         sessions.publish(*engine, out);
@@ -169,6 +176,185 @@ CIRCUIT_TEST("tool wear projects a swap across a freeze without lending an exemp
         t.use();
         const auto applied = single<PlayerUse>(t.tick());
         require(applied.slot == 37 && applied.spared && t.slot(37) == enchanted, "newly committed tool on slot change");
+    }
+}
+
+CIRCUIT_TEST("own inventory swaps project the admitted tool in both directions before publication") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        Tools t(bundle, tool_data(bundle));
+        const auto protected_tool = t.enchanted(items::shears);
+        const ItemStack plain{items::shears, 1};
+        const ItemStack used{items::shears, 1, 1};
+        for (const auto source : {37, 45, 9}) {
+            const int slot = source == 9 ? 9 : 36;
+            const int key = source == 45 ? 40 : source == 9 ? 0 : 1;
+            t.tick({SetPlayerSlot{t.player, 36, plain}, SetPlayerSlot{t.player, static_cast<std::uint8_t>(source), protected_tool},
+                    place(target, pumpkin(bundle))});
+            t.click(slot, key, 2);
+            t.take();
+            t.publish();
+            require(t.slot() == plain && t.slot(source) == protected_tool, "a frozen prefix does not change the world");
+            t.use();
+            const auto first = t.tick();
+            require(single<ContainerClick>(first).slot == slot && single<PlayerUse>(first).spared &&
+                    t.slot() == protected_tool && t.slot(source) == plain, "the new tool carries its exemption");
+            t.tick({place(target, pumpkin(bundle))});
+            t.click(slot, key, 2);
+            t.use();
+            require(!single<PlayerUse>(t.tick()).spared && t.slot() == used && t.slot(source) == protected_tool,
+                    "the reverse swap cannot lend an exemption to the plain tool");
+        }
+    }
+}
+
+CIRCUIT_TEST("tool projection composes numbered keys, offhand swaps, selection and unrelated clicks") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        Tools t(bundle, tool_data(bundle));
+        const auto tool = t.enchanted(items::shears);
+        const ItemStack plain{items::shears, 1};
+        t.tick({SetPlayerSlot{t.player, 36, plain}, SetPlayerSlot{t.player, 37, tool},
+                SetPlayerSlot{t.player, 9, {items::oak_log, 1}}, place(target, pumpkin(bundle))});
+        t.click(36, 1, 2);
+        t.take();
+        t.publish();
+        t.dig(6);
+        t.click(37, 40, 2);
+        t.network.receive(t.id, t.play("set_carried_item").i16(1).take());
+        t.click(37, 0, 2, 1);
+        t.click(37, 9, 2);
+        t.click(9, 0, 0);
+        t.close();
+        t.use();
+        const auto commands = t.tick();
+        const auto action = single<PlayerUse>(commands);
+        require(std::ranges::count_if(commands, [](const auto& c) { return std::holds_alternative<ContainerClick>(c.body); }) == 4 &&
+                action.slot == 37 && action.spared && t.slot(37) == tool && t.slot(45) == plain &&
+                t.engine->player(t.player)->cursor.empty(), "projections compose without accepting a stale window");
+    }
+}
+
+CIRCUIT_TEST("an active drag consumes exactly one numbered key before another tool action") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        Tools t(bundle, tool_data(bundle));
+        const auto tool = t.enchanted(items::shears);
+        const ItemStack plain{items::shears, 1};
+        for (bool committed : {false, true}) {
+            for (bool twice : {false, true}) {
+                t.tick({SetPlayerSlot{t.player, 36, tool}, SetPlayerSlot{t.player, 37, plain},
+                        SetPlayerSlot{t.player, 9, {items::oak_log, 1}}, place(target, pumpkin(bundle))});
+                t.click(9, 0, 0);
+                t.click(-999, 0, 5);
+                if (committed) {
+                    t.tick();
+                    require(t.engine->player(t.player)->drag_stage == 1, "the inventory is dragging");
+                } else {
+                    t.take();
+                    t.publish();
+                }
+                t.click(36, 1, 2);
+                if (twice) t.click(36, 1, 2);
+                t.use();
+                require(single<PlayerUse>(t.tick()).spared == !twice &&
+                        t.engine->player(t.player)->drag_stage == 0, "first key cancels the drag, second swaps");
+                require(twice ? t.slot().damage == 1 && t.slot(37) == tool : t.slot() == tool && t.slot(37) == plain,
+                        "only the equipped tool takes wear");
+                t.close();
+                t.tick();
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("an unresolved replacement does not inherit protection and publication restores certainty") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        Tools t(bundle, tool_data(bundle));
+        const auto tool = t.enchanted(items::shears);
+        t.tick({SetPlayerSlot{t.player, 36, tool}, SetPlayerSlot{t.player, 9, {items::shears, 1}},
+                place(target, pumpkin(bundle))});
+        t.click(36, 0, 1);
+        t.click(9, 0, 2);
+        t.use();
+        require(!single<PlayerUse>(t.tick()).spared && t.slot() == ItemStack{items::shears, 1, 1},
+                "a quick move and replacement cannot apply the old exemption");
+        t.tick({SetPlayerSlot{t.player, 36, tool}, place(target, pumpkin(bundle))});
+        t.use();
+        require(single<PlayerUse>(t.tick()).spared && t.slot() == tool, "the new authoritative snapshot is usable");
+    }
+}
+
+CIRCUIT_TEST("cursor swaps and unrelated quick moves retain only the active tool") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        Tools t(bundle, tool_data(bundle));
+        const auto tool = t.enchanted(items::shears);
+        const ItemStack plain{items::shears, 1};
+        t.tick({SetPlayerSlot{t.player, 36, plain}, SetPlayerSlot{t.player, 9, tool},
+                SetPlayerSlot{t.player, 10, {items::oak_log, 1}}, place(target, pumpkin(bundle))});
+        t.click(9, 0, 0);
+        t.click(36, 0, 0);
+        t.click(9, 0, 0);
+        t.click(10, 0, 1);
+        t.use();
+        require(single<PlayerUse>(t.tick()).spared && t.slot() == tool && t.slot(9) == plain &&
+                t.slot(10).empty() && t.slot(37).item == items::oak_log,
+                "a quick move into a free slot preserves the tool in the occupied one");
+        t.tick({place(target, pumpkin(bundle))});
+        t.click(9, 0, 0);
+        t.click(36, 1, 0);
+        t.click(9, 0, 0);
+        t.use();
+        require(!single<PlayerUse>(t.tick()).spared && t.slot().damage == 1 && t.slot(9) == tool,
+                "swapping back with the cursor cannot transfer protection");
+    }
+}
+
+CIRCUIT_TEST("a returned plain tool cannot inherit an exhausted tool's exemption") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        constexpr BlockPos second{1, 0, 2};
+        for (const int remaining : {1, 2}) {
+            // This seed charges the first carving. The second would be
+            // protected if the enchanted tool survived the first.
+            Tools t(bundle, tool_data(bundle, 0.5f), 0, {1, 5}, 2);
+            auto tool = t.enchanted(items::shears);
+            tool.damage = items::info(tool.item)->max_damage - remaining;
+            t.tick({SetPlayerSlot{t.player, 36, tool}, SetPlayerSlot{t.player, 9, {items::shears, 1}},
+                    place(target, pumpkin(bundle)), place(second, pumpkin(bundle))});
+            t.click(9, 0, 0);
+            t.use();
+            t.close();
+            t.use(second);
+            const auto commands = t.tick();
+            std::vector<bool> spared;
+            for (const auto& c : commands)
+                if (const auto* use = std::get_if<PlayerUse>(&c.body)) spared.push_back(use->spared);
+            require(spared == std::vector<bool>{false, remaining == 2}, "resolve against the surviving tool");
+            ++tool.damage;
+            require(t.slot() == (remaining == 1 ? ItemStack{items::shears, 1, 1} : tool),
+                    "only a surviving enchanted tool can protect the second carving");
+        }
+    }
+}
+
+CIRCUIT_TEST("a harmless use at the last durability point leaves the next exemption available") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        constexpr BlockPos stone{1, 0, 2};
+        Tools t(bundle, tool_data(bundle, 0.5f), 0, {1, 5}, 0);
+        auto tool = t.enchanted(items::shears);
+        tool.damage = items::info(tool.item)->max_damage - 1;
+        t.tick({SetPlayerSlot{t.player, 36, tool}, place(target, pumpkin(bundle)), place(stone, blocks::stone())});
+        t.use(stone);
+        t.use();
+        std::vector<bool> spared;
+        for (const auto& c : t.tick())
+            if (const auto* use = std::get_if<PlayerUse>(&c.body)) spared.push_back(use->spared);
+        require(spared == std::vector<bool>{false, true} && t.slot() == tool &&
+                t.engine->block(world, target) != pumpkin(bundle), "stone did not consume the shears before carving");
     }
 }
 
@@ -352,6 +538,33 @@ CIRCUIT_TEST("tool wear and mining speed follow the same hand across uncommitted
         t.dig(6);
         require(single<PlayerBreak>(t.tick()).spared && t.slot() == fast && t.engine->block(world, target)->is_air(),
                 "a delayed completion sees the pending swap too");
+
+        t.tick({SetPlayerSlot{t.player, 37, plain}, place(target, state)});
+        t.click(36, 1, 2);
+        t.dig(0);
+        const auto slow_click = t.tick();
+        require(std::ranges::none_of(slow_click, [](const auto& c) { return std::holds_alternative<PlayerBreak>(c.body); }) &&
+                t.slot() == plain && t.slot(37) == fast && t.engine->block(world, target) == state,
+                "a numbered key cannot lend efficiency to the new plain tool");
+        t.dig(1);
+        t.click(36, 1, 2);
+        t.dig(0);
+        require(single<PlayerBreak>(t.tick()).spared && t.slot() == fast && t.slot(37) == plain &&
+                t.engine->block(world, target)->is_air(), "the reverse key restores instant mining and protection");
+
+        t.tick({SetPlayerSlot{t.player, 9, {items::oak_log, 1}}, place(target, state)});
+        const auto display = static_cast<std::int32_t>(data->recipe_book->by_id.at("minecraft:oak_planks"));
+        t.network.receive(t.id, t.play("place_recipe").varint(0).varint(display).boolean(false).take());
+        t.click(0, 0, 0);
+        t.close();
+        t.dig(0);
+        const auto crafted = t.tick();
+        require(single<PlaceRecipe>(crafted).selected == 36 && single<PlayerBreak>(crafted).spared &&
+                t.slot() == fast && t.engine->block(world, target)->is_air(),
+                "recipe placement and a craft cannot replace an occupied enchanted tool");
+        const auto inventory = t.engine->player(t.player).value();
+        require(inventory.cursor.empty() && std::ranges::count(inventory.slots, ItemStack{items::oak_planks, 4}) == 1,
+                "the craft was consumed and returned to the inventory");
     }
 }
 
