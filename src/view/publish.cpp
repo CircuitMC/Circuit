@@ -492,6 +492,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     PickupRemovals after_slots;
     std::vector<PistonAction> pistons;
     view_.publish(engine, out, [&](const auto& batch) {
+        predictions(engine, out, batch);
         blocks(engine, out, batch, pistons);
         participants(batch, out);
     }, [&] {

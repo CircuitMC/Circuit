@@ -9,6 +9,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/runtime/strict.hpp>
+#include <limits>
 
 namespace circuit::test::avatar {
 using net::Bytes;
@@ -32,10 +33,12 @@ struct Host {
     Host(const char* version, std::string_view rules, const WorldDump* state = nullptr, std::uint8_t mode = 0,
          bool commands = false, std::shared_ptr<const server::ServerData> data = {}, bool spread = false,
          std::int32_t max_players = 2, bool allow_flight = false,
-         runtime::EngineFactory factory = runtime::server_engine_factory())
+         runtime::EngineFactory factory = runtime::server_engine_factory(),
+         std::size_t soft_limit = std::numeric_limits<std::size_t>::max())
         : bundle(**BundleRegistry::select_for_replay(version, rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{max_players, 2, 1, 64, 1000, start, mode};
+              config.soft_limit = soft_limit;
               config.allow_local_commands = commands;
               config.allow_flight = allow_flight;
               config.use_spawn_radius = spread;

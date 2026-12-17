@@ -312,6 +312,10 @@ public:
     Bytes set_held_slot(std::int32_t slot) const;
     Bytes set_health(float health, std::int32_t food, float saturation) const;
     Bytes spawn_position(WirePosition pos, float angle) const;
+    Bytes server_data(std::string_view motd) const;
+    Bytes initialize_border() const;
+    Bytes ticking_state(float rate, bool frozen) const;
+    Bytes ticking_step(std::int32_t steps) const;
     Bytes set_time(std::int64_t world_age, std::int64_t time_of_day, bool advancing) const;
     Bytes chunk_center(std::int32_t x, std::int32_t z) const;
     Bytes chunk_batch_start() const;

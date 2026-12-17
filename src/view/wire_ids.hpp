@@ -8,6 +8,7 @@ struct Wire::Ids {
     std::int32_t login_disconnect, hello, login_compression, login_finished;
     std::int32_t cfg_custom_payload, cfg_disconnect, cfg_finish, cfg_keep_alive, cfg_registry_data, cfg_features,
         cfg_known_packs, cfg_update_tags;
+    std::int32_t server_data, initialize_border, ticking_state, ticking_step;
     std::int32_t login, set_health, game_event, player_abilities, set_held_slot, spawn_position, set_time, chunk_center,
         chunk_batch_start, chunk_batch_finished, level_chunk, light_update, forget_chunk, block_update, block_event, level_event, block_changed_ack,
         player_position, player_rotation, player_look_at, keep_alive, system_chat, player_chat, player_info_update, player_info_remove, add_entity,

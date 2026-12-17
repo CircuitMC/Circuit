@@ -43,7 +43,7 @@ Before changing builds, stop the old server cleanly and back up the complete dir
 
 The `circuit:server` checkpoint extension has its own version. Versions 1–3 and worlds without that extension replay their journal with the original immediate unload policy. On the first writable startup, Circuit validates the recovered ticket counter and publishes two generations of version 4 metadata before accepting new live journal records. This keeps the fallback on the correct lifecycle. A flag after the pack fingerprint records whether untyped tickets still need startup cleanup. Reopening before the first live tick preserves pending cleanup. Read-only recovery leaves the old metadata in place.
 
-A custom [flat generator](SERVER.md) with the plains biome uses version 5 of the same extension. It appends a layer count and the bottom-to-top list of block resource locations and heights. A new world starts the player above the last layer. The spawn coordinates of an imported world are stored separately. Circuit checks the layer names, total height, surface and player clearance before replaying the journal. A column first reached during replay uses the saved generator. Loading an existing column preserves its edits, including blocks that were removed.
+A custom [flat generator](SERVER.md) with the plains biome uses version 5 of the same extension. It appends a layer count and the bottom-to-top list of block resource locations and heights. A new world starts the player above the last layer. The spawn coordinates of an imported world are stored separately. Circuit checks the layer names, total height, surface and player clearance before replaying the journal. Each layer is resolved in the selected release, including ordinary opaque blocks. Earlier builds can reject worlds that use layers outside their supported set. A column first reached during replay uses the saved generator. Loading an existing column preserves its edits, including blocks that were removed.
 
 For another standard biome, version 6 adds its resource location after the last layer. Readers check the name against the saved version and require a non-plains biome and at least one explicit layer. Older extensions continue to select plains. The server restores the biome before journal replay and uses it for both existing and newly generated columns. Even a single stone floor keeps the layered form if collapsing it would drop the biome.
 
@@ -399,11 +399,19 @@ The report lists every replacement. Substitution changes behavior: for example, 
 - player data, raids, scoreboards and the world border (of the saved data, only forced chunks, random sequences and maps are read), and maps' banners and frames;
 - the order of creation of block entities and entities in the source world. Circuit orders them by chunk position.
 
-Positions and motion are kept as the doubles they are; motion is limited to 64 blocks per tick on each axis. Item ages are kept, -32768 (never) included; an entity's tick count, which the format does not save, starts again at 0. Export writes the following and leaves light and heightmaps to the game:
-- `level.dat`, with a superflat generator matching the saved layer stack or single stone floor;
-- `data/random_sequences.dat` and, for a nonempty selection, `data/chunks.dat`;
-- region files, written with zlib compression, and entity region files;
-- a single biome in every section, `minecraft:plains` by default.
+Circuit preserves positions and motion as doubles and limits motion to 64 blocks per tick on each axis. Item ages include -32768 (never). An entity's tick count starts again at 0 because the format does not save it. The game computes lighting on load.
+
+Export writes these records.
+
+- `level.dat`, with a superflat generator matching the saved layer stack or single stone floor
+- `data/random_sequences.dat` and, for a nonempty selection, `data/chunks.dat`
+- region files, written with zlib compression, and entity region files
+- a single biome in every section, `minecraft:plains` by default
+- four derived heightmaps per terrain column, including empty and unloaded columns
+
+Each height is one above the highest matching block, measured from the minimum world Y. Empty cells have height zero. `WORLD_SURFACE` includes every non-air block. `OCEAN_FLOOR` includes solid blocks. `MOTION_BLOCKING` includes fluids as well, while `MOTION_BLOCKING_NO_LEAVES` excludes leaves even when waterlogged.
+
+Export rejects duplicate block positions, blocks outside the vertical range and blocks without a terrain column. Import uses the block data and ignores any supplied heightmaps.
 
 Unsupported compression schemes (LZ4 and custom) are refused with an error.
 

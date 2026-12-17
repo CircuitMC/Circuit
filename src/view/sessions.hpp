@@ -63,7 +63,19 @@ public:
         bool allow_flight{};
         // Set only for the local operator interface. Never sent on login.
         std::optional<std::int64_t> local_seed{};
+        // Supply even an empty description for current server sessions.
+        // Embedded hosts and original wire recordings can omit it.
+        std::optional<std::string> motd{};
     };
+
+    struct Ticking {
+        float rate{20};
+        bool frozen{};
+        std::uint32_t steps{};
+    };
+    enum class TickNotice { none, state, steps };
+    // The owner updates this after a command or a counted step.
+    void ticking(Ticking state, TickNotice notice, net::Outbox& out);
 
     struct Player {
         net::ConnId id;
@@ -151,7 +163,8 @@ private:
     static protocol::nbt::Tag display_name(const Player&, bool modern);
     [[nodiscard]] net::Bytes difficulty_packet() const;
     void difficulty_command(const Player&, std::string_view input, net::Outbox&);
-    void send_settings(const Player& player, net::Outbox& out) const;
+    void send_settings(const Player& player, bool live, net::Outbox& out) const;
+    void send_ticking(net::ConnId id, net::Outbox& out) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
     bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
@@ -184,6 +197,7 @@ private:
     };
     struct Client {
         Clock::time_point sent;
+        bool live_settings{};
         std::shared_ptr<AvatarView> avatar{};
         std::optional<contracts::ChunkPos> world_spawn_column{};
         std::optional<std::int64_t> challenge{};
@@ -266,7 +280,7 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, closing{}, orb{}, experience_command{}, teleport{};
+        bool dropped{}, closing{}, orb{}, experience_command{}, teleport{}, use_on{};
         std::uint64_t previous_wear{};
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
@@ -325,6 +339,7 @@ private:
                 const runtime::Engine& engine, const Dispatch& fallback);
     void admit(contracts::CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined = {});
     void correct(const runtime::Engine& engine, net::Outbox& out, net::ConnId to, contracts::BlockPos at);
+    void predictions(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered);
     void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
     void inventories(const runtime::Engine& engine, net::Outbox& out);
     using PickupRemovals = std::vector<EntityView::Removal>;
@@ -352,6 +367,8 @@ private:
     std::optional<std::uint8_t> difficulty_{config_.difficulty};
     contracts::CommandQueue& commands_;
     server::Wire wire_;
+    net::Bytes server_data_{};
+    Ticking ticking_{};
     EntityView view_;
     std::int32_t dimension_type_;
     std::uint64_t next_ticket_, cutoff_{};

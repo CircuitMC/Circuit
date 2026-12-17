@@ -150,6 +150,22 @@ CIRCUIT_TEST("Anvil flat layers preserve gaps, layer boundaries and independent 
     }
 }
 
+CIRCUIT_TEST("Anvil preserves registered flat rows without a numeric state or a replacement floor") {
+    const FlatLayers rows{{"minecraft:polished_tuff", 15}, {"minecraft:waxed_exposed_copper", 1},
+                          {"minecraft:green_concrete", 1}, {"minecraft:dead_fire_coral_block", 4}};
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        const auto target = dir.path / "registered";
+        const anvil::ExportOptions options{.seed = 41, .spawn = {1, -43, -1}, .flat_layers = rows};
+        const auto result = anvil::export_world({}, bundle, target, options);
+        require(result.has_value(), result ? "" : result.error());
+        const auto read = anvil::import_world(target, bundle);
+        require(read && read->report.unsupported.empty() && read->report.spawn == options.spawn &&
+                read->report.flat_layers == rows && read->report.seed == 41, "layer order and generator metadata");
+    }
+}
+
 CIRCUIT_TEST("Anvil flat layers retain both legacy stone floor shapes") {
     for (auto id : versions) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);

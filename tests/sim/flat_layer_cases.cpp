@@ -44,6 +44,33 @@ struct Terrain {
     }
 };
 
+CIRCUIT_TEST("ordinary flat rows survive edits and extend across a newly explored column on restart") {
+    constexpr ChunkKey left{surface, {-1, 0}}, right{surface, {0, 0}};
+    const FlatLayers layers{{"minecraft:ancient_debris", 1}, {"minecraft:blue_concrete", 15},
+                            {"minecraft:diamond_ore", 1}, {"minecraft:pale_oak_planks", 1}};
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const auto y = bundle.world.min_y;
+        Terrain initial(bundle, layers);
+        initial.step(initial.admit({border(1, left.pos)}));
+        const BlockPos edit{-1, y + 16, 0};
+        const auto saved = initial.step(initial.admit({place(edit, blocks::air())}));
+        Terrain reopened(bundle, layers, &saved);
+        const auto out = reopened.step(reopened.admit({border(2, right.pos)}));
+        require(state_at(out, edit) == blocks::air() && out.overworld().blocks.size() == 2 * 18 * 256 - 1,
+                "no refill of a mined block");
+        for (int dy = 0; dy < 18; ++dy) {
+            const auto& layer = layers[dy == 0 ? 0 : dy < 16 ? 1 : dy == 16 ? 2 : 3];
+            const auto block = registry::find_block(bundle.schema.content_release, layer.block).value();
+            const auto expected = BlockState::registered(registry::block(block).default_state);
+            for (int z = 0; z < 16; ++z) for (int x = -16; x < 16; ++x) {
+                const BlockPos p{x, y + dy, z};
+                require(state_at(out, p) == (p == edit ? blocks::air() : expected), "bottom-up rows across zero");
+            }
+        }
+    }
+}
+
 CIRCUIT_TEST("flat layers span sections and columns with next-tick skylight across the seam") {
     constexpr ChunkKey left{surface, {-1, -1}}, right{surface, {0, -1}};
     for (auto id : versions) {

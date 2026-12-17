@@ -35,13 +35,15 @@ Durations accept positive decimal numbers in ticks (no suffix or `t`), seconds (
 
 The timing sample covers simulation-thread work from input processing through output submission. Queries summarize up to 100 completed advances using the mean and nearest-rank P50, P95 and P99. Sprint completion reports the mean over that sprint. These measurements exclude pacing and client delivery time.
 
-Freeze and rate controls are local to the running process. While frozen, networking continues and world commands wait for an advance. A large backlog pauses input consumption until a step or resume, so clients can time out. Save writes the state of the last completed tick. Shutdown drains pending commands and disconnects and can advance the clock. This control does not synchronize client animation or implement all player interactions during a freeze.
+Freeze and rate controls are local to the running process. While frozen, networking continues and world commands wait for an advance. A large backlog pauses input consumption until a step or resume, so clients can time out. Save writes the state of the last completed tick. Shutdown drains pending commands and disconnects and can advance the clock. On joining or respawning in the same world, clients receive the target rate, freeze state and remaining step count. A sprint temporarily clears the freeze flag and restores it on completion or cancellation. Clients receive the new state after a successful clock command. The server does not simulate every player interaction during a freeze.
 
 Before the next batch of player input, the console can process up to 16 clock commands from one buffered read. Other commands have their own turn. Commands may start with a slash. Send one line per command, with at most 4,096 bytes before the newline. An oversized line is discarded in full. At end of input the server reads any final unterminated line once and detaches the console. The server keeps running until a stop request.
 
 ## What to expect
 
 By default, new overworld columns have one stone layer. For a layered surface, configure a [flat overworld](#layered-flat-overworld). Protocol clients can join, confirm their initial position, receive chunks and light, see nearby entities, use basic inventory actions and place or break supported blocks. Local tests with two simultaneous connections cover block updates, prediction acknowledgements and restart with saved changes on both versions.
+
+Under the [persistent player rules](#persistent-player-trial), when a player tries to use an item on a block, the server confirms the states of the clicked block and its neighbor on the selected face in columns the player already sees. Other players receive the usual shared updates. When the clock is frozen, the server can acknowledge the input before the next step applies the action and sends the corrections.
 
 The default rules check basic movement distance and world boundaries. Players keep their inventory across a saved restart and return to the world spawn on each login. The default mode is survival. Set `game-mode=creative` in a configuration file for creative inventory actions. Players can use their inventory, recipe book and workstations. Full survival gameplay remains under development.
 
@@ -98,7 +100,7 @@ game-rule.spawnChunkRadius=1
 | `game-version` | `java-1.21.8` | Either bundle listed by `--list-versions` |
 | `bind-address`, `port` | `127.0.0.1`, `25565` | Listening address and port |
 | `online-mode` | `true` | Startup requires `--offline` or `online-mode=false` |
-| `motd` | `A Circuit server` | Server-list text |
+| `motd` | `A Circuit server` | Server-list text sent again on entry to play. An empty value stays empty. |
 | `hide-online-players` | `false` | Omit the player sample from server-list responses |
 | `max-players`, `max-connections` | 20, 256 | Players in play and total open sockets including login and status |
 | `compression-threshold` | 256 | Bytes before compression, or `-1` to disable |
@@ -124,6 +126,12 @@ game-rule.spawnChunkRadius=1
 | `require-resource-pack` | `false` | Disconnect a client that explicitly declines the offer |
 | `builtin-pack` | Unset | One [built-in experiment](#built-in-experiments) from the matching official jar |
 | `vanilla-server-jar`, `data-pack` | Unset | Matching official jar followed by optional pack directories or zip files |
+
+### Joining a world
+
+On entry, Circuit sends the server description without an icon. A description that exceeds the 65,535-byte modified UTF-8 limit for a single NBT string travels as two adjacent literal text components. The entire server-list response, including JSON escapes and server metadata, must still fit in 32,767 UTF-16 units. Formatting across the split has not been verified in the graphical client.
+
+The server announces a fixed world border at entry and again after a same-world respawn. The announcement does not enforce collisions or support border movement. Respawn refreshes the clock without resending the server description.
 
 ### Client resource pack
 
@@ -158,7 +166,9 @@ Provide each setting once and omit `floor-y`. A nonempty stack requires the five
 
 For example, use `"biome":"minecraft:desert"` for a desert in every overworld section, including the air above the surface. This setting controls the biome stored in Anvil and advertised to clients. It does not enable biome-specific features or mob spawning. Other dimensions keep their existing selection. Non-plains worlds require a client with the standard registry layout. Supply the matching unmodified `--vanilla-jar` to serve clients that do not share core. A connection using the minimal layout is refused before creating a player or issuing tickets.
 
-List layers from bottom to top. Each layer needs a positive integer `height` written in decimal digits and a `block` with the `minecraft:` prefix. The supported names are `air`, `bedrock`, `cobblestone`, `dirt`, `glass`, `grass_block`, `obsidian`, `sandstone` and `stone`. Blocks use their default states. Air layers can create gaps. The top layer must be solid, with at least two blocks of space above it. On both versions the total height limit is 382 blocks.
+List layers from bottom to top. Each layer needs a positive integer `height` written in decimal digits and a `block` with the `minecraft:` prefix. Blocks use their default states. An `air` layer can create a gap. The top layer must be solid, with at least two blocks of space above it. On both versions the total height limit is 382 blocks.
+
+Both releases accept `stone`, `glass`, `obsidian` and `grass_block` and 206 ordinary solid blocks, including `bedrock`, `dirt`, `sandstone`, `cobblestone`, planks, wool, concrete and many ores. Ordinary layers use single-state opaque cubes with full collision, no block entity, no light emission, no gravity or random ticks, and no special block encoding. Only dead coral blocks qualify in the coral family. For example, `minecraft:waxed_cut_copper` is accepted and `minecraft:cut_copper` is rejected. This covers initial terrain. Later block interactions and drops have their own support limits.
 
 ### Empty overworld
 

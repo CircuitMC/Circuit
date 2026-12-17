@@ -8,6 +8,7 @@
 #include <charconv>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace circuit::view {
 using namespace contracts;
@@ -79,6 +80,8 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         config_.simulation_distance > bundle.limits.max_simulation_distance ||
         std::max(config_.view_distance, config_.simulation_distance) + 2 > bundle.limits.max_load_radius)
         throw std::invalid_argument("invalid session configuration");
+    if (config_.motd && config_.chunk_projection == ChunkProjection::current)
+        server_data_ = wire_.server_data(*config_.motd);
     const auto* game = config_.data ? config_.data->game.get() : nullptr;
     const auto wear = [](const auto& entry) { return !entry.second.item_damage.empty(); };
     if (!game || !game->enchantments_of || std::ranges::none_of(game->enchantment_effects, wear)) config_.tool_seed.reset();
@@ -193,10 +196,32 @@ Vec3 Sessions::spawn_point(Vec3 home, const runtime::Engine& engine) {
     return home;
 }
 
-void Sessions::send_settings(const Player& p, net::Outbox& out) const {
-    if (difficulty_) out.send(p.id, difficulty_packet());
+void Sessions::ticking(Ticking state, TickNotice notice, net::Outbox& out) {
+    if (!(state.rate >= 1 && state.rate <= 10000) || state.steps > INT32_MAX || (state.steps && !state.frozen))
+        throw std::invalid_argument("invalid tick state");
+    const auto previous = std::exchange(ticking_, state);
+    if (notice == TickNotice::none || server_data_.empty() || clients_.empty()) return;
+    const auto send = [&](const net::Bytes& packet) {
+        const auto frame = out.share(packet);
+        for (const auto& [id, client] : clients_)
+            if (client.live_settings) out.send(id, frame);
+    };
+    // A stop is explicit. Completing the last natural step is silent.
+    if (notice == TickNotice::steps || (previous.steps && !state.steps))
+        send(wire_.ticking_step(state.steps));
+    if (notice == TickNotice::state) send(wire_.ticking_state(state.rate, state.frozen));
+}
+
+void Sessions::send_ticking(ConnId id, net::Outbox& out) const {
+    out.send(id, wire_.ticking_state(ticking_.rate, ticking_.frozen));
+    out.send(id, wire_.ticking_step(ticking_.steps));
+}
+
+void Sessions::send_settings(const Player& p, bool live, net::Outbox& out) const {
+    if (!live && difficulty_) out.send(p.id, difficulty_packet());
+    if (live || config_.allow_local_commands)
+        out.send(p.id, wire_.entity_event(p.number, config_.allow_local_commands ? 28 : 24));
     if (config_.allow_local_commands) {
-        out.send(p.id, wire_.entity_event(p.number, 28));
         const auto& tree = config_.local_command_tree;
         if (tree && !tree->empty()) return out.send(p.id, tree);
     }
@@ -304,6 +329,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     // Synchronized connections start the teleport before the shared world
     // spawn. First-generation recordings put it after the camera center.
     const bool current = synchronize && config_.chunk_projection == ChunkProjection::current;
+    client.live_settings = current && !server_data_.empty();
+    if (client.live_settings && difficulty_) out.send(id, difficulty_packet());
     const auto teleport = wire_.player_position(initial_position, spawn, p.yaw, p.pitch);
     const auto roster = [&] {
         std::vector<server::PlayerListEntry> entries;
@@ -334,13 +361,15 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
         if (has_book()) out.send(id, recipe_data());
-        send_settings(p, out);
+        send_settings(p, client.live_settings, out);
         if (has_book()) book_start(p, inventory.value_or(gameplay::PlayerInventory{}), out);
         const auto base = block_of(home);
         const auto shared_spawn = wire_.spawn_position({base.x, base.y, base.z}, 0);
         if (current) {
             out.send(id, teleport);
+            if (client.live_settings) out.send(id, server_data_);
             roster();
+            if (client.live_settings) out.send(id, wire_.initialize_border());
         } else out.send(id, shared_spawn);
         const auto sky = engine->globals();
         out.send(id, wire_.set_time(engine->time(), day_time_.value_or(sky.day_time), daylight_.value_or(sky.daylight_cycle)));
@@ -356,6 +385,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         if (synchronize) initial_inventory(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
     }
     out.send(id, wire_.game_event(13, 0));
+    if (client.live_settings) send_ticking(id, out);
     if (!view_.join(request.peer, {level, spawn, radius, config_.tracking_distance}, &out, request.registry_layout))
         throw std::logic_error("view rejected an admitted connection");
     if (current) initial_inventory(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
@@ -535,10 +565,17 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             const auto base = block_of(c.avatar->spawn.value_or(avatar.position));
             const auto spawn = wire_.spawn_position({base.x, base.y, base.z}, 0);
             out.send(id, spawn);
+            if (c.live_settings && difficulty_) out.send(id, difficulty_packet());
             out.send(id, wire_.set_experience(inventory->xp_progress, inventory->xp_level, inventory->xp_total));
+            if (c.live_settings) {
+                const auto sky = engine.globals();
+                out.send(id, wire_.initialize_border());
+                out.send(id, wire_.set_time(engine.time(), sky.day_time, sky.daylight_cycle));
+            }
             out.send(id, spawn);
             out.send(id, wire_.game_event(13, 0));
-            send_settings(p, out);
+            if (c.live_settings) send_ticking(id, out);
+            send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
         }

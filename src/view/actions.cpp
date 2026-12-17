@@ -154,6 +154,7 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
     };
     wear(digging, false);
     wear(using_item, true);
+    action.use_on = using_item && avatars();
     const bool block_use = using_item && using_item->survival && !using_item->spared;
     std::uint8_t worn{};
     if (block_use) worn = using_item->slot;
