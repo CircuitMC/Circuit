@@ -485,10 +485,36 @@ int main() {
             require(trade->contains("experimental feature minecraft:trade_rebalance") && trade->contains("pack trade_rebalance:"),
                     "report identifies the experiment and its data");
             const auto game = server::load_server_data(b, options).value();
-            require(game.packs && game.packs->packs().size() == 1 && !game.packs->tag("enchantment", "trades/desert_common"),
+            require(game.experiment().empty() && !game.experiment_protocol() && game.packs && game.packs->packs().size() == 1 &&
+                        !game.packs->tag("enchantment", "trades/desert_common"),
                     "a report does not opt a server into the experiment");
             require(!trade->contains(game.fingerprint()) && server::data_report(b, options) == server::describe(game),
                     "only the selected report receives a different data fingerprint");
+        }
+    });
+
+    suite.run("experimental server loading rejects ambiguous selections and incompatible bundles", [] {
+        constexpr auto load = server::load_experimental_server_data;
+        for (bool modern : {false, true}) {
+            const auto& b = **contracts::BundleRegistry::find(modern ? "java-1.21.8" : "java-1.21.4");
+            require(!load(b, {}, "trade_rebalance"), "an experiment requires an operator jar");
+            const char* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+            if (!jar) continue;
+            const data::PackOptions options{jar, {}};
+            for (const auto name : {"", "vanilla", "unknown", "../trade_rebalance", "minecraft:trade_rebalance",
+                                    "trade_rebalance,redstone_experiments"})
+                require(!load(b, options, name), "only one named built-in experiment may be selected");
+            auto changed = b;
+            changed.id = "unknown";
+            require(!load(changed, options, "trade_rebalance"), "unknown bundle cannot reuse a known jar");
+            changed = b;
+            changed.protocol = modern ? 769 : 772;
+            require(!load(changed, options, "trade_rebalance"), "protocol mismatch refused");
+            changed = b;
+            changed.schema.content_release = "unknown";
+            require(!load(changed, options, "trade_rebalance"), "content mismatch refused");
+            const auto& other = **contracts::BundleRegistry::find(modern ? "java-1.21.4" : "java-1.21.8");
+            require(!load(other, options, "trade_rebalance"), "jar from the other release refused");
         }
     });
 

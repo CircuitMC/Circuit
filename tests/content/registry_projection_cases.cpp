@@ -110,6 +110,73 @@ CIRCUIT_TEST("complete registry definitions match the observed empty negotiation
     check_packets("CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", packets_772);
 }
 
+// The probes sorted group and tag keys before hashing, never the member
+// IDs. Recreate the compact array of [name, ids] pairs for each group.
+std::string observed_tags(const std::vector<server::NumberedTags>& groups) {
+    const auto sha = [](const std::string& text) { return storage::sha256_hex(std::as_bytes(std::span(text))); };
+    std::string all;
+    for (const auto& group : groups) {
+        std::string pairs = "[";
+        for (const auto& [name, ids] : group.tags) {
+            if (pairs.size() > 1) pairs += ',';
+            pairs += "[\"" + name + "\",[";
+            for (std::size_t i = 0; i < ids.size(); ++i) {
+                if (i) pairs += ',';
+                pairs += std::to_string(ids[i]);
+            }
+            pairs += "]]";
+        }
+        pairs += ']';
+        all += group.registry + ":" + sha(pairs) + ";";
+    }
+    return sha(all);
+}
+
+CIRCUIT_TEST("verified experiment projection preserves standard registry packets and ordered tag members") {
+    // Both releases, with one experiment at a time. The tags for the two
+    // feature-only experiments match vanilla. Only trade adds enchantment tags.
+    struct Profile {
+        std::string_view name, fingerprint_769, fingerprint_772;
+    };
+    constexpr Profile profiles[]{
+        {"minecart_improvements", "data-00757d90f8d50b76", "data-5ede00a22e58fccf"},
+        {"redstone_experiments", "data-9870536bf52ce1d9", "data-018676b59ee8de01"},
+        {"trade_rebalance", "data-b9a82ce3e860e3aa", "data-57e245f454bb82db"},
+    };
+    for (bool modern : {false, true}) {
+        const auto* jar = test::official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        const auto& bundle = **contracts::BundleRegistry::find(modern ? "java-1.21.8" : "java-1.21.4");
+        const std::span<const std::string_view> expected = modern ? std::span<const std::string_view>(packets_772)
+                                                                 : std::span<const std::string_view>(packets_769);
+        for (const auto& profile : profiles) {
+            auto loaded = server::load_experimental_server_data(bundle, {jar, {}}, std::string(profile.name));
+            require(loaded && loaded->packs && loaded->game, loaded ? "compiled experiment data" : loaded.error());
+            const auto data = std::move(*loaded);
+            const auto fingerprint = modern ? profile.fingerprint_772 : profile.fingerprint_769;
+            require(data.experiment() == profile.name && data.experiment_protocol() == bundle.protocol &&
+                        data.fingerprint() == fingerprint && data.game->fingerprint == fingerprint,
+                    "the selected protocol, experiment and full pack identity survive a move");
+            const auto definitions = data.registry_packets();
+            require(definitions.size() == expected.size(), "all standard packets are prepared");
+            for (std::size_t i = 0; i < definitions.size(); ++i)
+                require(storage::sha256_hex(definitions[i]) == expected[i], "experimental packet matches the official empty response");
+            const bool trade = profile.name == "trade_rebalance";
+            const auto tag_digest = modern
+                ? (trade ? "57e8526fe5e98a0d90431441631cfdf6074bda2cb4562409e0cd390ede47c971"
+                         : "5f30023b872219d1e9d6309a1164a5e2524529f61ef396bf27883e10010abea7")
+                : (trade ? "0e5983f6250360d01c886cf198e4520231fc00fb5aab3554c6d6fb3d9bec88f6"
+                         : "6c3ef6ea6f17fb25e946645b8f3207eb7d0db6d622b5b5d25078b2a734bb2538");
+            require(observed_tags(data.tags) == tag_digest, "all group names, keys and ID sequences match the official profile");
+            require(!server::project_registries(bundle.protocol, *data.packs, data.registries),
+                    "the default projector requires vanilla alone");
+            require(!server::project_registries(bundle.protocol, *data.packs, data.registries,
+                                               trade ? "redstone_experiments" : "trade_rebalance"),
+                    "an unrelated selection cannot use this stack");
+        }
+    }
+}
+
 CIRCUIT_TEST("registry projection orders fields by protocol and checks the number or compound choice") {
     const std::string prefix = R"({"height":-2147483648,"ultrawarm":true,"has_ceiling":false,"min_y":111,)"
                                R"("piglin_safe":false,"natural":true,"ambient_light":2.75,"monster_spawn_block_light_limit":37,)"

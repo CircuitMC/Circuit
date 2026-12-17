@@ -3,6 +3,7 @@
 #include "listener.hpp"
 #include "../server/wire.hpp"
 #include <circuit/contracts/version.hpp>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -40,6 +41,7 @@ private:
     std::optional<auth::RsaKeyPair> keys_;
     server::Wire wire_;
     std::string_view release_;
+    std::string experiment_;
     std::int32_t threshold_;
     std::shared_ptr<const std::atomic_uint32_t> online_;
     std::uint32_t capacity_;

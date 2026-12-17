@@ -199,7 +199,13 @@ Bytes Wire::feature_flags(const std::vector<std::string_view>& flags) const {
     return packet(id_->cfg_features, w);
 }
 Bytes Wire::known_packs(std::string_view version) const {
-    return packet(id_->cfg_known_packs, Writer().varint(1).string("minecraft").string("core").string(version));
+    return known_packs(version, {});
+}
+Bytes Wire::known_packs(std::string_view version, std::string_view experiment) const {
+    Writer w;
+    w.varint(experiment.empty() ? 1 : 2).string("minecraft").string("core").string(version);
+    if (!experiment.empty()) w.string("minecraft").string(experiment).string(version);
+    return packet(id_->cfg_known_packs, w);
 }
 Bytes Wire::registry_data(std::string_view registry, const std::vector<std::string_view>& entries) const {
     Writer w;

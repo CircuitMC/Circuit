@@ -393,6 +393,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     }
     if (auto ok = filter_files(packs); !ok) return std::unexpected(ok.error());
     DataPacks out;
+    out.builtin_experiment_ = experiment;
     // Precedence: later packs replace earlier files; tag files merge.
     std::map<std::pair<std::string, std::string>, std::vector<TagValue>> raw_tags;
     std::set<std::string> skipped;

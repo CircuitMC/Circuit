@@ -466,7 +466,8 @@ int main() {
             const auto& b = **circuit::contracts::BundleRegistry::find(id);
             const auto all = [](std::string_view, std::string_view) -> std::optional<bool> { return true; };
             const auto base = data::DataPacks::load(b, {jar, {}}, all).value();
-            require(base.packs().size() == 1 && !base.resources("datapacks"), "nested packs are not vanilla resources");
+            require(base.packs().size() == 1 && !base.resources("datapacks") && base.builtin_experiment().empty(),
+                    "nested packs are not vanilla resources");
             require(!base.tag("enchantment", "trades/desert_common"), "vanilla has no experimental trade tag");
             const auto* village = base.tag("worldgen/structure", "on_desert_village_maps");
             require(bool(village) == (b.game_version == "1.21.8"), "structure tag moved to vanilla after 1.21.4");
@@ -477,6 +478,7 @@ int main() {
             for (std::string_view name : {"minecart_improvements", "redstone_experiments", "trade_rebalance"}) {
                 const auto packs = data::DataPacks::load(b, {jar, {}}, all, name);
                 require(packs.has_value(), packs ? "" : packs.error());
+                require(packs->builtin_experiment() == name, "the verified nested pack is identified separately");
                 require(packs->packs().size() == 2 && packs->packs()[0].sha256 == base.packs()[0].sha256 &&
                             packs->packs()[1].name == name, "exactly one selected built-in pack after vanilla");
                 require(digests.insert(packs->packs()[1].sha256).second && fingerprints.insert(packs->fingerprint()).second,
@@ -499,6 +501,7 @@ int main() {
             const auto user = data::DataPacks::load(b, {jar, {dir.path}}, all, "trade_rebalance").value();
             require(user.packs().size() == 3 && user.packs()[1].name == "trade_rebalance" && user.packs()[2].name == dir.path.filename(),
                     "external pack follows the built-in experiment");
+            require(user.builtin_experiment() == "trade_rebalance", "inspection retains the underlying experiment with overrides");
             const auto* tag = user.tag("enchantment", "trades/desert_common");
             require(tag && tag->empty() && user.resources("loot_table")->at(chest) == "{}", "external pack has the last word");
             const auto missing = data::DataPacks::load(b, {jar, {}}, all, "unknown");
