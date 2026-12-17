@@ -86,6 +86,39 @@ std::optional<bool> shares_packs(protocol::Reader& r, std::string_view release, 
     return exact;
 }
 
+Bytes resource_offer(const server::Wire& wire, const ResourcePackOffer& pack) {
+    Writer w;
+    w.varint(wire.ids().id(State::configuration, protocol::Bound::clientbound, "resource_pack_push"))
+     .uuid(pack.id).string(pack.url).string(pack.sha1, 40).boolean(pack.required).boolean(pack.prompt.has_value());
+    if (pack.prompt) protocol::nbt::write_network(w, protocol::nbt::text(*pack.prompt));
+    return w.take();
+}
+
+Bytes resource_declined(const server::Wire& wire) {
+    Writer w;
+    w.varint(wire.ids().id(State::configuration, protocol::Bound::clientbound, "disconnect"));
+    auto reason = protocol::nbt::Tag::compound();
+    reason.set("translate", protocol::nbt::text("multiplayer.requiredTexturePrompt.disconnect"));
+    protocol::nbt::write_network(w, reason);
+    return w.take();
+}
+
+enum class PackReply { wait, decline, finish };
+
+std::optional<PackReply> resource_reply(protocol::Reader& r) {
+    // Both releases use the response on this connection even for a different
+    // UUID. There is a single outstanding pack, never a cross-peer lookup.
+    if (!r.uuid()) return std::nullopt;
+    const auto status = r.varint();
+    if (!status || r.remaining()) return std::nullopt;
+    switch (*status) {
+    case 3: case 4: return PackReply::wait; // Accepted or downloaded.
+    case 1: return PackReply::decline;
+    case 0: case 2: case 5: case 6: case 7: return PackReply::finish;
+    default: return std::nullopt;
+    }
+}
+
 bool client_information(protocol::Reader& r, JoinRequest& join) {
     auto locale = r.string(16);
     const auto distance = r.i8();
@@ -126,6 +159,7 @@ pace::task<void> PacketStream::write(const Bytes& frames) {
 Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& config)
     : verify_(config.verify_session), wire_(bundle.protocol), release_(bundle.game_version),
       threshold_(config.compression_threshold), online_(config.online_players), capacity_(config.max_players) {
+    if (config.resource_pack) validate_resource_pack_offer(*config.resource_pack);
     auto tables = config.data;
     if (online_) {
         const auto id = wire_.ids().id(State::login, protocol::Bound::clientbound, "login_disconnect");
@@ -180,8 +214,14 @@ Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& confi
         shared.raw(tags);
         if (!definitions.empty()) data.raw(tags);
     }
-    add(shared, wire_.finish_configuration());
-    add(data, wire_.finish_configuration());
+    auto last = protocol::encode_frame(wire_.finish_configuration(), threshold_);
+    if (const auto& pack = config.resource_pack) {
+        resource_finish_ = std::move(last);
+        last = protocol::encode_frame(resource_offer(wire_, *pack), threshold_);
+        if (pack->required) resource_declined_ = protocol::encode_frame(resource_declined(wire_), threshold_);
+    }
+    shared.raw(last);
+    data.raw(last);
     offer_ = offer.take();
     shared_core_.frames = shared.take();
     with_data_.frames = data.take();
@@ -269,23 +309,23 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     }
     co_await stream.write(offer_);
 
-    const Configuration* pending = nullptr;
-    bool finish_sent = false;
+    enum class Await { selection, pack, finish };
+    auto awaiting = Await::selection;
+    const Bytes* pending = nullptr;
     // Bound unrelated configuration traffic as well as synchronous completions.
     for (unsigned count = 0; count < 64; ++count) {
         if (count && count % 8 == 0) co_await stream.socket().context().yield();
         std::optional<Bytes> packet;
         if (pending) {
-            // Process complete frames already read alongside the selection.
-            // Settings and plugin messages are legal here. A Finish here
-            // cannot be a reply to a packet we have not yet sent.
+            // Drain complete frames read alongside selection or a pack reply.
+            // Buffered settings are legal. A peer cannot acknowledge an offer
+            // or a finish that has not been sent yet.
             auto ready = stream.decoder.next();
             if (!ready) break;
             packet = std::move(*ready);
             if (!packet) {
-                co_await stream.write(pending->frames);
+                co_await stream.write(*pending);
                 pending = nullptr;
-                finish_sent = true;
             }
         }
         if (!packet) packet = co_await stream.read();
@@ -296,13 +336,26 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
         auto& fields = message->fields;
         if (id == wire_.serverbound(State::configuration, "select_known_packs")) {
             const auto shared = shares_packs(fields, release_, experiment_);
-            if (pending || finish_sent || !shared) break;
-            pending = *shared ? &shared_core_ : &with_data_;
-            join.registry_layout = pending->layout;
+            if (awaiting != Await::selection || !shared) break;
+            const auto& batch = *shared ? shared_core_ : with_data_;
+            pending = &batch.frames;
+            join.registry_layout = batch.layout;
+            awaiting = resource_finish_.empty() ? Await::finish : Await::pack;
+        } else if (!resource_finish_.empty() && id == wire_.serverbound(State::configuration, "resource_pack")) {
+            if (pending || awaiting != Await::pack) break;
+            const auto reply = resource_reply(fields);
+            if (!reply) break;
+            if (*reply == PackReply::wait) continue;
+            if (*reply == PackReply::decline && !resource_declined_.empty()) {
+                co_await stream.write(resource_declined_);
+                co_return std::nullopt;
+            }
+            pending = &resource_finish_;
+            awaiting = Await::finish;
         } else if (id == wire_.serverbound(State::configuration, "client_information")) {
             if (!client_information(fields, join)) break;
         } else if (id == wire_.serverbound(State::configuration, "finish_configuration")) {
-            if (!finish_sent || fields.remaining()) break;
+            if (pending || awaiting != Await::finish || fields.remaining()) break;
             co_return join;
         } else if (!wire_.ids().name(State::configuration, protocol::Bound::serverbound, id)) {
             break;

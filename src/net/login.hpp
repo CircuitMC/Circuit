@@ -50,6 +50,9 @@ private:
         RegistryLayout layout{RegistryLayout::standard};
     };
     Bytes full_, compression_, offer_;
+    // With a resource pack, finish is held until a terminal disposition.
+    // Only a mandatory pack has a precomputed decline response.
+    Bytes resource_finish_, resource_declined_;
     Configuration shared_core_, with_data_;
 };
 
