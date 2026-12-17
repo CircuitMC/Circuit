@@ -98,13 +98,15 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
         const bool placement = avatars();
         auto block = mapping_.block(name);
         if (!block && placement) {
-            // The trace mapping requires explicit properties for these states.
-            // Only local commands can complete these from the release palette.
+            // Complete only these placement states from the selected protocol's
+            // palette. Keep transient piston parts and trace notation explicit.
+            static constexpr std::string_view defaults[]{
+                "minecraft:chest", "minecraft:comparator", "minecraft:hopper", "minecraft:lever",
+                "minecraft:observer", "minecraft:piston", "minecraft:redstone_lamp", "minecraft:redstone_wire",
+                "minecraft:repeater", "minecraft:sticky_piston", "minecraft:trapped_chest", "minecraft:water", "minecraft:wheat",
+            };
             const auto spec = evidence::parse_state(name);
-            if (!spec) return false;
-            const bool piston = spec->id == "minecraft:piston" && spec->properties.size() == 1 &&
-                                spec->properties.front().first == "facing";
-            if (!piston && spec->id != "minecraft:observer" && spec->id != "minecraft:redstone_lamp") return false;
+            if (!spec || std::ranges::find(defaults, spec->id) == std::end(defaults)) return false;
             const auto state = tables_.state_id(spec->id, spec->properties);
             if (!state) return false;
             const auto full = tables_.notation(*state);
