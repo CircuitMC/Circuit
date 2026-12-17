@@ -20,8 +20,10 @@ public:
     explicit ChunkWatchers(const contracts::VersionBundle& bundle,
                            std::size_t soft_limit = std::numeric_limits<std::size_t>::max(),
                            const std::vector<server::RegistryEntries>* standard = nullptr,
-                           ChunkProjection projection = ChunkProjection::current);
+                           ChunkProjection projection = ChunkProjection::current,
+                           std::string_view flat_biome = default_flat_biome);
 
+    [[nodiscard]] bool supports(net::RegistryLayout layout) const { return chunks_.supports(layout); }
     bool join(std::shared_ptr<net::Peer> peer, contracts::ChunkKey center, std::uint8_t radius,
               net::Outbox* initial = nullptr, net::RegistryLayout layout = net::RegistryLayout::standard);
     void move(net::ConnId id, contracts::ChunkKey center, std::uint8_t radius);

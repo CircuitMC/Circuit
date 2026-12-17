@@ -67,7 +67,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       config_(std::move(config)), commands_(commands),
       wire_(config_.data ? server::Wire(bundle.protocol, config_.data->components) : server::Wire(bundle.protocol)),
       view_(bundle, first_legacy_entity, config_.soft_limit, config_.data ? &config_.data->registries : nullptr,
-            config_.chunk_projection),
+            config_.chunk_projection, config_.flat_biome),
       dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
@@ -214,6 +214,10 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     if (!uuid || request.main_hand > 1 || request.peer->protocol() != wire_.protocol() ||
         !valid_registry_layout(request.registry_layout)) {
         out.kick(id, "Invalid play session");
+        return;
+    }
+    if (!view_.columns().supports(request.registry_layout)) {
+        out.kick(id, "Client registry cannot represent this world's biome");
         return;
     }
     if (config_.entity_occupied && config_.entity_occupied(*uuid)) {

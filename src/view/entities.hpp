@@ -15,7 +15,8 @@ public:
     EntityView(const contracts::VersionBundle& bundle, std::int32_t first_entity,
                std::size_t soft_limit = std::numeric_limits<std::size_t>::max(),
                const std::vector<server::RegistryEntries>* standard = nullptr,
-               ChunkProjection projection = ChunkProjection::current);
+               ChunkProjection projection = ChunkProjection::current,
+               std::string_view flat_biome = default_flat_biome);
 
     // The effective tracking distance is a horizontal radius in blocks.
     // The containing column must also have been sent to this connection.

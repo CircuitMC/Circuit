@@ -30,8 +30,9 @@ protocol::Uuid display_uuid(const Entity& e) {
 } // namespace
 
 EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, std::size_t soft_limit,
-                       const std::vector<server::RegistryEntries>* standard, ChunkProjection projection)
-    : chunks_(bundle, soft_limit, standard, projection), wire_(bundle.protocol),
+                       const std::vector<server::RegistryEntries>* standard, ChunkProjection projection,
+                       std::string_view flat_biome)
+    : chunks_(bundle, soft_limit, standard, projection, flat_biome), wire_(bundle.protocol),
       tables_(*protocol::ContentTables::for_protocol(bundle.protocol)),
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
       first_(static_cast<std::uint32_t>(first_entity)) {

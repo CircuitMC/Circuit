@@ -575,3 +575,73 @@ CIRCUIT_TEST("first-generation projection isolates stalled cameras and resets a 
                 "a fresh square with the original biome encoding");
     }
 }
+
+CIRCUIT_TEST("flat biomes survive pending delivery, dimension changes, back pressure and reload") {
+    using net::RegistryLayout;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto engine = make_engine(bundle, 41);
+        Admissions admit;
+        const server::Wire wire(bundle.protocol);
+        view::ChunkView plain(bundle), desert(bundle, nullptr, "minecraft:desert");
+        view::ChunkWatchers watchers(bundle, 10, nullptr, view::ChunkProjection::current, "minecraft:desert");
+        auto slow = std::make_shared<SlowPeer>(bundle.protocol);
+        auto peer = std::make_shared<MemoryPeer>(b, bundle.protocol);
+        Recording pending;
+        require(!watchers.join(slow, origin, 0, &pending, RegistryLayout::minimal) && pending.sent.empty(),
+                "no center or slot reservation on an incompatible layout");
+        require(watchers.join(slow, origin, 0) && watchers.join(peer, origin, 0), "same slot can still join");
+        watchers.publish(*engine, pending);
+        require(pending.sent.at(a).size() == 1 && pending.sent.at(b).size() == 1 && !pending.shares &&
+                watchers.watchers(origin).empty(), "no authority over a missing column");
+
+        engine->advance(admit({ticket(1, {}, 0), ticket(2, {}, 0), ticket(3, {}, 0)}, [](auto i) { return level_order[i]; }));
+        const auto generation = engine->column(origin).value().generation;
+        const auto expected = desert.chunk(*engine, origin).value().bytes;
+        Recording ready;
+        watchers.publish(*engine, ready);
+        require(expected != plain.chunk(*engine, origin).value().bytes && ready.shares == 1 &&
+                ready.sent.at(a).at(1) == ready.sent.at(b).at(1) && ready.packet(a, 1) == expected &&
+                watchers.watchers(origin, generation) == Ids{a, b}, "one shared all-air desert frame on materialization");
+        auto replacement = std::make_shared<MemoryPeer>(ConnId{a.reactor, a.slot, a.generation + 1}, bundle.protocol);
+        Recording rejected;
+        require(!watchers.join(replacement, east, 0, &rejected, RegistryLayout::minimal) && rejected.sent.empty() &&
+                watchers.watchers(origin, generation) == Ids{a, b}, "an incompatible replacement leaves existing subscriptions intact");
+
+        for (auto dimension : {DimensionId::the_nether, DimensionId::the_end}) {
+            const ChunkKey target{dimension, {}};
+            watchers.move(a, target, 0);
+            watchers.resend(b);
+            Recording crossed;
+            watchers.publish(*engine, crossed);
+            require(crossed.shares == 2 && crossed.packet(a, 2) == plain.chunk(*engine, target).value().bytes &&
+                    crossed.packet(b, 2) == expected && watchers.watchers(target) == Ids{a} &&
+                    watchers.watchers(origin, generation) == Ids{b}, "same coordinates, different dimensional projections");
+        }
+
+        slow->queued = 11;
+        watchers.move(a, origin, 0);
+        Recording deferred;
+        watchers.publish(*engine, deferred);
+        require(deferred.sent.at(a).size() == 1 && deferred.packet(a, 0) == wire.chunk_center(0, 0) &&
+                watchers.watchers(origin) == Ids{b}, "wait for capacity after returning to the overworld");
+        slow->queued = 0;
+        watchers.resend(b);
+        Recording resumed;
+        watchers.publish(*engine, resumed);
+        require(resumed.shares == 1 && resumed.sent.at(a).at(1) == resumed.sent.at(b).at(2) &&
+                resumed.packet(a, 1) == expected, "return and resend share the correct overworld frame");
+
+        engine->advance(admit({RemoveTicket{1}}));
+        Recording retired;
+        watchers.publish(*engine, retired);
+        require(watchers.watchers(origin).empty() && retired.packet(a, 0) == wire.forget_chunk(0, 0) &&
+                retired.packet(a, 0) == retired.packet(b, 0), "retire the old overworld generation for both clients");
+        engine->advance(admit({ticket(4, {}, 0)}));
+        Recording loaded;
+        watchers.publish(*engine, loaded);
+        require(watchers.watchers(origin, generation + 1) == Ids{a, b} && loaded.shares == 1 &&
+                loaded.sent.at(a).at(1) == loaded.sent.at(b).at(1) && loaded.sent.at(a).at(1) != ready.sent.at(a).at(1) &&
+                loaded.packet(a, 1) == expected, "a new generation produces a fresh desert frame");
+    }
+}

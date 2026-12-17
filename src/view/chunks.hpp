@@ -6,9 +6,12 @@
 #include <circuit/runtime/engine.hpp>
 #include <array>
 #include <optional>
+#include <string_view>
 #include <unordered_map>
 
 namespace circuit::view {
+
+inline constexpr std::string_view default_flat_biome = "minecraft:plains";
 
 constexpr bool valid_registry_layout(net::RegistryLayout layout) {
     return layout == net::RegistryLayout::standard || layout == net::RegistryLayout::minimal;
@@ -31,8 +34,13 @@ struct ChunkPacket {
 class ChunkView {
 public:
     explicit ChunkView(const contracts::VersionBundle& bundle,
-                       const std::vector<server::RegistryEntries>* standard = nullptr);
+                       const std::vector<server::RegistryEntries>* standard = nullptr,
+                       std::string_view flat_biome = default_flat_biome);
 
+    // A connection's layout must allow a later return to the overworld.
+    [[nodiscard]] bool supports(net::RegistryLayout layout) const {
+        return valid_registry_layout(layout) && (layout == net::RegistryLayout::standard || !overworld_);
+    }
     [[nodiscard]] std::optional<ChunkPacket> chunk(
         const runtime::Engine& engine, contracts::ChunkKey key, net::RegistryLayout layout = net::RegistryLayout::standard);
     [[nodiscard]] std::vector<ChunkPacket> light_updates(const runtime::Engine& engine);
@@ -46,7 +54,7 @@ private:
     };
 
     struct Encoding {
-        std::int32_t plains;
+        std::int32_t biome;
         protocol::Bytes empty_section;
     };
     [[nodiscard]] protocol::Bytes encode(const runtime::ColumnSnapshot& column, const Encoding& encoding) const;
@@ -57,6 +65,7 @@ private:
     server::BlockPalette palette_;
     std::int32_t direct_bits_;
     std::array<Encoding, 2> encodings_;
+    std::optional<Encoding> overworld_; // non-default biome, standard layout only
     std::unordered_map<contracts::ChunkKey, SentLight> sent_;
 };
 

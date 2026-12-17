@@ -252,7 +252,7 @@ CIRCUIT_TEST("view chunks keep dispenser contents out of clientbound chunk data"
 
 namespace {
 // Decode the one-layer world without calling the production section encoder.
-void check_plains(const protocol::Bytes& packet, const VersionBundle& bundle, ChunkPos pos, int biome) {
+void check_flat_biome(const protocol::Bytes& packet, const VersionBundle& bundle, ChunkPos pos, int biome) {
     Reader in(packet);
     header(in, bundle, pos);
     const auto payload = in.prefixed_bytes(65536).value();
@@ -273,6 +273,32 @@ void check_plains(const protocol::Bytes& packet, const VersionBundle& bundle, Ch
                 "each section uses the receiving connection's biome registry");
     }
     require(!sections.remaining() && in.varint() == 0, "exact section boundary and no block entities");
+}
+
+std::set<ChunkPos> check_flat_columns(MemoryNetwork& network, net::ConnId id, const VersionBundle& bundle, int biome) {
+    std::set<ChunkPos> seen;
+    for (const auto& frame : network.delivered(id).frames) {
+        protocol::FrameDecoder decoder;
+        decoder.set_compression(network.threshold());
+        decoder.feed(frame).value();
+        const auto packet = decoder.next().value().value();
+        Reader in(packet);
+        if (in.varint() != (bundle.protocol == 769 ? 0x28 : 0x27)) continue;
+        const ChunkPos pos{in.i32().value(), in.i32().value()};
+        require(chebyshev_distance(pos, {}) <= 3 && seen.insert(pos).second, "no duplicate or out-of-range column");
+        check_flat_biome(packet, bundle, pos, biome);
+    }
+    require(seen.size() == 49, "both batches received");
+    return seen;
+}
+
+bool invalid_biome(auto create) {
+    try {
+        create();
+    } catch (const std::invalid_argument&) {
+        return true;
+    }
+    return false;
 }
 } // namespace
 
@@ -318,22 +344,7 @@ CIRCUIT_TEST("registry layouts reach every section through admission and paused 
         advance();
         require(network.delivered(invalid).kicked == "Invalid play session" && !sessions.find(invalid),
                 "reject an unknown layout before admitting a player");
-        const auto check = [&](net::ConnId id, int biome) {
-            std::set<ChunkPos> seen;
-            for (const auto& frame : network.delivered(id).frames) {
-                protocol::FrameDecoder decoder;
-                decoder.set_compression(network.threshold());
-                decoder.feed(frame).value();
-                const auto packet = decoder.next().value().value();
-                Reader in(packet);
-                if (in.varint() != (bundle.protocol == 769 ? 0x28 : 0x27)) continue;
-                const ChunkPos pos{in.i32().value(), in.i32().value()};
-                require(seen.insert(pos).second, "no duplicate column");
-                check_plains(packet, bundle, pos, biome);
-            }
-            require(seen.size() == 49, "both batches received");
-            return seen;
-        };
+        const auto check = [&](net::ConnId id, int biome) { return check_flat_columns(network, id, bundle, biome); };
         const auto columns = check(small, 0);
         require(columns == check(full, 40), "both layouts observe the same world");
         network.leave(small);
@@ -372,7 +383,7 @@ CIRCUIT_TEST("registry layouts retain configured biome IDs across a world restor
             view::ChunkView view(bundle, &tables);
             for (const auto layout : {RegistryLayout::standard, RegistryLayout::minimal, RegistryLayout::standard}) {
                 const auto packet = view.chunk(*engine, source, layout).value();
-                check_plains(packet.bytes, bundle, source.pos, layout == RegistryLayout::minimal ? 0 : 130);
+                check_flat_biome(packet.bytes, bundle, source.pos, layout == RegistryLayout::minimal ? 0 : 130);
             }
             require(view.light_updates(*engine).empty(), "layout selection alone does not dirty the column");
         }
@@ -429,10 +440,160 @@ CIRCUIT_TEST("first-generation projection changes the chunk stream while keeping
                     const ChunkPos pos{in.i32().value(), in.i32().value()};
                     require(seen.insert(pos).second && chebyshev_distance(pos, {}) <= (original ? 3 : 4),
                             "no repeated or out-of-range coordinates");
-                    check_plains(packet, bundle, pos, original || id == small ? 0 : 40);
+                    check_flat_biome(packet, bundle, pos, original || id == small ? 0 : 40);
                 }
                 require(seen.size() == (original ? 49u : 81u), "both layouts cover the selected footprint");
             }
         }
+    }
+}
+
+CIRCUIT_TEST("flat biomes use every standard key in occupied and empty overworld sections") {
+    using net::RegistryLayout;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        const auto& tables = *server::synced_registries(bundle.schema.registries);
+        const auto row = std::ranges::find(tables, "minecraft:worldgen/biome", &server::RegistryEntries::registry);
+        require(row != tables.end() && row->entries.size() == 65 && std::ranges::is_sorted(row->entries) &&
+                row->entries[14] == "minecraft:desert" && row->entries[40] == "minecraft:plains",
+                "the ordered standard registry in both official configurations");
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -61;
+        auto engine = make_engine(bundle, 41, options);
+        Admissions admit;
+        engine->advance(admit({ticket(1, source.pos, 0)}));
+        view::ChunkView original(bundle);
+        const auto plains = original.chunk(*engine, source).value().bytes;
+        for (std::size_t i = 0; i < row->entries.size(); ++i) {
+            view::ChunkView chunks(bundle, nullptr, row->entries[i]);
+            const auto bytes = chunks.chunk(*engine, source).value().bytes;
+            check_flat_biome(bytes, bundle, source.pos, static_cast<int>(i));
+            require((bytes == plains) == (i == 40) && chunks.supports(RegistryLayout::standard),
+                    "only explicit plains reproduces the default standard packet");
+            require(chunks.supports(RegistryLayout::minimal) == (i == 40),
+                    "only plains has a representation in the minimal registry");
+        }
+        view::ChunkView desert(bundle, nullptr, "minecraft:desert");
+        require(invalid_biome([&] { (void)desert.chunk(*engine, source, RegistryLayout::minimal); }) &&
+                invalid_biome([&] { (void)desert.chunk(*engine, source, static_cast<RegistryLayout>(255)); }),
+                "direct projections reject incompatible and unknown layouts");
+        check_flat_biome(desert.chunk(*engine, source).value().bytes, bundle, source.pos, 14);
+    }
+}
+
+CIRCUIT_TEST("flat biomes resolve the advertised table once and reject missing or ambiguous keys") {
+    constexpr std::string_view registry = "minecraft:worldgen/biome";
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        std::vector<server::RegistryEntries> tables{{registry, {"minecraft:plains", "minecraft:desert", "test:extra"}}};
+        const auto rejected = [&](std::string_view key) {
+            return invalid_biome([&] { view::ChunkView chunks(bundle, &tables, key); });
+        };
+        for (auto key : {"", "desert", ":desert", "minecraft:", "minecraft:Desert", "minecraft:desert ",
+                         "minecraft:missing", "test:extra", "minecraft:forest"})
+            require(rejected(key), "only a canonical release key present in the advertised table");
+        auto& entries = tables.front().entries;
+        for (auto bad : {"", ":invalid", "missing_namespace", "INVALID:key", "test:two:colons", "test:extra",
+                         "minecraft:desert", "minecraft:plains"}) {
+            entries.push_back(bad);
+            require(rejected("minecraft:desert"), "a corrupt or duplicate entry cannot shift a biome ID");
+            entries.pop_back();
+        }
+        entries.erase(entries.begin());
+        require(rejected("minecraft:desert"), "other dimensions still need plains");
+        entries.insert(entries.begin(), "minecraft:plains");
+        tables.push_back({registry, {"minecraft:forest"}});
+        require(rejected("minecraft:desert"), "ambiguous registry even if the first table has the requested key");
+        tables.clear();
+        require(rejected("minecraft:desert"), "missing biome registry");
+
+        // An ID above 127 occupies two bytes. Destroy the key storage before
+        // publication to catch any dependence on a caller's string views.
+        const auto make = [&] {
+            std::vector<std::string> names;
+            for (int i = 0; i < 130; ++i) names.push_back("test:extra_" + std::to_string(i));
+            std::vector<server::RegistryEntries> shifted{{registry, {"minecraft:plains"}}};
+            for (const auto& name : names) shifted.front().entries.push_back(name);
+            std::string chosen = "minecraft:desert";
+            shifted.front().entries.push_back(chosen);
+            return view::ChunkView(bundle, &shifted, chosen);
+        };
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -61;
+        auto engine = make_engine(bundle, 41, options);
+        Admissions admit;
+        engine->advance(admit({ticket(1, source.pos, 0)}));
+        const auto dump = engine->dump();
+        for (int pass = 0; pass < 2; ++pass) {
+            if (pass) engine = restore_engine(bundle, 41, dump, options);
+            auto chunks = make();
+            check_flat_biome(chunks.chunk(*engine, source).value().bytes, bundle, source.pos, 131);
+            require(engine->dump() == dump, "choosing a biome is a projection of the same snapshot");
+        }
+    }
+}
+
+CIRCUIT_TEST("flat biomes reject a minimal player before admission and preserve a compatible session") {
+    using net::RegistryLayout;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, player_rules);
+        auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {}).value());
+        for (auto& r : data->registries)
+            if (r.registry == "minecraft:worldgen/biome") std::ranges::reverse(r.entries);
+        require(server::registry_index(data->registries, "minecraft:worldgen/biome", "minecraft:desert") == 50,
+                "the actual standard layout differs from the release default");
+        WorldDump state{};
+        state.entity_namespace = {1, 7};
+        state.next_entity_id = 1;
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -61;
+        auto engine = restore_engine(bundle, 41, state, options);
+        CommandQueue queue;
+        int spawns = 0;
+        view::Sessions::Config config{1, 2, 2, 64, 1000, [&](const auto&) { ++spawns; return Vec3{8.5, -60, 8.5}; }};
+        config.data = data;
+        config.flat_biome = "minecraft:desert";
+        config.chunk_projection = view::ChunkProjection::first_generation;
+        require(invalid_biome([&] { view::Sessions sessions(bundle, config, queue); }),
+                "the historical plains projection cannot silently substitute a biome");
+        config.chunk_projection = view::ChunkProjection::current;
+        view::Sessions sessions(bundle, config, queue);
+        config.flat_biome = "minecraft:plains";
+        sessions.restore(state);
+        MemoryNetwork network;
+        MemoryOutbox out(network);
+        const auto connect = [&](RegistryLayout layout) {
+            const protocol::Uuid uuid{42, 7};
+            auto peer = network.connect(bundle.protocol);
+            net::JoinRequest request{peer, {uuid.text(), "Visitor", false, {}}, "en_us", 2};
+            request.registry_layout = layout;
+            network.admit(std::move(request));
+            sessions.process(network, out, *engine);
+            out.flush();
+            return peer->id();
+        };
+        const auto reject = [&] {
+            const auto id = connect(RegistryLayout::minimal);
+            const auto& received = network.delivered(id);
+            require(received.kicked == "Client registry cannot represent this world's biome" && received.frames.empty() &&
+                    !sessions.find(id) && queue.drain().empty(), "only a disconnect, no player action or ticket");
+            return id;
+        };
+        const auto first = reject();
+        require(sessions.size() == 0 && sessions.next_ticket() == 1000 && !spawns, "no allocation or world spawn lookup");
+        const auto id = connect(RegistryLayout::standard);
+        require(id.slot == first.slot && id.generation > first.generation && sessions.size() == 1 &&
+                sessions.find(id) && sessions.find(id)->number == 1 && sessions.find(id)->ticket == 1000 &&
+                sessions.next_ticket() == 1002 && spawns == 1, "reuse the slot and first avatar and ticket IDs");
+        sessions.prepare_tick(*engine);
+        engine->advance(queue.drain());
+        for (int i = 0; i < 2; ++i) {
+            sessions.publish(*engine, out);
+            out.flush();
+        }
+        check_flat_columns(network, id, bundle, 50);
+        reject();
+        require(sessions.size() == 1 && sessions.find(id) && !network.delivered(id).kicked &&
+                sessions.next_ticket() == 1002 && spawns == 1, "an incompatible duplicate cannot evict the original player");
     }
 }

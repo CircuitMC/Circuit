@@ -58,9 +58,13 @@ const std::vector<ChunkPos>& ChunkWatchers::offsets_for(const Observer& observer
 }
 
 ChunkWatchers::ChunkWatchers(const VersionBundle& bundle, std::size_t soft_limit,
-                             const std::vector<server::RegistryEntries>* standard, ChunkProjection projection)
-    : chunks_(bundle, standard), wire_(bundle.protocol), protocol_(bundle.protocol), projection_(projection),
-      offsets_(bundle.limits.max_ticket_radius + 1), soft_limit_(soft_limit) {}
+                             const std::vector<server::RegistryEntries>* standard, ChunkProjection projection,
+                             std::string_view flat_biome)
+    : chunks_(bundle, standard, flat_biome), wire_(bundle.protocol), protocol_(bundle.protocol), projection_(projection),
+      offsets_(bundle.limits.max_ticket_radius + 1), soft_limit_(soft_limit) {
+    if (projection_ == ChunkProjection::first_generation && !supports(net::RegistryLayout::minimal))
+        throw std::invalid_argument("view: first-generation projection requires a plains world");
+}
 
 void ChunkWatchers::validate(ChunkKey center, std::size_t radius) const {
     if (!valid_dimension(static_cast<std::uint8_t>(center.dimension)) || !inside(center.pos) || radius >= offsets_.size())
@@ -69,7 +73,7 @@ void ChunkWatchers::validate(ChunkKey center, std::size_t radius) const {
 
 bool ChunkWatchers::join(std::shared_ptr<net::Peer> peer, ChunkKey center, std::uint8_t radius, net::Outbox* initial,
                          net::RegistryLayout layout) {
-    if (!peer || peer->protocol() != protocol_ || !valid_registry_layout(layout)) return false;
+    if (!peer || peer->protocol() != protocol_ || !supports(layout)) return false;
     const auto id = peer->id();
     const auto slot = std::pair{id.reactor, id.slot};
     const auto previous = latest_.find(slot);
