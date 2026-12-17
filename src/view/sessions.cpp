@@ -294,7 +294,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     }
 
     out.send(id, wire_.join_game({p.number, config_.max_players, config_.view_distance, config_.simulation_distance,
-                                  dimension_type_, mode}));
+                                  dimension_type_, mode, config_.hashed_seed}));
     // Deliver the new player's identity before introducing the body to
     // clients already tracking its column.
     if (avatars() && !players_.empty()) out.flush();

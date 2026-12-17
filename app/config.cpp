@@ -151,7 +151,7 @@ void Config::set(std::string_view key, const std::string& value) {
         flat_layers = std::move(settings.layers);
         flat_biome = std::move(settings.biome);
         void_preset = settings.void_preset;
-    } else if (key == "seed") seed = number<std::uint64_t>(value, 0, INT64_MAX);
+    } else if (key == "seed") seed = static_cast<std::uint64_t>(number<std::int64_t>(value, INT64_MIN, INT64_MAX));
     else if (key.starts_with("game-rule.") && key.size() > 10)
         rules[std::string(key.substr(10))] = value == "true" ? 1 : value == "false" ? 0 : number(value, INT32_MIN, INT32_MAX);
     else throw std::invalid_argument("unknown config key " + std::string(key));

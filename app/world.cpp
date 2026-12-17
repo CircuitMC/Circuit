@@ -3,7 +3,10 @@
 #include "../src/server/anvil_experiment.hpp"
 #include "../src/server/wire.hpp"
 #include <circuit/runtime/strict.hpp>
+#include <openssl/evp.h>
 #include <algorithm>
+#include <array>
+#include <bit>
 #include <fstream>
 #include <iostream>
 #include <ranges>
@@ -223,6 +226,22 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
     }
     prepared_ = mode != Open::existing;
     if (mode == Open::play) start();
+}
+
+std::int64_t World::hashed_seed() const {
+    // Both the hash input and the truncated digest use little-endian order.
+    // Read the seed selected by recovery, which may differ from the launch options.
+    std::array<unsigned char, 8> input{};
+    for (std::size_t i = 0; i < input.size(); ++i)
+        input[i] = static_cast<unsigned char>(config_.seed >> (8 * i));
+    std::array<unsigned char, 32> digest{};
+    unsigned int length = 0;
+    if (EVP_Digest(input.data(), input.size(), digest.data(), &length, EVP_sha256(), nullptr) != 1 ||
+        length != digest.size()) throw std::runtime_error("cannot hash the world seed");
+    std::uint64_t value = 0;
+    for (std::size_t i = 0; i < input.size(); ++i)
+        value |= std::uint64_t{digest[i]} << (8 * i);
+    return std::bit_cast<std::int64_t>(value);
 }
 
 void World::restore(storage::Recovery& recovery) {

@@ -108,7 +108,7 @@ game-rule.spawnChunkRadius=1
 | `game-mode` | `survival` | Initial `survival` or `creative` mode |
 | `allow-local-commands` | `false` | Give every connected player access to the local testing commands. Requires offline login and a literal `127.0.0.1` or `::1` bind address |
 | `difficulty` | `easy` | `peaceful`, `easy`, `normal` or `hard` |
-| `seed`, `floor-y` | 1, −61 | New worlds retain these values across restarts |
+| `seed`, `floor-y` | 1, −61 | New worlds retain these values across restarts. The seed is a signed 64-bit decimal integer. |
 | `level-type`, `generator-settings` | Unset | Set both for a [layered flat overworld](#layered-flat-overworld) |
 | `game-rule.<name>` | Bundle defaults | Initial boolean or integer rule value for a new world |
 | `world-directory` | Unset | Save directory, equivalent to `--world` |

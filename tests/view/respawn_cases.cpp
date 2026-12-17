@@ -42,6 +42,7 @@ struct Session {
               view::Sessions::Config settings{c.players, c.view, c.simulation, 128, world.next_ticket(),
                                               [this](const auto&) { return world.spawn(); }, c.game_mode};
               settings.data = data;
+              settings.hashed_seed = world.hashed_seed();
               settings.allow_local_commands = c.allow_local_commands;
               settings.use_spawn_radius = c.player_rules;
               return settings;
@@ -95,7 +96,7 @@ struct Session {
         };
         const auto& frames = network.delivered(id).frames;
         std::optional<std::int32_t> teleport;
-        bool home = false, respawned = false;
+        bool home = false, respawned = false, identified = false;
         while (read < frames.size()) {
             protocol::FrameDecoder decoder;
             decoder.set_compression(network.threshold());
@@ -103,7 +104,23 @@ struct Session {
             const auto bytes = decoder.next().value().value();
             protocol::Reader r(bytes);
             const auto type = r.varint().value();
-            if (type == packet("respawn")) respawned = true;
+            if (type == packet("login") || type == packet("respawn")) {
+                require(!identified, "one spawn information record");
+                identified = true;
+                respawned = type == packet("respawn");
+                if (!respawned) {
+                    r.i32().value();
+                    r.boolean().value();
+                    const auto dimensions = r.varint().value();
+                    require(dimensions > 0 && dimensions <= 3, "announced dimensions");
+                    for (int i = 0; i < dimensions; ++i) r.string().value();
+                    for (int i = 0; i < 3; ++i) r.varint().value();
+                    for (int i = 0; i < 3; ++i) r.boolean().value();
+                }
+                r.varint().value();
+                require(r.string().value() == "minecraft:overworld" && r.i64().value() == world.hashed_seed(),
+                        "login and respawn carry the active world's seed hash");
+            }
             if (type == packet("set_default_spawn_position")) {
                 require(bytes == wire.spawn_position({0, -60, 0}, 0), "the world spawn remains fixed");
                 home = true;
@@ -114,7 +131,7 @@ struct Session {
                 require(bytes == wire.player_position(*teleport, body.position, 0, 0), "client sees the selected position");
             }
         }
-        require(home && teleport && respawned == reborn, "spawn and player positions delivered");
+        require(home && teleport && identified && respawned == reborn, "spawn and player positions delivered");
         network.receive(id, request("accept_teleportation").varint(*teleport).take());
         tick();
         require(players.find(id) && !players.find(id)->awaiting_position && players.find(id)->position == body.position,
@@ -143,6 +160,62 @@ void check_log(const app::Config& c, const server::ServerData& data, const World
     require(!first && recorded == respawns, "every resolved respawn is logged in order");
     World replay(c, data, World::Open::existing);
     require(replay.engine().dump() == expected, "replay uses the logged coordinates without drawing again");
+}
+
+CIRCUIT_TEST("signed seed input rejects overflow and nonnumeric suffixes") {
+    for (const std::string value : {"9223372036854775808", "-9223372036854775809", "18446744073709551615",
+                                    "10.5", "--1", "x1", "12x", "", "- 42"}) {
+        bool refused = false;
+        try {
+            (void)app::parse_config("seed=" + value + "\n").bundle();
+        } catch (const std::invalid_argument&) {
+            refused = true;
+        }
+        require(refused, "reject invalid seed");
+    }
+    require(app::parse_config("seed=-1\n").seed == UINT64_MAX, "preserve signed seed bits");
+}
+
+CIRCUIT_TEST("the seed hash on login and respawn follows the checkpoint through a restart") {
+    struct Example {
+        std::string_view text;
+        std::int64_t hashed;
+    };
+    // Observed login fields on the two releases, with asymmetric bytes and both signed endpoints.
+    constexpr Example cases[] = {
+        {"0", 8794265229978523055LL},
+        {"81985529216486895", -2535419513661138008LL},
+        {"-81985529216486895", -7057503027422853611LL},
+        {"9223372036854775807", 7179146226492139882LL},
+        {"-9223372036854775808", 6374347445474471398LL}
+    };
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = app::parse_config("online-mode=false\nallow-local-commands=true\nplayer-rules=true\n"
+                                   "entity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n"
+                                   "game-mode=survival\nview-distance=2\nsimulation-distance=1\ngame-rule.spawnRadius=0\n");
+        c.version = version;
+        const auto& bundle = c.bundle();
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        for (auto example : cases) {
+            Directory directory;
+            c.world = directory.path;
+            c.set("seed", std::string(example.text));
+            {
+                Session host(c, data);
+                require(host.world.hashed_seed() == example.hashed, "initial world seed");
+                host.join();
+                host.respawn();
+                host.world.save(host.players.next_ticket(), World::SavePoint::shutdown);
+            }
+            c.set("seed", "41");
+            Session reopened(c, data);
+            require(reopened.world.hashed_seed() == example.hashed, "saved seed takes precedence");
+            reopened.join();
+            reopened.respawn();
+        }
+    }
 }
 
 CIRCUIT_TEST("overworld sessions preserve the spawn radius through death, journal replay and restart") {
