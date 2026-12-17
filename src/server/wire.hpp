@@ -365,6 +365,8 @@ public:
     // arm, 4 a critical hit on it.
     Bytes animate(std::int32_t entity, std::uint8_t animation) const;
     Bytes player_info_remove(const std::vector<Uuid>& players) const;
+    Bytes player_waypoint(Uuid subject, WirePosition block, bool update) const;
+    Bytes untrack_player(Uuid subject) const;
     Bytes spawn_entity(std::int32_t id, Uuid uuid, std::int32_t type, Vec3 pos, float pitch, float yaw, float head_yaw,
                        std::int32_t data, Vec3 velocity = {}) const;
     Bytes take_item_entity(std::int32_t collected, std::int32_t collector, std::int32_t count) const;

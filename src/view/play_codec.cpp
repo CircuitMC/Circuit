@@ -293,6 +293,24 @@ Bytes Wire::set_equipment(std::int32_t entity, std::span<const std::pair<std::ui
     return packet(id_->set_equipment, w);
 }
 Bytes Wire::animate(std::int32_t entity, std::uint8_t animation) const { return packet(id_->animate, Writer().varint(entity).u8(animation)); }
+namespace {
+Writer waypoint_header(int id, Uuid subject, int operation) {
+    if (id < 0) throw std::invalid_argument("player waypoints require protocol 772");
+    Writer w;
+    w.varint(id).varint(operation).boolean(true).uuid(subject).string("minecraft:default", 17).boolean(false);
+    return w;
+}
+} // namespace
+
+Bytes Wire::player_waypoint(Uuid subject, WirePosition block, bool update) const {
+    auto w = waypoint_header(id_->waypoint, subject, update ? 2 : 0);
+    return w.varint(1).varint(block.x).varint(block.y).varint(block.z).take();
+}
+
+Bytes Wire::untrack_player(Uuid subject) const {
+    return waypoint_header(id_->waypoint, subject, 1).varint(0).take();
+}
+
 Bytes Wire::player_info_remove(const std::vector<Uuid>& players) const {
     Writer w;
     w.varint(static_cast<std::int32_t>(players.size()));

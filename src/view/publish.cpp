@@ -347,6 +347,7 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
             out.send(id, wire_.player_data(it->second, data));
         }
     }
+    publish_waypoints(out);
     moved_ = std::move(deferred);
 }
 

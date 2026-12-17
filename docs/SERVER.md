@@ -131,6 +131,10 @@ game-rule.spawnChunkRadius=1
 
 On entry, Circuit sends the server description without an icon. A description that exceeds the 65,535-byte modified UTF-8 limit for a single NBT string travels as two adjacent literal text components. The entire server-list response, including JSON escapes and server metadata, must still fit in 32,767 UTF-16 units. Formatting across the split has not been verified in the graphical client.
 
+Current offline player sessions on 1.21.8 show nearby players on the locator bar when the `locatorBar` game rule is on. Circuit sends block positions inside the receiver's configured camera square. A player who leaves that area disappears from the bar. Sneaking, invisibility, a carved pumpkin, a skeleton skull or a player head hides a marker. Only spectators can see other spectators. Circuit removes spectator markers immediately when the viewer returns to creative mode. The observed 1.21.8 server kept the markers through this transition. A returning player keeps their profile identity.
+
+The local display uses the default icon. Distant chunk and direction markers, team colors, waypoint commands, custom range attributes and movement within a tick remain outside this scope. Changing the server list privacy settings does not hide players in the world.
+
 The server announces a fixed world border at entry and again after a same-world respawn. The announcement does not enforce collisions or support border movement. Respawn refreshes the clock without resending the server description.
 
 ### Client resource pack
