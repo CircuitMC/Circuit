@@ -117,7 +117,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     if (const auto* p = std::get_if<PlayerSneak>(&body)) {
         const auto prior = ctx.presence_of(p->player);
         if (!prior || prior->spectator) return std::unexpected(ErrorCode::not_usable);
-        poses.sneak(p->player);
+        poses.sneak(p->player, p->held);
         return PlayerPresence{p->player, prior->position, false, true, prior->held};
     }
     if (const auto* p = std::get_if<PlayerRespawn>(&body)) {

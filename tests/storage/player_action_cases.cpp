@@ -167,6 +167,28 @@ CIRCUIT_TEST("animal use resolves eye distance with the effective pose in admiss
     }
 }
 
+CIRCUIT_TEST("sneak release restores standing reach without clearing a forced posture") {
+    constexpr PlayerSneak press{who}, release{who, false};
+    constexpr PlayerUseAnimal use{who, {1}};
+    const ItemStack milk{items::milk_bucket, 1};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id);
+        w.step({PlayerPresence{who, {8.5, 1, 10.948}}, PlayerMode{who, 0},
+                SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 4.5}}, SetPlayerSlot{who, 36, {items::bucket, 4}}});
+        w.step({release, use, press, use, release, release, use, press, use});
+        const auto slot = [&](int index) { return w.server->player(who)->slots[index]; };
+        require(slot(36) == ItemStack{items::bucket, 2} && slot(37) == milk && slot(38) == milk && slot(39).empty() &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 2, "only the two held uses are in reach");
+        w.step({use});
+        require(slot(36) == ItemStack{items::bucket, 2}, "a final press does not outlive its tick");
+        w.step({place({8, 3, 10}, blocks::stone()), PlayerPresence{who, {8.5, 1.5, 10.948}},
+                SpawnAnimal{AnimalSpecies::cow, {8.5, 1.5, 4.5}}});
+        w.step({press, release, PlayerUseAnimal{who, {2}}});
+        require(slot(36) == ItemStack{items::bucket, 1} && slot(39) == milk, "forced crouch remains after release");
+        w.recover();
+    }
+}
+
 CIRCUIT_TEST("a full survival inventory drops one milk with a replayable pose-dependent launch") {
     constexpr Vec3 feet{8.5, 1, 6.5};
     constexpr PlayerUseAnimal use{who, {1}};

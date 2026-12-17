@@ -136,4 +136,45 @@ CIRCUIT_TEST("reserved WAL inputs cannot be appended or recovered as supported h
         }
     }
 }
+
+CIRCUIT_TEST("sneak release cannot upgrade an old history or partially execute an invalid batch") {
+    const TickInput valid{1, {{1, SetDayTime{17}}, {2, PlayerSneak{{7, 19}, false}}}};
+    const TickInput invalid{1, {{1, SetDayTime{17}}, {2, PlayerSneak{{}, false}}}};
+    const Path root("/release");
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {player_rules, identity_rules, (*BundleRegistry::select_for_simulation(id))->rules->id}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(id, rules);
+            const auto uuid = persistent_rules(rules) ? std::optional{ns} : std::nullopt;
+            const auto state = uuid ? empty_state() : WorldDump{};
+            const auto& rejected = rules == player_rules ? invalid : valid;
+            for (const auto& factory : {circuit::oracle::oracle_engine_factory(), runtime::strict_engine_factory(),
+                                        runtime::server_engine_factory()}) {
+                auto engine = factory(bundle, 7, {}, &state);
+                const auto before = engine->dump();
+                bool refused = false;
+                try { engine->advance(rejected.commands); }
+                catch (const std::invalid_argument&) { refused = true; }
+                require(refused && engine->dump() == before, "no effect from the preceding command");
+            }
+            MemoryFilesystem fs;
+            storage::WorldDirectory writer(fs, root, id, std::string(rules), uuid);
+            writer.checkpoint({id, std::string(rules), 7, state, {}}).value();
+            const auto segment = root / storage::segment_name(0, 1);
+            const auto header = fs.read_file(segment).value();
+            require(!writer.append(rejected, true) && !writer.last_tick() && fs.read_file(segment) == header,
+                    "unsupported release cannot append");
+            auto crash = fs.crashed();
+            auto& bytes = *crash.bytes(segment);
+            frame(bytes, valid);
+            const auto complete = bytes;
+            storage::WorldDirectory reader(crash, root, id, std::string(rules), uuid);
+            const auto replay = reader.recover();
+            if (rules == player_rules)
+                require(replay && *replay && (**replay).inputs == std::vector{valid}, "recover the release under v14");
+            else
+                require(!replay && replay.error().contains("undecodable record"), "legacy readers must refuse the release");
+            require(bytes == complete, "a complete WAL record must remain intact");
+        }
+    }
+}
 } // namespace

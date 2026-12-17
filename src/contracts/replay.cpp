@@ -180,7 +180,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerResume>(body)) return 53;
     if (std::holds_alternative<PlayerRespawn>(body)) return 54;
     if (std::holds_alternative<PlayerAttack>(body)) return 55;
-    if (std::holds_alternative<PlayerSneak>(body)) return 58;
+    if (const auto* key = std::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
     if (std::holds_alternative<SpawnAnimal>(body)) return 59;
     if (std::holds_alternative<PlayerUseAnimal>(body)) return 64;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
@@ -563,11 +563,12 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = body;
         return true;
     }
-    case 58: {
+    case 58: case 66: {
         PlayerSneak body;
         if (!r.player(body.player)) return false;
+        body.held = tag == 58;
         c.body = body;
-        return true;
+        return valid_player_extension(c.body, c.dimension);
     }
     case 54: {
         PlayerRespawn body;

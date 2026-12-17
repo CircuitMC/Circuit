@@ -567,10 +567,11 @@ struct PlayerMove {
     bool on_ground{}, sprinting{};
     bool operator==(const PlayerMove&) const = default;
 };
-// Sent once per tick while holding sneak. Applies to subsequent moves
-// in this batch and to this tick's environment, never to a later tick.
+// Change only the voluntary key state for later commands and the
+// environment in this tick. Tag 58 always presses, tag 66 releases.
 struct PlayerSneak {
     PlayerKey player;
+    bool held{true};
     bool operator==(const PlayerSneak&) const = default;
 };
 // Resume or change selection using the latest accepted position. An
@@ -644,6 +645,7 @@ struct Command {
 // Tags 59 through 64 require a player history. The corresponding direct
 // writes and precomputed wear decisions keep their old behavior.
 [[nodiscard]] constexpr bool player_extension(const CommandBody& body) noexcept {
+    if (const auto* key = std::get_if<PlayerSneak>(&body)) return !key->held;
     if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon;
     if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
@@ -653,6 +655,8 @@ struct Command {
 
 [[nodiscard]] inline bool valid_player_extension(const CommandBody& body, DimensionId dimension) noexcept {
     const bool level = valid_dimension(static_cast<std::uint8_t>(dimension));
+    if (const auto* key = std::get_if<PlayerSneak>(&body); key && !key->held)
+        return level && key->player != PlayerKey{};
     if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon) {
         // Supported launch speeds. Command text normalizes signed zeros before admission.
         const auto speed = [](double v) { return std::abs(v) <= 1.0 && (v != 0.0 || !std::signbit(v)); };

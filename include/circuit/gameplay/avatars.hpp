@@ -15,7 +15,10 @@ public:
     void sample(RuleContext&, contracts::PlayerKey, contracts::Vec3 feet, bool spectator);
     void reset_pose(contracts::PlayerKey);
     void forget(contracts::PlayerKey key) { poses_.erase(key); }
-    void sneak(contracts::PlayerKey key) { poses_[key].pose.sneaking = true; }
+    void sneak(contracts::PlayerKey key, bool held = true) {
+        if (held) poses_[key].pose.sneaking = true;
+        else if (const auto it = poses_.find(key); it != poses_.end()) it->second.pose.sneaking = false;
+    }
     [[nodiscard]] player::TickState get(contracts::PlayerKey) const;
 private:
     std::map<contracts::PlayerKey, player::TickState> poses_;

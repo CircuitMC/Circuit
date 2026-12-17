@@ -265,4 +265,22 @@ CIRCUIT_TEST("reserved wear streams retain zero and preserve legacy use break an
     const auto legacy = encode_tick_input({1, {{1, use}}});
     require(!decode_tick_input(legacy), "legacy malformed angles still reach the reader");
 }
+
+CIRCUIT_TEST("sneak release uses a distinct player tag with the original UUID payload") {
+    constexpr PlayerKey player{7, 19};
+    auto bytes = record(66, {7,0,0,0,0,0,0,0, 19,0,0,0,0,0,0,0});
+    check_bytes(PlayerSneak{player, false}, bytes);
+    bytes.at(20) = std::byte{58};
+    const TickInput press{1, {{1, PlayerSneak{player}}}};
+    require(press == TickInput{1, {{1, PlayerSneak{player, true}}}} &&
+            encode_tick_input(press) == bytes && decode_tick_input(bytes) == press, "tag 58 still presses");
+    std::fill(bytes.begin() + 22, bytes.end(), std::byte{});
+    require(decode_tick_input(bytes) == TickInput{1, {{1, PlayerSneak{}}}}, "preserve legacy zero-key decoding");
+    bytes.at(20) = std::byte{66};
+    require(!decode_tick_input(bytes), "tag 66 needs a player");
+    malformed(PlayerSneak{{}, false});
+    CommandQueue queue;
+    require(!queue.admit(PlayerSneak{player, false}, static_cast<DimensionId>(255)) && queue.next_admission() == 1,
+            "invalid dimension cannot consume an admission");
+}
 } // namespace
