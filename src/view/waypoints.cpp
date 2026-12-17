@@ -26,6 +26,15 @@ void Sessions::Locator::sample(const gameplay::PlayerInventory& inventory, bool 
     relocated = teleport;
 }
 
+Sessions::Locator::State Sessions::Locator::state(const Player& p) const {
+    return {position, p.view_distance, spectator, absent, concealed || p.sneaking};
+}
+
+bool Sessions::Locator::camera_changed(const State& now) const {
+    return !previous || chunk_of(previous->position) != chunk_of(now.position) ||
+           previous->distance != now.distance || previous->spectator != now.spectator || previous->absent != now.absent;
+}
+
 void Sessions::begin_waypoints(const Player& p, Client& client, const gameplay::PlayerInventory* saved, net::Outbox& out) {
     if (!client.live_settings || wire_.protocol() != 772 || !offline_roster(p)) return;
     auto& locator = client.locator.emplace();
@@ -40,9 +49,14 @@ void Sessions::begin_waypoints(const Player& p, Client& client, const gameplay::
     for (auto other : listing_order_) waypoint(p, locator, players_.at(other), out);
 }
 
-void Sessions::waypoint(const Player& viewer, Locator& receiver, const Player& subject, net::Outbox& out) {
+// Before body motion, false stops this viewer at a relationship that
+// must stay in the ordinary admission-ordered reconciliation pass.
+bool Sessions::waypoint(const Player& viewer, Locator& receiver, const Player& subject, net::Outbox& out, bool before_motion) {
     const auto& target = clients_.at(subject.id).locator;
-    if (!target || subject.id == viewer.id) return;
+    if (!target || subject.id == viewer.id) return false;
+    if (before_motion && (!receiver.previous || !target->previous || receiver.previous->absent || target->previous->absent ||
+                          receiver.position != block_of(viewer.position) || target->position != block_of(subject.position)))
+        return false;
     const auto uuid = subject.profile.uuid;
     // Local block positions only. Outside the configured camera square a
     // client may need coarser information. Never disclose an exact position there.
@@ -50,14 +64,15 @@ void Sessions::waypoint(const Player& viewer, Locator& receiver, const Player& s
     if (receiver.absent || target->absent || target->concealed || subject.sneaking ||
         (target->spectator && !receiver.spectator) ||
         chebyshev_distance(chunk_of(receiver.position), chunk_of(pos)) > viewer.view_distance) {
-        if (receiver.visible.erase(subject.id)) out.send(viewer.id, wire_.untrack_player(uuid));
-        return;
+        if (!before_motion && receiver.visible.erase(subject.id)) out.send(viewer.id, wire_.untrack_player(uuid));
+        return false;
     }
     auto [it, added] = receiver.visible.try_emplace(subject.id, pos);
-    if (!added && it->second == pos) return;
+    if (!added && it->second == pos) return true;
     const auto old = std::exchange(it->second, pos);
     const bool adjacent = std::abs(pos.x - old.x) + std::abs(pos.y - old.y) + std::abs(pos.z - old.z) == 1;
     out.send(viewer.id, wire_.player_waypoint(uuid, {pos.x, pos.y, pos.z}, !added && (!target->relocated || adjacent)));
+    return true;
 }
 
 void Sessions::retire_waypoints(const Player& p, bool replace, net::Outbox& out) {
@@ -73,10 +88,10 @@ void Sessions::retire_waypoints(const Player& p, bool replace, net::Outbox& out)
         if (c.locator && c.locator->visible.erase(p.id)) out.send(viewer, wire_.untrack_player(p.profile.uuid));
 }
 
-void Sessions::publish_waypoints(net::Outbox& out) {
+void Sessions::publish_waypoints(std::span<const ConnId> changed, bool enabled, net::Outbox& out) {
     if (wire_.protocol() != 772 || server_data_.empty() || !avatars()) return;
-    const bool enabled = locator_enabled();
-    for (auto id : listing_order_) {
+    if (!enabled) changed = listing_order_;
+    for (auto id : changed) {
         auto& current = clients_.at(id).locator;
         if (!current) continue;
         if (!enabled) {
@@ -87,12 +102,8 @@ void Sessions::publish_waypoints(net::Outbox& out) {
             continue;
         }
         const auto& p = players_.at(id);
-        const Locator::State now{current->position, p.view_distance, current->spectator, current->absent,
-                                  current->concealed || p.sneaking};
-        if (current->previous == now) continue;
-        const auto& prev = current->previous;
-        const bool camera = !prev || chunk_of(prev->position) != chunk_of(now.position) ||
-                            prev->distance != now.distance || prev->spectator != now.spectator || prev->absent != now.absent;
+        const auto now = current->state(p);
+        const bool camera = current->camera_changed(now);
         // Receiver and source changes can coincide. The per-connection cache
         // deduplicates those edges, including a new body at the old position.
         for (auto peer : listing_order_) {

@@ -301,6 +301,14 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
     }
     for (auto id : batch.forgot)
         for (const auto& [subject, _] : clients_.at(id).others) pending[id].insert(subject);
+    const bool enabled = locator_enabled();
+    std::vector<ConnId> changed;
+    if (enabled) {
+        for (auto id : listing_order_) {
+            const auto& locator = clients_.at(id).locator;
+            if (locator && locator->previous != locator->state(players_.at(id))) changed.push_back(id);
+        }
+    }
     decltype(moved_) deferred;
     for (const auto& [id, subjects] : pending) {
         auto& client = clients_.at(id);
@@ -311,17 +319,35 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
             deferred.insert(id);
             continue;
         }
-        const auto here = players_.at(id).position;
+        const auto& viewer = players_.at(id);
+        const auto outside = [&](const Player& p, const Client& peer) {
+            const auto dx = p.position.x - viewer.position.x, dz = p.position.z - viewer.position.z;
+            const double limit = config_.tracking_distance;
+            return (peer.avatar && peer.avatar->dead_ticks == 20) || (client.avatar && client.avatar->dead_ticks == 20) ||
+                   (p.profile.game_mode == 3 && viewer.profile.game_mode != 3) ||
+                   dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {level, chunk_of(block_of(p.position))});
+        };
+        // A reused connection slot can reverse body and roster order. Send
+        // only a prefix of this viewer's changes, leaving all body packets
+        // in their old order. A camera change can reconcile the whole roster.
+        if (client.locator && client.avatar && !client.camera) {
+            for (auto subject : changed) {
+                if (subject == id) {
+                    if (client.locator->camera_changed(client.locator->state(viewer))) break;
+                    continue;
+                }
+                if (!subjects.contains(subject) || !moved_.contains(subject) || !client.others.contains(subject)) break;
+                const auto& peer = clients_.at(subject);
+                const auto& p = players_.at(subject);
+                if (peer.camera || !peer.avatar || peer.avatar->new_body || outside(p, peer) ||
+                    !waypoint(viewer, *client.locator, p, out, true)) break;
+            }
+        }
         for (auto subject : subjects) {
             if (id == subject) continue;
             auto& p = players_.at(subject);
-            const auto dx = p.position.x - here.x, dz = p.position.z - here.z;
-            const double limit = config_.tracking_distance;
             auto it = client.others.find(subject);
-            const auto& body = clients_.at(subject).avatar;
-            if ((body && body->dead_ticks == 20) || (client.avatar && client.avatar->dead_ticks == 20) ||
-                (p.profile.game_mode == 3 && players_.at(id).profile.game_mode != 3) ||
-                dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {level, chunk_of(block_of(p.position))})) {
+            if (outside(p, clients_.at(subject))) {
                 if (it != client.others.end()) {
                     out.send(id, wire_.remove_entities({it->second}));
                     followers_.at(subject).erase(id);
@@ -347,7 +373,7 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
             out.send(id, wire_.player_data(it->second, data));
         }
     }
-    publish_waypoints(out);
+    publish_waypoints(changed, enabled, out);
     moved_ = std::move(deferred);
 }
 
