@@ -26,7 +26,8 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
-// 60: signed 16-bit hopper cooldowns, outermost, player snapshots only;
+// 61: forced growth and optional love cause per stationary animal, requires 58;
+// 60: signed 16-bit hopper cooldowns, player snapshots only;
 // 59: one command-origin flag per item, player snapshots only;
 // 58: stationary animal records, outside any 57 and 56 markers, base 55 only;
 // 57: sequence-only levels retained, followed by 53, 54, 55 or 56 and its base;
@@ -212,6 +213,8 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool feeding = base == detail::feeding_format;
+    if (feeding) base = r.i32().value_or(0);
     const bool pending_hoppers = base == detail::pending_hoppers_format;
     if (pending_hoppers) base = r.i32().value_or(0);
     const bool summoned_items = base == detail::summoned_items_format;
@@ -222,10 +225,11 @@ detail::CheckpointFormat read_format(Reader& r) {
     if (sparse) base = r.i32().value_or(0);
     const bool rotations = base == detail::rotation_format;
     if (rotations) base = r.i32().value_or(0);
-    return {base, rotations, sparse, animals, summoned_items, pending_hoppers};
+    return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding};
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.feeding) w.i32(detail::feeding_format);
     if (format.pending_hoppers) w.i32(detail::pending_hoppers_format);
     if (format.summoned_items) w.i32(detail::summoned_items_format);
     if (format.animals) w.i32(detail::animal_format);
@@ -251,7 +255,10 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
     if (e.kind == gameplay::EntityKind::item) {
         format.rotations |= e.item().rotation.bits() != 0;
         format.summoned_items |= e.item().command_summon;
-    } else if (gameplay::animal_species(e.kind)) format.animals = true;
+    } else if (gameplay::animal_species(e.kind)) {
+        format.animals = true;
+        format.feeding |= e.animal().has_feeding_data();
+    }
 }
 
 Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDump& level) {
@@ -263,6 +270,7 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.feeding != expected.feeding) return std::unexpected("inconsistent animal feeding marker");
     if (actual.pending_hoppers != expected.pending_hoppers) return std::unexpected("inconsistent pending hopper marker");
     if (actual.rotations != expected.rotations) return std::unexpected("inconsistent item rotation marker");
     if (actual.animals != expected.animals) return std::unexpected("inconsistent stationary animal marker");
@@ -354,6 +362,13 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
             const auto& t = fields.animal->timers;
             w.i32(t.age).i32(t.in_love).boolean(t.no_ai).boolean(fields.animal->no_gravity).boolean(t.egg_lay_time.has_value());
             if (t.egg_lay_time) w.i32(*t.egg_lay_time);
+            if (format.feeding) {
+                const auto& cause = fields.animal->love_cause;
+                w.i32(fields.animal->forced_age).boolean(cause.has_value());
+                if (cause) w.uuid({cause->hi, cause->lo});
+            } else if (fields.animal->has_feeding_data()) {
+                throw std::invalid_argument("unmarked animal feeding state");
+            }
         }
     }
 }
@@ -510,6 +525,7 @@ struct BodyReader {
     bool animals{};
     bool summoned_items{};
     bool pending_hoppers{};
+    bool feeding{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -860,6 +876,15 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
             if (!b.get(b.r.i32(), t.age) || !b.get(b.r.i32(), t.in_love) || !b.get(b.r.boolean(), t.no_ai) ||
                 !b.get(b.r.boolean(), payload.no_gravity) || !b.get(b.r.boolean(), has_egg)) return false;
             if (has_egg && !b.get(b.r.i32(), t.egg_lay_time.emplace())) return false;
+            if (b.feeding) {
+                bool present{};
+                if (!b.get(b.r.i32(), payload.forced_age) || !b.get(b.r.boolean(), present)) return false;
+                if (present) {
+                    protocol::Uuid cause;
+                    if (!b.get(b.r.uuid(), cause)) return false;
+                    payload.love_cause = contracts::PlayerKey{cause.high, cause.low};
+                }
+            }
         }
         if (fields.experience < -32768 || fields.orbs < 1) {
             b.error = "invalid experience orb";
@@ -1322,7 +1347,7 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
             return std::unexpected("unknown or duplicate column field");
         const auto payload = r.raw(*size);
         if (!payload) return std::unexpected("truncated column field");
-        BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers};
+        BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers, layout.feeding};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
@@ -1420,7 +1445,8 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
         if (auto ok = observe_timers(actual, level); !ok) return ok;
         for (const auto& e : level.entities) observe(actual, e);
     }
-    if (actual.pending_hoppers && !format.pending_hoppers && unsupported) *unsupported = true;
+    if (unsupported && ((actual.pending_hoppers && !format.pending_hoppers) || (actual.feeding && !format.feeding)))
+        *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
     if (format.animals || format.summoned_items || format.pending_hoppers)
         if (auto ok = check_hosts(c); !ok) return ok;
@@ -1535,7 +1561,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (!body) return std::unexpected("checkpoint body does not inflate");
     if (format.extended() && !extension_rules(c, format.base))
         return std::unexpected("extended checkpoint format does not match the world rules");
-    BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers};
+    BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers, format.feeding};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());

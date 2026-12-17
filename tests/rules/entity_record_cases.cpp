@@ -108,7 +108,7 @@ CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat che
         const auto k = static_cast<EntityKind>(i);
         const auto& d = *entity_descriptor(k);
         auto e = of(k);
-        require(d.kind == k && d.payload_version == (k == EntityKind::item ? 3 : 1) && d.tick && d.width > 0 && d.height > 0 &&
+        require(d.kind == k && d.payload_version == (k == EntityKind::item ? 3 : animal_species(k) ? 2 : 1) && d.tick && d.width > 0 && d.height > 0 &&
                 !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
         Entity copy;
         copy.id = e.id;

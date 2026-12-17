@@ -489,7 +489,7 @@ bool Oracle::Level::resumed(ChunkPos chunk, Tick now) const {
 
 void Oracle::advance(const std::vector<contracts::Command>& commands) {
     if (failed_) throw std::logic_error("oracle: previous tick failed");
-    if (!contracts::supports_extensions(commands, bundle_.rules->id))
+    if (!gameplay::executable_inputs(commands, bundle_.rules->id))
         throw std::invalid_argument("oracle: unsupported command");
     if (time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
     failed_ = true; // Cleared only when the whole tick completes.

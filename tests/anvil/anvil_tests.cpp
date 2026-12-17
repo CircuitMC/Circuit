@@ -1238,6 +1238,53 @@ int main() {
         return dir;
     };
 
+    suite.run("Anvil refuses unsupported animal state including malformed feeding tags", [&] {
+        const circuit::entity::Uuid ns{3, 4};
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, player_rules);
+            for (auto kind : {EntityKind::chicken, EntityKind::cow, EntityKind::sheep}) {
+                const auto name = std::string(entity_kind_name(kind));
+                auto column = chunk({0, 0}, {block("minecraft:air")});
+                column.set("DataVersion", Tag::int_(selected.data_version));
+                const auto input = hand_made_world(root / "feeding", {{{0, 0}, column}}, level_dat(selected.data_version));
+                for (int fault : {0, 1, 2}) {
+                    auto actor = Tag::compound();
+                    actor.set("id", Tag::string(name));
+                    actor.set("UUID", Tag::int_array({0, 0, 0, 7}));
+                    actor.set("Pos", double_list(1.5, 1, 1.5));
+                    actor.set("Motion", double_list(0, 0, 0));
+                    for (auto flag : {"NoAI", "NoGravity", "PersistenceRequired"}) actor.set(flag, Tag::byte(1));
+                    actor.set("Age", Tag::int_(0));
+                    actor.set("InLove", Tag::int_(0));
+                    if (kind == EntityKind::chicken) actor.set("EggLayTime", Tag::int_(6800));
+                    actor.set("ForcedAge", fault == 1 ? Tag::float_(33) : Tag::int_(33));
+                    actor.set("LoveCause", fault == 2 ? Tag::int_array({0, 0, 1}) : Tag::int_array({0, 0, 0, 1}));
+                    write_drop(input / "entities/r.0.0.mca", selected, actor, {}, {});
+                    const auto strict = anvil::import_world(input, selected, {.entity_namespace = ns});
+                    require(!strict && strict.error().contains("entity " + name + " (1)"), "no implicit substitution");
+                    auto replaced = anvil::import_world(input, selected, {.unsupported = anvil::Unsupported::substitute,
+                                                                          .entity_namespace = ns});
+                    require(replaced && replaced->report.unsupported.at("entity " + name) == 1 &&
+                            replaced->report.entities == 0 && replaced->state.overworld().entities.empty(),
+                            "one explicit unsupported animal, no partial payload");
+                    auto& state = replaced->state;
+                    auto& e = state.level(DimensionId::overworld).entities.emplace_back(kind);
+                    e.id = {state.next_entity_id++};
+                    e.uuid = {0, 7};
+                    e.position = {1.5, 1, 1.5};
+                    e.seeded = true;
+                    e.own_random = 19;
+                    e.animal() = {{0, 0, {}, true}, true, 33, PlayerKey{0, 1}};
+                    if (kind == EntityKind::chicken) e.animal().timers.egg_lay_time = 6800;
+                    const auto output = root / "animal-out";
+                    const auto saved = anvil::export_world(state, selected, output, {.expected_entity_namespace = ns});
+                    require(!saved && saved.error().contains("inactive entity kind") && !fs::exists(output) &&
+                            !fs::exists(output.string() + ".partial"), "no lossy export");
+                }
+            }
+        }
+    });
+
     suite.run("Anvil item rotation preserves both float words on either side of the terrain edge", [&] {
         for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
             const auto& selected = **BundleRegistry::select_for_replay(version, identity_rules);

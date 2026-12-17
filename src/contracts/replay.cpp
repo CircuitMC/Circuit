@@ -8,7 +8,7 @@
 namespace circuit::contracts {
 namespace {
 constexpr std::uint8_t magic[4]{'C', 'R', 'P', 'L'};
-// 25: player input (tags 49 to 58), animal, wear, placement, item summons and animal use (tags 59 to 64);
+// 25: player input (tags 49 to 58), animal, wear, placement, item summons and animal interactions (tags from 59 onward);
 // 24: closed windows that name their block (tag 35);
 // 23: window buttons of creative players (tag 34);
 // 22: names typed into anvils (tag 32) and experience changes (tag 33);
@@ -167,11 +167,12 @@ private:
 // 45 LoseExperience, 46 PlayerBreak whose tool's wear is spared (tag 8's
 // is not), 47 PlayerUse whose held item's wear is spared (tag 25's is
 // not), 48 WearArmor with the points spared each piece (tag 43 spares none).
-// Tags 49 to 64 require player histories. Reserved tags 59, 60 and 61
+// Tags from 49 onward require player histories. Reserved tags 59, 60 and 61
 // encode an animal, a use with a wear stream and a break with a wear stream.
 // Reserved tag 62 is command placement with the same payload as direct set (0).
 // Tag 63 is a command-summoned item. It includes both counters even if zero.
-// Tag 64 selects an animal by its current simulation ID and the hand to use.
+// Tags 64 and 65 identify the player, the current simulation ID and the hand.
+// They distinguish bucket use from feeding even when the held item changes.
 std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerMove>(body)) return 49;
     if (std::holds_alternative<PlayerMode>(body)) return 50;
@@ -183,6 +184,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerSneak>(body)) return 58;
     if (std::holds_alternative<SpawnAnimal>(body)) return 59;
     if (std::holds_alternative<PlayerUseAnimal>(body)) return 64;
+    if (std::holds_alternative<PlayerFeedAnimal>(body)) return 65;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
     if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream) return 61;
     if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon) return 63;
@@ -458,7 +460,7 @@ void encode_command(Writer& w, const Command& c) {
             w.put(std::bit_cast<std::uint32_t>(body.yaw));
             w.put(std::bit_cast<std::uint32_t>(body.pitch));
             w.put(static_cast<std::uint8_t>(body.on_ground | (body.sprinting << 1)));
-        } else if constexpr (std::is_same_v<T, PlayerUseAnimal>) {
+        } else if constexpr (std::is_same_v<T, PlayerUseAnimal> || std::is_same_v<T, PlayerFeedAnimal>) {
             w.player(body.player);
             w.put(body.target.value);
             w.put(body.hand);
@@ -546,10 +548,13 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = body;
         return true;
     }
-    case 64: {
-        PlayerUseAnimal body;
-        if (!r.player(body.player) || !r.get(body.target.value) || !r.get(body.hand)) return false;
-        c.body = body;
+    case 64: case 65: {
+        PlayerKey player;
+        EntityId target;
+        std::uint8_t hand{};
+        if (!r.player(player) || !r.get(target.value) || !r.get(hand)) return false;
+        if (tag == 64) c.body = PlayerUseAnimal{player, target, hand};
+        else c.body = PlayerFeedAnimal{player, target, hand};
         return valid_player_extension(c.body, c.dimension);
     }
     case 59: {

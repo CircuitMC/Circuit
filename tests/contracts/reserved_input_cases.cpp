@@ -77,6 +77,33 @@ void malformed(CommandBody body) {
     require(refused, "an unchecked writer cannot silently change this command");
 }
 
+CIRCUIT_TEST("animal feeding and bucket use have separate action tags with identical target and hand fields") {
+    for (std::uint8_t hand : {0, 1}) {
+        PlayerFeedAnimal feed{{7, 19}, {1}, hand};
+        auto bytes = record(65, {7,0,0,0,0,0,0,0, 19,0,0,0,0,0,0,0, 1,0,0,0,0,0,0,0, hand});
+        check_bytes(feed, bytes);
+        bytes[20] = std::byte{64};
+        check_bytes(PlayerUseAnimal{feed.player, feed.target, hand}, bytes);
+        bytes[20] = std::byte{65};
+        for (const auto index : {21, 46}) {
+            auto invalid = bytes;
+            invalid[index] = std::byte{255};
+            require(!decode_tick_input(invalid), "bad dimension or hand");
+        }
+        for (auto fill : {std::byte{0}, std::byte{255}}) {
+            auto invalid = bytes;
+            std::fill(invalid.end() - 9, invalid.end() - 1, fill);
+            require(!decode_tick_input(invalid), "reserved target");
+        }
+        std::fill(bytes.begin() + 22, bytes.begin() + 38, std::byte{});
+        require(!decode_tick_input(bytes), "missing player");
+    }
+    malformed(PlayerFeedAnimal{{}, {1}});
+    malformed(PlayerFeedAnimal{{7, 19}, {}});
+    malformed(PlayerFeedAnimal{{7, 19}, {UINT64_MAX}});
+    malformed(PlayerFeedAnimal{{7, 19}, {1}, 2});
+}
+
 CIRCUIT_TEST("animal use records the resolved entity and hand only in player histories") {
     for (std::uint8_t hand : {0, 1}) {
         PlayerUseAnimal command{{7, 19}, {0x1020304050607080ULL}, hand};

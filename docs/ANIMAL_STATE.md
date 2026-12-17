@@ -22,6 +22,8 @@ Circuit derives a separate launch stream from the chicken's random state immedia
 
 ## Encoding
 
-Format 58 is present exactly when at least one animal is stored. The full checkpoint and generation header use `58 [57] [56] 55`, including when every animal belongs to an unchanged column. An animal column uses `58 [56] 55`. Removing the final animal restores the previous format. Worlds without animals retain their original bytes.
+Format 58 is present exactly when at least one animal is stored. The full checkpoint and generation header use `[61] [60] [59] 58 [57] [56] 55`, including when every animal belongs to an unchanged column. An animal column uses `[61] [60] [59] 58 [56] 55`. Removing the final animal restores the previous format. Worlds without animals retain their original bytes.
 
 After each animal's common random state come its age and love time, NoAI, NoGravity, a flag for the egg timer and the timer when present. Both flags for the stationary model must be true. Readers reject foreign payloads, incompatible rules, missing or inconsistent identities, missing host terrain, out-of-bounds positions and inconsistent format markers. The existing v14 log can replay ticks after such a checkpoint.
+
+Animal payload version 2 preserves forced growth and an optional player UUID independently of the age and love timers. Marker 61 adds these fields only to records that need them. An omitted UUID and an explicit all-zero UUID remain distinct, even after the love timer expires. See [checkpoint formats](PERSISTENCE.md#checkpoint-format) for the encoding. Anvil conversion still treats stationary animals as unsupported.
