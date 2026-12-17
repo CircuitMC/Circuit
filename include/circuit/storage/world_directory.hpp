@@ -111,8 +111,8 @@ public:
     // The old checkpoint remains available for one generation as fallback.
     // Report any earlier preparation error separately. The return value
     // describes the actual save, which always uses this checkpoint.
-    // The optional policy is reserved. Writes requesting it fail before
-    // publication until the encoder is enabled.
+    // A flat policy can omit exact terrain matches from the external
+    // column set. Omission preserves the original column clocks.
     Status checkpoint_columns(Checkpoint checkpoint, std::string* preparation_error = nullptr,
                               std::optional<FlatColumns> flat = {});
 
@@ -210,7 +210,8 @@ private:
         Status consume(const contracts::TickInput&, std::size_t encoded_size, bool prefix);
     };
     enum class SegmentKind { ordinary, activation, framed };
-    Status save_columns(Checkpoint, const contracts::TickInput* first, std::string* preparation_error);
+    Status save_columns(Checkpoint, const contracts::TickInput* first, std::string* preparation_error,
+                        std::optional<FlatColumns> flat);
     Status encode_record(const contracts::TickInput&, bool prefix, bool framed, Progress&,
                          std::vector<std::byte>& out) const;
     Status append_record(const contracts::TickInput& input, bool sync, bool prefix);
@@ -228,7 +229,8 @@ private:
     Progress progress_;
     std::optional<Manifest> manifest_;
     bool column_layout_{}; // even after a fallback to the imported v1 snapshot
-    std::map<contracts::ChunkKey, std::string> columns_; // the last recovered or written index
+    std::map<contracts::ChunkKey, std::string> columns_; // external files in the last recovered or written index
+    std::optional<FlatColumns> last_flat_;
     std::set<contracts::ChunkKey> dirty_;
     std::optional<std::uint64_t> tracked_through_;
     std::string segment_;          // current log segment; empty while appending is not possible

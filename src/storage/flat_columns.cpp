@@ -66,6 +66,34 @@ std::size_t cell_count(const std::vector<BlockState>& rows) {
 }
 } // namespace
 
+std::expected<FlatRows, std::string> FlatRows::resolve(const Checkpoint& c, const FlatColumns& flat) {
+    const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
+    if (!bundle) return std::unexpected("unknown flat terrain bundle");
+    std::optional<DimensionId> previous;
+    for (const auto& level : c.state.levels) {
+        if (!contracts::valid_dimension(static_cast<std::uint8_t>(level.dimension)) ||
+            (previous && *previous >= level.dimension)) return std::unexpected("invalid or unsorted flat dimension");
+        previous = level.dimension;
+    }
+    const auto& shape = (*bundle)->world;
+    FlatRows result;
+    result.min_y_ = shape.min_y;
+    result.now_ = c.state.time;
+    if (flat.floor_y) {
+        if (!flat.layers.empty() || !shape.contains_y(*flat.floor_y)) return std::unexpected("invalid flat stone floor");
+        result.rows_.resize(static_cast<std::size_t>(*flat.floor_y - shape.min_y), gameplay::blocks::air());
+        result.rows_.push_back(gameplay::blocks::stone());
+    } else if (!flat.layers.empty()) {
+        auto rows = gameplay::expand_flat_layers(**bundle, flat.layers);
+        if (!rows) return std::unexpected(rows.error());
+        result.rows_ = std::move(*rows);
+    }
+    if (result.rows_.size() > UINT16_MAX || !supported(result.rows_, **bundle))
+        return std::unexpected("unsupported flat terrain profile");
+    result.cells_ = cell_count(result.rows_);
+    return result;
+}
+
 std::expected<FlatRows, std::string> FlatRows::read(protocol::Reader& r, const Checkpoint& c) {
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
     const auto size = r.u16();
@@ -86,8 +114,42 @@ std::expected<FlatRows, std::string> FlatRows::read(protocol::Reader& r, const C
     return result;
 }
 
+void FlatRows::write(protocol::Writer& w) const {
+    w.u16(static_cast<std::uint16_t>(rows_.size()));
+    for (const auto row : rows_) w.i32(static_cast<std::int32_t>(row.raw()));
+}
+
 bool FlatRows::fits(std::size_t count) const {
     return count <= max_records && (!cells_ || count <= max_cells / cells_);
+}
+
+bool FlatRows::ordered(const LevelDump& level) const {
+    std::optional<contracts::ChunkPos> previous;
+    for (const auto& chunk : level.chunks) {
+        if (!valid_record(chunk, now_) || (previous && *previous >= chunk.pos)) return false;
+        previous = chunk.pos;
+    }
+    const auto& cells = level.blocks;
+    return std::adjacent_find(cells.begin(), cells.end(),
+                              [](const auto& a, const auto& b) { return a.first >= b.first; }) == cells.end();
+}
+
+bool FlatRows::matches(const LevelDump& column, std::size_t count) const {
+    if (column.dimension != DimensionId::overworld || column.chunks.size() != 1 || !valid_record(column.chunks.front(), now_) ||
+        !fits(count) || column.blocks.size() != cells_ || !column.block_entities.empty() || !column.entities.empty() ||
+        !column.ticks.empty() || !column.turn_offs.empty()) return false;
+    // A complete count of distinct, correctly owned cells proves that there
+    // are no holes. Interior air is implicit and cannot have a stored cell.
+    const auto chunk = column.chunks.front().pos;
+    std::optional<contracts::BlockPos> previous;
+    for (const auto& [pos, raw] : column.blocks) {
+        if (!raw || contracts::chunk_of(pos) != chunk || (previous && *previous >= pos)) return false;
+        const auto y = static_cast<std::int64_t>(pos.y) - min_y_;
+        if (y < 0 || static_cast<std::size_t>(y) >= rows_.size() || rows_[static_cast<std::size_t>(y)].raw() != raw)
+            return false;
+        previous = pos;
+    }
+    return true;
 }
 
 Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& records, ColumnIndex& owners) const {

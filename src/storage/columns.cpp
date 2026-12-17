@@ -167,11 +167,12 @@ struct Payloads {
     ColumnIndex columns;
     CheckpointFormat format;
     std::uint8_t version{original};
+    std::optional<FlatRows> rows;
 };
 
 std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& root, Checkpoint& c,
                                                    const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
-                                                   std::set<std::string>* damaged) {
+                                                   std::set<std::string>* damaged, const std::optional<FlatColumns>& flat) {
     if (auto ok = check_ids(c.state); !ok) return std::unexpected(ok.error());
     Payloads result;
     ColumnWrites writes(fs);
@@ -183,10 +184,17 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
     const auto format = saving_format(c);
     if (!format) return std::unexpected(format.error());
     result.format = *format;
+    if (flat) {
+        auto profile = FlatRows::resolve(c, *flat);
+        if (!profile) return std::unexpected(profile.error());
+        result.rows.emplace(std::move(*profile));
+    }
     for (auto& level : c.state.levels) {
+        if (result.rows && level.dimension == contracts::DimensionId::overworld && !result.rows->ordered(level))
+            return std::unexpected("invalid or unsorted flat snapshot");
         std::map<ChunkPos, LevelDump> changed;
         if (auto ok = split(c, level, previous, dirty, result.columns, changed); !ok) return std::unexpected(ok.error());
-        if (!level.entities.empty()) result.version = with_awaiting;
+        if (!level.entities.empty() && result.version == original) result.version = with_awaiting;
         for (const auto& [pos, column] : changed) {
             if (background && count++ % 32 == 0) {
                 const auto now = std::chrono::steady_clock::now();
@@ -195,6 +203,14 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
                         return std::unexpected("insufficient file descriptor headroom for column preparation");
                     next_check = now + std::chrono::seconds(1);
                 }
+            }
+            if (result.rows && result.rows->matches(column, level.chunks.size() + 1)) {
+                // split() already checked ownership against the entire set.
+                // Keep the lifecycle record in the header and no file hash.
+                result.version = with_flat_rows;
+                level.chunks.push_back(column.chunks.front());
+                result.columns.erase({level.dimension, pos});
+                continue;
             }
             const auto bytes = encode_column(column, format->base);
             if (const auto ok = decode_column(bytes, {level.dimension, pos}, format->base); !ok) return std::unexpected(ok.error());
@@ -211,21 +227,22 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
 std::string column_name(std::string_view sha) { return std::format("col-{}.bin", sha); }
 
 Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint c, ColumnIndex previous,
-                            std::optional<std::set<ChunkKey>> dirty) {
-    if (auto files = write_payloads(fs, root, c, previous, dirty ? &*dirty : nullptr, nullptr); !files)
+                            std::optional<std::set<ChunkKey>> dirty, const std::optional<FlatColumns>& flat) {
+    if (auto files = write_payloads(fs, root, c, previous, dirty ? &*dirty : nullptr, nullptr, flat); !files)
         return std::unexpected(files.error());
     return {};
 }
 
 std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation, Checkpoint c,
                                                     const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
-                                                    std::set<std::string>& damaged) {
-    auto files = write_payloads(fs, root, c, previous, dirty, &damaged);
+                                                    std::set<std::string>& damaged, const std::optional<FlatColumns>& flat) {
+    auto files = write_payloads(fs, root, c, previous, dirty, &damaged, flat);
     if (!files) return std::unexpected(files.error());
     const auto header = encode_header(c, files->format);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
     w.raw(protocol::as_bytes(generation_magic)).u8(files->version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
+    if (files->version == with_flat_rows) files->rows->write(w);
     w.varint(static_cast<std::int32_t>(files->columns.size()));
     for (const auto& [key, hash] : files->columns)
         w.u8(static_cast<std::uint8_t>(key.dimension)).i32(key.pos.x).i32(key.pos.z).string(hash, 64);

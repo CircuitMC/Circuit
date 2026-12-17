@@ -9,7 +9,12 @@ namespace circuit::storage::detail {
 // stores resolved states so recovery never depends on a live generator.
 class FlatRows {
 public:
+    static std::expected<FlatRows, std::string> resolve(const Checkpoint&, const FlatColumns&);
     static std::expected<FlatRows, std::string> read(protocol::Reader&, const Checkpoint&);
+    void write(protocol::Writer&) const;
+
+    [[nodiscard]] bool ordered(const gameplay::LevelDump& level) const;
+    [[nodiscard]] bool matches(const gameplay::LevelDump& column, std::size_t count) const;
     Status restore(gameplay::LevelDump& level, const std::vector<gameplay::LevelDump::Chunk>& records,
                    ColumnIndex& owners) const;
 
