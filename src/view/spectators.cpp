@@ -15,7 +15,8 @@ bool Sessions::spectator_action(Player& p, const server::Intent& intent, const r
     if (const auto* attack = std::get_if<input::Attack>(&intent)) {
         if (!p.awaiting_position)
             for (const auto& [id, number] : c.others) {
-                if (number != attack->entity || !relocate_camera(p, players_.at(id).position)) continue;
+                if (number != attack->entity || players_.at(id).dimension != p.dimension ||
+                    !relocate_camera(p, players_.at(id).position)) continue;
                 c.camera = id;
                 out.send(p.id, wire_.set_camera(number));
                 send_position(p, out);
@@ -23,7 +24,8 @@ bool Sessions::spectator_action(Player& p, const server::Intent& intent, const r
             }
     } else if (const auto* jump = std::get_if<input::TeleportToEntity>(&intent)) {
         const auto target = online_.find(jump->target);
-        if (target != online_.end() && relocate_camera(p, players_.at(target->second).position)) {
+        if (target != online_.end() && players_.at(target->second).dimension == p.dimension &&
+            relocate_camera(p, players_.at(target->second).position)) {
             if (c.camera) out.send(p.id, wire_.set_camera(p.number));
             c.camera.reset();
             send_position(p, out);
@@ -57,7 +59,8 @@ void Sessions::follow(const runtime::Engine& engine, net::Outbox& out) {
         auto& p = players_.at(id);
         const auto* other = find(*c.camera);
         const auto inventory = other ? engine.player(other->key()) : std::nullopt;
-        if (other && !p.sneaking && inventory && inventory->avatar && !inventory->avatar->living.dead &&
+        if (other && other->dimension == p.dimension && !p.sneaking &&
+            inventory && inventory->avatar && !inventory->avatar->living.dead &&
             relocate_camera(p, other->position)) continue;
         c.camera.reset();
         out.send(id, wire_.set_camera(p.number));

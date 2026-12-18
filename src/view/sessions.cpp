@@ -152,7 +152,9 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     }
     online_.erase(uuid);
     view_.leave(id);
-    relocate(id, p.position, std::nullopt);
+    relocate(p, std::nullopt);
+    changed_world_.erase(id);
+    departed_.erase(id);
     for (const auto& [subject, _] : clients_.at(id).others)
         if (auto old = followers_.find(subject); old != followers_.end()) old->second.erase(id);
     followers_.erase(id);
@@ -396,7 +398,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     }
     out.send(id, wire_.game_event(13, 0));
     if (client.live_settings) send_ticking(id, out);
-    if (!view_.join(request.peer, {level, spawn, radius, config_.tracking_distance}, &out, request.registry_layout))
+    if (!view_.join(request.peer, {p.dimension, spawn, radius, config_.tracking_distance}, &out, request.registry_layout))
         throw std::logic_error("view rejected an admitted connection");
     begin_waypoints(p, client, inventory ? &*inventory : nullptr, out);
     if (current) initial_inventory(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
@@ -404,7 +406,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     if (synchronize)
         broadcast(wire_.system_chat(protocol::nbt::colored_text(p.profile.name + " joined the game", "yellow")), out);
     online_.emplace(*uuid, id);
-    cameras_[chunk_of(block_of(spawn))].insert(id);
+    cameras_[{p.dimension, chunk_of(block_of(spawn))}].insert(id);
     clients_.emplace(id, std::move(client));
     moved_.insert(id);
     players_.emplace(id, std::move(p));
@@ -420,14 +422,43 @@ bool Sessions::position(ConnId id, Vec3 accepted) {
 }
 
 bool Sessions::relocate_camera(Player& p, Vec3 accepted) {
-    if (!fits_tickets(accepted, config_)) return false;
-    const auto id = p.id;
-    if (accepted == p.position) return true;
+    return relocate_camera(p, accepted, p.dimension);
+}
+
+bool Sessions::relocate_camera(Player& p, Vec3 accepted, DimensionId destination) {
+    const bool transfer = destination != p.dimension;
+    if (!fits_tickets(accepted, config_) || !valid_dimension(static_cast<std::uint8_t>(destination))) return false;
+    if (transfer && (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current))
+        return false;
+    if (!transfer && accepted == p.position) return true;
     const auto center = chunk_of(block_of(accepted));
-    if (center != chunk_of(block_of(p.position))) tickets(p, center, true);
-    view_.move(id, {level, accepted, p.view_distance, config_.tracking_distance});
-    moved_.insert(id);
-    relocate(id, p.position, accepted);
+    if (!transfer && center != chunk_of(block_of(p.position))) tickets(p, center, true);
+    view_.move(p.id, {destination, accepted, p.view_distance, config_.tracking_distance});
+    if (transfer) {
+        // Both directions must be detached before the next avatar publishes.
+        // Respawn replaces this connection's world, including pending removals.
+        auto& client = clients_.at(p.id);
+        departed_.erase(p.id);
+        for (const auto& [subject, _] : client.others) followers_.at(subject).erase(p.id);
+        client.others.clear();
+        client.camera.reset();
+        if (auto seen = followers_.find(p.id); seen != followers_.end()) {
+            for (auto id : seen->second) {
+                auto& others = clients_.at(id).others;
+                departed_[id].push_back(others.at(p.id));
+                others.erase(p.id);
+            }
+            followers_.erase(seen);
+        }
+        if (client.locator) {
+            client.locator->feet = accepted;
+            client.locator->position = block_of(accepted);
+            changed_world_.insert(p.id);
+        }
+    }
+    moved_.insert(p.id);
+    relocate(p, ChunkKey{destination, center});
+    p.dimension = destination;
     p.position = accepted;
     p.presence_dirty = true;
     return true;
@@ -696,7 +727,7 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         // position. It can't change the world's loading or simulation.
         const auto radius = camera_radius(settings->view_distance, config_.view_distance);
         if (radius != p.view_distance) {
-            view_.move(p.id, {level, p.position, radius, config_.tracking_distance});
+            view_.move(p.id, {p.dimension, p.position, radius, config_.tracking_distance});
             p.view_distance = radius;
         }
         if (p.skin_parts != settings->skin_parts || p.main_hand != settings->main_hand) moved_.insert(p.id);

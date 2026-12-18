@@ -44,22 +44,23 @@ Direction horizontal(float yaw) {
 }
 } // namespace
 
-void Sessions::relocate(ConnId id, Vec3 previous, std::optional<Vec3> next) {
-    const auto old = chunk_of(block_of(previous));
-    if (next && chunk_of(block_of(*next)) == old) return;
-    auto it = cameras_.find(old);
-    it->second.erase(id);
+void Sessions::relocate(const Player& p, std::optional<ChunkKey> next) {
+    const ChunkKey old{p.dimension, chunk_of(block_of(p.position))};
+    if (next == old) return;
+    const auto it = cameras_.find(old);
+    it->second.erase(p.id);
     if (it->second.empty()) cameras_.erase(it);
-    if (next) cameras_[chunk_of(block_of(*next))].insert(id);
+    if (next) cameras_[*next].insert(p.id);
 }
 
-std::vector<ConnId> Sessions::nearby(Vec3 center, double distance) const {
+std::vector<ConnId> Sessions::nearby(Vec3 center, double distance, DimensionId dimension) const {
     std::vector<ConnId> result;
     const auto origin = chunk_of(block_of({center.x, 0, center.z}));
     const int radius = static_cast<int>(std::ceil(distance / 16.0));
     for (int x = origin.x - radius; x <= origin.x + radius; ++x) {
-        auto it = cameras_.lower_bound({x, origin.z - radius});
-        for (; it != cameras_.end() && it->first.x == x && it->first.z <= origin.z + radius; ++it) {
+        auto it = cameras_.lower_bound({dimension, {x, origin.z - radius}});
+        const ChunkKey limit{dimension, {x, origin.z + radius}};
+        for (; it != cameras_.end() && it->first <= limit; ++it) {
             for (auto id : it->second) {
                 const auto pos = players_.at(id).position;
                 const double dx = pos.x - center.x, dy = pos.y - center.y, dz = pos.z - center.z;

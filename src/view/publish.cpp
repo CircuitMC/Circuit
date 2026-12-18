@@ -361,21 +361,26 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
 }
 
 void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& out) {
+    for (const auto& [id, removed] : departed_) out.send(id, wire_.remove_entities(removed));
+    departed_.clear();
+    for (auto id : changed_world_) retire_waypoints(players_.at(id), true, out);
+    changed_world_.clear();
     // Revisit only a changed camera's columns and the old and new
     // recipients of a moved player. No all-player pair scan.
     std::map<ConnId, std::set<ConnId>> pending;
-    const auto introduce = [&](ConnId viewer, ChunkPos at) {
+    const auto introduce = [&](ConnId viewer, ChunkKey at) {
         if (auto it = cameras_.find(at); it != cameras_.end())
             pending[viewer].insert(it->second.begin(), it->second.end());
     };
     for (const auto& [column, ids] : batch.delivered)
-        for (auto id : ids) introduce(id, column.pos);
+        for (auto id : ids) introduce(id, column);
     for (auto subject : moved_) {
-        const auto at = chunk_of(block_of(players_.at(subject).position));
-        for (auto id : view_.columns().watchers({level, at})) pending[id].insert(subject);
-        const int radius = players_.at(subject).view_distance + 1;
+        const auto& player = players_.at(subject);
+        const auto at = chunk_of(block_of(player.position));
+        for (auto id : view_.columns().watchers({player.dimension, at})) pending[id].insert(subject);
+        const int radius = player.view_distance + 1;
         for (int x = -radius; x <= radius; ++x)
-            for (int z = -radius; z <= radius; ++z) introduce(subject, {at.x + x, at.z + z});
+            for (int z = -radius; z <= radius; ++z) introduce(subject, {player.dimension, {at.x + x, at.z + z}});
     }
     for (auto id : moved_) {
         if (auto it = followers_.find(id); it != followers_.end())
@@ -406,9 +411,10 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
         const auto outside = [&](const Player& p, const Client& peer) {
             const auto dx = p.position.x - viewer.position.x, dz = p.position.z - viewer.position.z;
             const double limit = config_.tracking_distance;
-            return (peer.avatar && peer.avatar->dead_ticks == 20) || (client.avatar && client.avatar->dead_ticks == 20) ||
+            return p.dimension != viewer.dimension || (peer.avatar && peer.avatar->dead_ticks == 20) ||
+                   (client.avatar && client.avatar->dead_ticks == 20) ||
                    (p.profile.game_mode == 3 && viewer.profile.game_mode != 3) ||
-                   dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {level, chunk_of(block_of(p.position))});
+                   dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {p.dimension, chunk_of(block_of(p.position))});
         };
         // A reused connection slot can reverse body and roster order. Send
         // only a prefix of this viewer's changes, leaving all body packets

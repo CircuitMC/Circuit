@@ -167,6 +167,7 @@ public:
     bool pickup(net::ConnId id, const gameplay::Entity& entity);
 
 private:
+    friend struct SessionViewProbe;
     std::uint64_t consume(net::Inbox&, net::Outbox&, const Dispatch&, Clock::time_point, const runtime::Engine*);
     void join(net::ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine);
     [[nodiscard]] bool avatars() const { return contracts::has_player_rules(bundle_.rules->id); }
@@ -187,6 +188,9 @@ private:
     bool grounded_departure(const runtime::Engine&, const AvatarView&) const;
     static bool flight_expired(AvatarView&, const gameplay::PlayerAvatar&);
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
+    // A cross-world notification follows an accepted engine transition.
+    // The caller owns the ticket change and the client's respawn packet.
+    bool relocate_camera(Player& player, contracts::Vec3 accepted, contracts::DimensionId destination);
     void leave(net::ConnId id, net::Outbox& out);
     bool chat(Player&, const server::Intent&, net::Outbox&);
     static protocol::nbt::Tag display_name(const Player&, bool modern);
@@ -448,8 +452,9 @@ private:
                  std::span<const PistonAction> pistons);
     void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
                 std::vector<PistonAction>& pistons, const InteractionUpdates& interactions, const ignition::Groups& groups);
-    void relocate(net::ConnId id, contracts::Vec3 previous, std::optional<contracts::Vec3> next);
-    [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance) const;
+    void relocate(const Player&, std::optional<contracts::ChunkKey> next);
+    [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance,
+        contracts::DimensionId dimension = contracts::DimensionId::overworld) const;
     [[nodiscard]] server::WireStack stack(const contracts::ItemStack& item) const;
     [[nodiscard]] const server::BlockPalette& palette();
 
@@ -481,7 +486,9 @@ private:
     std::map<net::ConnId, Client> clients_;
     std::set<net::ConnId> moved_;
     std::map<net::ConnId, std::set<net::ConnId>> followers_;
-    std::map<contracts::ChunkPos, std::set<net::ConnId>> cameras_;
+    std::map<contracts::ChunkKey, std::set<net::ConnId>> cameras_;
+    std::map<net::ConnId, std::vector<std::int32_t>> departed_;
+    std::set<net::ConnId> changed_world_;
     std::map<std::uint64_t, Action> actions_;
     std::vector<MotionReport> reports_;
     // One receipt per consecutive admission range. Only the initiating
