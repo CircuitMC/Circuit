@@ -96,4 +96,37 @@ CIRCUIT_TEST("density presets use the global fluid below sea level only on the s
         require(!make(), "never replace local aquifers by a global sea");
     }
 }
+
+CIRCUIT_TEST("a dry fixed biome can carry the same complete tree feature on shaped and level surfaces") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        for (bool spatial : {false, true}) {
+            DensityPack pack;
+            if (spatial) pack.spatial();
+            pack.forest();
+            const auto data = read(b, pack);
+            require(!server::read_density_preset(b, data, "lab:hollow"), "no silent conversion to bare layers");
+            const auto trees = server::read_spatial_preset(b, data, "lab:hollow", 41, true).value();
+            const auto ground = server::read_spatial_preset(b, data, "lab:hollow", 42, true).value();
+            require(trees->matches(b, 41) && !trees->biomes(), "fixed plains retain standard synchronization");
+            const auto cells = trees->column({-1,-1});
+            require(cells != ground->column({-1,-1}) && trees->column({-1,-1}) == cells, "seeded coverage");
+            const auto& old = **contracts::BundleRegistry::select_for_replay(id, contracts::player_rules);
+            require(!server::read_spatial_preset(old, read(old, pack), "lab:hollow", 41, true), "requires portal rules");
+        }
+        for (int which : {0, 1, 2, 3, 4}) {
+            DensityPack pack;
+            pack.spatial();
+            pack.forest();
+            switch (which) {
+            case 0: pack.files.erase(pack.tree); break;
+            case 1: pack.replace(pack.placement, "WORLD_SURFACE_WG", "OCEAN_FLOOR_WG"); break;
+            case 2: pack.replace(pack.plains, R"(["lab:canopy"])", R"(["lab:canopy","lab:canopy"])"); break;
+            case 3: pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":-63)"); break;
+            case 4: pack.replace(pack.tree, R"("upper_size":1)", R"("upper_size":2)"); break;
+            }
+            require(!server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true), "invalid tree or unsupported water");
+        }
+    }
+}
 } // namespace

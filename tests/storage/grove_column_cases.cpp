@@ -384,7 +384,8 @@ CIRCUIT_TEST("pending grove leaves preserve exact distances and tick order witho
         require(mixed.columns.contains({ow, {256, -1}}), "only the edited neighbour owns a physical file");
         auto& level = c.state.level(ow);
         level.ticks.clear();
-        check(disk, c, landscape, 1, 2);
+        const auto settled = check(disk, c, landscape, 10, 1);
+        require(settled.columns.contains({ow, {256, -1}}), "the glass column remains physical after the queue drains");
     }
 }
 
@@ -493,7 +494,120 @@ CIRCUIT_TEST("pending leaves record explicit gaps without dropping a floor, a tr
                     overlay.blocks.empty() && overlay.ticks.empty(), "a rejected column cannot leak into the next");
         }
         column.ticks.clear();
-        check(disk, c, landscape, 1, 1);
+        check(disk, c, landscape, 10, 0);
+    }
+}
+
+CIRCUIT_TEST("canopy differences survive a drained queue, reversed exploration and a restart without neighbors") {
+    constexpr ChunkPos west{255, -1}, east{256, -1};
+    constexpr auto at = BlockPos{4080, -54, -1};
+    for (auto id : releases) {
+        std::optional<std::vector<std::byte>> index;
+        for (auto order : {std::vector{west, east}, std::vector{east, west}, std::vector{west}}) {
+            MemoryFilesystem disk;
+            auto c = foliage::active(id, order);
+            auto& level = c.state.level(ow);
+            level.ticks.clear();
+            require(std::erase_if(level.blocks, [](const auto& b) { return b.first == foliage::edge; }) == 1,
+                    "one missing leaf beside the region edge");
+            const auto saved = check(disk, c, landscape, 10, 0);
+            if (order.size() == 2) {
+                if (index) require(*index == saved.bytes, "the two arrival orders encode the same canopy");
+                else index.emplace(saved.bytes);
+            }
+            // A version 8 reader must never mistake a missing queue for a
+            // complete generation. The legacy policy still uses full files.
+            auto legacy = c;
+            legacy.rules_id = player_rules;
+            check(disk, legacy, landscape, order.size() == 2 ? 6 : 1, 1);
+            auto wrong = saved.bytes;
+            wrong[7] = std::byte{8};
+            ColumnIndex columns;
+            std::set<std::string> damaged;
+            bool unsupported{};
+            require(!load_columns(disk, root, 1, wrong, 55, columns, unsupported, damaged) && unsupported,
+                    "refuse a queue-free record presented as an active one");
+            WorldDirectory writer(disk, root, id, c.rules_id, ns);
+            writer.checkpoint_columns(c, nullptr, landscape).value();
+            auto copy = disk.crashed();
+            const auto view = WorldDirectory(copy, root, id, c.rules_id, ns).recover().value().value();
+            same(view.checkpoint, c);
+            require(state_at(view.checkpoint.state, at) == foliage::leaf(id, "6") &&
+                    state_at(view.checkpoint.state, foliage::edge).is_air(), "an explicit deletion stays air on restart");
+            require(std::ranges::none_of(disk.list(root).value(), [](const auto& name) { return name.starts_with("col-"); }),
+                    "neither a generated neighbor nor the compact canopy needs a physical column");
+        }
+    }
+}
+
+CIRCUIT_TEST("settled canopy and scheduled neighbor can share one index without mixing tick ownership") {
+    for (auto id : releases) {
+        MemoryFilesystem disk;
+        auto c = foliage::active(id, {{255, -1}, {256, -1}});
+        auto& level = c.state.level(ow);
+        const auto species = registry_tick_target(foliage::leaf(id, "1"));
+        const auto found = std::ranges::find_if(level.blocks, [&](const auto& cell) {
+            if (cell.first.x < 4096) return false;
+            const auto b = BlockState::decode(cell.second).value();
+            return b.is(BlockType::other) && registry_tick_target(b) == species;
+        });
+        require(found != level.blocks.end(), "generated leaf across the region boundary");
+        level.ticks = {{TickList::block, {found->first, BlockType::other, 9, 0, 1, species}}};
+        const auto mixed = check(disk, c, landscape, 10, 0);
+        auto wrong = mixed.bytes;
+        wrong[7] = std::byte{8};
+        const auto refuse = [&](auto bytes) {
+            ColumnIndex index;
+            std::set<std::string> damaged;
+            bool unsupported{};
+            require(!load_columns(disk, root, 1, bytes, 55, index, unsupported, damaged) && unsupported,
+                    "the version must agree with the affected columns");
+        };
+        refuse(wrong);
+        level.ticks[0].tick.pos = foliage::edge;
+        auto active = check(disk, c, landscape, 8, 0);
+        active.bytes[7] = std::byte{10};
+        refuse(active.bytes);
+        level.ticks.clear();
+        const auto before = check(disk, c, landscape, 10, 0);
+        for (auto changed : {blocks::glass(), foliage::leaf(id, "3", "true"), registry_block("oak_leaves")}) {
+            auto other = c;
+            for (auto& [p, raw] : other.state.level(ow).blocks)
+                if (p == foliage::branch) raw = changed.raw();
+            check(disk, other, landscape, 6, 1);
+        }
+        require(check(disk, c, landscape, 10, 0).bytes == before.bytes, "unchanged after ordinary column saves");
+    }
+}
+
+CIRCUIT_TEST("settled leaf removals may be the only remaining difference") {
+    for (auto id : releases) {
+        MemoryFilesystem disk;
+        auto c = sample(id, landscape, 41, {{255, -1}});
+        c.rules_id = portal_rules;
+        check(disk, c, landscape, 6, 0);
+        auto& level = c.state.level(ow);
+        const auto old = level.blocks;
+        require(std::erase_if(level.blocks, [](const auto& b) { return b.first == foliage::branch; }) == 1,
+                "one gap without a distance or tick override");
+        const auto record = check(disk, c, landscape, 10, 0);
+        protocol::Reader reader(record.bytes);
+        reader.raw(16).value();
+        reader.prefixed_bytes(record.bytes.size()).value();
+        require(reader.u8() == 6 && reader.varint() == 1, "one explicit coordinate");
+        const auto at = reader.position_in_input();
+        for (const auto& pos : {BlockPos{4080, -60, -16}, BlockPos{4080, -64, -1}, BlockPos{4096, -54, -1}}) {
+            auto bad = record.bytes;
+            protocol::Writer xyz;
+            xyz.i32(pos.x).i32(pos.y).i32(pos.z);
+            std::ranges::copy(xyz.take(), bad.begin() + static_cast<std::ptrdiff_t>(at));
+            ColumnIndex index;
+            std::set<std::string> damaged;
+            bool unsupported{};
+            require(!load_columns(disk, root, 1, bad, 55, index, unsupported, damaged), "gap must own a generated leaf");
+        }
+        level.blocks = old;
+        check(disk, c, landscape, 6, 0);
     }
 }
 } // namespace

@@ -3,6 +3,7 @@
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/runtime/strict.hpp>
+#include <algorithm>
 #include <array>
 #include <stdexcept>
 
@@ -137,6 +138,50 @@ CIRCUIT_TEST("a spatial generator must belong to the selected release and cannot
             options.flat_layers = {{"minecraft:glass", 1}};
             reject(b, seed, options);
         }
+    }
+}
+
+CIRCUIT_TEST("a tree across a step follows its root and cannot undo a saved edit in a neighboring column") {
+    constexpr BlockPos leaf{-1, 6, 0};
+    constexpr BlockPos root{0, 1, 0};
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        WorldDump start;
+        start.next_entity_id = 1;
+        start.entity_namespace = circuit::entity::Uuid{3, 5};
+        const auto forest = [&] {
+            const std::array names{std::string("minecraft:stone")};
+            const auto field = Ground::create(b, seed, names, [](ChunkPos pos) {
+                Ground::Cells cells(384 * 256);
+                std::fill_n(cells.begin(), (pos.x < 0 ? 66 : 65) * 256, 1);
+                return cells;
+            }).value();
+            return Ground::with_trees(b, field, {"minecraft:birch_log", "minecraft:oak_leaves", 5, 2, 3}).value();
+        };
+        Pair left(b, &start), right(b, &start);
+        left.options.terrain = forest();
+        left.open(&start);
+        right.options.terrain = forest();
+        right.open(&start);
+        const auto first = left.advance(left.admit({load(1, west.pos)}));
+        require(!state_at(first, leaf).is_air() && state_at(first, root).is_air(), "crown first");
+        right.advance(right.admit({load(2, east.pos)}));
+        const auto full = right.advance(right.admit({load(1, west.pos)}));
+        const auto branch = left.advance(left.admit({load(2, east.pos)}));
+        require(full.overworld().blocks == branch.overworld().blocks && !state_at(full, root).is_air(),
+                "both engines agree in both arrival orders");
+        Pair edited(b, &first);
+        edited.options.terrain = forest();
+        edited.open(&first);
+        edited.admit = left.admit;
+        const auto changed = edited.advance(edited.admit({place(leaf, blocks::glass())}));
+        require(state_at(changed, leaf) == blocks::glass(), "player change before the root loads");
+        const auto off = edited.advance(edited.admit({RemoveTicket{1}}));
+        edited.options.terrain = forest();
+        edited.open(&off);
+        const auto resumed = edited.advance(edited.admit({load(3, east.pos), load(4, west.pos)}));
+        require(state_at(resumed, root) == state_at(full, root) && state_at(resumed, leaf) == blocks::glass(),
+                "the root still grows at the original height and the saved block wins");
     }
 }
 } // namespace

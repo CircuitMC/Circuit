@@ -3,6 +3,7 @@
 #include "biome_source.hpp"
 #include "density.hpp"
 #include "density_json.hpp"
+#include "flat_tree.hpp"
 #include "surface_column.hpp"
 #include "spatial_density.hpp"
 #include <bit>
@@ -23,11 +24,21 @@ Json resource(const data::DataPacks& packs, std::string_view kind, std::string_v
     return std::move(*entry);
 }
 
-void check_biome(const data::DataPacks& packs, std::string_view name) {
+void check_biome(const data::DataPacks& packs, std::string_view name,
+                 std::optional<gameplay::FlatTree>* trees = nullptr) {
     const auto biome = resource(packs, "worldgen/biome", name, 8);
     check_dry_plains(biome);
-    for (const auto& step : array(biome, "features", 11))
-        if (step.kind() != Kind::array || !step.items().empty()) unsupported("biome feature");
+    for (const auto& step : array(biome, "features", 11)) {
+        if (step.kind() != Kind::array) unsupported("biome feature");
+        if (step.items().empty()) continue;
+        if (!trees) unsupported("biome feature");
+        // This reader checks the complete stack and the named providers,
+        // including the placement step and the prescribed height map.
+        auto feature = read_flat_tree(packs, name);
+        if (!feature) unsupported(feature.error());
+        *trees = std::move(*feature);
+        return;
+    }
 }
 
 struct NoiseShape {
@@ -66,7 +77,8 @@ const Json& expression(const Json& settings, bool climate = false) {
     return field(router, "final_density");
 }
 
-Json read_settings(const data::DataPacks& packs, std::string_view preset, Json* biomes = nullptr) {
+Json read_settings(const data::DataPacks& packs, std::string_view preset, Json* biomes = nullptr,
+                   std::optional<gameplay::FlatTree>* trees = nullptr) {
     if (!density_preset_name(preset) || !packs.builtin_experiment().empty()) unsupported("world preset name or experiment");
     const auto definition = resource(packs, "worldgen/world_preset", preset, 1);
     const auto& world = object(object(definition, "dimensions", 1), "minecraft:overworld", 2);
@@ -77,7 +89,7 @@ Json read_settings(const data::DataPacks& packs, std::string_view preset, Json* 
     if (source.kind() != Kind::object) unsupported("biome source");
     if (text(source, "type") == "minecraft:fixed" && text(source, "biome") == "minecraft:plains") {
         if (source.members().size() != 2) unsupported("fixed plains source");
-        check_biome(packs, "minecraft:plains");
+        check_biome(packs, "minecraft:plains", trees);
     } else if (biomes) {
         *biomes = source;
     } else unsupported("biome source requires a spatial biome reader");
@@ -133,7 +145,8 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     bool allow_biomes) {
     try {
         Json source;
-        const auto settings = read_settings(packs, preset, allow_biomes ? &source : nullptr);
+        std::optional<gameplay::FlatTree> trees;
+        const auto settings = read_settings(packs, preset, allow_biomes ? &source : nullptr, &trees);
         const auto [height, sea] = check_noise(settings, bundle.world);
         const auto width = 4 * integer(field(settings, "noise"), "size_horizontal", 1, 4);
         const auto& functions = definitions(packs, "worldgen/density_function");
@@ -154,12 +167,15 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
                                                std::bit_cast<std::int64_t>(seed), noises,
                                                biomes.field ? &biomes : nullptr, sea);
         if (!paints) return std::unexpected(paints.error());
-        if (sea.level == bundle.world.min_y && !biomes.field && !graph->uses_noise() && !paints->uses_noise())
+        if (trees && sea.level != bundle.world.min_y) unsupported("trees with a global fluid");
+        if (!trees && sea.level == bundle.world.min_y && !biomes.field && !graph->uses_noise() && !paints->uses_noise())
             unsupported("height-only graph for a spatial preset");
-        return gameplay::Terrain::create(bundle, seed, paints->materials(),
+        auto ground = gameplay::Terrain::create(bundle, seed, paints->materials(),
             [field = std::move(*graph), surface = *paints](contracts::ChunkPos pos) {
                 return surface.paint(pos, field.column(pos));
             }, std::move(biomes.field));
+        if (!trees || !ground) return ground;
+        return gameplay::Terrain::with_trees(bundle, std::move(*ground), *trees);
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
     }

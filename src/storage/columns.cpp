@@ -22,9 +22,12 @@ using contracts::ChunkKey;
 using contracts::ChunkPos;
 using gameplay::LevelDump;
 constexpr std::string_view generation_magic = "CIRCGEN";
-constexpr std::uint8_t original = 1, with_awaiting = 2, with_leaves = 8;
+constexpr std::uint8_t original = 1, with_awaiting = 2, with_leaves = 8, with_settled_leaves = 10;
+bool leaf_generation(std::uint8_t version) {
+    return version == with_leaves || version == with_settled_leaves;
+}
 bool shared_generation(std::uint8_t version) {
-    if (version == with_leaves) return true;
+    if (leaf_generation(version)) return true;
     switch (static_cast<FlatRows::Kind>(version)) {
     case FlatRows::Kind::rows:
     case FlatRows::Kind::platform:
@@ -198,6 +201,10 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
     const auto format = saving_format(c);
     if (!format) return std::unexpected(format.error());
     result.format = *format;
+    // Once the last leaf update runs, the checkpoint no longer needs
+    // precise tick targets. The actual canopy can still differ at seams.
+    const bool canopy = format->base == player_format && c.rules_id == contracts::portal_rules &&
+                        c.state.entity_namespace;
     if (flat) {
         auto profile = FlatRows::resolve(c, *flat);
         if (!profile) return std::unexpected(profile.error());
@@ -220,7 +227,7 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
             }
             std::string digest;
             if (result.rows && result.rows->matches(column, level.chunks.size() + 1, &digest,
-                                                    format->tick_targets ? &result.leaves : nullptr)) {
+                                                    canopy ? &result.leaves : nullptr)) {
                 if (!digest.empty()) result.digests.push_back(std::move(digest));
                 // split() already checked ownership against the entire set.
                 // Keep the lifecycle record in the header and no file hash.
@@ -237,8 +244,8 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
         }
     }
     if (auto ok = writes.flush(); !ok) return std::unexpected(ok.error());
-    if (!result.leaves.ticks.empty()) {
-        result.version = with_leaves;
+    if (result.leaves.settled || !result.leaves.ticks.empty()) {
+        result.version = result.leaves.settled ? with_settled_leaves : with_leaves;
         auto& level = c.state.level(contracts::DimensionId::overworld);
         level.blocks.swap(result.leaves.blocks);
         level.ticks.swap(result.leaves.ticks);
@@ -266,7 +273,7 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
     w.raw(protocol::as_bytes(generation_magic)).u8(files->version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
-    if (files->version == with_leaves) {
+    if (leaf_generation(files->version)) {
         w.u8(static_cast<std::uint8_t>(files->rows->kind()));
         w.varint(static_cast<std::int32_t>(files->leaves.missing.size()));
         for (const auto& pos : files->leaves.missing) w.i32(pos.x).i32(pos.y).i32(pos.z);
@@ -316,14 +323,18 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     std::optional<LeafOverlay> canopy;
     if (shared) {
         auto kind = static_cast<FlatRows::Kind>(*version);
-        if (*version == with_leaves) {
+        if (leaf_generation(*version)) {
             const auto inner = r.u8();
-            if (!inner || !layout.tick_targets) return std::unexpected("missing leaf profile or registry ticks");
+            const bool settled = *version == with_settled_leaves;
+            if (!inner || (!settled && !layout.tick_targets) || layout.base != player_format ||
+                result->rules_id != contracts::portal_rules || !state.entity_namespace)
+                return std::unexpected("missing leaf profile or incompatible checkpoint");
             kind = static_cast<FlatRows::Kind>(*inner);
             if (kind != FlatRows::Kind::tree && kind != FlatRows::Kind::grove)
                 return std::unexpected("invalid tree profile in leaf generation");
             auto& level = state.level(contracts::DimensionId::overworld);
             canopy.emplace();
+            canopy->settled = settled;
             canopy->blocks.swap(level.blocks);
             canopy->ticks.swap(level.ticks);
             const auto gaps = r.length(LeafOverlay::limit, 12);

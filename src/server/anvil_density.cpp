@@ -62,12 +62,16 @@ data::DataPacks standalone(const contracts::VersionBundle& bundle, const fs::pat
 
 Files snapshot(const data::DataPacks& pack, bool trees, const BiomeSource& source) {
     Files result;
+    const bool planted = trees || (source.kind == BiomeSource::Kind::fixed &&
+        source.names.size() == 1 && source.names.front() == "minecraft:plains" &&
+        read_flat_tree(pack, "minecraft:plains").has_value());
     for (std::string_view group : {"biome", "density_function", "noise", "noise_settings", "world_preset",
                                    "configured_feature", "placed_feature"}) {
-        if (group != "biome" && trees != (group == "placed_feature" || group == "configured_feature")) continue;
+        const bool feature = group == "placed_feature" || group == "configured_feature";
+        if (feature ? !planted : trees && group != "biome") continue;
         const auto kind = "worldgen/" + std::string(group);
         const auto* entries = pack.resources(kind);
-        if (trees && (!entries || entries->size() != 1)) unsupported("expected one tree and one placement");
+        if ((feature || trees) && (!entries || entries->size() != 1)) unsupported("expected one tree and one placement");
         if (!entries) continue;
         for (const auto& [name, content] : *entries) {
             const auto colon = name.find(':');

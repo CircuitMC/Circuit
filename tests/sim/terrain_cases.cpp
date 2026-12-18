@@ -3,7 +3,9 @@
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/flat.hpp>
+#include <algorithm>
 #include <array>
+#include <circuit/gameplay/block_registry.hpp>
 #include <stdexcept>
 
 namespace {
@@ -76,6 +78,98 @@ CIRCUIT_TEST("noise terrain can restore source fluids without accepting flowing 
             require(!Source::create(b, 0, duplicate, columns) && !Source::create(b, 0, flowing, columns),
                     "reject duplicate entries and flow variants");
         }
+    }
+}
+
+CIRCUIT_TEST("level surfaces planted as spatial terrain agree with the seeded flat grove across a region seam") {
+    for (auto game : releases) {
+        const auto& b = **BundleRegistry::select_for_replay(game, portal_rules);
+        const std::array materials{std::string("minecraft:dirt")};
+        const auto soil = expand_flat_layers(b, std::array{FlatLayer{"minecraft:dirt", 1}}).value().front();
+        for (bool offset : {true, false}) {
+            const FlatTree tree{"minecraft:oak_log", "minecraft:birch_leaves", 4, 2, 3, 11, 0, offset};
+            const auto grove = FlatGrove::compile(b, std::array{FlatLayer{"minecraft:dirt", 4}}, tree, 41).value();
+            const auto original = Source::create(b, 41, materials, [](ChunkPos) {
+                Source::Cells cells(volume);
+                std::fill_n(cells.begin(), 1024, 1);
+                return cells;
+            }).value();
+            const auto source = Source::with_trees(b, original, tree).value();
+            require(source->matches(b, 41) && !Source::with_trees(b, source, tree), "one feature layer per source");
+            for (ChunkPos pos : std::array<ChunkPos, 5>{{{255, -1}, {256, -1}, {-2, 0}, {-1, 0}, {256, 3}}}) {
+                const auto cells = source->column(pos);
+                const auto palette = source->palette();
+                const auto flat = grove.column(pos);
+                require(cells.size() == volume && std::ranges::count_if(cells, [](auto i) { return i != 0; }) ==
+                        static_cast<std::ptrdiff_t>(1024 + flat.size()), "no extra canopy cells");
+                for (int i = 0; i < 1024; ++i) require(palette[cells[i]] == soil, "the floor is unchanged");
+                for (const auto& [p, state] : flat)
+                    require(palette[cells[(p.y + 64) * 256 + p.z * 16 + p.x]] == state, "same logs, crown and distances");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("tree ownership depends on undisturbed terrain including height and clearance across the boundary") {
+    for (auto game : releases) {
+        const auto& b = **BundleRegistry::select_for_replay(game, portal_rules);
+        constexpr auto log = [](const auto& bundle) {
+            const auto oak = registry::find_block(bundle.schema.content_release, "oak_log").value();
+            const std::array fields{registry::Property{"axis", "y"}};
+            return BlockState::registered(registry::state_of(oak, fields).value());
+        };
+        const auto trunk = log(b);
+        const auto dirt = expand_flat_layers(b, std::array{FlatLayer{"minecraft:dirt", 1}}).value().front();
+        const FlatTree tree{"minecraft:oak_log", "minecraft:oak_leaves", 5, 2, 3};
+        const auto planted = [&](int shift) {
+            const std::array materials{std::string("minecraft:stone")};
+            const auto original = Source::create(b, 41, materials, [shift](ChunkPos pos) {
+                Source::Cells cells(volume);
+                const int top = pos.x >= 0 ? 65 : 65 + shift;
+                std::fill_n(cells.begin(), top * 256, 1);
+                return cells;
+            }).value();
+            return Source::with_trees(b, original, tree).value();
+        };
+        const auto west = ChunkPos{-1, 0}, east = ChunkPos{0, 0};
+        const auto forward = planted(1), backward = planted(1);
+        const auto a = forward->column(west);
+        const auto c = forward->column(east);
+        const auto d = backward->column(east);
+        const auto e = backward->column(west);
+        require(a == e && c == d && a == planted(1)->column(west), "identical after reversal and restart");
+        const auto palette = forward->palette();
+        require(palette[c[64 * 256]] == dirt && palette[c[65 * 256]] == trunk &&
+                palette[a[65 * 256]] == dirt && palette[a[66 * 256]] == trunk, "force dirt and start above local ground");
+        require(a[70 * 256 + 15] != 0, "a leaf from an unloaded eastern trunk");
+        const auto cliff = planted(2);
+        const auto lower = cliff->column(east);
+        require(cliff->palette()[lower[64 * 256]] == blocks::stone() && !lower[65 * 256],
+                "obstruction past the first row prevents planting without changing soil");
+        const auto edge = circuit::contracts::world_border / 16;
+        require(forward->column({edge - 1, edge - 1}).size() == volume &&
+                forward->column({-edge, -edge}).size() == volume, "bound terrain reads at both world corners");
+    }
+}
+
+CIRCUIT_TEST("spatial tree inputs reject fluid and invalid providers and skip inaccessible roots") {
+    for (auto game : releases) {
+        const auto& b = **BundleRegistry::select_for_replay(game, portal_rules);
+        const auto& old = **BundleRegistry::select_for_replay(game, player_rules);
+        const FlatTree tree{"minecraft:oak_log", "minecraft:oak_leaves", 4, 2, 3, 3, 2, true};
+        const auto sampler = [](ChunkPos p) { return Source::Cells(volume, p.z < 0 ? 1 : 0); };
+        const auto source = [&](const char* material) {
+            return Source::create(b, 1, std::array{std::string(material)}, sampler).value();
+        };
+        require(!Source::with_trees(b, {}, tree) && !Source::with_trees(old, source("minecraft:dirt"), tree) &&
+                !Source::with_trees(b, source("minecraft:lava"), tree) && !Source::with_trees(b, source("minecraft:water"), tree),
+                "undefined profiles and fluids are outside the dry tree contract");
+        auto invalid = tree;
+        invalid.log = "minecraft:glass";
+        require(!Source::with_trees(b, source("minecraft:stone"), invalid), "invalid trunk type");
+        const auto planted = Source::with_trees(b, source("minecraft:stone"), tree).value();
+        require(planted->column({0, -1}) == sampler({0, -1}) && planted->column({}) == sampler({}),
+                "no tree on a full-height surface or in the void");
     }
 }
 } // namespace
