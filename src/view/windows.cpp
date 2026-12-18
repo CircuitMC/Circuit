@@ -112,7 +112,8 @@ void Sessions::close_window(const Player& p, net::Outbox& out, bool notify) {
     auto& c = clients_.at(p.id);
     const auto [position, velocity] = throw_from(p);
     Action action{p.id};
-    action.closing = true;
+    action.closing = c.window && !notify && avatars() && config_.chunk_projection == ChunkProjection::current
+                         ? Action::Closing::empty_cursor : Action::Closing::track_returns;
     if (c.window) {
         if (notify) out.send(p.id, wire_.close_screen(c.window->id));
         admit(CloseContainer{p.key(), position, velocity, false, c.window->pos}, std::move(action));

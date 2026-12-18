@@ -204,8 +204,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     for (auto at : a.correct) correct(engine, out, a.id, at);
                 if (a.click && a.click->window && client.window) client.window->resync = true;
                 else if (a.correct.empty() && !a.collected && !a.hand) client.resync = true;
-            } else if (a.closing) {
+            } else if (a.closing != Action::Closing::none) {
                 closing = a.id;
+                // A client closing an external window already shows an empty
+                // cursor in its own menu. A later click in this tick can
+                // replace this prediction and still needs reconciliation.
+                if (a.closing == Action::Closing::empty_cursor &&
+                    (!client.cursor.empty() || client.dirty.contains(player_slots) || client.predictions.contains(player_slots)))
+                    client.predictions[player_slots] = server::WireStack{};
             } else if (a.hand) {
                 hand = HandAction{a.id, *a.hand, a.dropped};
             } else if (a.collected) {
