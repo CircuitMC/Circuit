@@ -55,16 +55,16 @@ struct PackFiles {
 
 // Digest a pack directory in path order. Built-in experiments include
 // pack.mcmeta so two feature-only experiments cannot share a digest.
-std::string digest(const std::map<std::string, std::string>& files, bool functions = false) {
+std::string digest(const std::map<std::string, std::string>& files, bool framed = false) {
     std::vector<std::byte> all;
-    // Preserve historical JSON-only digests. In a directory with functions,
-    // a disabled source may contain NUL bytes. Separate this format with an
+    // Preserve historical JSON-only digests. Function sources and structure
+    // files may contain NUL bytes. Separate this format with an
     // impossible path start and frame each value with a big-endian length.
-    if (functions) all.push_back(std::byte{0});
+    if (framed) all.push_back(std::byte{0});
     for (const auto& [path, text] : files) {
         for (const auto c : path) all.push_back(static_cast<std::byte>(c));
         all.push_back(std::byte{0});
-        if (functions) {
+        if (framed) {
             const std::uint64_t size = text.size();
             for (int shift = 56; shift >= 0; shift -= 8)
                 all.push_back(static_cast<std::byte>((size >> shift) & 0xff));
@@ -231,8 +231,17 @@ bool function_tag_file(std::string_view key) {
     return slash != std::string_view::npos && key.substr(slash).starts_with("/tags/function/");
 }
 
-// Bound function sources and their tag lists independently, including
-// files hidden by later packs. Charge each selected overlay path once.
+constexpr std::string_view structure_suffix = ".nbt";
+constexpr std::size_t structure_limit = 2u << 20;
+
+bool structure_file(std::string_view key) {
+    if (!key.starts_with("data/") || !key.ends_with(structure_suffix)) return false;
+    const auto slash = key.find('/', 5);
+    return slash != std::string_view::npos && key.substr(slash).starts_with("/structure/");
+}
+
+// Charge the three independent limits before merging packs or applying
+// filters. Within a pack, charge each selected overlay path only once.
 struct SourceBudget {
     std::size_t files{4096}, bytes{8 << 20};
 
@@ -244,12 +253,12 @@ struct SourceBudget {
     }
 };
 
-struct FunctionBudget {
-    SourceBudget programs, tags;
+struct ExternalBudget {
+    SourceBudget programs, tags, structures{4096, 16u << 20};
 };
 
 std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const contracts::VersionBundle& bundle,
-                                                  FunctionBudget& budget) {
+                                                  ExternalBudget& budget) {
     auto bytes = read_file(path);
     if (!bytes) return std::unexpected(bytes.error());
     auto zip = ZipArchive::open(*bytes);
@@ -266,21 +275,27 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
     std::map<std::string_view, std::vector<const ZipEntry*>> entries;
     for (const auto& e : zip->entries()) {
         const std::string_view name = e.name;
-        if (!name.ends_with(".json") && !name.ends_with(function_suffix)) continue;
+        if (!name.ends_with(".json") && !name.ends_with(function_suffix) && !name.ends_with(structure_suffix)) continue;
         if (name.starts_with("data/")) entries[{}].push_back(&e);
         const auto slash = name.find('/');
         if (slash != std::string_view::npos && slash > 0 && name.substr(slash + 1).starts_with("data/"))
             entries[name.substr(0, slash)].push_back(&e);
     }
     for (const auto& layer : *layers) {
+        std::set<std::string_view> templates;
         for (const auto* e : entries[layer]) {
             auto key = e->name.substr(layer.empty() ? 0 : layer.size() + 1);
             const bool function = function_file(key);
-            if ((!function && !key.ends_with(".json")) || out.files.contains(key)) continue;
+            const bool structure = structure_file(key);
+            if (structure && !templates.insert(e->name).second)
+                return std::unexpected(std::format("{}: duplicate structure path", key));
+            if ((!function && !structure && !key.ends_with(".json")) || out.files.contains(key)) continue;
             const bool tag = function_tag_file(key);
             if (function && !budget.programs.charge(e->size)) return std::unexpected("function source budget exceeded");
             if (tag && !budget.tags.charge(e->size)) return std::unexpected("function tag source budget exceeded");
-            auto content = zip->read(*e, function || tag ? 1u << 20 : 16u << 20);
+            if (structure && !budget.structures.charge(e->size)) return std::unexpected("structure source budget exceeded");
+            const auto limit = structure ? structure_limit : (function || tag ? 1u << 20 : 16u << 20);
+            auto content = zip->read(*e, limit);
             if (!content) return std::unexpected(content.error());
             out.files.emplace(std::move(key), text_of(*content));
         }
@@ -290,7 +305,7 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
 }
 
 std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const contracts::VersionBundle& bundle,
-                                                    FunctionBudget& budget) {
+                                                    ExternalBudget& budget) {
     const auto meta = read_file(root / "pack.mcmeta", 1 << 20);
     if (!meta) return std::unexpected(std::format("{}: no pack.mcmeta", root.string()));
     PackFiles out;
@@ -308,17 +323,22 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
                     return std::unexpected(std::format("{}: symlink in overlay {}", root.string(), layer));
                 if (!entry.is_regular_file()) continue;
                 const bool function = entry.path().extension() == ".mcfunction";
-                if (!function && entry.path().extension() != ".json") continue;
+                const bool structure = entry.path().filename().string().ends_with(structure_suffix);
+                if (!function && !structure && entry.path().extension() != ".json") continue;
                 auto key = entry.path().lexically_relative(folder).generic_string();
-                if (!function && !function_tag_file(key)) key = fs::relative(entry.path(), folder).generic_string();
-                if (function_file(key) != function || out.files.contains(key)) continue;
+                if (!function && !structure && !function_tag_file(key)) key = fs::relative(entry.path(), folder).generic_string();
+                if (function_file(key) != function || structure_file(key) != structure || out.files.contains(key)) continue;
                 const bool tag = function_tag_file(key);
                 if ((function || tag) && (entry.is_symlink() || fs::is_symlink(data)))
                     return std::unexpected("symlink in function source");
-                auto content = read_file(entry.path(), function || tag ? 1u << 20 : 16u << 20);
+                if (structure && (entry.is_symlink() || fs::is_symlink(data)))
+                    return std::unexpected("symlink in structure source");
+                const auto limit = structure ? structure_limit : (function || tag ? 1u << 20 : 16u << 20);
+                auto content = read_file(entry.path(), limit);
                 if (!content) return std::unexpected(content.error());
                 if (function && !budget.programs.charge(content->size())) return std::unexpected("function source budget exceeded");
                 if (tag && !budget.tags.charge(content->size())) return std::unexpected("function tag source budget exceeded");
+                if (structure && !budget.structures.charge(content->size())) return std::unexpected("structure source budget exceeded");
                 out.files.emplace(std::move(key), text_of(*content));
             }
         }
@@ -327,8 +347,10 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
     }
     // A filter changes the stack even if this directory contributes no files.
     if (!out.filter.empty()) out.files.emplace("pack.mcmeta", text_of(*meta));
-    const bool functions = std::ranges::any_of(out.files, [](const auto& entry) { return function_file(entry.first); });
-    auto hash = digest(out.files, functions);
+    const bool framed = std::ranges::any_of(out.files, [](const auto& entry) {
+        return function_file(entry.first) || structure_file(entry.first);
+    });
+    auto hash = digest(out.files, framed);
     out.files.erase("pack.mcmeta");
     out.info = {root.filename().string(), root.string(), std::move(hash), out.files.size()};
     return out;
@@ -371,7 +393,7 @@ std::string with_namespace(std::string_view id) {
     return id.find(':') == std::string_view::npos ? "minecraft:" + std::string(id) : std::string(id);
 }
 
-// Split a JSON resource or a function source into its registry and ID.
+// Split a resource path into its registry and ID.
 struct Located {
     bool tag{};
     std::string kind; // tag registry, or resource kind
@@ -379,9 +401,10 @@ struct Located {
 };
 std::optional<Located> locate(std::string_view path) {
     const bool function = function_file(path);
-    if (!path.starts_with("data/") || (!function && !path.ends_with(".json"))) return std::nullopt;
+    const bool structure = structure_file(path);
+    if (!path.starts_with("data/") || (!function && !structure && !path.ends_with(".json"))) return std::nullopt;
     path.remove_prefix(5);
-    path.remove_suffix(function ? function_suffix.size() : 5);
+    path.remove_suffix(function ? function_suffix.size() : (structure ? structure_suffix.size() : 5));
     const auto slash = path.find('/');
     if (slash == std::string_view::npos) return std::nullopt;
     const auto ns = path.substr(0, slash);
@@ -396,15 +419,16 @@ std::optional<Located> locate(std::string_view path) {
     if (kind_end != std::string_view::npos && rest.substr(0, kind_end) == "worldgen") kind_end = rest.find('/', kind_end + 1);
     if (kind_end == std::string_view::npos) return std::nullopt;
     out.kind = std::string(rest.substr(0, kind_end));
-    // A similarly named JSON file cannot supply or replace executable text.
-    if (!out.tag && out.kind == "function" && !function) return std::nullopt;
+    // A similarly named JSON file cannot supply source text or template bytes.
+    if (!out.tag && ((out.kind == "function" && !function) || (out.kind == "structure" && !structure)))
+        return std::nullopt;
     out.id = std::string(ns) + ":" + std::string(rest.substr(kind_end + 1));
     return out;
 }
 
-// Reject malformed optional references too. Only a well-formed name
-// for an absent function or tag can be omitted.
-bool function_id(std::string_view id) {
+// Function references and template names use bounded, unambiguous IDs.
+// Even an optional reference must be well formed.
+bool bounded_id(std::string_view id) {
     constexpr std::string_view alphabet = "abcdefghijklmnopqrstuvwxyz0123456789._-";
     const auto colon = id.find(':');
     if (colon == 0 || (colon != id.npos && id.substr(0, colon).find_first_not_of(alphabet) != id.npos)) return false;
@@ -450,7 +474,7 @@ std::expected<std::pair<bool, std::vector<TagValue>>, std::string> parse_tag(
         if (function) {
             std::string_view id = out.back().id;
             if (id.starts_with('#')) id.remove_prefix(1);
-            if (!function_id(id))
+            if (!bounded_id(id))
                 return std::unexpected(std::format("{}: invalid function tag member", where));
         }
     }
@@ -473,7 +497,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
         if (!v) return std::unexpected(v.error());
         packs = std::move(*v);
     }
-    FunctionBudget budget;
+    ExternalBudget budget;
     for (const auto& p : options.packs) {
         std::error_code ec;
         auto pack = fs::is_directory(p, ec) ? directory_pack(p, bundle, budget) : archive_pack(p, bundle, budget);
@@ -492,6 +516,8 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
             const auto at = locate(path);
             if (!at) continue;
             if (!at->tag) {
+                if (at->kind == "structure" && (!bounded_id(at->id) || at->id.starts_with(".:") || at->id.starts_with("..:")))
+                    return std::unexpected(std::format("{}: invalid structure path", path));
                 out.resources_[at->kind][at->id] = std::move(text);
                 continue;
             }
@@ -505,7 +531,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
             auto parsed = parse_tag(text, std::format("{} ({})", path, pack.info.name), function);
             if (!parsed) return std::unexpected(parsed.error());
             if (function) {
-                if (!function_id(at->id)) return std::unexpected(std::format("{}: invalid function tag path", path));
+                if (!bounded_id(at->id)) return std::unexpected(std::format("{}: invalid function tag path", path));
                 if (parsed->second.size() > function_links)
                     return std::unexpected(std::format("{}: function tag limit exceeded", path));
                 function_links -= parsed->second.size();
