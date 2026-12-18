@@ -2,6 +2,8 @@
 #pragma once
 #include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/flat.hpp>
+#include <circuit/gameplay/terrain.hpp>
+#include <functional>
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
 #include <future>
@@ -41,7 +43,8 @@ enum class WalMode { ordinary, prefixes };
 // Optional write policy for a deterministic overworld. A single stone
 // floor, bottom-up layers and a start platform are mutually exclusive.
 // No selected feature denotes an empty overworld.
-// Recovery reads the stored rows directly, independent of this setting.
+// Recovery is independent of the write policy. A saved spatial column
+// also requires a terrain loader for the original pack and seed.
 struct FlatColumns {
     std::optional<std::int32_t> floor_y{};
     gameplay::FlatLayers layers{};
@@ -49,8 +52,15 @@ struct FlatColumns {
     bool void_start_platform{};
     // Periodic decoration requires a layer stack topped with dirt.
     std::optional<gameplay::FlatTree> tree{};
+    // A spatial field is exclusive with every other terrain source.
+    gameplay::Terrain::Handle terrain{};
     bool operator==(const FlatColumns&) const = default;
 };
+
+// Called synchronously only for a generation that needs spatial
+// reconstruction. The header precedes the column data. It carries the
+// bundle, seed and extras, but is not a complete, usable world yet.
+using TerrainLoader = std::function<std::expected<gameplay::Terrain::Handle, std::string>(const Checkpoint&)>;
 
 struct Recovery {
     Checkpoint checkpoint;
@@ -87,7 +97,7 @@ public:
     // After that transition the manifest requires version 19. Each
     // segment binds its world, generation, base tick and prior logged
     // admission. Zero denotes an unknown predecessor at activation.
-    std::expected<std::optional<Recovery>, std::string> recover();
+    std::expected<std::optional<Recovery>, std::string> recover(const TerrainLoader& terrain = {});
 
     // A one-way switch on a recovered, exclusively held format 53 working
     // copy. The caller keeps the original backup and independently commits
@@ -204,13 +214,13 @@ private:
         std::optional<std::uint64_t> prefix_from{};
         bool has_activation{};
     };
-    std::expected<std::optional<Recovery>, std::string> recover_locked();
+    std::expected<std::optional<Recovery>, std::string> recover_locked(const TerrainLoader& terrain = {});
     std::string finish_preparation();
     Status write_manifest(const Manifest& m);
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
     std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported,
                                                 std::map<contracts::ChunkKey, std::string>& columns,
-                                                std::set<std::string>& damaged) const;
+                                                std::set<std::string>& damaged, const TerrainLoader& terrain) const;
     struct Progress {
         // Generation zero means no version 19 segment has been entered.
         std::uint64_t admission{}, ordinal{}, base{}, generation{};
