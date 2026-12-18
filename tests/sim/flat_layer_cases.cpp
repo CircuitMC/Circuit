@@ -226,6 +226,81 @@ CIRCUIT_TEST("region corner edits preserve identical flat snapshots in both expl
                 state_at(after, {-544, -49, 0}) == blocks::stone(), "new and previously modified terrain after reopening");
     }
 }
+
+CIRCUIT_TEST("square placement draws offsets before height and owns each scattered trunk exactly once") {
+    const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
+    struct Site {
+        ChunkPos column;
+        int x, z, height;
+    };
+    const std::array sites{
+        Site{{-2, -2}, 12, 14, 8}, Site{{-2, -1}, 1, 2, 14}, Site{{-2, 0}, 12, 15, 11},
+    };
+    FlatTree tree{"minecraft:oak_log", "minecraft:oak_leaves", 4, 2, 3, 11, 0, true};
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        auto grove = FlatGrove::compile(bundle, layers, tree, 41).value();
+        const auto log = registry::find_block(bundle.schema.content_release, tree.log).value();
+        const auto trunk = BlockState::registered(registry::block(log).default_state);
+        for (const auto& [pos, x, z, height] : sites) {
+            const auto cells = grove.column(pos);
+            require(grove.height(pos) == height && std::ranges::is_sorted(cells, {}, &FlatDecorations::value_type::first),
+                    "draw both offsets before choosing a height and keep local position order");
+            int logs = 0;
+            std::optional<BlockPos> last;
+            for (const auto& [p, state] : cells) {
+                require(p != last && p.x >= 0 && p.x < 16 && p.z >= 0 && p.z < 16,
+                        "each cell has exactly one owner");
+                if (state == trunk) {
+                    require(p.x == x && p.z == z && p.y == -60 + logs, "continuous trunk starts in its root column");
+                    ++logs;
+                }
+                last = p;
+            }
+            require(logs == height, "no duplicate or missing logs");
+        }
+        auto fixed = tree;
+        fixed.height_rand_a = 0;
+        const auto scattered = FlatGrove::compile(bundle, layers, fixed, 41).value();
+        const auto other = FlatGrove::compile(bundle, layers, fixed, 42).value();
+        require(fixed.varies() && !flat_decorations(bundle, layers, fixed) &&
+                scattered.column({}) != other.column({}), "fixed height still needs a seeded placement");
+    }
+}
+
+CIRCUIT_TEST("competing crowns on a seam preserve the nearer trunk, opposite approaches and later edits") {
+    const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
+    const FlatTree tree{"minecraft:birch_log", "minecraft:birch_leaves", 4, 2, 3, 1, 1, true};
+    constexpr std::uint64_t seed = 2147483648;
+    constexpr ChunkPos north{1, 0}, south{1, 1};
+    constexpr BlockPos overlap{18, -56, 15}, across{18, -55, 16};
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const auto leaves = registry::find_block(bundle.schema.content_release, tree.leaves).value();
+        const auto at = [&](const char* distance) {
+            const std::array fields{registry::Property{"distance", distance}};
+            return BlockState::registered(registry::state_of(leaves, fields).value());
+        };
+        Terrain forward(bundle, layers, nullptr, false, tree, seed);
+        Terrain reverse(bundle, layers, nullptr, false, tree, seed);
+        const auto a = forward.step(forward.admit({border(1, north)}));
+        const auto b = reverse.step(reverse.admit({border(1, south)}));
+        require(state_at(a, overlap) == at("1") && state_at(b, across) == at("2"),
+                "connected foliage sees trunks in neighbouring columns before loading them");
+        forward.open(&a);
+        reverse.open(&b);
+        const auto c = forward.step(forward.admit({border(2, south)}));
+        const auto d = reverse.step(reverse.admit({border(2, north)}));
+        require(c.overworld().blocks == d.overworld().blocks, "composing opposite orders yields the same canopy");
+        reverse.step(reverse.admit({place(across, blocks::glass())}));
+        const auto saved = reverse.step(reverse.admit({RemoveTicket{1}, RemoveTicket{2}}));
+        reverse.open(&saved);
+        const auto restored = reverse.step(reverse.admit({border(3, north), border(4, south)}));
+        require(state_at(restored, across) == blocks::glass() && state_at(restored, overlap) == at("1"),
+                "recreating a nearby canopy must not replace an edit");
+    }
+}
+
 } // namespace
 
 CIRCUIT_TEST("the void start platform cannot silently replace another terrain generator") {

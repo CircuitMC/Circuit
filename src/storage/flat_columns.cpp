@@ -171,6 +171,7 @@ bool FlatRows::Platform::visit(contracts::ChunkPos chunk, Visit emit) const {
 }
 
 Status FlatRows::compile_grove(const contracts::VersionBundle& bundle, const gameplay::FlatTree& tree, std::uint64_t seed) {
+    if (tree.in_square) return std::unexpected("scattered grove columns are not available");
     if (!tree.varies() || rows_.empty() || resource(rows_.back()) != "minecraft:dirt")
         return std::unexpected("variable trees require flat dirt and a height range");
     const auto log = std::ranges::find(log_names, tree.log);
