@@ -312,6 +312,7 @@ const contracts::VersionBundle& Config::bundle() const {
     if (!flat_type && flat_biome != "minecraft:plains")
         throw std::invalid_argument("a non-default biome requires explicit generator settings");
     if (flat_type) {
+        if (void_preset && void_preset->start_platform) throw std::invalid_argument("void platform is not active");
         if (void_preset && (!flat_layers.empty() || flat_biome != "minecraft:the_void"))
             throw std::invalid_argument("invalid empty generator");
         if (!known_flat_biome(b, flat_biome)) throw std::invalid_argument("unknown flat biome for " + version);

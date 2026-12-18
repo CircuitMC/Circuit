@@ -116,6 +116,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
+    if (options.void_start_platform || options.flat_tree) throw std::invalid_argument("flat features are not active");
     std::vector<std::pair<std::int32_t, BlockState>> terrain;
     if (const auto floor = options.overworld_floor_y) {
         if (!options.flat_layers.empty()) invalid("conflicting overworld generators");

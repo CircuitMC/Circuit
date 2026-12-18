@@ -2,10 +2,12 @@
 #pragma once
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/block.hpp>
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace circuit::gameplay {
@@ -20,10 +22,11 @@ struct FlatLayer {
 
 using FlatLayers = std::vector<FlatLayer>;
 
-// A deliberately empty flat generator has no surface. Preserve whether
-// the saved preset explicitly disabled structures with an empty list.
+// Zero layers in the_void. Its optional start platform is a feature,
+// independent of whether the structure override list was written.
 struct VoidPreset {
     bool explicit_structure_overrides{};
+    bool start_platform{};
     bool operator==(const VoidPreset&) const = default;
 };
 
@@ -31,5 +34,51 @@ struct VoidPreset {
 // cell is the spawn surface and must have room above it for a player.
 std::expected<std::vector<BlockState>, std::string> expand_flat_layers(
     const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers);
+
+// A straight tree with a fixed, non-overlapping crown. All dimensions
+// come from the selected pack. The root is at the floor's upper face in
+// the north-west corner of each chunk.
+struct FlatTree {
+    std::string log;
+    std::string leaves;
+    std::int32_t height{};
+    std::int32_t radius{};
+    std::int32_t crown_height{};
+    std::int32_t height_rand_a{};
+    std::int32_t height_rand_b{};
+
+    [[nodiscard]] bool varies() const noexcept { return height_rand_a != 0 || height_rand_b != 0; }
+    bool operator==(const FlatTree&) const = default;
+};
+
+// X and Z are local to one column. Y is absolute. A cell accounts for
+// every contributing tree, including those rooted in other columns.
+using FlatDecorations = std::vector<std::pair<contracts::BlockPos, BlockState>>;
+std::expected<FlatDecorations, std::string> flat_decorations(
+    const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers, const FlatTree& tree);
+
+
+// Compiled shapes for one straight tree at every column origin. The
+// anchor of each contributing tree determines its own height.
+class FlatGrove {
+public:
+    // Frozen for existing worlds. Later algorithms require a separate
+    // generator and must retain version 1 when reopening these columns.
+    static constexpr std::uint8_t algorithm = 1;
+    static std::expected<FlatGrove, std::string> compile(
+        const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers,
+        const FlatTree& tree, std::uint64_t seed);
+    [[nodiscard]] std::int32_t height(contracts::ChunkPos anchor) const noexcept;
+    [[nodiscard]] FlatDecorations column(contracts::ChunkPos pos) const;
+
+private:
+    FlatGrove() = default;
+    std::uint64_t seed_{}, x_weight_{}, z_weight_{};
+    std::uint32_t bound_a_{}, bound_b_{};
+    std::int32_t base_{};
+    std::vector<std::array<FlatDecorations, 4>> variants_;
+
+    [[nodiscard]] std::uint32_t index(std::uint64_t x, std::uint64_t z) const noexcept;
+};
 
 } // namespace circuit::gameplay

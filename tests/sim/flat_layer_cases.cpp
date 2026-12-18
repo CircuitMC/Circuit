@@ -223,3 +223,137 @@ CIRCUIT_TEST("region corner edits preserve identical flat snapshots in both expl
     }
 }
 } // namespace
+
+CIRCUIT_TEST("the void start platform cannot silently replace another terrain generator") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        for (const bool floor : {true, false}) {
+            runtime::EngineOptions options;
+            if (floor) options.overworld_floor_y = 0;
+            else options.flat_layers.push_back({"minecraft:stone", 1});
+            options.void_start_platform = true;
+            const auto refuses = [&](auto make) {
+                try {
+                    (void)make(bundle, 17, options, nullptr);
+                    return false;
+                } catch (const std::invalid_argument&) {
+                    return true;
+                }
+            };
+            require(refuses(runtime::strict_engine_factory()) && refuses(circuit::oracle::oracle_engine_factory()),
+                    "only zero-layer presets can select a platform");
+        }
+    }
+}
+
+CIRCUIT_TEST("a flat tree footprint has distinct local cells and cannot use an unproven provider") {
+    const FlatLayers dirt{{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const FlatTree tree{"minecraft:oak_log", "minecraft:oak_leaves", 5, 2, 3};
+        const auto cells = flat_decorations(bundle, dirt, tree);
+        require(cells && !cells->empty(), "fixed dirt surface");
+        std::optional<BlockPos> previous;
+        for (const auto& [p, state] : *cells) {
+            require(chunk_of(p) == ChunkPos{} && p.y >= bundle.world.min_y + 4 &&
+                    (!previous || *previous < p) && !state.is_air(), "ordered, distinct and above the surface");
+            previous = p;
+        }
+        auto bad = tree;
+        bad.log = "minecraft:stone";
+        require(!flat_decorations(bundle, dirt, bad), "reject a non-log trunk");
+        bad = tree;
+        bad.leaves = "minecraft:oak_log";
+        require(!flat_decorations(bundle, dirt, bad), "reject a non-leaf crown");
+        bad = tree;
+        bad.radius = INT32_MAX;
+        require(!flat_decorations(bundle, dirt, bad), "reject an overlapping or unbounded crown");
+        bad = tree;
+        bad.height = INT32_MIN;
+        require(!flat_decorations(bundle, dirt, bad), "reject before adding to the world height");
+        require(!flat_decorations(bundle, {}, tree) &&
+                !flat_decorations(bundle, FlatLayers{{"minecraft:stone", 2}}, tree) &&
+                !flat_decorations(bundle, FlatLayers{{"minecraft:dirt", 382}}, tree),
+                "require soil and clearance");
+    }
+}
+
+CIRCUIT_TEST("seeded tree height and anchor selection at a four-region corner are stable") {
+    static_assert(FlatGrove::algorithm == 1);
+    const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
+    struct Case {
+        std::int64_t seed;
+        int a, b;
+        std::array<int, 6> heights;
+    };
+    // Heights observed in our fixed-biome pack on the two supported servers.
+    constexpr std::array cases{
+        Case{41, 11, 0, {15, 11, 5, 6, 15, 14}}, Case{-24987, 0, 9, {9, 6, 13, 11, 7, 8}},
+        Case{2263498976750, 3, 5, {6, 4, 7, 9, 5, 5}}, Case{2147483648, 1, 1, {4, 6, 5, 6, 5, 6}}};
+    constexpr std::array<ChunkPos, 6> anchors{{{0, 0}, {-1, -1}, {255, -1}, {255, 0}, {256, -1}, {256, 0}}};
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        FlatTree tree{"minecraft:oak_log", "minecraft:oak_leaves", 4, 2, 3};
+        for (const auto& sample : cases) {
+            tree.height_rand_a = sample.a;
+            tree.height_rand_b = sample.b;
+            const auto grove = FlatGrove::compile(bundle, layers, tree, static_cast<std::uint64_t>(sample.seed));
+            require(grove && !flat_decorations(bundle, layers, tree), "a varying tree needs the positional generator");
+            for (std::size_t i = 0; i < anchors.size(); ++i)
+                require(grove->height(anchors[i]) == sample.heights[i], "observed height at the source of each crown");
+            const auto cells = grove->column({255, -1});
+            require(std::ranges::is_sorted(cells, {}, &FlatDecorations::value_type::first), "canonical cell order");
+            for (std::size_t i = 1; i < cells.size(); ++i)
+                require(cells[i - 1].first != cells[i].first, "each decorated coordinate has one owner");
+            auto fixed = tree;
+            fixed.height_rand_a = fixed.height_rand_b = 0;
+            FlatDecorations expected;
+            for (std::size_t i = 2; i < anchors.size(); ++i) {
+                fixed.height = sample.heights[i];
+                const auto single = flat_decorations(bundle, layers, fixed).value();
+                for (const auto& cell : single) {
+                    const auto [p, block] = cell;
+                    if ((p.x > 8) == (anchors[i].x == 256) && (p.z > 8) == (anchors[i].z == 0))
+                        expected.emplace_back(p, block);
+                }
+            }
+            std::ranges::sort(expected, {}, &FlatDecorations::value_type::first);
+            require(cells == expected, "neighbouring trees contribute their own heights");
+        }
+        tree.height_rand_a = -1;
+        require(!FlatGrove::compile(bundle, layers, tree, 0), "reject a negative random height");
+        tree.height_rand_a = std::numeric_limits<std::int32_t>::max();
+        require(!FlatGrove::compile(bundle, layers, tree, 0), "height sum cannot overflow");
+        tree.height_rand_a = 12;
+        require(!FlatGrove::compile(bundle, layers, tree, 0), "check the maximum combined height");
+        tree.height_rand_b = 0;
+        require(FlatGrove::compile(bundle, layers, tree, 0).has_value(), "maximum accepted height");
+        require(!FlatGrove::compile(bundle, FlatLayers{{"minecraft:dirt", 370}}, tree, 0),
+                "the highest possible tree needs clearance");
+    }
+}
+
+CIRCUIT_TEST("flat feature requests never fall back to an undecorated generator") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        for (auto kind : {0, 1, 2}) {
+            runtime::EngineOptions options;
+            if (kind == 0) {
+                options.void_start_platform = true;
+            } else {
+                options.flat_layers = {{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
+                options.flat_tree = FlatTree{"minecraft:oak_log", "minecraft:oak_leaves", 5, 2, 3};
+                if (kind == 2) options.flat_tree->height_rand_a = 4;
+            }
+            for (const auto& make : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+                bool refused = false;
+                try {
+                    (void)make(bundle, 41, options, nullptr);
+                } catch (const std::invalid_argument&) {
+                    refused = true;
+                }
+                require(refused, "reject declared features until the engine can place them");
+            }
+        }
+    }
+}

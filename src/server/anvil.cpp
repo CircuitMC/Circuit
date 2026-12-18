@@ -1757,6 +1757,7 @@ public:
         // SpawnY counts from the player's feet, one block above the ground.
         if (options_.spawn.y == INT32_MAX) return std::unexpected("SpawnY exceeds the signed Int range");
         if (options_.void_preset) {
+            if (options_.void_preset->start_platform) return std::unexpected("void platform is not active");
             if (options_.flat_biome != empty_biome || !known_biome(bundle_, options_.flat_biome) || !options_.flat_layers.empty() ||
                 !valid_void_spawn(options_.spawn, bundle_.world) ||
                 (options_.floor_y != ExportOptions{}.floor_y && options_.floor_y != options_.spawn.y))

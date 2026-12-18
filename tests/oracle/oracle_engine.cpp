@@ -32,7 +32,9 @@ public:
                         : std::make_unique<Oracle>(bundle, seed, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
                                                   options.flat_layers)),
-          after_(oracle_->dump()), before_(after_) {}
+          after_(oracle_->dump()), before_(after_) {
+        if (options.void_start_platform || options.flat_tree) throw std::invalid_argument("flat features are not active");
+    }
 
     runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {
         return oracle_->apply_command_prefix(commands);
