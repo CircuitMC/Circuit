@@ -265,21 +265,23 @@ private:
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data,
                std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
                bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
-               const std::optional<FlatTree>& tree, BlockPos spawn, float heading)
-    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading) {}
+               const std::optional<FlatTree>& tree, BlockPos spawn, float heading, Terrain::Handle spatial)
+    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading, std::move(spatial)) {}
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump* state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
                bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
-               const std::optional<FlatTree>& tree, BlockPos spawn, float heading)
+               const std::optional<FlatTree>& tree, BlockPos spawn, float heading, Terrain::Handle spatial)
     : terrain_base_(floor_y.value_or(bundle.world.min_y)), live_columns_(live_columns), void_platform_(void_platform),
-      overworld_spawn_(spawn), overworld_spawn_angle_(heading), bundle_(bundle), seed_(seed),
+      spatial_(std::move(spatial)), overworld_spawn_(spawn), overworld_spawn_angle_(heading), bundle_(bundle), seed_(seed),
       sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
       ctx_(std::make_unique<Context>(*this)) {
     if (!bundle.rules) throw std::invalid_argument("oracle: bundle has no executable rules");
     if (!std::isfinite(heading)) throw std::invalid_argument("oracle: invalid overworld heading");
     if (!contracts::within_border(spawn)) throw std::invalid_argument("oracle: invalid overworld spawn");
+    if (spatial_ && (!spatial_->matches(bundle, seed) || floor_y || !layers.empty() || tree || void_platform))
+        throw std::invalid_argument("oracle: mismatched spatial generator");
     if (tree && tree->varies()) {
         auto plan = FlatGrove::compile(bundle, layers, *tree, seed);
         if (!plan) throw std::invalid_argument(plan.error());
@@ -312,8 +314,8 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
                bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
-               const std::optional<FlatTree>& tree, BlockPos spawn, float heading)
-    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading) {}
+               const std::optional<FlatTree>& tree, BlockPos spawn, float heading, Terrain::Handle spatial)
+    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading, std::move(spatial)) {}
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
@@ -753,6 +755,18 @@ void Oracle::apply_levels(DimensionId level) {
                 for (auto& [id, e] : lv.entities)
                     if (contracts::chunk_of(contracts::block_of(e.position)) == c) e.returns = time_ + gameplay::entity_return;
             } else if (level == DimensionId::overworld) {
+                if (spatial_) {
+                    const auto cells = spatial_->column(c);
+                    const auto states = spatial_->palette();
+                    for (std::size_t i = 0; i < cells.size(); ++i) {
+                        if (!cells[i]) continue;
+                        const auto state = states[cells[i]];
+                        const int dy = static_cast<int>(i / 256);
+                        lv.blocks[{origin.x + static_cast<int>(i % 16), bundle_.world.min_y + dy,
+                                   origin.z + static_cast<int>(i / 16 % 16)}] = state;
+                        if (ticks_section_randomly(state)) ++lv.random_ticking[{c, dy / 16}];
+                    }
+                }
                 if (grove_)
                     for (const auto& [p, block] : grove_->column(c))
                         lv.blocks[{origin.x + p.x, p.y, origin.z + p.z}] = block;

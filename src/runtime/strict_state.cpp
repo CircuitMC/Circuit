@@ -118,13 +118,17 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
 StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t world_seed,
                          const EngineOptions& options, const WorldDump* initial)
     : RuleContext(bundle, options.data.get()),
-      live_columns(options.chunk_lifecycle == ChunkLifecycle::live), void_start_platform(options.void_start_platform),
+      live_columns(options.chunk_lifecycle == ChunkLifecycle::live), spatial(options.terrain),
+      void_start_platform(options.void_start_platform),
       overworld_spawn(options.overworld_spawn), overworld_spawn_angle(options.overworld_spawn_angle),
       seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
     if (!std::isfinite(overworld_spawn_angle)) invalid("non-finite overworld spawn angle");
     if (!contracts::within_border(overworld_spawn)) invalid("overworld spawn outside the border");
+    if (spatial && (!spatial->matches(bundle, seed) || options.overworld_floor_y || !options.flat_layers.empty() ||
+                    options.flat_tree || void_start_platform))
+        invalid("overworld terrain does not match the selected world");
     if (void_start_platform && (options.overworld_floor_y || !options.flat_layers.empty()))
         invalid("conflicting overworld generators");
     std::vector<std::pair<std::int32_t, BlockState>> terrain;

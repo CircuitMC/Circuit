@@ -370,14 +370,33 @@ std::vector<ScheduledTick> ColumnStore::drain(TickList list, Tick now, std::size
 }
 
 void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick now,
-                             const std::function<void()>& drop_cursor, bool live_columns) {
+                             const std::function<void()>& drop_cursor, bool live_columns,
+                             const gameplay::Terrain* terrain) {
     visit(pos);
     const auto next = gameplay::status_of(levels.load);
     auto it = columns_.find(pos);
     if (it == columns_.end()) {
         if (next == ChunkLevel::unloaded) return;
+        Sections fresh;
+        if (terrain) {
+            // Finish every section before making the new column visible.
+            // The source has checked all palette slots and the full height.
+            if (dimension_ != contracts::DimensionId::overworld || !flat_.entries.empty())
+                throw std::logic_error("unexpected spatial terrain source");
+            const auto columns = terrain->column(pos);
+            const auto palette = terrain->palette();
+            for (int dy = 0; dy < shape_.sections(); ++dy) {
+                const auto* cells = columns.data() + dy * 4096;
+                const auto* at = std::find_if(cells, cells + 4096, [](std::uint8_t slot) { return slot != 0; });
+                if (at == cells + 4096) continue;
+                auto* section = fresh.find_or_create((shape_.min_y >> 4) + dy, true);
+                for (; at < cells + 4096; ++at)
+                    if (*at) section->restore_cell(static_cast<std::uint32_t>(at - cells), palette[*at]);
+            }
+        }
         touch(pos);
         auto& column = columns_.try_emplace(pos).first->second;
+        column.blocks = std::move(fresh);
         column.record = {pos, 0, next, levels.load, levels.simulation};
         column.generated = !flat_.entries.empty();
         if (auto waiting = awaiting_.extract(pos)) column.data().entities = std::move(waiting.mapped());

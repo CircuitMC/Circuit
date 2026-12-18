@@ -188,7 +188,8 @@ void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool a
         }
         const bool decorate = (grove || void_start_platform) && dimension() == DimensionId::overworld &&
                               status != ChunkLevel::unloaded && !lv.store.record(pos);
-        lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, live_columns);
+        lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, live_columns,
+                            dimension() == DimensionId::overworld ? spatial.get() : nullptr);
         if (decorate && grove) {
             const auto base = chunk_origin(pos);
             for (const auto& [p, block] : grove->column(pos))

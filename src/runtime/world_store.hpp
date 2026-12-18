@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/terrain.hpp>
 #include <algorithm>
 #include <array>
 #include <set>
@@ -143,7 +144,8 @@ public:
     // Called by the chunk phase with the levels computed from the tickets.
     // The caller handles unload notifications before changing access.
     void set_levels(contracts::ChunkPos pos, gameplay::ChunkLevels levels, contracts::Tick now,
-                    const std::function<void()>& drop_cursor, bool live_columns = false);
+                    const std::function<void()>& drop_cursor, bool live_columns = false,
+                    const gameplay::Terrain* terrain = nullptr);
 
     // Each list merges the heads of runnable column heaps. A suspended
     // column keeps its remaining ticks locally until it can run again.

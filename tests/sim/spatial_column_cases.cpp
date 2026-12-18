@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/runtime/strict.hpp>
+#include <array>
+#include <stdexcept>
+
+namespace {
+using namespace circuit::test;
+namespace runtime = circuit::runtime;
+using Ground = circuit::gameplay::Terrain;
+constexpr auto versions = {"java-1.21.4", "java-1.21.8"};
+constexpr auto level = DimensionId::overworld;
+constexpr std::uint64_t seed = 0xffff'ffff'ffff'ff19ull;
+constexpr ChunkKey west{level, {-1, 0}}, east{level, {0, 0}};
+
+AddTicket load(std::uint32_t id, ChunkPos pos) {
+    return {id, pos, 0, TicketType::unknown, 33};
+}
+
+runtime::EngineOptions spatial_options(const VersionBundle& b) {
+    runtime::EngineOptions options;
+    options.chunk_lifecycle = runtime::ChunkLifecycle::live;
+    const std::array names{std::string("minecraft:stone"), std::string("minecraft:glass"), std::string("minecraft:grass_block")};
+    options.terrain = Ground::create(b, seed, names, [](ChunkPos pos) {
+        Ground::Cells cells(384 * 256);
+        for (int z = 0; z < 16; ++z) for (int x = 0; x < 16; ++x) {
+            const int slot = z * 16 + x;
+            cells[slot] = 1;
+            cells[slot + 256 * (32 + ((pos.x * 16 + x + z) & 7))] = pos.x < 0 ? 2 : 1;
+        }
+        cells[0] = 3;
+        cells.back() = 2;
+        return cells;
+    }).value();
+    return options;
+}
+
+struct Pair {
+    const VersionBundle& bundle;
+    runtime::EngineOptions options;
+    std::unique_ptr<runtime::Engine> strict, oracle;
+    Admissions admit;
+
+    Pair(const VersionBundle& b, const WorldDump* initial = nullptr) : bundle(b), options(spatial_options(b)) {
+        open(initial);
+    }
+
+    void open(const WorldDump* saved) {
+        strict = runtime::strict_engine_factory()(bundle, seed, options, saved);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, seed, options, saved);
+        require(strict->dump() == oracle->dump(), "same starting columns");
+    }
+
+    WorldDump advance(const std::vector<Command>& input) {
+        strict->advance(input);
+        oracle->advance(input);
+        auto after = strict->dump();
+        require(after == oracle->dump() && strict->trace() == oracle->trace(), "terrain and order");
+        require(strict->changes() == oracle->changes() && strict->events() == oracle->events(), "visible changes");
+        require(strict->persistence() == oracle->persistence() &&
+                strict->light_candidates() == oracle->light_candidates(), "persistence and light work");
+        return after;
+    }
+};
+
+CIRCUIT_TEST("spatial columns use world coordinates and the same palette across a seam in either order") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        Pair a(b), reverse(b);
+        const auto left = load(1, west.pos), right = load(2, east.pos);
+        a.advance(a.admit({left}));
+        reverse.advance(reverse.admit({right}));
+        const auto forward = a.advance(a.admit({right}));
+        const auto backward = reverse.advance(reverse.admit({left}));
+        require(forward.overworld().blocks == backward.overworld().blocks &&
+                forward.overworld().blocks.size() == 2 * 513, "entry side cannot change a column");
+        for (int x = -16; x < 16; ++x) for (int z = 0; z < 16; ++z) {
+            const BlockPos p{x, -32 + ((x + z) & 7), z};
+            require(state_at(forward, p) == (x < 0 ? blocks::glass() : blocks::stone()), "height at local XZ");
+        }
+        require(state_at(forward, {-1, 319, 15}) == blocks::glass(), "last palette cell at build height");
+        const auto stable = a.advance({});
+        for (auto key : {west, east}) {
+            const auto column = a.strict->column(key).value();
+            require(column.sections[0] && !column.sections[1] && column.sections[2] && column.sections.back(),
+                    "empty section is sparse");
+            require(column.light == a.oracle->column(key)->light, "light propagated through the hollow");
+        }
+        a.open(&stable);
+        require(a.advance({}).overworld().blocks == stable.overworld().blocks, "no second pass on restore");
+    }
+}
+
+CIRCUIT_TEST("an empty saved column and an edited surface both override spatial generation") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        WorldDump imported;
+        imported.next_entity_id = 1;
+        imported.level(level).chunks.push_back({west.pos, 0, ChunkLevel::unloaded});
+        Pair pair(b, &imported);
+        const auto first = pair.advance(pair.admit({load(1, west.pos), load(2, east.pos)}));
+        require(first.overworld().blocks.size() == 513 && state_at(first, {-1, -64, 1}).is_air(), "never refill a saved hole");
+        constexpr BlockPos edit{15, 319, 15};
+        pair.advance(pair.admit({place(edit, blocks::air())}));
+        const auto off = pair.advance(pair.admit({RemoveTicket{2}}));
+        pair.open(&off);
+        const auto back = pair.advance(pair.admit({load(3, east.pos), load(4, {1, 0})}));
+        require(state_at(back, edit).is_air() && state_at(back, {31, 319, 15}) == blocks::glass(),
+                "recover an empty top section while generating its neighbour");
+        require(back.overworld().blocks.size() == 513 + 512, "only the new column contributes a full set");
+        auto other = pair.advance(pair.admit({load(5, {1, 0})}, [](auto) { return DimensionId::the_end; }));
+        require(other.level(DimensionId::the_end).blocks.empty(), "overworld source is never sampled for the End");
+    }
+}
+
+CIRCUIT_TEST("a spatial generator must belong to the selected release and cannot coexist with flat or void sources") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        const auto& peer = **BundleRegistry::select_for_simulation(b.id == "java-1.21.4" ? "java-1.21.8" : "java-1.21.4");
+        for (const auto& make : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+            const auto reject = [&](const VersionBundle& release, std::uint64_t world, const runtime::EngineOptions& options) {
+                try { (void)make(release, world, options, nullptr); }
+                catch (const std::invalid_argument&) { return; }
+                require(false, "conflicting generator");
+            };
+            auto options = spatial_options(b);
+            reject(b, 1, options);
+            reject(peer, seed, options);
+            options.overworld_floor_y = -1;
+            reject(b, seed, options);
+            options.overworld_floor_y.reset();
+            options.void_start_platform = true;
+            reject(b, seed, options);
+            options.void_start_platform = false;
+            options.flat_layers = {{"minecraft:glass", 1}};
+            reject(b, seed, options);
+        }
+    }
+}
+} // namespace
