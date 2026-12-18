@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../support/check.hpp"
+#include "../../src/gameplay/cow_breeding.hpp"
+#include <circuit/gameplay/level_random.hpp>
+#include <array>
+#include <cmath>
+
+namespace {
+using namespace circuit::gameplay;
+using namespace circuit::gameplay::animal;
+using circuit::test::require;
+
+Entity cow(std::uint64_t id, double x, bool active) {
+    Entity self{EntityKind::cow};
+    self.assign_spawn_id({id});
+    self.uuid = {4, id};
+    self.position = {x, -60, 0.5};
+    auto& payload = self.animal();
+    payload.timers = {.in_love = 600, .no_ai = !active};
+    payload.no_gravity = true;
+    if (active) payload.activity.origin = CowOrigin::controlled;
+    return self;
+}
+
+struct Pair {
+    std::array<Entity, 2> adults;
+    std::optional<Entity> child, orb;
+    std::uint64_t tick_number{}, when{};
+
+    explicit Pair(bool a, bool b) : adults{cow(1, -0.5, a), cow(2, 1.5, b)} {}
+
+    void advance(bool loot, unsigned first_slot = 0) {
+        ++tick_number;
+        if (child) child->animal().timers = tick(child->animal().timers).value().timers;
+        for (std::size_t i = 0; i < adults.size(); ++i) {
+            auto& self = adults[i];
+            auto& peer = adults[1 - i];
+            if (self.animal().timers.no_ai) {
+                self.animal().timers = tick(self.animal().timers).value().timers;
+                continue;
+            }
+            std::array<const Entity*, 1> others{&peer};
+            const auto plan = plan_cow_turn(self, others, first_slot + i, loot).value();
+            if (plan.birth) {
+                const auto& result = *plan.birth;
+                require(!child && result.partner == peer.id, "at most one birth with the selected parent");
+                peer.animal() = result.partner_after;
+                child = result.calf;
+                orb = result.orb;
+                when = tick_number;
+            }
+            self.animal() = plan.after;
+            self.own_random = plan.own_random;
+        }
+    }
+};
+
+CIRCUIT_TEST("controlled cows require a willing peer and at least one active initiator") {
+    for (bool a : {false, true}) for (bool b : {false, true}) for (bool loot : {false, true}) {
+        Pair p(a, b);
+        const auto before = p.adults;
+        const auto limit = !a && !b ? 120U : (b ? 58U : 59U);
+        for (unsigned i = 0; i < limit; ++i) p.advance(loot);
+        if (!a && !b) {
+            require(!p.child && !p.orb && p.adults[0].animal().timers.in_love == 480, "NoAI cannot initiate");
+            continue;
+        }
+        const auto initiator = b ? 1U : 0U;
+        const auto position = before[initiator].position;
+        require(p.when == limit && p.child && p.child->position == position, "ordered initiation at the parent's feet");
+        require(p.adults[0].animal().timers.age == (b ? 6000 : 5999) && p.adults[1].animal().timers.age == 5999,
+                "cooldown precedes each remaining timer");
+        for (const auto& parent : p.adults)
+            require(!parent.animal().timers.in_love && parent.animal().activity.target == circuit::entity::Uuid{},
+                    "both parents leave courtship");
+        auto& child = *p.child;
+        require(child.kind == EntityKind::cow && child.animal().timers == Timers{.age = -24000} &&
+                !child.animal().no_gravity && !child.animal().has_feeding_data() &&
+                child.animal().activity.origin == CowOrigin::born && !child.on_ground && child.velocity == circuit::contracts::Vec3{} &&
+                !child.id.value && !child.seeded, "the newborn inherits neither artificial flags nor a parent identity");
+        child.assign_spawn_id({7});
+        require(child.seeded && valid_cow_activity(child, child.animal()), "a child gets its own stream at insertion");
+        const auto untouched = 1U - initiator;
+        require(p.adults[untouched].own_random == before[untouched].own_random, "target stream unchanged");
+        auto random = LevelRandom::from_state(before[initiator].own_random);
+        if (loot) {
+            const auto amount = 1 + random.next_int(7);
+            require(p.orb && p.orb->kind == EntityKind::experience_orb && p.orb->position == position &&
+                    p.orb->orb().experience == amount && amount >= 1 && amount <= 7 && p.orb->orb().orbs == 1 &&
+                    !p.orb->orb().age && p.orb->orb().health == 5, "single unsplit XP award at birth");
+        } else require(!p.orb, "doMobLoot false");
+        require(p.adults[initiator].own_random == random.state(), "only enabled XP consumes a draw");
+        p.advance(loot);
+        require(p.child->animal().timers.age == -23999, "the calf did not tick on its birth turn");
+    }
+}
+
+CIRCUIT_TEST("courtship survives a saved copy and logical rekey but resets on a true restart") {
+    Pair uninterrupted(true, false);
+    for (int i = 0; i < 32; ++i) uninterrupted.advance(false);
+    auto restored = uninterrupted;
+    auto reopened = uninterrupted;
+    restored.adults[1].id = {88};
+    reopened.adults.front().animal().activity.restart();
+    for (int i = 0; i < 27; ++i) {
+        uninterrupted.advance(false);
+        restored.advance(false);
+        reopened.advance(false);
+    }
+    require(uninterrupted.when == 59 && restored.when == 59 && !reopened.child, "UUID goal survives a new local ID");
+    for (int i = 0; i < 32; ++i) reopened.advance(false);
+    require(reopened.when == 91 && reopened.child, "new process needs a new pursuit");
+    Pair shifted(true, false);
+    for (int i = 0; i < 58; ++i) shifted.advance(false, 1);
+    require(shifted.when == 58, "a preceding non-cow changes the opening slot");
+}
+
+CIRCUIT_TEST("controlled turns refuse contradictory states and cannot silently replace a missing target") {
+    Pair p(true, false);
+    p.advance(false);
+    const auto& self = p.adults.front();
+    const auto& other = p.adults.back();
+    require(!plan_cow_turn(other, {}, 1, false), "stationary animals keep their existing timer path");
+    const auto alone = plan_cow_turn(self, {}, 0, true).value();
+    require(!alone.birth && alone.after.activity.target == circuit::entity::Uuid{}, "an absent partner cancels courtship");
+    std::array<const Entity*, 1> peers{&other};
+    auto duplicate = other;
+    duplicate.uuid = self.uuid;
+    std::array<const Entity*, 1> alias{&duplicate};
+    const auto invalid = plan_cow_turn(self, alias, 0, false);
+    require(!invalid && invalid.error() == CowError::duplicate, "distinct logical IDs cannot conceal a reused UUID");
+    auto malformed = self;
+    malformed.animal().activity.elapsed = 58;
+    require(!plan_cow_turn(malformed, peers, 0, false), "out-of-range duration");
+    malformed = self;
+    malformed.animal().activity.next = CowDecision::opening;
+    require(!plan_cow_turn(malformed, peers, 0, false), "opening cannot have a saved pursuit");
+    malformed = self;
+    malformed.animal().timers.no_ai = true;
+    require(!plan_cow_turn(malformed, peers, 0, false), "NoAI cannot masquerade as controlled");
+    malformed = self;
+    malformed.velocity.x = 1;
+    require(!plan_cow_turn(malformed, peers, 0, false), "the controlled profile cannot discard momentum");
+    require(self.animal().activity.target == other.uuid && self.animal().timers.in_love == 599, "all proposals leave inputs intact");
+}
+} // namespace

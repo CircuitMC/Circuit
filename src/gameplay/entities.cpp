@@ -849,7 +849,7 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
 
 constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view name) {
     const auto adult = *animal::dimensions(*animal_species(kind), 0);
-    return {kind, name, 2, adult.width, adult.height, run_animal,
+    return {kind, name, 3, adult.width, adult.height, run_animal,
             [](const Entity& a, const Entity& b) { return a.animal() == b.animal(); }};
 }
 } // namespace
@@ -891,6 +891,7 @@ void run_entity(RuleContext& ctx, EntityId id) {
     const auto now = ctx.now();
     if (record->last_tick == now) return; // At most one step per logical tick.
     if (animal_species(record->kind)) {
+        if (record->has_cow_activity()) throw std::invalid_argument("cow activity is not active");
         if (record->returns) return;
         if (record->last_tick > now || !contracts::within_border(record->position) ||
             !ctx.world().contains_position_y(record->position.y) || entity_payload_fault(*record))
