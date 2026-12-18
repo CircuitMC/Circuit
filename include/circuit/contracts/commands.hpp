@@ -48,6 +48,7 @@ struct SpawnItem {
     std::uint16_t pickup_delay{}; // 0 to 32767 (never picked up)
     std::int32_t age{};           // -32768 (never ages) or 0 to 32767
     bool command_summon{}; // explicitly summoned ordinary stack, distinct from a direct spawn
+    bool no_gravity{}; // only a command summon can explicitly disable gravity
     bool operator==(const SpawnItem&) const = default;
 };
 // An entity summoned as /summon does it: of a type the rules support
@@ -655,7 +656,7 @@ struct Command {
 // writes and precomputed wear decisions keep their old behavior.
 [[nodiscard]] constexpr bool player_extension(const CommandBody& body) noexcept {
     if (const auto* key = std::get_if<PlayerSneak>(&body)) return !key->held;
-    if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon;
+    if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon || item->no_gravity;
     if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement;
     if (const auto* item = std::get_if<PlayerUseItem>(&body)) return item->trace_view;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
@@ -668,7 +669,8 @@ struct Command {
     const bool level = valid_dimension(static_cast<std::uint8_t>(dimension));
     if (const auto* key = std::get_if<PlayerSneak>(&body); key && !key->held)
         return level && key->player != PlayerKey{};
-    if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon) {
+    if (const auto* item = std::get_if<SpawnItem>(&body); item && (item->command_summon || item->no_gravity)) {
+        if (!item->command_summon) return false;
         // Supported launch speeds. Command text normalizes signed zeros before admission.
         const auto speed = [](double v) { return std::abs(v) <= 1.0 && (v != 0.0 || !std::signbit(v)); };
         const auto& v = item->velocity;
@@ -713,6 +715,8 @@ struct Command {
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
     // Keep controlled cows out of the WAL until the simulation can execute the input.
     if (const auto* cow = std::get_if<SpawnAnimal>(&command.body); cow && cow->controlled_cow) return false;
+    // The codec can retain this input before the simulation can apply it.
+    if (const auto* item = std::get_if<SpawnItem>(&command.body); item && item->no_gravity) return false;
     return !player_extension(command.body) ||
            (has_player_rules(rules) && valid_player_extension(command.body, command.dimension));
 }
