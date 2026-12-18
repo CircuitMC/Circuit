@@ -68,5 +68,38 @@ CIRCUIT_TEST("completion responses return one shared range and omit the tooltip 
         require(rejected, "overlong suggestion");
     }
 }
+
+CIRCUIT_TEST("completion tooltips accompany only their own matches and count against the frame budget") {
+    using protocol::nbt::Tag;
+    for (int version : {769, 772}) {
+        const Wire wire(version, {});
+        auto tip = Tag::compound();
+        tip.set("translate", Tag::string("argument.entity.selector.allPlayers"));
+        constexpr std::array<std::string_view, 2> names{"@a", "alice"};
+        const std::array<const Tag*, 2> tips{&tip, nullptr};
+        const auto packet = wire.suggestions(761, 32, 0, names, tips);
+        constexpr char body[] = "\xf9\x05\x20\x00\x02\x02@a\x01\x0a\x08\x00\x09translate\x00\x23"
+                                "argument.entity.selector.allPlayers\x00\x05" "alice\x00";
+        const auto expected = protocol::as_bytes({body, sizeof(body) - 1});
+        require(packet.size() == expected.size() + 1 && std::to_integer<int>(packet[0]) == (version == 769 ? 16 : 15)
+                && std::equal(expected.begin(), expected.end(), packet.begin() + 1), "observed mixed response");
+        const std::array<const Tag*, 2> absent{};
+        require(wire.suggestions(1, 2, 3, names, absent) == wire.suggestions(1, 2, 3, names),
+                "null tooltip entries preserve the literal encoding");
+        bool mismatch{};
+        try { (void)wire.suggestions(1, 2, 3, names, std::span{tips}.first(1)); }
+        catch (const std::invalid_argument&) { mismatch = true; }
+        require(mismatch, "reject a partial tooltip list");
+        const auto huge = Tag::string(std::string(32767, 't'));
+        std::array<const Tag*, 70> tooltips;
+        tooltips.fill(&huge);
+        std::array<std::string_view, 70> short_names;
+        short_names.fill("x");
+        bool oversized{};
+        try { (void)wire.suggestions(3, 0, 0, short_names, tooltips); }
+        catch (const std::length_error&) { oversized = true; }
+        require(oversized, "text component bytes count toward the aggregate limit");
+    }
+}
 } // namespace
 } // namespace circuit::test

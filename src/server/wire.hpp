@@ -514,10 +514,11 @@ public:
     };
     [[nodiscard]] bool is_completion(std::int32_t id) const noexcept;
     [[nodiscard]] protocol::Decoded<Completion> read_completion(protocol::Reader& fields) const;
-    // Replacement ranges count UTF-16 units in the original query. The
-    // current suggestions carry literal strings without tooltips.
+    // Replacement ranges count UTF-16 units in the original query. Omit
+    // tooltips or borrow one component pointer per match. Null means none.
     [[nodiscard]] Bytes suggestions(std::int32_t transaction, std::int32_t start, std::int32_t length,
-                                    std::span<const std::string_view> matches) const;
+                                    std::span<const std::string_view> matches,
+                                    std::span<const protocol::nbt::Tag* const> tooltips = {}) const;
 
     // Parses a serverbound play packet; nullopt for packets the server ignores.
     std::expected<std::optional<Intent>, protocol::CodecError> parse_play(std::int32_t id, protocol::Reader& r) const;
