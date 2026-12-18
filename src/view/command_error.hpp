@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/protocol/nbt.hpp>
+#include <optional>
+#include <string_view>
+
+namespace circuit::view::command_feedback {
+
+// A syntax error points into the original command in UTF-8 bytes.
+// A failed execution has no cursor and sends only its translated reason.
+struct CommandError {
+    protocol::nbt::Tag reason;
+    std::optional<std::size_t> cursor{};
+    bool operator==(const CommandError&) const = default;
+};
+
+struct Diagnostic {
+    protocol::nbt::Tag message;
+    std::optional<protocol::nbt::Tag> context;
+};
+
+[[nodiscard]] Diagnostic diagnostic(std::string_view command, const CommandError& error, bool modern);
+
+} // namespace circuit::view::command_feedback

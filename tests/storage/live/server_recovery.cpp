@@ -1772,3 +1772,214 @@ CIRCUIT_TEST("flat column sharing follows a restored generator and can be turned
     }
 }
 } // namespace
+
+CIRCUIT_TEST("a zero-layer platform retains its generator and edits across the journal, checkpoints and Anvil") {
+    for (const auto* game : {"java-1.21.4", "java-1.21.8"}) for (const bool list : {false, true}) {
+        Temp temp;
+        app::Config c;
+        c.version = game;
+        c.world = temp.path / "world";
+        c.sync = 1;
+        c.rules["spawnChunkRadius"] = 0;
+        c.flat_type = true;
+        c.omit_pristine_columns = true;
+        c.void_preset = gameplay::VoidPreset{list, true};
+        c.flat_biome = "minecraft:the_void";
+        const auto& bundle = c.bundle();
+        const auto data = server::load_server_data(bundle, {}).value();
+        constexpr auto level = DimensionId::overworld;
+        constexpr BlockPos edit{8, -61, 8};
+        const auto home = [&](World& w) {
+            require(w.void_preset() && w.flat_biome() == c.flat_biome && w.spawn() == Vec3{0.5, -60., 0.5},
+                    "start one block above the platform at the world origin");
+        };
+        WorldDump expected;
+        {
+            World w(c, data, World::Open::play);
+            w.commands().admit(AddTicket{1000, {}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            home(w);
+            const auto block = registry::find_block(bundle.schema.content_release, "minecraft:cobblestone").value();
+            require(w.engine().block(level, edit) == BlockState::registered(registry::block(block).default_state),
+                    "fresh center");
+            w.save(1001);
+            require(terrain_files(c) == 0, "an unmodified platform is reproduced by its snapshot recipe");
+            w.commands().admit(place(edit, blocks::glass())).value();
+            w.advance();
+            w.save(1001);
+            require(terrain_files(c) == 1, "the changed center has a payload");
+            w.commands().admit(AddTicket{1001, {-1, -1}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            expected = w.engine().dump();
+            require(state_at(expected, edit) == blocks::glass() && state_at(expected, {-8, -61, -8}) == blocks::stone(),
+                    "an edit and a new corner before replay");
+        }
+        storage::PosixFilesystem fs;
+        {
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(bundle.rules->id));
+            const auto recovered = dir.recover().value().value();
+            const auto& extra = recovered.checkpoint.extras.at("circuit:server");
+            require(extra.front() == std::byte{9} && extra.back() == (list ? std::byte{1} : std::byte{}) &&
+                    recovered.inputs.size() == 1, "the feature and optional list precede journal generation");
+        }
+        auto bad = c;
+        bad.void_preset = gameplay::VoidPreset{list};
+        const auto before = fs.read_file(c.world / "manifest").value();
+        require(refuses_start([&] { World rejected(bad, data, World::Open::play); }) &&
+                fs.read_file(c.world / "manifest").value() == before, "cannot silently turn off the platform");
+        app::Config bare;
+        bare.version = game;
+        bare.world = c.world;
+        {
+            World w(bare, data, World::Open::play);
+            home(w);
+            require(w.engine().dump() == expected, "journal creates the same platform without explicit settings");
+            w.save(1002);
+        }
+        const auto path = temp.path / "export";
+        {
+            World w(bare, data, World::Open::existing);
+            w.export_to(path);
+        }
+        bad.world = temp.path / "refused";
+        require(refuses_start([&] { app::import_from(bad, data, path, false); }) &&
+                !std::filesystem::exists(bad.world), "reject an import with a conflicting generator");
+        bare.world = temp.path / "import";
+        const auto report = app::import_from(bare, data, path, false);
+        require(report.void_preset == c.void_preset && report.spawn == BlockPos{0, -61, 0} && report.flat_layers.empty(),
+                "conversion preserves the generator separately from its blocks");
+        World w(bare, data, World::Open::play);
+        home(w);
+        w.commands().admit(ticket(2000, {}, 1)).value();
+        w.advance();
+        require(w.engine().block(level, edit) == blocks::glass() &&
+                w.engine().block(level, {24, -61, 24}) == blocks::stone() &&
+                w.engine().block(level, {25, -61, 24}) == blocks::air(), "new corner without replacing the edit");
+    }
+}
+
+CIRCUIT_TEST("a fixed tree pack survives a cold seam edit and rejects a different generator before replay") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        auto pack = tmp.path / "sample";
+        const auto file = [&](const char* name, const std::string& body) {
+            const auto path = pack / name;
+            std::filesystem::create_directories(path.parent_path());
+            auto stream = std::ofstream(path, std::ios::binary);
+            stream << body;
+            require(stream.good(), "write tree fixture");
+        };
+        const auto make_tree = [&](const std::string& random) {
+            file("data/sample/worldgen/configured_feature/straight.json",
+                 R"({"type":"minecraft:tree","config":{
+                    "force_dirt":true,"ignore_vines":true,"decorators":[],
+                    "dirt_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}},
+                    "trunk_provider":{"type":"minecraft:simple_state_provider",
+                                      "state":{"Name":"minecraft:oak_log","Properties":{"axis":"y"}}},
+                    "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves",
+                                         "Properties":{"distance":"7","persistent":"false","waterlogged":"false"}}},
+                    "foliage_placer":{"type":"minecraft:fancy_foliage_placer","radius":2,"offset":0,"height":3},
+                    "minimum_size":{"type":"minecraft:two_layers_feature_size","lower_size":0,"limit":1,"upper_size":1},
+                    "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":5,"height_rand_b":0,"height_rand_a":)"
+                 + random + "}}}");
+        };
+        auto c = app::parse_config(
+            "level-type=minecraft:flat\nlevel-seed=41\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n"
+            R"(generator-settings={"biome":"minecraft:plains","features":true,"lakes":false,"structure_overrides":[],)"
+            R"("layers":[{"block":"minecraft:bedrock","height":1},{"block":"minecraft:dirt","height":3}]})" "\n");
+        c.version = game;
+        c.omit_pristine_columns = true;
+        c.world = tmp.path / "world";
+        c.packs.packs.push_back(pack);
+        file("pack.mcmeta", std::string(R"({"pack":{"description":"Tree seam","pack_format":)") +
+                             (c.bundle().protocol == 769 ? "61" : "81") + "}}");
+        file("data/minecraft/worldgen/biome/plains.json",
+             R"({"features":[[],[],[],[],[],[],[],[],[],["sample:seam"],[]],"has_precipitation":false,
+                 "carvers":[],"temperature":0.8,"downfall":0.1,"spawners":{},"spawn_costs":{},
+                 "effects":{"fog_color":15594544,"sky_color":10540543,"water_color":2584033,"water_fog_color":2316338}})");
+        file("data/sample/worldgen/placed_feature/seam.json",
+             R"({"feature":"sample:straight","placement":[{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
+        for (auto invalid : {"12", "0.25", "true", "{}", "-1"}) {
+            make_tree(invalid);
+            require(refuses_start([&] { World w(c, World::Open::play); }) &&
+                    !std::filesystem::exists(c.world / "manifest"), "refuse an unsupported tree before saving anything");
+        }
+        make_tree("11");
+        auto seeded = c;
+        seeded.world = tmp.path / "variable";
+        constexpr BlockPos leaf{4095, -46, -1}, log{4096, -46, 0};
+        WorldDump before;
+        {
+            World w(seeded, World::Open::play);
+            require(w.spawn() == Vec3{0.5, -43., 0.5}, "the seed chooses a tree of height sixteen at the origin");
+            w.commands().admit(AddTicket{1000, chunk_of(leaf), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            before = w.engine().dump();
+            require(!state_at(before, leaf).is_air(), "the tree in the next column extends over the saved seam");
+            w.save(1001);
+            require(terrain_files(seeded) == 0, "the seed suffices to rebuild an untouched crown");
+        }
+        seeded.seed = 999;
+        {
+            World w(seeded, World::Open::play);
+            require(w.spawn() == Vec3{0.5, -43., 0.5} && state_at(w.engine().dump(), leaf) == state_at(before, leaf),
+                    "reload takes the seed from the checkpoint");
+            w.commands().admit(place(leaf, blocks::glass())).value();
+            w.commands().admit(AddTicket{1001, chunk_of(log), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            w.save(1002);
+            require(terrain_files(seeded) == 1, "a single edited branch is stored while its trunk is shared");
+        }
+        {
+            World w(seeded, World::Open::play);
+            const auto saved = w.engine().dump();
+            require(state_at(saved, leaf) == blocks::glass() && !state_at(saved, log).is_air(),
+                    "restoring the shared trunk preserves an edit in a separate column");
+        }
+        make_tree("7");
+        require(refuses_start([&] { World w(seeded, World::Open::play); }), "growth bounds are part of the world identity");
+        make_tree("0");
+        constexpr auto level = DimensionId::overworld;
+        constexpr BlockPos edited{4095, -56, -1}, trunk{4096, -56, 0};
+        WorldDump expected;
+        {
+            World w(c, World::Open::play);
+            require(w.spawn() == Vec3{0.5, -54., 0.5}, "spawn above the crown at the origin");
+            w.commands().admit(AddTicket{1000, chunk_of(edited), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            const auto& b = c.bundle();
+            const auto leaves = registry::find_block(b.schema.content_release, "minecraft:oak_leaves").value();
+            const std::array props{registry::Property{"distance", "2"}};
+            require(w.engine().block(level, edited) == BlockState::registered(registry::state_of(leaves, props).value()),
+                    "canopy before a separately explored trunk");
+            w.save(1001);
+            require(terrain_files(c) == 0, "no redundant column file for a pristine tree crossing a seam");
+            w.commands().admit(place(edited, blocks::glass())).value();
+            w.advance();
+            w.save(1001);
+            require(terrain_files(c) == 1, "the edited branch gets its own column file");
+            w.commands().admit(AddTicket{1001, chunk_of(trunk), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            expected = w.engine().dump();
+            require(state_at(expected, edited) == blocks::glass() && !state_at(expected, trunk).is_air(),
+                    "generating the other side never writes an edited neighbour");
+        }
+        auto bare = app::Config{};
+        bare.world = c.world;
+        bare.version = game;
+        require(refuses_start([&] { World w(bare, World::Open::play); }), "the pack cannot be omitted");
+        bare.packs = c.packs;
+        {
+            World w(bare, World::Open::play);
+            require(w.spawn() == Vec3{0.5, -54., 0.5}, "spawn above the crown at the origin");
+            require(expected == w.engine().dump(), "recover the same crown and a new column from the journal");
+            w.save(1002);
+            require(refuses_start([&] { w.export_to(tmp.path / "copy"); }), "no export without the matching pack");
+        }
+        auto legacy = c;
+        legacy.flat_features = false;
+        require(refuses_start([&] { World w(legacy, World::Open::play); }), "cannot strip a feature on reopen");
+        make_tree("0 ");
+        require(refuses_start([&] { World w(bare, World::Open::play); }), "pin the pack even with an empty journal");
+    }
+}

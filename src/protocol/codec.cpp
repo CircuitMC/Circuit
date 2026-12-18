@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/protocol/codec.hpp>
+#include <circuit/contracts/text.hpp>
 #include <bit>
 #include <cmath>
 #include <format>
@@ -32,30 +33,8 @@ bool packable(WirePosition p) noexcept {
 }
 
 std::expected<std::size_t, CodecError> utf16_units(std::string_view s) noexcept {
-    std::size_t units = 0;
-    for (std::size_t i = 0; i < s.size();) {
-        const auto c = static_cast<unsigned char>(s[i]);
-        std::size_t n;
-        std::uint32_t cp;
-        if (c < 0x80) { n = 1; cp = c; }
-        else if ((c & 0xE0) == 0xC0) { n = 2; cp = c & 0x1F; }
-        else if ((c & 0xF0) == 0xE0) { n = 3; cp = c & 0x0F; }
-        else if ((c & 0xF8) == 0xF0) { n = 4; cp = c & 0x07; }
-        else return std::unexpected(CodecError::malformed);
-        if (i + n > s.size()) return std::unexpected(CodecError::malformed);
-        for (std::size_t k = 1; k < n; ++k) {
-            const auto cc = static_cast<unsigned char>(s[i + k]);
-            if ((cc & 0xC0) != 0x80) return std::unexpected(CodecError::malformed);
-            cp = (cp << 6) | (cc & 0x3F);
-        }
-        // Reject overlong forms, surrogates and values beyond U+10FFFF.
-        if ((n == 2 && cp < 0x80) || (n == 3 && cp < 0x800) || (n == 4 && cp < 0x10000) || cp > 0x10FFFF
-            || (cp >= 0xD800 && cp <= 0xDFFF))
-            return std::unexpected(CodecError::malformed);
-        units += cp > 0xFFFF ? 2 : 1;
-        i += n;
-    }
-    return units;
+    if (const auto units = contracts::utf16_length(s)) return *units;
+    return std::unexpected(CodecError::malformed);
 }
 
 bool valid_identifier(std::string_view id) noexcept {

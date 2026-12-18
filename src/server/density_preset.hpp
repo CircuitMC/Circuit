@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/data/packs.hpp>
+#include <circuit/gameplay/flat.hpp>
+#include <expected>
+#include <string>
+#include <string_view>
+
+namespace circuit::server {
+
+[[nodiscard]] bool density_preset_name(std::string_view name);
+
+// Compile a named, height-only overworld into immutable runs shared by
+// all columns. The caller keeps the preset and data pack identity in
+// addition to the runs. Such a world is not an Anvil flat generator.
+[[nodiscard]] std::expected<gameplay::FlatLayers, std::string> read_density_preset(
+    const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset);
+
+} // namespace circuit::server

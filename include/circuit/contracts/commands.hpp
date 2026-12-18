@@ -688,8 +688,13 @@ struct Command {
     };
     if (const auto* use = std::get_if<PlayerUseAnimal>(&body)) return valid_target(*use);
     if (const auto* feed = std::get_if<PlayerFeedAnimal>(&body)) return valid_target(*feed);
-    if (const auto* animal = std::get_if<SpawnAnimal>(&body))
-        return level && valid_animal(animal->species, animal->egg_lay_time.has_value()) && within_border(animal->position);
+    if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
+        if (!level || !valid_animal(animal->species, animal->egg_lay_time.has_value()) ||
+            !within_border(animal->position)) return false;
+        return !animal->controlled_cow ||
+               (dimension == DimensionId::overworld && animal->species == AnimalSpecies::cow &&
+                animal->age >= 0 && animal->in_love >= 0 && (!animal->age || !animal->in_love));
+    }
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) {
         const auto inside = [](float v) { return v >= 0.0f && v <= 1.0f; };
         return level && !use->spared && use->face <= Direction::east && use->look <= Direction::east &&
@@ -706,6 +711,8 @@ struct Command {
 // Check the whole batch before the first identity reservation, clock
 // update or write. Decoding bytes alone does not select a rule set.
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
+    // Keep controlled cows out of the WAL until the simulation can execute the input.
+    if (const auto* cow = std::get_if<SpawnAnimal>(&command.body); cow && cow->controlled_cow) return false;
     return !player_extension(command.body) ||
            (has_player_rules(rules) && valid_player_extension(command.body, command.dimension));
 }

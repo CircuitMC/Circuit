@@ -26,6 +26,7 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
+// 63: per-cow activity and courtship, requires 58;
 // 62: pending portal action and cooldown per item, plus a reserved generation flag;
 // 61: forced growth and optional love cause per stationary animal, requires 58;
 // 60: signed 16-bit hopper cooldowns, player snapshots only;
@@ -214,6 +215,8 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool cow_activity = base == detail::cow_activity_format;
+    if (cow_activity) base = r.i32().value_or(0);
     const bool item_portals = base == detail::item_portals_format;
     if (item_portals) base = r.i32().value_or(0);
     const bool feeding = base == detail::feeding_format;
@@ -228,10 +231,11 @@ detail::CheckpointFormat read_format(Reader& r) {
     if (sparse) base = r.i32().value_or(0);
     const bool rotations = base == detail::rotation_format;
     if (rotations) base = r.i32().value_or(0);
-    return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding, item_portals};
+    return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding, item_portals, cow_activity};
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.cow_activity) w.i32(detail::cow_activity_format);
     if (format.item_portals) w.i32(detail::item_portals_format);
     if (format.feeding) w.i32(detail::feeding_format);
     if (format.pending_hoppers) w.i32(detail::pending_hoppers_format);
@@ -263,6 +267,7 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
     } else if (gameplay::animal_species(e.kind)) {
         format.animals = true;
         format.feeding |= e.animal().has_feeding_data();
+        format.cow_activity |= e.has_cow_activity();
     }
 }
 
@@ -275,6 +280,7 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.cow_activity != expected.cow_activity) return std::unexpected("inconsistent cow activity marker");
     if (actual.item_portals != expected.item_portals) return std::unexpected("inconsistent item portal marker");
     if (actual.feeding != expected.feeding) return std::unexpected("inconsistent animal feeding marker");
     if (actual.pending_hoppers != expected.pending_hoppers) return std::unexpected("inconsistent pending hopper marker");
@@ -324,6 +330,9 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
         }
         for (const auto& e : level.entities) {
             if (!gameplay::animal_species(e.kind) && !e.command_summoned_item() && !e.has_item_portal_state()) continue;
+            if (e.has_cow_activity() &&
+                (c.rules_id != contracts::portal_rules || level.dimension != contracts::DimensionId::overworld))
+                return std::unexpected("active cow outside supported history");
             if (e.has_item_portal_state() && !valid_portal_item(e, level.dimension))
                 return std::unexpected("invalid item portal state");
             if (!e.supports_item_origin(**bundle)) return std::unexpected("command item on another release");
@@ -392,6 +401,16 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
                 if (cause) w.uuid({cause->hi, cause->lo});
             } else if (fields.animal->has_feeding_data()) {
                 throw std::invalid_argument("unmarked animal feeding state");
+            }
+            if (format.cow_activity && e.kind == gameplay::EntityKind::cow) {
+                const auto& a = fields.animal->activity;
+                w.u8(static_cast<std::uint8_t>(a.origin));
+                if (a.origin != gameplay::animal::CowOrigin::stationary) {
+                    w.u8(static_cast<std::uint8_t>(a.next)).boolean(a.target != entity::Uuid{});
+                    if (a.target != entity::Uuid{}) w.uuid({a.target.high, a.target.low}).u8(a.elapsed);
+                }
+            } else if (e.has_cow_activity()) {
+                throw std::invalid_argument("unmarked cow activity");
             }
         }
     }
@@ -552,6 +571,7 @@ struct BodyReader {
     bool pending_hoppers{};
     bool feeding{};
     bool item_portals{};
+    bool cow_activity{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -911,6 +931,24 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
                     protocol::Uuid cause;
                     if (!b.get(b.r.uuid(), cause)) return false;
                     payload.love_cause = contracts::PlayerKey{cause.high, cause.low};
+                }
+            }
+            if (b.cow_activity && tag == gameplay::EntityKind::cow) {
+                auto& a = payload.activity;
+                std::uint8_t origin{}, decision{};
+                if (!b.get(b.r.u8(), origin)) return false;
+                a.origin = static_cast<gameplay::animal::CowOrigin>(origin);
+                if (origin) {
+                    bool has_target{};
+                    if (s.dimension != contracts::DimensionId::overworld || !b.get(b.r.u8(), decision) ||
+                        !b.get(b.r.boolean(), has_target)) return false;
+                    a.next = static_cast<gameplay::animal::CowDecision>(decision);
+                    if (has_target) {
+                        protocol::Uuid target;
+                        if (!b.get(b.r.uuid(), target) || !b.get(b.r.u8(), a.elapsed)) return false;
+                        a.target = {target.high, target.low};
+                        if (a.target == entity::Uuid{}) return false;
+                    }
                 }
             }
         }
@@ -1388,7 +1426,7 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
         const auto payload = r.raw(*size);
         if (!payload) return std::unexpected("truncated column field");
         BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers,
-                     layout.feeding, layout.item_portals};
+                     layout.feeding, layout.item_portals, layout.cow_activity};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
@@ -1487,7 +1525,7 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
         for (const auto& e : level.entities) observe(actual, e);
     }
     if (unsupported && ((actual.pending_hoppers && !format.pending_hoppers) || (actual.feeding && !format.feeding) ||
-                        actual.item_portals != format.item_portals))
+                        actual.item_portals != format.item_portals || actual.cow_activity != format.cow_activity))
         *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
     if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals)
@@ -1581,7 +1619,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     const auto format = read_format(r);
     // A sealed extension with unknown semantics must not authorize recovery
     // from an older generation that cannot represent the new state.
-    if (unsupported && format.item_portals) *unsupported = true;
+    if (unsupported && (format.item_portals || format.cow_activity)) *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
     const auto bundle = r.string(64), rules = r.string(128);
@@ -1604,10 +1642,12 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     c.seed = static_cast<std::uint64_t>(*seed);
     auto body = protocol::inflate_exact(r.rest(), static_cast<std::size_t>(*raw_size));
     if (!body) return std::unexpected("checkpoint body does not inflate");
+    if (format.cow_activity && c.rules_id != contracts::portal_rules)
+        return std::unexpected("cow activity requires a matching rule set");
     if (format.extended() && !extension_rules(c, format.base))
         return std::unexpected("extended checkpoint format does not match the world rules");
     BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers,
-                 format.feeding, format.item_portals};
+                 format.feeding, format.item_portals, format.cow_activity};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
@@ -1620,7 +1660,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (c.state.entity_namespace) {
         if (const auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
     }
-    if (unsupported && format.item_portals) *unsupported = false;
+    if (unsupported && (format.item_portals || format.cow_activity)) *unsupported = false;
     return c;
 }
 

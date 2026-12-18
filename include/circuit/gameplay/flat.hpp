@@ -35,9 +35,9 @@ struct VoidPreset {
 std::expected<std::vector<BlockState>, std::string> expand_flat_layers(
     const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers);
 
-// A straight tree with a fixed, non-overlapping crown. All dimensions
-// come from the selected pack. The root is at the floor's upper face in
-// the north-west corner of each chunk.
+// A straight tree at the upper face of the floor. By default its
+// root is the column origin. The in_square modifier chooses an interior
+// offset before the two height draws.
 struct FlatTree {
     std::string log;
     std::string leaves;
@@ -46,8 +46,9 @@ struct FlatTree {
     std::int32_t crown_height{};
     std::int32_t height_rand_a{};
     std::int32_t height_rand_b{};
+    bool in_square{};
 
-    [[nodiscard]] bool varies() const noexcept { return height_rand_a != 0 || height_rand_b != 0; }
+    [[nodiscard]] bool varies() const noexcept { return in_square || height_rand_a != 0 || height_rand_b != 0; }
     bool operator==(const FlatTree&) const = default;
 };
 
@@ -58,13 +59,14 @@ std::expected<FlatDecorations, std::string> flat_decorations(
     const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers, const FlatTree& tree);
 
 
-// Compiled shapes for one straight tree at every column origin. The
-// anchor of each contributing tree determines its own height.
+// One anchor per column. A contributing shape depends only on the
+// root column, the selected data pack and the world seed.
 class FlatGrove {
 public:
     // Frozen for existing worlds. Later algorithms require a separate
     // generator and must retain version 1 when reopening these columns.
     static constexpr std::uint8_t algorithm = 1;
+    static constexpr std::uint8_t square_algorithm = 2;
     static std::expected<FlatGrove, std::string> compile(
         const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers,
         const FlatTree& tree, std::uint64_t seed);
@@ -75,10 +77,17 @@ private:
     FlatGrove() = default;
     std::uint64_t seed_{}, x_weight_{}, z_weight_{};
     std::uint32_t bound_a_{}, bound_b_{};
-    std::int32_t base_{};
+    std::int32_t base_{}, root_{};
+    bool square_{};
+    std::array<BlockState, 8> states_{};
+    struct Site {
+        int x{}, z{};
+        std::uint32_t variant{};
+    };
     std::vector<std::array<FlatDecorations, 4>> variants_;
 
-    [[nodiscard]] std::uint32_t index(std::uint64_t x, std::uint64_t z) const noexcept;
+    [[nodiscard]] Site sample(std::uint64_t x, std::uint64_t z) const noexcept;
+    [[nodiscard]] FlatDecorations scattered_column(contracts::ChunkPos pos) const;
 };
 
 } // namespace circuit::gameplay

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "scoreboard.hpp"
-#include <circuit/protocol/codec.hpp>
+#include <circuit/gameplay/scoreboard.hpp>
 #include <algorithm>
+#include <bit>
+#include <set>
 
-namespace circuit::server {
+namespace circuit::gameplay {
 namespace {
 using enum ScoreError;
 using Text = std::string_view;
@@ -83,6 +84,7 @@ void Scoreboard::resize_holders(std::size_t slots) {
 }
 
 void Scoreboard::retain(Text name) {
+    if (holders_.empty()) holders_.resize(initial_slots);
     const auto hash = holder_hash(name);
     auto& holder = holders_[find_holder(name, hash)];
     if (holder.records) {
@@ -107,24 +109,15 @@ void Scoreboard::release(Text name) {
         }
     }
     holders_[gap] = {};
-    if (--holder_count_ < holders_.size() / 8 && holders_.size() > initial_slots)
+    if (--holder_count_ == 0)
+        std::vector<Holder>().swap(holders_);
+    else if (holder_count_ < holders_.size() / 8 && holders_.size() > initial_slots)
         resize_holders(holders_.size() / 2);
 }
 
-bool Scoreboard::valid_objective(Text s) {
-    constexpr Text chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.+-";
-    return !s.empty() && s.size() <= max_name_bytes && s.find_first_not_of(chars) == s.npos;
-}
-
-bool Scoreboard::valid_holder(Text s) {
-    if (s.empty() || s.size() > max_name_bytes || s.starts_with('@') || s == "*") return false;
-    return std::ranges::none_of(s, [](unsigned char ch) { return ch <= 0x20 || ch == 0x7f; }) &&
-           protocol::utf16_units(s).has_value();
-}
-
-bool Scoreboard::valid_display(Text s) {
-    return s.size() <= max_display_bytes && protocol::utf16_units(s).has_value();
-}
+bool Scoreboard::valid_objective(Text s) { return contracts::valid_score_objective(s); }
+bool Scoreboard::valid_holder(Text s) { return contracts::valid_score_holder(s); }
+bool Scoreboard::valid_display(Text s) { return contracts::valid_score_display(s); }
 
 ScoreResult Scoreboard::create(Text name, std::optional<Text> display) {
     if (!valid_objective(name)) return std::unexpected(invalid_name);
@@ -237,4 +230,105 @@ ScoreResult Scoreboard::reset(Text holder, std::optional<Text> name) {
     }
     return 1;
 }
-} // namespace circuit::server
+
+ScoreResult Scoreboard::apply(const contracts::ScoreMutation& command) {
+    using Mutation = contracts::ScoreMutation;
+    if (!command.valid()) return std::unexpected(syntax);
+    const auto ref = [](const contracts::ScoreKey& key) { return ScoreRef{key.holder(), key.objective()}; };
+    return std::visit([&]<class T>(const T& data) -> ScoreResult {
+        if constexpr (std::is_same_v<T, Mutation::Create>) return create(data.objective, data.display);
+        else if constexpr (std::is_same_v<T, Mutation::Remove>) return remove(data.objective);
+        else if constexpr (std::is_same_v<T, Mutation::Rename>) return rename(data.objective, data.display);
+        else if constexpr (std::is_same_v<T, Mutation::Render>) return render(data.objective, data.hearts);
+        else if constexpr (std::is_same_v<T, Mutation::Display>) return display(data.slot, data.objective);
+        else if constexpr (std::is_same_v<T, Mutation::Set>) return set(ref(data.key), data.value);
+        else if constexpr (std::is_same_v<T, Mutation::Add>) return add(ref(data.key), data.delta);
+        else if constexpr (std::is_same_v<T, Mutation::Reset>) return reset(data.holder, data.objective);
+        else return operate(ref(data.target), data.op, ref(data.source));
+    }, command.write);
+}
+
+Scoreboard::Image Scoreboard::image() const {
+    static_assert(max_objectives <= UINT8_MAX && slot_count <= UINT8_MAX);
+    static_assert(max_scores * 2 <= UINT32_MAX);
+    Image state;
+    state.capacity = static_cast<std::uint32_t>(holders_.size());
+    state.holders.reserve(holder_count_);
+    // A sorted lookup avoids walking a long collision run for each score.
+    std::map<Text, std::size_t, std::less<>> rows;
+    for (std::size_t i = 0; i < holders_.size(); ++i) {
+        const auto& holder = holders_[i];
+        if (!holder.records) continue;
+        rows.emplace(holder.name, state.holders.size());
+        auto& row = state.holders.emplace_back(static_cast<std::uint32_t>(i), holder.name);
+        row.scores.reserve(holder.records);
+    }
+    for (const auto& [name, obj] : objectives_) {
+        const auto index = static_cast<std::uint8_t>(state.objectives.size());
+        state.objectives.push_back({name, obj.display, obj.hearts});
+        for (const auto& [holder, value] : obj.scores)
+            state.holders[rows.at(holder)].scores.emplace_back(index, value);
+    }
+    for (std::size_t i = 0; i < slots_.size(); ++i)
+        if (!slots_[i].empty())
+            state.slots.emplace_back(i, std::distance(objectives_.begin(), objectives_.find(slots_[i])));
+    return state;
+}
+
+std::expected<Scoreboard, ScoreError> Scoreboard::restore(const Image& state) {
+    const auto bad = std::unexpected(invalid_image);
+    if (state.objectives.size() > max_objectives || state.slots.size() > slot_count) return bad;
+    Scoreboard board;
+    for (const auto& def : state.objectives) {
+        if (!board.objectives_.empty() && def.name <= board.objectives_.rbegin()->first) return bad;
+        if (!board.create(def.name, def.display)) return bad;
+        board.objectives_.rbegin()->second.hearts = def.hearts;
+    }
+    int previous_slot = -1;
+    for (const auto& [slot, id] : state.slots) {
+        if (slot <= previous_slot || id >= state.objectives.size()) return bad;
+        if (!board.display(slot, state.objectives[id].name)) return bad;
+        previous_slot = slot;
+    }
+    const auto count = state.holders.size();
+    const auto n = state.capacity;
+    if (!n && !count) return board;
+    if (!count || n < initial_slots || n > 2 * max_scores || !std::has_single_bit(n) ||
+        count > n / 2 || (n > initial_slots && count < n / 8)) return bad;
+    board.holders_.resize(n);
+    board.holder_count_ = count;
+    std::set<Text> names;
+    std::size_t next = 0;
+    for (const auto& row : state.holders) {
+        if (row.position < next || row.position >= n || row.scores.empty() ||
+            row.scores.size() > state.objectives.size() || row.scores.size() > max_scores - board.size_) return bad;
+        if (!valid_holder(row.holder) || !names.insert(row.holder).second) return bad;
+        int previous_id = -1;
+        for (const auto& [id, score] : row.scores) {
+            if (id <= previous_id || id >= state.objectives.size()) return bad;
+            board.objectives_.at(state.objectives[id].name).scores.emplace(row.holder, score);
+            previous_id = id;
+        }
+        board.holders_[row.position] = {row.holder, holder_hash(row.holder), row.scores.size()};
+        board.size_ += row.scores.size();
+        next = row.position + 1;
+    }
+
+    // Check every probe path in one pass. Start after a gap so runs spanning
+    // the last and first slots are checked together. At most half are occupied.
+    std::size_t gap = 0;
+    while (board.holders_[gap].records) ++gap;
+    std::size_t run = 0;
+    for (std::size_t step = 1; step < n; ++step) {
+        const auto i = (gap + step) & (n - 1);
+        const auto& holder = board.holders_[i];
+        if (!holder.records) {
+            run = 0;
+            continue;
+        }
+        if (((i - holder.hash) & (n - 1)) > run) return bad;
+        ++run;
+    }
+    return board;
+}
+} // namespace circuit::gameplay

@@ -31,13 +31,18 @@ inline Tag red_line(Tag part) {
 
 inline bool continuation(char c) { return (static_cast<unsigned char>(c) & 0xc0) == 0x80; }
 
-inline Tag context(std::string_view input, std::size_t cursor, bool modern, std::string_view plain_key = "text") {
+inline std::size_t context_start(std::string_view input, std::size_t cursor) {
     // Keep the exact input for the suggestion. A cursor is a byte offset,
     // but the visible prefix is limited to ten characters.
     auto start = cursor;
     for (int count = 0; start && count < 10; ++count) {
         do { --start; } while (start && continuation(input[start]));
     }
+    return start;
+}
+
+inline Tag context(std::string_view input, std::size_t cursor, bool modern, std::string_view plain_key = "text") {
+    const auto start = context_start(input, cursor);
     const auto plain = [plain_key](std::string_view value) {
         auto tag = Tag::compound();
         tag.set(std::string(plain_key), Tag::string(std::string(value)));

@@ -4,6 +4,7 @@
 #include "avatar.hpp"
 #include "calendar_feedback.hpp"
 #include "../server/server_data.hpp"
+#include "../server/command_target.hpp"
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <charconv>
@@ -11,6 +12,7 @@
 #include <format>
 #include <numbers>
 #include <ranges>
+#include <span>
 #include <stdexcept>
 
 namespace circuit::view {
@@ -72,14 +74,14 @@ bool rotation_axis(std::string_view token, float base, float& out) {
     return std::isfinite(out);
 }
 
-std::optional<Vec3> facing_point(const Words& args, Vec3 origin, float yaw, float pitch) {
+std::optional<Vec3> command_point(std::span<const std::string_view> args, Vec3 origin, float yaw, float pitch) {
     Vec3 result;
-    if (args[3].starts_with('^')) {
+    if (args[0].starts_with('^')) {
         const auto local = [](std::string_view token, double& value) {
             return token.starts_with('^') && (token.size() == 1 || coordinate(token.substr(1), value, false));
         };
         Vec3 offset{};
-        if (!local(args[3], offset.x) || !local(args[4], offset.y) || !local(args[5], offset.z)) return {};
+        if (!local(args[0], offset.x) || !local(args[1], offset.y) || !local(args[2], offset.z)) return {};
         // Express left, up and forward in the command source's local basis.
         constexpr float radians = std::numbers::pi_v<float> / 180;
         const float heading = (yaw + 90) * radians;
@@ -103,9 +105,9 @@ std::optional<Vec3> facing_point(const Words& args, Vec3 origin, float yaw, floa
             value += base;
             return true;
         };
-        if (!axis(args[3], origin.x, true, result.x) ||
-            !axis(args[4], origin.y, false, result.y) ||
-            !axis(args[5], origin.z, true, result.z)) return {};
+        if (!axis(args[0], origin.x, true, result.x) ||
+            !axis(args[1], origin.y, false, result.y) ||
+            !axis(args[2], origin.z, true, result.z)) return {};
     }
     if (!finite(result)) return {};
     return result;
@@ -246,22 +248,17 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     }
     if (extra_command(sender, args, out, engine)) return;
     if (args.empty()) return;
-    const auto target = [&](std::string_view name) -> Player* {
-        if (name == "@s" || name == "@p") return &sender;
-        for (auto& [_, player] : players_)
-            if (player.profile.name == name) return &player;
-        return nullptr;
-    };
+    const bool expanded = avatars() && config_.chunk_projection == ChunkProjection::current;
+    // A preceding turn in this batch changes the command axes, but a
+    // proposed position still awaits the movement verdict. Bound pitch
+    // as in player::move before using it in the trigonometric tables.
+    const auto& motion = clients_.at(sender.id).motion;
+    const float base_yaw = motion ? motion->yaw : sender.yaw;
+    const float base_pitch = std::clamp(motion ? motion->pitch : sender.pitch, -90.0f, 90.0f);
     if (args[0] == "rotate") {
         if (args.size() != 4 && args.size() != 5 && args.size() != 6) return;
-        auto* chosen = target(args[1]);
+        auto* chosen = command_target(sender, args[1]);
         if (!chosen) return;
-        // A preceding turn in this batch changes the command axes, but a
-        // proposed position still awaits the movement verdict. Bound pitch
-        // as in player::move before using it in the trigonometric tables.
-        const auto& motion = clients_.at(sender.id).motion;
-        const float base_yaw = motion ? motion->yaw : sender.yaw;
-        const float base_pitch = std::clamp(motion ? motion->pitch : sender.pitch, -90.0f, 90.0f);
         if (args[2] != "facing") {
             float yaw{}, pitch{};
             if (args.size() != 4 || !rotation_axis(args[2], base_yaw, yaw) ||
@@ -275,7 +272,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             Vec3 point;
             if (args[3] == "entity") {
                 if (args.size() < 5 || (args.size() == 6 && args[5] != "feet" && args[5] != "eyes")) return;
-                const auto* subject = target(args[4]);
+                const auto* subject = command_target(sender, args[4]);
                 if (!subject) return;
                 eyes = args.size() == 6 && args[5] == "eyes";
                 point = subject->position;
@@ -286,7 +283,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 tracked = subject->number;
             } else {
                 if (args.size() != 6) return;
-                const auto to = facing_point(args, sender.position, base_yaw, base_pitch);
+                const auto to = command_point(std::span(args).subspan(3), sender.position, base_yaw, base_pitch);
                 if (!to) return;
                 point = *to;
             }
@@ -296,7 +293,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             if (avatars()) {
                 const auto state = engine.player(chosen->key());
                 if (!state || !state->avatar || state->avatar->living.dead) return;
-                const auto& pending = clients_.at(chosen->id).motion;
+                const auto& client = clients_.at(chosen->id);
+                const bool sneak = client.avatar && client.avatar->needs_sneak(chosen->sneaking, chosen->profile.game_mode == 3);
+                if (!commands_.can_admit(sneak ? 2 : 1)) return;
+                const auto& pending = client.motion;
                 const bool grounded = pending ? pending->on_ground : state->avatar->on_ground;
                 request_move(*chosen, server::intent::Move{std::nullopt, angles, grounded});
             } else {
@@ -317,17 +317,63 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (args[0] == "recipe") {
         recipe_command(sender, args, out);
     } else if (args[0] == "tp" || args[0] == "teleport") {
-        const auto first = args.size() == 4 ? 1u : 2u;
-        if (first == 2 && args.size() != 5 && args.size() != 7) return;
-        auto* selected = first == 2 ? target(args[1]) : &sender;
+        const bool destination = args.size() == 2 || args.size() == 3;
+        const bool explicit_target = args.size() != (destination ? 2u : 4u);
+        if (destination && !expanded) return;
+        if (!destination && explicit_target && args.size() != 5 && args.size() != 7 &&
+            !(expanded && (args.size() == 8 || args.size() == 9) && args[5] == "facing")) return;
+        auto* selected = explicit_target ? command_target(sender, args[1]) : &sender;
         if (!selected) return;
         auto& p = *selected;
         Vec3 to;
-        if (!coordinate(args[first], to.x, true) || !coordinate(args[first + 1], to.y, false) ||
-            !coordinate(args[first + 2], to.z, true)) return;
-        const bool turn = args.size() == 7;
+        const bool turn = destination || args.size() >= 7;
         float yaw{}, pitch{};
-        if (turn && (!number(args[5], yaw) || !number(args[6], pitch))) return;
+        if (destination) {
+            const auto* other = command_target(sender, args.back());
+            if (!other || other == selected) return;
+            to = other->position;
+            yaw = other->yaw;
+            pitch = other->pitch;
+        } else {
+            const auto first = explicit_target ? 2u : 1u;
+            if (expanded) {
+                const auto point = command_point(std::span(args).subspan(first, 3), sender.position, base_yaw, base_pitch);
+                if (!point) return;
+                to = *point;
+            } else if (!coordinate(args[first], to.x, true) || !coordinate(args[first + 1], to.y, false) ||
+                       !coordinate(args[first + 2], to.z, true)) return;
+            if (args.size() == 7) {
+                const auto angle = [&](std::string_view token, float base, float& value) {
+                    return expanded && token.starts_with('~') ? rotation_axis(token, base, value) : number(token, value);
+                };
+                if (!angle(args[5], base_yaw, yaw) || !angle(args[6], base_pitch, pitch)) return;
+            } else if (args.size() > 7) {
+                Vec3 look;
+                if (args[6] == "entity") {
+                    if (args.size() == 9 && args[8] != "feet" && args[8] != "eyes") return;
+                    const auto* subject = command_target(sender, args[7]);
+                    if (!subject || subject == selected) return;
+                    look = subject->position;
+                    if (args.size() == 9 && args[8] == "eyes") {
+                        const auto& view = clients_.at(subject->id).avatar;
+                        look.y += eye_height(*subject, view.get(), engine, bundle_.schema.content_release);
+                    }
+                } else {
+                    if (args.size() != 9) return;
+                    const auto point = command_point(std::span(args).subspan(6), sender.position, base_yaw, base_pitch);
+                    if (!point) return;
+                    look = *point;
+                }
+                std::tie(yaw, pitch) = facing_angles(to, look);
+            }
+        }
+        // Validate all inputs and reserve room for both ticket pairs, the
+        // relocation and any immediate turn before changing view state.
+        if (!within_border(to) || std::abs(to.y) > INT32_MAX) return;
+        const auto column = chunk_of(block_of(to));
+        const bool turn_here = avatars() && turn && engine.column({DimensionId::overworld, column}).has_value();
+        const auto tickets = column == chunk_of(block_of(p.position)) ? 0u : 4u;
+        if (!commands_.can_admit(tickets + (avatars() ? 1u : 0u) + (turn_here ? 1u : 0u))) return;
         const bool stationary = to == p.position;
         if (!relocate_camera(p, to)) return;
         if (stationary) view_.move(p.id, {DimensionId::overworld, to, p.view_distance, config_.tracking_distance});
@@ -351,7 +397,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             admit(PlayerPresence{p.key(), to, p.profile.game_mode == 3, true, p.held}, std::move(relocation));
             c.turn_after_load = false;
             if (turn) {
-                if (engine.column({DimensionId::overworld, chunk_of(block_of(to))}))
+                if (turn_here)
                     admit(PlayerMove{p.key(), to, p.yaw, p.pitch}, {p.id});
                 else c.turn_after_load = true;
             }
@@ -360,19 +406,42 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             c.awaiting_resume = true;
         } else send_position(p, out);
     } else if (args[0] == "gamemode" && (args.size() == 2 || args.size() == 3)) {
-        auto* player = args.size() == 3 ? target(args[2]) : &sender;
+        auto* player = args.size() == 3 ? command_target(sender, args[2]) : &sender;
         if (!player) return;
         std::uint8_t mode;
         if (args[1] == "creative" || args[1] == "survival") mode = args[1] == "creative";
         else if (args[1] == "spectator" && avatars()) mode = 3;
         else return;
-        if (avatars()) admit(PlayerMode{player->key(), mode}, {player->id});
+        if (avatars()) {
+            if (!commands_.can_admit(1)) return;
+            admit(PlayerMode{player->key(), mode}, {player->id});
+        }
         publish_mode(*player, mode, out);
     } else if (!difficulty_ && args[0] == "difficulty" && args.size() == 2) {
         // Embedded sessions without a server setting only forward changes.
         for (std::uint8_t i = 0; i < difficulty_names.size(); ++i)
             if (args[1] == difficulty_names[i]) admit(SetDifficulty{i}, {sender.id});
     }
+}
+
+Sessions::Player* Sessions::command_target(Player& sender, std::string_view name) {
+    if (!config_.allow_local_commands || name.empty() || name.size() > 1024) return nullptr;
+    if (name == "@s" || name == "@p") return &sender;
+    if (avatars() && config_.chunk_projection == ChunkProjection::current) {
+        std::vector<server::CommandPlayer> online;
+        online.reserve(players_.size());
+        for (const auto id : listing_order_) {
+            const auto& player = players_.at(id);
+            online.push_back({player.key(), player.profile.name, player.position, player.profile.game_mode});
+        }
+        const auto key = server::select_command_player(name, sender.key(), online);
+        if (!key) return nullptr;
+        const auto it = online_.find({key->hi, key->lo});
+        return it == online_.end() ? nullptr : &players_.at(it->second);
+    }
+    for (auto& [_, player] : players_)
+        if (player.profile.name == name) return &player;
+    return nullptr;
 }
 
 } // namespace circuit::view

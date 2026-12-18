@@ -498,3 +498,40 @@ CIRCUIT_TEST("Anvil void columns keep edits and require the selected biome even 
     }
 }
 } // namespace
+
+CIRCUIT_TEST("Anvil zero-layer platform data requires a feature-aware reader even in substitute mode") {
+    for (auto id : versions) for (const bool list : {false, true}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        auto generator = empty_flat(list);
+        generator.settings.set("features", Tag::boolean(true));
+        auto data = empty_level(generator);
+        data.set("SpawnY", Tag::int_(-60));
+        TemporaryDirectory dir;
+        write_level(dir.path, bundle, std::move(data));
+        for (const auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+            for (const bool read_empty : {false, true}) for (const bool feature : {false, true}) {
+                const auto read = anvil::import_world(dir.path, bundle,
+                    {.unsupported = policy, .read_flat_biome = true, .read_empty_flat = read_empty, .read_void_platform = feature});
+                if (read_empty && feature) {
+                    require(read && read->report.void_preset == circuit::gameplay::VoidPreset{list, true} &&
+                            read->report.spawn == circuit::contracts::BlockPos{8, -61, 8},
+                            "preserve the start platform and the list form");
+                } else require(!read && read.error().contains("level.dat"), "no silent feature downgrade");
+            }
+        }
+        const auto refuse = [&](Tag level) {
+            TemporaryDirectory bad;
+            write_level(bad.path, bundle, std::move(level));
+            const auto read = anvil::import_world(bad.path, bundle,
+                {.read_flat_biome = true, .read_empty_flat = true, .read_void_platform = true});
+            require(!read && read.error().contains("level.dat"), "invalid spawn or non-boolean feature flag");
+        };
+        refuse(empty_level(generator));
+        for (const auto& flag : {Tag::int_(1), Tag::byte(2)}) {
+            generator.settings.set("features", flag);
+            auto invalid = empty_level(generator);
+            invalid.set("SpawnY", Tag::int_(-60));
+            refuse(invalid);
+        }
+    }
+}

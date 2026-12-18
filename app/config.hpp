@@ -25,7 +25,7 @@ struct Config {
     SeedSource seed_source{SeedSource::implicit};
     std::int32_t floor_y{-61};
     gameplay::FlatLayers flat_layers{};
-    bool flat_type{}, explicit_floor{};
+    bool flat_type{}, explicit_floor{}, flat_features{};
     std::filesystem::path world{};
     data::PackOptions packs{};
     std::optional<entity::Uuid> entity_namespace{};

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/world_types.hpp>
+#include "cow_breeding.hpp"
 #include <circuit/contracts/trace.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <cmath>
@@ -236,6 +237,9 @@ std::string text(const Entity& e) {
         const auto& t = fields.animal->timers;
         result += std::format(" animal_age={} in_love={} egg_lay_time={} no_ai={} no_gravity={}", t.age, t.in_love,
                               t.egg_lay_time ? std::to_string(*t.egg_lay_time) : "none", t.no_ai, fields.animal->no_gravity);
+        if (const auto& a = fields.animal->activity; a != animal::CowActivity{})
+            result += std::format(" origin={} decision={} target={}.{} elapsed={}", static_cast<unsigned>(a.origin),
+                                  static_cast<unsigned>(a.next), a.target.high, a.target.low, a.elapsed);
         if (fields.animal->forced_age) result += std::format(" forced_age={}", fields.animal->forced_age);
         if (const auto& cause = fields.animal->love_cause)
             result += std::format(" love_cause={:016x}{:016x}", cause->hi, cause->lo);
@@ -495,6 +499,17 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(static_cast<std::uint32_t>(t.egg_lay_time.value_or(0)));
                 h.add(t.no_ai);
                 h.add(fields.animal->no_gravity);
+                if (const auto& brain = fields.animal->activity; brain != animal::CowActivity{}) {
+                    // A feeding sentinel is followed by a 32-bit value.
+                    // Two full words also distinguish this from the next ID.
+                    h.add(UINT64_MAX);
+                    h.add(UINT64_MAX);
+                    h.add(static_cast<std::uint8_t>(brain.origin));
+                    h.add(static_cast<std::uint8_t>(brain.next));
+                    h.add(brain.target.high);
+                    h.add(brain.target.low);
+                    h.add(brain.elapsed);
+                }
                 if (fields.animal->has_feeding_data()) {
                     // Delimit the extension from the next entity ID or tick count.
                     h.add(UINT64_MAX);
@@ -611,7 +626,12 @@ auto& animal_payload(EntityKind kind, auto& payload) {
     }
 }
 
-bool stationary_animal(const EntityHeader& e, contracts::AnimalSpecies species, const AnimalPayload& payload) {
+bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& payload) {
+    if (payload.activity != animal::CowActivity{}) {
+        e.kind = kind; // During decode the header still has the old variant.
+        return animal::valid_cow_activity(e, payload);
+    }
+    const auto species = *animal_species(kind);
     return payload.no_gravity && e.seeded && e.velocity == Vec3{} && !e.piston_tick && e.piston_push == Vec3{} &&
            e.fall_distance == 0 && animal::valid({species, payload.timers, e.own_random});
 }
@@ -727,7 +747,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     case EntityKind::minecart: next.minecart() = {f.in_water, f.yaw, f.flipped}; break;
     case EntityKind::boat: next.boat() = {f.variant, f.status, f.last_dy}; break;
     case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
-        if (!f.animal || !stationary_animal(*this, *animal_species(k), *f.animal)) return false;
+        if (!f.animal || !valid_animal_record(*this, k, *f.animal)) return false;
         // These records have no legacy encodings with inactive metadata.
         if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.animal() = *f.animal;
@@ -800,7 +820,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         break;
     case EntityKind::snowball: break;
     case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
-        if (!stationary_animal(e, *animal_species(e.kind), e.animal())) return "stationary animal state";
+        if (!valid_animal_record(e, e.kind, e.animal())) return "stationary animal state";
         break;
     }
     return std::nullopt;

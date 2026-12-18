@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "cow_pairing.hpp"
+#include <circuit/gameplay/context.hpp>
+#include <expected>
+#include <optional>
+#include <span>
+
+namespace circuit::gameplay::animal {
+
+// A proposal owns all changed fields. No borrowed reference can become
+// stale while the entities it creates are being inserted.
+struct Birth {
+    contracts::EntityId partner;
+    AnimalPayload partner_after;
+    Entity calf{EntityKind::cow};
+    std::optional<Entity> orb{};
+};
+
+struct CowUpdate {
+    AnimalPayload after;
+    std::uint64_t own_random;
+    std::optional<Birth> birth{};
+};
+
+enum class CowError { invalid, unsupported, duplicate, unavailable, exhausted };
+
+[[nodiscard]] bool valid_cow_activity(const EntityHeader&, const AnimalPayload&) noexcept;
+
+// One eligible turn. Supply willing adult neighbors in actual encounter
+// order and the zero-based slot of this actor in the opening census.
+// Unloaded actors and waiting returns must not be supplied as candidates.
+[[nodiscard]] std::expected<CowUpdate, CowError>
+plan_cow_turn(const Entity& self, std::span<const Entity* const> others, std::uint64_t slot, bool do_mob_loot);
+
+// Call once before the initiator's ordinary timer update in a serial root.
+// The ordered tick list must be sealed before any birth can enter the world.
+[[nodiscard]] std::expected<void, CowError>
+advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started);
+
+} // namespace circuit::gameplay::animal

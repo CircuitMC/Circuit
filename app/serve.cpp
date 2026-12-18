@@ -62,8 +62,9 @@ void serve(const Config& config, bool read_console) {
         .entity_occupied = [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); },
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
-        .local_command_tree = config.allow_local_commands ? out->share(view::local_command_tree(bundle, config.difficulty, true))
-                                                         : net::Frame{},
+        .local_command_tree = config.allow_local_commands
+                                  ? out->share(view::local_command_tree(bundle, config.difficulty, true, config.player_rules))
+                                  : net::Frame{},
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,
         .flat_biome = world.flat_biome(),

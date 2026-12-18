@@ -512,8 +512,9 @@ private:
 constexpr std::string_view plains = "minecraft:plains";
 constexpr std::string_view empty_biome = "minecraft:the_void";
 
-bool valid_void_spawn(BlockPos ground, const contracts::WorldShape& world) {
-    return contracts::within_border(ground) && static_cast<std::int64_t>(ground.y) + 1 == world.min_y;
+bool valid_void_spawn(BlockPos ground, const contracts::WorldShape& world, const gameplay::VoidPreset& preset) {
+    return contracts::within_border(ground) &&
+           static_cast<std::int64_t>(ground.y) - world.min_y == (preset.start_platform ? 3 : -1);
 }
 
 bool known_biome(const contracts::VersionBundle& bundle, std::string_view id) {
@@ -543,6 +544,10 @@ std::expected<void, std::string> read_flat_layers(const Tag& gen, const contract
     if ((layers && layers->items().empty()) || (!layers && biome && biome->text() == empty_biome)) {
         if (!options.read_empty_flat || !options.read_flat_biome)
             return std::unexpected("level.dat: empty flat terrain requires a void preset reader");
+        const auto* features = child(*settings, "features", TagType::byte_);
+        const bool platform = features && features->integer() == 1;
+        if (platform && !options.read_void_platform)
+            return std::unexpected("level.dat: the void start platform needs a feature-aware reader");
         const bool explicit_list = settings->find("structure_overrides") != nullptr;
         const auto empty_list = [](const Tag* list, TagType type) {
             return list && list->items().empty() && (list->element() == TagType::end || list->element() == type);
@@ -551,10 +556,10 @@ std::expected<void, std::string> read_flat_layers(const Tag& gen, const contract
             !empty_list(layers, TagType::compound) || settings->keys().size() != (explicit_list ? 5u : 4u) ||
             (explicit_list && !empty_list(structures, TagType::string)) ||
             !disabled(gen, "generate_features") || !disabled(gen, "bonus_chest") ||
-            !disabled(*settings, "features") || !disabled(*settings, "lakes") ||
+            (!platform && !disabled(*settings, "features")) || !disabled(*settings, "lakes") ||
             (gen.find("seed") && !integer(gen, "seed")))
             return std::unexpected("level.dat: unsupported empty flat generator");
-        report.void_preset = gameplay::VoidPreset{explicit_list};
+        report.void_preset = gameplay::VoidPreset{explicit_list, platform};
         report.flat_biome = biome->text();
         return {};
     }
@@ -1105,7 +1110,7 @@ private:
         if (!feet || *feet == INT32_MIN) return std::unexpected("level.dat: invalid SpawnY");
         if (!z) return std::unexpected("level.dat: invalid SpawnZ");
         report().spawn = {*x, *feet - 1, *z};
-        if (report().void_preset && (!valid_void_spawn(report().spawn, bundle_.world) ||
+        if (report().void_preset && (!valid_void_spawn(report().spawn, bundle_.world, *report().void_preset) ||
             (level->find("SpawnAngle") && real(*level, "SpawnAngle") != 0.0)))
             return std::unexpected("level.dat: unsupported void spawn");
         return {};
@@ -1773,9 +1778,8 @@ public:
         // SpawnY counts from the player's feet, one block above the ground.
         if (options_.spawn.y == INT32_MAX) return std::unexpected("SpawnY exceeds the signed Int range");
         if (options_.void_preset) {
-            if (options_.void_preset->start_platform) return std::unexpected("void platform is not active");
             if (options_.flat_biome != empty_biome || !known_biome(bundle_, options_.flat_biome) || !options_.flat_layers.empty() ||
-                !valid_void_spawn(options_.spawn, bundle_.world) ||
+                !valid_void_spawn(options_.spawn, bundle_.world, *options_.void_preset) ||
                 (options_.floor_y != ExportOptions{}.floor_y && options_.floor_y != options_.spawn.y))
                 return std::unexpected("incompatible void preset, biome, floor or spawn");
         } else {
@@ -2462,7 +2466,7 @@ private:
         auto settings = Tag::compound();
         settings.set("layers", std::move(layers));
         settings.set("biome", Tag::string(options_.flat_biome));
-        settings.set("features", Tag::boolean(false));
+        settings.set("features", Tag::boolean(options_.void_preset && options_.void_preset->start_platform));
         settings.set("lakes", Tag::boolean(false));
         if (!options_.void_preset || options_.void_preset->explicit_structure_overrides)
             settings.set("structure_overrides", Tag::list(TagType::string));
