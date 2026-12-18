@@ -126,6 +126,14 @@ public:
         bool operator==(const ItemEffect&) const = default;
     };
     [[nodiscard]] std::vector<ItemEffect> potion_effects_of(const contracts::ComponentPatch& patch) const;
+    struct PotionContents {
+        std::optional<std::uint32_t> potion{};
+        std::optional<std::int32_t> color{};
+        std::vector<ItemEffect> effects;
+    };
+    // Complete, canonical potion contents for projectiles. Missing contents
+    // are empty. Unknown IDs, hidden layers or nonpositive durations fail.
+    [[nodiscard]] std::optional<PotionContents> potion_contents_of(const contracts::ComponentPatch& patch) const;
     [[nodiscard]] std::vector<ItemEffect> stew_effects_of(const contracts::ComponentPatch& patch) const;
     // `base` with the potion of its potion contents set to `potion`, their
     // color, effects and name and its other components kept.
