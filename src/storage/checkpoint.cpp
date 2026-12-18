@@ -364,6 +364,7 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
         w.u8(static_cast<std::uint8_t>(e.kind)).varlong(static_cast<std::int64_t>(e.tick_count));
         w.f64(e.position.x).f64(e.position.y).f64(e.position.z).f64(e.velocity.x).f64(e.velocity.y).f64(e.velocity.z);
         const auto fields = e.fields();
+        if (fields.item_no_gravity) throw std::invalid_argument("item gravity storage is not active");
         stack(w, fields.stack);
         w.varint(fields.age).varlong(static_cast<std::int64_t>(e.last_tick));
         w.boolean(e.on_ground);
@@ -1493,6 +1494,7 @@ static std::expected<CheckpointFormat, std::string> select_format(const Checkpoi
         if (auto ok = observe_timers(format, level); !ok) return std::unexpected(ok.error());
         format.sparse_sequences |= has_sparse_sequences(level);
         for (const auto& e : level.entities) {
+            if (e.gravity_free_item()) return std::unexpected("item gravity storage is not active");
             if (!e.matches_kind()) return std::unexpected("entity state of another kind");
             if (e.kind == gameplay::EntityKind::item && !e.item().rotation.finite())
                 return std::unexpected("invalid item rotation");

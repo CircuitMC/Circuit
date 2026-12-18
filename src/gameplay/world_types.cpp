@@ -231,6 +231,7 @@ std::string text(const Entity& e) {
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
     if (fields.command_summon) result += " command_summon";
+    if (fields.item_no_gravity) result += " item_no_gravity";
     if (fields.item_portal.active())
         result += std::format(" portal_pending={} portal_cooldown={}", fields.item_portal.pending, fields.item_portal.cooldown);
     if (fields.animal) {
@@ -485,6 +486,11 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(UINT64_MAX);
                 h.add(0);
             }
+            if (fields.item_no_gravity) {
+                // A nonfinite angle pair distinct from the portal and summon markers.
+                h.add(UINT64_MAX);
+                h.add(UINT64_MAX - 1);
+            }
             if (fields.item_portal.active()) {
                 // The second all-ones word cannot be a finite angle pair or an origin flag.
                 h.add(UINT64_MAX);
@@ -697,6 +703,7 @@ EntityFields Entity::fields() const {
         f.item_rotation = item().rotation;
         f.command_summon = item().command_summon;
         f.item_portal = item().portal;
+        f.item_no_gravity = item().no_gravity;
         break;
     case EntityKind::experience_orb:
         f.experience = orb().experience;
@@ -738,6 +745,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
         if (!f.item_portal.valid()) return false;
         next.item() = {f.stack, f.age, f.health, f.fire, f.pickup_delay, f.item_rotation, f.command_summon};
         next.item().portal = f.item_portal;
+        next.item().no_gravity = f.item_no_gravity;
         break;
     case EntityKind::experience_orb: next.orb() = {f.experience, f.orbs, f.age, f.health}; break;
     case EntityKind::falling_block: next.falling() = {f.carried, f.fall_time}; break;
