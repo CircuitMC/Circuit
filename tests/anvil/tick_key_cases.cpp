@@ -2,30 +2,109 @@
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/server/anvil.hpp>
+#include <circuit/storage/checkpoint.hpp>
 #include <cstdlib>
 #include <filesystem>
+#include <limits>
 
 namespace {
 using namespace circuit::test;
+namespace anvil = circuit::server::anvil;
+namespace storage = circuit::storage;
 namespace fs = std::filesystem;
 
-CIRCUIT_TEST("reserved precise scheduled targets cannot be exported under another name") {
-    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.4", portal_rules);
+constexpr circuit::entity::Uuid world_id{3, 19};
+constexpr BlockPos pos{-3, -17, 40};
+struct Temp {
+    fs::path root;
+    Temp() {
+        auto name = (fs::temp_directory_path() / "circuit-target-XXXXXX").string();
+        require(::mkdtemp(name.data()) != nullptr, "make world directory");
+        root = name;
+    }
+    ~Temp() {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+    }
+};
+
+WorldDump queued(BlockState current) {
     WorldDump state;
+    state.time = 45;
+    state.next_entity_id = 1;
+    state.entity_namespace = world_id;
     auto& l = state.level(DimensionId::overworld);
-    l.chunks.push_back({{}, 1, ChunkLevel::unloaded});
-    l.blocks.emplace_back(BlockPos{}, registry_block("oak_leaves").raw());
-    l.ticks.push_back({TickList::block, {{}, BlockType::other, 9, 0, 0, registry_tick_target(registry_block("sand"))}});
-    l.next_suborder = 1;
-    auto root = (fs::temp_directory_path() / "circuit-target-XXXXXX").string();
-    require(::mkdtemp(root.data()) != nullptr, "create temporary root");
-    const auto output = fs::path(root) / "refused";
-    const auto read = circuit::server::anvil::import_world(root, bundle, {.entity_namespace = circuit::entity::Uuid{1, 2},
-                                                                        .read_tick_targets = true});
-    require(!read && read.error().contains("precise scheduled target import"), "no silent downgrade of an explicit request");
-    const auto result = circuit::server::anvil::export_world(state, bundle, output);
-    const bool empty = fs::is_empty(root);
-    fs::remove_all(root);
-    require(!result && result.error().contains("scheduled target") && empty, "refuse before publishing the wrong block");
+    l.chunks.push_back({.pos = chunk_of(pos), .saved_at = state.time});
+    if (!current.is(BlockType::air)) l.blocks.emplace_back(pos, current.raw());
+    for (auto name : {"birch_leaves", "oak_leaves", "sand", "pointed_dripstone", "cauldron", "open_eyeblossom"}) {
+        const auto i = l.next_suborder++;
+        const auto key = registry_tick_target(registry_block(name));
+        l.ticks.push_back({TickList::block, {pos, BlockType::other, 44 + i, static_cast<std::int8_t>(i % 3 - 1), i, key}});
+    }
+    l.ticks.push_back({TickList::fluid, {pos, BlockType::water, 49, -1, l.next_suborder++}});
+    canonicalize(state);
+    return state;
+}
+
+CIRCUIT_TEST("named jobs survive a removed or replaced block and other jobs in the same cell") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto& previous = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto oak = registry_block("oak_leaves", {{"distance", "1"}});
+        for (const auto current : {oak, blocks::air(), blocks::stone(), registry_block("dirt")}) {
+            Temp temp;
+            const auto state = queued(current);
+            const auto path = temp.root / "input";
+            const auto saved = anvil::export_world(state, bundle, path, {.expected_entity_namespace = world_id});
+            require(saved && saved->scheduled_ticks == 7, saved ? "all seven independent names" : saved.error());
+            require(!anvil::import_world(path, bundle), "historical conversion cannot silently substitute a stale leaf");
+            const anvil::ImportOptions exact{.entity_namespace = world_id, .read_tick_targets = true};
+            require(!anvil::import_world(path, previous, exact) &&
+                        !anvil::import_world(path, bundle, {.unsupported = anvil::Unsupported::substitute, .read_tick_targets = true}),
+                    "a release match alone does not enable the new identity rules");
+            const auto read = anvil::import_world(path, bundle, exact);
+            require(read && read->report.unsupported.empty() && read->report.scheduled_ticks == 7,
+                    read ? "lossless named import" : read.error());
+            const auto& l = read->state.overworld();
+            require(l.ticks == state.overworld().ticks && l.next_suborder == 7 && l.blocks == state.overworld().blocks,
+                    "each block and fluid job retains its name, due time, order and priority in a cold column");
+            require(!matches_tick_target(l.ticks.front().tick, current) &&
+                        matches_tick_target(l.ticks[1].tick, current) == (current == oak), "matching uses the original name");
+            storage::Checkpoint checkpoint{id, std::string(portal_rules), 0, read->state, {}};
+            const auto bytes = storage::encode_checkpoint(checkpoint);
+            require(bytes.at(11) == std::byte{66} && storage::decode_checkpoint(bytes) == checkpoint, "persist detached targets");
+            const auto copy = temp.root / "second";
+            require(anvil::export_world(read->state, bundle, copy, {.expected_entity_namespace = world_id}).has_value(),
+                    "export the imported queue again");
+            const auto reopened = anvil::import_world(copy, bundle, exact);
+            require(reopened && reopened->state == read->state, "same state on a second round trip");
+        }
+    }
+}
+
+CIRCUIT_TEST("named Anvil jobs reject ambiguous or unrepresentable exports without a partial world") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto& previous = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto state = queued(registry_block("oak_leaves"));
+        Temp temp;
+        const auto path = temp.root / "rejected";
+        require(!anvil::export_world(state, previous, path, {.expected_entity_namespace = world_id}) &&
+                    !anvil::export_world(state, bundle, path), "old rules or missing namespace");
+        const auto reject = [&](auto change, std::string_view reason) {
+            auto bad = state;
+            change(bad.level(DimensionId::overworld));
+            const auto result = anvil::export_world(bad, bundle, path, {.expected_entity_namespace = world_id});
+            require(!result && result.error().contains(reason) && fs::is_empty(temp.root), reason);
+        };
+        reject([](auto& l) { l.chunks.clear(); }, "scheduled target without its column");
+        reject([](auto& l) { l.ticks[0].tick.registry_target = 0; }, "original registry name");
+        reject([](auto& l) { l.ticks[1].tick.registry_target = l.ticks[0].tick.registry_target; }, "duplicate scheduled leaf");
+        reject([](auto& l) { l.ticks[0].tick.registry_target = registry_tick_target(registry_block("dirt")); }, "invalid precise");
+        reject([](auto& l) { l.ticks[0].tick.pos.y = 320; }, "invalid precise");
+        reject([](auto& l) { l.ticks[0].tick.block = BlockType::stone; }, "invalid precise");
+        reject([](auto& l) { l.ticks.back().tick.registry_target = l.ticks[0].tick.registry_target; }, "invalid precise");
+        reject([](auto& l) { l.ticks[2].tick.due = std::numeric_limits<Tick>::max(); }, "registry tick delay overflow");
+    }
 }
 } // namespace
