@@ -90,6 +90,12 @@ Direct angles only send a packet. A `facing` turn also sets the direction for su
 
 The local command handler also accepts absolute and relative block coordinates for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept the player's name, `@s`, `@p` or the online player set. These test-world controls do not implement a complete operator console or general selector language.
 
+Use `/place template demo:hut ~ ~ ~ clockwise_90 left_right` with local commands enabled to place `data/demo/structure/hut.nbt` from a configured data pack. Without coordinates the origin is the sender's block position. After the coordinates, choose `none`, `clockwise_90`, `180` or `counterclockwise_90`, then optionally `none`, `left_right` or `front_back`. Placement mirrors before rotating about the origin. Only full integrity is supported.
+
+Supply a gzip-compressed NBT structure for the world's data version with one palette, no entities and no block entity data. The supported set includes stone, cobblestone, planks, wool and logs with an explicit axis. Omitted cells and `structure_void` preserve existing blocks. Explicit air clears them. Circuit checks the entire transformed footprint before queuing writes, so even a gap that extends into an unreadable column can prevent placement. A queue confirmation reports the number of writes requested.
+
+Each side may span up to 48 blocks. The template decoder accepts at most 32,768 block entries, 2 MiB compressed and 4 MiB expanded. At startup Circuit examines up to 64 templates in resource name order and retains at most 131,072 writes across the index. An individual placement must fit `commandModificationBlockLimit`. A single function chain may queue up to 32,768 block writes in total.
+
 ## Configuration
 
 Pass a UTF-8 text file with `--config <path>`. Use one `key=value` per line. Blank lines and lines starting with `#` are ignored. Command-line values override the file. Additional `--data-pack` entries follow any packs in the file.

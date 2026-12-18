@@ -204,7 +204,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return calendar_command(sender, fields, out, engine);
     }
     const auto args = server::command_words(text);
-    if (!args.empty() && (args.front() == "function" || args.front() == "execute")) {
+    if (!args.empty() && (args.front() == "function" || args.front() == "execute" ||
+                          (args.size() >= 2 && args.front() == "place" && args[1] == "template"))) {
         const auto message = [&](std::string text, std::string_view color = "red") {
             out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(std::move(text), color)));
         };
