@@ -230,6 +230,12 @@ public:
         return seq;
     }
 
+    std::optional<gameplay::RandomSequence>
+    preview_random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
+        const auto& streams = o_.at(dimension()).sequences;
+        if (const auto it = streams.find(id); it != streams.end()) return it->second;
+        return gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_);
+    }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override {
         auto it = lv().sequences.find(id);
         if (it == lv().sequences.end())

@@ -49,8 +49,46 @@ CIRCUIT_TEST("birth preflight requires a representable next global ID for the en
     world.entity_namespace = entity::Uuid{30, 1};
     world.next_entity_id = 1;
     const entity::IdentityIndex index(world);
-    require(!index.can_birth({0}, 1) && !index.can_birth({1}, 0) && !index.can_birth({1}, 3), "invalid request");
+    require(!index.can_birth({0}, 1) && !index.can_birth({1}, 0) && !index.can_birth({1}, 4), "invalid request");
     require(!index.can_birth({UINT64_MAX}, 1) && !index.can_birth({UINT64_MAX - 1}, 2), "exhaustion");
     require(index.can_birth({UINT64_MAX - 1}, 1) && index.can_birth({UINT64_MAX - 2}, 2), "last available IDs");
+    require(index.can_birth({UINT64_MAX - 3}, 3) && !index.can_birth({UINT64_MAX - 2}, 3),
+            "a third identity also needs room for the following counter");
+}
+
+CIRCUIT_TEST("a chick, orb and egg preflight sees all earlier reservations and does not consume a partial group") {
+    constexpr entity::Uuid ns{56, 72};
+    const auto chick = candidates(ns, 6);
+    const auto orb = candidates(ns, 7);
+    const auto egg = candidates(ns, 8);
+    for (const auto* blocked : {&orb, &egg}) {
+        gameplay::WorldDump world;
+        world.entity_namespace = ns;
+        world.next_entity_id = 6;
+        auto& end = world.level(contracts::DimensionId::the_end);
+        for (std::size_t i = 0; i < blocked->size(); ++i) {
+            auto& cold = end.entities.emplace_back();
+            cold.id = {i + 1};
+            cold.uuid = (*blocked)[i];
+            cold.returns = true;
+        }
+        const auto available = blocked == &egg ? 2U : 1U;
+        const entity::IdentityIndex full(world);
+        require(full.can_birth({6}, available) && !full.can_birth({6}, available + 1) &&
+                !full.can_birth({6}, 3) && !full.entity_occupied(chick.front()), "cold entity collision");
+        end.entities.pop_back();
+        entity::IdentityIndex index(world);
+        index.begin(world);
+        require(index.can_birth({6}, 3) && !index.entity_occupied(blocked->back()), "fourth choice available");
+        const auto last = blocked->back();
+        require(index.admit(contracts::SetPlayerSlot{{last.high, last.low}, 36, {}}), "reserve final candidate");
+        require(!index.can_birth({6}, 3) && !index.entity_occupied(chick.front()) &&
+                !index.entity_occupied(orb.back()) && !index.entity_occupied(egg.back()),
+                "a failed later allocation must not leak any identities");
+        index.begin(world);
+        require(index.can_birth({6}, 3) && index.birth({6}) == chick.front() &&
+                index.birth({7}) == (blocked == &orb ? orb.back() : orb.front()) &&
+                index.birth({8}) == (blocked == &egg ? egg.back() : egg.front()), "ordinary allocation agrees");
+    }
 }
 } // namespace

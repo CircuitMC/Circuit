@@ -203,16 +203,17 @@ bool IdentityIndex::admit(const contracts::CommandBody& body) {
 }
 
 bool IdentityIndex::can_birth(contracts::EntityId first, unsigned count) const {
-    if (!count || count > 2 || !first.value || first.value > UINT64_MAX - count) return false;
-    // A calf can be followed by a single XP orb in the same serial root.
-    // Neither candidate may collide with a player, a cold entity or its peer.
-    std::optional<Uuid> calf;
+    std::array<Uuid, 3> chosen{};
+    if (!count || count > chosen.size() || !first.value || first.value > UINT64_MAX - count) return false;
+    // Check the same candidates as successive birth() calls, reserving
+    // their results only here until the whole group can be allocated.
     for (unsigned i = 0; i < count; ++i) {
+        const auto end = chosen.begin() + i;
         const auto candidate = birth_identity(namespace_, {first.value + i}, [&](Uuid u) {
-            return calf == u || entities_.contains(u) || players_.contains(u);
+            return std::find(chosen.begin(), end, u) != end || entities_.contains(u) || players_.contains(u);
         });
         if (!candidate) return false;
-        calf = candidate->uuid;
+        chosen[i] = candidate->uuid;
     }
     return true;
 }
