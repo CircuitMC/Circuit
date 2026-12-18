@@ -67,6 +67,7 @@ std::size_t cell_count(const std::vector<BlockState>& rows) {
 } // namespace
 
 std::expected<FlatRows, std::string> FlatRows::resolve(const Checkpoint& c, const FlatColumns& flat) {
+    if (flat.void_start_platform || flat.tree) return std::unexpected("flat feature storage is not active");
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
     if (!bundle) return std::unexpected("unknown flat terrain bundle");
     std::optional<DimensionId> previous;
