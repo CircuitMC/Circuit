@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "avatar_fixture.hpp"
+#include "../../src/view/title.hpp"
+#include <limits>
+
+namespace circuit::test::avatar {
+namespace {
+using protocol::nbt::Tag;
+using protocol::nbt::TagType;
+
+CIRCUIT_TEST("each title channel reaches the full audience before the sender receives a typed count") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, player_rules, nullptr, 0, true, {}, false, 2);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{8, 9}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        std::size_t offset{};
+        h.selected({});
+        h.selected(peer->id(), offset, {});
+        const std::vector channels{h.packet("system_chat"), h.packet("set_title_text"), h.packet("set_subtitle_text"),
+                                   h.packet("set_action_bar_text"), h.packet("set_titles_animation"), h.packet("clear_titles")};
+        const auto next = h.queue.next_admission();
+        std::vector<Bytes> self, expected;
+        const auto show = [&](std::string text, std::string key) {
+            h.command("title @a " + text);
+            auto title = view::title_update(h.wire, text).value();
+            self.push_back(title);
+            expected.push_back(std::move(title));
+            auto feedback = Tag::compound();
+            if (h.bundle.protocol == 769) feedback.set("with", Tag::int_array({2}));
+            else {
+                auto count = Tag::list(TagType::int_);
+                count.push(Tag::int_(2));
+                feedback.set("with", std::move(count));
+            }
+            feedback.set("translate", Tag::string("commands.title." + key + ".multiple"));
+            self.push_back(h.wire.system_chat(feedback));
+        };
+        show(R"(title "Shown")", "show.title");
+        show(R"(subtitle "Details")", "show.subtitle");
+        show(R"(actionbar "Tag")", "show.actionbar");
+        show("times 5t 1s 5t", "times");
+        show("clear", "cleared");
+        show("reset", "reset");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        require(h.selected(channels) == self && h.selected(peer->id(), offset, channels) == expected,
+                "receiver order and separate success messages");
+        h.tick();
+        require(h.queue.next_admission() == next && h.selected(channels).empty() &&
+                    h.selected(peer->id(), offset, channels).empty(), "no repeated projection at tick close");
+    }
+}
+
+CIRCUIT_TEST("broadcast text follows receiver preferences while filtered titles address one current player") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, true, {}, false, 2);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{8, 9}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        std::size_t offset{};
+        h.selected({});
+        h.selected(peer->id(), offset, {});
+        const std::vector channels{h.packet("system_chat"), h.packet("set_title_text")};
+        const auto before = h.queue.next_admission();
+        const auto issue = [&] {
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+        };
+        h.command(R"(tellraw @a "All")");
+        h.command(R"(tellraw @a[name=!Alice] "Except me")");
+        issue();
+        const auto both = h.wire.system_chat(Tag::string("All"));
+        require(h.selected(channels) == std::vector<Bytes>{both} &&
+                    h.selected(peer->id(), offset, channels) ==
+                        std::vector<Bytes>{both, h.wire.system_chat(Tag::string("Except me"))}, "one copy per recipient");
+        h.network.receive(peer->id(), h.play("client_information").string("en_us").i8(2).varint(2)
+                           .boolean(true).u8(127).varint(1).boolean(false).boolean(true).varint(0).take());
+        issue();
+        h.command(R"(tellraw @a "Hide")");
+        h.command(R"(title @a[name=bob] title "Shown")");
+        issue();
+        const auto sender = h.selected(channels);
+        const auto shown = view::title_update(h.wire, R"(title "Shown")").value();
+        require(sender.size() == 2 && sender.front() == h.wire.system_chat(Tag::string("Hide")) &&
+                    h.selected(peer->id(), offset, channels) == std::vector<Bytes>{shown}, "hidden chat retains the HUD");
+        h.command(R"(title bob title "Shown")");
+        issue();
+        require(h.selected(channels) == std::vector<Bytes>{sender.back()} &&
+                    h.selected(peer->id(), offset, channels) == std::vector<Bytes>{shown}, "one match uses a named confirmation");
+        h.command("title @a[name=missing] title \"ignored\"");
+        h.command("tellraw @a {}");
+        issue();
+        const auto errors = h.selected(channels);
+        require(errors.size() == 3 && h.selected(peer->id(), offset, channels).empty() &&
+                    h.queue.next_admission() == before, "errors never broadcast or advance simulation");
+    }
+}
+} // namespace
+} // namespace circuit::test::avatar

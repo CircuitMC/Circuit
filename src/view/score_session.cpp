@@ -58,13 +58,18 @@ void Sessions::score_read(Peer target, net::Outbox& out, const server::ScoreQuer
     score_reply(target, out, std::move(text));
 }
 
-void Sessions::read_hud(Peer sender, server::ScoreQuery query, net::Outbox& out) {
-    if (score_requests_.empty() && bar_requests_.empty()) return score_read(sender, out, query);
+void Sessions::read_hud(Peer sender, HudQuery query, net::Outbox& out) {
+    if (score_requests_.empty() && bar_requests_.empty()) return reply_hud(sender, query, out);
     // Reads never predict an earlier command. Attach them to its verdict and
     // keep their receive order, including multiple reads at the same boundary.
     const auto prior = std::max(score_requests_.empty() ? 0 : score_requests_.back().admission,
                                 bar_requests_.empty() ? 0 : bar_requests_.back().admission);
     score_requests_.push_back({prior, sender, std::move(query)});
+}
+
+void Sessions::reply_hud(Peer sender, const HudQuery& query, net::Outbox& out) {
+    if (const auto* score = std::get_if<server::ScoreQuery>(&query)) return score_read(sender, out, *score);
+    if (sender && players_.contains(*sender)) bar_matches(*sender, std::get<BarCompletion>(query), out);
 }
 
 void Sessions::console_score(std::string_view command, net::Outbox& out) {
@@ -154,7 +159,7 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
                 score_requests_.pop_front();
                 continue;
             }
-            if (request.query) score_read(request.sender, out, *request.query);
+            if (request.query) reply_hud(request.sender, *request.query, out);
             else if constexpr (board) {
                 if (!update.result) score_reply(request.sender, out, message(update.result.error()), true);
                 else score_reply(request.sender, out, std::format("Scoreboard command result {}", *update.result));

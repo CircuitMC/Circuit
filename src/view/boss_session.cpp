@@ -3,6 +3,7 @@
 #include "bossbar.hpp"
 #include "command_feedback.hpp"
 #include <algorithm>
+#include <array>
 #include <random>
 #include <stdexcept>
 
@@ -53,6 +54,61 @@ void Sessions::bar_join(const Player& player, net::Outbox& out) {
         const auto packet = boss_join(wire_, bar_display(key), bar, player.key());
         out.send(player.id, packet.value());
     }
+}
+
+void Sessions::complete_command(net::ConnId sender, const server::Wire::Completion& input, net::Outbox& out) {
+    const auto empty = [&] { out.send(sender, wire_.suggestions(input.transaction, 0, 0, {})); };
+    if (!config_.allow_local_commands || score_requests_.size() >= score_reply_limit) return empty();
+
+    std::string_view token = input.text;
+    if (token.starts_with('/')) token.remove_prefix(1);
+    if (token.starts_with("bossbar set ")) token.remove_prefix(sizeof("bossbar set ") - 1);
+    else if (token.starts_with("bossbar remove ")) token.remove_prefix(sizeof("bossbar remove ") - 1);
+    else return empty();
+
+    // Only the id arguments ask the server for matches. Never retain an
+    // arbitrary client string across a long freeze or expose a pending write.
+    if (token.size() > contracts::max_boss_id_bytes ||
+        token.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-:/") != token.npos)
+        return empty();
+    const auto start = static_cast<std::int32_t>(input.text.size() - token.size());
+    read_hud(sender, BarCompletion{input.transaction, start, std::string(token)}, out);
+}
+
+void Sessions::bar_matches(net::ConnId sender, const BarCompletion& query, net::Outbox& out) const {
+    // Resource names are ASCII. Fold the search term but suppress a complete
+    // match only when the original input already has the canonical spelling.
+    std::array<char, contracts::max_boss_id_bytes> lower;
+    std::ranges::transform(query.prefix, lower.begin(), [](char c) {
+        return static_cast<char>(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c);
+    });
+    const std::string_view prefix(lower.data(), query.prefix.size());
+    const auto matches = [prefix](std::string_view text) {
+        while (!text.starts_with(prefix)) {
+            const auto pos = text.find_first_of("_./");
+            if (pos == text.npos) return false;
+            text.remove_prefix(pos + 1);
+        }
+        return true;
+    };
+
+    // The map is already ordered by canonical id. An unqualified prefix
+    // also searches paths in the default namespace.
+    std::array<std::string_view, gameplay::BossBars::max_bars> choices;
+    std::size_t count{};
+    for (const auto& [name, bar] : bars_.entries()) {
+        if (query.prefix == name) continue;
+        const std::string_view id = name;
+        const auto colon = id.find(':');
+        if (prefix.contains(':') ? matches(id) :
+            matches(id.substr(0, colon)) || (id.starts_with("minecraft:") && matches(id.substr(colon + 1))))
+            choices[count++] = id;
+    }
+    // Accepted tokens and the command prefix are ASCII, so byte offsets
+    // and UTF-16 indices agree. The empty response always has range 0..0.
+    const auto length = static_cast<std::int32_t>(prefix.size());
+    out.send(sender, wire_.suggestions(query.transaction, count ? query.start : 0, count ? length : 0,
+                                       std::span{choices}.first(count)));
 }
 
 void Sessions::bar_command(const Player& sender, std::string_view text, net::Outbox& out) {

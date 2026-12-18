@@ -14,6 +14,7 @@
 #include <random>
 #include <string>
 #include <tuple>
+#include <variant>
 
 namespace circuit::server { struct ServerData; }
 
@@ -21,9 +22,11 @@ namespace circuit::view {
 
 struct AvatarView;
 namespace ignition { struct Groups; }
+enum class HudCommands { disabled, basic, with_completions };
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
                                             std::optional<std::uint8_t> difficulty = {}, bool include_seed = false,
-                                            bool include_targets = false, bool include_scores = false);
+                                            bool include_targets = false, bool include_scores = false,
+                                            HudCommands hud = HudCommands::disabled);
 
 // Overworld play sessions owned by the simulation thread. The caller owns
 // the command queue, chooses when to advance, and flushes the outbox.
@@ -187,7 +190,15 @@ private:
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
-    void read_hud(std::optional<net::ConnId>, server::ScoreQuery, net::Outbox&);
+    struct BarCompletion {
+        std::int32_t transaction, start;
+        std::string prefix;
+    };
+    using HudQuery = std::variant<server::ScoreQuery, BarCompletion>;
+    void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&);
+    void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&);
+    void complete_command(net::ConnId, const server::Wire::Completion&, net::Outbox&);
+    void bar_matches(net::ConnId, const BarCompletion&, net::Outbox&) const;
     void score_command(std::optional<net::ConnId>, std::string_view, net::Outbox&);
     [[nodiscard]] protocol::Uuid bar_display(const std::string& key);
     void bar_join(const Player&, net::Outbox&);
@@ -464,7 +475,7 @@ private:
     struct ScoreRequest {
         std::uint64_t admission;
         std::optional<net::ConnId> sender;
-        std::optional<server::ScoreQuery> query;
+        std::optional<HudQuery> query;
         bool silent{}; // shared ordering point for a function's writes
     };
     std::optional<server::ScoreProjection> scores_;
