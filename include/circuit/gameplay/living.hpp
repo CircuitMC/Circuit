@@ -28,6 +28,25 @@ struct LivingState {
 
 // Presence determines whether a player is in the world. The avatar keeps
 // their last location and the counters needed to continue after a restore.
+// A contact sampled at the end of an avatar turn is consumed at the
+// following turn. The charging delay survives a short break in contact.
+struct PlayerPortalState {
+    static constexpr std::uint8_t cooldown_ticks = 10;
+    std::int32_t charge{};
+    std::uint8_t cooldown{};
+    std::optional<contracts::BlockPos> nether_entry{};
+    bool end_entry{};
+    [[nodiscard]] bool active() const noexcept { return charge || cooldown || nether_entry || end_entry; }
+    [[nodiscard]] bool valid(contracts::DimensionId dimension) const noexcept;
+    bool operator==(const PlayerPortalState&) const = default;
+};
+
+struct DeathLocation {
+    contracts::DimensionId dimension{};
+    contracts::BlockPos position{};
+    bool operator==(const DeathLocation&) const = default;
+};
+
 struct PlayerAvatar {
     LivingState living;
     contracts::DimensionId dimension{contracts::DimensionId::overworld};
@@ -39,6 +58,12 @@ struct PlayerAvatar {
     std::int32_t food{20};
     float saturation{5.0f}, exhaustion{};
     std::int32_t food_timer{};
+    PlayerPortalState portal{};
+    std::optional<DeathLocation> last_death{};
+    bool awaiting_credits{}, seen_credits{};
+    [[nodiscard]] bool has_travel_data() const noexcept {
+        return portal.active() || last_death.has_value() || awaiting_credits || seen_credits;
+    }
     bool operator==(const PlayerAvatar&) const = default;
 };
 

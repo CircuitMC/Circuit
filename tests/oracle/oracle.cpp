@@ -334,7 +334,7 @@ void Oracle::restore(const WorldDump& state) {
                 if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) bad("invalid item portal state");
             }
         }
-    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle_.rules->id))) bad("player avatar");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle_.rules->id), bundle_.rules->id == contracts::portal_rules)) bad("player avatar");
     if (contracts::persistent_rules(bundle_.rules->id)) identities_.emplace(state);
     else if (state.has_entity_identity()) bad("persistent entity identities require newer rules");
     time_ = state.time;
@@ -390,7 +390,8 @@ void Oracle::restore(const WorldDump& state) {
             if ((c.level == ChunkLevel::unloaded && c.resumes != 0) || (c.level != ChunkLevel::unloaded && c.saved_at != 0))
                 bad("chunk reload ticks");
             if (c.level != status_of(c.load)) bad("chunk status and load level disagree");
-            ChunkInfo info{contracts::Generation{c.generation}, c.level, {c.load, c.simulation}, c.saved_at, c.resumes};
+            if (!c.biomes.accepts(l.dimension)) bad("biomes for another dimension");
+            ChunkInfo info{contracts::Generation{c.generation}, c.level, {c.load, c.simulation}, c.saved_at, c.resumes, c.biomes};
             if (!lv.chunks.emplace(c.pos, info).second) bad("duplicate column");
         }
         const auto column = [&](BlockPos p) {
@@ -801,7 +802,8 @@ void Oracle::apply_levels(DimensionId level) {
                     ++y;
                 }
             }
-            lv.chunks[c] = {generation, want, levels, 0, resumes};
+            auto& arriving = lv.chunks[c];
+            arriving = {generation, want, levels, 0, resumes, arriving.biomes};
             ++lv.light_version;
             ctx_->record(TraceKind::chunk_loaded, origin, generation.value, static_cast<std::uint64_t>(want), 0);
         } else if (want == ChunkLevel::unloaded) {
@@ -1030,7 +1032,7 @@ WorldDump Oracle::dump() const {
             l.chunks.push_back({c, info.generation.value, info.level,
                                 info.level == ChunkLevel::unloaded ? contracts::unloaded_level : info.levels.load,
                                 info.level == ChunkLevel::unloaded ? contracts::unloaded_level : info.levels.simulation,
-                                info.level == ChunkLevel::unloaded ? info.saved_at : 0, info.resumes > time_ ? info.resumes : 0});
+                                info.level == ChunkLevel::unloaded ? info.saved_at : 0, info.resumes > time_ ? info.resumes : 0, info.biomes});
         for (const auto& [p, s] : lv.blocks) l.blocks.push_back({p, s.raw()});
         for (const auto& [p, be] : lv.block_entities) l.block_entities.push_back({p, be});
         for (const auto& [id, e] : lv.entities) l.entities.push_back(e);

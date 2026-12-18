@@ -182,7 +182,7 @@ void StrictWorld::restore(const WorldDump& state) {
                 if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) invalid("invalid item portal state");
             }
         }
-    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id))) invalid("player avatar");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id), bundle().rules->id == contracts::portal_rules)) invalid("player avatar");
     if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);
         header.entity_namespace = identities->world_namespace();

@@ -212,6 +212,7 @@ ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, 
         constexpr auto bound = contracts::world_border / 16;
         if (record.pos.x < -bound || record.pos.x >= bound || record.pos.z < -bound || record.pos.z >= bound)
             throw std::invalid_argument("column outside world border");
+        if (!record.biomes.accepts(dimension_)) throw std::invalid_argument("biomes for another dimension");
         if (record.level != gameplay::status_of(record.load)) throw std::invalid_argument("inconsistent load level");
         auto [it, inserted] = columns_.try_emplace(record.pos);
         if (!inserted) throw std::invalid_argument("duplicate column");
@@ -419,7 +420,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
             for (auto& entity : column.payload->entities) entity->returns = now + gameplay::entity_return;
             if (!column.payload->entities.empty()) returning_.insert(pos);
         }
-        record = {pos, generation->value, next, levels.load, levels.simulation, 0, now + gameplay::reload_resume};
+        record = {pos, generation->value, next, levels.load, levels.simulation, 0, now + gameplay::reload_resume, record.biomes};
         resumes_.emplace(record.resumes, pos);
         return;
     }
@@ -432,7 +433,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         returning_.erase(pos);
         if (column.payload)
             for (auto& entity : column.payload->entities) entity->returns = 0;
-        record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, live_columns ? now : now + 1, 0};
+        record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, live_columns ? now : now + 1, 0, record.biomes};
     } else {
         record.level = next;
         record.load = levels.load;

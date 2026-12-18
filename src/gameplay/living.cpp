@@ -136,6 +136,14 @@ bool valid(const LivingState& s) {
 }
 
 bool valid(const PlayerAvatar& p) {
+    if (!p.portal.valid(p.dimension)) return false;
+    if (p.awaiting_credits && (p.dimension != contracts::DimensionId::the_end || p.living.dead || p.portal.active()))
+        return false;
+    if (p.last_death) {
+        const auto& d = *p.last_death;
+        if (!contracts::valid_dimension(static_cast<std::uint8_t>(d.dimension)) ||
+            !contracts::within_border(d.position) || d.position.y < -4096 || d.position.y > 4096) return false;
+    }
     return valid(p.living) && static_cast<unsigned>(p.dimension) < contracts::dimension_count && contracts::within_border(p.position) &&
            std::abs(p.position.y) <= 4096 && std::isfinite(p.yaw) && p.pitch >= -90 && p.pitch <= 90 && mode(p.game_mode) && p.held < 9 &&
            std::isfinite(p.fall_distance) && p.fall_distance >= 0 && p.food >= 0 && p.food <= 20 &&

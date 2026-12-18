@@ -108,6 +108,8 @@ public:
         std::int32_t number{1};
         std::uint8_t chat_visibility{};
         std::uint32_t chat_index{}; // per connection, only on protocol 772
+        // Position, tracking and the current view ticket share one dimension.
+        contracts::DimensionId dimension{contracts::DimensionId::overworld};
         [[nodiscard]] contracts::PlayerKey key() const { return {profile.uuid.high, profile.uuid.low}; }
     };
 

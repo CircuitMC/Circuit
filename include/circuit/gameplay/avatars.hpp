@@ -6,7 +6,7 @@
 
 namespace circuit::gameplay {
 // Presence is the active, per-level projection of the durable player.
-[[nodiscard]] bool valid_avatars(const WorldDump&, bool players);
+[[nodiscard]] bool valid_avatars(const WorldDump&, bool players, bool travel = false);
 [[nodiscard]] bool avatar_input(const contracts::CommandBody&);
 // Sample pose and equipment at a tick boundary from the same state
 // a restore would see. Commands may move a ceiling or swap a helmet.

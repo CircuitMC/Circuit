@@ -95,6 +95,7 @@ private:
         gameplay::ChunkLevels levels;
         contracts::Tick saved_at{}; // unloaded: the tick from which its pending ticks wait
         contracts::Tick resumes{};  // loaded: scheduled ticks and block entities run from this tick
+        gameplay::ColumnBiomes biomes{};
     };
     using TickKey = std::pair<contracts::BlockPos, gameplay::BlockType>;
     // One level's state: plain global containers, as the serial order sees them.

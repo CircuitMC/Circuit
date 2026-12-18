@@ -212,4 +212,90 @@ CIRCUIT_TEST("a cold item return affects only its own column and survives genera
         require(final.columns == first.columns && final.bytes == first.bytes, "old layout after the last return");
     }
 }
+
+CIRCUIT_TEST("a pending Nether crossing saves the contacted cell in either source dimension") {
+    for (auto id : releases) for (auto dim : {ow, DimensionId::the_nether}) {
+        auto c = sample(id);
+        auto& l = c.state.level(end_level);
+        l.dimension = dim;
+        l.chunks.pop_back();
+        l.entities.pop_back();
+        const ChunkKey key{dim, {}};
+        auto& p = l.entities.front().item().portal;
+        const auto plain = storage::encode_checkpoint(c);
+        const auto original = saving_format(c).value();
+        const auto old_column = encode_column(l, 55);
+        const auto before = digest(c.state);
+        p.nether_entry = BlockPos{1, 42, 1};
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto encoded = encode_column(l, 55);
+        require(bytes.at(11) == std::byte{73} && bytes.at(15) == std::byte{62} &&
+                encoded.at(11) == std::byte{73} && encoded.at(15) == std::byte{62},
+                "both storage paths require portal state and the new extension");
+        require(storage::decode_checkpoint(bytes) == c && decode_column(encoded, key, 55) == l &&
+                before != digest(c.state), "a pending crossing keeps the original block");
+        const auto active = digest(c.state);
+        ++p.nether_entry->x;
+        require(active != digest(c.state), "a different entry changes the deterministic digest");
+        --p.nether_entry->x;
+        bool refused = false;
+        try { (void)encode_header(c, original); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "cannot discard an entry using the older layout");
+        for (auto first : {8, 12}) {
+            auto altered = encoded;
+            altered.erase(altered.begin() + first, altered.begin() + first + 4);
+            require(!decode_column(altered, key, 55), "neither extension can be removed");
+        }
+        auto duplicated = bytes;
+        duplicated.insert(duplicated.begin() + 8, bytes.begin() + 8, bytes.begin() + 12);
+        require(!storage::decode_checkpoint(reseal(duplicated)), "cannot repeat the Nether marker");
+        const auto reject = [&](auto change) {
+            auto bad = c;
+            change(bad, bad.state.level(dim).entities.front().item().portal);
+            require(!saving_format(bad), "reject an impossible contact");
+        };
+        reject([](auto& w, auto&) { w.rules_id = player_rules; });
+        reject([](auto&, auto& state) { state.cooldown = 300; });
+        reject([](auto&, auto& state) { state.pending = true; });
+        reject([](auto&, auto& state) { state.returning = true; });
+        reject([](auto&, auto& state) { state.nether_entry->x = 1000; });
+        reject([](auto&, auto& state) { state.nether_entry->z = 30'000'000; });
+        reject([](auto&, auto& state) { state.nether_entry->y = -65; });
+        p = {};
+        require(storage::encode_checkpoint(c) == plain && encode_column(l, 55) == old_column &&
+                digest(c.state) == before, "without a crossing both byte streams are unchanged");
+        p.cooldown = 300;
+        const auto cooled = storage::encode_checkpoint(c);
+        require(cooled.at(11) == (dim == ow ? std::byte{62} : std::byte{73}) &&
+                storage::decode_checkpoint(cooled) == c, "only the Nether needs new cooldown semantics");
+        if (dim != ow) reject([](auto& w, auto&) { w.rules_id = player_rules; });
+    }
+}
+
+CIRCUIT_TEST("Nether markers agree with the assembled generation including cold columns") {
+    for (auto id : releases) {
+        auto c = sample(id);
+        auto& l = c.state.level(end_level);
+        l.dimension = DimensionId::the_nether;
+        l.entities.back().item().portal = {};
+        const ChunkKey key{l.dimension, {}};
+        MemoryFilesystem fs;
+        std::set<std::string> damaged;
+        const auto stage = [&](const ColumnIndex& old, const std::set<ChunkKey>* dirty) {
+            return stage_columns(fs, root, 1, c, old, dirty, damaged).value();
+        };
+        const auto first = stage({}, nullptr);
+        l.entities.front().item().portal.nether_entry = BlockPos{1, 42, 1};
+        const std::set<ChunkKey> dirty{key};
+        const auto next = stage(first.columns, &dirty);
+        ColumnIndex index;
+        bool unsupported{};
+        const auto loaded = load_columns(fs, root, 1, next.bytes, 55, index, unsupported, damaged);
+        require(loaded && *loaded == c && !unsupported && damaged.empty() &&
+                index.at(key) != first.columns.at(key) &&
+                index.at({l.dimension, {1, 0}}) == first.columns.at({l.dimension, {1, 0}}),
+                "only the crossing column must acquire new bytes");
+    }
+}
 } // namespace

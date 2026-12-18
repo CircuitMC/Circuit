@@ -28,6 +28,9 @@ constexpr std::int32_t mobile_cows_format = 69;
 constexpr std::int32_t boss_order_format = 70;
 constexpr std::int32_t sheep_activity_format = 71;
 constexpr std::int32_t chicken_activity_format = 72;
+constexpr std::int32_t nether_items_format = 73;
+constexpr std::int32_t column_biomes_format = 75;
+constexpr std::int32_t avatar_travel_format = 77;
 
 // Version gates use the base beneath the optional markers.
 // Migration proofs must match the outermost version.
@@ -50,12 +53,18 @@ struct CheckpointFormat {
     bool boss_order{};
     bool sheep_activity{};
     bool chicken_activity{};
+    bool nether_items{};
+    bool column_biomes{};
+    bool avatar_travel{};
     [[nodiscard]] bool extended() const {
         return rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding
             || item_portals || cow_activity || item_no_gravity || item_return || tick_targets || scoreboard || bossbars || mobile_cows
-            || boss_order || sheep_activity || chicken_activity;
+            || boss_order || sheep_activity || chicken_activity || nether_items || column_biomes || avatar_travel;
     }
     [[nodiscard]] std::int32_t wire() const {
+        if (avatar_travel) return avatar_travel_format;
+        if (column_biomes) return column_biomes_format;
+        if (nether_items) return nether_items_format;
         if (chicken_activity) return chicken_activity_format;
         if (sheep_activity) return sheep_activity_format;
         if (boss_order) return boss_order_format;
@@ -76,9 +85,9 @@ struct CheckpointFormat {
     }
     [[nodiscard]] bool valid() const {
         if (mobile_cows && !cow_activity) return false;
-        if (item_return && !item_portals) return false;
+        if ((item_return || nether_items) && !item_portals) return false;
         if ((feeding || cow_activity || sheep_activity || chicken_activity) && !animals) return false;
-        if (animals || summoned_items || pending_hoppers || item_portals || item_no_gravity || tick_targets || scoreboard || bossbars || boss_order)
+        if (avatar_travel || column_biomes || animals || summoned_items || pending_hoppers || item_portals || item_no_gravity || tick_targets || scoreboard || bossbars || boss_order)
             return base == player_format;
         return base >= (extended() ? legacy_format : 1) && base <= player_format;
     }

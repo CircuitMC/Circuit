@@ -54,10 +54,23 @@ Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, con
 }
 } // namespace
 
-bool valid_avatars(const WorldDump& state, bool players) {
+bool PlayerPortalState::valid(contracts::DimensionId dim) const noexcept {
+    if (!contracts::valid_dimension(static_cast<std::uint8_t>(dim)) || charge < 0 || cooldown > cooldown_ticks)
+        return false;
+    if (cooldown) return !charge && !nether_entry && !end_entry;
+    if (end_entry) return !charge && !nether_entry && dim != contracts::DimensionId::the_nether;
+    if (dim == contracts::DimensionId::the_end) return !nether_entry && !charge;
+    if (!nether_entry) return true;
+    if (!contracts::within_border(*nether_entry)) return false;
+    return dim == contracts::DimensionId::overworld ? nether_entry->y >= -64 && nether_entry->y < 320
+                                                    : nether_entry->y >= 0 && nether_entry->y < 256;
+}
+
+bool valid_avatars(const WorldDump& state, bool players, bool travel) {
     std::map<PlayerKey, const PlayerAvatar*> by_key;
     for (const auto& inv : state.players) {
         if (!inv.avatar) continue;
+        if (!travel && inv.avatar->has_travel_data()) return false;
         if (!players || inv.player == PlayerKey{} || !living::valid(*inv.avatar) ||
             !by_key.emplace(inv.player, &*inv.avatar).second) return false;
     }

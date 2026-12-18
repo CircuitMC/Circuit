@@ -520,6 +520,9 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
     if (column.dimension != DimensionId::overworld || column.chunks.size() != 1 || !valid_record(column.chunks.front(), now_) ||
         !fits(count) || !column.block_entities.empty() || !column.entities.empty() ||
         !column.turn_offs.empty()) return false;
+    // A generator proof covers only the configured biome source. Even a
+    // biome-only edit owns its column until the override is removed.
+    if (column.chunks.front().biomes) return false;
     const bool pending = !column.ticks.empty();
     if (pending && (!leaves || (!grove_ && tree_.empty()) ||
                     leaves->ticks.size() > max_leaf_entries ||
@@ -615,7 +618,7 @@ Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& 
         return std::unexpected("invalid flat column count");
     std::optional<contracts::ChunkPos> previous;
     for (const auto& record : records) {
-        if (!valid_record(record, now_) || (previous && *previous >= record.pos))
+        if (record.biomes || !valid_record(record, now_) || (previous && *previous >= record.pos))
             return std::unexpected("invalid or unsorted flat column");
         // Reserve ownership for checking waiting entities. No external
         // reference is borrowed or retained for an inline record.

@@ -39,7 +39,10 @@ CIRCUIT_TEST("an End return is distinct from entry, cooldown and every legacy it
     using circuit::contracts::DimensionId;
     constexpr auto end = DimensionId::the_end;
     constexpr auto surface = DimensionId::overworld;
-    static_assert(sizeof(ItemPortalState) == 8);
+    // Preserve the eight-byte legacy fields plus the optional contact.
+    // Items must still fit the existing entity variant without growing it.
+    static_assert(sizeof(ItemPortalState) == 8 + sizeof(std::optional<circuit::contracts::BlockPos>));
+    static_assert(sizeof(ItemPayload) <= sizeof(AnimalPayload));
     auto item = of(EntityKind::item);
     item.item().portal = {false, 0, true};
     const auto& back = item.item().portal;
@@ -182,7 +185,7 @@ CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat che
         const auto k = static_cast<EntityKind>(i);
         const auto& d = *entity_descriptor(k);
         auto e = of(k);
-        const auto version = k == EntityKind::item ? 6 : k == EntityKind::cow ? 4 : animal_species(k) ? 5 : 1;
+        const auto version = k == EntityKind::item ? 7 : k == EntityKind::cow ? 4 : animal_species(k) ? 5 : 1;
         require(d.kind == k && d.payload_version == version && d.tick && d.width > 0 && d.height > 0 &&
                 !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
         Entity copy;
