@@ -349,6 +349,18 @@ public:
     Bytes title_text(TitlePart part, const protocol::nbt::Tag& text) const;
     Bytes title_times(std::int32_t fade_in, std::int32_t stay, std::int32_t fade_out) const;
     Bytes clear_titles(bool reset_times) const;
+    enum class BossColor { pink, blue, red, green, yellow, purple, white };
+    enum class BossOverlay { progress, notched_6, notched_10, notched_12, notched_20 };
+    struct BossFlags {
+        bool darken_screen{}, play_music{}, create_fog{};
+    };
+    Bytes boss_add(Uuid id, const protocol::nbt::Tag& name, float progress,
+                   BossColor color, BossOverlay overlay, BossFlags flags) const;
+    Bytes boss_remove(Uuid id) const;
+    Bytes boss_progress(Uuid id, float progress) const;
+    Bytes boss_name(Uuid id, const protocol::nbt::Tag& name) const;
+    Bytes boss_style(Uuid id, BossColor color, BossOverlay overlay) const;
+    Bytes boss_flags(Uuid id, BossFlags flags) const;
     // Offline player message. Supply the broadcast time and the receiving
     // connection's delivery index (only protocol 772 writes that index).
     Bytes player_chat(Uuid sender, std::string_view text, const protocol::nbt::Tag& display_name,
