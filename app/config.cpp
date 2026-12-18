@@ -132,6 +132,7 @@ struct FlatSettings {
     gameplay::FlatLayers layers;
     std::string biome;
     std::optional<gameplay::VoidPreset> void_preset{};
+    bool features{};
 };
 
 FlatSettings parse_flat_settings(std::string_view text) {
@@ -157,12 +158,13 @@ FlatSettings parse_flat_settings(std::string_view text) {
     const bool structures = json->find("structure_overrides") != nullptr;
     if (json->members().size() != (structures ? 5u : 4u))
         throw std::invalid_argument("unexpected or duplicate flat generator setting");
-    if (field(*json, "lakes", Json::Kind::boolean).as_bool() || field(*json, "features", Json::Kind::boolean).as_bool() ||
+    const bool features = field(*json, "features", Json::Kind::boolean).as_bool();
+    if (field(*json, "lakes", Json::Kind::boolean).as_bool() ||
         (structures && !field(*json, "structure_overrides", Json::Kind::array).items().empty()))
-        throw std::invalid_argument("flat generation does not support lakes, features or structures");
+        throw std::invalid_argument("flat generation does not support lakes or structures");
     if (layers.empty()) {
         if (biome != "minecraft:the_void") throw std::invalid_argument("empty layers require minecraft:the_void");
-        return {{}, biome, gameplay::VoidPreset{structures}};
+        return {{}, biome, gameplay::VoidPreset{structures, features}};
     }
     if (!structures) throw std::invalid_argument("positive flat layers require empty structure_overrides");
     gameplay::FlatLayers result;
@@ -174,7 +176,7 @@ FlatSettings parse_flat_settings(std::string_view text) {
         if (height < 1 || height > INT32_MAX) throw std::invalid_argument("flat layer height outside supported range");
         result.push_back({block, static_cast<std::int32_t>(height)});
     }
-    return {std::move(result), biome};
+    return {std::move(result), biome, {}, features};
 }
 
 entity::Uuid world_namespace(const std::string& text) {
@@ -285,6 +287,7 @@ void Config::set(std::string_view key, const std::string& value) {
         flat_layers = std::move(settings.layers);
         flat_biome = std::move(settings.biome);
         void_preset = settings.void_preset;
+        flat_features = settings.features;
     } else if (key == "seed" || key == "level-seed") {
         const auto source = key == "seed" ? SeedSource::numeric : SeedSource::level;
         if (seed_source != SeedSource::implicit && seed_source != source)
@@ -307,12 +310,14 @@ const contracts::VersionBundle& Config::bundle() const {
                                            : contracts::BundleRegistry::select_for_simulation(version);
     if (!selected) throw std::invalid_argument("no executable rules for " + version);
     const auto& b = **selected;
+    if (flat_features && (packs.packs.empty() || flat_layers.empty() || flat_layers.back().block != "minecraft:dirt" ||
+                          void_preset || !builtin_pack.empty()))
+        throw std::invalid_argument("flat tree features require a data pack and a dirt surface");
     if (flat_type != (void_preset || !flat_layers.empty()))
         throw std::invalid_argument("level-type=minecraft:flat and generator-settings must be specified together");
     if (!flat_type && flat_biome != "minecraft:plains")
         throw std::invalid_argument("a non-default biome requires explicit generator settings");
     if (flat_type) {
-        if (void_preset && void_preset->start_platform) throw std::invalid_argument("void platform is not active");
         if (void_preset && (!flat_layers.empty() || flat_biome != "minecraft:the_void"))
             throw std::invalid_argument("invalid empty generator");
         if (!known_flat_biome(b, flat_biome)) throw std::invalid_argument("unknown flat biome for " + version);

@@ -190,7 +190,15 @@ level-type=minecraft:flat
 generator-settings={"biome":"minecraft:the_void","lakes":false,"features":false,"layers":[]}
 ```
 
-There is no platform under the spawn position. The [Anvil conversion API](VOID_PRESET.md) preserves this generator. The optional `"structure_overrides":[]` is preserved when supplied. A positive layer list in the same biome continues to generate blocks. Leave out `floor-y` and use the standard client registry layout as for other non-plains worlds. Existing columns retain their edits. Reopening without generator settings restores the saved choice. Supplying a different layer list or changing the presence of the structure list conflicts with that choice.
+The example has no platform under the spawn position. Set `"features":true` in that same zero-layer preset to start on a 33 × 33 stone platform with a cobblestone center at (8, −61, 8). The spawn position is (0, −60, 0). Each new column generates only its own portion. Removing part of the platform and revisiting the column preserves the edit. The platform uses server metadata version 9 and requires a reader supporting that version. A completely empty preset keeps version 8. Switching features on an existing world is rejected.
+
+The [Anvil conversion API](VOID_PRESET.md) preserves this generator. The optional `"structure_overrides":[]` is preserved when supplied. A positive layer list in the same biome continues to generate blocks. Leave out `floor-y` and use the standard client registry layout as for other non-plains worlds. Existing columns retain their edits. Reopening without generator settings restores the saved choice. Supplying a different layer list or changing the presence of the structure list conflicts with that choice.
+
+### Trees on a flat surface
+
+A layered preset with `"features":true` requires an explicit data pack, an empty structure list and a top layer of dirt. The selected biome must have exactly one vegetation feature and no other decorations. The placement uses the world surface heightmap at the column origin. Circuit accepts straight trunks of fixed or seed-dependent height, a fancy crown, simple providers for upright oak or birch logs and unmodified oak or birch leaves, and no decorators. Other placement or feature combinations fail at startup.
+
+Each column receives its part of every touching crown, including the leaves of trees rooted in columns that have never loaded. The initial spawn is just above the crown at the origin. Leaves start with their final distance from a log. This omits the transient decay distances and scheduled leaf updates seen during initial generation on the reference servers. Generator data stays separate from edits. Use the same data pack stack on every open. The minimum trunk height is three blocks. The maximum height, including both optional increments, is 16. Set the two nonnegative integer bounds on the straight trunk placer with `height_rand_a` and `height_rand_b`. A tree has the same height whichever side of the border loads first. Native saves use server metadata version 10 for fixed trees and 11 for varying heights. Anvil conversion of these data pack worlds is unavailable.
 
 ## Saves and entity IDs
 

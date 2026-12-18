@@ -164,7 +164,15 @@ CIRCUIT_TEST("empty void settings keep optional structures separate from a posit
             invalid("minecraft:the_void", "minecraft:plains");
             invalid("minecraft:the_void", "minecraft:desert");
             invalid(R"("lakes":false,)", "");
-            invalid(R"("features":false)", R"("features":true)");
+            auto platform = preset;
+            platform.replace(platform.find(R"("features":false)"), 16, R"("features":true)");
+            const auto with_feature = app::parse_config(type + generator(platform) + release);
+            require(with_feature.bundle().id == id && with_feature.void_preset == gameplay::VoidPreset{explicit_list, true},
+                    "features enable the start platform for empty layers");
+            platform.insert(platform.rfind(']'), R"({"height":1,"block":"minecraft:stone"})");
+            reject(type + generator(platform) + release);
+            invalid(R"("features":false)", R"("features":1)");
+            invalid(R"("features":false)", R"("features":"true")");
             invalid(R"("layers":[])", R"("layers":null)");
             invalid(R"("layers":[])", R"("layers":[],"layers":[])");
             invalid(R"("layers":[])", R"("layers":[],"other":[])");

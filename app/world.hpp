@@ -70,6 +70,7 @@ private:
     Config config_;
     const contracts::VersionBundle& bundle_;
     std::shared_ptr<const server::ServerData> loaded_;
+    std::optional<gameplay::FlatTree> flat_tree_{};
     const server::ServerData* data_;
     bool prepared_{}, creating_{};
     storage::PosixFilesystem fs_;
