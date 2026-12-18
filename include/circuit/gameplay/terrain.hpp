@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/gameplay/biomes.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <cstdint>
 #include <expected>
@@ -26,10 +27,11 @@ public:
     // entries in the order given, beginning at one.
     [[nodiscard]] static std::expected<Handle, std::string> create(
         const contracts::VersionBundle& bundle, std::uint64_t seed,
-        std::span<const std::string> materials, Sample sample);
+        std::span<const std::string> materials, Sample sample, BiomeField::Handle biomes = {});
 
     [[nodiscard]] bool matches(const contracts::VersionBundle& bundle, std::uint64_t seed) const noexcept;
     [[nodiscard]] std::span<const BlockState> palette() const noexcept { return palette_; }
+    [[nodiscard]] const BiomeField::Handle& biomes() const noexcept { return biomes_; }
     [[nodiscard]] Cells column(contracts::ChunkPos pos) const;
 
 private:
@@ -39,6 +41,7 @@ private:
     contracts::WorldShape shape_{};
     std::vector<BlockState> palette_;
     Sample sample_;
+    BiomeField::Handle biomes_;
 };
 
 } // namespace circuit::gameplay
