@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../server/server_data.hpp"
 #include "command_feedback.hpp"
 #include "ignition.hpp"
 #include "avatar.hpp"
@@ -69,13 +70,22 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
     return ids;
 }
 
-void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born) {
+void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born,
+                          std::vector<BirthUpdate>* family, const Entity* reward) {
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
         auto& observer = observers_.at(slot(id));
         if (!in_range(observer.camera, entity)) continue;
         auto [it, added] = observer.candidates.try_emplace(entity.id);
         if (added) subscribers_[{dimension, entity.id}].insert(id);
-        display(observer, it->second, entity, out, born);
+        if (reward) {
+            // Reserve identities in simulation order, then deliver the
+            // orb's bundle immediately before the newborn's bundle.
+            if (!it->second.number) it->second.number = number_for(observer, {dimension, entity.id});
+            auto [orb, fresh] = observer.candidates.try_emplace(reward->id);
+            if (fresh) subscribers_[{dimension, reward->id}].insert(id);
+            display(observer, orb->second, *reward, out, true, nullptr, family);
+        }
+        display(observer, it->second, entity, out, born, nullptr, family);
     }
 }
 
@@ -98,23 +108,29 @@ std::optional<EntityView::Removal> EntityView::retire(Target target, net::Outbox
     return later;
 }
 
-void EntityView::love_started(Target target, net::Outbox& out, std::size_t& staged) const {
+void EntityView::animal_event(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status,
+                              std::optional<std::int32_t> damage_type) const {
     const auto audience = subscribers_.find(target);
     if (audience == subscribers_.end()) return;
-    net::Frame frame;
+    net::Frame damage, effect;
     std::int32_t previous{};
     for (auto id : audience->second) {
         const auto number = network_id(id, target);
         if (!number || observers_.at(slot(id)).candidates.at(target.second).animal == AnimalState::none) continue;
-        if (!frame || previous != *number) {
-            frame = out.share(wire_.entity_event(*number, 18));
+        if (previous != *number) {
+            if (damage_type) damage = out.share(wire_.damage_event(*number, *damage_type));
+            if (status) effect = out.share(wire_.entity_event(*number, status));
             previous = *number;
         }
-        out.send(id, frame);
-        if (++staged == 4096) {
-            out.flush();
-            staged = 0;
-        }
+        const auto send = [&](const net::Frame& frame) {
+            out.send(id, frame);
+            if (++staged == 4096) {
+                out.flush();
+                staged = 0;
+            }
+        };
+        if (damage) send(damage);
+        if (effect) send(effect);
     }
 }
 
@@ -173,6 +189,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     };
     ItemPickup pickup{};
     std::size_t animal_frames{};
+    std::vector<EntityView::BirthUpdate> family;
+    std::size_t newborn = events.size(), reward = events.size();
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
         if (observe) observe(e);
@@ -267,11 +285,49 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (i + 2 >= events.size() || events[i + 1].kind != entity_spawn_position ||
                 events[i + 2].kind != entity_spawn_velocity || events[i + 1].dimension != level || events[i + 2].dimension != level)
                 throw std::logic_error("incomplete entity spawn");
-            if (const auto entity = appearance(engine, e, unpack(events[i + 1]), unpack(events[i + 2])))
+            if (i == reward) break; // Already delivered, but observe() still visits every record.
+            const auto entity = appearance(engine, e, unpack(events[i + 1]), unpack(events[i + 2]));
+            if (!entity) break;
+            if (i != newborn) {
                 view_.announce(level, *entity, out, e.kind == entity_spawned);
+                break;
+            }
+            // Only a sibling spawn in this exact birth root can be the reward.
+            std::optional<Entity> orb;
+            if (i + 5 < events.size()) {
+                const auto& add = events[i + 3];
+                if (add.kind == entity_spawned && add.c == static_cast<std::uint64_t>(EntityKind::experience_orb) &&
+                    add.dimension == level && add.key.tick == e.key.tick && add.key.phase == e.key.phase &&
+                    add.key.root == e.key.root && add.key.level == e.key.level && add.a == e.a + 1 &&
+                    events[i + 4].kind == entity_spawn_position && events[i + 5].kind == entity_spawn_velocity &&
+                    events[i + 4].dimension == level && events[i + 5].dimension == level &&
+                    unpack(events[i + 4]) == entity->position) {
+                    // The engine snapshots the orb when assigning its identity.
+                    // Its birth trace follows launch and has the outgoing velocity.
+                    const auto launch = unpack(events[i + 5]);
+                    orb = appearance(engine, add, entity->position, launch);
+                    if (orb) {
+                        orb->velocity = launch;
+                        reward = i + 3;
+                    }
+                }
+            }
+            view_.announce(level, *entity, out, true, &family, orb ? &*orb : nullptr);
+            break;
+        }
+        case animal_void_hurt: {
+            if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
+            if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || e.c > 10 || e.c <= e.b ||
+                e.b != (e.c > 4 ? e.c - 4 : 0)) throw std::logic_error("invalid animal injury");
+            const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
+            const auto type = server::registry_index(registry, "minecraft:damage_type", "minecraft:out_of_world");
+            view_.animal_event({level, {e.a}}, out, animal_frames, e.b == 0 ? 3 : 0, type);
             break;
         }
         case entity_removed: {
+            if (e.b == static_cast<std::uint64_t>(gameplay::RemovalReason::fell_out_of_world) &&
+                bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+                view_.animal_event({level, {e.a}}, out, animal_frames, 60);
             // Hoppers and orbs use the same removal reason. Only a full
             // item pickup with an owner slot change delays a packet.
             std::optional<ConnId> deferred;
@@ -281,6 +337,22 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 pickup = {};
             }
             if (auto later = view_.retire({level, {e.a}}, out, deferred)) after_slots.push_back(*later);
+            break;
+        }
+        case animal_bred: {
+            if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
+            // Only the parent performing the committed turn gets a status.
+            // A load or an ordinary young animal spawn has no such event.
+            if (e.key.phase != Phase::entities || e.key.root != e.a || i + 1 >= events.size())
+                throw std::logic_error("misplaced birth");
+            const auto& child = events[i + 1];
+            auto next = e.key;
+            ++next.seq;
+            if (child.kind != entity_spawned || child.key != next || child.dimension != level ||
+                child.a != e.b || child.pos != e.pos || !e.a || !e.b || !e.c || e.a == e.c || e.a == e.b || e.c == e.b)
+                throw std::logic_error("unlinked birth");
+            newborn = i + 1;
+            view_.love_started({level, {e.a}}, out, animal_frames);
             break;
         }
         case animal_love_started:
@@ -447,6 +519,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         default: break; // Final state and caller-owned systems consume the remaining records.
         }
     }
+    view_.finish_births(family, out);
 }
 
 } // namespace circuit::view

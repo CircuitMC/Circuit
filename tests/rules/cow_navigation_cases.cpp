@@ -325,4 +325,114 @@ CIRCUIT_TEST("walking directions retain observed turns on a diagonal and on both
                 "a forced positive detour keeps both the bearing and position");
     }
 }
+
+CIRCUIT_TEST("coasting uses loaded swept columns even below the build interval") {
+    auto map = arena();
+    unsigned probes = 0;
+    map.available = [](ChunkPos p) { return p.x == 0; };
+    map.read = [&](BlockPos p) {
+        require(p.y >= -64 && p.x < 16, "never ask for absent terrain");
+        ++probes;
+        return GroundCell::open;
+    };
+    CowMotion flight{{8.5, -63.75, 4.5}, {0, -2, 0}, false, 90};
+    const auto first = coast_cow(map, flight);
+    require(first && first->position.y == -65.75 && first->velocity.y == (-2. - .08) * .98F && probes,
+            "swept air at the floor");
+    flight.position = {15.5, -68, 4.5};
+    flight.velocity.x = .125;
+    const auto reads = probes;
+    const auto edge = coast_cow(map, flight);
+    require(!edge && edge.error() == NavigationError::unavailable && probes == reads,
+            "reject the missing edge of the body, even below the surface");
+    map.available = [](ChunkPos) { return true; };
+    const auto next = coast_cow(map, flight);
+    require(next && next->position.x == 15.625 && next->position.y == -70 && probes == reads,
+            "horizontal owner checks still run without probing out-of-world states");
+    flight.waypoint = BlockPos{1, -65, 4};
+    require(!coast_cow(map, flight), "an invalid waypoint still cannot be discarded silently");
+    flight.waypoint.reset();
+    flight.velocity.y = -65;
+    require(!coast_cow(map, flight), "do not exceed the persisted velocity bound");
+}
+
+CIRCUIT_TEST("walking sheep and chickens start at distinct observed node boundaries") {
+    auto map = arena();
+    for (auto species : {AnimalSpecies::chicken, AnimalSpecies::sheep}) {
+        const bool bird = species == AnimalSpecies::chicken;
+        for (const auto input : {WalkingInput::damped, WalkingInput::direct}) {
+            const auto advance = [&](double x) {
+                auto me = actor(1, x);
+                std::array peers{actor(2, 3.5)};
+                me.species = peers[0].species = species;
+                if (bird) me.timers.egg_lay_time = peers[0].timers.egg_lay_time = 6800;
+                const CowMotion body{me.position, {0, -0.08 * 0.98F, 0}, true, 0};
+                auto update = plan_cow_approach(map, me, peers, body, {}, {true, false}, input).value();
+                require(update.motion.grounded && update.motion.position.y == me.position.y &&
+                        std::holds_alternative<Courtship>(update.pairing), "level-ground courtship");
+                return update.motion.position.x;
+            };
+            const double boundary = bird ? 2. : 2.5 - 0.45F;
+            const auto just_inside = std::nextafter(boundary, 3.);
+            const auto just_outside = std::nextafter(boundary, 1.);
+            require(advance(just_inside) == just_inside && advance(just_outside) > just_outside,
+                    "adjacent approach samples cross the observed threshold");
+            require((advance(boundary) == boundary) == bird, "only the chicken stays on its exact boundary");
+            const double expected = bird
+                ? (input == WalkingInput::damped ? 0.061250001192092896 : 0.0625)
+                : (input == WalkingInput::damped ? 0.05184200455415322 : 0.0529000019192698);
+            require(std::abs(advance(1.875) - 1.875 - expected) < 1e-14, "measured movement attribute and input");
+        }
+    }
+}
+
+CIRCUIT_TEST("chicken capability and body height govern the whole dry approach") {
+    auto map = arena();
+    map.read = [read = map.read](BlockPos p) {
+        return p.y == -55 ? GroundCell::solid : read(p);
+    };
+    const Vec3 feet{.5, -56, .5};
+    const auto bird = AnimalSpecies::chicken;
+    require(has_walking_floor(map, feet, bird) && !has_walking_floor(map, feet, AnimalSpecies::sheep),
+            "check the current adult footprint including its head");
+    auto falling = coast_cow(map, {feet}, bird).value();
+    require(!falling.grounded && falling.velocity.y == -0.04704000091552734, "first airborne tick");
+    falling = coast_cow(map, falling, bird).value();
+    require(falling.grounded && falling.velocity.y == -0.0784000015258789, "settles on stone");
+    require(!coast_cow(map, {feet}, AnimalSpecies{}), "no unknown footprint");
+    auto me = actor(1, .5);
+    std::array peers{actor(2, 3.5)};
+    me.species = peers[0].species = bird;
+    require(!courtship_route(map, me, peers), "egg timer cannot be absent from a bird");
+    me.timers.egg_lay_time = peers[0].timers.egg_lay_time = 6800;
+    require(courtship_route(map, me, peers)->route.end == PathEnd::reached, "bird fits under a low ceiling");
+    peers[0].species = AnimalSpecies::sheep;
+    peers[0].timers.egg_lay_time.reset();
+    require(!courtship_route(map, me, peers), "different species remain incompatible");
+}
+CIRCUIT_TEST("walking flocks start a leg on a decision turn regardless of the stationary mate's heading") {
+    const auto map = arena();
+    for (auto species : {AnimalSpecies::chicken, AnimalSpecies::sheep})
+        for (auto input : {WalkingInput::damped, WalkingInput::direct})
+            for (int sign : {-1, 1}) for (bool first : {true, false}) {
+                auto me = actor(1, .5 - sign * 1.5625);
+                std::array peers{actor(2, .5 + sign * 1.5625)};
+                me.species = peers[0].species = species;
+                if (species == AnimalSpecies::chicken)
+                    me.timers.egg_lay_time = peers[0].timers.egg_lay_time = 6800;
+                const auto start = me.position;
+                CowMotion body{start};
+                std::optional<Courtship> prior;
+                for (int step = 1; step <= 5; ++step) {
+                    const bool decide = step == 1 || ((step % 2 == 1) == first);
+                    const auto leg = plan_cow_approach(map, me, peers, body, prior, {decide, false}, input).value();
+                    prior = std::get<Courtship>(leg.pairing);
+                    body = leg.motion;
+                    if (step < (first ? 3 : 4)) require(body.position == start, "wait for a grounded decision");
+                    else require((body.position.x - me.position.x) * sign > 0, "advance and retain a running leg");
+                    me.position = body.position;
+                }
+            }
+}
+
 } // namespace

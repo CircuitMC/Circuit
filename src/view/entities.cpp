@@ -47,17 +47,18 @@ protocol::Writer packet(const server::Wire& wire, std::string_view name) {
 }
 
 protocol::Bytes animal_metadata(const server::Wire& wire, std::int32_t id, const gameplay::AnimalPayload& state,
-                                float health, bool initial) {
+                                float health, bool initial, bool age_changed, bool hurt) {
     auto w = packet(wire, "set_entity_data");
     w.varint(id);
     const bool baby = state.timers.age < 0;
-    if (initial) {
-        if (state.no_gravity) w.u8(5).varint(8).boolean(true);
+    if (initial && state.no_gravity) w.u8(5).varint(8).boolean(true);
+    if (initial || hurt) {
+        if (health == 0) w.u8(6).varint(21).varint(7); // dying
         w.u8(9).varint(3).f32(health);
-        if (state.timers.no_ai) w.u8(15).varint(0).u8(1);
     }
-    // The default adult flag is absent on spawn, explicit on a transition.
-    if (!initial || baby) w.u8(16).varint(8).boolean(baby);
+    if (initial && state.timers.no_ai) w.u8(15).varint(0).u8(1);
+    // Damage alone does not change the age flag.
+    if (initial ? baby : age_changed) w.u8(16).varint(8).boolean(baby);
     return w.u8(0xff).take();
 }
 
@@ -224,12 +225,33 @@ std::optional<std::int32_t> EntityView::network_id(ConnId id, Target target) con
     return entry->second.number;
 }
 
+std::int32_t EntityView::number_for(Observer& observer, Target target) {
+    if (shared_last_) {
+        auto [it, added] = shared_numbers_.try_emplace(target);
+        if (added) it->second = allocate_shared();
+        return it->second;
+    }
+    if (observer.next > INT32_MAX) throw std::overflow_error("entity network IDs exhausted");
+    return static_cast<std::int32_t>(observer.next++);
+}
+
+void EntityView::finish_births(const std::vector<BirthUpdate>& updates, net::Outbox& out) const {
+    for (const auto& entry : updates) {
+        if (network_id(entry.viewer, entry.target) != entry.number) continue;
+        out.send(entry.viewer, vertical_move(wire_, entry.number, 0, entry.grounded));
+        if (!entry.metadata.empty()) out.send(entry.viewer, entry.metadata);
+    }
+}
+
 void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net::Outbox& out,
-                         bool born, const Vec3* mate) {
+                         bool born, const Vec3* mate, std::vector<BirthUpdate>* family) {
     const auto to = observer.id;
     const bool spawn = !c.visible;
     const bool summon = spawn && portal_view_ && e.command_summoned_item();
     const auto species = gameplay::animal_species(e.kind);
+    const auto damage = portal_view_ && species ? e.animal().injury.damage : 0;
+    const bool hurt = !spawn && species && c.animal_damage != damage;
+    if (hurt) out.send(to, wire_.entity_motion(c.number, e.velocity));
     const bool walking = portal_view_ && e.kind == EntityKind::cow &&
                          e.animal().activity.walking();
     if (spawn) {
@@ -237,23 +259,21 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             const Target target{observer.camera.dimension, e.id};
             // The extra update belongs to the orb's first appearance. A
             // later observer of an already tracked orb only gets its spawn.
-            if (e.kind == EntityKind::experience_orb && wire_.orbs_are_entities() && e.orb().experience != 0) {
+            if (!family && e.kind == EntityKind::experience_orb && wire_.orbs_are_entities() && e.orb().experience != 0) {
                 const bool tracked = shared_last_ ? shared_numbers_.contains(target)
                     : std::ranges::any_of(subscribers_.at(target), [&](ConnId id) { return network_id(id, target).has_value(); });
                 if (!tracked) pending_orb_values_.emplace(target, e.orb().experience);
             }
-            if (shared_last_) {
-                auto [it, added] = shared_numbers_.try_emplace(target);
-                if (added) it->second = allocate_shared();
-                c.number = it->second;
-            } else {
-                if (observer.next > INT32_MAX) throw std::overflow_error("entity network IDs exhausted");
-                c.number = static_cast<std::int32_t>(observer.next++);
-            }
+            c.number = number_for(observer, target);
         }
         const auto type = tables_.entity_type(gameplay::entity_type_name(e.kind, gameplay::entity_payload(e))).value();
         if (e.kind == EntityKind::experience_orb) {
-            out.send(to, wire_.experience_orb(c.number, display_uuid(e), type, e.position, e.orb().experience));
+            if (family) out.send(to, packet(wire_, "bundle_delimiter").bytes());
+            if (family && wire_.orbs_are_entities())
+                out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, 0, 0, 0, 0, e.velocity));
+            else
+                out.send(to, wire_.experience_orb(c.number, display_uuid(e), type, e.position, e.orb().experience));
+            if (family && !wire_.orbs_are_entities()) out.send(to, wire_.entity_motion(c.number, e.velocity));
         } else {
             std::int32_t data = 0;
             if (e.kind == EntityKind::falling_block) {
@@ -311,11 +331,14 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     c.grounded = e.on_ground;
     if (species) {
         const bool baby = e.animal().timers.age < 0;
-        if (!spawn && c.value == baby) return;
+        const bool age_changed = c.value != baby;
+        if (!spawn && !age_changed && !hurt) return;
         c.value = baby;
+        c.animal_damage = static_cast<std::uint8_t>(damage);
         const auto defaults = animal_defaults(*species);
-        const auto metadata = animal_metadata(wire_, c.number, e.animal(), defaults.health, spawn);
+        const auto metadata = animal_metadata(wire_, c.number, e.animal(), defaults.health - damage, spawn, age_changed, hurt);
         out.send(to, metadata);
+        if (hurt) out.send(to, wire_.entity_motion(c.number, e.velocity));
         if (!spawn) return;
 
         // A zero-speed override is already tracked inside the first
@@ -326,8 +349,12 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         if (!born || controlled) out.send(to, animal_speed(wire_, c.number, controlled ? 0.f : defaults.speed));
         out.send(to, packet(wire_, "bundle_delimiter").bytes());
         if (born) {
-            out.send(to, vertical_move(wire_, c.number, 0, e.on_ground));
-            out.send(to, metadata);
+            if (family) {
+                family->push_back({{observer.camera.dimension, e.id}, to, c.number, e.on_ground, metadata});
+            } else {
+                out.send(to, vertical_move(wire_, c.number, 0, e.on_ground));
+                out.send(to, metadata);
+            }
             if (controlled) out.send(to, animal_speed(wire_, c.number, 0));
             else initial_speeds_.push_back({to, {observer.camera.dimension, e.id}, c.number, defaults.speed});
         }
@@ -357,6 +384,12 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                (spawn ? e.orb().experience != 0 : c.value != e.orb().experience)) {
         out.send(to, wire_.orb_metadata(c.number, e.orb().experience));
         c.value = e.orb().experience;
+    }
+    if (family && spawn && e.kind == EntityKind::experience_orb) {
+        out.send(to, packet(wire_, "bundle_delimiter").bytes());
+        protocol::Bytes metadata;
+        if (wire_.orbs_are_entities()) metadata = wire_.orb_metadata(c.number, e.orb().experience);
+        family->push_back({{observer.camera.dimension, e.id}, to, c.number, e.on_ground, std::move(metadata)});
     }
 }
 

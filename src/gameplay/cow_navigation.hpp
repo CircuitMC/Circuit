@@ -31,17 +31,19 @@ struct CowMotion {
     bool operator==(const CowMotion&) const = default;
 };
 
-[[nodiscard]] bool has_walking_floor(const GroundView&, contracts::Vec3 position);
+[[nodiscard]] bool has_walking_floor(const GroundView&, contracts::Vec3 position,
+                                    contracts::AnimalSpecies species = contracts::AnimalSpecies::cow);
 
 // An idle or interrupted pursuit still has momentum and gravity. Do
 // not ask the pathfinder for a destination in order to coast.
 [[nodiscard]] std::expected<CowMotion, NavigationError>
-coast_cow(const GroundView&, CowMotion);
+coast_cow(const GroundView&, CowMotion, contracts::AnimalSpecies species = contracts::AnimalSpecies::cow);
 
 // One gravity-enabled approach step on ordinary stone. The caller supplies
 // the sensor result for this turn. No timer, courtship or world is changed.
 [[nodiscard]] std::expected<CowMotion, NavigationError>
-walk_toward_cow(const GroundView&, CowMotion, const CowHeading&, WalkingInput, bool follow = true);
+walk_toward_cow(const GroundView&, CowMotion, const CowHeading&, WalkingInput, bool follow = true,
+                contracts::AnimalSpecies species = contracts::AnimalSpecies::cow);
 
 // A proposal for one mobile adult and its ordered peers on level terrain.
 // Commit movement, timer changes and any birth together after checking the

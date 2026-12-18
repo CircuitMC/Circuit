@@ -156,4 +156,35 @@ CIRCUIT_TEST("birth contact rejects unrelated bodies, malformed vectors and exce
     const auto overflow = birth_contact({}, {.1, 0, 0}, {64, 0, 0});
     require(!overflow && overflow.error() == ContactError::capacity, "do not silently clamp the parent");
 }
+
+CIRCUIT_TEST("ordered moving and stationary partners exchange impulses using adult species width") {
+    using circuit::contracts::AnimalSpecies;
+    auto pair = adults(.875);
+    for (auto& adult : pair) {
+        adult.body.timers.age = 0;
+        adult.body.timers.in_love = 600;
+        adult.body.species = AnimalSpecies::sheep;
+    }
+    pair[0].no_gravity = pair[0].body.timers.no_ai = false;
+    require(!mobile_contact(pair), "stationary targets cannot enter the two-mobile shortcut");
+    const auto first = mixed_contact(pair, StationaryDrag::none).value();
+    require(first[0].x < 0 && first[1].x == -first[0].x, "one equal and opposite impulse");
+    pair[0].velocity = first[0];
+    pair[1].velocity = first[1];
+    std::ranges::reverse(pair);
+    const auto older = mixed_contact(pair, StationaryDrag::damped).value();
+    const auto newer = mixed_contact(pair, StationaryDrag::none).value();
+    require(older[0].x == first[1].x * 0.98 + first[1].x && newer[0].x == first[1].x * 2 &&
+            older[1].x == newer[1].x && older[1].x == first[0].x * 2, "damping on the stationary turn only");
+    pair[0].body.species = AnimalSpecies::chicken;
+    pair[0].body.timers.egg_lay_time = 6000;
+    require(!mixed_contact(pair, StationaryDrag::none), "different species");
+    pair[1].body.species = AnimalSpecies::chicken;
+    require(!mixed_contact(pair, StationaryDrag::none), "missing peer timer");
+    pair[1].body.timers.egg_lay_time = 6000;
+    require(mixed_contact(pair, StationaryDrag::none) == std::array{first[1], first[0]},
+            "narrow bodies no longer overlap at this distance");
+    require(!birth_contact({0, -60, 0}, {.4, -60, 0}, {}, AnimalSpecies::chicken) &&
+            birth_contact({0, -60, 0}, {.4, -60, 0}, {}, AnimalSpecies::sheep), "offspring width follows species");
+}
 } // namespace

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
-#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/rules.hpp>
 
 namespace circuit::gameplay::detail {
@@ -16,8 +15,6 @@ struct EntityTurn {
 [[nodiscard]] inline bool active_in_level(const Entity& e, std::string_view rules,
                                           contracts::DimensionId level) noexcept {
     if (!e.has_breeding_activity()) return e.has_active_kind(rules);
-    if (e.animal().injury.active()) return false;
-    if (e.animal().activity.walking() && e.position.y < legacy_walking_min_y) return false;
     if (e.animal().activity.flock_walking()) return false;
     return rules == contracts::portal_rules && level == contracts::DimensionId::overworld;
 }

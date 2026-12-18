@@ -87,6 +87,7 @@ struct Pasture final : circuit::test::rules::RuleStub {
     BlockState surface{blocks::stone()};
     Tick at{25};
     bool blocked{}, west_only{}, loot{}, duplicate{}, open{true};
+    EntityId initiator{}, partner{};
     unsigned capacity{2}, crossings{}, relocated{}, records{}, traces{};
     Tick now() const override { return at; }
     bool final_ids() const noexcept override { return open; }
@@ -137,6 +138,14 @@ struct Pasture final : circuit::test::rules::RuleStub {
     std::uint32_t record(TraceKind kind, BlockPos at, std::uint64_t a, std::uint64_t b, std::uint64_t c) override {
         const auto& body = animals.at({10 + records});
         require(circuit::contracts::block_of(body.position) == at, "record in the actual spawn cell");
+        if (kind == TraceKind::animal_bred) {
+            require(!initiator.value && !records && !traces && a != c && animals.contains({a}) && animals.contains({c}) &&
+                        body.id.value == b && body.animal().activity.origin == BreedOrigin::born,
+                    "the committed family names both adults before any spawn");
+            initiator = {a};
+            partner = {c};
+            return 1;
+        }
         const auto part = traces++ % 3;
         if (part == 0) {
             require(kind == TraceKind::entity_spawned && body.id.value == a && entity_payload(body) == b &&
@@ -148,7 +157,7 @@ struct Pasture final : circuit::test::rules::RuleStub {
                         circuit::contracts::double_bits(v.z) == c, "exact spawn position and final velocity");
             if (part == 2) ++records;
         }
-        return traces;
+        return traces + static_cast<unsigned>(initiator.value != 0);
     }
     CowSteering initial() {
         const auto& first = animals.at({1});
@@ -209,7 +218,7 @@ CIRCUIT_TEST("mobile birth and steering remain unchanged when the destination or
         const auto moves = pasture.relocated;
         const auto failed = advance_mobile_cow(pasture, {1}, 0, 0, steering);
         require(!failed && failed.error() == why && all.size() == pasture.animals.size() && moves == pasture.relocated &&
-                    !pasture.records && !pasture.traces, "decline before spawning, assigning or moving");
+                    !pasture.records && !pasture.traces && !pasture.initiator.value, "decline before spawning, assigning or moving");
     };
     pasture.west_only = true;
     refuses(CowError::unavailable);
@@ -280,9 +289,10 @@ CIRCUIT_TEST("stored steering and actor order reproduce a pair through the same 
             if (i == 6)
                 require(a.animal().activity.waypoint_code && b.animal().activity.waypoint_code,
                         "pending legs belong to the two bodies");
-            if (i < 58) require(!herd.records, "no early calf");
+            if (i < 58) require(!herd.records && !herd.initiator.value, "no early calf or feedback");
         }
-        require(herd.records == 1 && a.animal().timers.age == 6000 && b.animal().timers.age == 5999 &&
+        require(herd.records == 1 && herd.initiator == b.id && herd.partner == a.id &&
+                a.animal().timers.age == 6000 && b.animal().timers.age == 5999 &&
                 herd.animals.at({10}).position == b.position, "one birth at the second parent");
     }
 }
@@ -470,10 +480,12 @@ CIRCUIT_TEST("a failed third reservation leaves the parents, egg timer, identiti
             flock.capacity = n;
             auto proposal = advance_breeding(flock, hen.id, 0, 0);
             require(!proposal && proposal.error() == CowError::exhausted && !flock.records && !flock.traces &&
+                    !flock.initiator.value &&
                     flock.animals.size() == 2 && same_record(hen, a) && same_record(mate, b), "no partial family");
         }
         flock.capacity = 3;
         require(advance_breeding(flock, hen.id, 0, 0).has_value() && flock.records == 3 &&
+                flock.initiator == hen.id && flock.partner == mate.id &&
                 flock.animals.at({10}).kind == EntityKind::chicken &&
                 flock.animals.at({11}).kind == EntityKind::experience_orb &&
                 flock.animals.at({12}).item().stack == ItemStack{items::egg, 1}, "retry in the same turn");
