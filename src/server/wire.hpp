@@ -505,6 +505,18 @@ public:
     Bytes play_disconnect(std::string_view reason) const;
     Bytes empty_commands() const;
 
+    // Completion requests are read-only and do not enter the gameplay queue.
+    struct Completion {
+        std::int32_t transaction{};
+        std::string text;
+    };
+    [[nodiscard]] bool is_completion(std::int32_t id) const noexcept;
+    [[nodiscard]] protocol::Decoded<Completion> read_completion(protocol::Reader& fields) const;
+    // Replacement ranges count UTF-16 units in the original query. The
+    // current suggestions carry literal strings without tooltips.
+    [[nodiscard]] Bytes suggestions(std::int32_t transaction, std::int32_t start, std::int32_t length,
+                                    std::span<const std::string_view> matches) const;
+
     // Parses a serverbound play packet; nullopt for packets the server ignores.
     std::expected<std::optional<Intent>, protocol::CodecError> parse_play(std::int32_t id, protocol::Reader& r) const;
 

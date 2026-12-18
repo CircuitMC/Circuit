@@ -187,6 +187,7 @@ private:
 
     const bool live_columns;
     std::optional<gameplay::FlatGrove> grove;
+    const gameplay::Terrain::Handle spatial;
     const bool void_start_platform;
     const BlockPos overworld_spawn;
     const float overworld_spawn_angle;

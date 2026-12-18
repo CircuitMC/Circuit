@@ -40,7 +40,8 @@ public:
            std::optional<std::int64_t> level_random_seed = {}, std::optional<std::int64_t> sequence_seed = {},
            std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
            std::span<const gameplay::FlatLayer> layers = {}, bool void_platform = false,
-           const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f);
+           const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f,
+           gameplay::Terrain::Handle spatial = {});
     // Continues from a state as dump() gives it. A state the rules never
     // produce (out-of-range values, duplicates, blocks in unknown columns)
     // throws std::invalid_argument naming what is wrong.
@@ -51,7 +52,8 @@ public:
            std::optional<std::int64_t> sequence_seed = {},
            std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
            std::span<const gameplay::FlatLayer> layers = {}, bool void_platform = false,
-           const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f);
+           const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f,
+           gameplay::Terrain::Handle spatial = {});
     ~Oracle();
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
@@ -73,12 +75,14 @@ private:
            std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
            std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y, bool live_columns,
            std::span<const gameplay::FlatLayer> layers, bool void_platform,
-           const std::optional<gameplay::FlatTree>& tree, contracts::BlockPos spawn, float heading);
+           const std::optional<gameplay::FlatTree>& tree, contracts::BlockPos spawn, float heading,
+           gameplay::Terrain::Handle spatial);
     std::optional<entity::IdentityIndex> identities_;
     std::int32_t terrain_base_;
     std::vector<gameplay::BlockState> terrain_;
     bool live_columns_;
     bool void_platform_;
+    gameplay::Terrain::Handle spatial_;
     contracts::BlockPos overworld_spawn_;
     float overworld_spawn_angle_;
     std::optional<gameplay::FlatGrove> grove_;

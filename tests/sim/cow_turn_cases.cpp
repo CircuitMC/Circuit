@@ -198,4 +198,63 @@ CIRCUIT_TEST("animal contact follows the stored origin and rejects pending or in
         require(!can_contact_animal(calf, portal_rules, primary), "a retired runtime ID is never a target");
     }
 }
+
+SpawnAnimal walking_cow(double x) {
+    return {.species = AnimalSpecies::cow, .position = {x, 64, 5.5}, .in_love = 600, .mobile_cow = true};
+}
+
+CIRCUIT_TEST("walking pairs use one sealed census and resume from their exact in-progress waypoints") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        herd.step({ticket(2, {}, 1), SetGameRule{"doMobLoot", 0}});
+        herd.step({place({15, 63, 5}, blocks::stone()), place({16, 63, 5}, blocks::stone()),
+                   place({17, 63, 5}, blocks::stone()), place({18, 63, 5}, blocks::stone())});
+        auto state = herd.step({walking_cow(15.5), walking_cow(17.5)});
+        const auto& first = state.level(primary).entities;
+        require(first.size() == 2 && first[0].animal().activity.origin == CowOrigin::mobile &&
+                !first[0].animal().no_gravity && !first[0].animal().timers.no_ai && first[0].tick_count == 1 &&
+                first[1].tick_count == 1 && first[0].animal().activity.target == first[1].uuid &&
+                first[1].animal().activity.target == first[0].uuid, "both command inputs in encounter order");
+        require(can_contact_animal(first[1], portal_rules, primary) && !can_contact_animal(first[0], player_rules, primary),
+                "only the active domain can address the walking cow");
+        for (int i = 1; i < 6; ++i) state = herd.step();
+        const auto legs = state;
+        const auto& active = legs.level(primary).entities;
+        require(active[0].animal().activity.waypoint_code && active[1].animal().activity.waypoint_code, "mid-route");
+        for (int i = 6; i < 32; ++i) state = herd.step();
+        const auto stopped = state;
+        for (int i = 32; i < 58; ++i) state = herd.step();
+        const auto& family = state.level(primary).entities;
+        require(family.size() == 3 && family[2].animal().activity.origin == CowOrigin::born &&
+                family[2].position == family[1].position && !family[2].tick_count &&
+                family[0].tick_count == 58 && family[1].tick_count == 58 &&
+                family[0].animal().timers.age == 6000 && family[1].animal().timers.age == 5999, "ordered birth");
+        require(chunk_of(block_of(family[0].position)) == ChunkPos{1, 0}, "walked across the seam");
+        herd.open(legs);
+        auto replay = legs;
+        for (int i = 6; i < 58; ++i) replay = herd.step();
+        require(replay == state, "restoration without a logical start retains both legs and a single birth");
+        herd.open(stopped);
+        replay = herd.step({LevelsStarted{}});
+        for (int i = 1; i < 57; ++i) replay = herd.step();
+        require(replay.level(primary).entities.size() == 2, "new start does not complete the old interval");
+        replay = herd.step();
+        const auto& after = replay.level(primary).entities;
+        require(after.size() == 3 && after[0].position == family[0].position && after[1].position == family[1].position &&
+                after[2].position == family[2].position && !after[2].tick_count, "full interval after restart");
+    }
+}
+
+CIRCUIT_TEST("a walking cow requires a complete supported body before reserving an identity") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        herd.step({ticket(2, {}, 1)});
+        herd.step({place({15, 63, 5}, blocks::stone()), place({17, 63, 5}, blocks::stone()),
+                   place({17, 65, 5}, blocks::glass())});
+        const auto state = herd.step({walking_cow(15.9), walking_cow(17.5), walking_cow(15.5)});
+        const auto& accepted = state.level(primary).entities;
+        require(accepted.size() == 1 && accepted.front().position.x == 15.5 &&
+                accepted.front().id.value == 1 && state.next_entity_id == 2, "unsupported and obstructed sites refused");
+    }
+}
 } // namespace

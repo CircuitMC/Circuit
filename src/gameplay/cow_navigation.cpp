@@ -129,7 +129,29 @@ bool valid_motion(const GroundView& terrain, const CowMotion& body, WalkingInput
            body.yaw >= 0 && body.yaw <= 360 && input >= WalkingInput::damped && input <= WalkingInput::direct &&
            (!body.waypoint || (contracts::within_border(*body.waypoint) && terrain.world.contains_y(body.waypoint->y)));
 }
+
+std::expected<CowMotion, NavigationError>
+move_body(const GroundView& terrain, CowMotion body, Vec3 speed) {
+    const auto feet = body.position;
+    const auto moved = displacement(terrain, feet, speed);
+    if (!moved) return std::unexpected(moved.error());
+    const float drag = body.grounded ? 0.91F * 0.6F : 0.91F;
+    body.position = {feet.x + moved->x, feet.y + moved->y, feet.z + moved->z};
+    body.grounded = moved->y != speed.y && speed.y < 0;
+    body.velocity = {moved->x == speed.x ? speed.x * drag : 0.,
+                     ((moved->y == speed.y ? speed.y : 0.) - 0.08) * 0.98F,
+                     moved->z == speed.z ? speed.z * drag : 0.};
+    return body;
+}
 } // namespace
+
+std::expected<CowMotion, NavigationError>
+coast_cow(const GroundView& terrain, CowMotion body) {
+    if (!valid_motion(terrain, body, WalkingInput::direct)) return std::unexpected(NavigationError::invalid);
+    body.waypoint.reset();
+    const auto v = body.velocity;
+    return move_body(terrain, body, {trimmed(v.x), trimmed(v.y), trimmed(v.z)});
+}
 
 std::expected<CowHeading, NavigationError>
 courtship_route(const GroundView& terrain, const Cow& self, std::span<const Cow> candidates, entity::Uuid retained) {
@@ -231,14 +253,6 @@ walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& hea
         speed.z += accel * table_cos(angle);
         if (body.grounded && waypoint.y > feet.y && distance < 1) speed.y = 0.42F;
     }
-    const auto moved = displacement(terrain, feet, speed);
-    if (!moved) return std::unexpected(moved.error());
-    const float drag = body.grounded ? 0.91F * 0.6F : 0.91F;
-    body.position = {feet.x + moved->x, feet.y + moved->y, feet.z + moved->z};
-    body.grounded = moved->y != speed.y && speed.y < 0;
-    body.velocity = {moved->x == speed.x ? speed.x * drag : 0.,
-                     ((moved->y == speed.y ? speed.y : 0.) - 0.08) * 0.98F,
-                     moved->z == speed.z ? speed.z * drag : 0.};
-    return body;
+    return move_body(terrain, body, speed);
 }
 } // namespace circuit::gameplay::animal

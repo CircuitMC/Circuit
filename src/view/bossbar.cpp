@@ -110,7 +110,7 @@ std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std:
     const auto field = cursor;
     const auto option = verb == "add" ? std::string_view("name") : word();
     const auto args = text.substr(cursor);
-    const auto finish = [&](auto data) -> std::expected<Write, CommandError> {
+    const auto finish = [&](decltype(Write::write) data) -> std::expected<Write, CommandError> {
         Write command{std::move(key), std::move(data)};
         if (!command.valid()) return reject(cursor);
         return command;

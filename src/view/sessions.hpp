@@ -458,10 +458,13 @@ private:
     std::vector<MotionReport> reports_;
     using BlockKey = std::tuple<contracts::BlockPos, std::uint64_t, std::uint64_t>;
     std::map<BlockKey, std::deque<std::uint8_t>> queued_;
+    // A frozen tick may leave a score write pending across many turns.
+    static constexpr std::size_t score_reply_limit = 4096;
     struct ScoreRequest {
         std::uint64_t admission;
         std::optional<net::ConnId> sender;
         std::optional<server::ScoreQuery> query;
+        bool silent{}; // shared ordering point for a function's writes
     };
     std::optional<server::ScoreProjection> scores_;
     std::deque<ScoreRequest> score_requests_;

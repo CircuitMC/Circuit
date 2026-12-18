@@ -69,9 +69,10 @@ CIRCUIT_TEST("the mobile cow tag rejects invalid flags, height fields, counters,
     }
 }
 
-CIRCUIT_TEST("mobile records decode while the movement command remains inactive") {
+CIRCUIT_TEST("mobile cow histories activate only under the portal rules") {
     const TickInput one{1, {{1, adult()}}};
     require(decode_tick_input(encode_tick_input(one)) == one &&
-                !supports_extensions(one.commands, portal_rules), "no admission before activation");
+            supports_extensions(one.commands, portal_rules) && !supports_extensions(one.commands, player_rules),
+            "separate activation for normal gravity");
 }
 } // namespace

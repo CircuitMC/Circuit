@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "calendar.hpp"
+#include "score_command.hpp"
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/version.hpp>
 #include <expected>
@@ -33,10 +34,16 @@ struct CommandSource {
     std::optional<std::uint64_t> settled;
     bool moving{};
     contracts::DimensionId level{contracts::DimensionId::overworld};
+    // Borrow the board and names from this authorized session only for
+    // the duration of a call. A staged group can outlive its queue entry.
+    const Scoreboard* scores{};
+    ScoreSource sender{};
+    bool pending_scores{};
+    bool score_reply_available{true};
 };
 
 struct CommandReport {
-    enum class Reply { function, placement, passed, failed, skipped, calendar } reply{};
+    enum class Reply { function, placement, passed, failed, skipped, calendar, score } reply{};
     std::string function;
     std::size_t writes{}, admissions{}, steps{}, skipped{};
     struct Clock {
@@ -44,6 +51,9 @@ struct CommandReport {
         CalendarResult result;
     };
     std::vector<Clock> clocks;
+    // Last score admission in an expanded chain, or zero for none. It
+    // orders later reads without requesting one reply per nested command.
+    std::uint64_t last_score{};
 };
 
 class Functions {

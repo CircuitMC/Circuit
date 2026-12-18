@@ -725,7 +725,7 @@ struct Command {
     if (std::holds_alternative<BossMutation>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
     if (const auto* cow = std::get_if<SpawnAnimal>(&command.body);
-        cow && (cow->mobile_cow || (cow->controlled_cow && rules != portal_rules)))
+        cow && (cow->mobile_cow || cow->controlled_cow) && rules != portal_rules)
         return false;
     if (const auto* item = std::get_if<SpawnItem>(&command.body); item && item->no_gravity && rules != portal_rules)
         return false;

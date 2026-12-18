@@ -27,6 +27,10 @@ enum class CowError { invalid, unsupported, duplicate, unavailable, exhausted };
 
 [[nodiscard]] bool valid_cow_activity(const EntityHeader&, const AnimalPayload&) noexcept;
 
+// The movement profile requires a complete body footprint on a dry,
+// level floor. The command must check it before reserving an identity.
+[[nodiscard]] bool can_place_mobile_cow(RuleContext&, contracts::Vec3);
+
 // One eligible turn. Supply willing adult neighbors in actual encounter
 // order and the zero-based slot of this actor in the opening census.
 // Unloaded actors and waiting returns must not be supplied as candidates.

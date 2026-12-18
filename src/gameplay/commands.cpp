@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "animal_internal.hpp"
+#include "cow_breeding.hpp"
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/experience.hpp>
@@ -148,25 +149,27 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
-    if (c.mobile_cow) return std::unexpected(ErrorCode::not_usable);
     if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
         return std::unexpected(ErrorCode::out_of_bounds);
     if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());
     const auto kind = animal_kind(c.species);
     if (!kind || !contracts::valid_animal(c.species, c.egg_lay_time.has_value()))
         return std::unexpected(ErrorCode::invalid_argument);
-    if (c.controlled_cow) {
+    if (c.controlled_cow || c.mobile_cow) {
         if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.final_ids() ||
             !contracts::valid_player_extension(c, ctx.dimension()))
             return std::unexpected(ErrorCode::invalid_argument);
+        if (c.mobile_cow && !animal::can_place_mobile_cow(ctx, c.position))
+            return std::unexpected(ErrorCode::not_usable);
         if (!ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
     }
     return [&ctx, c, kind = *kind] {
         Entity e{kind};
         e.position = c.position;
         auto& payload = e.animal();
-        payload.timers = {c.age, c.in_love, c.egg_lay_time, !c.controlled_cow};
-        payload.no_gravity = true;
+        payload.timers = {c.age, c.in_love, c.egg_lay_time, !c.controlled_cow && !c.mobile_cow};
+        payload.no_gravity = !c.mobile_cow;
+        if (c.mobile_cow) payload.activity.origin = animal::CowOrigin::mobile;
         if (c.controlled_cow) payload.activity.origin = animal::CowOrigin::controlled;
         detail::record_spawn(ctx, ctx.spawn_entity(e), e);
     };

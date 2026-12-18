@@ -252,4 +252,96 @@ CIRCUIT_TEST("an exact mobile snapshot resumes through a rekey and a logical res
     const auto rejected = advance_mobile_cow(legacy, {1}, 0, 0, legacy.initial());
     require(!rejected && rejected.error() == CowError::unsupported, "no activation of the previous rules");
 }
+
+CIRCUIT_TEST("stored steering and actor order reproduce a pair through the same entity entry") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        Pasture herd(bundle);
+        auto& a = herd.animals.at({1});
+        auto& b = herd.animals.at({2});
+        a = mature(1, -0.5);
+        b = mature(2, 1.5);
+        a.animal().activity.origin = b.animal().activity.origin = CowOrigin::mobile;
+        for (int i = 1; i <= 58; ++i, ++herd.at) {
+            const auto before = b;
+            require(advance_cow(herd, a.id, 0, 0).has_value(), "first adult");
+            require(b.last_tick == before.last_tick && b.animal() == before.animal() &&
+                    b.tick_count == before.tick_count && b.position == before.position, "no borrowed peer turn");
+            if (i == 11)
+                require((b.velocity.x > 0) == (bundle.protocol == 772), "contact before peer movement");
+            require(advance_cow(herd, b.id, 1, 0).has_value(), "second adult");
+            require(!advance_cow(herd, a.id, 0, 0) && a.tick_count == unsigned(i) && b.tick_count == unsigned(i),
+                    "one opening slot per actor");
+            if (i == 6)
+                require(a.animal().activity.waypoint_code && b.animal().activity.waypoint_code,
+                        "pending legs belong to the two bodies");
+            if (i < 58) require(!herd.records, "no early calf");
+        }
+        require(herd.records == 1 && a.animal().timers.age == 6000 && b.animal().timers.age == 5999 &&
+                herd.animals.at({10}).position == b.position, "one birth at the second parent");
+    }
+}
+
+CIRCUIT_TEST("a walking adult outside loaded support can neither generate terrain nor lose a timer") {
+    Pasture herd(**BundleRegistry::select_for_replay("java-1.21.8", portal_rules));
+    auto& cow = herd.animals.at({1});
+    cow.animal().activity.origin = CowOrigin::mobile;
+    for (int t = 0; t < 6; ++t, ++herd.at)
+        require(advance_cow(herd, cow.id, 0, 0).has_value(), "active stored route");
+    const auto before = cow;
+    require(before.animal().activity.waypoint_code && before.velocity.x > 0, "in motion");
+    herd.west_only = true;
+    require(!can_place_mobile_cow(herd, {-0.125, -56, 0.5}) && can_place_mobile_cow(herd, {-0.5, -56, 0.5}),
+            "whole body support on the seam");
+    require(advance_cow(herd, cow.id, 0, 0).has_value() && cow.position.x > before.position.x &&
+            cow.velocity.x < before.velocity.x && !cow.animal().activity.waypoint_code &&
+            cow.animal().activity.target == circuit::entity::Uuid{} &&
+            cow.animal().timers.in_love == before.animal().timers.in_love - 1, "lost target coasts once");
+    cow.position.x = -0.5;
+    cow.velocity.x = 0.25;
+    const auto previous = cow;
+    ++herd.at;
+    require(advance_cow(herd, cow.id, 0, 0).has_value() && cow.position == previous.position &&
+            cow.velocity == previous.velocity && cow.animal().timers.in_love == previous.animal().timers.in_love - 1,
+            "no movement into an unavailable footprint");
+}
+
+CIRCUIT_TEST("an active walking cow never substitutes a zero-speed adult and cannot bypass birth preflight") {
+    Pasture herd(**BundleRegistry::select_for_replay("java-1.21.4", portal_rules));
+    auto& cow = herd.animals.at({1});
+    auto& peer = herd.animals.at({2});
+    cow.animal().activity.origin = CowOrigin::mobile;
+    peer.animal().activity.origin = CowOrigin::controlled;
+    peer.animal().timers.no_ai = false;
+    require(advance_cow(herd, cow.id, 0, 0).has_value() && advance_cow(herd, peer.id, 1, 0).has_value() &&
+            cow.animal().activity.target == circuit::entity::Uuid{} &&
+            peer.animal().activity.target == circuit::entity::Uuid{}, "no mixed pursuit in either direction");
+    peer.animal().activity = {};
+    peer.animal().timers.no_ai = true;
+    herd.loot = true;
+    for (int i = 0; i < 59; ++i) {
+        ++herd.at;
+        require(advance_cow(herd, cow.id, 0, 0).has_value() && !herd.records, "new courtship");
+    }
+    const auto a = cow;
+    const auto b = peer;
+    ++herd.at;
+    herd.capacity = 1;
+    const auto failed = advance_cow(herd, cow.id, 0, 0);
+    require(!failed && failed.error() == CowError::exhausted && !herd.records &&
+            same_record(cow, a) && same_record(peer, b), "no state changed on reservation failure");
+    herd.capacity = 2;
+    require(advance_cow(herd, cow.id, 0, 0).has_value() && herd.records == 2, "retry one birth");
+}
+
+
+CIRCUIT_TEST("the walking turn rejects older histories before changing any timers") {
+    Pasture herd(**BundleRegistry::select_for_replay("java-1.21.8", circuit::contracts::player_rules));
+    auto& cow = herd.animals.at({1});
+    cow.animal().activity.origin = CowOrigin::mobile;
+    const auto before = cow;
+    const auto rejected = advance_cow(herd, cow.id, 0, 0);
+    require(!rejected && rejected.error() == CowError::unsupported && same_record(cow, before),
+            "no idle fallback for earlier rules");
+}
 } // namespace

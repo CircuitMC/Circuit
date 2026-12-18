@@ -224,6 +224,7 @@ std::expected<FlatRows, std::string> FlatRows::resolve(const Checkpoint& c, cons
     FlatRows result;
     result.min_y_ = shape.min_y;
     result.now_ = c.state.time;
+    if (flat.terrain) return std::unexpected("spatial column storage is unavailable");
     if (flat.tree && (flat.void_start_platform || flat.floor_y || flat.layers.empty()))
         return std::unexpected("tree requires an explicit layer stack");
     if (flat.void_start_platform) {
