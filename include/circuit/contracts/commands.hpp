@@ -780,6 +780,14 @@ public:
     [[nodiscard]] bool can_admit(std::size_t count) const noexcept {
         return count <= capacity_ - pending_.size() && count <= UINT64_MAX - next_;
     }
+    // Read in admission order without draining. The predicate must not
+    // mutate this single-owner queue during traversal.
+    template<class Predicate>
+    [[nodiscard]] bool all_pending(Predicate&& accept) const {
+        for (const auto& [id, entry] : pending_)
+            if (!accept(id, entry.first, entry.second)) return false;
+        return true;
+    }
     std::vector<Command> drain() {
         std::vector<Command> out;
         out.reserve(pending_.size());

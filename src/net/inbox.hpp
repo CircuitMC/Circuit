@@ -3,6 +3,8 @@
 #include <circuit/net/link.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <pace/runtime/cancellation.hpp>
+#include <chrono>
+#include <condition_variable>
 #include <map>
 #include <mutex>
 
@@ -33,6 +35,10 @@ public:
     [[nodiscard]] InboundBatch take_batch() override;
     [[nodiscard]] std::size_t pending() const;
 
+    // Single consumer. True if input is pending when we finish checking,
+    // even at the deadline. Does not reserve a prefix or release quota.
+    [[nodiscard]] bool wait_until(std::chrono::steady_clock::time_point deadline);
+
 private:
     friend class Listener;
     struct Usage {
@@ -53,6 +59,7 @@ private:
 
     const InboxLimits limits_;
     mutable std::mutex mutex_;
+    std::condition_variable available_;
     std::map<ConnId, Usage> sessions_;
     InboundBatch batch_;
     std::optional<pace::cancellation_source> drained_;

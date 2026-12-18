@@ -4,6 +4,7 @@
 #include "../support/net_fakes.hpp"
 #include <array>
 #include <barrier>
+#include <chrono>
 #include <limits>
 #include <stdexcept>
 #include <thread>
@@ -176,4 +177,107 @@ CIRCUIT_TEST("bounded inbox orders concurrent publishers racing a consumer") {
     }
     for (const auto n : counts) require(n == rounds + 2, "complete lifecycle from each publisher");
     require(inbox.take_batch().cutoff == cutoff, "empty take retains the previous cutoff");
+}
+
+CIRCUIT_TEST("inbox readiness neither consumes a prefix nor releases packet or session quota") {
+    using Clock = std::chrono::steady_clock;
+    BoundedInbox inbox({.sessions = 1, .packets = 1, .bytes = 1});
+    const ConnId a{0, 1, 1}, next{0, 1, 2};
+    const auto expired = Clock::now();
+    inbox.receive(a, Bytes(1));
+    inbox.leave(a);
+    inbox.admit({});
+    require(!inbox.wait_until(expired), "stale input cannot wake an empty inbox");
+    inbox.admit(join(a));
+    require(inbox.wait_until(expired), "an already pending join needs no new notification");
+    require(inbox.wait_until(expired) && inbox.pending() == 1, "checking readiness is non-consuming");
+    const auto first = inbox.take_batch();
+    check_prefix(first, 0);
+    inbox.admit(join(a));
+    bool too_many = false;
+    try { inbox.receive(a, Bytes(2)); }
+    catch (const std::length_error&) { too_many = true; }
+    require(too_many && !inbox.wait_until(expired), "duplicate join and refused packet leave no work");
+    inbox.receive(a, {std::byte{7}});
+    require(inbox.wait_until(expired), "packet ready");
+    too_many = false;
+    try { inbox.receive(a, Bytes(1)); }
+    catch (const std::length_error&) { too_many = true; }
+    require(too_many, "only a real take releases packet room");
+    inbox.leave(a);
+    inbox.leave(a);
+    inbox.receive(a, Bytes(1));
+    require(inbox.wait_until(expired) && inbox.pending() == 2, "packet and leave remain together");
+    too_many = false;
+    try { inbox.admit(join(next)); }
+    catch (const std::length_error&) { too_many = true; }
+    require(too_many, "observing readiness cannot retire the old generation");
+    const auto second = inbox.take_batch();
+    check_prefix(second, first.cutoff);
+    require(second.events.size() == 2 && std::get<Bytes>(second.events[0].payload) == Bytes{std::byte{7}} &&
+            std::holds_alternative<Leave>(second.events[1].payload), "unchanged queue order");
+    inbox.admit(join(next));
+    require(inbox.wait_until(expired), "admit after a real take");
+    check_prefix(inbox.take_batch(), second.cutoff);
+    const auto until = Clock::now() + std::chrono::milliseconds(1);
+    require(!inbox.wait_until(until) && Clock::now() >= until, "empty waits use the absolute deadline");
+    require(inbox.take_batch().cutoff == 4, "a timeout never advances the cutoff");
+}
+
+CIRCUIT_TEST("inbox readiness does not split a mixed prefix or skip a retired generation") {
+    BoundedInbox inbox({.sessions = 3});
+    const ConnId a{0, 2, 1}, b{1, 2, 1}, next{0, 2, 2};
+    inbox.admit(join(a));
+    inbox.admit(join(b));
+    const auto first = inbox.take_batch();
+    check_prefix(first, 0);
+    inbox.receive(a, {std::byte{1}});
+    require(inbox.wait_until(std::chrono::steady_clock::now()), "first packet visible");
+    // A caller deciding to defer must see these later events at the same ordinary take.
+    inbox.receive(b, {std::byte{2}});
+    inbox.leave(a);
+    inbox.admit(join(next));
+    inbox.receive(a, {std::byte{3}});
+    inbox.receive(next, {std::byte{4}});
+    const auto second = inbox.take_batch();
+    check_prefix(second, first.cutoff);
+    const auto& e = second.events;
+    require(e.size() == 5 && e[0].from == a && e[1].from == b && e[2].from == a && e[3].from == next &&
+            e[4].from == next && std::holds_alternative<Leave>(e[2].payload) &&
+            std::holds_alternative<JoinRequest>(e[3].payload) && std::get<Bytes>(e[4].payload) == Bytes{std::byte{4}},
+            "a readiness check leaves no detached fragment or stale packet");
+}
+
+CIRCUIT_TEST("each kind of publication can wake the sole consumer racing its wait") {
+    using Clock = std::chrono::steady_clock;
+    BoundedInbox inbox;
+    const ConnId a{0, 7, 1};
+    std::barrier phase(2);
+    std::jthread writer([&] {
+        phase.arrive_and_wait();
+        inbox.admit(join(a));
+        phase.arrive_and_wait();
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        inbox.receive(a, {std::byte{3}});
+        phase.arrive_and_wait();
+        inbox.leave(a);
+    });
+    std::array<InboundBatch, 3> batches;
+    bool prompt = true;
+    for (auto& batch : batches) {
+        phase.arrive_and_wait();
+        const auto deadline = Clock::now() + std::chrono::seconds(5);
+        const bool ready = inbox.wait_until(deadline);
+        prompt &= ready && Clock::now() < deadline;
+        batch = inbox.take_batch();
+    }
+    writer.join();
+    require(prompt, "join, packet and leave must not depend on a later publication or timeout");
+    for (std::size_t i = 0; i < batches.size(); ++i) {
+        check_prefix(batches[i], i);
+        require(batches[i].events.size() == 1 && batches[i].events[0].from == a, "each wake leaves a complete event");
+    }
+    require(std::holds_alternative<JoinRequest>(batches[0].events[0].payload) &&
+            std::get<Bytes>(batches[1].events[0].payload) == Bytes{std::byte{3}} &&
+            std::holds_alternative<Leave>(batches[2].events[0].payload), "the producer's full lifecycle is preserved");
 }

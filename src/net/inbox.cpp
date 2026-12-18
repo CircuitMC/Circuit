@@ -19,6 +19,7 @@ void BoundedInbox::publish(ConnId from, decltype(InboundEvent::payload) payload)
     // Advance only after successful insertion, under the same lock as take.
     batch_.events.push_back({batch_.cutoff + 1, from, std::move(payload)});
     ++batch_.cutoff;
+    if (batch_.events.size() == 1) available_.notify_one();
 }
 
 BoundedInbox::Admission BoundedInbox::try_admit(JoinRequest request) {
@@ -105,6 +106,11 @@ InboundBatch BoundedInbox::take_batch() {
     // Cancellation is thread-safe. Do not call into a reactor while locked.
     if (wake) wake->request_cancellation();
     return result;
+}
+
+bool BoundedInbox::wait_until(std::chrono::steady_clock::time_point deadline) {
+    std::unique_lock lock(mutex_);
+    return available_.wait_until(lock, deadline, [&] { return !batch_.events.empty(); });
 }
 
 std::size_t BoundedInbox::pending() const {
