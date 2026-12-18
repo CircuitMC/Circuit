@@ -9,6 +9,7 @@
 #include <circuit/protocol/framing.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/world_directory.hpp>
+#include <array>
 #include <limits>
 #include <set>
 #include <stdexcept>
@@ -336,6 +337,84 @@ CIRCUIT_TEST("a sealed portal checkpoint cannot be rolled back by an unsupported
         same(previous, fallback.checkpoint);
         require(fallback.inputs == std::vector<TickInput>{{1, {}}, {2, {}}} && !fallback.notes.empty(),
                 "ordinary physical damage still recovers the previous checkpoint and log");
+    }
+}
+
+CIRCUIT_TEST("a checkpoint projection supersedes saved and staged columns without changing the live log") {
+    enum class Source { reused, prepared, untracked };
+    for (auto id : releases) for (const auto source : {Source::reused, Source::prepared, Source::untracked}) {
+        auto base = sample(id);
+        auto& level = base.state.level(ow);
+        level.entities.front().item().portal.pending = true;
+        level.entities.back().item().portal.cooldown = 300;
+        level.chunks.push_back({{2, 0}, 1, ChunkLevel::unloaded, 34, 34});
+        level.entities.at(1).position.x = 32.25;
+        LevelDump untouched;
+        untouched.dimension = ow;
+        untouched.chunks.push_back(level.chunks.back());
+        untouched.entities.push_back(level.entities.at(1));
+        const auto unchanged = root / column_name(storage::sha256_hex(encode_column(untouched, 55)));
+        MemoryFilesystem fs;
+        WorldDirectory writer(fs, root, id, base.rules_id, ns);
+        writer.checkpoint_columns(base).value();
+        require(fs.exists(unchanged), "unrelated physical file exists");
+        const TickInput input{1, {{1, SetDayTime{17}}}};
+        writer.append(input, true).value();
+
+        auto live = base;
+        live.state.time = input.tick;
+        live.state.day_time = 17;
+        auto& entities = live.state.level(ow).entities;
+        entities.back().item().portal.cooldown = 299;
+        if (source == Source::prepared) {
+            entities.front().item().pickup_delay = 16;
+            writer.mark_dirty(input.tick, std::array{left, right});
+        } else if (source == Source::reused) {
+            writer.mark_dirty(input.tick, std::array{right});
+        } else {
+            writer.mark_dirty(input.tick + 1, {}); // Broken tracking must still force full comparison.
+        }
+        const auto before = fs.writes().size();
+        writer.prepare_columns(live).value();
+        require(fs.writes().size() == before + (source == Source::prepared ? 2 : 1),
+                "preparation staged all and only the changed live content");
+
+        // Only the checkpoint copy loses the pending contact. A peer's
+        // nonzero cooldown keeps marker 62 in both snapshots.
+        auto projected = live;
+        projected.state.level(ow).entities.front().item().portal.pending = false;
+        if (source != Source::untracked) fs.fail_read_once(unchanged);
+        const auto operations = fs.operations();
+        writer.mark_projected(std::array{left, left});
+        writer.mark_projected({});
+        require(fs.operations() == operations && writer.last_tick() == input.tick && writer.logging(),
+                "marking a projection has no I/O and does not advance the log");
+        auto interrupted = fs.crashed();
+        const auto prior = WorldDirectory(interrupted, root, id, base.rules_id, ns).recover().value().value();
+        same(prior.checkpoint, base);
+        require(prior.inputs == std::vector{input} && prior.notes.empty(), "interruption retains the unprojected log");
+
+        std::string warning;
+        writer.checkpoint_columns(projected, &warning).value();
+        require(warning.empty() && live.state.overworld().entities.front().item().portal.pending,
+                "the earlier hint and live state stay independent");
+        if (source != Source::untracked)
+            require(!fs.read_file(unchanged) && fs.read_file(unchanged).has_value(), "unrelated tracked column was reused");
+        auto saved = fs.crashed();
+        const auto current = WorldDirectory(saved, root, id, base.rules_id, ns).recover().value().value();
+        same(current.checkpoint, projected);
+        require(current.inputs.empty() && current.notes.empty(), "exact projected cut");
+
+        // A second publication of that same cut retires the last generation
+        // with pending contact. Corrupting the newest must still recover it cleanly.
+        writer.checkpoint_columns(projected).value();
+        auto fallback = fs.crashed();
+        auto* latest = fallback.bytes(root / "gen-00000000000000000001-0000000003.bin");
+        require(latest && !latest->empty(), "second projection published");
+        latest->back() ^= std::byte{1};
+        const auto recovered = WorldDirectory(fallback, root, id, base.rules_id, ns).recover().value().value();
+        same(recovered.checkpoint, projected);
+        require(recovered.inputs.empty() && !recovered.notes.empty(), "fallback is also clean");
     }
 }
 } // namespace

@@ -696,6 +696,11 @@ void WorldDirectory::mark_dirty(std::uint64_t tick, std::span<const contracts::C
     tracked_through_ = tick;
 }
 
+void WorldDirectory::mark_projected(std::span<const contracts::ChunkKey> columns) {
+    std::lock_guard lock(mutex_);
+    if (tracked_through_) dirty_.insert(columns.begin(), columns.end());
+}
+
 Status WorldDirectory::prepare_columns(Checkpoint c, std::optional<FlatColumns> flat) {
     std::lock_guard lock(mutex_);
     if (!lock_ || !column_layout_ || !manifest_ || segment_.empty() || pending_ || broken_ || progress_.commands)
