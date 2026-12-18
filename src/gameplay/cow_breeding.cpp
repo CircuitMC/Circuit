@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cow_breeding.hpp"
+#include "cow_navigation.hpp"
+#include "cow_group.hpp"
 #include "animal_internal.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/level_random.hpp>
@@ -59,6 +61,24 @@ void calve(CowUpdate& result, const Entity& other, const Calving& event) {
     orb.orb().experience = 1 + random.next_int(7);
     result.own_random = random.state();
 }
+
+std::expected<void, CowError>
+finish_turn(CowUpdate& result, std::span<const Entity* const> others, const Pairing& outcome) {
+    auto& brain = result.after.activity;
+    brain.cancel();
+    if (const auto* pursuit = std::get_if<Courtship>(&outcome)) {
+        brain.target = pursuit->target;
+        brain.elapsed = pursuit->elapsed;
+    } else if (const auto* event = std::get_if<Calving>(&outcome)) {
+        const auto mate = std::ranges::find_if(others, [&](const auto* other) { return other->uuid == event->target; });
+        if (mate == others.end()) return std::unexpected(CowError::unavailable);
+        calve(result, **mate, *event);
+    }
+    // Only the initiator's timer runs here. The peer may have had its
+    // turn already, or may count down from 6000 later in the same tick.
+    result.after.timers = tick(result.after.timers).value().timers;
+    return {};
+}
 } // namespace
 
 bool valid_cow_activity(const EntityHeader& e, const AnimalPayload& p) noexcept {
@@ -109,18 +129,8 @@ plan_cow_turn(const Entity& self, std::span<const Entity* const> others, std::ui
         if (outcome.error() == PairingError::duplicate_identity) return std::unexpected(CowError::duplicate);
         return std::unexpected(CowError::unsupported);
     }
-    brain.cancel();
-    if (const auto* pursuit = std::get_if<Courtship>(&*outcome)) {
-        brain.target = pursuit->target;
-        brain.elapsed = pursuit->elapsed;
-    } else if (const auto* event = std::get_if<Calving>(&*outcome)) {
-        const auto mate = std::ranges::find_if(others, [&](const auto* other) { return other->uuid == event->target; });
-        if (mate == others.end()) return std::unexpected(CowError::unavailable);
-        calve(result, **mate, *event);
-    }
-    // Only the initiator's timer runs here. The peer may have had its
-    // turn already, or may count down from 6000 later in the same tick.
-    result.after.timers = tick(result.after.timers).value().timers;
+    const auto finished = finish_turn(result, others, *outcome);
+    if (!finished) return std::unexpected(finished.error());
     return result;
 }
 
@@ -162,6 +172,30 @@ void spawn_family(RuleContext& ctx, const Birth& birth) {
         detail::record_spawn(ctx, id, orb);
     }
 }
+
+std::expected<void, CowError>
+commit_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, const CowUpdate& next) {
+    const auto id = self.id;
+    if (next.birth) {
+        const auto& birth = *next.birth;
+        if (!ctx.final_ids() || !ctx.can_spawn_linked(birth.orb ? 2U : 1U))
+            return std::unexpected(CowError::exhausted);
+        // The serial root admits no other spawns between preflight and
+        // these assignments. Refetch both parents after publishing births.
+        spawn_family(ctx, birth);
+        ctx.entity(birth.partner)->animal() = birth.partner_after;
+    }
+    if (self.position != start) ctx.relocate_entity(id, self.position);
+    auto& active = *ctx.entity(id);
+    active.animal() = next.after;
+    active.own_random = next.own_random;
+    active.velocity = self.velocity;
+    active.on_ground = self.on_ground;
+    active.fall_distance = self.fall_distance;
+    active.last_tick = ctx.now();
+    ++active.tick_count;
+    return {};
+}
 } // namespace
 
 std::expected<void, CowError>
@@ -198,25 +232,7 @@ advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contra
     if (!next) return std::unexpected(next.error());
     if (!move_calf(ctx, self)) return std::unexpected(CowError::unavailable);
     if (self.animal().timers.age == -1) self.position = detail::mature_position(ctx, self.position, cow_species);
-    if (next->birth) {
-        const auto& birth = *next->birth;
-        if (!ctx.final_ids() || !ctx.can_spawn_linked(birth.orb ? 2U : 1U))
-            return std::unexpected(CowError::exhausted);
-        // The serial root admits no other spawns between preflight and
-        // these assignments. Refetch both parents after publishing births.
-        spawn_family(ctx, birth);
-        ctx.entity(birth.partner)->animal() = birth.partner_after;
-    }
-    if (self.position != start) ctx.relocate_entity(id, self.position);
-    auto& active = *ctx.entity(id);
-    active.animal() = next->after;
-    active.own_random = next->own_random;
-    active.velocity = self.velocity;
-    active.on_ground = self.on_ground;
-    active.fall_distance = self.fall_distance;
-    active.last_tick = ctx.now();
-    ++active.tick_count;
-    return {};
+    return commit_turn(ctx, self, start, *next);
 }
 
 
@@ -229,6 +245,94 @@ bool matches_steering(const Entity& body, const CowSteering& steering, contracts
     if (!steering.waypoint) return true;
     const auto point = *steering.waypoint;
     return steering.target != entity::Uuid{} && contracts::within_border(point) && shape.contains_y(point.y);
+}
+
+
+namespace {
+GroundView terrain_at(RuleContext& ctx) {
+    return {ctx.world(), [&ctx](contracts::ChunkPos p) { return ctx.chunk_generation(p).has_value(); },
+            [&ctx](contracts::BlockPos p) {
+                const auto state = ctx.block(p);
+                if (state.is_unloaded()) return GroundCell::unknown;
+                if (state.is_air()) return GroundCell::open;
+                if (state == blocks::stone() || state == blocks::glass()) return GroundCell::solid;
+                return GroundCell::barrier;
+            }};
+}
+
+std::expected<void, CowError> support_at(const GroundView& terrain, contracts::Vec3 position) {
+    const std::array site{SpawnSite{cow_species, 0, position}};
+    const auto result = check_ground_group(terrain, site).front();
+    if (result == SiteStatus::clear) return {};
+    return std::unexpected(result == SiteStatus::unavailable ? CowError::unavailable : CowError::unsupported);
+}
+} // namespace
+
+std::expected<CowSteering, CowError>
+advance_mobile_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started, CowSteering steering) {
+    const auto& bundle = ctx.bundle();
+    if (!bundle.rules || bundle.rules->id != contracts::portal_rules ||
+        (bundle.protocol != 769 && bundle.protocol != 772)) return std::unexpected(CowError::unsupported);
+    const auto* previous = ctx.peek_entity(id);
+    if (!previous || previous->id != id || previous->last_tick >= ctx.now() || started >= ctx.now() ||
+        !matches_steering(*previous, steering, ctx.world())) return std::unexpected(CowError::invalid);
+    auto self = *previous;
+    auto& activity = self.animal().activity;
+    if (self.last_tick <= started) {
+        activity.restart();
+        steering.waypoint.reset();
+    }
+    const auto terrain = terrain_at(ctx);
+    if (const auto ok = support_at(terrain, self.position); !ok) return std::unexpected(ok.error());
+    const auto start = contracts::block_of(self.position);
+    std::vector<const Entity*> others;
+    std::vector<Cow> peers;
+    std::set<contracts::EntityId> ids;
+    for (const auto key : ctx.entities_in_cells({start.x - 8, start.y - 5, start.z - 8},
+                                               {start.x + 8, start.y + 5, start.z + 8})) {
+        if (key == id) continue;
+        const auto* other = ctx.peek_entity(key);
+        if (!other || other->kind != EntityKind::cow || other->returns) continue;
+        if (other->id != key || !eligible_record(*other)) return std::unexpected(CowError::invalid);
+        if (!ids.insert(key).second) return std::unexpected(CowError::duplicate);
+        if (other->animal().timers.in_love <= 0) continue;
+        // Only the stationary target controls have a known order relative
+        // to this turn. Do not silently substitute a mobile peer.
+        if (other->animal().activity.origin != CowOrigin::stationary)
+            return std::unexpected(CowError::unsupported);
+        if (const auto ok = support_at(terrain, other->position); !ok) return std::unexpected(ok.error());
+        peers.push_back(pose(*other));
+        others.push_back(other);
+    }
+    CowUpdate next{self.animal(), self.own_random};
+    std::optional<Courtship> prior;
+    if (activity.target != entity::Uuid{}) prior = Courtship{activity.target, activity.elapsed};
+    const CowTurn turn{evaluate(next.after.activity, slot), ctx.game_rule("doMobLoot") != 0};
+    const CowMotion body{self.position, self.velocity, self.on_ground, steering.yaw, steering.waypoint};
+    const auto input = bundle.protocol == 769 ? WalkingInput::damped : WalkingInput::direct;
+    const auto move = plan_cow_approach(terrain, pose(self), peers, body, prior, turn, input);
+    if (!move) {
+        if (move.error() == NavigationError::invalid) return std::unexpected(CowError::invalid);
+        return std::unexpected(move.error() == NavigationError::unavailable ? CowError::unavailable : CowError::unsupported);
+    }
+    if (!move->path || move->path == PathEnd::incomplete) return std::unexpected(CowError::unavailable);
+    if (*move->path == PathEnd::exhausted || move->motion.position.y != self.position.y)
+        return std::unexpected(CowError::unsupported);
+    if (const auto ok = support_at(terrain, move->motion.position); !ok) return std::unexpected(ok.error());
+    const auto finished = finish_turn(next, others, move->pairing);
+    if (!finished) return std::unexpected(finished.error());
+    if (next.birth) {
+        if (!move->calf_velocity) return std::unexpected(CowError::invalid);
+        next.birth->calf.velocity = *move->calf_velocity;
+    }
+    const auto origin = self.position;
+    self.position = move->motion.position;
+    self.velocity = move->motion.velocity;
+    self.on_ground = move->motion.grounded;
+    if (self.on_ground) self.fall_distance = 0;
+    auto commit = commit_turn(ctx, self, origin, next);
+    if (!commit) return std::unexpected(commit.error());
+    return CowSteering{self.uuid, next.after.activity.target, ctx.now(), move->motion.yaw, move->motion.waypoint};
 }
 
 } // namespace circuit::gameplay::animal

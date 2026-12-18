@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
+#include "rule_stub.hpp"
+#include <array>
+#include <map>
 #include "../../src/gameplay/cow_breeding.hpp"
 #include <limits>
 
@@ -57,5 +60,196 @@ CIRCUIT_TEST("mobile steering belongs to one mature body, active tick and persis
     cow.animal().no_gravity = true;
     brain.origin = CowOrigin::controlled;
     require(!accepts(steering), "a zero speed control stays in its own path");
+}
+using circuit::contracts::BundleRegistry;
+using circuit::contracts::Generation;
+using circuit::contracts::portal_rules;
+
+// Include the full serialized field set, even fields outside the live
+// payload, together with identity, random stream and tick counters.
+bool same_record(const Entity& a, const Entity& b) {
+    return static_cast<const EntityHeader&>(a) == static_cast<const EntityHeader&>(b) && a.fields() == b.fields();
+}
+
+struct Pasture final : circuit::test::rules::RuleStub {
+    explicit Pasture(const circuit::contracts::VersionBundle& bundle) : RuleStub(bundle) {
+        animals.emplace(EntityId{1}, mature(1, -2.5));
+        auto other = mature(2, 3.5);
+        other.animal().activity = {};
+        other.animal().timers.no_ai = true;
+        other.animal().no_gravity = true;
+        animals.emplace(other.id, other);
+    }
+    std::map<EntityId, Entity> animals;
+    Tick at{25};
+    bool west_only{}, loot{}, duplicate{}, open{true};
+    unsigned capacity{2}, crossings{}, relocated{}, records{}, traces{};
+    Tick now() const override { return at; }
+    bool final_ids() const noexcept override { return open; }
+    bool can_spawn_linked(unsigned n) const override { return n <= capacity; }
+    std::int32_t game_rule(std::string_view rule) override {
+        require(rule == "doMobLoot", "only the loot policy");
+        return loot;
+    }
+    std::optional<Generation> chunk_generation(ChunkPos p) override {
+        if (west_only && p.x >= 0) return {};
+        return Generation{1};
+    }
+    BlockState load_block(BlockPos p) override {
+        require(chunk_generation(circuit::contracts::chunk_of(p)).has_value(), "read only present cells");
+        return p.y < -56 ? blocks::stone() : blocks::air();
+    }
+    std::vector<EntityId> entities_in_cells(BlockPos, BlockPos) override {
+        std::vector<EntityId> ids;
+        for (const auto& [id, cow] : animals) {
+            if (chunk_generation(circuit::contracts::chunk_of(circuit::contracts::block_of(cow.position))))
+                ids.push_back(id);
+        }
+        if (duplicate) ids.push_back({2});
+        return ids;
+    }
+    const Entity* peek_entity(EntityId id) override {
+        const auto it = animals.find(id);
+        return it == animals.end() ? nullptr : &it->second;
+    }
+    Entity* entity(EntityId id) override { return &animals.at(id); }
+    EntityId spawn_entity(const Entity& prototype) override {
+        const EntityId id{10 + records};
+        Entity added = prototype;
+        added.assign_spawn_id(id);
+        added.uuid = {8, id.value};
+        require(animals.emplace(id, added).second, "fresh fixture identity");
+        return id;
+    }
+    void relocate_entity(EntityId id, Vec3 target) override {
+        const auto owner = [](Vec3 p) { return circuit::contracts::chunk_of(circuit::contracts::block_of(p)); };
+        auto& active = animals.at(id);
+        require(chunk_generation(owner(target)).has_value(), "destination already present");
+        crossings += owner(active.position) != owner(target);
+        ++relocated;
+        active.position = target;
+    }
+    std::uint32_t record(TraceKind kind, BlockPos at, std::uint64_t a, std::uint64_t b, std::uint64_t c) override {
+        const auto& body = animals.at({10 + records});
+        require(circuit::contracts::block_of(body.position) == at, "record in the actual spawn cell");
+        const auto part = traces++ % 3;
+        if (part == 0) {
+            require(kind == TraceKind::entity_spawned && body.id.value == a && entity_payload(body) == b &&
+                        static_cast<std::uint64_t>(body.kind) == c, "ordered spawn identity and payload");
+        } else {
+            const auto v = part == 1 ? body.position : body.velocity;
+            require(kind == (part == 1 ? TraceKind::entity_spawn_position : TraceKind::entity_spawn_velocity) &&
+                        circuit::contracts::double_bits(v.x) == a && circuit::contracts::double_bits(v.y) == b &&
+                        circuit::contracts::double_bits(v.z) == c, "exact spawn position and final velocity");
+            if (part == 2) ++records;
+        }
+        return traces;
+    }
+    CowSteering initial() {
+        const auto& first = animals.at({1});
+        return {first.uuid, first.animal().activity.target, first.last_tick};
+    }
+};
+
+CIRCUIT_TEST("mobile entity turns cross once and publish the linked family before the next census") {
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
+        for (bool loot : {false, true}) {
+            Pasture pasture(bundle);
+            pasture.loot = loot;
+            auto state = pasture.initial();
+            for (int turn = 1; turn <= 59; ++turn, ++pasture.at) {
+                const auto before = pasture.animals.at({1});
+                const auto moved = advance_mobile_cow(pasture, {1}, 0, 0, state);
+                require(moved && moved->observed == pasture.at, "one step per admitted turn");
+                state = *moved;
+                const auto& cow = pasture.animals.at({1});
+                require(cow.last_tick == pasture.at && cow.tick_count == unsigned(turn), "count exactly once");
+                const int edge = bundle.protocol == 769 ? 33 : 32;
+                require((cow.position.x >= 0) == (turn >= edge), "cross when the observed actor did");
+                require(!advance_mobile_cow(pasture, {1}, 0, 0, state), "relocation cannot re-enter this tick");
+                if (turn < 59) {
+                    require(pasture.animals.size() == 2 && cow.animal().timers.in_love == 600 - turn &&
+                                cow.animal().activity.target == pasture.animals.at({2}).uuid, "single timer and partner");
+                } else {
+                    require(pasture.crossings == 1 && pasture.records == (loot ? 2U : 1U) && !state.waypoint,
+                            "one seam and the requested family");
+                    const auto& calf = pasture.animals.at({10});
+                    require(calf.position == before.position && calf.animal().timers.age == -24000 &&
+                                !calf.tick_count && calf.animal().activity.origin == CowOrigin::born && calf.seeded,
+                            "newborn deferred until next tick");
+                    require((calf.velocity.x < 0) == (bundle.protocol == 769) && calf.velocity.y == 0,
+                            "one parent push at the measured offset");
+                    require(cow.animal().timers.age == 5999 && pasture.animals.at({2}).animal().timers.age == 6000 &&
+                                state.target == circuit::entity::Uuid{}, "remaining parent turns");
+                    if (loot) {
+                        const auto& orb = pasture.animals.at({11});
+                        require(orb.kind == EntityKind::experience_orb && orb.position == before.position &&
+                                    orb.orb().experience >= 1 && orb.orb().experience <= 7, "ordered XP");
+                    }
+                }
+                auto& partner = pasture.animals.at({2}).animal().timers;
+                partner = tick(partner)->timers;
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("mobile birth and steering remain unchanged when the destination or identities cannot commit") {
+    Pasture pasture(**BundleRegistry::select_for_replay("java-1.21.4", portal_rules));
+    pasture.loot = true;
+    auto steering = pasture.initial();
+    const auto refuses = [&](CowError why) {
+        const auto all = pasture.animals;
+        const auto moves = pasture.relocated;
+        const auto failed = advance_mobile_cow(pasture, {1}, 0, 0, steering);
+        require(!failed && failed.error() == why && all.size() == pasture.animals.size() && moves == pasture.relocated &&
+                    !pasture.records && !pasture.traces, "decline before spawning, assigning or moving");
+    };
+    pasture.west_only = true;
+    refuses(CowError::unavailable);
+    pasture.west_only = false;
+    pasture.duplicate = true;
+    refuses(CowError::duplicate);
+    pasture.duplicate = false;
+    for (int turn = 1; turn < 59; ++turn, ++pasture.at)
+        steering = advance_mobile_cow(pasture, {1}, 0, 0, steering).value();
+    pasture.capacity = 1;
+    refuses(CowError::exhausted);
+    pasture.capacity = 2;
+    pasture.open = false;
+    refuses(CowError::exhausted);
+    pasture.open = true;
+    require(advance_mobile_cow(pasture, {1}, 0, 0, steering).has_value() && pasture.records == 2,
+            "same input can commit exactly once");
+}
+
+CIRCUIT_TEST("an exact mobile snapshot resumes through a rekey and a logical restart clears courtship") {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    Pasture world(bundle), recovered(bundle), reopened(bundle);
+    auto state = world.initial();
+    for (int i = 0; i < 16; ++i, ++world.at)
+        state = advance_mobile_cow(world, {1}, 0, 0, state).value();
+    require(state.waypoint.has_value(), "turn in progress");
+    recovered.animals = reopened.animals = world.animals;
+    recovered.at = reopened.at = world.at;
+    auto resumed = state;
+    auto old = recovered.animals.extract({1});
+    old.key() = old.mapped().id = {35};
+    recovered.animals.insert(std::move(old));
+    const auto fresh = advance_mobile_cow(reopened, {1}, 0, world.at - 1, state);
+    require(fresh && !reopened.animals.at({1}).animal().activity.elapsed, "restart after the saved boundary");
+    for (int i = 16; i < 59; ++i, ++world.at, ++recovered.at) {
+        state = advance_mobile_cow(world, {1}, 0, 0, state).value();
+        resumed = advance_mobile_cow(recovered, {35}, 0, 0, resumed).value();
+        auto other = recovered.animals.at({35});
+        other.id = {1};
+        require(same_record(other, world.animals.at({1})) && state == resumed && recovered.records == world.records,
+                "renew local identity but preserve orientation and decision intervals");
+    }
+    require(recovered.records == 1 && same_record(recovered.animals.at({10}), world.animals.at({10})), "same birth");
+    Pasture legacy(**BundleRegistry::select_for_replay("java-1.21.8", circuit::contracts::player_rules));
+    const auto rejected = advance_mobile_cow(legacy, {1}, 0, 0, legacy.initial());
+    require(!rejected && rejected.error() == CowError::unsupported, "no activation of the previous rules");
 }
 } // namespace

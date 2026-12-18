@@ -53,4 +53,11 @@ struct CowSteering {
 
 [[nodiscard]] bool matches_steering(const Entity&, const CowSteering&, contracts::WorldShape);
 
+
+// Internal serial-root entry for the dry level approach. A successful
+// caller must store the returned steering alongside the actor. Rejections
+// leave the previous record and its steering untouched.
+[[nodiscard]] std::expected<CowSteering, CowError>
+advance_mobile_cow(RuleContext&, contracts::EntityId, std::uint64_t slot, contracts::Tick started, CowSteering);
+
 } // namespace circuit::gameplay::animal
