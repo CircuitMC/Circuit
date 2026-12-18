@@ -175,6 +175,7 @@ private:
 // Tags 64 and 65 identify the player, the current simulation ID and the hand.
 // They distinguish bucket use from feeding even when the held item changes.
 std::uint8_t tag_of(const CommandBody& body) {
+    if (std::holds_alternative<ScoreMutation>(body)) return 71;
     if (std::holds_alternative<PlayerMove>(body)) return 49;
     if (std::holds_alternative<PlayerMode>(body)) return 50;
     if (std::holds_alternative<PlayerHurt>(body)) return 51;
@@ -238,13 +239,129 @@ bool valid_extension(const Command& command) {
     return valid_player_extension(command.body, command.dimension);
 }
 
+// Tag 71. The numeric discriminants belong to the record and must not
+// depend on the order of the C++ alternatives.
+enum class ScoreWrite : std::uint8_t {
+    create = 0, remove = 1, rename = 2, render = 3, display = 4, set = 5, add = 6, reset = 7, operate = 8
+};
+
+void encode_score(Writer& w, const ScoreMutation& mutation) {
+    const auto text = [&](std::string_view value) {
+        w.put(static_cast<std::uint16_t>(value.size()));
+        for (unsigned char c : value) w.put(c);
+    };
+    const auto optional = [&](const std::optional<std::string>& name) {
+        w.put(static_cast<std::uint8_t>(name.has_value()));
+        if (name) text(*name);
+    };
+    const auto key = [&](const ScoreKey& k) { text(k.holder()); text(k.objective()); };
+    const auto type = [&](ScoreWrite code) { w.put(static_cast<std::uint8_t>(code)); };
+    using M = ScoreMutation;
+    std::visit([&]<class T>(const T& v) {
+        if constexpr (std::is_same_v<T, M::Create> || std::is_same_v<T, M::Rename>) {
+            type(std::is_same_v<T, M::Create> ? ScoreWrite::create : ScoreWrite::rename);
+            text(v.objective);
+            text(v.display);
+        } else if constexpr (std::is_same_v<T, M::Remove>) {
+            type(ScoreWrite::remove);
+            text(v.objective);
+        } else if constexpr (std::is_same_v<T, M::Render>) {
+            type(ScoreWrite::render);
+            text(v.objective);
+            w.put(static_cast<std::uint8_t>(v.hearts));
+        } else if constexpr (std::is_same_v<T, M::Display>) {
+            type(ScoreWrite::display);
+            w.put(v.slot);
+            optional(v.objective);
+        } else if constexpr (std::is_same_v<T, M::Set>) {
+            type(ScoreWrite::set);
+            key(v.key);
+            w.put(v.value);
+        } else if constexpr (std::is_same_v<T, M::Add>) {
+            type(ScoreWrite::add);
+            key(v.key);
+            w.put(v.delta);
+        } else if constexpr (std::is_same_v<T, M::Reset>) {
+            type(ScoreWrite::reset);
+            text(v.holder);
+            optional(v.objective);
+        } else {
+            type(ScoreWrite::operate);
+            key(v.target);
+            w.put(static_cast<std::uint8_t>(v.op));
+            key(v.source);
+        }
+    }, mutation.write);
+}
+
+bool decode_score(Reader& r, Command& command) {
+    const auto text = [&](std::string& s, std::size_t cap = max_score_name_bytes) {
+        std::uint16_t n{};
+        return r.get(n) && n <= cap && r.bytes(n, s);
+    };
+    const auto optional = [&](std::optional<std::string>& name) {
+        std::uint8_t flag{};
+        return r.get(flag) && flag <= 1 && (!flag || text(name.emplace()));
+    };
+    using M = ScoreMutation;
+    M mutation;
+    std::uint8_t kind{}, value{};
+    std::int32_t amount{};
+    std::optional<std::string> name;
+    std::string a, b, c, d;
+    if (!r.get(kind)) return false;
+    switch (static_cast<ScoreWrite>(kind)) {
+    case ScoreWrite::create:
+        if (!text(a) || !text(b, max_score_display_bytes)) return false;
+        mutation.write = M::Create{std::move(a), std::move(b)};
+        break;
+    case ScoreWrite::remove:
+        if (!text(a)) return false;
+        mutation.write = M::Remove{std::move(a)};
+        break;
+    case ScoreWrite::rename:
+        if (!text(a) || !text(b, max_score_display_bytes)) return false;
+        mutation.write = M::Rename{std::move(a), std::move(b)};
+        break;
+    case ScoreWrite::render:
+        if (!text(a) || !r.get(value) || value > 1) return false;
+        mutation.write = M::Render{std::move(a), value != 0};
+        break;
+    case ScoreWrite::display:
+        if (!r.get(value) || !optional(name)) return false;
+        mutation.write = M::Display{value, std::move(name)};
+        break;
+    case ScoreWrite::set:
+        if (!text(a) || !text(b) || !r.get(amount)) return false;
+        mutation.write = M::Set{{a, b}, amount};
+        break;
+    case ScoreWrite::add:
+        if (!text(a) || !text(b) || !r.get(amount)) return false;
+        mutation.write = M::Add{{a, b}, amount};
+        break;
+    case ScoreWrite::reset:
+        if (!text(a) || !optional(name)) return false;
+        mutation.write = M::Reset{std::move(a), std::move(name)};
+        break;
+    case ScoreWrite::operate:
+        if (!text(a) || !text(b) || !r.get(value) || !text(c) || !text(d)) return false;
+        mutation.write = M::Operate{{a, b}, static_cast<ScoreOperation>(value), {c, d}};
+        break;
+    default: return false;
+    }
+    command.body = std::move(mutation);
+    return valid_extension(command);
+}
+
 void encode_command(Writer& w, const Command& c) {
     w.put(c.admission);
     w.put(tag_of(c.body));
     w.put(static_cast<std::uint8_t>(c.dimension));
     std::visit([&](const auto& body) {
         using T = std::decay_t<decltype(body)>;
-        if constexpr (std::is_same_v<T, SetBlock>) {
+        if constexpr (std::is_same_v<T, ScoreMutation>) {
+            encode_score(w, body);
+        } else if constexpr (std::is_same_v<T, SetBlock>) {
             w.pos(body.pos);
             w.put(body.state);
             w.put(static_cast<std::uint8_t>(body.expected_generation.has_value()));
@@ -524,6 +641,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
     if (tag >= 49 && !player_commands) return false;
     if (tag >= 59 && !r.current_encoding()) return false;
     switch (tag) {
+    case 71: return decode_score(r, c);
     case 49: {
         PlayerMove body;
         std::uint32_t yaw{}, pitch{};
@@ -1048,7 +1166,7 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
             const auto tag = tag_of(c.body);
             if (tag >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
             if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
-            if ((tag == 69 || tag == 70) && log.rules_id != portal_rules) return std::unexpected(ErrorCode::rules_mismatch);
+            if ((tag == 69 || tag == 70 || tag == 71) && log.rules_id != portal_rules) return std::unexpected(ErrorCode::rules_mismatch);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;
         }
