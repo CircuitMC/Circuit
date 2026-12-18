@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/auth/json.hpp>
+#include <circuit/contracts/version.hpp>
+#include <circuit/contracts/ids.hpp>
+#include <cstdint>
+#include <expected>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace circuit::server {
+
+// One immutable, fully resolved expression graph per preset. Sampling a
+// chunk allocates scratch storage local to that call. There is no mutable
+// random stream or dependency on the state of any neighbouring chunk.
+class SpatialDensity {
+public:
+    using Definitions = std::map<std::string, std::string>;
+    [[nodiscard]] static std::expected<SpatialDensity, std::string> compile(
+        const auth::Json& expression, const Definitions& functions, const Definitions& noises,
+        std::int64_t seed, contracts::WorldShape shape, int cell_width, int cell_height);
+
+    // Y-major, bottom first. The horizontal index is z * 16 + x.
+    [[nodiscard]] std::vector<double> column(contracts::ChunkPos pos) const;
+
+private:
+    struct Plan;
+    std::shared_ptr<const Plan> plan_;
+    explicit SpatialDensity(std::shared_ptr<const Plan> plan) : plan_(std::move(plan)) {}
+};
+} // namespace circuit::server
