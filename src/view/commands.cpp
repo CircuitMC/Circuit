@@ -3,6 +3,8 @@
 #include "difficulty.hpp"
 #include "avatar.hpp"
 #include "calendar_feedback.hpp"
+#include "command_error.hpp"
+#include "command_feedback.hpp"
 #include "../server/server_data.hpp"
 #include "../server/command_target.hpp"
 #include <circuit/gameplay/sky.hpp>
@@ -18,6 +20,18 @@
 namespace circuit::view {
 using namespace contracts;
 namespace {
+protocol::nbt::Tag mode_reply(std::string key, std::uint8_t mode, protocol::nbt::Tag name = {}) {
+    using namespace protocol::nbt;
+    auto fields = Tag::list(TagType::compound);
+    if (name.type() != TagType::end) fields.push(std::move(name));
+    fields.push(command_feedback::translated(mode == 1 ? "gameMode.creative" :
+                                              mode == 3 ? "gameMode.spectator" : "gameMode.survival"));
+    auto result = Tag::compound();
+    result.set("with", std::move(fields));
+    result.set("translate", Tag::string(std::move(key)));
+    return result;
+}
+
 protocol::nbt::Tag seed_reply(std::int64_t seed, bool modern) {
     using protocol::nbt::Tag;
     const auto wrap = [](std::string key, Tag value) {
@@ -150,7 +164,64 @@ void Sessions::send_position(Player& p, net::Outbox& out) {
     out.send(p.id, wire_.player_position(++c.teleport, p.position, p.yaw, p.pitch));
 }
 
-void Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& out) {
+void Sessions::mode_frames(const Player& p, std::uint8_t mode, std::uint8_t flags, net::Outbox& out) {
+    const auto abilities = wire_.player_abilities(flags, 0.05f, 0.1f);
+    out.send(p.id, abilities);
+    const bool current = avatars() && config_.chunk_projection == ChunkProjection::current;
+    if (!current) out.send(p.id, wire_.game_event(3, static_cast<float>(mode)));
+    const auto change = wire_.player_info_game_mode(p.profile.uuid, mode);
+    for (const auto& [id, _] : clients_) out.send(id, change);
+    if (current) out.send(p.id, wire_.game_event(3, static_cast<float>(mode)));
+    out.send(p.id, abilities);
+}
+
+void Sessions::mode_result(const PlayerNotice& notice, net::Outbox& out) {
+    if (!notice.applied) return;
+    if (const auto* player = find(notice.target)) {
+        if (notice.deferred) mode_frames(*player, notice.mode, notice.flags, out);
+        if (notice.target != notice.sender)
+            out.send(notice.target, wire_.system_chat(mode_reply("gameMode.changed", notice.mode)));
+    }
+    if (find(notice.sender)) out.send(notice.sender, notice.reply);
+}
+
+void Sessions::mode_command(Player& sender, std::string_view token, std::uint8_t mode, net::Outbox& out) {
+    const auto selected = server::select_command_audience(token, sender.key(), command_roster(token), selector_scores(token));
+    if (selected.empty()) {
+        using namespace command_feedback;
+        out.send(sender.id, wire_.system_chat(diagnostic("", {translated("argument.entity.notfound.player")},
+                                                        bundle_.protocol == 772).message));
+        return;
+    }
+    // Select once, before changing any player's eligibility for a mode filter.
+    std::vector<Player*> changed;
+    for (const auto key : selected) {
+        auto& p = players_.at(online_.at({key.hi, key.lo}));
+        if (p.profile.game_mode != mode) changed.push_back(&p);
+    }
+    if (changed.empty() || !commands_.can_admit(changed.size())) return;
+
+    // Give subsequent commands in this batch the requested mode immediately.
+    // For a running group, publish each player's frames with its own verdict.
+    // A later mode must not overtake that group. Frozen controls still need
+    // the early projection even when the clock will not advance.
+    if (!ticking_.frozen && changed.size() > 1) defer_modes_ = true;
+    for (auto* p : changed) {
+        const auto ticket = commands_.next_admission();
+        admit(PlayerMode{p->key(), mode}, {p->id});
+        // A player already known to be dead might respawn before the
+        // command is applied. Wait for its result before sending a mode.
+        const auto& avatar = clients_.at(p->id).avatar;
+        const bool deferred = defer_modes_ || (avatar && avatar->previous && avatar->previous->living.dead);
+        const auto flags = publish_mode(*p, mode, out, deferred);
+        auto answer = p == &sender ? mode_reply("commands.gamemode.success.self", mode) :
+            mode_reply("commands.gamemode.success.other", mode, display_name(*p, bundle_.protocol == 772));
+        player_notices_.push_back({ticket, ticket, sender.id, wire_.system_chat(answer), PlayerNotice::Kind::mode,
+                                   false, p->id, mode, flags, deferred});
+    }
+}
+
+std::uint8_t Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& out, bool deferred) {
     const bool hidden = p.profile.game_mode == 3;
     p.profile.game_mode = mode;
     if (hidden != (mode == 3)) moved_.insert(p.id);
@@ -161,12 +232,13 @@ void Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& out) {
         client.avatar->flight = {};
         client.avatar->flight.ignore_before = commands_.next_admission();
     }
-    const auto abilities = wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f);
-    out.send(p.id, abilities);
-    out.send(p.id, wire_.game_event(3, static_cast<float>(mode)));
-    const auto change = wire_.player_info_game_mode(p.profile.uuid, mode);
-    for (const auto& [id, _] : clients_) out.send(id, change);
-    out.send(p.id, abilities);
+    std::uint8_t flags = mode == 3 ? 7 : mode == 1 ? 0x0d : 0;
+    if (client.avatar && config_.chunk_projection == ChunkProjection::current) {
+        // Re-entering creative from spectator retains flight.
+        client.avatar->flying = mode == 3 || (mode == 1 && (hidden || client.avatar->flying));
+        if (client.avatar->flying) flags |= 2;
+    }
+    if (!deferred) mode_frames(p, mode, flags, out);
     if (mode != 3 && client.camera) {
         client.camera.reset();
         out.send(p.id, wire_.set_camera(p.number));
@@ -181,6 +253,7 @@ void Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& out) {
             viewer.others.erase(it);
         }
     }
+    return flags;
 }
 
 void Sessions::local_command(Player& sender, std::string_view text, net::Outbox& out, const runtime::Engine& engine) {
@@ -228,8 +301,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (!result) return message(result.error());
         if (result->last_score)
             score_requests_.push_back({result->last_score, sender.id, {},
-                                       result->reply == server::CommandReport::Reply::function, result->score_receipts,
-                                       result->score_sources});
+                                       result->reply != server::CommandReport::Reply::score,
+                                       result->score_receipts, result->score_sources});
         // Record effects only once every operation has passed admission.
         // Calendar changes keep their ordinary action IDs and clock order.
         for (const auto& clock : result->clocks) {
@@ -251,6 +324,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             out.send(sender.id, wire_.system_chat(command_feedback::calendar_reply(result->clocks.front().result,
                                                                                   bundle_.protocol == 772)));
             return;
+        case Reply::group:
+            return message(std::format("Queued {} changes, processed {} score queries and {} clock operations, "
+                                       "skipped {} branches.", result->admissions, result->reads,
+                                       result->clocks.size(), result->skipped), "gray");
         case Reply::function:
             if (result->reads)
                 return message(std::format("Function {} queued {} changes, ran {} score queries and skipped {} conditions.",
@@ -262,7 +339,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         return;
     }
-    if (extra_command(sender, args, out, engine)) return;
+    if (extra_command(sender, text, args, out, engine)) return;
     if (args.empty()) return;
     const bool expanded = avatars() && config_.chunk_projection == ChunkProjection::current;
     // A preceding turn in this batch changes the command axes, but a
@@ -428,12 +505,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             c.awaiting_resume = true;
         } else send_position(p, out);
     } else if (args[0] == "gamemode" && (args.size() == 2 || args.size() == 3)) {
-        auto* player = args.size() == 3 ? command_target(sender, args[2]) : &sender;
-        if (!player) return;
         std::uint8_t mode;
         if (args[1] == "creative" || args[1] == "survival") mode = args[1] == "creative";
         else if (args[1] == "spectator" && avatars()) mode = 3;
         else return;
+        if (expanded) return mode_command(sender, args.size() == 3 ? args[2] : "@s", mode, out);
+        auto* player = args.size() == 3 ? command_target(sender, args[2]) : &sender;
+        if (!player) return;
         if (avatars()) {
             if (!commands_.can_admit(1)) return;
             admit(PlayerMode{player->key(), mode}, {player->id});
@@ -456,19 +534,22 @@ const gameplay::Scoreboard* Sessions::selector_scores(std::string_view text) con
     return &scores_->board();
 }
 
-std::vector<server::CommandPlayer> Sessions::command_roster(std::string_view expression) const {
+bool Sessions::experience_settled() const {
     // Read only published levels. Some inventory commands spend or grant
     // experience without an explicit ChangeExperience admission. A frozen
     // prefix may already have left the queue ahead of its final publication.
-    // A function can contain selectors that aren't in its caller's text.
-    const bool levels = (expression.empty() || expression.contains("level=")) && !prefix_ &&
+    return !prefix_ &&
         commands_.all_pending([](auto, const CommandBody& body, auto) {
             return !std::holds_alternative<ChangeExperience>(body) && !std::holds_alternative<LoseExperience>(body) &&
                    !std::holds_alternative<PickUp>(body) && !std::holds_alternative<ContainerClick>(body) &&
                    !std::holds_alternative<ContainerButton>(body) && !std::holds_alternative<PlayerDeath>(body) &&
                    !std::holds_alternative<PlayerRespawn>(body);
         });
+}
 
+std::vector<server::CommandPlayer> Sessions::command_roster(std::string_view expression) const {
+    // A function can contain selectors that aren't in its caller's text.
+    const bool levels = (expression.empty() || expression.contains("level=")) && experience_settled();
     std::vector<server::CommandPlayer> players;
     players.reserve(listing_order_.size());
     for (const auto id : listing_order_) {

@@ -222,7 +222,7 @@ CIRCUIT_TEST("execute as changes the actor while at changes only the position of
                       "execute if score @s S matches 2 run setblock ~1 ~ ~ stone\n"
                       "execute as @s[name=nobody] run setblock ~2 ~ ~ stone\n");
     pack.add("late", "scoreboard players add @s S 10\nexecute at offline run setblock ~ ~ ~ stone\n");
-    pack.add("bad", "execute if entity @s[name=unknown] as @a run setblock 1 2 3 stone\n");
+    pack.add("bad", "execute if entity @s[name=unknown] as @a[limit=0] run setblock 1 2 3 stone\n");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = pack.load(version, portal_rules);
         require(data->functions.size() == 3 && !pack.load(version)->functions.size(), "validate even skipped branches");
@@ -276,15 +276,15 @@ CIRCUIT_TEST("player conditions cannot invert invalid syntax, uncertain location
                 invoke("execute as @n[type=player,y=3] at @s if entity @s[distance=0,name=bob]").value().reply ==
                     Reply::passed, "a typed nearest selector changes the actor without forking");
         const auto next = h.queue.next_admission();
-        require(!invoke("execute as @n[type=player,limit=2] run setblock 1 2 3 stone") &&
-                !invoke("execute at @p[limit=2] run setblock 1 2 3 stone") &&
+        require(!invoke("execute as @n[type=item,limit=2] run setblock 1 2 3 stone") &&
+                !invoke("execute at @p[limit=0] run setblock 1 2 3 stone") &&
                 !invoke("execute unless entity @e[type=item] run setblock 1 2 3 stone") &&
-                h.queue.next_admission() == next, "group execution and untyped entity branches cannot run");
+                h.queue.next_admission() == next, "invalid groups and non-player branches cannot run");
         for (auto line : {"execute unless entity offline run setblock 1 2 3 stone", "execute as Alice",
-                          "execute at @a run setblock 1 2 3 stone", "execute at @s run", "execute at",
+                          "execute at @a[sort=random] run setblock 1 2 3 stone", "execute at @s run", "execute at",
                           "execute unless entity @e", "execute unless entity @a[limit=0]",
                           "execute positioned 1 2 3 unless entity @s[distance=1]",
-                          "execute if entity @s[name=offline] at @a run setblock 1 2 3 stone"})
+                          "execute if entity @s[name=offline] at @e run setblock 1 2 3 stone"})
             require(!invoke(line), line);
         source.moving = true;
         require(!invoke("execute as bob run setblock ~ ~ ~ stone") &&
@@ -1261,6 +1261,147 @@ CIRCUIT_TEST("function score selectors observe earlier writes without exposing t
         for (const auto& command : h.queue.drain())
             require(board.apply(std::get<ScoreMutation>(command.body)).has_value(), "real normalized mutation");
         require(board.get({"bob", "S"}) == 6 && !board.get({"Alice", "S"}), "replay needs no selector state");
+    }
+}
+
+CIRCUIT_TEST("execute groups retain every original branch and apply each modifier before the action") {
+    using Reply = server::CommandReport::Reply;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const server::Functions functions;
+        std::map<std::string, std::int32_t> rules;
+        std::array online{server::CommandPlayer{{2, 1}, "Alice", {0.5, 2., 0.5}, 1},
+                          server::CommandPlayer{{1, 2}, "bob", {-1.5, 3., 0.5}, 0}};
+        server::Scoreboard board;
+        require(board.create("S") && board.set({"shared", "S"}, 0), "known starting score");
+        server::CommandSource source{{0, 2, 0}, h.bundle, {}, rules, *h.engine, 0, 1, false, level,
+                                      &board, {true, "Alice", online}};
+        const auto run = [&](std::string_view cmd) { return functions.execute(cmd, source, h.queue); };
+        for (auto command : {"execute as @n[type=player,limit=2] run setblock 1 2 3 stone",
+                             "execute at @p[limit=2] run setblock 1 2 3 stone",
+                             "execute at @a run setblock 1 2 3 stone"}) {
+            const auto result = run(command);
+            require(result && result->reply == Reply::group && result->admissions == 2 &&
+                    h.queue.drain().size() == 2, "do not coalesce repeated writes to the same position");
+        }
+        require(run("execute if entity @s[name=offline] at @a run setblock 1 2 3 stone").value().reply == Reply::skipped &&
+                run("execute as @a if entity @s[name=bob]").value().reply == Reply::passed &&
+                run("execute as @a if entity @s[name=other]").value().reply == Reply::failed &&
+                run("execute as @a[name=offline] run setblock ~ ~ ~ stone").value().reply == Reply::skipped &&
+                !h.queue.size(), "empty groups, empty conditions and terminal tests stay separate");
+        const auto result = run("execute as @a at @s run setblock ~ ~1 ~ glass");
+        auto changes = h.queue.drain();
+        require(result && result->steps == 2 && changes.size() == 2 &&
+                std::get<SetBlock>(changes[0].body).pos == BlockPos{0, 3, 0} &&
+                std::get<SetBlock>(changes[1].body).pos == BlockPos{-2, 4, 0}, "admission order and per-player origins");
+        const auto simultaneous = run("execute as @a if score shared S matches 0 run scoreboard players add shared S 1");
+        require(simultaneous && simultaneous->admissions == 2 && simultaneous->reply == Reply::group &&
+                simultaneous->last_score == h.queue.next_admission() - 1 && h.queue.drain().size() == 2 &&
+                board.get({"shared", "S"}) == 0, "both sibling guards see the same unmodified score");
+
+        const auto next = h.queue.next_admission();
+        constexpr auto group = "execute as @a at @a run scoreboard players add @s S 1";
+        rules["maxCommandForkCount"] = 3;
+        require(!run(group), "enforce the maximum active group after each modifier");
+        rules["maxCommandForkCount"] = 4;
+        rules["maxCommandChainLength"] = 3;
+        require(!run(group), "expanded actions count against the chain");
+        rules["maxCommandChainLength"] = 4;
+        h.queue = CommandQueue(3, next);
+        require(!run(group) && h.queue.next_admission() == next && !h.queue.size(), "the group cannot partially fit");
+        h.queue = CommandQueue(4, next);
+        require(run(group).value().admissions == 4, "both limits and queue capacity can be met exactly");
+        changes = h.queue.drain();
+        for (std::size_t i = 0; i < changes.size(); ++i)
+            require(changes[i].admission == next + i && std::get<ScoreMutation>(changes[i].body) ==
+                    ScoreMutation{ScoreMutation::Add{{online[i / 2].name, "S"}, 1}}, "outer actor before inner position");
+        const auto end = h.queue.next_admission();
+        online[1].positioned = false;
+        require(!run("execute at @a run setblock ~ ~ ~ stone") &&
+                !run("execute as @a[sort=nearest] run setblock ~ ~ ~ stone"), "unsettled targets");
+        online[1].positioned = true;
+        source.sender.allowed = false;
+        require(!run(group), "the selected players cannot supply permission");
+        source.sender.allowed = true;
+        source.level = DimensionId::the_end;
+        require(!run(group), "do not borrow another dimension's player set");
+        Host old(version, player_rules);
+        const server::CommandSource legacy{{}, old.bundle, {}, rules, *old.engine, 0, 1, false, level,
+                                           nullptr, {true, "Alice", online}};
+        require(!functions.execute("execute as @a run setblock 1 2 3 stone", legacy, h.queue) &&
+                h.queue.next_admission() == end && !h.queue.size(), "no extension to earlier rules");
+    }
+}
+
+CIRCUIT_TEST("forked function tags inherit an isolated actor and commit together or not at all") {
+    FunctionPack pack;
+    pack.add("skipped", "execute if entity @s[name=unknown] as @a run setblock 1 2 3 stone\n");
+    pack.add("leaf", "scoreboard players add @s S 1\nscoreboard players get @s S\n");
+    pack.write("data/probe/tags/function/all.json", R"({"values":["probe:leaf"]})");
+    pack.add("batch", "execute as @a run function #probe:all\nscoreboard players add @s S 2\n");
+    pack.add("late", "scoreboard players add @s S 9\nexecute if entity @s[name=bob] at offline run time set noon\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const auto data = pack.load(version, portal_rules);
+        const auto fingerprint = data->fingerprint();
+        std::map<std::string, std::int32_t> rules;
+        const std::array online{server::CommandPlayer{{2, 1}, "Alice", {}, 1},
+                                server::CommandPlayer{{1, 2}, "bob", {}, 0}};
+        server::Scoreboard board;
+        require(board.create("S").has_value(), "objective for two actors");
+        server::CommandSource source{{}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                      &board, {true, "Alice", online}};
+        const auto run = [&](std::string_view cmd) { return data->functions.execute(cmd, source, h.queue); };
+        require(run("function probe:skipped").value().skipped == 1, "empty conditions bypass valid group selection");
+        require(!run("execute as @a run function probe:late") && !h.queue.size() &&
+                h.queue.next_admission() == 1 && board.size() == 0,
+                "one invalid actor cancels all prior placements, score changes and reads");
+        const auto result = run("function probe:batch");
+        const auto changes = h.queue.drain();
+        require(result && result->reads == 2 && result->last_read && *result->last_read == 1 &&
+                changes.size() == 3 && board.size() == 0, "read the tentative result of each tag call");
+        require(std::get<ScoreMutation>(changes[0].body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 1}} &&
+                std::get<ScoreMutation>(changes[1].body) == ScoreMutation{ScoreMutation::Add{{"bob", "S"}, 1}} &&
+                std::get<ScoreMutation>(changes[2].body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 2}},
+                "restore the caller for a sibling function line");
+    }
+}
+
+CIRCUIT_TEST("group execution reports admission once and later reads follow the last resolved player") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{1, 6}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        h.command("scoreboard objectives add S dummy");
+        h.tick();
+        const auto chat = h.packet("system_chat");
+        std::size_t offset{};
+        h.selected({});
+        h.selected(peer->id(), offset, {});
+        h.command("execute as @a run scoreboard players set @s S 4");
+        h.command("scoreboard players get bob S");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const auto summary = h.wire.system_chat(protocol::nbt::colored_text(
+            "Queued 2 changes, processed 0 score queries and 0 clock operations, skipped 0 branches.", "gray"));
+        require(h.selected({chat}) == std::vector<Bytes>{summary} && h.queue.size() == 2 &&
+                !Scoreboard::restore(h.engine->score_snapshot().image())->get({"bob", "S"}),
+                "admission is immediate and does not imply an executed write");
+        h.tick();
+        require(h.selected({chat}) == std::vector<Bytes>{h.wire.system_chat(protocol::nbt::text("bob has 4 [S]"))} &&
+                h.selected(peer->id(), offset, {chat}).empty(), "one deferred read for the authenticated caller");
+        const auto before = h.queue.next_admission();
+        h.command("execute as @a run scoreboard players get @s S");
+        h.tick();
+        const auto reads = h.wire.system_chat(protocol::nbt::colored_text(
+            "Queued 0 changes, processed 2 score queries and 0 clock operations, skipped 0 branches.", "gray"));
+        require(h.queue.next_admission() == before && h.selected({chat}) == std::vector<Bytes>{reads},
+                "pure group lookups never enter the command stream");
+        h.tick();
+        require(h.selected({chat}).empty() && h.selected(peer->id(), offset, {chat}).empty(),
+                "a later publication repeats neither the summary nor the result");
     }
 }
 } // namespace

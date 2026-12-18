@@ -816,7 +816,11 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
     // a protocol client); the last one is gone. An orb of no points or fewer
     // changes nothing (client/ench_mending: also with levels and points).
     if (e && e->kind == EntityKind::experience_orb) {
-        if (const auto* inv = ctx.peek_player(c.player); inv && ctx.now() < inv->xp_ready) return std::unexpected(ErrorCode::not_usable);
+        const auto* inv = ctx.peek_player(c.player);
+        if (inv && ctx.now() < inv->xp_ready) return std::unexpected(ErrorCode::not_usable);
+        // Reserve the entire grant before mending can change any equipment.
+        if (e->orb().experience > 0 && !experience::after_points(inv, e->orb().experience))
+            return std::unexpected(ErrorCode::not_usable);
         return [&ctx, c] {
             ctx.player(c.player).xp_ready = ctx.now() + 2;
             auto* orb = ctx.entity(c.entity);
@@ -1101,15 +1105,25 @@ Plan plan(RuleContext& ctx, const contracts::RenameItem& c) {
 Plan plan(RuleContext& ctx, const contracts::ChangeExperience& c) {
     const auto* inv = ctx.peek_player(c.player);
     if (c.set && c.amount < 0) return std::unexpected(ErrorCode::invalid_argument);
-    if (c.set && !c.levels && c.amount >= experience::needed(inv ? inv->xp_level : 0)) return std::unexpected(ErrorCode::invalid_argument);
-    return [&ctx, c] {
+    std::optional<experience::Balance> points;
+    if (!c.levels) {
+        if (c.set) {
+            const auto level = inv ? inv->xp_level : 0;
+            if (level > experience::last_point_level || c.amount >= experience::needed(level))
+                return std::unexpected(ErrorCode::invalid_argument);
+        } else {
+            points = experience::after_points(inv, c.amount);
+            if (!points) return std::unexpected(ErrorCode::invalid_argument);
+        }
+    }
+    return [&ctx, c, points] {
         auto& player = ctx.player(c.player);
         const auto before = player.xp_total;
         const auto level = player.xp_level;
         if (c.levels && c.set) player.xp_level = c.amount;
         else if (c.levels) experience::give_levels(player, c.amount);
         else if (c.set) experience::set_points(player, c.amount);
-        else experience::give_points(player, c.amount);
+        else points->apply(player);
         if (player.xp_total != before)
             ctx.record(TraceKind::player_experience_changed, {}, c.player.hi, c.player.lo,
                        static_cast<std::uint64_t>(static_cast<std::uint32_t>(player.xp_total)));

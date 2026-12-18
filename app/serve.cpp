@@ -65,7 +65,7 @@ void serve(const Config& config, bool read_console) {
         .use_spawn_radius = config.player_rules,
         .local_command_tree = config.allow_local_commands
                                   ? out->share(view::local_command_tree(bundle, config.difficulty, true, config.player_rules,
-                                                                          true, view::HudCommands::with_queries))
+                                                                          true, view::HudCommands::with_queries, config.player_rules))
                                   : net::Frame{},
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,

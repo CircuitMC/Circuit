@@ -125,6 +125,8 @@ CIRCUIT_TEST("unauthorized and historical command paths do not acquire new telep
             h.command("tp @s ^ ^ ^1 ~ ~");
             h.command("tp @s 1 0 0 facing 2 0 0");
             h.command("gamemode survival @a[limit=1]");
+            h.command("gamemode survival @a");
+            h.command("gamemode survival @a[limit=2]");
             h.command("rotate @s[name=Alice] 1 2");
             h.tick();
             const auto& p = *h.sessions.find(h.id);
@@ -223,7 +225,7 @@ CIRCUIT_TEST("teleport refusal preserves views, queue admissions and camera conf
                          "tp @s 1 2 3 facing entity Nobody", "tp @s 1 2 3 facing entity Bob head",
                          "tp @s ~ ~ ~ facing ^ ~ ^", "tp @s 1 2 3 facing 4 5", "tp @s ^ ^ ~1 ~ ~",
                          "tp @s ~1 ~ ~ ~ ~inf", "tp ~1.0 ~ ~1e3", "tp @s ~40000000 ~ ~", "tp @s ~ ~5000 ~",
-                         "gamemode survival @a", "gamemode survival @a[limit=2]", "rotate @p[name=Nobody] 0 0"})
+                         "gamemode survival @a[limit=0]", "gamemode survival @a[limit=-2]", "rotate @p[name=Nobody] 0 0"})
             h.command(bad);
         h.sessions.process(h.network, h.out, *h.engine);
         require(h.queue.next_admission() == next && !h.queue.size(), "refusal has no admissions");

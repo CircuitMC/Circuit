@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "avatar.hpp"
+#include "command_error.hpp"
+#include "command_feedback.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -608,6 +610,39 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         for (const auto& packet : c.avatar->respawn_data) out.send(id, packet);
         c.avatar->respawn_data.clear();
+    }
+    // The sender can precede the victims in the player list. Wait for
+    // every death announcement, then reply before publishing the drops.
+    // A frozen prefix cannot commit these actions. Examine the command
+    // records through the last requested verdict on this advance.
+    if (!player_notices_.empty()) {
+        for (const auto& e : engine.events()) {
+            using enum TraceKind;
+            if (e.kind != command_applied && e.kind != command_rejected) continue;
+            auto& notice = player_notices_.front();
+            if (e.a < notice.next) continue;
+            if (e.a != notice.next) throw std::logic_error("missing player command verdict");
+            notice.applied |= e.kind == command_applied;
+            if (notice.next++ != notice.last) continue;
+            if (notice.kind == PlayerNotice::Kind::mode) mode_result(notice, out);
+            else if (find(notice.sender)) {
+                // Kill counts selected targets even if already dead.
+                // Partial success still reports the original group size.
+                if (notice.kind == PlayerNotice::Kind::kill || notice.applied)
+                    out.send(notice.sender, notice.reply);
+                else if (notice.kind == PlayerNotice::Kind::points)
+                    out.send(notice.sender, wire_.system_chat(command_feedback::diagnostic("",
+                        {command_feedback::translated("commands.experience.set.points.invalid")},
+                        bundle_.protocol == 772).message));
+                else out.send(notice.sender, wire_.system_chat(
+                    protocol::nbt::colored_text("Cannot apply experience points at this level.", "red")));
+            }
+            player_notices_.pop_front();
+            if (player_notices_.empty()) {
+                defer_modes_ = false;
+                break;
+            }
+        }
     }
     for (auto id : floating) {
         out.kick(id, "translate:multiplayer.disconnect.flying");

@@ -43,7 +43,7 @@ struct CommandSource {
 };
 
 struct CommandReport {
-    enum class Reply { function, placement, passed, failed, skipped, calendar, score, score_read } reply{};
+    enum class Reply { function, placement, passed, failed, skipped, calendar, score, score_read, group } reply{};
     std::string function;
     std::size_t writes{}, admissions{}, steps{}, skipped{};
     struct Clock {
@@ -54,8 +54,8 @@ struct CommandReport {
     // Last score admission in an expanded chain, or zero for none. It
     // orders later reads without requesting one reply per nested command.
     std::uint64_t last_score{};
-    // An explicit execute read is deferred to the same publication boundary
-    // as a direct query. Nested reads only report the last scalar result.
+    // Single-context execute reads use the direct query boundary.
+    // Functions and multi-context commands summarize nested reads.
     std::optional<ScoreQuery> query{};
     std::optional<ScoreResult> last_read{};
     std::size_t reads{};
