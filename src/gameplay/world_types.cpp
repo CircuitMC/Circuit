@@ -359,6 +359,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
         return std::format("entity_namespace {} != {}", ns(a.entity_namespace), ns(b.entity_namespace));
     }
     if (a.started != b.started) return std::format("started {} != {}", a.started, b.started);
+    if (a.scores != b.scores) return "global scoreboard";
     if (a.game_rules != b.game_rules) {
         for (const auto& [name, value] : a.game_rules)
             if (!b.game_rules.contains(name) || b.game_rules.at(name) != value)
@@ -640,6 +641,32 @@ std::uint64_t digest(const WorldDump& d) {
         }
         h.add(m.holders.size());
         for (const auto& holder : m.holders) { h.add(holder.player.hi); h.add(holder.player.lo); h.add(holder.step); }
+    }
+    if (!d.scores.empty()) {
+        const auto& scores = d.scores.image();
+        const auto text = [&](std::string_view s) {
+            h.add(s.size());
+            for (unsigned char c : s) h.add(c);
+        };
+        h.add(scores.objectives.size());
+        for (const auto& objective : scores.objectives) {
+            text(objective.name);
+            text(objective.display);
+            h.add(objective.hearts);
+        }
+        h.add(scores.slots.size());
+        for (const auto& [slot, id] : scores.slots) { h.add(slot); h.add(id); }
+        h.add(scores.capacity);
+        h.add(scores.holders.size());
+        for (const auto& row : scores.holders) {
+            h.add(row.position);
+            text(row.holder);
+            h.add(row.scores.size());
+            for (const auto& [id, value] : row.scores) {
+                h.add(id);
+                h.add(static_cast<std::uint32_t>(value));
+            }
+        }
     }
     return h.value();
 }

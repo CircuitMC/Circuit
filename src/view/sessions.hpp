@@ -138,6 +138,13 @@ public:
     // tick. Publish once with the last closed snapshot before another
     // group or advance. Keep all command verdicts for ordered().
     void commit_prefix(std::span<const contracts::Command> admitted, const runtime::CommandPrefix& receipt);
+    // A normal 20 TPS owner may commit one complete, local teleport
+    // group after prepare_tick. After persisting and applying it, pass
+    // the exact admitted group and engine receipt and flush only its
+    // corrections. Advance and publish the tick before taking more input.
+    [[nodiscard]] bool can_commit_teleports() const;
+    void commit_teleports(std::span<const contracts::Command> admitted,
+                          const runtime::CommandPrefix& receipt, net::Outbox& out);
     // The observer sees every G12 record at its exact position. It can
     // drive additional player systems without requiring a diagnostic trace.
     using Observe = std::function<void(const contracts::TraceRecord&)>;
@@ -189,6 +196,8 @@ private:
     void avatar_hide(Player&, bool expired, net::Outbox&);
     void avatar_velocity(Player&, net::Outbox&);
     void send_position(Player& p, net::Outbox& out);
+    [[nodiscard]] bool teleport_ready(const Player&) const;
+    [[nodiscard]] bool teleport_group(std::span<const contracts::Command> admitted) const;
     void publish_mode(Player& p, std::uint8_t mode, net::Outbox& out);
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
@@ -229,7 +238,7 @@ private:
         std::optional<contracts::ChunkPos> world_spawn_column{};
         std::optional<std::int64_t> challenge{};
         std::int32_t teleport{1};
-        bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{};
+        bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{}, committed_position{};
         std::optional<contracts::PlayerMove> motion{};
         // A key change is immediate for movement. The eye height on an
         // entity use is sampled before this entire inbound prefix.
@@ -307,7 +316,7 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{};
+        bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{}, local_teleport{};
         enum class Closing : std::uint8_t { none, track_returns, empty_cursor } closing{};
         std::uint64_t previous_wear{};
     };

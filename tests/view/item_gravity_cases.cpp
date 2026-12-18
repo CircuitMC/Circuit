@@ -5,6 +5,7 @@
 #include "../support/net_fakes.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <limits>
 #include <map>
 
 namespace {
@@ -23,8 +24,30 @@ Bytes metadata(int version, int id, int count, bool floating) {
     return packet.u8(8).varint(7).varint(count).varint(1).varint(0).varint(0).u8(0xff).take();
 }
 
+// The supported probe velocities are all inside the protocol clamp.
+std::vector<Bytes> item_packets(int version, int id, const Entity& e, bool bundle, bool birth) {
+    const auto part = [](double value) { return static_cast<std::int16_t>(value * 8000.0); };
+    const auto spawn = protocol::Writer().varint(1).varint(id).uuid({e.uuid.high, e.uuid.low}).varint(version == 769 ? 68 : 69)
+        .f64(e.position.x).f64(e.position.y).f64(e.position.z).u8(0).u8(0).u8(0).varint(0)
+        .i16(part(e.velocity.x)).i16(part(e.velocity.y)).i16(part(e.velocity.z)).take();
+    const auto data = metadata(version, id, e.item().stack.count, e.item().no_gravity);
+    if (!bundle) return {spawn, data};
+    const Bytes delimiter{std::byte{0}};
+    std::vector<Bytes> result{delimiter, spawn, data};
+    if (version == 769) result.push_back(protocol::Writer().varint(0x5f).varint(id)
+        .i16(part(e.velocity.x)).i16(part(e.velocity.y)).i16(part(e.velocity.z)).take());
+    result.push_back(delimiter);
+    if (birth) {
+        result.push_back(protocol::Writer().varint(version == 769 ? 0x2f : 0x2e).varint(id)
+            .i16(0).i16(0).i16(0).boolean(e.on_ground).take());
+        result.push_back(data);
+    }
+    return result;
+}
+
 struct Observers {
-    explicit Observers(const VersionBundle& version) : bundle(version), view(version, 128) {}
+    explicit Observers(const VersionBundle& version, view::ChunkProjection camera = view::ChunkProjection::current)
+        : bundle(version), view(version, 128, std::numeric_limits<std::size_t>::max(), nullptr, camera) {}
     const VersionBundle& bundle;
     EntityView view;
     MemoryNetwork network;
@@ -95,14 +118,16 @@ CIRCUIT_TEST("gravity-free items restored by the active engine keep their identi
         p.view.publish(*engine, p.out);
         const auto first = p.take(alice);
         const auto id = p.view.network_id(alice, target).value();
-        require(first.size() == 6 && protocol::open_packet(first[4])->id == 1 &&
-                first[5] == metadata(bundle.protocol, id, 3, true), "the column precedes the item and its metadata");
+        const auto current = item_packets(bundle.protocol, id, e, true, false);
+        require(first.size() == 4 + current.size() && std::ranges::equal(std::span{first}.subspan(4), current),
+                "the four column packets precede the complete restored item bundle");
         const auto bob = p.join(8.5);
         require(p.view.allocate(bob) == id, "reserve a different number on the late connection");
         p.view.publish(*engine, p.out);
         const auto late = p.take(bob);
-        require(p.take(alice).empty() && late.size() == 6 && p.view.network_id(bob, target) == id + 1 &&
-                late.back() == metadata(bundle.protocol, id + 1, 3, true), "late observer gets a full current snapshot");
+        require(p.take(alice).empty() && late.size() == first.size() && p.view.network_id(bob, target) == id + 1 &&
+                std::ranges::equal(std::span{late}.subspan(4), item_packets(bundle.protocol, id + 1, e, true, false)),
+                "a late observer gets the entire bundle with its own number");
 
         p.view.move(alice, Observers::camera(13.5));
         p.view.publish(*engine, p.out);
@@ -110,7 +135,7 @@ CIRCUIT_TEST("gravity-free items restored by the active engine keep their identi
                 !p.view.resolve(alice, id) && p.take(bob).empty(), "only Alice lost sight of the item");
         p.view.move(alice, Observers::camera(8.5));
         p.view.publish(*engine, p.out);
-        require(p.take(alice) == std::vector<Bytes>{first[4], first[5]} && p.take(bob).empty(),
+        require(p.take(alice) == current && p.take(bob).empty(),
                 "the returning observer receives the same UUID, number, gravity flag and stack");
     }
 }
@@ -142,8 +167,8 @@ CIRCUIT_TEST("item stack changes keep the gravity flag implicit after the first 
             p.view.announce(ow, e, p.out);
             const auto initial = p.take(alice);
             const auto number = p.view.network_id(alice, target).value();
-            require(initial.size() == 2 && initial[1] == metadata(bundle.protocol, number, 3, floating) &&
-                    p.take(far).empty(), "gravity follows the payload independently of command origin and portal cooldown");
+            require(initial == item_packets(bundle.protocol, number, e, true, true) && p.take(far).empty(),
+                    "the first move repeats full metadata with gravity independent of portal cooldown");
             p.view.announce(ow, e, p.out);
             require(p.take(alice).empty(), "an unchanged item is silent");
             e.item().stack.count = 2;
@@ -153,6 +178,51 @@ CIRCUIT_TEST("item stack changes keep the gravity flag implicit after the first 
             p.view.stack(target, pack_stack({items::stone, 1}), p.out);
             require(p.take(alice) == std::vector<Bytes>{metadata(bundle.protocol, number, 1, false)} &&
                     p.take(far).empty(), "an ordered stack event leaves the flag untouched");
+        }
+    }
+}
+
+CIRCUIT_TEST("item bundles distinguish summons from other origins and do not change older cameras") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, rules);
+        WorldDump state;
+        state.entity_namespace = entity::Uuid{61, 5};
+        state.next_entity_id = 1;
+        auto engine = restore_engine(bundle, 41, state);
+        Admissions admit;
+        engine->advance(admit({AddTicket{1, {0, 0}, 0, TicketType::unknown, 33}}));
+        for (auto camera : {view::ChunkProjection::first_generation, view::ChunkProjection::current}) {
+            Observers p(bundle, camera);
+            const auto alice = p.join(8.5), bob = p.join(8.5);
+            p.view.publish(*engine, p.out);
+            p.take(alice);
+            p.take(bob);
+            for (bool summoned : {false, true}) {
+                Entity e;
+                e.id = {summoned ? 2U : 1U};
+                e.uuid = {47, e.id.value};
+                e.position = {8.5, -55, 8.5};
+                e.velocity = {0.25, -0.125, 0.5};
+                e.item().stack = {items::stone, 4};
+                e.item().command_summon = summoned;
+                const EntityView::Target target{ow, e.id};
+                const bool wrapped = summoned && rules == portal_rules && camera == view::ChunkProjection::current;
+                p.view.announce(ow, e, p.out);
+                for (auto who : {alice, bob}) {
+                    const int id = p.view.network_id(who, target).value();
+                    require(p.take(who) == item_packets(bundle.protocol, id, e, wrapped, true),
+                            "each observer learns the full velocity and the correct initial stack");
+                }
+                require(!p.view.retire(target, p.out, {}), "retire both immediately");
+                p.take(alice);
+                p.take(bob);
+                p.view.announce(ow, e, p.out, false);
+                for (auto who : {alice, bob}) {
+                    const int id = p.view.network_id(who, target).value();
+                    require(p.take(who) == item_packets(bundle.protocol, id, e, wrapped, false),
+                            "a load reuses the snapshot sequence without the birth suffix");
+                }
+            }
         }
     }
 }

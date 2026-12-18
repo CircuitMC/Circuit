@@ -102,7 +102,8 @@ CIRCUIT_TEST("score records do not reinterpret adjacent animal or item inputs") 
         const auto prior_log = encode_replay(log).value();
         require(check_replay_rules(log, bundle).has_value(), "prior inputs remain authorized");
         log.ticks = {mixed};
-        require(decode_replay(encode_replay(log).value()) == log, "mixed replay preserves order");
+        require(check_replay_rules(log, bundle) && decode_replay(encode_replay(log).value()) == log,
+                "mixed replay is active and preserves order");
         log.ticks = {old};
         require(encode_replay(log) == prior_log && encode_tick_input(old) == prior, "no change to the earlier log");
     }
@@ -115,13 +116,15 @@ CIRCUIT_TEST("tag 71 preserves the existing replay format and cannot enter earli
         ReplayLog log{version, std::string(portal_rules), 73, {input}, std::string(bundle.rules->block_registry)};
         auto bytes = encode_replay(log).value();
         require(bytes[4] == std::byte{25} && decode_replay(bytes) == log, "format 25 accepts offline v15 bytes");
-        require(!supports_extensions(input.commands, portal_rules) && !check_replay_rules(log, bundle),
-                "dormant until execution and storage agree");
+        require(supports_extensions(input.commands, portal_rules) && check_replay_rules(log, bundle),
+                "executable under the v15 bundle");
         SpawnItem item{{}, {}, {1, 1}, 0, 0, true, true};
         auto mixed = input;
         mixed.commands.insert(mixed.commands.begin(), {1, item});
         mixed.commands.back().admission = 2;
-        require(!supports_extensions(mixed.commands, portal_rules), "dormant command rejects the full batch");
+        require(supports_extensions(mixed.commands, portal_rules), "compatible active item and score commands");
+        mixed.commands.back().dimension = DimensionId::the_nether;
+        require(!supports_extensions(mixed.commands, portal_rules), "a malformed score still rejects the full batch");
         const auto rules = 8 + log.bundle_id.size() + 2;
         require(portal_rules.size() == player_rules.size(), "equal-sized rules for controlled substitution");
         bytes.at(rules + portal_rules.size() - 1) = std::byte{'4'};

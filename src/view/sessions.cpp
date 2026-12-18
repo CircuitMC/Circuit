@@ -507,6 +507,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         const bool relocating = c.avatar && c.avatar->events.relocated && c.awaiting_resume &&
                                 !c.turn_after_load && !avatar.living.dead && !respawn &&
                                 avatar.dimension == level && avatar.position == p.position;
+        // The early position is authoritative only for its own command.
+        // Final simulation or a subsequent correction can supersede it.
+        const bool delivered = std::exchange(c.committed_position, false) && relocating &&
+                               std::fmod(avatar.yaw, 360.0f) == p.yaw && avatar.pitch == p.pitch;
         const bool from_floor = relocating && !config_.allow_flight && grounded_departure(engine, *c.avatar);
         avatar_publish(p, *inventory, engine, out);
         if (c.locator) {
@@ -555,7 +559,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             if (avatar.yaw != p.yaw || avatar.pitch != p.pitch) moved_.insert(id);
             p.yaw = std::fmod(avatar.yaw, 360.0f);
             p.pitch = avatar.pitch;
-            c.correction |= c.awaiting_resume || (c.motion && c.motion->position != p.position);
+            c.correction |= (c.awaiting_resume && !delivered) || (c.motion && c.motion->position != p.position);
             c.awaiting_resume = false;
             c.motion.reset();
             c.moving = false;
@@ -563,8 +567,8 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         if (c.correction) {
             c.correction = false;
             send_position(p, out);
-            if (from_floor) c.avatar->flight.grounded_teleport = engine.time();
         }
+        if (from_floor) c.avatar->flight.grounded_teleport = engine.time();
         if (health_after_position) out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));
         if (flight_expired(*c.avatar, avatar)) floating.push_back(id);
         if (respawn) {

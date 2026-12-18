@@ -377,6 +377,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         const auto tickets = column == chunk_of(block_of(p.position)) ? 0u : 4u;
         if (!commands_.can_admit(tickets + (avatars() ? 1u : 0u) + (turn_here ? 1u : 0u))) return;
         const bool stationary = to == p.position;
+        // Capture eligibility before relocating the camera clears any
+        // interaction or changes the player's column and presence flags.
+        const bool local = selected == &sender && !turn && !p.awaiting_position && !p.presence_dirty &&
+                           !clients_.at(p.id).awaiting_resume && teleport_ready(p) &&
+                           clients_.at(p.id).avatar->previous->position == p.position;
         if (!relocate_camera(p, to)) return;
         if (stationary) view_.move(p.id, {DimensionId::overworld, to, p.view_distance, config_.tracking_distance});
         auto& c = clients_.at(p.id);
@@ -396,6 +401,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             // Confirm only after the rules have resolved preceding movement.
             Action relocation{p.id};
             relocation.teleport = true;
+            relocation.local_teleport = local;
             admit(PlayerPresence{p.key(), to, p.profile.game_mode == 3, true, p.held}, std::move(relocation));
             c.turn_after_load = false;
             if (turn) {

@@ -64,6 +64,7 @@ public:
     [[nodiscard]] const auto& appearances() const noexcept { return appearances_; }
     [[nodiscard]] const std::vector<contracts::TraceRecord>& trace() const noexcept { return trace_; }
     [[nodiscard]] gameplay::WorldDump dump() const;
+    [[nodiscard]] std::span<const runtime::ScoreUpdate> score_updates() const { return score_updates_; }
     [[nodiscard]] contracts::Tick time() const noexcept { return open() ? time_ - 1 : time_; }
 
 private:
@@ -145,6 +146,8 @@ private:
     void restore(const gameplay::WorldDump& state);
 
     std::map<std::string, std::int32_t> game_rules_;
+    gameplay::Scoreboard scoreboard_;
+    std::vector<runtime::ScoreUpdate> score_updates_;
     gameplay::SequenceSettings sequence_settings_; // kept as restored; no command changes them
     std::int64_t day_time_{};
     std::uint8_t difficulty_{};

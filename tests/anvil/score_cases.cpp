@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/protocol/framing.hpp>
+#include <circuit/protocol/nbt.hpp>
+#include <circuit/server/anvil.hpp>
+#include <filesystem>
+#include <fstream>
+
+namespace {
+using namespace circuit::test;
+namespace anvil = circuit::server::anvil;
+namespace fs = std::filesystem;
+namespace protocol = circuit::protocol;
+using protocol::nbt::Tag;
+using protocol::nbt::TagType;
+
+struct Temp {
+    fs::path root;
+    Temp() {
+        auto name = (fs::temp_directory_path() / "circuit-score-XXXXXX").string();
+        require(::mkdtemp(name.data()) != nullptr, "make temporary directory");
+        root = name;
+    }
+    ~Temp() {
+        std::error_code ec;
+        fs::remove_all(root, ec);
+    }
+};
+
+CIRCUIT_TEST("Anvil safeguards native scores and refuses unconverted saved records under v15 only") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto& previous = **BundleRegistry::select_for_replay(id, player_rules);
+        constexpr circuit::entity::Uuid ns{19, 2};
+        Temp temp;
+        WorldDump world;
+        world.entity_namespace = ns;
+        world.next_entity_id = 1;
+        world.level(DimensionId::overworld).chunks.push_back({.pos = {0, 0}});
+        const auto input = temp.root / "world";
+        require(anvil::export_world(world, bundle, input, {.expected_entity_namespace = ns}).has_value(), "plain input");
+        const auto read = [&](const auto& rules, anvil::Unsupported policy) {
+            return anvil::import_world(input, rules, {.unsupported = policy, .entity_namespace = ns});
+        };
+        require(read(bundle, anvil::Unsupported::substitute).has_value(), "no scoreboard");
+        const auto file = input / "data" / "scoreboard.dat";
+        fs::create_directories(file.parent_path());
+        const auto save = [&](Tag data, bool trailing = false) {
+            auto record = Tag::compound();
+            record.set("DataVersion", Tag::int_(bundle.data_version));
+            record.set("data", std::move(data));
+            protocol::Writer payload;
+            protocol::nbt::write_named(payload, "", record);
+            auto bytes = protocol::deflate_bytes(payload.bytes());
+            if (trailing) bytes.push_back(std::byte{});
+            std::ofstream stream(file, std::ios::binary);
+            stream.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+            require(stream.flush().good(), "write synthetic saved data");
+        };
+        auto empty = Tag::compound();
+        empty.set("DisplaySlots", Tag::compound());
+        empty.set("Objectives", Tag::list(TagType::end));
+        empty.set("PlayerScores", Tag::list(TagType::compound));
+        empty.set("Teams", Tag::list(TagType::compound));
+        save(empty);
+        require(read(bundle, anvil::Unsupported::substitute).has_value(), "empty board unchanged");
+        const auto reject = [&] {
+            const auto result = read(bundle, anvil::Unsupported::substitute);
+            require(!result && result.error().contains("scoreboard.dat"), "no silent substitution");
+            require(read(previous, anvil::Unsupported::substitute).has_value(), "v14 retains historical handling");
+        };
+        save(empty, true);
+        reject();
+        for (auto key : {"Objectives", "Teams", "PlayerScores", "unknown"}) {
+            auto data = empty;
+            data.set(key, Tag::list(TagType::compound)).push(Tag::compound());
+            save(data);
+            reject();
+        }
+        auto slots = Tag::compound();
+        slots.set("sidebar", Tag::string("A"));
+        empty.set("DisplaySlots", std::move(slots));
+        save(empty);
+        reject();
+        Scoreboard board;
+        require(board.create("A").has_value(), "empty definition");
+        const auto target = temp.root / "out";
+        for (int i = 0; i != 2; ++i) {
+            world.scores = ScoreSnapshot(board.image());
+            for (auto* version : {&bundle, &previous}) {
+                const auto result = anvil::export_world(world, *version, target, {.expected_entity_namespace = ns});
+                require(!result && result.error().contains("scoreboard") && !fs::exists(target), "no partial export");
+            }
+            require(board.set({"x", "A"}, 0).has_value(), "explicit zero");
+        }
+    }
+}
+} // namespace

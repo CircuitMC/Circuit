@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <vector>
 
 namespace circuit::app {
@@ -38,10 +39,14 @@ public:
     [[nodiscard]] float spawn_angle() const { return spawn_angle_; }
     [[nodiscard]] contracts::Vec3 spawn() const { return {spawn_.x + 0.5, spawn_.y + 1.0, spawn_.z + 0.5}; }
     [[nodiscard]] bool entity_occupied(protocol::Uuid uuid) const;
-    // Sessions read the last complete tick. During a freeze the live engine
-    // may be partway through the next tick, with the same public clock.
-    [[nodiscard]] const runtime::Engine& read_engine() const { return baseline_ ? *baseline_ : *engine_; }
-    [[nodiscard]] bool has_open_tick() const { return baseline_ != nullptr; }
+    // During a freeze, readers keep the last closed tick. An early
+    // relocation is different. Its only consumer is the command receipt,
+    // and the next operation on the world must close the tick.
+    [[nodiscard]] const runtime::Engine& read_engine() const {
+        if (has_open_tick() && !baseline_) throw std::logic_error("awaiting the relocation tick");
+        return baseline_ ? *baseline_ : *engine_;
+    }
+    [[nodiscard]] bool has_open_tick() const { return committed_ != 0; }
     [[nodiscard]] std::size_t pending_commands() const { return committed_ + staged_.size() + commands_.size(); }
     struct AppliedCommands {
         std::vector<contracts::Command> admitted;
@@ -51,6 +56,9 @@ public:
     // A returned group was executed and, if persistent, synced. As for
     // advance(), discard the world after an execution or storage failure.
     [[nodiscard]] std::optional<AppliedCommands> apply_frozen(std::uint64_t next_ticket);
+    // The session must verify the ticket pairs and player identities
+    // after prepare_tick. This consumes at most one complete group.
+    [[nodiscard]] std::optional<AppliedCommands> apply_teleports(std::uint64_t next_ticket);
     void advance();
     // Call once after a live tick. Only the exact scheduled boundary
     // publishes a checkpoint. Earlier column writes are advisory.
@@ -62,6 +70,7 @@ public:
 
 private:
     World(const Config& config, Open mode, const server::ServerData* data);
+    AppliedCommands apply_staged(std::uint64_t next_ticket, bool frozen);
     void select_data();
     void update_metadata(std::uint64_t next_ticket);
     void restore(storage::Recovery& recovery);

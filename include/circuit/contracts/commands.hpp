@@ -718,8 +718,7 @@ struct Command {
 // Check the whole batch before the first identity reservation, clock
 // update or write. Decoding bytes alone does not select a rule set.
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
-    // The standalone codec is ready before simulation and persistence.
-    if (std::holds_alternative<ScoreMutation>(command.body)) return false;
+    if (std::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
     if (const auto* cow = std::get_if<SpawnAnimal>(&command.body); cow && cow->controlled_cow && rules != portal_rules)
         return false;
     if (const auto* item = std::get_if<SpawnItem>(&command.body); item && item->no_gravity && rules != portal_rules)

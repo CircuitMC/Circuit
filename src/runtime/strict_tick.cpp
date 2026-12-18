@@ -90,6 +90,14 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         } else if (std::holds_alternative<contracts::LevelsStarted>(body)) {
             header.started = now();
             gameplay::restart_weather(header.weather);
+        } else if (const auto* score = std::get_if<contracts::ScoreMutation>(&body)) {
+            auto& update = score_updates.emplace_back(input.admission, *score, scoreboard.apply(*score));
+            if (const auto* op = std::get_if<contracts::ScoreMutation::Operate>(&score->write)) {
+                const auto value = scoreboard.get({op->source.holder(), op->source.objective()});
+                if (value) update.source = *value;
+            }
+            if (!update.result) result = update.result.error() == gameplay::ScoreError::capacity
+                ? std::unexpected(contracts::ErrorCode::capacity_exceeded) : invalid;
         } else if (auto* rule = std::get_if<contracts::SetGameRule>(&body)) {
             result = gameplay::check_game_rule(bundle(), *rule);
             if (result) gameplay::set_game_rule(bundle(), header.game_rules, *rule);
@@ -380,6 +388,7 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
     if (identities) identities->begin(previous);
     appearances.clear();
     records.clear();
+    score_updates.clear();
     auto& poses = pending.emplace(gameplay::weather_stream(seed, header.time)).poses;
     if (contracts::has_player_rules(bundle().rules->id)) {
         for (auto id : contracts::level_order) {
@@ -394,9 +403,11 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
 CommandPrefix StrictWorld::apply_command_prefix(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
     if (inputs.empty()) throw std::invalid_argument("strict: empty command prefix");
     const auto first = pending ? pending->next_root : 0;
+    const auto score_offset = pending ? score_updates.size() : 0;
     const auto offset = pending ? records.size() : 0;
     commands(inputs, changes);
     auto result = capture_command_prefix(header.time, first, std::span(records).subspan(offset), inventories);
+    result.scores.assign(score_updates.begin() + score_offset, score_updates.end());
     failed = false;
     return result;
 }
@@ -440,6 +451,9 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                 gameplay::explore_held_maps(*this);
             }
     }
+    // Prefixes publish ordered outcomes. Materialize the immutable board
+    // only once when the tick closes, even after many prefixes.
+    if (!score_updates.empty()) header.scores = gameplay::ScoreSnapshot(scoreboard.image());
     current = snapshot();
     pending.reset();
     failed = false;
