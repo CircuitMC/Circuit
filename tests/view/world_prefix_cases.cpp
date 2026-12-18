@@ -428,4 +428,35 @@ CIRCUIT_TEST("a rejected frozen use keeps its root without producing an inventor
         require(stopped, "no further command groups after shutdown");
     }
 }
+
+CIRCUIT_TEST("the first durable hand action omits untouched terrain and reopens even when sharing is off") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        TemporaryWorld dir;
+        auto config = player_world(id);
+        const auto data = server::load_server_data(config.bundle(), {}).value();
+        World whole(config, data, World::Open::play);
+        setup(whole);
+        pose(whole);
+        use(whole);
+        whole.advance();
+        config.world = dir.path;
+        config.omit_pristine_columns = true;
+        {
+            World active(config, data, World::Open::play);
+            setup(active);
+            first_group(active);
+            require(dir.manifest().contains("wal19 "), "prefix and generation published together");
+            std::size_t payloads{};
+            for (const auto& f : std::filesystem::directory_iterator(config.world))
+                if (f.path().filename().string().starts_with("col-") && f.path().extension() == ".bin") ++payloads;
+            require(payloads == 1 && active.read_engine().dump().overworld().chunks.size() > 1,
+                    "the cow requires a payload, adjacent unchanged terrain does not");
+        }
+        config.omit_pristine_columns = false;
+        for (int trial = 0; trial < 2; ++trial) {
+            World replay(config, data, World::Open::existing);
+            require(replay.engine().dump() == whole.engine().dump(), "exact stripped terrain and one closed interaction");
+        }
+    }
+}
 } // namespace

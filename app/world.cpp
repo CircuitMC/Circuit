@@ -190,6 +190,14 @@ runtime::EngineOptions World::options() const {
     return result;
 }
 
+std::optional<storage::FlatColumns> World::column_template() const {
+    if (!config_.omit_pristine_columns) return std::nullopt;
+    // Use exactly the generator selected for this world, including
+    // layers restored from disk when the operator omitted the preset.
+    auto generator = options();
+    return storage::FlatColumns{generator.overworld_floor_y, std::move(generator.flat_layers)};
+}
+
 World::World(const Config& config, Open mode) : World(config, mode, nullptr) {}
 World::World(const Config& config, const server::ServerData& data, Open mode) : World(config, mode, &data) {}
 
@@ -420,7 +428,7 @@ void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
     const auto lead = std::min<std::uint32_t>(400, interval / 2);
     if (!changed_columns_ || offset != interval - lead) return;
     const auto status = directory_->prepare_columns(
-        {std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed, engine_->dump(), {}});
+        {std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed, engine_->dump(), {}}, column_template());
     if (!status) std::cerr << "Skipping early column writes (" << status.error() << ")\n";
 }
 
@@ -466,7 +474,7 @@ void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_ch
     const auto publish = [&](gameplay::WorldDump snapshot) {
         std::string warning;
         auto status = directory_->checkpoint_columns({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
-                                                       std::move(snapshot), extras_}, &warning);
+                                                       std::move(snapshot), extras_}, &warning, column_template());
         if (!warning.empty()) std::cerr << "Early column writes failed (" << warning << ")\n";
         require(std::move(status));
     };
@@ -522,7 +530,7 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
             update_metadata(next_ticket);
             std::string warning;
             require(directory_->checkpoint_with_prefix({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
-                                                        std::move(state), extras_}, input, &warning));
+                                                        std::move(state), extras_}, input, &warning, column_template()));
             if (!warning.empty()) std::cerr << "Early column writes failed (" << warning << ")\n";
             changed_columns_ = false;
         } else if (directory_) require(directory_->append_prefix(input));

@@ -264,6 +264,7 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "login-timeout") login_timeout = number(value, 1, 600);
     else if (key == "keep-alive-timeout") keep_alive_timeout = number(value, 1, 600);
     else if (key == "world-directory") world = value;
+    else if (key == "omit-pristine-columns") omit_pristine_columns = choice(value, {"false", "true"}) == 1;
     else if (key == "autosave-ticks") autosave = number(value, 20, 1728000);
     else if (key == "log-sync-ticks") sync = number(value, 1, 1200);
     else if (key == "vanilla-server-jar") packs.vanilla_jar = value;

@@ -43,6 +43,7 @@ struct Config {
         [[nodiscard]] std::optional<net::ResourcePackOffer> resolve() const;
     };
     ClientPack client_pack{};
+    bool omit_pristine_columns{};
 
     void set(std::string_view key, const std::string& value);
     [[nodiscard]] const contracts::VersionBundle& bundle() const;

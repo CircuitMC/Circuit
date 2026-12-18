@@ -1655,4 +1655,120 @@ CIRCUIT_TEST("Anvil forced chunks seed the clean stop selection and its fallback
         }
     }
 }
+
+std::size_t terrain_files(const app::Config& c) {
+    std::size_t count{};
+    for (const auto& entry : std::filesystem::directory_iterator(c.world)) {
+        const auto& path = entry.path();
+        if (path.filename().string().starts_with("col-") && path.extension() == ".bin") ++count;
+    }
+    return count;
+}
+
+CIRCUIT_TEST("omitting pristine columns requires explicit selection and changes no generation settings") {
+    require(!app::Config{}.omit_pristine_columns, "retain the previous format by default");
+    const auto c = app::parse_config("omit-pristine-columns=true\nfloor-y=-19\n");
+    require(c.omit_pristine_columns && c.floor_y == -19, "opt in alongside a floor setting");
+    require(!app::parse_config("omit-pristine-columns=false\n").omit_pristine_columns, "explicit opt out");
+    for (const char* value : {"", "yes", "1", "tru"})
+        require(refuses_start([&] { (void)app::parse_config(std::string("omit-pristine-columns=") + value + "\n"); }),
+                "malformed compact save option");
+}
+
+CIRCUIT_TEST("flat autosaves omit reproducible terrain but retain a removed block and subsequent WAL across fallback") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        auto c = app::parse_config("omit-pristine-columns=true\nfloor-y=-61\nseed=41\nautosave-ticks=20\n"
+                                   "log-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        c.version = game;
+        c.world = tmp.path;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        constexpr BlockPos removed{511, -61, -1}, across{512, -61, -1};
+        WorldDump expected;
+        {
+            World w(c, data, World::Open::play);
+            w.commands().admit(ticket(1030, {31, -1}, 0)).value();
+            for (int tick = 1; tick <= 40; ++tick) {
+                // Each change after the early snapshot must reach the final save.
+                if (tick == 31) w.commands().admit(place(removed, blocks::air())).value();
+                w.advance();
+                w.save_if_due(1100, true);
+                if (tick == 20) {
+                    require(w.engine().block(level, removed) == blocks::stone() &&
+                            w.engine().block(level, across) == blocks::stone(), "floor spans the region boundary");
+                    require(terrain_files(c) == 0, "early writer and publication both skipped pristine files");
+                }
+            }
+            require(terrain_files(c) == 1 && w.engine().block(level, removed) == blocks::air(),
+                    "only the edited column needs its own file");
+            w.commands().admit(ticket(1110, {-32, 1}, 0)).value();
+            w.advance();
+            expected = w.engine().dump();
+        }
+        c.omit_pristine_columns = false;
+        for (int trial = 0; trial < 2; ++trial) {
+            if (trial) damage_latest_generation(c.world);
+            World w(c, data, World::Open::existing);
+            require(w.engine().dump() == expected, "complete latest and fallback histories despite disabling the writer");
+            require(w.engine().block(level, removed) == blocks::air() && w.engine().block(level, across) == blocks::stone() &&
+                    w.engine().block(level, {-512, -61, 16}) == blocks::stone(), "preserve the hole and expand the journal");
+        }
+    }
+}
+
+CIRCUIT_TEST("flat column sharing follows a restored generator and can be turned off on the next save") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool empty : {false, true}) {
+        Temp tmp;
+        auto c = app::parse_config("omit-pristine-columns=true\ngame-rule.spawnChunkRadius=0\n");
+        c.world = tmp.path;
+        c.version = game;
+        c.flat_type = true;
+        if (empty) {
+            c.flat_biome = "minecraft:the_void";
+            c.void_preset = gameplay::VoidPreset{true};
+        } else {
+            c.flat_layers = {{"minecraft:bedrock", 1}, {"minecraft:air", 2}, {"minecraft:stone", 1}};
+            c.flat_biome = "minecraft:desert";
+        }
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        WorldDump expected;
+        {
+            World w(c, data, World::Open::play);
+            w.commands().admit(ticket(1030, {0, 0}, 0)).value();
+            w.advance();
+            w.save(1090);
+            expected = w.engine().dump();
+            require(terrain_files(c) == 0 && !expected.overworld().chunks.empty(), "compact first generation");
+        }
+        app::Config bare;
+        bare.world = c.world;
+        bare.version = game;
+        bare.rules = c.rules;
+        bare.omit_pristine_columns = true;
+        {
+            World w(bare, data, World::Open::play);
+            require(w.flat_biome() == c.flat_biome && w.void_preset() == empty, "preset comes from the world");
+            w.commands().admit(ticket(1100, {8, 0}, 0)).value();
+            w.advance();
+            require(w.engine().block(level, {128, -61, 0}) == (empty ? blocks::air() : blocks::stone()),
+                    "new terrain uses the saved generator");
+            w.save(1110, World::SavePoint::shutdown);
+            expected = w.engine().dump();
+            require(terrain_files(c) == 0, "old and new columns use the same template");
+        }
+        bare.omit_pristine_columns = false;
+        {
+            World w(bare, data, World::Open::existing);
+            require(w.engine().dump() == expected, "generation is independent of the writer setting");
+        }
+        {
+            World w(bare, data, World::Open::play);
+            w.save(1200, World::SavePoint::shutdown);
+            expected = w.engine().dump();
+            require(terrain_files(c) == expected.overworld().chunks.size(), "publish every original column when disabled");
+        }
+        World w(c, data, World::Open::existing);
+        require(w.engine().dump() == expected, "full generation also reopens with sharing enabled");
+    }
+}
 } // namespace
