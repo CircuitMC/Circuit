@@ -607,7 +607,7 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
     if (prepared_ || stopped_) throw std::logic_error("world is not running");
     if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_)) return {};
 
-    // Accept only a whole prefix with a supported hand interaction. Movement
+    // Only accept a whole group containing a hand or score action. Movement
     // and hand changes can precede it by several inbox turns. One unsupported
     // command defers the entire remainder to the next ordinary advance.
     auto incoming = commands_.drain();
@@ -616,9 +616,10 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
         const auto& body = command.body;
         const auto* action = std::get_if<PlayerUseAnimal>(&body);
         const bool hand = action && action->inspect_hand;
-        use |= hand;
+        const bool score = bundle_.rules->id == portal_rules && std::holds_alternative<ScoreMutation>(body);
+        use |= hand || score;
         if (command.dimension != overworld ||
-            !(hand || std::holds_alternative<PlayerMove>(body) || std::holds_alternative<PlayerSneak>(body) ||
+            !(hand || score || std::holds_alternative<PlayerMove>(body) || std::holds_alternative<PlayerSneak>(body) ||
               std::holds_alternative<PlayerResume>(body))) {
             deferred_ = true;
             break;

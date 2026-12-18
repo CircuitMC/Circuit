@@ -81,6 +81,8 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         config_.simulation_distance > bundle.limits.max_simulation_distance ||
         std::max(config_.view_distance, config_.simulation_distance) + 2 > bundle.limits.max_load_radius)
         throw std::invalid_argument("invalid session configuration");
+    if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+        scores_.emplace(bundle.protocol, gameplay::Scoreboard::Image{});
     if (config_.motd && config_.chunk_projection == ChunkProjection::current)
         server_data_ = wire_.server_data(*config_.motd);
     const auto* game = config_.data ? config_.data->game.get() : nullptr;
@@ -365,6 +367,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         if (has_book()) out.send(id, recipe_data());
         send_settings(p, client.live_settings, out);
         if (has_book()) book_start(p, inventory.value_or(gameplay::PlayerInventory{}), out);
+        if (scores_)
+            for (const auto& packet : scores_->join()) out.send(id, packet);
         const auto base = block_of(home);
         const auto shared_spawn = wire_.spawn_position({base.x, base.y, base.z}, config_.spawn_angle);
         if (current) {

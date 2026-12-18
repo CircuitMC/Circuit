@@ -11,7 +11,7 @@ namespace circuit::app {
 struct ConsoleCommand {
     enum Kind {
         query, save, stop, invalid, too_long, input_error,
-        freeze, unfreeze, step, cancel_step, sprint, cancel_sprint, rate, game_time, seed
+        freeze, unfreeze, step, cancel_step, sprint, cancel_sprint, rate, game_time, seed, scoreboard
     };
 
     constexpr ConsoleCommand(Kind k, std::uint32_t count = 0, float target = 0) noexcept
@@ -26,6 +26,7 @@ struct ConsoleCommand {
     Kind kind;
     std::uint32_t ticks;
     float target_rate;
+    std::string text{};
 };
 
 // Borrows an input descriptor with a single reader. A partial line must

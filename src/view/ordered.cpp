@@ -132,6 +132,8 @@ void EntityView::stack(Target target, std::uint64_t packed, net::Outbox& out) {
 
 void Sessions::restore(const gameplay::WorldDump& state) {
     if (!players_.empty() || published_) throw std::logic_error("restore requires a fresh session set");
+    if (scores_) scores_.emplace(bundle_.protocol, state.scores.image());
+    else if (!state.scores.empty()) throw std::invalid_argument("inactive session scoreboard");
     for (const auto& event : state.overworld().block_events)
         queued_[{event.pos, static_cast<std::uint64_t>(event.block), event.event}].push_back(event.param);
     for (const auto& t : state.tickets) {

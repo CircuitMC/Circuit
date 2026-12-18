@@ -63,7 +63,7 @@ void serve(const Config& config, bool read_console) {
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
         .local_command_tree = config.allow_local_commands
-                                  ? out->share(view::local_command_tree(bundle, config.difficulty, true, config.player_rules))
+                                  ? out->share(view::local_command_tree(bundle, config.difficulty, true, config.player_rules, true))
                                   : net::Frame{},
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,
@@ -75,6 +75,7 @@ void serve(const Config& config, bool read_console) {
         .motd = config.motd,
         .spawn_angle = world.spawn_angle(),
     };
+    if (read_console) options.console_reply = [](std::string_view text) { std::cout << text << std::endl; };
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
     const auto publish_listing = [&] {
@@ -197,6 +198,9 @@ void serve(const Config& config, bool read_console) {
                 checkpoint();
                 std::cout << "Saved at tick " << engine.time() << std::endl;
             }
+            break;
+        case ConsoleCommand::scoreboard:
+            sessions.console_score(command.text, *out);
             break;
         case ConsoleCommand::invalid: std::cout << "Unknown console command" << std::endl; break;
         case ConsoleCommand::too_long: std::cout << "Console line too long" << std::endl; break;

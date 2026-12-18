@@ -18,7 +18,8 @@ PlayerKey actor(const CommandBody& body, bool& used) {
 } // namespace
 
 void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::CommandPrefix& receipt) {
-    if (!avatars() || config_.chunk_projection != ChunkProjection::current || !ticking_.frozen || ticking_.steps ||
+    if (!avatars() || !receipt.bossbars.empty() || config_.chunk_projection != ChunkProjection::current ||
+        !ticking_.frozen || ticking_.steps ||
         !published_ || *published_ == UINT64_MAX || receipt.target != *published_ + 1 || admitted.empty() ||
         receipt.first_root != (prefix_ ? prefix_->roots : 0) || admitted.size() > UINT64_MAX - receipt.first_root ||
         (prefix_ && (prefix_->pending || receipt.events.size() > SIZE_MAX - prefix_->records)))
@@ -30,12 +31,23 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     std::vector<EntityId> love_started;
     auto last = prefix_ ? prefix_->admission : 0;
     auto root = receipt.first_root;
-    std::size_t index{};
+    std::size_t index{}, score_index{};
     bool used = false;
     for (const auto& command : admitted) {
         if (command.admission <= last || command.dimension != DimensionId::overworld)
             throw std::logic_error("invalid frozen command admission");
-        const auto owner = actor(command.body, used);
+        const auto* write = std::get_if<ScoreMutation>(&command.body);
+        const auto owner = write ? PlayerKey{} : actor(command.body, used);
+        const runtime::ScoreUpdate* score{};
+        if (write) {
+            if (!scores_ || !write->valid() || score_index == receipt.scores.size())
+                throw std::logic_error("missing frozen scoreboard outcome");
+            score = &receipt.scores[score_index++];
+            if (score->admission != command.admission || score->command != *write ||
+                (!std::holds_alternative<ScoreMutation::Operate>(write->write) && score->source))
+                throw std::logic_error("foreign frozen scoreboard outcome");
+            used = true;
+        }
         last = command.admission;
         bool verdict = false;
         bool may_feed = false;
@@ -48,7 +60,9 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
                 if (verdict || event.a != last) throw std::logic_error("unexpected frozen command verdict");
                 verdict = true;
                 may_feed = event.kind == TraceKind::command_applied;
-            }
+                if (score && score->result.has_value() != may_feed)
+                    throw std::logic_error("contradictory frozen scoreboard outcome");
+            } else if (score) throw std::logic_error("foreign event for a scoreboard root");
             if (event.kind == TraceKind::animal_love_started) {
                 const auto* use = std::get_if<PlayerUseAnimal>(&command.body);
                 if (!may_feed || !use || !event.a || use->target.value != event.a || event.b || event.c)
@@ -66,7 +80,8 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         if (!verdict) throw std::logic_error("missing frozen command verdict");
         ++root;
     }
-    if (!used || index != receipt.events.size() || touched.size() != receipt.slots.size())
+    if (!used || index != receipt.events.size() || touched.size() != receipt.slots.size() ||
+        score_index != receipt.scores.size())
         throw std::logic_error("incomplete frozen command receipt");
     auto it = touched.begin();
     for (const auto& slot : receipt.slots) {
@@ -83,6 +98,7 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     prefix_->last = receipt.events.back();
     prefix_->pending = true;
     prefix_->love_started = std::move(love_started);
+    prefix_->scores.insert(prefix_->scores.end(), receipt.scores.begin(), receipt.scores.end());
     for (const auto& slot : receipt.slots) {
         prefix_->slots[{slot.player, slot.slot}] = slot.value;
         const auto owner = online_.find({slot.player.hi, slot.player.lo});
