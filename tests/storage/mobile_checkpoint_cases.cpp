@@ -161,4 +161,30 @@ CIRCUIT_TEST("an unmarked, redundant or malformed mobile column cannot be silent
         require(!decode_column(invalid, home, 55), "invalid yaw or waypoint on disk");
     }
 }
+
+CIRCUIT_TEST("a walking cow in flight keeps its motion and target without a level waypoint") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto state = snapshot(game);
+        auto& adult = state.state.level(ow).entities.front();
+        adult.position.y -= 0.25;
+        adult.velocity = {0.03125, -0.125, 0};
+        adult.on_ground = false;
+        adult.fall_distance = 0.25;
+        require(!saving_format(state), "a level waypoint is invalid in midair");
+        adult.animal().activity.waypoint_code = 0;
+        const auto packed = storage::encode_checkpoint(state);
+        require(packed.at(11) == std::byte{69} && storage::decode_checkpoint(packed) == state,
+                "the existing activity record preserves an airborne turn");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path path{"/stepping"};
+        storage::WorldDirectory writer(fs, path, game, state.rules_id, ns);
+        writer.checkpoint_columns(state, nullptr, storage::FlatColumns{}).value();
+        writer.append({40, {}}, true).value();
+        auto image = fs.crashed();
+        const auto restored = storage::WorldDirectory(image, path, game, state.rules_id, ns).recover().value().value();
+        require(restored.checkpoint == state && restored.inputs == std::vector<contracts::TickInput>{{40, {}}} &&
+                restored.notes.empty(), "preserve the interrupted turn and the following input");
+    }
+}
+
 } // namespace

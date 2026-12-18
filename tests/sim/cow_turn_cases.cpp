@@ -257,4 +257,68 @@ CIRCUIT_TEST("a walking cow requires a complete supported body before reserving 
                 accepted.front().id.value == 1 && state.next_entity_id == 2, "unsupported and obstructed sites refused");
     }
 }
+
+CIRCUIT_TEST("a walking cow resumes the same flight and birth from a nonintegral checkpoint pose") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (int delta : {1, -3}) {
+        Pasture herd(game);
+        herd.step({ticket(2, {}, 1), SetGameRule{"doMobLoot", 0}});
+        std::vector<CommandBody> floor;
+        for (int x = 11; x < 23; ++x)
+            for (int z = 4; z <= 6; ++z)
+                for (int y = 60; y < 64 + (x < 16 ? 0 : delta); ++y)
+                    floor.emplace_back(place({x, y, z}, blocks::stone()));
+        herd.step(std::move(floor));
+        auto mate = walking_cow(19.5);
+        mate.mobile_cow = false;
+        mate.position.y += delta;
+        auto state = herd.step({walking_cow(13.5), mate});
+        require(state.level(primary).entities.size() == 2, "pair admitted on the two levels");
+        auto saved = state;
+        int flight = 0;
+        for (int turn = 2; turn <= 59; ++turn) {
+            state = herd.step();
+            const auto& body = state.level(primary).entities[0];
+            if (!flight && body.position.y != std::floor(body.position.y)) {
+                saved = state;
+                flight = turn;
+            }
+        }
+        require(flight && state.level(primary).entities.size() == 3 &&
+                state.level(primary).entities[0].position.y == 64 + delta, "landed and bred once");
+        herd.open(saved);
+        auto replay = saved;
+        for (int turn = flight + 1; turn <= 59; ++turn) replay = herd.step();
+        require(replay == state, "the pending leg coasts through the same seam and gives birth once");
+    }
+}
+
+CIRCUIT_TEST("a walking cow crosses a dirt and grass seam after reload and calves once") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        herd.step({ticket(2, {}, 1), SetGameRule{"doMobLoot", 0}, SetGameRule{"randomTickSpeed", 0}});
+        const auto soil = [&](std::string_view name) {
+            const auto id = registry::find_block(herd.bundle.schema.content_release, name).value();
+            return BlockState::registered(registry::block(id).default_state);
+        };
+        const auto dirt = soil("dirt"), grass = soil("grass_block");
+        std::vector<CommandBody> floor;
+        for (int x = 11; x < 23; ++x)
+            for (int z = 4; z <= 6; ++z)
+                floor.emplace_back(place({x, 63, z}, x < 16 ? dirt : grass));
+        herd.step(std::move(floor));
+        auto mate = walking_cow(19.5);
+        mate.mobile_cow = false;
+        auto state = herd.step({walking_cow(13.5), mate});
+        require(state.level(primary).entities.size() == 2, "admitted on dry soil");
+        for (int turn = 2; turn <= 59; ++turn) {
+            if (turn == 30) herd.open(state);
+            state = herd.step();
+        }
+        const auto& family = state.level(primary).entities;
+        require(family.size() == 3 && family[0].position.x > 16 && family[0].on_ground &&
+                family[0].animal().timers.age == 5999 && family[1].animal().timers.age == 5999 &&
+                family[2].animal().timers.age == -24000, "one crossing and one calf on grass");
+    }
+}
+
 } // namespace
