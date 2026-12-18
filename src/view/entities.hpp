@@ -103,7 +103,7 @@ private:
     const evidence::ContentMapping& mapping_;
     std::optional<server::BlockPalette> falling_blocks_;
     std::uint32_t first_, shared_last_{};
-    bool item_tracking_limits_;
+    bool item_tracking_limits_, summon_bundles_;
     std::map<Target, std::int32_t> shared_numbers_;
     std::map<Slot, Observer> observers_;
     // Also track out-of-range candidates in sent columns. A camera change

@@ -77,7 +77,8 @@ EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, s
       tables_(*protocol::ContentTables::for_protocol(bundle.protocol)),
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
       first_(static_cast<std::uint32_t>(first_entity)),
-      item_tracking_limits_(bundle.rules && has_player_rules(bundle.rules->id) && projection == ChunkProjection::current) {
+      item_tracking_limits_(bundle.rules && has_player_rules(bundle.rules->id) && projection == ChunkProjection::current),
+      summon_bundles_(item_tracking_limits_ && bundle.rules->id == portal_rules) {
     if (first_entity < 2) throw std::invalid_argument("reserve a network ID for the player");
 }
 
@@ -170,6 +171,7 @@ std::optional<std::int32_t> EntityView::network_id(ConnId id, Target target) con
 void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net::Outbox& out, bool born) {
     const auto to = observer.id;
     const bool spawn = !c.visible;
+    const bool summon = spawn && summon_bundles_ && e.command_summoned_item();
     const auto species = gameplay::animal_species(e.kind);
     if (spawn) {
         if (!c.number) {
@@ -199,7 +201,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 if (!falling_blocks_) falling_blocks_.emplace(tables_, mapping_);
                 data = falling_blocks_->wire(e.falling().carried);
             }
-            if (species) out.send(to, packet(wire_, "bundle_delimiter").bytes());
+            if (species || summon) out.send(to, packet(wire_, "bundle_delimiter").bytes());
             out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, 0, 0, 0, data, e.velocity));
         }
         observer.visible.emplace(c.number, e.id);
@@ -246,8 +248,19 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         const auto item = tables_.item_id(mapping_.item_name(s.item)).value();
         // A new observer needs the persistent flag. Changes to the stack
         // alone leave the existing client's gravity setting untouched.
-        out.send(to, wire_.item_metadata(c.number, {item, s.count, s.damage, s.components},
-                                         spawn && e.item().no_gravity));
+        const auto metadata = wire_.item_metadata(c.number, {item, s.count, s.damage, s.components},
+                                                   spawn && e.item().no_gravity);
+        out.send(to, metadata);
+        if (summon) {
+            if (wire_.protocol() == 769) out.send(to, wire_.entity_motion(c.number, e.velocity));
+            out.send(to, packet(wire_, "bundle_delimiter").bytes());
+            // A retracked summon needs the current state only. During
+            // creation the first movement carries the same metadata again.
+            if (born) {
+                out.send(to, vertical_move(wire_, c.number, 0, e.on_ground));
+                out.send(to, metadata);
+            }
+        }
         c.stack = s;
     } else if (e.kind == EntityKind::primed_tnt && (spawn || c.value != e.tnt().fuse)) {
         out.send(to, wire_.tnt_metadata(c.number, e.tnt().fuse));

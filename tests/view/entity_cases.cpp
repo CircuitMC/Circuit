@@ -159,19 +159,27 @@ CIRCUIT_TEST("a restored floating item advertises gravity to each new observer a
             return protocol::Writer().varint(bundle.protocol == 769 ? 0x5d : 0x5c).varint(id)
                 .u8(5).varint(8).boolean(true).u8(8).varint(7).varint(3).varint(1).varint(0).varint(0).u8(0xff).take();
         };
+        const auto check = [&](const std::vector<Bytes>& packets, int number) {
+            const Bytes delimiter{std::byte{0}};
+            const bool explicit_speed = bundle.protocol == 769;
+            require(packets.size() == (explicit_speed ? 9U : 8U) && packets[3] == c.wire.chunk_batch_finished(1) &&
+                    packets[4] == delimiter && packets[6] == metadata(number) && packets.back() == delimiter,
+                    "the column precedes the restored item bundle with a complete stack");
+            c.spawn(packets[5], number, e, {e.uuid.high, e.uuid.low});
+            if (explicit_speed)
+                require(packets[7] == c.wire.entity_motion(number, e.velocity), "769 restores current velocity");
+        };
         require(view.join(c.connect(), here(8.5)), "first camera");
         view.publish(scene, c.out);
         const auto initial = c.take(a);
         const auto id = view.network_id(a, target).value();
-        require(initial.size() == 6 && initial[3] == c.wire.chunk_batch_finished(1) &&
-                initial[5] == metadata(id), "the column precedes the item and its metadata");
-        c.spawn(initial[4], id, e, {e.uuid.high, e.uuid.low});
+        check(initial, id);
         require(view.join(c.connect(), here(8.5)) && view.allocate(b) == id, "reserve a different number on the late connection");
         view.publish(scene, c.out);
         const auto late = c.take(b);
-        require(c.take(a).empty() && late.size() == 6 && view.network_id(b, target) == id + 1 &&
-                late.back() == metadata(id + 1), "late observer gets a full current snapshot");
-        c.spawn(late[4], id + 1, e, {e.uuid.high, e.uuid.low});
+        require(c.take(a).empty() && view.network_id(b, target) == id + 1,
+                "late observer gets its own number without affecting Alice");
+        check(late, id + 1);
 
         view.move(a, here(13.5));
         view.publish(scene, c.out);
@@ -179,7 +187,7 @@ CIRCUIT_TEST("a restored floating item advertises gravity to each new observer a
                 !view.resolve(a, id) && c.take(b).empty(), "only Alice lost sight of the item");
         view.move(a, here(8.5));
         view.publish(scene, c.out);
-        require(c.take(a) == std::vector<Bytes>{initial[4], initial[5]} && c.take(b).empty(),
+        require(c.take(a) == std::vector<Bytes>(initial.begin() + 4, initial.end()) && c.take(b).empty(),
                 "the returning observer receives the same UUID, number, gravity flag and stack");
     }
 }
