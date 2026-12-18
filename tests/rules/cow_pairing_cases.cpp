@@ -162,4 +162,45 @@ CIRCUIT_TEST("cow pairing rejects contradictory counters and unsupported encount
     peer.uuid = {};
     check(PairingError::invalid_cow);
 }
+
+CIRCUIT_TEST("larger cow groups scan beyond two peers and lock the first nearest eligible identity") {
+    auto actor = adult(10, 0);
+    std::array herd{adult(6, 6), adult(5, 4), adult(4, 2, true), adult(3, -2), adult(2, 1)};
+    herd.back().timers.in_love = 0;
+    auto decide = [&](std::optional<Courtship> prior = {}, bool now = true) {
+        return pair_herd(actor, herd, prior, {now, false}).value();
+    };
+    require(std::get<Courtship>(decide()) == Courtship{herd[2].uuid}, "late nearest and ordered tie");
+    std::swap(herd[2], herd[3]);
+    require(std::get<Courtship>(decide()) == Courtship{herd[2].uuid}, "reversing the tie changes the target");
+    const Courtship keep{herd[3].uuid, 56};
+    herd.back().timers.in_love = 100;
+    require(std::get<Courtship>(decide()) == Courtship{herd.back().uuid}, "last peer can be strictly closest");
+    require(std::get<Courtship>(decide(keep, false)) == Courtship{keep.target, 57}, "skip advances only once");
+    require(std::get<Calving>(decide(keep)).target == keep.target, "lock eligible peer despite a closer arrival");
+    herd[3].timers.in_love = 0;
+    require(std::holds_alternative<std::monostate>(decide(keep, false)), "lost target on a skipped turn");
+    require(std::get<Courtship>(decide(keep)) == Courtship{herd.back().uuid}, "fresh pursuit after cancellation");
+}
+
+CIRCUIT_TEST("cow herd validation reaches every peer even after finding a ready partner") {
+    const auto actor = adult(1, 0);
+    std::array herd{adult(2, 1), adult(3, 2), adult(4, 3), adult(5, 4)};
+    auto check = [&](PairingError expected) {
+        const auto answer = pair_herd(actor, herd, Courtship{herd.front().uuid, 57}, {true, true});
+        require(!answer && answer.error() == expected, "a late invalid record cannot be ignored");
+    };
+    herd.back().uuid = herd[1].uuid;
+    check(PairingError::duplicate_identity);
+    herd.back().uuid = actor.uuid;
+    check(PairingError::duplicate_identity);
+    herd.back().uuid = {};
+    check(PairingError::invalid_cow);
+    herd.back() = adult(5, 4);
+    herd.back().timers.age = 2;
+    check(PairingError::conflicting_counters);
+    herd.back().timers.age = 0;
+    herd.back().position.y += 1;
+    check(PairingError::unsupported_group);
+}
 } // namespace

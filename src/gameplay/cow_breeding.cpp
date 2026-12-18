@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <set>
 #include <stdexcept>
+#include <vector>
 
 namespace circuit::gameplay::animal {
 namespace {
@@ -89,16 +91,20 @@ plan_cow_turn(const Entity& self, std::span<const Entity* const> others, std::ui
     const bool decide = evaluate(brain, slot);
     std::optional<Courtship> prior;
     if (brain.target != entity::Uuid{}) prior = Courtship{brain.target, brain.elapsed};
-    std::array<Cow, 2> peers{};
-    if (others.size() > peers.size()) return std::unexpected(CowError::unsupported);
+    std::array<Cow, 2> local{};
+    std::vector<Cow> herd;
+    std::set<contracts::EntityId> ids;
+    if (others.size() > local.size()) herd.resize(others.size());
+    auto peers = herd.empty() ? std::span(local).first(others.size()) : std::span(herd);
     for (std::size_t i = 0; i < others.size(); ++i) {
         const auto* other = others[i];
         if (!other || !eligible_record(*other)) return std::unexpected(CowError::invalid);
-        if (other->id == self.id || (i && other->id == others.front()->id))
+        const bool duplicate = herd.empty() ? (i && other->id == others.front()->id) : !ids.insert(other->id).second;
+        if (other->id == self.id || duplicate)
             return std::unexpected(CowError::duplicate);
         peers[i] = pose(*other);
     }
-    const auto outcome = pair_cow(pose(self), std::span(peers).first(others.size()), prior, {decide, do_mob_loot});
+    const auto outcome = pair_herd(pose(self), peers, prior, {decide, do_mob_loot});
     if (!outcome) {
         if (outcome.error() == PairingError::duplicate_identity) return std::unexpected(CowError::duplicate);
         return std::unexpected(CowError::unsupported);
@@ -167,23 +173,28 @@ advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contra
     const auto start = self.position;
     auto& brain = self.animal().activity;
     if (self.last_tick <= started) brain.restart();
-    std::array<const Entity*, 2> candidates{};
+    std::array<const Entity*, 2> local{};
+    std::vector<const Entity*> herd;
     std::size_t count{};
     if (self.animal().timers.in_love > 0 || brain.target != entity::Uuid{}) {
         // The controlled fixtures include separations up to eight blocks.
-        // Query only loaded columns. An unsupported group must not silently
-        // become a pair selected by truncating the encounter list.
+        // Query only loaded columns. Retain exact encounter order when a
+        // larger group outgrows the allocation-free two-peer buffer.
         const auto p = contracts::block_of(start);
         for (auto candidate : ctx.entities_in_cells({p.x - 8, p.y, p.z - 8}, {p.x + 8, p.y, p.z + 8})) {
             if (candidate == id) continue;
             const auto* other = ctx.peek_entity(candidate);
             if (!other || other->kind != EntityKind::cow || other->returns ||
                 other->position.y != start.y || other->animal().timers.in_love <= 0) continue;
-            if (count == candidates.size()) return std::unexpected(CowError::unsupported);
-            candidates[count++] = other;
+            if (count < local.size()) local[count++] = other;
+            else {
+                if (herd.empty()) herd.assign(local.begin(), local.end());
+                herd.push_back(other);
+            }
         }
     }
-    const auto next = plan_cow_turn(self, std::span(candidates).first(count), slot, ctx.game_rule("doMobLoot") != 0);
+    const auto peers = herd.empty() ? std::span(local).first(count) : std::span(herd);
+    const auto next = plan_cow_turn(self, peers, slot, ctx.game_rule("doMobLoot") != 0);
     if (!next) return std::unexpected(next.error());
     if (!move_calf(ctx, self)) return std::unexpected(CowError::unavailable);
     if (self.animal().timers.age == -1) self.position = detail::mature_position(ctx, self.position, cow_species);

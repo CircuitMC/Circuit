@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/gameplay/cow_navigation.hpp"
+#include "../support/check.hpp"
+#include <array>
+#include <cmath>
+#include <limits>
+
+namespace {
+using namespace circuit::contracts;
+using namespace circuit::gameplay::animal;
+using circuit::test::require;
+
+GroundView arena(int rise = 0) {
+    return {{-64, 384}, [](ChunkPos) { return true; }, [rise](BlockPos p) {
+        if (p.z < -3 || p.z > 3 || p.x < -5 || p.x > 6) return GroundCell::solid;
+        return p.y < -56 + (p.x < 0 ? 0 : rise) ? GroundCell::solid : GroundCell::open;
+    }};
+}
+Cow actor(std::uint64_t id, double x, int dy = 0) {
+    return {{1, id}, {x, -56. + dy, 0.5}, {.in_love = 600, .no_ai = id != 1}};
+}
+
+CIRCUIT_TEST("cow sensors keep a willing partner across a divider and choose eligible cows in encounter order") {
+    const auto me = actor(1, -0.5);
+    std::array peers{actor(2, -3.5), actor(3, 1.5)};
+    auto map = arena();
+    map.read = [base = map.read](BlockPos p) { return p.x ? base(p) : GroundCell::solid; };
+    const auto nearest = courtship_route(map, me, peers);
+    require(nearest && nearest->target == peers[1].uuid && nearest->route.end == PathEnd::blocked,
+            "a barrier can prevent walking without cancelling courtship");
+    map = arena();
+    require(courtship_route(map, me, peers, peers[0].uuid)->target == peers[0].uuid, "retained partner");
+    peers[0].position.x = -2.5;
+    require(courtship_route(map, me, peers)->target == peers[0].uuid, "ordered tie");
+    std::swap(peers[0], peers[1]);
+    require(courtship_route(map, me, peers)->target == peers[0].uuid, "changed encounter order");
+    peers[0].timers.in_love = 0;
+    require(courtship_route(map, me, peers, peers[0].uuid)->target == peers[1].uuid, "lost interest");
+    peers[0].timers.age = 200;
+    peers[1].timers.in_love = 0;
+    require(courtship_route(map, me, peers)->target == circuit::entity::Uuid{}, "no willing adult");
+    peers[0] = peers[1];
+    require(!courtship_route(map, me, peers), "duplicate candidate");
+}
+
+CIRCUIT_TEST("cow walking checks willingness, availability and valid coordinates before advancing") {
+    auto map = arena();
+    auto me = actor(1, -2.5);
+    const std::array others{actor(2, 3.5)};
+    me.timers.no_ai = true;
+    require(courtship_route(map, me, others)->target == circuit::entity::Uuid{}, "no path for disabled initiator");
+    me.timers = {.age = -1};
+    require(courtship_route(map, me, others)->target == circuit::entity::Uuid{}, "no calf courtship");
+    me.timers = {.in_love = 600};
+    const auto route = *courtship_route(map, me, others);
+    map.available = [](ChunkPos p) { return p.x < 0; };
+    map.read = [](BlockPos p) {
+        require(p.x < 0, "never read the missing peer column");
+        return p.y < -56 ? GroundCell::solid : GroundCell::open;
+    };
+    require(courtship_route(map, me, others, others[0].uuid)->target == circuit::entity::Uuid{}, "peer column is gone");
+    CowMotion step{me.position};
+    step.position.x = -0.451;
+    step.velocity.x = 0.2;
+    step.grounded = true;
+    auto stale = route;
+    stale.route.nodes.erase(stale.route.nodes.begin(), stale.route.nodes.begin() + 2);
+    require(!walk_toward_cow(map, step, stale, WalkingInput::direct), "reject a sweep into the missing column");
+    step.position.x = std::numeric_limits<double>::quiet_NaN();
+    require(!walk_toward_cow(map, step, route, WalkingInput::direct), "reject nonfinite feet");
+    me.position.y = 1e60;
+    require(!courtship_route(map, me, others), "reject out-of-height feet before narrowing coordinates");
+}
+
+CowMotion walk(const GroundView& terrain, Cow self, Cow peer, WalkingInput input, int steps) {
+    CowMotion motion{self.position};
+    for (int i = 0; i < steps; ++i) {
+        const auto route = courtship_route(terrain, self, std::span(&peer, 1));
+        require(route && route->target == peer.uuid, "willing target");
+        const auto next = walk_toward_cow(terrain, motion, *route, input);
+        require(next.has_value(), "advance from a complete snapshot");
+        motion = *next;
+        self.position = motion.position;
+    }
+    return motion;
+}
+
+CIRCUIT_TEST("gravity-enabled cow approach uses measured ground input and traverses the seam in both directions") {
+    for (auto input : {WalkingInput::damped, WalkingInput::direct}) {
+        const auto fwd = [&](int steps) { return walk(arena(), actor(1, -2.5), actor(2, 3.5), input, steps); };
+        const auto settled = fwd(2);
+        require(settled.grounded && settled.position.x == -2.5, "settle before moving");
+        const auto start = fwd(3);
+        const double push = input == WalkingInput::damped ? 0.03920000253915745 : 0.04000000119209268;
+        require(std::abs(start.position.x + 2.5 - push) < 1e-12 && start.velocity.z == 0., "first measured impulse");
+        const int edge = input == WalkingInput::damped ? 33 : 32;
+        require(fwd(edge - 1).position.x < 0 && fwd(edge).position.x >= 0, "eastward crossing");
+        const auto back = [&](int steps) { return walk(arena(), actor(1, 3.5), actor(2, -2.5), input, steps); };
+        require(back(edge + 10).position.x >= 0 && back(edge + 11).position.x < 0, "westward crossing");
+        require(back(3).velocity.z > 0 && back(3).velocity.z < 0.000003, "heading quantization leaves a small transverse velocity");
+    }
+}
+
+CIRCUIT_TEST("cow step, fall and protected approach stop at supported terrain") {
+    for (auto input : {WalkingInput::damped, WalkingInput::direct}) {
+        for (int delta : {-4, -3, -2, -1, 1, 2}) {
+            const auto final = walk(arena(delta), actor(1, -2.5), actor(2, 3.5, delta), input, 52);
+            const bool reachable = delta >= -3 && delta <= 1;
+            require(final.grounded && final.position.y == -56. + (reachable ? delta : 0) &&
+                        (final.position.x >= 0) == reachable, "reach a legal floor or remain on the ledge");
+        }
+    }
+}
+
+CIRCUIT_TEST("cow turns retain the current waypoint and reproduce the next approach step from a copy") {
+    auto terrain = arena();
+    terrain.read = [base = terrain.read](BlockPos p) {
+        return p.x == 0 && p.z >= -1 && p.z <= 1 && p.y < -53 ? GroundCell::solid : base(p);
+    };
+    const auto other = actor(2, 3.5);
+    for (auto profile : {WalkingInput::direct, WalkingInput::damped}) {
+        auto me = actor(1, -2.5);
+        CowMotion body{me.position};
+        auto resume = [&](CowMotion state, int steps) {
+            for (int i = 0; i < steps; ++i) {
+                me.position = state.position;
+                const auto heading = courtship_route(terrain, me, std::span(&other, 1), other.uuid);
+                require(heading && heading->route.end == PathEnd::reached, "route around the wall");
+                const auto next = walk_toward_cow(terrain, state, *heading, profile);
+                require(next.has_value(), "step around the wall");
+                state = *next;
+            }
+            return state;
+        };
+        const auto before = resume(body, 12);
+        require(before.waypoint && before.yaw > 180 && before.velocity.z < 0, "turn toward the selected opening");
+        const auto complete = resume(body, 58);
+        require(complete.position.x >= 0 && complete == resume(before, 46), "continue from the copied steering state");
+        auto invalid = before;
+        invalid.waypoint->z = INT32_MAX;
+        me.position = before.position;
+        const auto heading = courtship_route(terrain, me, std::span(&other, 1));
+        require(heading && !walk_toward_cow(terrain, invalid, *heading, profile), "refuse a malformed resume point");
+    }
+}
+
+CIRCUIT_TEST("cow navigation refuses hazardous sweeps and invalid or unknown ground underfoot") {
+    const auto me = actor(1, -0.5);
+    const std::array other{actor(2, 2.5)};
+    auto map = arena();
+    auto route = courtship_route(map, me, other);
+    require(route && route->route.end == PathEnd::reached, "unobstructed start");
+    CowMotion body{me.position, {.2, 0, 0}, true};
+    map.read = [base = map.read](BlockPos p) { return p.x == 0 && p.y == -56 ? GroundCell::barrier : base(p); };
+    const auto blocked = walk_toward_cow(map, body, *route, WalkingInput::damped);
+    require(!blocked && blocked.error() == NavigationError::unsupported, "unsupported material in stale route");
+    map.read = [](BlockPos p) { return p.y < -56 ? GroundCell::solid : GroundCell::unknown; };
+    const auto unknown = courtship_route(map, me, other);
+    require(!unknown && unknown.error() == NavigationError::unavailable, "unknown feet are not air");
+    map.read = [](BlockPos) { return GroundCell::solid; };
+    require(!courtship_route(map, me, other), "solid body cannot advance");
+}
+} // namespace

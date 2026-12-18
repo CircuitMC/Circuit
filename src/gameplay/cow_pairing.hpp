@@ -46,4 +46,9 @@ enum class PairingError { invalid_cow, duplicate_identity, unsupported_group, co
 [[nodiscard]] std::expected<Pairing, PairingError>
 pair_cow(const Cow& cow, std::span<const Cow> others, std::optional<Courtship> prior, CowTurn turn) noexcept;
 
+// Larger groups use the same distance, encounter order and retention
+// rules as an extension of the measured one- and two-peer cases.
+[[nodiscard]] std::expected<Pairing, PairingError>
+pair_herd(const Cow& cow, std::span<const Cow> others, std::optional<Courtship> prior, CowTurn turn);
+
 } // namespace circuit::gameplay::animal
