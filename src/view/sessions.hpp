@@ -353,6 +353,7 @@ private:
     void weather(const runtime::Engine&, net::Outbox&);
     void maps(const runtime::Engine&, net::Outbox&);
     std::optional<contracts::Tick> last_clock_;
+    std::uint64_t settled_admission_{};
     std::optional<std::int64_t> day_time_;
     std::optional<bool> daylight_;
     gameplay::Weather weather_{};

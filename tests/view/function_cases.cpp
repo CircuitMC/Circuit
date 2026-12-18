@@ -179,12 +179,19 @@ CIRCUIT_TEST("function calls bound dependency work, dynamic coordinates, game ru
         const auto& legacy = **BundleRegistry::select_for_replay(version, identity_rules);
         CommandQueue queue(5, 101);
         queue.admit(SetBlock{{3, 3, 3}, blocks::stone().raw(), {}, true}).value();
-        const auto run = [&](std::string_view name, const std::map<std::string, std::int32_t>& rules = {}) {
-            return data->functions.enqueue(name, {1, 0, 0}, bundle, data->fingerprint(), rules, queue);
+        Host observer(version, player_rules);
+        const auto invoke = [&](std::string_view name, const VersionBundle& selected, std::string_view fingerprint,
+                                const std::map<std::string, std::int32_t>& rules) {
+            return data->functions.execute(std::string("function ") + std::string(name),
+                {{1, 0, 0}, selected, fingerprint, rules, *observer.engine, 0, {}}, queue);
         };
-        require(!data->functions.enqueue("probe:leaf", {}, wrong, data->fingerprint(), {}, queue) &&
-                !data->functions.enqueue("probe:leaf", {}, legacy, data->fingerprint(), {}, queue) &&
-                !data->functions.enqueue("probe:leaf", {}, bundle, "wrong", {}, queue), "reject stale programs");
+        const auto run = [&](std::string_view name, const std::map<std::string, std::int32_t>& rules = {}) {
+            const auto result = invoke(name, bundle, data->fingerprint(), rules);
+            return result ? std::optional{result->writes} : std::nullopt;
+        };
+        require(!invoke("probe:leaf", wrong, data->fingerprint(), {}) &&
+                !invoke("probe:leaf", legacy, data->fingerprint(), {}) &&
+                !invoke("probe:leaf", bundle, "wrong", {}), "reject stale programs");
         require(!run("probe:depth32") && !run("probe:repeat12") && !run("probe:excess"), "depth or instruction limit exceeded");
         require(run("probe:repeat11").value() == 0 && run("probe:exact").value() == 0, "bounded repeated calls");
         require(!run("probe:spill") && !run("probe:oversize"), "no partial effects before a dynamic failure");
@@ -199,6 +206,193 @@ CIRCUIT_TEST("function calls bound dependency work, dynamic coordinates, game ru
                 "all three constraints at equality");
         queue = CommandQueue(5, INT64_MAX);
         require(!run("probe:leaf") && !queue.size(), "admission counter does not wrap at the storage boundary");
+    }
+}
+
+CIRCUIT_TEST("execute predicates check loaded blocks and explicit properties in a local coordinate frame") {
+    FunctionPack pack;
+    pack.add("entry", "execute positioned ~2 ~1 ~-2 run function probe:put\nsetblock ~ ~ ~ glass");
+    pack.add("put", "setblock ~ ~ ~ stone");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true, pack.load(version));
+        h.join();
+        h.tick();
+        h.command("setblock 3 2 2 piston[facing=up]");
+        h.tick();
+        const auto chat = h.packet("system_chat");
+        h.selected({});
+        const auto assert_test = [&](std::string_view input, bool value) {
+            h.command(input);
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+            const auto text = protocol::nbt::colored_text(value ? "Test passed" : "Test failed", value ? "gray" : "red");
+            require(!h.queue.size() && h.selected({chat}) == std::vector<Bytes>{h.wire.system_chat(text)}, input);
+        };
+        assert_test("execute if block 3 2 2 piston", true);
+        assert_test("execute unless block 3 2 2 piston", false);
+        assert_test("execute if block 3 2 2 piston[extended=false]", true);
+        assert_test("execute if block 3 2 2 piston[facing=north]", false);
+        assert_test("execute unless block 3 2 2 piston[facing=north]", true);
+        assert_test("execute positioned 1 1 1 if block ~2 ~1 ~1 minecraft:piston[facing=up]", true);
+        h.command("execute positioned -3 2 4 unless block ~ ~ ~ stone run function probe:entry");
+        h.tick();
+        require(h.engine->block(level, {-1, 3, 2}) == blocks::stone() &&
+                h.engine->block(level, {-3, 2, 4}) == blocks::glass(),
+                "the positioned origin propagates through the call and returns at the end of the child");
+        h.command("execute positioned 3 2 2 if block ~ ~ ~ piston run fill ~1 ~ ~ ~2 ~ ~ stone");
+        h.tick();
+        require(h.engine->block(level, {4, 2, 2}) == blocks::stone() &&
+                h.engine->block(level, {5, 2, 2}) == blocks::stone(), "placed the full selected box");
+    }
+}
+
+CIRCUIT_TEST("execute validates disabled branches and never treats an unavailable test as false") {
+    FunctionPack pack;
+    pack.add("invalid", "setblock 0 1 1 stone\nexecute if block 2 2 2 stone run time set  1");
+    pack.add("loop", "execute if block 1 2 3 stone run function probe:loop");
+    pack.add("missing", "execute unless block 1 2 3 air run function probe:not_here");
+    pack.add("skip", "execute if block 1 2 3 stone run setblock 2 2 3 stone\nsetblock 2 2 4 glass");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version);
+        require(data->functions.size() == 1 && data->functions.notes().size() == 3, "all branch targets must compile");
+        Host h(version, player_rules, nullptr, 1, true, data);
+        h.join();
+        h.tick();
+        const auto first = h.queue.next_admission();
+        const auto chat = h.packet("system_chat");
+        h.selected({});
+        for (auto input : {"execute", "execute run", "execute run execute run setblock 3 2 1 stone",
+                           "execute run setblock 3 2 1 stone extra", "execute positioned ~ ~ ~",
+                           "execute positioned 1.5 2 1 run setblock 3 2 1 stone",
+                           "execute if block 1 1 1 air if block 1 1 1 air run time set day",
+                           "execute if block 1 1 1 stone run bad",
+                           "execute if block 1 1 1 stone run function probe:loop",
+                           "execute if block 1 1 1 piston[facing=north,facing=up] run setblock 3 2 1 stone",
+                           "execute unless block 1 1 1 stone[facing=up] run setblock 3 2 1 stone",
+                           "execute unless block 1 1 1 #test:stone run setblock 3 2 1 stone",
+                           "execute unless block 100000 1 1 stone run setblock 3 2 1 stone",
+                           "execute unless block 1 -65 1 stone run setblock 3 2 1 stone",
+                           "execute run weather thunder 0", "execute run time set  1",
+                           "function probe:missing", "function probe:invalid"}) {
+            h.command(input);
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+            const auto packets = h.selected({chat, h.packet("set_time")});
+            require(!h.queue.size() && h.queue.next_admission() == first && packets.size() == 1, input);
+            protocol::Reader reader(packets.at(0));
+            require(reader.varint() == chat, input);
+            const auto body = protocol::nbt::read_network(reader).value();
+            const auto* color = body.find("color");
+            require(color && color->text() == "red", input);
+        }
+        h.command("function probe:skip");
+        h.tick();
+        require(h.engine->block(level, {2, 2, 3}) == blocks::air() && h.engine->block(level, {2, 2, 4}) == blocks::glass(),
+                "a valid false condition skips just the guarded operation");
+        Host restricted(version, player_rules, nullptr, 1, false, data);
+        restricted.join();
+        restricted.tick();
+        restricted.command("execute run function probe:skip");
+        restricted.command("execute run time set noon");
+        restricted.sessions.process(restricted.network, restricted.out, *restricted.engine);
+        require(!restricted.queue.size(), "execute cannot bypass local command authorization");
+    }
+}
+
+CIRCUIT_TEST("execute refuses stale block reads in the same chain, input batch and deferred tick") {
+    FunctionPack pack;
+    pack.add("after", "execute unless block 1 3 2 stone run setblock 2 3 2 glass");
+    pack.add("before", "time set day\nsetblock 1 3 2 stone\nfunction probe:after");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true, pack.load(version));
+        h.join();
+        h.tick();
+        const auto first = h.queue.next_admission();
+        h.selected({});
+        const auto retry = [&] {
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+            const auto rows = h.selected({h.packet("system_chat"), h.packet("set_time")});
+            require(rows == std::vector<Bytes>{h.wire.system_chat(protocol::nbt::colored_text(
+                        "Block changes may be pending. Retry after a complete tick.", "red"))}, "explicit retry");
+        };
+        h.command("function probe:before");
+        retry();
+        require(h.queue.next_admission() == first && !h.queue.size(), "failed nested read reserved no time or block writes");
+        h.command("setblock 1 3 2 stone");
+        h.command("function probe:after");
+        retry();
+        require(h.queue.size() == 1 && h.queue.next_admission() == first + 1, "only the earlier command survives");
+        const auto deferred = h.queue.drain();
+        h.sessions.publish(*h.engine, h.out);
+        h.command("execute unless block 1 3 2 stone run setblock 2 3 2 glass");
+        retry();
+        require(!h.queue.size(), "an empty queue is insufficient while the engine still exposes the previous tick");
+        h.engine->advance(deferred);
+        h.sessions.publish(*h.engine, h.out);
+        h.command("execute if block 1 3 2 stone run setblock 2 3 2 glass");
+        h.tick();
+        require(h.engine->block(level, {2, 3, 2}) == blocks::glass(), "the next full tick releases the guard");
+        h.move(1.5);
+        h.command("execute if block ~1 3 2 stone run setblock 3 3 3 glass");
+        h.command("execute positioned 1 3 2 if block ~ ~ ~ stone run setblock ~2 ~ ~ stone");
+        h.tick();
+        require(h.engine->block(level, {3, 3, 3}) == blocks::air() && h.engine->block(level, {3, 3, 2}) == blocks::stone(),
+                "absolute context remains usable while the player's position is pending");
+    }
+}
+
+CIRCUIT_TEST("function clock commands stage updates in order and publish only after complete admission") {
+    FunctionPack pack;
+    pack.add("clock", "time set day\nexecute run time add 0.5s\nweather rain 1s\nsetblock 2 3 2 stone");
+    std::string many;
+    for (int i = 0; i != 65; ++i) many += "time set day\n";
+    pack.add("too_many", many);
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version);
+        Host h(version, player_rules, nullptr, 1, true, data);
+        h.join();
+        h.tick();
+        h.selected({});
+        const auto first = h.queue.next_admission();
+        h.queue = CommandQueue(3, first);
+        const auto clock = h.packet("set_time");
+        h.command("function probe:clock");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        require(!h.queue.size() && h.queue.next_admission() == first && h.selected({clock}).empty(),
+                "insufficient room cannot publish pending changes");
+        h.queue = CommandQueue(80, first);
+        h.command("function probe:too_many");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        require(!h.queue.size() && h.selected({clock}).empty(), "execution bounds include visible clock updates");
+        h.command("execute if block 2 3 2 air run function probe:clock");
+        h.command("execute run time add 2");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const auto writes = h.queue.drain();
+        require(writes.size() == 5 && std::get<SetDayTime>(writes[0].body).time == 1000 &&
+                std::get<SetDayTime>(writes[1].body).time == 1010 &&
+                std::get<SetWeather>(writes[2].body) == SetWeather{WeatherKind::rain, 20} &&
+                std::get<SetBlock>(writes[3].body).pos == BlockPos{2, 3, 2} &&
+                std::get<SetDayTime>(writes[4].body).time == 1012, "wall-clock independent program order");
+        const auto age = h.engine->time();
+        const bool running = h.engine->globals().daylight_cycle;
+        require(h.selected({clock}) == std::vector<Bytes>{h.wire.set_time(age, 1000, running),
+                    h.wire.set_time(age, 1010, running), h.wire.set_time(age, 1012, running)}, "ordinary broadcasts in order");
+
+        Host ordinary(version, player_rules, nullptr, 1, true);
+        ordinary.join();
+        ordinary.tick();
+        ordinary.selected({});
+        ordinary.command("time query gametime");
+        ordinary.command("execute if block 0 0 0 air run time query gametime");
+        ordinary.sessions.process(ordinary.network, ordinary.out, *ordinary.engine);
+        ordinary.out.flush();
+        const auto feedback = ordinary.selected({ordinary.packet("system_chat")});
+        require(feedback.size() == 2 && feedback.front() == feedback.back() && !ordinary.queue.size(),
+                "the direct and redirected queries use the same typed reply without a pack");
     }
 }
 
