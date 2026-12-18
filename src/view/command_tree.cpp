@@ -1,22 +1,23 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_help.hpp"
 #include "difficulty.hpp"
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/packets.hpp>
 #include <stdexcept>
 
 namespace circuit::view {
-namespace {
+namespace menu_detail {
 
 // The later parser IDs shift by one between these protocols.
 enum class Parser : std::int32_t {
-    literal = -1, boolean = 0, integer = 3, entity = 6, position = 8, column = 9, vector = 10, block = 12,
+    literal = -1, boolean = 0, integer = 3, greedy = 5, entity = 6, position = 8, column = 9, vector = 10, block = 12,
     component = 17, objective = 23, rotation = 28, scoreboard_slot = 29, resource = 35,
     anchor = 37, mode = 41, time = 42
 };
 
 struct Node {
-    std::string_view name;
+    std::string name;
     std::uint8_t flags{};
     Parser parser{Parser::literal};
     gameplay::GameRuleRange range{};
@@ -32,6 +33,7 @@ struct Node {
         if (parser == Parser::literal) return;
         const auto id = static_cast<std::int32_t>(parser);
         out.varint(id + (modern && parser >= Parser::component ? 1 : 0));
+        if (parser == Parser::greedy) out.varint(2); // brigadier:string, greedy phrase
         if (parser == Parser::entity) out.u8(entity_flags);
         if (parser == Parser::time) out.i32(range.min);
         if (parser == Parser::integer) {
@@ -43,11 +45,57 @@ struct Node {
         if (flags & 0x10) out.string("minecraft:ask_server");
     }
 };
-} // namespace
+} // namespace menu_detail
 
-net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty,
-                              bool include_seed, bool include_targets, bool include_scores,
-                              HudCommands menu, bool include_experience_and_kill) {
+struct CommandHelp {
+    std::vector<menu_detail::Node> nodes;
+};
+
+namespace {
+using menu_detail::Node;
+using menu_detail::Parser;
+
+std::string label(const Node& node) {
+    return node.parser == Parser::literal ? node.name : "<" + node.name + ">";
+}
+
+std::string usage(const std::vector<Node>& nodes, const Node& node, bool optional, bool brief = false) {
+    auto text = label(node);
+    if (optional) text = "[" + text + "]";
+    if (brief) return text;
+    if (node.redirect >= 0) return text + " -> " + nodes[node.redirect].name;
+    if (node.children.empty()) return text;
+    const bool terminal = node.flags & 4;
+    if (node.children.size() == 1)
+        return text + " " + usage(nodes, nodes[node.children.front()], terminal, terminal);
+    text += terminal ? " [" : " (";
+    for (const auto child : node.children) text += label(nodes[child]) + "|";
+    text.back() = terminal ? ']' : ')';
+    return text;
+}
+
+// Follow declared literals and unambiguous arguments. Do not run or
+// resolve the requested command (including player selectors).
+const Node* descend(const std::vector<Node>& nodes, const Node& node, std::string_view word) {
+    const Node* argument{};
+    for (const auto index : node.children) {
+        const auto& child = nodes[index];
+        if (child.parser == Parser::literal) {
+            if (child.name == word) return &child;
+        } else if (child.parser == Parser::mode) {
+            if (word == "survival" || word == "creative" || word == "spectator") argument = &child;
+        } else if (node.children.size() == 1 &&
+                   (child.parser == Parser::entity || child.parser == Parser::greedy ||
+                    child.parser == Parser::resource || child.parser == Parser::objective)) {
+            argument = &child;
+        }
+    }
+    return argument;
+}
+
+OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty,
+                        bool include_seed, bool include_targets, bool include_scores,
+                        HudCommands menu, bool include_experience_and_kill, bool directory) {
     const auto* ids = protocol::PacketIds::for_protocol(bundle.protocol);
     if (!ids) throw std::invalid_argument("unknown protocol for local command tree");
     const bool modern = bundle.protocol == 772;
@@ -58,8 +106,9 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
         nodes[parent].children.push_back(index);
         std::uint8_t flags = parser == Parser::literal ? 1 : 2;
         if (executable) flags |= 4;
-        if (modern && parent == 0) flags |= 0x20; // allows restricted
-        nodes.push_back({name, flags, parser, range});
+        // These two literals have ordinary flags on both operator trees.
+        if (modern && parent == 0 && name != "help" && name != "list") flags |= 0x20;
+        nodes.push_back({std::string(name), flags, parser, range});
         return index;
     };
 
@@ -89,7 +138,9 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const auto force = add(0, "forceload");
     const auto mode = targets ? add(0, "gamemode") : 0;
     const auto rule = add(0, "gamerule");
+    const auto help = directory && targets ? add(0, "help", true) : 0;
     const auto kill = actions ? add(0, "kill", true) : 0;
+    const auto list = directory && targets ? add(0, "list", true) : 0;
     const auto rotate = targets ? add(0, "rotate") : 0;
     const auto scoreboard = scores ? add(0, "scoreboard") : 0;
     if (placement && include_seed) add(0, "seed", true);
@@ -128,7 +179,9 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     for (const auto& r : bundle.schema.game_rules)
         if (!r.experimental) rules.emplace_back(add(rule, r.name, true), &r);
 
+    if (help) add(help, "command", true, Parser::greedy);
     if (actions) entity(kill, "targets", true, 0);
+    if (list) add(list, "uuids", true);
 
     // In 769 the unbounded integer leaf is shared with an earlier command
     // outside this projection. It still precedes the column arguments.
@@ -315,7 +368,49 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     out.varint(ids->id(protocol::State::play, protocol::Bound::clientbound, "commands"));
     out.varint(static_cast<std::int32_t>(nodes.size()));
     for (const auto& node : nodes) node.write(out, modern);
-    return out.varint(0).take();
+    OperatorMenu result{out.varint(0).take(), {}};
+    if (directory && targets) result.help = std::make_shared<const CommandHelp>(std::move(nodes));
+    return result;
+}
+} // namespace
+
+net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty,
+                              bool include_seed, bool include_targets, bool include_scores,
+                              HudCommands menu, bool include_experience_and_kill) {
+    return build_menu(bundle, difficulty, include_seed, include_targets, include_scores, menu,
+                      include_experience_and_kill, false).packet;
+}
+
+OperatorMenu operator_menu(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty,
+                           bool players) {
+    return build_menu(bundle, difficulty, true, players, true, HudCommands::with_queries, players, players);
+}
+
+std::optional<std::vector<std::string>> command_usage(const CommandHelp& help, std::string_view path) {
+    const auto& nodes = help.nodes;
+    const Node* cursor = &nodes.front();
+    std::string prefix = "/";
+    if (!path.empty()) {
+        prefix += path;
+        prefix += ' ';
+        while (!path.empty()) {
+            const auto end = path.find(' ');
+            if (!end) break;
+            if (cursor->redirect >= 0) cursor = &nodes[cursor->redirect];
+            const auto* child = descend(nodes, *cursor, path.substr(0, end));
+            if (!child) break;
+            cursor = child;
+            if (end == path.npos) break;
+            path.remove_prefix(end + 1);
+        }
+        if (cursor == &nodes.front()) return {};
+    }
+
+    std::vector<std::string> lines;
+    lines.reserve(cursor->children.size());
+    for (const auto index : cursor->children)
+        lines.push_back(prefix + usage(nodes, nodes[index], cursor->flags & 4));
+    return lines;
 }
 
 } // namespace circuit::view

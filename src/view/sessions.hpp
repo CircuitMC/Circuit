@@ -22,6 +22,7 @@ namespace circuit::server { struct ServerData; }
 namespace circuit::view {
 
 struct AvatarView;
+struct CommandHelp;
 namespace ignition { struct Groups; }
 enum class HudCommands { disabled, basic, with_completions, with_queries };
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
@@ -80,6 +81,7 @@ public:
         float spawn_angle{};
         // Only a host with a trusted, attached console supplies a reply sink.
         std::function<void(std::string_view)> console_reply{};
+        std::shared_ptr<const CommandHelp> command_help{};
     };
 
     struct Ticking {
@@ -194,6 +196,7 @@ private:
     void difficulty_command(const Player&, std::string_view input, net::Outbox&);
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
+    void directory_command(const Player&, std::string_view text, net::Outbox&) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
     struct BarCompletion {
         std::int32_t transaction, start;

@@ -151,7 +151,11 @@ Add `dx`, `dy` or `dz` to select players whose bodies overlap a box. The origin 
 
 Use `@e[type=player]` to select online players or `@n[type=minecraft:player]` for the nearest player. Both require an explicit player type. Use `sort=nearest`, `sort=furthest` or `sort=arbitrary` and a positive `limit` with `@p`, `@a` or either typed selector. For example, `/tellraw @p[limit=2] "Ready"` addresses at most two nearby players. Groups without a limit or distance ordering retain admission order. For limited arbitrary selections and equal-distance ties, Circuit uses ascending profile UUIDs. Bare `@p` still selects the sender.
 
-Teleport, rotation and game mode commands require a single target. An `@a` or typed `@e` argument needs `limit=1` even when only one player is online. Unsupported filters, random sorting and non-player targets are unavailable. Without player rules, teleports accept absolute coordinates and optional absolute angles.
+With player rules and local commands enabled, `/list` shows the current roster in join order. Use `/list uuids` to include player IDs. These are private replies to the caller. Hiding the server-list sample does not restrict a local operator. A list larger than 1 MiB returns a size error.
+
+Use `/help` for a summary of the command branches advertised by this server. For example, `/help weather` lists the weather choices and `/help time query` lists the time queries. Help follows literals and simple player, mode and name arguments. It does not execute the command, validate selectors or resolve complex arguments. A complete leaf has no further usage lines.
+
+Teleport and rotation commands require a single target. An `@a` or typed `@e` argument needs `limit=1` even when only one player is online. Unsupported filters, random sorting and non-player targets are unavailable. Without player rules, teleports accept absolute coordinates and optional absolute angles.
 
 - `/tp ~1 ~ ~-2` moves you one block east and two north. Only absolute integer X and Z coordinates are centered.
 - `/tp Bob ^ ^ ^3 ~90 ~` moves Bob three blocks forward from your position and turns him 90 degrees from your heading. Local coordinates use left, up and forward. Use three local coordinates together.
