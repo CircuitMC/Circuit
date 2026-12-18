@@ -190,6 +190,13 @@ void StrictWorld::restore(const WorldDump& state) {
     header.time = state.time;
     header.started = state.started;
     header.next_entity_id = state.next_entity_id;
+    if (!state.scores.empty()) {
+        if (bundle().rules->id != contracts::portal_rules) invalid("inactive scoreboard");
+        auto scores = gameplay::Scoreboard::restore(state.scores.image());
+        if (!scores) invalid("scoreboard");
+        scoreboard = std::move(*scores);
+        header.scores = state.scores;
+    }
     header.game_rules = state.game_rules;
     header.day_time = state.day_time;
     header.difficulty = state.difficulty;

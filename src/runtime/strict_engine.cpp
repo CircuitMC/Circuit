@@ -138,6 +138,14 @@ public:
         require_complete();
         return world_.current;
     }
+    gameplay::ScoreSnapshot score_snapshot() const override {
+        require_complete();
+        return world_.current.scores;
+    }
+    std::span<const ScoreUpdate> score_updates() const override {
+        require_complete();
+        return world_.score_updates;
+    }
     Globals globals() const override {
         require_complete();
         const auto& state = world_.current;

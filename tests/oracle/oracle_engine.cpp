@@ -60,6 +60,14 @@ public:
         require_complete();
         return after_;
     }
+    gameplay::ScoreSnapshot score_snapshot() const override {
+        require_complete();
+        return after_.scores;
+    }
+    std::span<const runtime::ScoreUpdate> score_updates() const override {
+        require_complete();
+        return oracle_->score_updates();
+    }
     runtime::Globals globals() const override {
         require_complete();
         return {after_.weather, after_.day_time, gameplay::game_rule_value(bundle_, after_.game_rules, "doDaylightCycle") != 0};

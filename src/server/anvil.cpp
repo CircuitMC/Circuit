@@ -75,7 +75,7 @@ std::expected<void, std::string> write_file(const fs::path& p, std::span<const s
     return {};
 }
 
-enum class NbtFile { general, forced_chunks, random_sequences, flat_biomes, level };
+enum class NbtFile { general, forced_chunks, random_sequences, flat_biomes, level, scoreboard };
 
 // Strict readers require one complete stream. Only chunks.dat requires
 // gzip. Other imports also accept zlib.
@@ -124,7 +124,8 @@ std::vector<std::byte> gzip(std::span<const std::byte> in) {
 std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::size_t max_bytes, NbtFile file = NbtFile::general) {
     protocol::Reader r(data);
     std::string name;
-    const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes || file == NbtFile::level;
+    const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes || file == NbtFile::level ||
+                        file == NbtFile::scoreboard;
     auto tag = nbt::read_named(r, name, {.max_depth = 512, .max_bytes = max_bytes, .reject_duplicate_keys = unique});
     if (!tag || tag->type() != TagType::compound || (file != NbtFile::general && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
@@ -751,6 +752,8 @@ public:
             return std::unexpected("missing world namespace for persistent entity import");
         if (!fs::is_directory(source)) return std::unexpected(std::format("{} is not a world directory", source.string()));
         if (auto ok = read_level(source / "level.dat"); !ok) return std::unexpected(ok.error());
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+            if (auto ok = check_scoreboard(source / "data" / "scoreboard.dat"); !ok) return std::unexpected(ok.error());
         if (auto ok = read_regions(source / "region", false); !ok) return std::unexpected(ok.error());
         if (auto ok = read_regions(source / "entities", true); !ok) return std::unexpected(ok.error());
         for (const auto& [dir, name] : {std::pair{"DIM-1", "the_nether"}, std::pair{"DIM1", "the_end"}}) {
@@ -819,6 +822,31 @@ private:
         } catch (const fs::filesystem_error& e) {
             return std::unexpected(std::format("cannot inspect {}: {}", root.string(), e.what()));
         }
+    }
+
+    // The native header preserves global probing order. A scoreboard.dat
+    // conversion has no equivalent yet, even under block substitution.
+    std::expected<void, std::string> check_scoreboard(const fs::path& file) const {
+        if (!fs::exists(file)) return {};
+        const auto fail = [](std::string why) { return std::unexpected("data/scoreboard.dat: " + why); };
+        auto bytes = read_file(file, max_level_bytes);
+        if (!bytes) return fail(bytes.error());
+        auto raw = inflate_any(*bytes, max_level_bytes, NbtFile::scoreboard);
+        if (!raw) return fail(raw.error());
+        auto root = parse_nbt(*raw, max_level_bytes, NbtFile::scoreboard);
+        if (!root) return fail(root.error());
+        const auto* version = child(*root, "DataVersion", TagType::int_);
+        const auto* data = child(*root, "data", TagType::compound);
+        if (!data || !version || version->integer() != bundle_.data_version || root->keys().size() != 2)
+            return fail("unsupported saved data header");
+        for (const auto& key : data->keys()) {
+            const auto& value = *data->find(key);
+            if (key == "DisplaySlots" && value.type() == TagType::compound && value.keys().empty()) continue;
+            if ((key == "Objectives" || key == "PlayerScores" || key == "Teams") && value.type() == TagType::list &&
+                (value.element() == TagType::compound || value.element() == TagType::end) && value.items().empty()) continue;
+            return fail("nonempty or unsupported scoreboard");
+        }
+        return {};
     }
 
     // The overworld's /forceload records in official 1.21.4 and 1.21.8 saves.
@@ -1799,6 +1827,7 @@ public:
     }
 
     std::expected<ExportReport, std::string> run(const fs::path& target) {
+        if (!world_.scores.empty()) return std::unexpected("Anvil cannot preserve a global scoreboard");
         for (const auto& l : world_.levels)
             if (l.dimension != contracts::DimensionId::overworld)
                 return std::unexpected(std::format("the world has state in {}; Anvil export writes the overworld only yet",

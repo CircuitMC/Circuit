@@ -73,4 +73,35 @@ CIRCUIT_TEST("score snapshots retain empty objectives and an exact probing layou
     bad.capacity = 0;
     require(!Scoreboard::restore(bad), "zero capacity with nonempty rows");
 }
+CIRCUIT_TEST("score snapshots compare by value and dirty the world header only") {
+    WorldDump blank;
+    Scoreboard board;
+    require(board.create("main") && board.set({"#a", "main"}, 0), "zero is a real entry");
+    auto state = blank;
+    state.scores = ScoreSnapshot(board.image());
+    auto copy = state;
+    copy.scores = ScoreSnapshot(board.image());
+    require(copy == state && digest(copy) == digest(state) && first_difference(copy, state).empty(), "value comparison");
+    require(state != blank && digest(state) != digest(blank) && first_difference(blank, state) == "global scoreboard",
+            "zero entry is distinct from an empty board");
+    require(!circuit::runtime::changes_between(copy, state).world && !circuit::runtime::persistence_between(copy, state).world,
+            "equal but separately allocated copies are clean");
+    const auto check = [](const WorldDump& from, const WorldDump& to) {
+        const auto feed = circuit::runtime::changes_between(from, to);
+        const auto dirty = circuit::runtime::persistence_between(from, to);
+        require(feed.world && feed.blocks.empty() && feed.entities.empty() && feed.chunks.empty() &&
+                feed.block_entities.empty() && dirty.world && dirty.columns.empty() && dirty.levels.empty(),
+                "world-only change");
+    };
+    check(blank, state);
+    require(board.set({"#a", "main"}, -1).has_value(), "change a score");
+    copy.scores = ScoreSnapshot(board.image());
+    check(state, copy);
+    require(Scoreboard::restore(state.scores.image())->get({"#a", "main"}) == 0, "original remains immutable");
+    require(board.remove("main").has_value(), "drop the last objective");
+    state.scores = ScoreSnapshot(board.image());
+    check(copy, state);
+    require(state.scores.empty() && state == blank && digest(state) == digest(blank), "original empty representation");
+}
+
 } // namespace

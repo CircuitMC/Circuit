@@ -334,6 +334,12 @@ void Oracle::restore(const WorldDump& state) {
     started_ = state.started;
     for (const auto& [name, value] : state.game_rules)
         if (!check_game_rule(bundle_, {name, value})) bad("game rule");
+    if (!state.scores.empty()) {
+        if (bundle_.rules->id != contracts::portal_rules) bad("inactive scoreboard");
+        auto restored = Scoreboard::restore(state.scores.image());
+        if (!restored) bad("scoreboard");
+        scoreboard_ = std::move(*restored);
+    }
     game_rules_ = state.game_rules;
     if (state.day_time < 0) bad("day time");
     day_time_ = state.day_time;
@@ -542,6 +548,7 @@ void Oracle::start() {
     ++time_;
     appearances_.clear();
     trace_.clear();
+    score_updates_.clear();
     auto& poses = batch_.emplace(weather_stream(seed_, time_)).poses;
     // Light during this tick follows the blocks as they are now, at its start.
     for (const auto level : contracts::level_order) {
@@ -602,6 +609,16 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
         } else if (std::holds_alternative<contracts::LevelsStarted>(c.body)) {
             started_ = time_ - 1;
             restart_weather(weather_);
+        } else if (const auto* score = std::get_if<contracts::ScoreMutation>(&c.body)) {
+            const auto outcome = scoreboard_.apply(*score);
+            runtime::ScoreUpdate update{c.admission, *score, outcome};
+            if (const auto* op = std::get_if<contracts::ScoreMutation::Operate>(&score->write)) {
+                const auto& from = op->source;
+                if (const auto v = scoreboard_.get({from.holder(), from.objective()})) update.source = *v;
+            }
+            score_updates_.push_back(std::move(update));
+            if (!outcome) ticket_result = std::unexpected(outcome.error() == ScoreError::capacity
+                ? contracts::ErrorCode::capacity_exceeded : contracts::ErrorCode::invalid_argument);
         } else if (const auto* rule = std::get_if<contracts::SetGameRule>(&c.body)) {
             ticket_result = check_game_rule(bundle_, *rule);
             if (ticket_result) set_game_rule(bundle_, game_rules_, *rule);
@@ -627,9 +644,11 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
 runtime::CommandPrefix Oracle::apply_command_prefix(const std::vector<contracts::Command>& commands) {
     if (commands.empty()) throw std::invalid_argument("oracle: empty command prefix");
     const auto first = batch_ ? batch_->roots : 0;
+    const auto score_offset = batch_ ? score_updates_.size() : 0;
     const auto offset = batch_ ? trace_.size() : 0;
     execute(commands);
     auto result = runtime::capture_command_prefix(time_, first, std::span(trace_).subspan(offset), players_);
+    result.scores.assign(score_updates_.begin() + score_offset, score_updates_.end());
     failed_ = false;
     return result;
 }
@@ -958,6 +977,7 @@ WorldDump Oracle::dump() const {
     if (identities_) d.entity_namespace = identities_->world_namespace();
     d.started = started_;
     d.game_rules = game_rules_;
+    d.scores = ScoreSnapshot(scoreboard_.image());
     d.day_time = day_time_;
     d.difficulty = difficulty_;
     d.weather = weather_;
