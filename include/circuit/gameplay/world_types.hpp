@@ -13,6 +13,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/entity/uuid.hpp>
 #include <circuit/gameplay/animal.hpp>
+#include <circuit/gameplay/cow_activity.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/maps.hpp>
@@ -260,6 +261,7 @@ struct AnimalPayload {
     std::int32_t forced_age{};
     // An explicitly stored all-zero UUID is distinct from an absent cause.
     std::optional<contracts::PlayerKey> love_cause{};
+    animal::CowActivity activity{};
     [[nodiscard]] bool has_feeding_data() const noexcept { return forced_age != 0 || love_cause.has_value(); }
     bool operator==(const AnimalPayload&) const = default;
 };

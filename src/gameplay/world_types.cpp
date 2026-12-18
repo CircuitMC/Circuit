@@ -612,7 +612,7 @@ auto& animal_payload(EntityKind kind, auto& payload) {
 }
 
 bool stationary_animal(const EntityHeader& e, contracts::AnimalSpecies species, const AnimalPayload& payload) {
-    return payload.no_gravity && e.seeded && e.velocity == Vec3{} && !e.piston_tick && e.piston_push == Vec3{} &&
+    return payload.activity == animal::CowActivity{} && payload.no_gravity && e.seeded && e.velocity == Vec3{} && !e.piston_tick && e.piston_push == Vec3{} &&
            e.fall_distance == 0 && animal::valid({species, payload.timers, e.own_random});
 }
 } // namespace
