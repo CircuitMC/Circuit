@@ -2,6 +2,9 @@
 #pragma once
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/flat.hpp>
+#include <circuit/gameplay/terrain.hpp>
+#include <map>
+#include <memory>
 #include <span>
 #include <string_view>
 
@@ -12,5 +15,23 @@ namespace circuit::server {
 [[nodiscard]] std::expected<gameplay::FlatLayers, std::string> surface_column(
     const contracts::VersionBundle& bundle, const auth::Json& rule,
     std::string_view fill, std::span<const double> density);
+
+// A compiled graph owns its materials and its named noise banks. Painting
+// requires no registry or JSON lookups, including at a new chunk boundary.
+class SpatialSurface {
+public:
+    using Definitions = std::map<std::string, std::string>;
+    [[nodiscard]] static std::expected<SpatialSurface, std::string> compile(
+        const contracts::VersionBundle& bundle, const auth::Json& rule, std::string_view fill,
+        std::int64_t seed, const Definitions& noises);
+    [[nodiscard]] std::span<const std::string> materials() const noexcept;
+    [[nodiscard]] bool uses_noise() const noexcept;
+    [[nodiscard]] gameplay::Terrain::Cells paint(contracts::ChunkPos pos, std::span<const double> samples) const;
+
+private:
+    struct Plan;
+    std::shared_ptr<const Plan> plan_;
+    explicit SpatialSurface(std::shared_ptr<const Plan> plan) : plan_(std::move(plan)) {}
+};
 
 } // namespace circuit::server

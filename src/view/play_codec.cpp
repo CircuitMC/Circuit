@@ -3,6 +3,7 @@
 #include "wire_ids.hpp"
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
+#include <cmath>
 #include <format>
 #include <stdexcept>
 
@@ -305,6 +306,17 @@ Writer waypoint_header(int id, Uuid subject, int operation) {
 Bytes Wire::player_waypoint(Uuid subject, WirePosition block, bool update) const {
     auto w = waypoint_header(id_->waypoint, subject, update ? 2 : 0);
     return w.varint(1).varint(block.x).varint(block.y).varint(block.z).take();
+}
+
+Bytes Wire::chunk_waypoint(Uuid subject, std::int32_t x, std::int32_t z, bool update) const {
+    auto w = waypoint_header(id_->waypoint, subject, update ? 2 : 0);
+    return w.varint(2).varint(x).varint(z).take();
+}
+
+Bytes Wire::azimuth_waypoint(Uuid subject, float radians, bool update) const {
+    if (!std::isfinite(radians)) throw std::invalid_argument("nonfinite waypoint azimuth");
+    auto w = waypoint_header(id_->waypoint, subject, update ? 2 : 0);
+    return w.varint(3).f32(radians).take();
 }
 
 Bytes Wire::untrack_player(Uuid subject) const {

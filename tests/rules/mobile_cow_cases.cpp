@@ -4,6 +4,7 @@
 #include <array>
 #include <map>
 #include "../../src/gameplay/cow_breeding.hpp"
+#include <circuit/gameplay/block_registry.hpp>
 #include <limits>
 
 namespace {
@@ -81,8 +82,10 @@ struct Pasture final : circuit::test::rules::RuleStub {
         animals.emplace(other.id, other);
     }
     std::map<EntityId, Entity> animals;
+    int ledge{};
+    BlockState surface{blocks::stone()};
     Tick at{25};
-    bool west_only{}, loot{}, duplicate{}, open{true};
+    bool blocked{}, west_only{}, loot{}, duplicate{}, open{true};
     unsigned capacity{2}, crossings{}, relocated{}, records{}, traces{};
     Tick now() const override { return at; }
     bool final_ids() const noexcept override { return open; }
@@ -97,7 +100,8 @@ struct Pasture final : circuit::test::rules::RuleStub {
     }
     BlockState load_block(BlockPos p) override {
         require(chunk_generation(circuit::contracts::chunk_of(p)).has_value(), "read only present cells");
-        return p.y < -56 ? blocks::stone() : blocks::air();
+        if (blocked && p == BlockPos{-3, -56, 0}) return blocks::stone();
+        return p.y < -56 + (p.x >= 0 ? ledge : 0) ? surface : blocks::air();
     }
     std::vector<EntityId> entities_in_cells(BlockPos, BlockPos) override {
         std::vector<EntityId> ids;
@@ -344,4 +348,103 @@ CIRCUIT_TEST("the walking turn rejects older histories before changing any timer
     require(!rejected && rejected.error() == CowError::unsupported && same_record(cow, before),
             "no idle fallback for earlier rules");
 }
+
+CIRCUIT_TEST("a walking cow can crest one step and descend three to the same stationary mate") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (int delta : {1, 2, -1, -2, -3, -4}) {
+        Pasture pasture(**BundleRegistry::select_for_replay(game, portal_rules));
+        pasture.ledge = delta;
+        auto& self = pasture.animals.at({1});
+        auto& mate = pasture.animals.at({2});
+        self.animal().activity.origin = CowOrigin::mobile;
+        mate.position.y += delta;
+        const bool reachable = delta >= -3 && delta <= 1;
+        bool airborne = false;
+        for (int i = 1; i <= 59; ++i, ++pasture.at) {
+            const auto result = advance_cow(pasture, self.id, 0, 0);
+            require(result.has_value() && self.tick_count == unsigned(i), "one turn on the ledge");
+            require(valid_cow_activity(self, self.animal()), "persistable steering");
+            if (i < 59 || !reachable) require(!pasture.records, "no unsupported birth");
+            if (self.position.y != std::floor(self.position.y)) {
+                airborne = true;
+                require(!self.on_ground && !self.animal().activity.waypoint_code, "no level waypoint in flight");
+            }
+        }
+        require(airborne == reachable && pasture.crossings == unsigned(reachable), "one supported crossing");
+        if (reachable) {
+            require(self.on_ground && self.position.y == mate.position.y && self.fall_distance == 0 &&
+                    pasture.records == 1 && pasture.animals.at({10}).position.y == mate.position.y &&
+                    self.animal().timers.age == 5999 && mate.animal().timers.age == 6000, "birth after landing");
+        } else require(self.position.y == -56 && self.position.x < 0, "blocked by height");
+    }
+}
+
+CIRCUIT_TEST("a walking cow whose mate leaves in midair still reaches a loaded landing") {
+    for (int delta : {1, -3}) {
+        Pasture pasture(**BundleRegistry::select_for_replay("java-1.21.8", portal_rules));
+        pasture.ledge = delta;
+        auto& self = pasture.animals.at({1});
+        self.animal().activity.origin = CowOrigin::mobile;
+        pasture.animals.at({2}).position.y += delta;
+        bool lost = false;
+        for (int i = 1; i <= 64; ++i, ++pasture.at) {
+            if (!lost && self.position.y != std::floor(self.position.y) && self.velocity.y < 0) {
+                pasture.animals.erase({2});
+                lost = true;
+            }
+            require(advance_cow(pasture, self.id, 0, 0).has_value(), "single active turn");
+            if (lost)
+                require(self.animal().activity.target == circuit::entity::Uuid{} && !pasture.records,
+                        "no continued courtship with the missing body");
+        }
+        require(lost && self.position.y == -56 + delta && self.on_ground && self.fall_distance == 0,
+                "landing without a destination");
+    }
+}
+
+CIRCUIT_TEST("a walking cow blocked by a new solid cannot enter a missing landing column") {
+    Pasture pasture(**BundleRegistry::select_for_replay("java-1.21.8", portal_rules));
+    pasture.ledge = 1;
+    auto& cow = pasture.animals.at({1});
+    cow.animal().activity.origin = CowOrigin::mobile;
+    pasture.animals.at({2}).position.y += 1;
+    pasture.blocked = true;
+    const auto start = cow.position;
+    require(advance_cow(pasture, cow.id, 0, 0).has_value() && cow.position == start &&
+            cow.animal().timers.in_love == 599 && !pasture.records, "the blocked turn keeps the adult");
+    pasture.blocked = false;
+    ++pasture.at;
+    for (int i = 1; i <= 44 && cow.position.y == start.y; ++i, ++pasture.at)
+        require(advance_cow(pasture, cow.id, 0, 0).has_value(), "taking off");
+    require(cow.position.y > start.y && cow.position.x < 0, "flight begins before the border");
+    pasture.west_only = true;
+    const auto before = cow;
+    require(advance_cow(pasture, cow.id, 0, 0).has_value() &&
+            cow.animal().timers.in_love == before.animal().timers.in_love - 1 && cow.position.x < 0 &&
+            cow.animal().activity.target == circuit::entity::Uuid{} && !pasture.records,
+            "no hidden block read, implicit load or stale navigation");
+}
+
+CIRCUIT_TEST("a walking cow needs a dry default state under every corner") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture pasture(**BundleRegistry::select_for_replay(game, portal_rules));
+        const auto soil = [&](std::string_view name, std::vector<registry::Property> properties = {}) {
+            const auto id = registry::find_block(pasture.bundle().schema.content_release, name).value();
+            return BlockState::registered(registry::state_of(id, properties).value());
+        };
+        constexpr Vec3 across{-0.2, -56, 0.5};
+        for (auto dry : {blocks::stone(), blocks::glass(), soil("dirt"), soil("grass_block", {{"snowy", "false"}})}) {
+            pasture.surface = dry;
+            require(can_place_mobile_cow(pasture, across), "both columns ready");
+            pasture.west_only = true;
+            require(!can_place_mobile_cow(pasture, across), "no implicit terrain at a seam");
+            pasture.west_only = false;
+        }
+        for (auto other : {soil("grass_block", {{"snowy", "true"}}), soil("mycelium"), soil("packed_ice"),
+                           soil("snow"), soil("oak_slab"), blocks::air()}) {
+            pasture.surface = other;
+            require(!can_place_mobile_cow(pasture, across), "partial or unmeasured surface");
+        }
+    }
+}
+
 } // namespace

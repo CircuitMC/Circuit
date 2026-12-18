@@ -22,8 +22,9 @@ using contracts::ChunkKey;
 using contracts::ChunkPos;
 using gameplay::LevelDump;
 constexpr std::string_view generation_magic = "CIRCGEN";
-constexpr std::uint8_t original = 1, with_awaiting = 2;
+constexpr std::uint8_t original = 1, with_awaiting = 2, with_leaves = 8;
 bool shared_generation(std::uint8_t version) {
+    if (version == with_leaves) return true;
     switch (static_cast<FlatRows::Kind>(version)) {
     case FlatRows::Kind::rows:
     case FlatRows::Kind::platform:
@@ -179,6 +180,7 @@ struct Payloads {
     std::uint8_t version{original};
     std::optional<FlatRows> rows;
     std::vector<std::string> digests;
+    LeafOverlay leaves;
 };
 
 std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& root, Checkpoint& c,
@@ -216,7 +218,8 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
                 }
             }
             std::string digest;
-            if (result.rows && result.rows->matches(column, level.chunks.size() + 1, &digest)) {
+            if (result.rows && result.rows->matches(column, level.chunks.size() + 1, &digest,
+                                                    format->tick_targets ? &result.leaves : nullptr)) {
                 if (!digest.empty()) result.digests.push_back(std::move(digest));
                 // split() already checked ownership against the entire set.
                 // Keep the lifecycle record in the header and no file hash.
@@ -233,6 +236,13 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
         }
     }
     if (auto ok = writes.flush(); !ok) return std::unexpected(ok.error());
+    if (!result.leaves.ticks.empty()) {
+        result.version = with_leaves;
+        auto& level = c.state.level(contracts::DimensionId::overworld);
+        level.blocks.swap(result.leaves.blocks);
+        level.ticks.swap(result.leaves.ticks);
+        std::ranges::sort(result.leaves.missing);
+    }
     return result;
 }
 } // namespace
@@ -255,6 +265,11 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
     w.raw(protocol::as_bytes(generation_magic)).u8(files->version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
+    if (files->version == with_leaves) {
+        w.u8(static_cast<std::uint8_t>(files->rows->kind()));
+        w.varint(static_cast<std::int32_t>(files->leaves.missing.size()));
+        for (const auto& pos : files->leaves.missing) w.i32(pos.x).i32(pos.y).i32(pos.z);
+    }
     if (shared_generation(files->version)) files->rows->write(w, files->digests);
     w.varint(static_cast<std::int32_t>(files->columns.size()));
     for (const auto& [key, hash] : files->columns)
@@ -291,12 +306,35 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     auto result = decode_header(*header, {}, false, &unsupported);
     if (!result) return std::unexpected(result.error());
     unsupported = shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets ||
-                  layout.scoreboard || layout.bossbars || layout.mobile_cows;
+                  layout.scoreboard || layout.bossbars || layout.mobile_cows || layout.boss_order;
     auto& state = result->state;
     std::optional<FlatRows> rows;
     std::vector<LevelDump::Chunk> compact;
+    std::optional<LeafOverlay> canopy;
     if (shared) {
-        auto profile = FlatRows::read(r, *result, static_cast<FlatRows::Kind>(*version), terrain);
+        auto kind = static_cast<FlatRows::Kind>(*version);
+        if (*version == with_leaves) {
+            const auto inner = r.u8();
+            if (!inner || !layout.tick_targets) return std::unexpected("missing leaf profile or registry ticks");
+            kind = static_cast<FlatRows::Kind>(*inner);
+            if (kind != FlatRows::Kind::tree && kind != FlatRows::Kind::grove)
+                return std::unexpected("invalid tree profile in leaf generation");
+            auto& level = state.level(contracts::DimensionId::overworld);
+            canopy.emplace();
+            canopy->blocks.swap(level.blocks);
+            canopy->ticks.swap(level.ticks);
+            const auto gaps = r.length(LeafOverlay::limit, 12);
+            if (!gaps) return std::unexpected("invalid leaf removal count");
+            canopy->missing.reserve(*gaps);
+            for (std::size_t i = 0; i < *gaps; ++i) {
+                const auto x = r.i32(), y = r.i32(), z = r.i32();
+                if (!x || !y || !z) return std::unexpected("truncated leaf removal");
+                const contracts::BlockPos pos{*x, *y, *z};
+                if (i && pos <= canopy->missing.back()) return std::unexpected("unsorted leaf removals");
+                canopy->missing.push_back(pos);
+            }
+        }
+        auto profile = FlatRows::read(r, *result, kind, terrain);
         if (!profile) return std::unexpected(profile.error());
         rows.emplace(std::move(*profile));
         compact.swap(state.level(contracts::DimensionId::overworld).chunks);
@@ -350,7 +388,8 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     }
     if (r.remaining()) return std::unexpected("trailing generation data");
     if (rows)
-        if (auto ok = rows->restore(state.level(contracts::DimensionId::overworld), compact, columns); !ok)
+        if (auto ok = rows->restore(state.level(contracts::DimensionId::overworld), compact, columns,
+                                    canopy ? &*canopy : nullptr); !ok)
             return std::unexpected(ok.error());
     for (auto& [dimension, pending] : awaiting) {
         auto& target = state.level(dimension).entities;

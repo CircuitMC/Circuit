@@ -700,6 +700,12 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(bar.players.size());
             for (const auto player : bar.players) { h.add(player.hi); h.add(player.lo); }
         }
+        if (const auto& order = d.bossbars.image().order) {
+            h.add(0x426f73734f726472ULL);
+            h.add(order->bucket_bits);
+            h.add(order->ranks.size());
+            for (auto rank : order->ranks) h.add(rank);
+        }
     }
     return h.value();
 }

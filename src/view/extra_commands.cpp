@@ -4,6 +4,7 @@
 #include "title.hpp"
 #include "command_feedback.hpp"
 #include "../server/functions.hpp"
+#include "../server/command_target.hpp"
 #include "animal_summon.hpp"
 #include "item_summon.hpp"
 #include "avatar.hpp"
@@ -77,30 +78,61 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
     if (end + 1 == text.size()) return fail({translated("command.unknown.argument"), end});
     const auto payload = text.substr(end + 1);
     const auto name = text.substr(start + 1, end - start - 1);
-    if (text.substr(0, start) == "tellraw") {
+    const bool message = text.substr(0, start) == "tellraw";
+    net::Bytes packet;
+    if (message) {
         auto component = command_component(payload, end + 1, modern);
         if (!component) return fail(component.error());
-        const auto* target = command_target(sender, name);
-        if (!target) return fail({translated("argument.entity.notfound.player")});
-        if (target->chat_visibility != 2) out.send(target->id, wire_.system_chat(*component));
-        return;
+        packet = wire_.system_chat(*component);
+    } else {
+        auto title = title_update(wire_, payload, end + 1);
+        if (!title) return fail(title.error());
+        packet = std::move(*title);
     }
-    const auto packet = title_update(wire_, payload, end + 1);
-    if (!packet) return fail(packet.error());
-    const auto* target = command_target(sender, name);
-    if (!target) return fail({translated("argument.entity.notfound.player")});
+
+    // Resolve once, after validating the entire payload. Shared frames keep
+    // a multi-recipient title from being compressed once per connection.
+    const Player* single{};
+    std::vector<PlayerKey> audience;
+    const auto player = [&](PlayerKey key) -> const Player& {
+        return players_.at(online_.at({key.hi, key.lo}));
+    };
+    if (name.starts_with("@a")) {
+        audience = server::select_command_audience(name, sender.key(), command_roster());
+        if (audience.size() == 1) single = &player(audience.front());
+    } else single = command_target(sender, name);
+    if (single) {
+        if (!message || single->chat_visibility != 2) out.send(single->id, packet);
+    } else {
+        if (audience.empty()) return fail({translated("argument.entity.notfound.player")});
+        const auto frame = out.share(packet);
+        for (const auto key : audience) {
+            const auto& receiver = player(key);
+            if (!message || receiver.chat_visibility != 2) out.send(receiver.id, frame);
+        }
+    }
+    if (message) return;
 
     const auto verb = payload.substr(0, payload.find(' '));
     std::string key = "commands.title.";
     if (verb == "clear") key += "cleared";
     else if (verb == "reset" || verb == "times") key += verb;
     else key.append("show.").append(verb);
-    key += ".single";
-    auto reply = nbt::Tag::compound(), with = nbt::Tag::list(nbt::TagType::compound);
-    with.push(display_name(*target, bundle_.protocol >= 772));
-    reply.set("with", std::move(with));
+    key += single ? ".single" : ".multiple";
+    auto reply = nbt::Tag::compound();
+    if (single) {
+        auto with = nbt::Tag::list(nbt::TagType::compound);
+        with.push(display_name(*single, modern));
+        reply.set("with", std::move(with));
+    } else {
+        const auto count = static_cast<std::int32_t>(audience.size());
+        if (modern) {
+            auto with = nbt::Tag::list(nbt::TagType::int_);
+            with.push(nbt::Tag::int_(count));
+            reply.set("with", std::move(with));
+        } else reply.set("with", nbt::Tag::int_array({count}));
+    }
     reply.set("translate", nbt::Tag::string(std::move(key)));
-    out.send(target->id, *packet);
     out.send(sender.id, wire_.system_chat(reply));
 }
 

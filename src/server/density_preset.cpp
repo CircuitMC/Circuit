@@ -4,7 +4,6 @@
 #include "density_json.hpp"
 #include "surface_column.hpp"
 #include "spatial_density.hpp"
-#include <array>
 #include <bit>
 #include <circuit/protocol/codec.hpp>
 #include <algorithm>
@@ -25,15 +24,7 @@ Json resource(const data::DataPacks& packs, std::string_view kind, std::string_v
 
 void check_biome(const data::DataPacks& packs) {
     const auto biome = resource(packs, "worldgen/biome", "minecraft:plains", 8);
-    flag(biome, "has_precipitation", false);
-    number(biome, "temperature", 0.2, 1.);
-    number(biome, "downfall", 0., 1.);
-    const auto& effects = object(biome, "effects", 4);
-    for (auto color : {"fog_color", "sky_color", "water_color", "water_fog_color"})
-        integer(effects, color, 0, 0xffffff);
-    array(biome, "carvers", 0);
-    object(biome, "spawners", 0);
-    object(biome, "spawn_costs", 0);
+    check_dry_plains(biome);
     for (const auto& step : array(biome, "features", 11))
         if (step.kind() != Kind::array || !step.items().empty()) unsupported("biome feature");
 }
@@ -129,22 +120,19 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
         const auto settings = read_settings(packs, preset);
         const auto height = check_noise(settings, bundle.world);
         const auto width = 4 * integer(field(settings, "noise"), "size_horizontal", 1, 4);
-        const auto& surface = object(settings, "surface_rule", 2);
-        expect(surface, "type", "minecraft:sequence");
-        array(surface, "sequence", 0);
         const auto& functions = definitions(packs, "worldgen/density_function");
         const auto& noises = definitions(packs, "worldgen/noise");
         auto graph = SpatialDensity::compile(expression(settings), functions, noises, std::bit_cast<std::int64_t>(seed),
                                              bundle.world, width, height);
         if (!graph) return std::unexpected(graph.error());
-        if (!graph->uses_noise()) unsupported("height-only graph for a spatial preset");
-        const std::array blocks{text(field(settings, "default_block"), "Name")};
-        return gameplay::Terrain::create(bundle, seed, blocks,
-            [field = std::move(*graph)](contracts::ChunkPos pos) {
-                const auto samples = field.column(pos);
-                gameplay::Terrain::Cells cells(samples.size());
-                std::ranges::transform(samples, cells.begin(), [](double value) { return value > 0.; });
-                return cells;
+        const auto& fill = text(field(settings, "default_block"), "Name");
+        auto paints = SpatialSurface::compile(bundle, field(settings, "surface_rule"), fill,
+                                               std::bit_cast<std::int64_t>(seed), noises);
+        if (!paints) return std::unexpected(paints.error());
+        if (!graph->uses_noise() && !paints->uses_noise()) unsupported("height-only graph for a spatial preset");
+        return gameplay::Terrain::create(bundle, seed, paints->materials(),
+            [field = std::move(*graph), surface = *paints](contracts::ChunkPos pos) {
+                return surface.paint(pos, field.column(pos));
             });
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());

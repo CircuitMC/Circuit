@@ -31,6 +31,8 @@ struct CowMotion {
     bool operator==(const CowMotion&) const = default;
 };
 
+[[nodiscard]] bool has_walking_floor(const GroundView&, contracts::Vec3 position);
+
 // An idle or interrupted pursuit still has momentum and gravity. Do
 // not ask the pathfinder for a destination in order to coast.
 [[nodiscard]] std::expected<CowMotion, NavigationError>

@@ -1712,8 +1712,12 @@ CIRCUIT_TEST("density worlds pin the pack and reconstruct untouched columns acro
             require(w.engine().block(level, seam) == blocks::air(), "an edited surface stays edited");
             column(w, east);
             column(w, {-512, 0, 16});
-            require(refuses_start([&] { (void)w.export_to(tmp.path / "export"); }) &&
-                    !std::filesystem::exists(tmp.path / "export"), "cannot export a compiled column as a flat generator");
+            const auto target = tmp.path / "export";
+            const auto report = w.export_to(target);
+            server::anvil::ImportOptions flat;
+            flat.read_flat_biome = true;
+            require(report.chunks && std::filesystem::exists(target / "datapacks" / pack.root.filename() / pack.shape) &&
+                    !server::anvil::import_world(target, implicit.bundle(), flat), "the saved preset cannot export as flat");
         }
         storage::PosixFilesystem fs;
         const auto before = fs.read_file(c.world / "manifest").value();
@@ -1883,7 +1887,12 @@ CIRCUIT_TEST("spatial worlds apply seeded noise before a seam is first reached t
             require(w.seed() == 835017 && w.engine().dump() == expected, "checkpoint seed precedes journal generation");
             check(w, 4095, 0, 107);
             check(w, 4096, 0, 133);
-            require(refuses_start([&] { (void)w.export_to(tmp.path / "export"); }), "cannot export as flat");
+            const auto target = tmp.path / "export";
+            const auto report = w.export_to(target);
+            server::anvil::ImportOptions flat;
+            flat.read_flat_biome = true;
+            require(report.chunks && std::filesystem::exists(target / "datapacks" / pack.root.filename() / pack.ridge) &&
+                    !server::anvil::import_world(target, c.bundle(), flat), "noise preset cannot export as flat");
         }
         storage::PosixFilesystem fs;
         const auto manifest = fs.read_file(c.world / "manifest").value();
@@ -1989,6 +1998,95 @@ CIRCUIT_TEST("spatial worlds restore pristine columns from the original pack whi
             require(w.engine().block(level, east) == blocks::air() && w.engine().block(level, west) == blocks::stone() &&
                     w.engine().block(level, remote) == blocks::stone(), "edited, pristine and journal-only surfaces");
         }
+    }
+}
+
+CIRCUIT_TEST("spatial surface materials survive compact recovery and one edited region seam") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.strata();
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=-1840961412\ngame-rule.spawnChunkRadius=0\n"
+                                   "omit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "world";
+        c.version = game;
+        WorldDump saved;
+        constexpr BlockPos west{4080, 109, 4}, east{4110, 101, 12};
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(AddTicket{1000, chunk_of(east), 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1001, chunk_of(west), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(w.engine().block(level, east) == blocks::obsidian() && w.engine().block(level, west) == blocks::obsidian(),
+                    "observed materials on both sides of a region boundary");
+            w.save(1100);
+            require(terrain_files(c) == 0, "all surface materials are reproducible");
+            w.commands().admit(place(west, blocks::glass())).value();
+            w.advance();
+            w.save(1100);
+            require(terrain_files(c) == 1, "one changed material");
+            saved = w.engine().dump();
+        }
+        c.density_preset.clear();
+        World w(c, World::Open::existing);
+        require(w.engine().dump() == saved && w.engine().block(level, west) == blocks::glass() &&
+                w.engine().block(level, east) == blocks::obsidian(), "recover one edited and one regenerated surface");
+    }
+}
+
+CIRCUIT_TEST("Anvil density worlds keep their generator after edits and generate an adjacent region after reimport") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.strata();
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=-1840961412\ngame-rule.spawnChunkRadius=0\n"
+                                   "omit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.version = game;
+        c.world = tmp.path / "native";
+        const auto output = tmp.path / "java";
+        constexpr BlockPos west{4080, 109, 4}, east{4110, 101, 12};
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(AddTicket{1000, chunk_of(west), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            w.commands().admit(place(west, blocks::glass())).value();
+            w.advance();
+            w.save(1100);
+        }
+        {
+            World w(c, World::Open::existing);
+            const auto exported = w.export_to(output);
+            require(exported.chunks == 1, "export just the edited western chunk");
+        }
+        c.world = tmp.path / "back";
+        c.seed = 83;
+        const auto data = app::load_world_data(c);
+        const auto imported = app::import_from(c, *data, output, false);
+        require(imported.chunks == 1 && imported.seed == static_cast<std::uint64_t>(-1840961412) &&
+                imported.flat_layers.empty(), "Anvil stores the original noise generator and seed");
+        auto implicit = c;
+        implicit.density_preset.clear();
+        {
+            World w(implicit, World::Open::play);
+            w.commands().admit(AddTicket{1101, chunk_of(east), 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1102, chunk_of(west), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(w.engine().block(level, west) == blocks::glass() && w.engine().block(level, east) == blocks::obsidian(),
+                    "import preserves edits and first load uses the restored profile");
+            w.save(1103);
+        }
+        {
+            World w(implicit, World::Open::existing);
+            require(w.spawn() == Vec3{.5, 149., .5} && w.seed() == -1840961412 &&
+                    w.engine().block(level, east) == blocks::obsidian(), "compact recovery preserves eastern materials");
+        }
+        c.world = tmp.path / "failed";
+        const auto folder = output / "datapacks" / pack.root.filename();
+        std::ofstream(folder / pack.shape, std::ios::app) << ' ';
+        require(refuses_start([&] { (void)app::import_from(c, *data, output, true); }) &&
+                !std::filesystem::exists(c.world / "manifest"), "a modified pack blocks import before publication");
     }
 }
 
@@ -2183,6 +2281,51 @@ CIRCUIT_TEST("world spawn angle metadata fails closed on noncanonical or incompl
     }
 }
 
+
+CIRCUIT_TEST("spatial spline terrain preserves an edited seam when later columns use the saved graph") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.terrace();
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=-1840961412\ngame-rule.spawnChunkRadius=0\n"
+                                   "omit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.version = game;
+        c.world = tmp.path / "spline";
+        constexpr BlockPos west{4080, 150, 0}, east{4096, 148, 0};
+        const auto count = [](const WorldDump& snapshot, ChunkPos column) {
+            return std::ranges::count_if(snapshot.level(level).blocks, [&](const auto& entry) {
+                return chunk_of(entry.first) == column;
+            });
+        };
+        {
+            World w(c, World::Open::play);
+            require(w.spawn() == Vec3{.5, 135., .5}, "highest non-air cell of the curve at spawn");
+            w.commands().admit(AddTicket{1100, chunk_of(west), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(count(w.engine().dump(), chunk_of(west)) == 54315, "western reference column");
+            w.commands().admit(place(west, blocks::glass())).value();
+            w.advance();
+            w.save(1101);
+        }
+        c.seed = 55;
+        c.density_preset.clear();
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(AddTicket{1101, chunk_of(east), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            const auto snapshot = w.engine().dump();
+            require(count(snapshot, chunk_of(east)) == 52796 && !state_at(snapshot, east).is_air() &&
+                    state_at(snapshot, {4096, 149, 0}).is_air(), "adjacent reference column after restart");
+            require(state_at(snapshot, west) == blocks::glass(), "regeneration preserves earlier changes");
+            w.save(1102);
+            require(terrain_files(c) == 2, "the fallback holds the loaded version while the current column sleeps");
+            w.advance();
+            w.save(1102);
+            require(terrain_files(c) == 1, "only the modified column needs a file after checkpoint rotation");
+        }
+    }
+}
 } // namespace
 
 CIRCUIT_TEST("a zero-layer platform retains its generator and edits across the journal, checkpoints and Anvil") {
@@ -2270,31 +2413,34 @@ CIRCUIT_TEST("a zero-layer platform retains its generator and edits across the j
     }
 }
 
-CIRCUIT_TEST("a fixed tree pack survives a cold seam edit and rejects a different generator before replay") {
-    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
-        Temp tmp;
-        auto pack = tmp.path / "sample";
-        const auto file = [&](const char* name, const std::string& body) {
-            const auto path = pack / name;
-            std::filesystem::create_directories(path.parent_path());
-            auto stream = std::ofstream(path, std::ios::binary);
-            stream << body;
-            require(stream.good(), "write tree fixture");
-        };
-        const auto make_tree = [&](const std::string& random) {
-            file("data/sample/worldgen/configured_feature/straight.json",
-                 R"({"type":"minecraft:tree","config":{
-                    "force_dirt":true,"ignore_vines":true,"decorators":[],
-                    "dirt_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}},
-                    "trunk_provider":{"type":"minecraft:simple_state_provider",
-                                      "state":{"Name":"minecraft:oak_log","Properties":{"axis":"y"}}},
-                    "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves",
-                                         "Properties":{"distance":"7","persistent":"false","waterlogged":"false"}}},
-                    "foliage_placer":{"type":"minecraft:fancy_foliage_placer","radius":2,"offset":0,"height":3},
-                    "minimum_size":{"type":"minecraft:two_layers_feature_size","lower_size":0,"limit":1,"upper_size":1},
-                    "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":5,"height_rand_b":0,"height_rand_a":)"
-                 + random + "}}}");
-        };
+struct FlatTreeFixture {
+    Temp tmp;
+    std::filesystem::path pack{tmp.path / "sample"};
+
+    void file(const char* name, const std::string& body) {
+        const auto path = pack / name;
+        std::filesystem::create_directories(path.parent_path());
+        auto stream = std::ofstream(path, std::ios::binary);
+        stream << body;
+        require(stream.good(), "write tree fixture");
+    }
+
+    void make_tree(const std::string& random) {
+        file("data/sample/worldgen/configured_feature/straight.json",
+             R"({"type":"minecraft:tree","config":{
+                "force_dirt":true,"ignore_vines":true,"decorators":[],
+                "dirt_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}},
+                "trunk_provider":{"type":"minecraft:simple_state_provider",
+                                  "state":{"Name":"minecraft:oak_log","Properties":{"axis":"y"}}},
+                "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves",
+                                     "Properties":{"distance":"7","persistent":"false","waterlogged":"false"}}},
+                "foliage_placer":{"type":"minecraft:fancy_foliage_placer","radius":2,"offset":0,"height":3},
+                "minimum_size":{"type":"minecraft:two_layers_feature_size","lower_size":0,"limit":1,"upper_size":1},
+                "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":5,"height_rand_b":0,"height_rand_a":)"
+             + random + "}}}");
+    }
+
+    app::Config config(const char* game) {
         auto c = app::parse_config(
             "level-type=minecraft:flat\nlevel-seed=41\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n"
             R"(generator-settings={"biome":"minecraft:plains","features":true,"lakes":false,"structure_overrides":[],)"
@@ -2311,14 +2457,22 @@ CIRCUIT_TEST("a fixed tree pack survives a cold seam edit and rejects a differen
                  "effects":{"fog_color":15594544,"sky_color":10540543,"water_color":2584033,"water_fog_color":2316338}})");
         file("data/sample/worldgen/placed_feature/seam.json",
              R"({"feature":"sample:straight","placement":[{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
+        return c;
+    }
+};
+
+CIRCUIT_TEST("a fixed tree pack survives a cold seam edit and rejects a different generator before replay") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        FlatTreeFixture fixture;
+        auto c = fixture.config(game);
         for (auto invalid : {"12", "0.25", "true", "{}", "-1"}) {
-            make_tree(invalid);
+            fixture.make_tree(invalid);
             require(refuses_start([&] { World w(c, World::Open::play); }) &&
                     !std::filesystem::exists(c.world / "manifest"), "refuse an unsupported tree before saving anything");
         }
-        make_tree("11");
+        fixture.make_tree("11");
         auto seeded = c;
-        seeded.world = tmp.path / "variable";
+        seeded.world = fixture.tmp.path / "variable";
         constexpr BlockPos leaf{4095, -46, -1}, log{4096, -46, 0};
         WorldDump before;
         {
@@ -2348,9 +2502,9 @@ CIRCUIT_TEST("a fixed tree pack survives a cold seam edit and rejects a differen
             require(state_at(saved, leaf) == blocks::glass() && !state_at(saved, log).is_air(),
                     "restoring the shared trunk preserves an edit in a separate column");
         }
-        make_tree("7");
+        fixture.make_tree("7");
         require(refuses_start([&] { World w(seeded, World::Open::play); }), "growth bounds are part of the world identity");
-        make_tree("0");
+        fixture.make_tree("0");
         constexpr auto level = DimensionId::overworld;
         constexpr BlockPos edited{4095, -56, -1}, trunk{4096, -56, 0};
         WorldDump expected;
@@ -2386,18 +2540,21 @@ CIRCUIT_TEST("a fixed tree pack survives a cold seam edit and rejects a differen
             require(w.spawn() == Vec3{0.5, -54., 0.5}, "spawn above the crown at the origin");
             require(expected == w.engine().dump(), "recover the same crown and a new column from the journal");
             w.save(1002);
-            require(refuses_start([&] { w.export_to(tmp.path / "copy"); }), "no export without the matching pack");
+            fixture.make_tree("0 ");
+            require(refuses_start([&] { w.export_to(fixture.tmp.path / "copy"); }) &&
+                    !std::filesystem::exists(fixture.tmp.path / "copy"), "no export without the matching pack");
+            fixture.make_tree("0");
         }
         auto legacy = c;
         legacy.flat_features = false;
         require(refuses_start([&] { World w(legacy, World::Open::play); }), "cannot strip a feature on reopen");
         auto scatter = c;
-        scatter.world = tmp.path / "scattered";
+        scatter.world = fixture.tmp.path / "scattered";
         constexpr auto source = "data/sample/worldgen/placed_feature/seam.json";
         constexpr auto in_square =
             R"({"feature":"sample:straight","placement":[{"type":"minecraft:in_square"},)"
             R"({"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})";
-        file(source, in_square);
+        fixture.file(source, in_square);
         constexpr BlockPos limb{-20, -56, 16}, root{-20, -60, 15};
         require(refuses_start([&] { World w(c, World::Open::play); }), "a saved origin tree cannot move");
         {
@@ -2425,19 +2582,112 @@ CIRCUIT_TEST("a fixed tree pack survives a cold seam edit and rejects a differen
                     state_at(state, root) == BlockState::registered(registry::block(log).default_state),
                     "extending the restored seed preserves an earlier change in another column");
         }
-        file(source, R"({"feature":"sample:straight","placement":[{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
+        fixture.file(source, R"({"feature":"sample:straight","placement":[{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
         require(refuses_start([&] { World w(scatter, World::Open::play); }), "cannot silently drop the offset");
         auto bad = c;
-        bad.world = tmp.path / "invalid";
-        file(source, R"({"feature":"sample:straight","placement":[{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"},)"
+        bad.world = fixture.tmp.path / "invalid";
+        fixture.file(source, R"({"feature":"sample:straight","placement":[{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"},)"
                      R"({"type":"minecraft:in_square"}]})");
         require(refuses_start([&] { World w(bad, World::Open::play); }), "reject reversed modifiers");
-        file(source, R"({"feature":"sample:straight","placement":[{"type":"minecraft:in_square","count":2},)"
+        fixture.file(source, R"({"feature":"sample:straight","placement":[{"type":"minecraft:in_square","count":2},)"
                      R"({"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
         require(refuses_start([&] { World w(bad, World::Open::play); }) && !std::filesystem::exists(bad.world / "manifest"),
                 "reject extra modifiers before creating a save");
-        file(source, R"({"feature":"sample:straight","placement":[{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
-        make_tree("0 ");
+        fixture.file(source, R"({"feature":"sample:straight","placement":[{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
+        fixture.make_tree("0 ");
         require(refuses_start([&] { World w(bare, World::Open::play); }), "pin the pack even with an empty journal");
+    }
+}
+
+CIRCUIT_TEST("Anvil tree packs retain an edited crown and grow its missing neighbour from the imported seed") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        FlatTreeFixture f;
+        auto c = f.config(game);
+        f.make_tree("0");
+        f.file("data/sample/worldgen/placed_feature/seam.json",
+               R"({"feature":"sample:straight","placement":[{"type":"minecraft:in_square"},)"
+               R"({"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
+        const auto output = f.tmp.path / "anvil";
+        constexpr BlockPos limb{-20, -56, 16}, root{-20, -60, 15};
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(AddTicket{1000, chunk_of(limb), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(!state_at(w.engine().dump(), limb).is_air(), "crown extends across a negative-coordinate seam");
+            w.commands().admit(place(limb, blocks::glass())).value();
+            w.advance();
+            w.save(1001);
+            require(w.export_to(output).chunks == 1, "write only the existing crown column");
+        }
+        auto data = app::load_world_data(c);
+        c.world = f.tmp.path / "recovered";
+        c.seed = 42;
+        const auto report = app::import_from(c, *data, output, false);
+        require(report.seed == 41 && report.flat_layers == c.flat_layers && terrain_files(c) == 1,
+                "retain the seed, exact strata and the edited crown");
+        app::Config bare;
+        bare.version = game;
+        bare.world = c.world;
+        bare.packs = c.packs;
+        bare.omit_pristine_columns = true;
+        {
+            World w(bare, World::Open::play);
+            require(w.spawn() == Vec3{0.5, -60., 0.5}, "recreate the saved spawn from scattered trees");
+            w.commands().admit(AddTicket{1100, chunk_of(root), 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1101, chunk_of(limb), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            const auto state = w.engine().dump();
+            const auto log = registry::find_block(c.bundle().schema.content_release, "minecraft:oak_log").value();
+            require(state_at(state, root) == BlockState::registered(registry::block(log).default_state) &&
+                    state_at(state, limb) == blocks::glass(), "new roots respect old edits");
+            w.save(1102);
+            // The fallback generation still references the sleeping copy
+            // of the edited column, alongside its newly loaded revision.
+            require(terrain_files(bare) == 2, "retain the previous and current edited column revisions");
+            w.advance();
+            w.save(1102);
+            require(terrain_files(bare) == 1, "after rotation only the active edited crown needs a payload");
+        }
+        World w(bare, World::Open::existing);
+        require(w.export_to(f.tmp.path / "again").chunks == 2, "a recovered preset exports both columns");
+    }
+}
+
+CIRCUIT_TEST("Anvil tree conversion rejects missing selections, changed layers and changed pack bytes") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        FlatTreeFixture f;
+        auto c = f.config(game);
+        f.make_tree("11");
+        const auto output = f.tmp.path / "known";
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(AddTicket{1000, {0, 0}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            w.save(1001);
+            w.export_to(output);
+        }
+        const auto data = app::load_world_data(c);
+        c.world = f.tmp.path / "back";
+        const auto rejected = [&](const auto& other) {
+            return refuses_start([&] { app::import_from(other, *data, output, true); }) &&
+                   !std::filesystem::exists(other.world / "manifest");
+        };
+        auto wrong = c;
+        wrong.flat_features = false;
+        require(rejected(wrong), "a plain flat reader cannot strip features from a packed world");
+        wrong = c;
+        wrong.flat_layers.back().height++;
+        require(rejected(wrong), "the layers must match before any checkpoint is published");
+        c.seed = 42;
+        const auto report = app::import_from(c, *data, output, false);
+        require(report.seed == 41 && terrain_files(c) == 0, "reconstruct a complete unchanged tree");
+        {
+            World w(c, World::Open::play);
+            require(w.spawn() == Vec3{0.5, -43., 0.5}, "the seed controls the top of the tree");
+        }
+        c.world = f.tmp.path / "wrong";
+        const auto placed = output / "datapacks/sample/data/sample/worldgen/placed_feature/seam.json";
+        std::ofstream(placed, std::ios::app) << " ";
+        require(rejected(c), "a changed tree resource cannot be substituted");
     }
 }

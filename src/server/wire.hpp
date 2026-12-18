@@ -382,6 +382,8 @@ public:
     Bytes animate(std::int32_t entity, std::uint8_t animation) const;
     Bytes player_info_remove(const std::vector<Uuid>& players) const;
     Bytes player_waypoint(Uuid subject, WirePosition block, bool update) const;
+    Bytes chunk_waypoint(Uuid subject, std::int32_t x, std::int32_t z, bool update) const;
+    Bytes azimuth_waypoint(Uuid subject, float radians, bool update) const;
     Bytes untrack_player(Uuid subject) const;
     Bytes spawn_entity(std::int32_t id, Uuid uuid, std::int32_t type, Vec3 pos, float pitch, float yaw, float head_yaw,
                        std::int32_t data, Vec3 velocity = {}) const;

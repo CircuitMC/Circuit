@@ -244,6 +244,11 @@ public:
         v = v * 3u + 1013904223u;
         return v;
     }
+    // Return the current or initial state without registering a new stream.
+    // A caller can then check the precise resources required by a roll
+    // before publishing either the objects or the advanced state.
+    [[nodiscard]] virtual std::optional<RandomSequence>
+    preview_random_sequence(const std::string&, const SequenceIdHash&) const { return std::nullopt; }
     // The random sequence of a namespaced id (random_sequence.hpp; loot
     // tables roll from theirs), started from the world seed when first used.
     // Uses are serial as the level random's are.

@@ -181,6 +181,12 @@ private:
     std::vector<Presence> presences() override;
     std::optional<std::int32_t> column_top(std::int32_t x, std::int32_t z) override;
     std::uint32_t record(contracts::TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) override;
+    std::optional<gameplay::RandomSequence>
+    preview_random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
+        const auto& streams = active().sequences;
+        if (const auto it = streams.find(id); it != streams.end()) return it->second;
+        return gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings);
+    }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override;
     gameplay::LevelRandom& level_random() override { return active().random; }
     std::uint32_t& random_tick_state() override { return active().random_tick; }

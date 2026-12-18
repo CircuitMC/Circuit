@@ -636,6 +636,11 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         if (client.challenge == *reply && now_ - client.sent <= config_.keep_alive_timeout) client.challenge.reset();
         return;
     }
+    if (scores_ && wire_.is_completion(packet->id)) {
+        auto request = wire_.read_completion(fields);
+        if (!request) return malformed();
+        return complete_command(event.from, *request, out);
+    }
     const auto decoded = wire_.parse_play(packet->id, fields);
     if (!decoded) return malformed();
     if (!*decoded) return;

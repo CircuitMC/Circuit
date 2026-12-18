@@ -93,4 +93,31 @@ CIRCUIT_TEST("single player selector errors cannot fall back to a sender or an a
     require(!select_command_player("@p[name=bob]", sender, roster), "selector filters remain case-sensitive");
     require(!select_command_player(std::string(1025, 'x'), sender, roster), "bound the input");
 }
+CIRCUIT_TEST("execution targets distinguish missing players from a valid empty selector") {
+    using circuit::server::execution_player;
+    using circuit::server::valid_execution_target;
+    const auto resolve = [](std::string_view token, bool any = false) {
+        return execution_player(token, "Alice", roster, any, true, {});
+    };
+    require(resolve("boB").value() == &roster[2] && resolve("@s").value() == &roster[0], "resolved names");
+    require(resolve("@a[name=nobody]", true).value() == nullptr && resolve("@s[name=alice]").value() == nullptr &&
+            !resolve("nobody", true) && !resolve("@a") && !resolve("@a[name=Bob]"), "valid but empty or invalid");
+    for (const auto bad : {"", "has space", "non-player", "@e", "@a[limit=0]", "abcdefghijklmnopq", "*"}) {
+        require(!valid_execution_target(bad, true) && !resolve(bad, true), bad);
+    }
+    require(valid_execution_target("abcdefghijklmnop", true) && valid_execution_target("@a", true) &&
+            !valid_execution_target("@a", false) && !execution_player("@a", "offline", roster, true, true, {}),
+            "the caller must exist independently of the target");
+    const auto origin = roster[2].position;
+    require(execution_player("@p", "Alice", roster, false, true, origin).value() == &roster[2] &&
+            execution_player("@s[distance=8]", "Alice", roster, false, true, origin).value() == &roster[0] &&
+            !execution_player("@a[distance=1]", "Alice", roster, true, false, {}) &&
+            execution_player("@a[gamemode=creative]", "Alice", roster, true, false, {}).value() == &roster[1],
+            "spatial selectors use the execution position, not the actor");
+    auto pending = roster;
+    pending[2].positioned = false;
+    require(!execution_player("@p[name=Bob]", "Alice", pending, false, true, {}) &&
+            execution_player("@p[name=Alex]", "Alice", pending, false, true, {}).value() == &pending[1],
+            "an uncertain candidate cannot look absent or outrank a known match");
+}
 } // namespace

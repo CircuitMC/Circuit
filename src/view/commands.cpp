@@ -228,7 +228,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (!result) return message(result.error());
         if (result->last_score)
             score_requests_.push_back({result->last_score, sender.id, {},
-                                       result->reply == server::CommandReport::Reply::function});
+                                       result->reply == server::CommandReport::Reply::function, result->score_receipts,
+                                       result->score_sources});
         // Record effects only once every operation has passed admission.
         // Calendar changes keep their ordinary action IDs and clock order.
         for (const auto& clock : result->clocks) {
@@ -240,6 +241,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         using Reply = server::CommandReport::Reply;
         switch (result->reply) {
+        case Reply::score_read: return read_hud(sender.id, *result->query, out);
         case Reply::score: return; // report success or failure only when committed
         case Reply::passed: return message("Test passed", "gray");
         case Reply::failed: return message("Test failed");
@@ -250,6 +252,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                                                                                   bundle_.protocol == 772)));
             return;
         case Reply::function:
+            if (result->reads)
+                return message(std::format("Function {} queued {} changes, ran {} score queries and skipped {} conditions.",
+                                           result->function, result->admissions, result->reads, result->skipped), "gray");
             if (!result->last_score && result->clocks.empty() && !result->skipped)
                 return message(std::format("Queued {} block writes for function {}.", result->writes, result->function), "gray");
             return message(std::format("Function {} queued {} changes and skipped {} conditions.",
@@ -446,7 +451,9 @@ std::vector<server::CommandPlayer> Sessions::command_roster() const {
     players.reserve(listing_order_.size());
     for (const auto id : listing_order_) {
         const auto& player = players_.at(id);
-        players.push_back({player.key(), player.profile.name, player.position, player.profile.game_mode});
+        const auto& client = clients_.at(id);
+        players.push_back({player.key(), player.profile.name, player.position, player.profile.game_mode,
+                           !player.awaiting_position && !client.correction && !client.moving && !client.awaiting_resume});
     }
     return players;
 }

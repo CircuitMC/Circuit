@@ -11,7 +11,8 @@ namespace {
 // The later parser IDs shift by one between these protocols.
 enum class Parser : std::int32_t {
     literal = -1, boolean = 0, integer = 3, entity = 6, position = 8, column = 9, vector = 10, block = 12,
-    objective = 23, rotation = 28, scoreboard_slot = 29, anchor = 37, mode = 41, time = 42
+    component = 17, objective = 23, rotation = 28, scoreboard_slot = 29, resource = 35,
+    anchor = 37, mode = 41, time = 42
 };
 
 struct Node {
@@ -30,7 +31,7 @@ struct Node {
         if (!name.empty()) out.string(name);
         if (parser == Parser::literal) return;
         const auto id = static_cast<std::int32_t>(parser);
-        out.varint(id + (modern && parser >= Parser::objective ? 1 : 0));
+        out.varint(id + (modern && parser >= Parser::component ? 1 : 0));
         if (parser == Parser::entity) out.u8(entity_flags);
         if (parser == Parser::time) out.i32(range.min);
         if (parser == Parser::integer) {
@@ -39,12 +40,14 @@ struct Node {
             if (low) out.i32(range.min);
             if (high) out.i32(range.max);
         }
+        if (flags & 0x10) out.string("minecraft:ask_server");
     }
 };
 } // namespace
 
 net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty,
-                              bool include_seed, bool include_targets, bool include_scores) {
+                              bool include_seed, bool include_targets, bool include_scores,
+                              HudCommands menu) {
     const auto* ids = protocol::PacketIds::for_protocol(bundle.protocol);
     if (!ids) throw std::invalid_argument("unknown protocol for local command tree");
     const bool modern = bundle.protocol == 772;
@@ -72,6 +75,8 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const bool placement = bundle.rules && contracts::has_player_rules(bundle.rules->id);
     const bool targets = placement && include_targets;
     const bool scores = include_scores && bundle.rules && bundle.rules->id == contracts::portal_rules;
+    const bool hud = menu != HudCommands::disabled && placement;
+    const auto boss = hud && scores ? add(0, "bossbar") : 0;
     const auto settings = difficulty ? add(0, "difficulty", true) : 0;
     const auto fill = placement ? add(0, "fill") : 0;
     const auto force = add(0, "forceload");
@@ -87,11 +92,17 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
         nodes[alias].flags |= 8;
         nodes[alias].redirect = teleport;
     }
+    const auto tellraw = hud ? add(0, "tellraw") : 0;
     const auto time = add(0, "time");
+    const auto title = hud ? add(0, "title") : 0;
     const auto weather = add(0, "weather");
+    const bool dynamic = boss && menu == HudCommands::with_completions;
+    const auto create = boss ? add(boss, "add") : 0;
+    const auto erase = dynamic ? add(boss, "remove") : 0;
     // In 769 the objectives list leaf was already declared outside this projection.
     const auto shared_list = static_cast<std::int32_t>(nodes.size());
     if (scores && !modern) nodes.push_back({"list", 5});
+    const auto update = dynamic ? add(boss, "set") : 0;
     if (difficulty)
         for (auto name : difficulty_names) add(settings, name, true);
     const auto first = placement ? add(fill, "from", false, Parser::position) : 0;
@@ -117,13 +128,23 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
         entity(teleport, "destination", true, single);
         who = entity(teleport, "targets", false, 0);
     }
+    const auto readers = hud ? entity(tellraw, "targets", false, players) : 0;
     const auto set = add(time, "set");
     const auto increase = add(time, "add");
     const auto read = add(time, "query");
+    const auto viewers = hud ? entity(title, "targets", false, players) : 0;
     const auto clear = add(weather, "clear", true);
     const auto rain = add(weather, "rain", true);
     const auto thunder = add(weather, "thunder", true);
 
+    const auto id = boss ? add(create, "id", false, Parser::resource) : 0;
+    const auto existing = [&](std::int32_t parent, bool terminal) {
+        const auto node = add(parent, "id", terminal, Parser::resource);
+        nodes[node].flags |= 0x10;
+        return node;
+    };
+    if (dynamic) existing(erase, true);
+    const auto target_bar = dynamic ? existing(update, false) : 0;
     const auto last = placement ? add(first, "to", false, Parser::position) : 0;
     const auto from = add(load, "from", true, Parser::column);
     const auto clear_from = add(remove, "from", true, Parser::column);
@@ -159,6 +180,7 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
         location = add(who, "location", true, Parser::vector);
         entity(who, "destination", true, single);
     }
+    if (hud) add(readers, "message", true, Parser::component);
     const auto day = add(set, "day", true);
     add(set, "noon", true);
     add(set, "night", true);
@@ -170,8 +192,28 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     // Only 769 reuses the literal from "time set day".
     if (modern) add(read, "day", true);
     else nodes[read].children.push_back(day);
+    std::int32_t main_title{}, subtitle{}, actionbar{}, times{};
+    if (hud) {
+        add(viewers, "clear", true);
+        add(viewers, "reset", true);
+        main_title = add(viewers, "title");
+        subtitle = add(viewers, "subtitle");
+        actionbar = add(viewers, "actionbar");
+        times = add(viewers, "times");
+    }
     for (auto parent : {clear, rain, thunder}) add(parent, "duration", true, Parser::time, {1});
 
+    if (boss) add(id, "name", true, Parser::component);
+    std::int32_t name{}, color{}, style{}, value{}, maximum{}, visible{}, audience{};
+    if (dynamic) {
+        name = add(target_bar, "name");
+        color = add(target_bar, "color");
+        style = add(target_bar, "style");
+        value = add(target_bar, "value");
+        maximum = add(target_bar, "max");
+        visible = add(target_bar, "visible");
+        audience = add(target_bar, "players", true);
+    }
     if (placement) add(last, "block", true, Parser::block);
     add(from, "to", true, Parser::column);
     add(clear_from, "to", true, Parser::column);
@@ -190,8 +232,20 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     if (targets) {
         add(location, "rotation", true, Parser::rotation);
         facing = add(location, "facing");
-        look = entity(subject, "facingEntity", true, single);
     }
+    if (hud)
+        for (auto parent : {main_title, subtitle, actionbar}) add(parent, "title", true, Parser::component);
+    const auto fade_in = hud ? add(times, "fadeIn", false, Parser::time, {0}) : 0;
+    if (dynamic) {
+        add(name, "name", true, Parser::component);
+        for (auto text : {"pink", "blue", "red", "green", "yellow", "purple", "white"}) add(color, text, true);
+        for (auto text : {"progress", "notched_6", "notched_10", "notched_12", "notched_20"}) add(style, text, true);
+        add(value, "value", true, Parser::integer, {0});
+        add(maximum, "max", true, Parser::integer, {1});
+        add(visible, "visible", true, Parser::boolean);
+        entity(audience, "targets", true, players);
+    }
+    if (targets) look = entity(subject, "facingEntity", true, single);
     if (scores) {
         render = add(modify_target, "rendertype");
         add(slot, "objective", true, Parser::objective);
@@ -199,16 +253,16 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     if (targets) {
         destination = add(facing, "entity");
         add(facing, "facingLocation", true, Parser::vector);
-        add(look, "facingAnchor", true, Parser::anchor);
     }
+    const auto stay = hud ? add(fade_in, "stay", false, Parser::time, {0}) : 0;
+    if (targets) add(look, "facingAnchor", true, Parser::anchor);
     if (scores) {
         add(render, "integer", true);
         add(render, "hearts", true);
     }
-    if (targets) {
-        const auto destination_player = entity(destination, "facingEntity", true, single);
-        add(destination_player, "facingAnchor", true, Parser::anchor);
-    }
+    const auto destination_player = targets ? entity(destination, "facingEntity", true, single) : 0;
+    if (hud) add(stay, "fadeOut", true, Parser::time, {0});
+    if (targets) add(destination_player, "facingAnchor", true, Parser::anchor);
 
     protocol::Writer out;
     out.varint(ids->id(protocol::State::play, protocol::Bound::clientbound, "commands"));

@@ -131,7 +131,18 @@ choose(const GroundView& terrain, const Cow& self, std::span<const Cow> candidat
             return result;
         result.pairing = Courtship{nearby.front().uuid};
     } else {
-        const auto pairing = pair_herd(self, nearby, prior, turn);
+        auto origin = self;
+        if (nearby.size() == 1 && nearby.front().position.y != self.position.y) {
+            const auto& other = nearby.front();
+            const auto goal = floor_at(terrain, other.position);
+            if (!other.timers.no_ai || !goal || goal->y != other.position.y)
+                return std::unexpected(NavigationError::unsupported);
+            // Only one stationary mate is in scope. Count a persistent
+            // approach while climbing, but require equal heights to calve.
+            origin.position.y = other.position.y;
+            if (prior && prior->target == other.uuid) turn.evaluate = false;
+        }
+        const auto pairing = pair_herd(origin, nearby, prior, turn);
         if (!pairing) return std::unexpected(pairing.error() == PairingError::unsupported_group ?
                                               NavigationError::unsupported : NavigationError::invalid);
         result.pairing = *pairing;
@@ -176,6 +187,15 @@ move_body(const GroundView& terrain, CowMotion body, Vec3 speed) {
     return body;
 }
 } // namespace
+
+// A moving adult may straddle the edge of two different floor heights.
+// Walk only over observed dry landings within a normal descent. A spawn
+// still requires full support across its entire footprint.
+bool has_walking_floor(const GroundView& terrain, Vec3 position) {
+    if (!inside(terrain, position)) return false;
+    const auto floor = floor_at(terrain, position);
+    return floor && position.y - floor->y <= walking.drop && displacement(terrain, position, {}).has_value();
+}
 
 std::expected<CowMotion, NavigationError>
 coast_cow(const GroundView& terrain, CowMotion body) {
@@ -237,6 +257,12 @@ walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& hea
     // approach the last reachable cell without crossing the barrier.
     const auto last = path.nodes.size() - 1;
     const auto stop = last && path.end == PathEnd::reached ? last - 1 : last;
+    // Before the trailing edge releases the high floor, the stored
+    // horizontal waypoint can already refer to the landing cell. Use
+    // its loaded floor for arrival. Once airborne the route is fresh.
+    if (body.grounded && body.waypoint && body.waypoint->x == start->x &&
+        body.waypoint->z == start->z && start->y < feet.y && feet.y - start->y <= walking.drop)
+        body.waypoint = *start;
     const auto arrived = [&](BlockPos pos) {
         // During descent advance past the drop cell as soon as the body
         // is falling over it, even when the landing is still far below.
