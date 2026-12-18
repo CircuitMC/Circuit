@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "nether_travel.hpp"
 
 // Rectangular obsidian frames, measured on both releases. The two
 // horizontal axes compete at an intersection. The X plane wins even
 // when the other frame was built first. The corner blocks are optional.
 namespace circuit::gameplay::detail {
-namespace {
-constexpr int max_span = 21;
-
-BlockState portal(Direction along) {
+BlockState nether_portal(Direction along) {
     static const auto block = registry::find_block(registry::releases().front(), "nether_portal").value();
     static const auto x = BlockState::registered(registry::state_of(block, std::array{registry::Property{"axis", "x"}}).value());
     static const auto z = BlockState::registered(registry::state_of(block, std::array{registry::Property{"axis", "z"}}).value());
     return along == Direction::east ? x : z;
 }
+
+namespace {
+constexpr int max_span = 21;
 
 struct Frame {
     BlockPos origin;
@@ -26,7 +27,7 @@ struct Frame {
 std::optional<Frame> frame(RuleContext& ctx, BlockPos at, Direction along, bool lit) {
     const auto back = contracts::opposite(along);
     const auto inside = [lit, along](BlockState s) {
-        if (lit) return s == portal(along);
+        if (lit) return s == nether_portal(along);
         return s.is_air() || is_fire(s) || is_soul_fire(s);
     };
     auto origin = at;
@@ -83,7 +84,7 @@ bool ignite_portal(RuleContext& ctx, BlockPos pos) {
     for (auto along : {Direction::east, Direction::south}) {
         const auto opening = frame(ctx, pos, along, false);
         if (!opening) continue;
-        const auto state = portal(along);
+        const auto state = nether_portal(along);
         // A fire above the bottom row may have no ordinary support.
         // Replace it before adjacent writes can send it a shape update.
         set_block_quiet(ctx, pos, state);
@@ -104,12 +105,12 @@ bool ignite_portal(RuleContext& ctx, BlockPos pos) {
 
 void portal_shape_update(RuleContext& ctx, BlockPos pos, BlockState current, Direction from) {
     if (!contracts::has_player_rules(ctx.bundle().rules->id)) return;
-    const auto along = current == portal(Direction::east) ? Direction::east : Direction::south;
-    if (current != portal(along)) return;
+    const auto along = current == nether_portal(Direction::east) ? Direction::east : Direction::south;
+    if (current != nether_portal(along)) return;
     if (contracts::is_horizontal(from) && from != along && from != contracts::opposite(along)) return;
     const auto neighbor = ctx.block(pos.relative(from));
     // A portal can be in the middle of filling its own rectangle.
-    if (neighbor == portal(Direction::east) || neighbor == portal(Direction::south)) return;
+    if (neighbor == nether_portal(Direction::east) || neighbor == nether_portal(Direction::south)) return;
     if (neighbor.is(BlockType::obsidian) && frame(ctx, pos, along, true)) return;
     ctx.record(TraceKind::level_event, pos, 2001, current.raw());
     set_block(ctx, pos, blocks::air());

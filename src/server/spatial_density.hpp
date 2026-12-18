@@ -29,6 +29,9 @@ public:
     [[nodiscard]] std::vector<double> column(contracts::ChunkPos pos) const;
     // The lower corner of each 4 by 4 by 4 biome cell, in the same order.
     [[nodiscard]] std::vector<double> quart_column(contracts::ChunkPos pos) const;
+    // Include one cell from each adjoining column, keeping the same
+    // vertical extent. A row is six cells wide and starts at x = -4.
+    [[nodiscard]] std::vector<double> quart_window(contracts::ChunkPos pos) const;
 
 private:
     struct Plan;

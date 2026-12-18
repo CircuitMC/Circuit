@@ -35,7 +35,7 @@ CIRCUIT_TEST("checkerboard sources wrap negative indices across square and regio
         const auto& b = **contracts::BundleRegistry::select_for_simulation(id);
         const auto packs = data::DataPacks::load(b, {}, {}).value();
         const auto sample = [&](const std::string& def) {
-            return server::compile_biomes(b, packs, Json::parse(def).value(), Json::parse(channels).value(), 41, 4, 8).value();
+            return server::compile_biomes(b, packs, Json::parse(def).value(), Json::parse(channels).value(), 41, 4, 8).value().field;
         };
         const auto field = sample(grid);
         constexpr std::array cases{ChunkPos{-33, -4}, ChunkPos{-32, -4}, ChunkPos{-1, 0}, ChunkPos{0, 0},
@@ -67,7 +67,7 @@ CIRCUIT_TEST("multi noise biome intervals observe all four vertical quart cells,
         const auto sample = [&](std::string_view source, std::string_view input) {
             return server::compile_biomes(b, packs, Json::parse(source).value(), Json::parse(input).value(), 41, 4, 8);
         };
-        const auto field = sample(regions, router).value();
+        const auto field = sample(regions, router).value().field;
         const auto row = field->column({-1, 0});
         for (int i = 0; i < 1536; ++i) {
             const int y = -64 + i / 16 * 4;
@@ -76,14 +76,14 @@ CIRCUIT_TEST("multi noise biome intervals observe all four vertical quart cells,
         }
         require(!sample(grid, router), "a checkerboard cannot silently ignore extra routing");
         const auto penalty = substitute(regions, "0.125", "0.5");
-        require(sample(penalty, channels).value()->column({0, 0}).front() == 0, "a tie chooses the first point");
+        require(sample(penalty, channels).value().field->column({0, 0}).front() == 0, "a tie chooses the first point");
         const auto swapped = [](std::string value) {
             auto key = substitute(value, R"("depth")", R"("temp")");
             key = substitute(key, R"("humidity")", R"("depth")");
             return substitute(key, R"("temp")", R"("humidity")");
         };
         require(sample(swapped(regions), substitute(channels, R"("vegetation":0)", R"("vegetation":-0.75)"))
-                    .value()->column({0, 0}).front() == 0, "vegetation drives humidity");
+                    .value().field->column({0, 0}).front() == 0, "vegetation drives humidity");
     }
 }
 
@@ -166,9 +166,55 @@ CIRCUIT_TEST("spatial biome rules cannot apply plains to a different preset or g
         require(only->column({0, 0}).front() == 2, "the desert uses sandstone");
         pack.replace(pack.preset, R"({"type":"minecraft:fixed","biome":"minecraft:desert"})",
                      R"({"type":"minecraft:checkerboard","biomes":["minecraft:plains","minecraft:desert"]})");
-        require(!select(), "a mixed transition needs more than the raw quart coordinates");
+        const auto mixed = select().value();
+        const auto east = mixed->column({0, 0});
+        const auto west = mixed->column({-1, 0});
+        require(std::ranges::find(east, 2) != east.end() && std::ranges::find(west, 1) != west.end(),
+                "the material boundary crosses the raw checkerboard in both directions");
+        require(mixed->column({0, 0}) == east && mixed->column({-1, 0}) == west,
+                "neither column depends on the previous paint");
         pack.replace(pack.settings, R"(["minecraft:desert"])", R"(["minecraft:plains","minecraft:desert"])");
         require(select().value()->column({-1, -1}).front() == 2, "the same material applies on both sides");
+    }
+}
+
+CIRCUIT_TEST("biome windows include the exact outer quart from each of eight neighbours") {
+    const auto expr = Json::parse(R"({"type":"minecraft:interpolated","argument":{
+        "type":"minecraft:noise","noise":"lab:value","xz_scale":0.625,"y_scale":0.25}})").value();
+    const server::SpatialDensity::Definitions noises{{"lab:value", R"({"firstOctave":-3,"amplitudes":[1,0.75]})"}};
+    for (int w : {4, 8, 16}) {
+        auto f = server::SpatialDensity::compile(expr, {}, noises, -641, {-64, 384}, w, 8).value();
+        for (ChunkPos p : {ChunkPos{-1, 0}, ChunkPos{256, -128}}) {
+            const auto window = f.quart_window(p);
+            require(window.size() == 96 * 36, "one quart of overlap, no vertical padding");
+            for (int dz = -1; dz <= 1; ++dz) for (int dx = -1; dx <= 1; ++dx) {
+                const auto neighbour = f.quart_column({p.x + dx, p.z + dz});
+                for (int z = 0; z < 4; ++z) for (int x = 0; x < 4; ++x) {
+                    const int u = dx * 4 + x + 1, v = dz * 4 + z + 1;
+                    if (u < 0 || u >= 6 || v < 0 || v >= 6) continue;
+                    for (int y = 0; y < 96; ++y)
+                        require(window[36 * y + 6 * v + u] == neighbour[16 * y + 4 * z + x],
+                                "a neighbouring sample must not move the interpolation lattice");
+                }
+            }
+        }
+        constexpr int edge = contracts::world_border / 16;
+        require(f.quart_window({-edge, edge - 1}).size() == 3456, "no extra chunk requested over the border");
+    }
+}
+
+CIRCUIT_TEST("the spatial biome window agrees with checkerboard cells across both negative edges") {
+    for (auto id : releases) {
+        const auto& b = **contracts::BundleRegistry::select_for_simulation(id);
+        const auto packs = data::DataPacks::load(b, {}, {}).value();
+        auto map = server::compile_biomes(b, packs, Json::parse(grid).value(), Json::parse(channels).value(), 0, 4, 8).value();
+        const auto row = map.window({0, 0});
+        require(row.size() == 3456 && row[0] == 1 && row[1] == 2 && row[6] == 2 && row[7] == 0 &&
+                row[0] == map.field->column({-1, -1})[15] && row.back() == map.field->column({1, 1}).back(),
+                "northwest, north, west, centre and southeast");
+        bool rejected{};
+        try { (void)map.window({INT32_MIN, 0}); } catch (const std::out_of_range&) { rejected = true; }
+        require(rejected, "a window cannot address an invalid centre");
     }
 }
 } // namespace

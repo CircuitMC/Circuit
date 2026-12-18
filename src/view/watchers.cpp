@@ -59,8 +59,8 @@ const std::vector<ChunkPos>& ChunkWatchers::offsets_for(const Observer& observer
 
 ChunkWatchers::ChunkWatchers(const VersionBundle& bundle, std::size_t soft_limit,
                              const std::vector<server::RegistryEntries>* standard, ChunkProjection projection,
-                             std::string_view flat_biome, bool void_preset, gameplay::BiomeField::Handle biomes)
-    : chunks_(bundle, standard, flat_biome, void_preset, std::move(biomes)), wire_(bundle.protocol), protocol_(bundle.protocol), projection_(projection),
+                             std::string_view flat_biome, bool void_preset, gameplay::BiomeField::Handle biomes, bool stored_biomes)
+    : chunks_(bundle, standard, flat_biome, void_preset, std::move(biomes), stored_biomes), wire_(bundle.protocol), protocol_(bundle.protocol), projection_(projection),
       offsets_(bundle.limits.max_ticket_radius + 1), soft_limit_(soft_limit) {
     if (projection_ == ChunkProjection::first_generation && !supports(net::RegistryLayout::minimal))
         throw std::invalid_argument("view: first-generation projection requires a plains world");

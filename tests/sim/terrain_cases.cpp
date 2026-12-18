@@ -2,6 +2,7 @@
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/terrain.hpp>
+#include <circuit/gameplay/flat.hpp>
 #include <array>
 #include <stdexcept>
 
@@ -54,6 +55,26 @@ CIRCUIT_TEST("terrain columns reject incomplete output, unresolved slots and pla
             bool refused{};
             try { (void)src->column({0, 0}); } catch (const std::invalid_argument&) { refused = true; }
             require(refused, "invalid cells");
+        }
+    }
+}
+
+CIRCUIT_TEST("noise terrain can restore source fluids without accepting flowing levels or fluid flat layers") {
+    for (auto game : releases) {
+        const auto& b = **BundleRegistry::select_for_simulation(game);
+        const std::array names{std::string("minecraft:stone"), std::string("minecraft:water"), std::string("minecraft:lava")};
+        const auto columns = [](ChunkPos) { return Source::Cells(volume, 2); };
+        const auto result = Source::create(b, 31, names, columns).value();
+        const auto palette = result->palette();
+        require(palette.size() == 4 && palette[2] == circuit::gameplay::blocks::water_source() &&
+                circuit::gameplay::is_lava_source(palette[3]), "only full sources");
+        for (auto name : {names[1], names[2]}) {
+            const std::array layer{circuit::gameplay::FlatLayer{name, 1}};
+            require(!circuit::gameplay::expand_flat_layers(b, layer), "do not relax the flat generator");
+            const std::array duplicate{name, name};
+            const std::array flowing{name + "[level=1]"};
+            require(!Source::create(b, 0, duplicate, columns) && !Source::create(b, 0, flowing, columns),
+                    "reject duplicate entries and flow variants");
         }
     }
 }

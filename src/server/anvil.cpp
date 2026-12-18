@@ -253,7 +253,8 @@ bool inside_world(ChunkPos pos) {
 // Only actual terrain can supply the edge, never another waiting item.
 bool waiting_item(const gameplay::Entity& e, const std::set<ChunkPos>& terrain, const contracts::WorldShape& shape,
                   std::uint64_t time) {
-    if (e.kind != gameplay::EntityKind::item || e.tick_count || e.returns || gameplay::entity_payload_fault(e) ||
+    if (e.kind != gameplay::EntityKind::item || e.tick_count || e.returns || e.has_item_portal_state() ||
+        gameplay::entity_payload_fault(e) ||
         e.item().age || !gameplay::valid_velocity(e.velocity) || e.piston_tick > time || !contracts::finite(e.piston_push) ||
         std::max({std::abs(e.piston_push.x), std::abs(e.piston_push.y), std::abs(e.piston_push.z)}) > 0.51)
         return false;
@@ -606,6 +607,92 @@ std::expected<void, std::string> read_flat_layers(const Tag& gen, const contract
 
 // Match every stored quart cell with its generator, including sections
 // without blocks. Anvil always uses a local palette, even above 8 entries.
+// Convert named section palettes to a stable column palette. Compare
+// the decoded cells to the generator before retaining an override.
+// Different local palette orders can encode the same biome volume.
+std::expected<gameplay::ColumnBiomes, std::string> import_biomes(
+    const contracts::VersionBundle& bundle, contracts::DimensionId dim, ChunkPos pos, const Tag* sections,
+    std::string_view fallback, const gameplay::BiomeField::Handle& source) {
+    const auto shape = bundle.shape(dim);
+    const auto count = static_cast<std::size_t>(shape.sections());
+    if (!sections || sections->element() != TagType::compound || sections->items().size() < count ||
+        sections->items().size() > count + 2)
+        return std::unexpected("incomplete saved biome sections");
+    std::vector<std::string_view> cells(count * 64);
+    std::vector<bool> seen(count + 2);
+    for (const auto& section : sections->items()) {
+        const auto* y = child(section, "Y", TagType::byte_);
+        if (!y) return std::unexpected("invalid biome section height");
+        const auto index = y->integer() - (shape.min_y >> 4) + 1;
+        if (index < 0 || std::cmp_greater(index, count + 1) || seen[index])
+            return std::unexpected("duplicate or misplaced biome section");
+        seen[index] = true;
+        if (index == 0 || std::cmp_equal(index, count + 1)) {
+            if (section.keys().size() < 2) return std::unexpected("empty section outside biome bounds");
+            for (const auto& key : section.keys()) {
+                if (key == "Y") continue;
+                const auto* light = child(section, key, TagType::byte_array);
+                if ((key != "BlockLight" && key != "SkyLight") || !light || light->array().size() != 2048)
+                    return std::unexpected("invalid section outside biome bounds");
+            }
+            continue;
+        }
+        const auto* data = child(section, "biomes", TagType::compound);
+        const auto* palette = data ? child(*data, "palette", TagType::list) : nullptr;
+        if (!palette || palette->element() != TagType::string || palette->items().empty() || palette->items().size() > 64)
+            return std::unexpected("invalid saved biome palette");
+        const auto& values = palette->items();
+        std::array<std::string_view, 64> names{};
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            names[i] = values[i].text();
+            if (!known_biome(bundle, names[i]) || std::find(names.begin(), names.begin() + i, names[i]) != names.begin() + i)
+                return std::unexpected("unknown or repeated biome in section palette");
+        }
+        auto dest = std::span(cells).subspan(static_cast<std::size_t>(index - 1) * 64, 64);
+        if (values.size() == 1) {
+            if (data->keys().size() != 1) return std::unexpected("unexpected singleton biome data");
+            std::ranges::fill(dest, names[0]);
+            continue;
+        }
+        const auto* words = child(*data, "data", TagType::long_array);
+        const auto bits = std::bit_width(values.size() - 1);
+        const auto stride = std::size_t{64} / bits;
+        if (data->keys().size() != 2 || !words || words->array().size() != 1 + 63 / stride)
+            return std::unexpected("invalid saved biome length");
+        std::size_t n = 0;
+        for (const auto word : words->array()) {
+            auto remaining = static_cast<std::uint64_t>(word);
+            for (std::size_t i = 0; i < stride && n < dest.size(); ++i) {
+                const auto key = remaining & ((std::uint64_t{1} << bits) - 1);
+                if (key >= values.size()) return std::unexpected("invalid saved biome index");
+                dest[n++] = names[key];
+                remaining >>= bits;
+            }
+            if (remaining) return std::unexpected("nonzero biome padding");
+        }
+    }
+    if (std::ranges::find(cells, std::string_view{}) != cells.end())
+        return std::unexpected("missing saved biome section");
+    if (source) {
+        const auto generated = source->column(pos);
+        const auto palette = source->palette();
+        if (std::ranges::equal(cells, generated, {}, {}, [&](auto i) { return std::string_view{palette[i]}; }))
+            return gameplay::ColumnBiomes{};
+    } else if (std::ranges::all_of(cells, [&](auto key) { return key == fallback; })) {
+        return gameplay::ColumnBiomes{};
+    }
+    std::set<std::string_view> distinct(cells.begin(), cells.end());
+    if (distinct.size() > 256) return std::unexpected("too many saved biomes");
+    std::vector<std::string> keys(distinct.begin(), distinct.end());
+    gameplay::BiomeField::Cells indices;
+    if (keys.size() > 1) {
+        indices.reserve(cells.size());
+        for (const auto key : cells)
+            indices.push_back(static_cast<std::uint8_t>(std::ranges::lower_bound(keys, key) - keys.begin()));
+    }
+    return gameplay::ColumnBiomes::create(dim, std::move(keys), std::move(indices));
+}
+
 bool same_biomes(const Tag& data, const Tag& palette, const gameplay::BiomeField& source,
                  std::span<const std::uint8_t, 64> expected) {
     const auto count = palette.items().size();
@@ -643,7 +730,7 @@ bool same_biomes(const Tag& data, const Tag& palette, const gameplay::BiomeField
     return position == expected.size();
 }
 
-Tag biome_section(const gameplay::BiomeField& source, std::span<const std::uint8_t, 64> cells) {
+Tag biome_section(std::span<const std::string> source, std::span<const std::uint8_t, 64> cells) {
     auto data = Tag::compound();
     auto palette = Tag::list(TagType::string);
     std::array<std::uint8_t, 256> slots{};
@@ -652,7 +739,7 @@ Tag biome_section(const gameplay::BiomeField& source, std::span<const std::uint8
     for (std::size_t i = 0; i < cells.size(); ++i) {
         auto& slot = slots[cells[i]];
         if (!slot) {
-            palette.push(Tag::string(source.palette()[cells[i]]));
+            palette.push(Tag::string(source[cells[i]]));
             slot = ++count;
         }
         indices[i] = slot - 1;
@@ -813,6 +900,9 @@ public:
     }
 
     std::expected<ImportResult, std::string> run(const fs::path& source) {
+        if (options_.read_dimensions &&
+            (!options_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
+            return std::unexpected("dimension import requires v15 and a world namespace");
         if (options_.read_tick_targets && (!options_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
             return std::unexpected("precise scheduled targets require v15 and a world namespace");
         if (options_.entity_namespace == entity::Uuid{} ||
@@ -824,8 +914,9 @@ public:
             if (auto ok = check_scoreboard(source / "data" / "scoreboard.dat"); !ok) return std::unexpected(ok.error());
         if (auto ok = read_regions(source / "region", false); !ok) return std::unexpected(ok.error());
         if (auto ok = read_regions(source / "entities", true); !ok) return std::unexpected(ok.error());
-        for (const auto& [dir, name] : {std::pair{"DIM-1", "the_nether"}, std::pair{"DIM1", "the_end"}}) {
-            if (auto ok = check_dimension(source, dir, name); !ok) return std::unexpected(ok.error());
+        if (!options_.read_dimensions) {
+            for (const auto& [dir, name] : {std::pair{"DIM-1", "the_nether"}, std::pair{"DIM1", "the_end"}})
+                if (auto ok = check_dimension(source, dir, name); !ok) return std::unexpected(ok.error());
         }
         auto forced = read_forced_chunks(source, "data/chunks.dat");
         if (!forced) return std::unexpected(forced.error());
@@ -837,13 +928,11 @@ public:
         if (fs::exists(source / "data"))
             note("saved data other than forced chunks, random sequences and maps (raids, scoreboards, world border) is not imported");
         note("light and heightmaps are not imported");
-        // Containers that lost their data to unsupported content still need a block entity.
-        for (const auto& [pos, raw] : result_.state.level(contracts::DimensionId::overworld).blocks) {
-            const auto s = BlockState::decode(raw).value();
-            if (gameplay::has_block_entity(s.type()) && !block_entities_.contains(pos)) {
-                block_entities_.emplace(pos, BlockEntity{s.type(), 0, std::vector<contracts::ItemStack>(gameplay::container_size(s.type())), 0});
-                ++created_block_entities_;
-            }
+        result_.state.next_entity_id = 1;
+        finish_level();
+        if (options_.read_dimensions) {
+            if (auto ok = read_extra_level(source, "DIM-1", contracts::DimensionId::the_nether); !ok) return std::unexpected(ok.error());
+            if (auto ok = read_extra_level(source, "DIM1", contracts::DimensionId::the_end); !ok) return std::unexpected(ok.error());
         }
         if (created_block_entities_ > 0) note(std::format("{} block entities were missing and were created empty", created_block_entities_));
         if (!report().unsupported.empty() && options_.unsupported == Unsupported::reject) {
@@ -865,6 +954,42 @@ private:
     ImportReport& report() { return result_.report; }
     void note(std::string text) { report().notes.push_back(std::move(text)); }
     void unsupported(const std::string& kind, std::size_t n = 1) { report().unsupported[kind] += n; }
+
+    // Region coordinates, scheduled job keys and container indices
+    // are local to one dimension. UUIDs, the chunk budget and generated
+    // entity IDs stay shared across the complete import.
+    std::expected<void, std::string> read_extra_level(const fs::path& source, const fs::path& relative,
+                                                       contracts::DimensionId dimension) {
+        const auto dir = source / relative;
+        try {
+            if (!fs::exists(fs::symlink_status(dir))) return {};
+            if (!fs::is_directory(dir)) return std::unexpected("expected dimension directory " + dir.string());
+            for (const auto* area : {"region", "entities", "poi", "data"}) {
+                const auto path = dir / area;
+                if (!fs::exists(fs::symlink_status(path))) continue;
+                if (!fs::is_directory(path)) return std::unexpected("expected directory " + path.string());
+                if (std::string_view(area) == "data") continue;
+                for (const auto& file : fs::directory_iterator(path)) {
+                    if (!region_coords(file.path().filename().string())) continue;
+                    if (!file.is_regular_file()) return std::unexpected("expected region file " + file.path().string());
+                }
+            }
+            auto forced = read_forced_chunks(source, relative / "data" / "chunks.dat");
+            if (!forced) return std::unexpected(forced.error());
+            for (auto pos : *forced) report().other_forced.push_back({dimension, pos});
+            dimension_ = dimension;
+            if (auto ok = read_regions(dir / "region", false); !ok) return ok;
+            if (auto ok = read_regions(dir / "entities", true); !ok) return ok;
+            const auto file = dir / "data" / "random_sequences.dat";
+            if (fs::exists(file))
+                if (auto ok = read_sequences(file); !ok) return ok;
+            if (fs::is_directory(dir / "poi")) note(relative.string() + " point-of-interest caches are rebuilt from blocks");
+            finish_level();
+            return {};
+        } catch (const fs::filesystem_error& e) {
+            return std::unexpected(std::format("cannot inspect {}: {}", dir.string(), e.what()));
+        }
+    }
 
     std::expected<void, std::string> check_dimension(const fs::path& source, const fs::path& dir, std::string_view name) {
         const auto root = source / dir;
@@ -1040,8 +1165,12 @@ private:
                 }
             }
         }
-        result_.state.sequence_settings = {static_cast<std::int32_t>(*salt), *world != 0, *name != 0};
-        auto& level = result_.state.level(contracts::DimensionId::overworld).sequences;
+        const decltype(result_.state.sequence_settings) settings{static_cast<std::int32_t>(*salt), *world != 0, *name != 0};
+        if (have_sequence_settings_ && result_.state.sequence_settings != settings)
+            return fail("different random sequence settings across dimensions");
+        result_.state.sequence_settings = settings;
+        have_sequence_settings_ = true;
+        auto& level = result_.state.level(dimension_).sequences;
         level.assign(sequences.begin(), sequences.end());
         return {};
     }
@@ -1278,7 +1407,7 @@ private:
         std::ranges::sort(files);
         if (std::ranges::adjacent_find(files, [](const auto& a, const auto& b) { return a.first == b.first; }) != files.end())
             return std::unexpected("duplicate region coordinates in " + dir.string());
-        const auto mode = !entities && (external_ || report().flat_biome != plains) ? NbtFile::flat_biomes : NbtFile::general;
+        const auto mode = !entities && (options_.read_dimensions || external_ || report().flat_biome != plains) ? NbtFile::flat_biomes : NbtFile::general;
         for (const auto& [rc, path] : files) {
             auto chunks = read_region(path, rc.first, rc.second, options_.max_chunk_bytes, mode);
             if (!chunks) return std::unexpected(chunks.error());
@@ -1327,16 +1456,27 @@ private:
             return {};
         }
         const auto* sections = child(root, "sections", TagType::list);
-        if (external_ || report().flat_biome != plains) {
-            if (auto ok = check_biomes(sections, bundle_.world, report().flat_biome, biomes_, c.pos); !ok)
+        gameplay::ColumnBiomes saved_biomes;
+        const bool primary = dimension_ == contracts::DimensionId::overworld;
+        const bool has_biomes = sections && std::ranges::any_of(sections->items(), [](const Tag& section) {
+            return section.type() == TagType::compound && section.find("biomes");
+        });
+        if (options_.read_dimensions && (!primary || has_biomes || external_ || report().flat_biome != plains)) {
+            const auto fallback = primary ? std::string_view{report().flat_biome} :
+                dimension_ == contracts::DimensionId::the_nether ? "minecraft:nether_wastes" : "minecraft:the_end";
+            auto parsed = import_biomes(bundle_, dimension_, c.pos, sections, fallback, primary ? biomes_ : nullptr);
+            if (!parsed) return std::unexpected(where + ": " + parsed.error());
+            saved_biomes = std::move(*parsed);
+        } else if (external_ || report().flat_biome != plains) {
+            if (auto ok = check_biomes(sections, bundle_.shape(dimension_), report().flat_biome, biomes_, c.pos); !ok)
                 return std::unexpected(where + ": " + ok.error());
         }
         ++report().chunks;
         imported_.insert(c.pos);
         // read_tick converts each relative delay to a tick on this clock.
         // The first load shifts only the time elapsed since import.
-        result_.state.level(contracts::DimensionId::overworld).chunks.push_back(
-            {.pos = c.pos, .level = gameplay::ChunkLevel::unloaded, .saved_at = time_});
+        result_.state.level(dimension_).chunks.push_back(
+            {.pos = c.pos, .level = gameplay::ChunkLevel::unloaded, .saved_at = time_, .biomes = std::move(saved_biomes)});
         if (sections)
             for (const auto& s : sections->items())
                 if (s.type() == TagType::compound)
@@ -1364,8 +1504,8 @@ private:
         const auto* states = child(s, "block_states", TagType::compound);
         if (!states) return {}; // light-only sections above and below the world
         const auto y = integer(s, "Y");
-        const auto min_section = bundle_.world.min_y >> 4;
-        if (!y || *y < min_section || *y >= min_section + bundle_.world.sections())
+        const auto min_section = bundle_.shape(dimension_).min_y >> 4;
+        if (!y || *y < min_section || *y >= min_section + bundle_.shape(dimension_).sections())
             return std::unexpected(std::format("{}: section outside the world height", where));
         const auto* palette = child(*states, "palette", TagType::list);
         if (!palette || palette->items().empty() || palette->items().size() > 4096)
@@ -1406,7 +1546,7 @@ private:
         for (std::size_t i = 0; i < 4096; ++i) {
             const auto s = *mapped[index[i]];
             if (s == gameplay::blocks::air()) continue;
-            result_.state.level(contracts::DimensionId::overworld).blocks.push_back({BlockPos{chunk.x * 16 + static_cast<std::int32_t>(i & 15),
+            result_.state.level(dimension_).blocks.push_back({BlockPos{chunk.x * 16 + static_cast<std::int32_t>(i & 15),
                                                      static_cast<std::int32_t>(*y) * 16 + static_cast<std::int32_t>(i >> 8),
                                                      chunk.z * 16 + static_cast<std::int32_t>((i >> 4) & 15)},
                                             s.raw()});
@@ -1417,7 +1557,7 @@ private:
 
     std::optional<BlockState> block_at(BlockPos p) const {
         // Blocks of the current chunk were appended last; search from the end.
-        for (auto it = result_.state.level(contracts::DimensionId::overworld).blocks.rbegin(); it != result_.state.level(contracts::DimensionId::overworld).blocks.rend(); ++it) {
+        for (auto it = result_.state.level(dimension_).blocks.rbegin(); it != result_.state.level(dimension_).blocks.rend(); ++it) {
             if (contracts::chunk_of(it->first) != contracts::chunk_of(p)) break;
             if (it->first == p) return BlockState::decode(it->second).value();
         }
@@ -1660,7 +1800,7 @@ private:
             }
         }
         if (leaves || target_id) {
-            if (!bundle_.world.contains_y(pos.y)) return std::unexpected(std::format("{}: scheduled target outside the world", where));
+            if (!bundle_.shape(dimension_).contains_y(pos.y)) return std::unexpected(std::format("{}: scheduled target outside the world", where));
             const auto priority = integer(t, "p");
             if (!std::in_range<std::int32_t>(*delay) || *delay < -static_cast<std::int64_t>(time_) ||
                 (t.find("p") && (!priority || !std::in_range<std::int8_t>(*priority))))
@@ -1677,7 +1817,7 @@ private:
                                   static_cast<std::int8_t>(std::clamp<std::int64_t>(integer(t, "p").value_or(0), -128, 127)),
                                   next_suborder_++, target_id}};
         if (!tick_keys_.insert({static_cast<int>(p.list), pos, *type, target_id}).second) return {};
-        result_.state.level(contracts::DimensionId::overworld).ticks.push_back(p);
+        result_.state.level(dimension_).ticks.push_back(p);
         ++report().scheduled_ticks;
         return {};
     }
@@ -1816,16 +1956,23 @@ private:
                 };
                 out.item().health = counter("Health", bundle_.protocol == 769 ? 0 : gameplay::item_health);
                 out.item().fire = counter("Fire", 0);
-                for (const auto field : {"Invulnerable", "PortalCooldown"})
-                    if (e.find(field) && integer(e, field) != 0)
-                        unsupported(std::format("item entity with {}", field));
+                if (e.find("Invulnerable") && integer(e, "Invulnerable") != 0)
+                    unsupported("item entity with Invulnerable");
+                if (const auto* value = e.find("PortalCooldown")) {
+                    const auto ticks = integer(e, "PortalCooldown");
+                    if (options_.entity_namespace && bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+                        if (value->type() != TagType::int_ || !ticks || *ticks < 0 || !imported_.contains(c.pos)) {
+                            if (ticks != 0 || value->type() != TagType::int_) unsupported("item entity with PortalCooldown");
+                        } else out.item().portal.cooldown = static_cast<std::int32_t>(*ticks);
+                    } else if (ticks != 0) unsupported("item entity with PortalCooldown");
+                }
             }
             if (e.find("Passengers")) unsupported("entity passengers");
             // Checked before conversion: inside the border, and no further below or
             // above the world than the rules let entities fall or fly.
             out.position = {(*pos)[0], (*pos)[1], (*pos)[2]};
-            if (!contracts::within_border(out.position) || out.position.y < bundle_.world.min_y - 64.0 ||
-                out.position.y >= bundle_.world.min_y + bundle_.world.height + 4096.0) {
+            if (!contracts::within_border(out.position) || out.position.y < bundle_.shape(dimension_).min_y - 64.0 ||
+                out.position.y >= bundle_.shape(dimension_).min_y + bundle_.shape(dimension_).height + 4096.0) {
                 unsupported("entity outside the world");
                 continue;
             }
@@ -1846,7 +1993,7 @@ private:
                     stored->array()[0] != owner.x || stored->array()[1] != owner.z ||
                     integer(e, "Age") != 0 || !motion || (e.find(fall_key) && !fell) ||
                     (e.find("PickupDelay") && (!delay || *delay < 0 || *delay > 32767)) ||
-                    !uuid || *uuid == entity::Uuid{} || !waiting_item(out, imported_, bundle_.world, time_)) {
+                    !uuid || *uuid == entity::Uuid{} || !waiting_item(out, imported_, bundle_.shape(dimension_), time_)) {
                     unsupported("entity outside the imported chunks");
                     continue;
                 }
@@ -1871,11 +2018,17 @@ private:
         return {};
     }
 
-    void finish() {
-        // Everything imported is the overworld's.
+    void finish_level() {
         auto& s = result_.state;
-        auto& l = s.level(contracts::DimensionId::overworld);
-        s.time = time_;
+        auto& l = s.level(dimension_);
+        // Containers that lost their data to unsupported content still need a block entity.
+        for (const auto& [pos, raw] : l.blocks) {
+            const auto s = BlockState::decode(raw).value();
+            if (gameplay::has_block_entity(s.type()) && !block_entities_.contains(pos)) {
+                block_entities_.emplace(pos, BlockEntity{s.type(), 0, std::vector<contracts::ItemStack>(gameplay::container_size(s.type())), 0});
+                ++created_block_entities_;
+            }
+        }
         l.next_suborder = next_suborder_;
         std::uint64_t order = 0;
         for (auto& [pos, be] : block_entities_) {
@@ -1883,20 +2036,28 @@ private:
             l.block_entities.push_back({pos, std::move(be)});
         }
         l.next_block_entity_order = order;
-        std::uint64_t id = 1;
         for (auto& e : entities_) {
-            e.id = contracts::EntityId{id++};
-            l.entities.push_back(e);
+            e.id = contracts::EntityId{s.next_entity_id++};
+            l.entities.push_back(std::move(e));
         }
-        report().entities = entities_.size();
-        s.next_entity_id = id;
+        report().entities += entities_.size();
         if (l.chunks.empty() && !l.sequences.empty()) {
             // Named streams alone retain an otherwise absent level. Its
             // unrelated generators must still start as on first activation.
-            constexpr auto overworld = contracts::DimensionId::overworld;
-            l.random = gameplay::initial_level_random(report().seed, overworld, {}).state();
-            l.random_tick = gameplay::initial_random_tick(report().seed, overworld, {});
+            l.random = gameplay::initial_level_random(report().seed, dimension_, {}).state();
+            l.random_tick = gameplay::initial_random_tick(report().seed, dimension_, {});
         }
+        imported_.clear();
+        terrain_slots_.clear();
+        block_entities_.clear();
+        entities_.clear();
+        tick_keys_.clear();
+        next_suborder_ = 0;
+    }
+
+    void finish() {
+        auto& s = result_.state;
+        s.time = time_;
         gameplay::canonicalize(s);
         if (proto_chunks_ > 0) note(std::format("{} chunks with incomplete generation were skipped", proto_chunks_));
         if (post_processing_ > 0) note(std::format("{} chunks had pending post-processing updates, which are dropped", post_processing_));
@@ -1912,6 +2073,8 @@ private:
     const WorldgenSource* external_;
     gameplay::BiomeField::Handle biomes_;
     ImportResult result_;
+    contracts::DimensionId dimension_{contracts::DimensionId::overworld};
+    bool have_sequence_settings_{};
     std::uint64_t time_{};
     std::set<ChunkPos> imported_;
     std::map<ChunkPos, std::bitset<1024>> terrain_slots_;
@@ -1929,58 +2092,24 @@ private:
 
 class Exporter {
 public:
-    // The overworld's state; other levels are refused in run().
     Exporter(const WorldDump& state, const contracts::VersionBundle& bundle, const ExportOptions& options,
-             std::optional<ExperimentIdentity> experiment, const WorldgenSource* external)
-        : world_(state), state_(state.overworld()), bundle_(bundle), options_(options),
+             std::optional<ExperimentIdentity> experiment, const WorldgenSource* external,
+             contracts::DimensionId dimension = contracts::DimensionId::overworld)
+        : world_(state), state_(state.level(dimension)), bundle_(bundle), options_(options),
           content_(bundle, options.components), external_(external) {
         report_.experiment = std::move(experiment);
-        for (const auto& [p, raw] : state_.blocks) blocks_.emplace(p, BlockState::decode(raw).value());
+        for (const auto& [p, raw] : state_.blocks) {
+            const auto state = BlockState::decode(raw);
+            if (!state) throw std::invalid_argument("invalid block state in exported column");
+            blocks_.emplace(p, *state);
+        }
     }
 
     std::expected<ExportReport, std::string> run(const fs::path& target) {
         if (!world_.bossbars.empty()) return std::unexpected("Anvil cannot preserve global boss bars");
         if (!world_.scores.empty()) return std::unexpected("Anvil cannot preserve a global scoreboard");
-        for (const auto& l : world_.levels)
-            if (l.dimension != contracts::DimensionId::overworld)
-                return std::unexpected(std::format("the world has state in {}; Anvil export writes the overworld only yet",
-                                                   contracts::dimension_name(l.dimension)));
-        for (const auto& chunk : state_.chunks)
-            if (!inside_world(chunk.pos)) return std::unexpected("cannot export a chunk outside the world");
-        for (const auto& entity : state_.entities) {
-            // Only the dropped-item writer handles a versioned extension.
-            const auto rules = entity.kind == gameplay::EntityKind::item && bundle_.rules
-                ? bundle_.rules->id : std::string_view{};
-            if (!entity.has_active_kind(rules)) return std::unexpected("cannot export an invalid or inactive entity kind");
-            if (entity.has_item_portal_state()) return std::unexpected("Anvil cannot preserve item portal state");
-            if (entity.command_summoned_item()) return std::unexpected("Anvil cannot preserve a command item origin");
-            if (entity.gravity_free_item() && (!world_.entity_namespace || !entity.supports_item_origin(bundle_) ||
-                                               !gameplay::valid_velocity(entity.velocity) || gameplay::entity_payload_fault(entity)))
-                return std::unexpected("cannot export an invalid item gravity state");
-            if (!contracts::within_border(entity.position)) return std::unexpected("cannot export an entity outside the world");
-            if (entity.kind == gameplay::EntityKind::item && (!entity.matches_kind() || !entity.item().rotation.finite()))
-                return std::unexpected("invalid item rotation");
-        }
-        for (const auto& [pos, be] : state_.block_entities)
-            if (!be.valid_cooldown(bundle_.rules && contracts::has_player_rules(bundle_.rules->id)) ||
-                (be.cooldown < 0 && !at(pos).is(BlockType::hopper)))
-                return std::unexpected("invalid block entity cooldown");
-        for (const auto& [list, tick] : state_.ticks) {
-            if (tick.registry_target) {
-                if (!world_.entity_namespace || !gameplay::valid_tick_target(bundle_, list, tick) ||
-                    !contracts::within_border(tick.pos) || !bundle_.world.contains_y(tick.pos.y))
-                    return std::unexpected("invalid precise scheduled target");
-            } else if (list == contracts::TickList::block && tick.block == BlockType::other &&
-                       bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
-                return std::unexpected("cannot recover the original registry name of a historical scheduled tick");
-            }
-        }
-        if (!state_.block_events.empty())
-            return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
-        if (options_.forced_chunks.size() > ImportOptions{}.max_chunks)
-            return std::unexpected("data/chunks.dat: too many forced chunks for default import");
-        if (auto valid = check_forced_chunks(options_.forced_chunks, bundle_.limits); !valid)
-            return std::unexpected("data/chunks.dat: " + valid.error());
+        if (auto ok = check_dimensions(); !ok) return std::unexpected(ok.error());
+        if (auto ok = validate_level(); !ok) return std::unexpected(ok.error());
         // SpawnY counts from the player's feet, one block above the ground.
         if (!std::isfinite(options_.spawn_angle) || (options_.void_preset && options_.spawn_angle != 0.f))
             return std::unexpected("invalid SpawnAngle");
@@ -2015,6 +2144,7 @@ public:
             return std::unexpected(std::format("cannot create {}", partial.string()));
         }
         auto ok = write_all(partial);
+        if (ok && options_.write_dimensions) ok = write_extra_levels(partial);
         if (ok) {
             fs::rename(partial, target, ec);
             if (ec) ok = std::unexpected(std::format("cannot rename {} to {}: {}", partial.string(), target.string(), ec.message()));
@@ -2030,6 +2160,132 @@ private:
     BlockState at(BlockPos p) const {
         const auto it = blocks_.find(p);
         return it == blocks_.end() ? gameplay::blocks::air() : it->second;
+    }
+
+    std::expected<void, std::string> check_dimensions() const {
+        if (!options_.write_dimensions) {
+            if (!options_.other_forced.empty()) return std::unexpected("dimension tickets require dimension export");
+            for (const auto& level : world_.levels)
+                if (level.dimension != contracts::DimensionId::overworld)
+                    return std::unexpected(std::format("the world has state in {}; Anvil export writes the overworld only yet",
+                                                       contracts::dimension_name(level.dimension)));
+            return {};
+        }
+        if (!world_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules)
+            return std::unexpected("dimension export requires v15 and a world namespace");
+        std::optional<contracts::ChunkKey> previous;
+        for (const auto& key : options_.other_forced) {
+            if ((key.dimension != contracts::DimensionId::the_nether && key.dimension != contracts::DimensionId::the_end) ||
+                (previous && *previous >= key))
+                return std::unexpected("invalid or unordered forced chunks outside the overworld");
+            previous = key;
+        }
+        std::set<contracts::DimensionId> seen;
+        std::set<contracts::EntityId> ids;
+        std::size_t count{};
+        for (const auto& level : world_.levels) {
+            if (std::ranges::find(contracts::level_order, level.dimension) == contracts::level_order.end() ||
+                !seen.insert(level.dimension).second)
+                return std::unexpected("invalid or duplicate dimension");
+            std::set<ChunkPos> owners;
+            for (const auto& c : level.chunks) owners.insert(c.pos);
+            for (const auto& e : level.entities) {
+                if (!e.id.value || e.id.value >= world_.next_entity_id || !ids.insert(e.id).second)
+                    return std::unexpected("invalid or duplicate entity id across dimensions");
+                owners.insert(contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z})));
+            }
+            if (owners.size() > ImportOptions{}.max_chunks - count)
+                return std::unexpected("too many chunks for default import across dimensions");
+            count += owners.size();
+        }
+        return {};
+    }
+
+    // The dimension folders share one staging directory with level.dat.
+    // Each uses its own chunk coordinates, palette, forced tickets and
+    // sequence table. Only the overworld writer emits global saved data.
+    std::expected<void, std::string> write_extra_levels(const fs::path& root) {
+        for (const auto dim : {contracts::DimensionId::the_nether, contracts::DimensionId::the_end}) {
+            const bool nether = dim == contracts::DimensionId::the_nether;
+            auto opts = options_;
+            opts.forced_chunks.clear();
+            for (auto key : options_.other_forced)
+                if (key.dimension == dim) opts.forced_chunks.push_back(key.pos);
+            if (opts.forced_chunks.empty() && std::ranges::none_of(world_.levels, [&](const auto& l) {
+                    return l.dimension == dim;
+                })) continue;
+            const auto dir = root / (nether ? "DIM-1" : "DIM1");
+            opts.flat_biome = nether ? "minecraft:nether_wastes" : "minecraft:the_end";
+            Exporter child(world_, bundle_, opts, {}, nullptr, dim);
+            if (auto ok = child.validate_level(); !ok) return ok;
+            std::error_code ec;
+            if (!fs::create_directory(dir, ec) || !fs::create_directory(dir / "region", ec) ||
+                !fs::create_directory(dir / "entities", ec) || !fs::create_directory(dir / "data", ec))
+                return std::unexpected(std::format("cannot create {}", dir.string()));
+            if (auto ok = child.write_all(dir); !ok)
+                return std::unexpected(std::format("{}: {}", contracts::dimension_name(dim), ok.error()));
+            const auto& report = child.report_;
+            report_.chunks += report.chunks;
+            report_.regions += report.regions;
+            report_.entities += report.entities;
+            report_.block_entities += report.block_entities;
+            report_.scheduled_ticks += report.scheduled_ticks;
+            for (const auto& note : report.notes)
+                report_.notes.push_back(std::format("{}: {}", contracts::dimension_name(dim), note));
+        }
+        return {};
+    }
+
+    std::expected<void, std::string> validate_level() const {
+        for (const auto& chunk : state_.chunks)
+            if (!inside_world(chunk.pos)) return std::unexpected("cannot export a chunk outside the world");
+        for (const auto& entity : state_.entities) {
+            // Only the dropped-item writer handles a versioned extension.
+            const auto rules = entity.kind == gameplay::EntityKind::item && bundle_.rules
+                ? bundle_.rules->id : std::string_view{};
+            if (!entity.has_active_kind(rules)) return std::unexpected("cannot export an invalid or inactive entity kind");
+            // Only the signed nonnegative cooldown has a native Anvil
+            // field. A pending crossing also needs a source and direction.
+            if (entity.has_item_portal_state() &&
+                (rules != contracts::portal_rules || !world_.entity_namespace || entity.item().portal.waiting() ||
+                 gameplay::entity_payload_fault(entity)))
+                return std::unexpected("Anvil cannot preserve item portal state");
+            if (entity.command_summoned_item()) return std::unexpected("Anvil cannot preserve a command item origin");
+            if (entity.gravity_free_item() && (!world_.entity_namespace || !entity.supports_item_origin(bundle_) ||
+                                               !gameplay::valid_velocity(entity.velocity) || gameplay::entity_payload_fault(entity)))
+                return std::unexpected("cannot export an invalid item gravity state");
+            if (!contracts::within_border(entity.position)) return std::unexpected("cannot export an entity outside the world");
+            if (entity.kind == gameplay::EntityKind::item && (!entity.matches_kind() || !entity.item().rotation.finite()))
+                return std::unexpected("invalid item rotation");
+        }
+        for (const auto& [pos, be] : state_.block_entities)
+            if (!be.valid_cooldown(bundle_.rules && contracts::has_player_rules(bundle_.rules->id)) ||
+                (be.cooldown < 0 && !at(pos).is(BlockType::hopper)))
+                return std::unexpected("invalid block entity cooldown");
+        for (const auto& [list, tick] : state_.ticks) {
+            if (tick.registry_target) {
+                if (!world_.entity_namespace || !gameplay::valid_tick_target(bundle_, list, tick) ||
+                    !contracts::within_border(tick.pos) || !bundle_.shape(state_.dimension).contains_y(tick.pos.y))
+                    return std::unexpected("invalid precise scheduled target");
+            } else if (list == contracts::TickList::block && tick.block == BlockType::other &&
+                       bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+                return std::unexpected("cannot recover the original registry name of a historical scheduled tick");
+            }
+        }
+        if (!state_.block_events.empty())
+            return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
+        if (options_.forced_chunks.size() > ImportOptions{}.max_chunks)
+            return std::unexpected("data/chunks.dat: too many forced chunks for default import");
+        if (auto valid = check_forced_chunks(options_.forced_chunks, bundle_.limits); !valid)
+            return std::unexpected("data/chunks.dat: " + valid.error());
+        for (const auto& chunk : state_.chunks) {
+            if (!chunk.biomes) continue;
+            if (!options_.write_dimensions || !chunk.biomes.accepts(state_.dimension))
+                return std::unexpected("stored biome palette requires a matching dimension");
+            for (const auto& id : chunk.biomes.palette())
+                if (!known_biome(bundle_, id)) return std::unexpected("unknown stored biome " + id);
+        }
+        return {};
     }
 
     std::expected<void, std::string> write_all(const fs::path& dir) {
@@ -2062,7 +2318,7 @@ private:
             const auto [it, first] = entities.try_emplace(owner);
             if (!ids.insert(e.id).second) return std::unexpected("duplicate entity id");
             if (!terrain.contains(owner)) {
-                if (!e.id.value || e.id.value >= world_.next_entity_id || !waiting_item(e, terrain, bundle_.world, world_.time))
+                if (!e.id.value || e.id.value >= world_.next_entity_id || !waiting_item(e, terrain, bundle_.shape(state_.dimension), world_.time))
                     return std::unexpected(std::format("entity outside the exported chunks at [{}, {}]", owner.x, owner.z));
                 if (first && ++counted > ImportOptions{}.max_chunks)
                     return std::unexpected("too many chunks for default import with waiting items");
@@ -2075,7 +2331,9 @@ private:
         for (const auto& b : state_.blocks) {
             const auto owner = blocks.find(contracts::chunk_of(b.first));
             if (owner == blocks.end()) return std::unexpected("block outside the exported chunks");
-            if (!bundle_.world.contains_y(b.first.y)) return std::unexpected("block outside the overworld height");
+            if (!bundle_.shape(state_.dimension).contains_y(b.first.y))
+                return std::unexpected(state_.dimension == contracts::DimensionId::overworld
+                    ? "block outside the overworld height" : "block outside the dimension height");
             owner->second.push_back(&b);
         }
         for (const auto& c : state_.chunks) {
@@ -2098,11 +2356,14 @@ private:
             if (auto ok = write_region(dir / "entities" / std::format("r.{}.{}.mca", rc.first, rc.second), chunks); !ok) return ok;
         report_.regions = regions.size();
         report_.notes.push_back("lighting is left for the game to compute");
-        if (biomes_) report_.notes.push_back("biomes follow the selected custom generator");
+        if (std::ranges::any_of(state_.chunks, [](const auto& c) { return bool(c.biomes); }))
+            report_.notes.push_back("stored biome cells override the dimension's default source");
+        else if (biomes_) report_.notes.push_back("biomes follow the selected custom generator");
         else report_.notes.push_back("biomes are written as " + options_.flat_biome);
         if (auto ok = write_file(dir / "data" / "random_sequences.dat", gzip(named_nbt(sequences_tag()))); !ok) return ok;
         if (!options_.forced_chunks.empty())
             if (auto ok = write_file(dir / "data" / "chunks.dat", gzip(named_nbt(forced_chunks_tag()))); !ok) return ok;
+        if (state_.dimension != contracts::DimensionId::overworld) return {};
         // Maps as the official servers save them, defaults left out.
         if (world_.last_map_id >= 0) {
             auto counts = Tag::compound();
@@ -2216,7 +2477,7 @@ private:
         // Pending ticks in an unloaded column stopped counting down at saved_at.
         const auto clock = chunk.level == gameplay::ChunkLevel::unloaded ? chunk.saved_at : world_.time;
         auto root = Tag::compound();
-        const auto min_section = bundle_.world.min_y >> 4;
+        const auto min_section = bundle_.shape(state_.dimension).min_y >> 4;
         root.set("DataVersion", Tag::int_(bundle_.data_version));
         root.set("xPos", Tag::int_(pos.x));
         root.set("zPos", Tag::int_(pos.z));
@@ -2235,20 +2496,24 @@ private:
             const auto s = BlockState::decode(b->second).value();
             const auto id = display_state_id(s, look, b->first);
             sec[contracts::section_local_index(b->first)] = id + 1;
-            maps.add(b->first, bundle_.world.min_y, infos_[static_cast<std::size_t>(id)]);
+            maps.add(b->first, bundle_.shape(state_.dimension).min_y, infos_[static_cast<std::size_t>(id)]);
         }
-        root.set("Heightmaps", maps.encode(static_cast<unsigned>(bundle_.world.height)));
-        const auto cells = biomes_ ? biomes_->column(pos) : gameplay::BiomeField::Cells{};
+        root.set("Heightmaps", maps.encode(static_cast<unsigned>(bundle_.shape(state_.dimension).height)));
+        const auto generated = !chunk.biomes && biomes_ ? biomes_->column(pos) : gameplay::BiomeField::Cells{};
+        const auto cells = chunk.biomes ? chunk.biomes.cells() : std::span<const std::uint8_t>(generated);
         auto list = Tag::list(TagType::compound);
-        for (std::int32_t y = min_section; y < min_section + bundle_.world.sections(); ++y) {
+        for (std::int32_t y = min_section; y < min_section + bundle_.shape(state_.dimension).sections(); ++y) {
             auto section = Tag::compound();
             section.set("Y", Tag::byte(static_cast<std::int8_t>(y)));
             std::array<std::int32_t, 4096> ids{};
             if (const auto it = sections.find(y); it != sections.end()) ids = it->second;
             section.set("block_states", block_states(ids));
-            if (biomes_) {
-                const auto slice = std::span(cells).subspan(static_cast<std::size_t>(y - min_section) * 64).first<64>();
-                section.set("biomes", biome_section(*biomes_, slice));
+            if (chunk.biomes || biomes_) {
+                const auto palette = chunk.biomes ? chunk.biomes.palette() : biomes_->palette();
+                static constexpr std::array<std::uint8_t, 64> zeros{};
+                const auto slice = cells.empty() ? std::span(zeros) :
+                    cells.subspan(static_cast<std::size_t>(y - min_section) * 64).first<64>();
+                section.set("biomes", biome_section(palette, slice));
             } else {
                 auto biomes = Tag::compound();
                 auto biome_palette = Tag::list(TagType::string);
@@ -2310,7 +2575,7 @@ private:
         root.set("block_ticks", std::move(block_ticks));
         root.set("fluid_ticks", std::move(fluid_ticks));
         auto post = Tag::list(TagType::list);
-        for (std::int32_t i = 0; i < bundle_.world.sections(); ++i) post.push(Tag::list(TagType::end));
+        for (std::int32_t i = 0; i < bundle_.shape(state_.dimension).sections(); ++i) post.push(Tag::list(TagType::end));
         root.set("PostProcessing", std::move(post));
         auto structures = Tag::compound();
         structures.set("References", Tag::compound());
@@ -2619,7 +2884,7 @@ private:
             t.set("Air", Tag::short_(300));
             t.set("Fire", Tag::short_(static_cast<std::int16_t>(e->item().fire)));
             t.set("Invulnerable", Tag::boolean(false));
-            t.set("PortalCooldown", Tag::int_(0));
+            t.set("PortalCooldown", Tag::int_(e->item().portal.cooldown));
             write_uuid();
             auto item = Tag::compound();
             item.set("id", Tag::string(content_.item_name(e->item().stack.item)));

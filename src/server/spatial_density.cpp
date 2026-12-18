@@ -87,7 +87,7 @@ struct Grid {
     int width, height, nx, ny;
     std::vector<double> points;
 
-    Grid(int w, int h, int size_y) : width(w), height(h), nx(16 / w + 1), ny(size_y / h + 1) {
+    Grid(int w, int h, int size_y, int side) : width(w), height(h), nx(side / w + 1), ny(size_y / h + 1) {
         points.resize(nx * nx * ny);
     }
 
@@ -180,19 +180,23 @@ struct SpatialDensity::Plan {
         throw std::logic_error("unknown density operation");
     }
 
-    template<int stride>
+    template<int stride, int margin = 0>
     std::vector<double> evaluate(contracts::ChunkPos pos) const {
         constexpr auto limit = contracts::world_border / 16;
         if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
             throw std::out_of_range("density column outside world bounds");
         const auto origin = contracts::chunk_origin(pos, shape.min_y);
+        // Interpolation corners must remain on the original global grid.
+        // Round the window out to whole noise cells before sampling.
+        const int pad = margin ? width : 0;
+        const int extent = 16 + 2 * pad;
         std::vector<Grid> samples;
         std::vector<double> registers(steps.size());
         if (!grids.empty()) {
-            for (std::size_t i = 0; i < grids.size(); ++i) samples.emplace_back(width, height, shape.height);
-            for (int z = 0; z <= 16; z += width) for (int x = 0; x <= 16; x += width) {
+            for (std::size_t i = 0; i < grids.size(); ++i) samples.emplace_back(width, height, shape.height, extent);
+            for (int z = 0; z <= extent; z += width) for (int x = 0; x <= extent; x += width) {
                 for (int y = 0; y <= shape.height; y += height) {
-                    const Position at{origin.x + x, origin.y + y, origin.z + z};
+                    const Position at{origin.x + x - pad, origin.y + y, origin.z + z - pad};
                     for (int i : corners) {
                         if (y && steps[i].constant_y) continue;
                         registers[i] = value(steps[i], at, registers);
@@ -204,16 +208,17 @@ struct SpatialDensity::Plan {
                 }
             }
         }
-        constexpr int side = 16 / stride;
+        constexpr int side = (16 + 2 * margin) / stride;
         std::vector<double> out(side * side * (shape.height / stride));
-        for (int z = 0; z < 16; z += stride) for (int x = 0; x < 16; x += stride) {
+        for (int z = 0; z < side * stride; z += stride) for (int x = 0; x < side * stride; x += stride) {
             for (int y = 0; y < shape.height; y += stride) {
-                const Position at{origin.x + x, origin.y + y, origin.z + z};
+                const Position at{origin.x + x - margin, origin.y + y, origin.z + z - margin};
                 for (int i : blocks) {
                     const auto& step = steps[i];
                     if (y && step.constant_y) continue;
-                    registers[i] = step.op == Op::grid ? samples[step.resource].at(x, y, z)
-                                                       : value(step, at, registers);
+                    registers[i] = step.op == Op::grid
+                        ? samples[step.resource].at(x + pad - margin, y, z + pad - margin)
+                        : value(step, at, registers);
                 }
                 out[(y / stride * side + z / stride) * side + x / stride] = registers[root];
             }
@@ -467,6 +472,10 @@ std::vector<double> SpatialDensity::column(contracts::ChunkPos pos) const {
 
 std::vector<double> SpatialDensity::quart_column(contracts::ChunkPos pos) const {
     return plan_->evaluate<4>(pos);
+}
+
+std::vector<double> SpatialDensity::quart_window(contracts::ChunkPos pos) const {
+    return plan_->evaluate<4, 4>(pos);
 }
 
 } // namespace circuit::server

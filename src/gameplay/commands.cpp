@@ -1139,7 +1139,11 @@ Plan plan(RuleContext&, const contracts::SetWeather&) { return std::unexpected(E
 Plan plan(RuleContext&, const contracts::SetDifficulty&) { return std::unexpected(ErrorCode::unknown_command); }
 } // namespace
 
-void player_death(RuleContext& ctx, contracts::PlayerKey key, const PlayerAvatar& a) {
+void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        a.portal = {};
+        a.last_death = DeathLocation{a.dimension, contracts::block_of(a.position)};
+    }
     if (ctx.game_rule("keepInventory")) return;
     auto at = a.position;
     at.y += 1.32;

@@ -684,3 +684,70 @@ CIRCUIT_TEST("direct biome encoding checks every cell before writing the palette
                 "an invalid cell beyond the switch to direct indices cannot be truncated");
     }
 }
+
+CIRCUIT_TEST("stored biome palettes override the generator and use the negotiated registry in every dimension") {
+    using gameplay::BiomeField;
+    using gameplay::ColumnBiomes;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        auto tables = *server::synced_registries(bundle.schema.registries);
+        constexpr auto registry = "minecraft:worldgen/biome";
+        auto& entries = std::ranges::find(tables, registry, &server::RegistryEntries::registry)->entries;
+        std::ranges::reverse(entries);
+        const auto id = [&](std::string_view name) { return server::registry_index(tables, registry, name).value(); };
+        const bool legacy = bundle.protocol == 769;
+        const std::array<std::string, 1> names{"minecraft:plains"};
+        const auto field = BiomeField::create(bundle, 42, names, [](ChunkPos) {
+            return BiomeField::Cells(1536);
+        }).value();
+        view::ChunkView varied(bundle, &tables, view::default_flat_biome, false, field, true);
+        view::ChunkView fixed(bundle, &tables, view::default_flat_biome, false, {}, true);
+        view::ChunkView fresh(bundle, &tables);
+        require(!fixed.supports(net::RegistryLayout::minimal) && fresh.supports(net::RegistryLayout::minimal),
+                "only a world with saved overrides requires a full layout when plains are the default");
+        for (auto dim : contracts::level_order) for (int kind : {0, 1, 2}) {
+            const ChunkKey key{dim, {-1, 2}};
+            WorldDump start;
+            start.entity_namespace = entity::Uuid{27, 58};
+            start.next_entity_id = 1;
+            ColumnBiomes saved;
+            if (kind == 1) saved = ColumnBiomes::create(dim, {"minecraft:desert"}, {}).value();
+            if (kind == 2) {
+                BiomeField::Cells cells(ColumnBiomes::cell_count(dim));
+                for (std::size_t i = 0; i < cells.size(); ++i) cells[i] = (i + i / 64) % 2;
+                saved = ColumnBiomes::create(dim, {"minecraft:desert", "minecraft:forest"}, std::move(cells)).value();
+            }
+            start.level(dim).chunks.push_back({key.pos, 3, ChunkLevel::unloaded, 34, 34, 0, 0, saved});
+            auto engine = restore_engine(bundle, 42, start);
+            Admissions admit;
+            engine->advance(admit({ticket(2, key.pos, 0)}, [dim](auto) { return dim; }));
+            const auto frame = varied.chunk(*engine, key).value().bytes;
+            require(fixed.chunk(*engine, key).value().bytes == frame, "an override wins over both fallback sources");
+            Reader packet(frame);
+            header(packet, bundle, key.pos);
+            const auto payload = packet.prefixed_bytes(65536).value();
+            Reader data(payload);
+            for (int s = 0; s < bundle.shape(dim).sections(); ++s) {
+                require(data.i16() == 0 && data.u8() == 0 && data.varint() == 0 &&
+                        (!legacy || data.varint() == 0), "empty block palette");
+                if (kind != 2) {
+                    const auto expected = kind == 1 ? "minecraft:desert" :
+                        dim == DimensionId::overworld ? "minecraft:plains" :
+                        dim == DimensionId::the_nether ? "minecraft:nether_wastes" : "minecraft:the_end";
+                    require(data.u8() == 0 && data.varint() == id(expected) && (!legacy || data.varint() == 0), "singleton");
+                    continue;
+                }
+                require(data.u8() == 1 && data.varint() == 2, "two-entry palette");
+                const auto first = data.varint().value(), second = data.varint().value();
+                require(!legacy || data.varint() == 1, "one packed word");
+                auto word = static_cast<std::uint64_t>(data.i64().value());
+                for (int i = 0; i < 64; ++i) {
+                    require(((word & 1) ? second : first) == id((s + i) % 2 ? "minecraft:forest" : "minecraft:desert"),
+                            "every quart cell uses its own registry index");
+                    word >>= 1;
+                }
+            }
+            require(!data.remaining(), "exact number of sections");
+        }
+    }
+}

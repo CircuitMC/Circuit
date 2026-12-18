@@ -75,6 +75,14 @@ bool leg(const Position& cell, const Position& a, const Position& b) noexcept {
 }
 } // namespace
 
+bool touches_nether_cell(contracts::BlockPos portal, contracts::Vec3 start, contracts::Vec3 end, bool include_start) noexcept {
+    const Position cell{double(portal.x), double(portal.y), double(portal.z)};
+    const Position a{start.x + inset[0], start.y, start.z + inset[2]};
+    const Position b{end.x + inset[0], end.y, end.z + inset[2]};
+    return (include_start && spans(a[0], cell[0]) && spans(a[1], cell[1]) && spans(a[2], cell[2])) ||
+           visits(cell, a, b, {b[0] - a[0], b[1] - a[1], b[2] - a[2]});
+}
+
 bool touches_end_portal(contracts::BlockPos portal, contracts::Vec3 start, contracts::Vec3 end, ItemPath path) noexcept {
     const Position cell{double(portal.x), double(portal.y), double(portal.z)};
     return item_path(start, end, path, [&](contracts::Vec3 a, contracts::Vec3 b) {

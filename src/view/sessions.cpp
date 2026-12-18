@@ -70,7 +70,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       config_(std::move(config)), commands_(commands),
       wire_(config_.data ? server::Wire(bundle.protocol, config_.data->components) : server::Wire(bundle.protocol)),
       view_(bundle, first_legacy_entity, config_.soft_limit, config_.data ? &config_.data->registries : nullptr,
-            config_.chunk_projection, config_.flat_biome, config_.void_preset, config_.biomes),
+            config_.chunk_projection, config_.flat_biome, config_.void_preset, config_.biomes, config_.stored_biomes),
       dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {

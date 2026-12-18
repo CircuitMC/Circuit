@@ -137,7 +137,7 @@ bool valid(const LivingState& s) {
 
 bool valid(const PlayerAvatar& p) {
     if (!p.portal.valid(p.dimension)) return false;
-    if (p.awaiting_credits && (p.dimension != contracts::DimensionId::the_end || p.living.dead || p.portal.active()))
+    if (p.awaiting_credits && (p.dimension != contracts::DimensionId::the_end || p.living.dead || p.portal.active() || p.seen_credits))
         return false;
     if (p.last_death) {
         const auto& d = *p.last_death;

@@ -19,11 +19,16 @@ Result<PlayerPresence> join(RuleContext& ctx, PlayerPresence p) {
     PlayerAvatar a;
     if (inv && inv->avatar) {
         a = *inv->avatar;
-        if (a.living.dead) return std::unexpected(ErrorCode::not_usable);
+        if (a.living.dead || a.awaiting_credits) return std::unexpected(ErrorCode::not_usable);
     }
     if (a.dimension != ctx.dimension() || a.position != p.position || !ctx.presence_of(p.player)) {
         a.on_ground = a.sprinting = false;
         a.fall_distance = 0;
+    }
+    if (a.dimension != ctx.dimension()) {
+        const auto cooldown = a.portal.cooldown;
+        a.portal = {};
+        a.portal.cooldown = cooldown;
     }
     a.position = p.position;
     a.dimension = ctx.dimension();
@@ -80,7 +85,7 @@ bool valid_avatars(const WorldDump& state, bool players, bool travel) {
             auto it = by_key.find(p.player);
             if (it == by_key.end()) return false;
             const auto& a = *it->second;
-            if (a.living.dead || a.position != p.position || a.dimension != level.dimension ||
+            if (a.living.dead || a.awaiting_credits || a.position != p.position || a.dimension != level.dimension ||
                 (a.game_mode == 3) != p.spectator || a.held != p.held) return false;
             by_key.erase(it);
         }
@@ -136,8 +141,20 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     if (const auto* p = std::get_if<PlayerRespawn>(&body)) {
         if (ctx.dimension() != DimensionId::overworld) return std::unexpected(ErrorCode::not_usable);
         const auto* inv = ctx.peek_player(p->player);
-        if (!inv || !inv->avatar || !inv->avatar->living.dead) return std::unexpected(ErrorCode::not_usable);
+        if (!inv || !inv->avatar || (!inv->avatar->living.dead && !inv->avatar->awaiting_credits))
+            return std::unexpected(ErrorCode::not_usable);
+        const auto& prior = *inv->avatar;
         PlayerAvatar fresh;
+        if (prior.awaiting_credits) {
+            fresh = prior;
+            fresh.dimension = DimensionId::overworld;
+            fresh.awaiting_credits = false;
+            fresh.on_ground = false;
+            fresh.fall_distance = 0;
+            fresh.yaw = fresh.pitch = 0;
+        }
+        fresh.last_death = prior.last_death;
+        fresh.seen_credits = prior.seen_credits || prior.awaiting_credits;
         fresh.position = p->position;
         fresh.game_mode = inv->avatar->game_mode;
         fresh.held = inv->avatar->held;
@@ -150,7 +167,8 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     if (const auto* p = std::get_if<PlayerResume>(&body)) {
         if (p->held > 8) return std::unexpected(ErrorCode::invalid_argument);
         const auto* inv = ctx.peek_player(p->player);
-        if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->dimension != ctx.dimension())
+        if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->awaiting_credits ||
+            inv->avatar->dimension != ctx.dimension())
             return std::unexpected(ErrorCode::not_usable);
         auto& inventory = ctx.player(p->player);
         auto& a = inventory.avatar.value();

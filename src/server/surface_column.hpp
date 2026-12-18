@@ -5,10 +5,12 @@
 #include <circuit/gameplay/terrain.hpp>
 #include <map>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 
 namespace circuit::server {
+struct BiomeMap;
 
 // A dry, fixed-plains overworld with a height-only solid mask. Each
 // condition sees the original run depths, never earlier replacements.
@@ -20,10 +22,16 @@ namespace circuit::server {
 // requires no registry or JSON lookups, including at a new chunk boundary.
 class SpatialSurface {
 public:
+    // With aquifers disabled the global level is the first dry Y.
+    struct Sea {
+        int level;
+        bool lava;
+    };
     using Definitions = std::map<std::string, std::string>;
     [[nodiscard]] static std::expected<SpatialSurface, std::string> compile(
         const contracts::VersionBundle& bundle, const auth::Json& rule, std::string_view fill,
-        std::int64_t seed, const Definitions& noises, std::span<const std::string> biomes = {});
+        std::int64_t seed, const Definitions& noises, const BiomeMap* biomes = nullptr,
+        std::optional<Sea> sea = {});
     [[nodiscard]] std::span<const std::string> materials() const noexcept;
     [[nodiscard]] bool uses_noise() const noexcept;
     [[nodiscard]] gameplay::Terrain::Cells paint(contracts::ChunkPos pos, std::span<const double> samples) const;

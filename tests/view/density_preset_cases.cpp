@@ -65,4 +65,35 @@ CIRCUIT_TEST("density presets require a closed column without structures, decora
     reject(original.shape, "lab:y", "lab:shape");
     reject(original.gradient, "minecraft:y_clamped_gradient", "minecraft:noise");
 }
+
+CIRCUIT_TEST("density presets use the global fluid below sea level only on the spatial path") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_simulation(version);
+        DensityPack pack;
+        pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":35)");
+        const auto make = [&] {
+            const auto data = read(bundle, pack);
+            require(!server::read_density_preset(bundle, data, "lab:hollow"), "do not lose fluids in a layer preset");
+            return server::read_spatial_preset(bundle, data, "lab:hollow", 5);
+        };
+        const auto wet = make().value();
+        const auto cells = wet->column({-3, 1});
+        const auto palette = wet->palette();
+        require(palette[cells[48 * 256]] == gameplay::blocks::water_source() &&
+                palette[cells[80 * 256]] == gameplay::blocks::water_source() &&
+                palette[cells[99 * 256]] == gameplay::blocks::stone(), "fill both flooded cavities");
+        pack.replace(pack.settings, "minecraft:water", "minecraft:lava");
+        const auto hot = make().value();
+        const auto other = hot->column({12, -32});
+        require(gameplay::is_lava_source(hot->palette()[other[48 * 256]]), "select lava for the same cavity");
+        pack.replace(pack.settings, R"("level":"0")", R"("level":"4")");
+        require(!make(), "flowing defaults are unsupported");
+        pack.replace(pack.settings, R"("level":"4")", R"("level":"0")");
+        pack.replace(pack.settings, "minecraft:lava", "minecraft:glass");
+        require(!make(), "a solid is not a default fluid");
+        pack.replace(pack.settings, "minecraft:glass", "minecraft:water");
+        pack.replace(pack.settings, R"("aquifers_enabled":false)", R"("aquifers_enabled":true)");
+        require(!make(), "never replace local aquifers by a global sea");
+    }
+}
 } // namespace

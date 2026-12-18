@@ -10,12 +10,14 @@
 #include <stdexcept>
 
 namespace circuit::gameplay::detail {
-namespace {
 using contracts::DimensionId;
+namespace {
 constexpr BlockPos platform{100, 48, 0};
 constexpr std::int32_t cooldown = 300;
 
-BlockState portal_state() {
+} // namespace
+
+BlockState end_portal_block() {
     static const auto portal = [] {
         const auto id = registry::find_block(registry::releases().front(), "end_portal").value();
         return BlockState::registered(registry::block(id).default_state);
@@ -23,14 +25,15 @@ BlockState portal_state() {
     return portal;
 }
 
+namespace {
 // Examine only a thin band around the path. Each piece moves by at
 // most one cell per axis. The exact test always uses the original
 // endpoints so a subdivision cannot introduce a contact of its own.
-bool segment_hits(RuleContext& ctx, Vec3 begin, Vec3 end) {
+bool segment_hits(RuleContext& ctx, Vec3 begin, Vec3 end, std::optional<BlockPos>& gate) {
     const Vec3 delta{end.x - begin.x, end.y - begin.y, end.z - begin.z};
     const auto longest = std::max({std::abs(delta.x), std::abs(delta.y), std::abs(delta.z)});
     const auto parts = std::max(1, static_cast<int>(std::ceil(longest)));
-    const auto portal = portal_state();
+    const auto portal = end_portal_block();
     auto a = begin;
     for (int n = 1; n <= parts; ++n) {
         const auto u = static_cast<double>(n) / parts;
@@ -42,7 +45,15 @@ bool segment_hits(RuleContext& ctx, Vec3 begin, Vec3 end) {
             for (int z = low.z; z <= high.z; ++z)
                 for (int x = low.x; x <= high.x; ++x) {
                     const BlockPos p{x, y, z};
-                    if (ctx.block(p) == portal && touches_end_portal(p, begin, end, ItemPath::straight)) return true;
+                    const auto state = ctx.block(p);
+                    if (state.is_air()) continue;
+                    if (ctx.dimension() != DimensionId::the_nether && state == portal &&
+                        touches_end_portal(p, begin, end, ItemPath::straight)) return true;
+                    if (ctx.dimension() != DimensionId::the_end && is_nether_portal(state) &&
+                        touches_nether_cell(p, begin, end, ctx.bundle().protocol == 772)) {
+                        gate = p;
+                        return true;
+                    }
                 }
         }
         a = b;
@@ -50,9 +61,9 @@ bool segment_hits(RuleContext& ctx, Vec3 begin, Vec3 end) {
     return false;
 }
 
-bool contact(RuleContext& ctx, Vec3 a, Vec3 b) {
+bool contact(RuleContext& ctx, Vec3 a, Vec3 b, std::optional<BlockPos>& gate) {
     const auto path = ctx.bundle().protocol == 769 ? ItemPath::straight : ItemPath::separate_axes;
-    return item_path(a, b, path, [&](Vec3 from, Vec3 to) { return segment_hits(ctx, from, to); });
+    return item_path(a, b, path, [&](Vec3 from, Vec3 to) { return segment_hits(ctx, from, to, gate); });
 }
 } // namespace
 
@@ -66,9 +77,10 @@ bool transferring_item(const RuleContext& ctx, const Entity& e) {
 void item_portal_turn(RuleContext& ctx, Entity& item, Vec3 start) {
     auto& state = item.item().portal;
     if (state.cooldown) --state.cooldown;
-    if (ctx.dimension() != DimensionId::overworld && ctx.dimension() != DimensionId::the_end) return;
-    if (!contact(ctx, start, item.position)) return;
+    std::optional<BlockPos> gate;
+    if (!contact(ctx, start, item.position, gate)) return;
     if (state.cooldown) state.cooldown = cooldown;
+    else if (gate) state.nether_entry = gate;
     else if (ctx.dimension() == DimensionId::the_end) state.returning = true;
     else state.pending = true;
 }
@@ -95,6 +107,31 @@ void reserve_destination(TicketSet& tickets, Tick now, const contracts::RuleLimi
     tickets.add({id, target, 0, type, level, cooldown}, destination, now, limits).value();
 }
 } // namespace
+
+NetherTrip plan_trip(RuleContext& ctx, const Entity& item) {
+    const auto entry = item.item().portal.nether_entry.value();
+    const auto dest = ctx.dimension() == DimensionId::the_nether ? DimensionId::overworld : DimensionId::the_nether;
+    return {nether_opening(entry, [&](BlockPos p) { return ctx.block(p); }), PortalSearch(dest, item.position)};
+}
+
+void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
+                         DimensionId target, const PortalSearch& search) {
+    reserve_destination(tickets, now, limits, target, contracts::chunk_of(search.nearest().value_or(search.target())));
+}
+
+NetherOpening gate_exit(RuleContext& ctx, const NetherTrip& trip) {
+    std::optional<NetherOpening> to;
+    if (const auto p = trip.search.nearest()) to = nether_opening(*p, [&](BlockPos cell) { return ctx.block(cell); });
+    if (!to) {
+        const auto along = trip.source ? trip.source->along : Direction::east;
+        to = build_nether_gate(ctx, trip.search.target(), along);
+    }
+    return *to;
+}
+
+void finish_trip(RuleContext& ctx, Entity& item, const NetherTrip& trip) {
+    nether_arrival(item, trip.source, gate_exit(ctx, trip));
+}
 
 void request_end_platform(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits) {
     reserve_destination(tickets, now, limits, DimensionId::the_end, contracts::chunk_of(platform));

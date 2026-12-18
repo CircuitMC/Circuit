@@ -368,4 +368,164 @@ CIRCUIT_TEST("a hidden column cannot complete a portal frame and does not receiv
             world.plane(f, f.portal());
         }
 }
+
+constexpr PlayerKey traveler{75, 23}, observer{75, 24};
+constexpr auto nether = DimensionId::the_nether, finale = DimensionId::the_end;
+constexpr Vec3 first_door{8.5, 64, 0.5}, exit_door{1.5, 64, 0.5};
+
+PlayerAvatar traveler_at(const Frames& w, DimensionId level, bool present = true) {
+    const auto s = w.strict->dump();
+    const auto p = std::ranges::find(s.players, traveler, &PlayerInventory::player);
+    require(p != s.players.end() && p->avatar && p->avatar->dimension == level, "one durable owner in the expected level");
+    for (auto d : level_order) {
+        const auto& peers = s.level(d).presences;
+        const auto it = std::ranges::find(peers, traveler, &Presence::player);
+        require((it != peers.end()) == (present && level == d), "exactly the intended active projection");
+        if (it != peers.end()) require(it->position == p->avatar->position, "presence follows the landing");
+    }
+    return *p->avatar;
+}
+
+void doors(Frames& w, Direction dest = east) {
+    w.light(Rectangle{east, 2, 3, {8, 64, 0}});
+    w.dim = nether;
+    w.step({ticket(700, {}, 1)});
+    w.light(Rectangle{dest, 2, 3, {1, 64, 0}});
+    w.dim = surface;
+}
+
+CIRCUIT_TEST("players consume the previous gate contact once, refresh only their own cooldown and close the source menu") {
+    constexpr BlockPos box{5, 64, 1};
+    for (auto id : releases) {
+        Frames w(id, surface, portal_rules);
+        doors(w);
+        w.dim = nether;
+        w.step({place(box, blocks::chest()), PlayerPresence{observer, {4.5, 64, 1.5}},
+                PlayerUse{observer, 36, box, east, east, east, false, false, 3, 3}});
+        w.dim = surface;
+        w.step({place(box, blocks::chest()), PlayerPresence{traveler, first_door},
+                PlayerMove{traveler, first_door, 10, 8}, PlayerUse{traveler, 36, box, east, east, east, false, false, 3, 3}});
+        require(traveler_at(w, surface).portal.nether_entry == BlockPos{8, 64, 0}, "contact waits one turn");
+        auto saved = w.strict->dump();
+        auto& inv = *std::ranges::find(saved.players, traveler, &PlayerInventory::player);
+        require(inv.viewing == box, "source chest open");
+        inv.cursor = {items::coal, 12};
+        w.restore(saved);
+        w.step();
+        auto a = traveler_at(w, nether);
+        require(a.position == exit_door && a.portal.cooldown == 10 && a.yaw == 10 && a.pitch == 8,
+                "creative in two turns, same offset and look, no extra tick in destination");
+        const auto now = w.strict->dump();
+        const auto& after = *std::ranges::find(now.players, traveler, &PlayerInventory::player);
+        require(!after.viewing && after.cursor.empty() && after.slots[36] == ItemStack{items::coal, 12},
+                "carried items return to the departing player");
+        const auto viewers = [&](DimensionId d) {
+            const auto& all = now.level(d).block_entities;
+            const auto it = std::ranges::find_if(all, [&](const auto& b) { return b.first == box; });
+            require(it != all.end(), "chest remains");
+            return it->second.viewers;
+        };
+        require(viewers(surface).empty() && viewers(nether) == std::vector<PlayerKey>{observer},
+                "viewer count closes before changing the world");
+        w.dim = nether;
+        w.step();
+        require(traveler_at(w, nether).portal.cooldown == 10, "staying in the gate refreshes cooldown");
+        w.step({PlayerPresence{traveler, {1.5, 64, 2.5}}});
+        for (int i = 0; i < 5; ++i) w.step();
+        require(traveler_at(w, nether).portal.cooldown == 4, "six turns away");
+        w.step({PlayerPresence{traveler, exit_door}});
+        require(traveler_at(w, nether).portal.cooldown == 10, "early return extends cooldown");
+        w.step({PlayerPresence{traveler, {1.5, 64, 2.5}}});
+        for (int i = 0; i < 9; ++i) w.step();
+        w.step({PlayerPresence{traveler, exit_door}, PlayerMode{traveler, 0}, SetGameRule{"playersNetherPortalDefaultDelay", 4}});
+        for (int i = 1; i <= 4; ++i) {
+            w.step();
+            require(traveler_at(w, nether).portal.charge == i, "survival charge advances once per turn");
+        }
+        w.step();
+        a = traveler_at(w, surface);
+        require(a.position == first_door && a.portal.cooldown == 10, "return activates the earlier level exactly once");
+    }
+}
+
+CIRCUIT_TEST("portal charge decays by four, axis changes turn the player, spectators and earlier rules stay put") {
+    for (auto id : releases) {
+        Frames w(id, surface, portal_rules);
+        doors(w, south);
+        w.step({SetGameRule{"playersNetherPortalDefaultDelay", 15}, PlayerPresence{traveler, first_door},
+                PlayerMode{traveler, 0}, PlayerMove{traveler, first_door, 10, 8}});
+        for (int i = 1; i < 12; ++i) w.step();
+        w.step({PlayerPresence{traveler, {8.5, 64, 2.5}}});
+        w.step();
+        require(traveler_at(w, surface).portal.charge == 8, "the departure consumes one final contact");
+        w.restore(w.strict->dump());
+        w.step({PlayerPresence{traveler, {9.5, 64, 0.5}}});
+        require(traveler_at(w, surface).portal.charge == 4, "reentry still pays for the second missing contact");
+        for (int i = 1; i < 12; ++i) w.step();
+        require(traveler_at(w, surface).portal.charge == 15, "delay reached before transfer");
+        w.step();
+        const auto p = traveler_at(w, nether);
+        require(p.position == Vec3{1.5, 64, 1.5} && p.yaw == 100 && p.pitch == 8, "offset and rotation across axes");
+        for (auto rule : {player_rules, portal_rules}) {
+            Frames control(id, surface, rule);
+            control.light(Rectangle{east, 2, 3, {8, 64, 0}});
+            control.step({PlayerPresence{traveler, first_door, rule == portal_rules}});
+            control.step();
+            require(!traveler_at(control, surface).has_travel_data(), "no travel in legacy or spectator mode");
+        }
+    }
+}
+
+CIRCUIT_TEST("the End platform puts players one block above obsidian and only the first return waits for credits") {
+    constexpr Vec3 entry{2.5, 64, 2.5}, returning{98.5, 63, 5.5};
+    constexpr BlockPos origin{2, 64, 2}, end_exit{98, 63, 5};
+    for (auto id : releases) {
+        Frames w(id, surface, portal_rules);
+        const auto gate = registry_block("end_portal");
+        w.step({SetGameRule{"spawnRadius", 0}, place({0, 63, 0}, blocks::stone()), place(origin, gate),
+                PlayerPresence{traveler, entry}, PlayerMove{traveler, entry, 32, 14},
+                SetPlayerSlot{traveler, 36, {items::coal, 7}}});
+        require(traveler_at(w, surface).portal.end_entry, "End contact is pending");
+        for (bool again : {false, true}) {
+            w.step();
+            const auto p = traveler_at(w, finale);
+            require(p.position == Vec3{100.5, 49, .5} && p.yaw == 90 && p.pitch == 14 && p.portal.cooldown == 10,
+                    "player landing differs from a dropped item");
+            w.dim = finale;
+            require(w.read({100, 48, 0}) == blocks::obsidian(), "arrival platform rebuilt");
+            for (int i = 0; i < 10; ++i) w.step();
+            w.step({place(end_exit, gate), PlayerPresence{traveler, returning}});
+            w.step();
+            w.dim = surface;
+            if (!again) {
+                require(traveler_at(w, finale, false).awaiting_credits, "no active body during the credits");
+                w.restore(w.strict->dump());
+                w.step();
+                require(traveler_at(w, finale, false).awaiting_credits, "reopening does not skip credits");
+                w.step({PlayerRespawn{traveler, {.5, 64, .5}}});
+            }
+            const auto a = traveler_at(w, surface);
+            require(a.seen_credits && !a.awaiting_credits && a.portal.cooldown == (again ? 10 : 0) &&
+                    a.position == Vec3{.5, 64, .5} && a.yaw == 0 && a.pitch == 0, "return and saved progress");
+            require(w.strict->dump().players.front().slots[36] == ItemStack{items::coal, 7}, "the trip preserves inventory");
+            if (!again) w.step({PlayerPresence{traveler, entry}, PlayerMove{traveler, entry, 32, 14}});
+        }
+    }
+}
+
+CIRCUIT_TEST("death cancels pending player travel and retains the source world after respawn") {
+    for (auto id : releases) {
+        Frames w(id, surface, portal_rules);
+        doors(w);
+        w.dim = nether;
+        w.step({PlayerPresence{traveler, exit_door}, SetGameRule{"keepInventory", 1}});
+        w.step({PlayerHurt{traveler, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+        const auto dead = traveler_at(w, nether, false);
+        require(dead.living.dead && !dead.portal.active() && dead.last_death == DeathLocation{nether, {1, 64, 0}},
+                "death wins over pending teleport even with keepInventory");
+        w.dim = surface;
+        w.step({PlayerRespawn{traveler, {2.5, 67, 2.5}}});
+        require(traveler_at(w, surface).last_death == dead.last_death, "death location survives a fresh life");
+    }
+}
 } // namespace

@@ -337,4 +337,105 @@ CIRCUIT_TEST("End returns ignore torches and leaves but land on water and preser
     }
 }
 
+
+constexpr auto lower = DimensionId::the_nether;
+using Opening = circuit::gameplay::detail::NetherOpening;
+constexpr Opening wide{{10, 75, 1}, Direction::south, 5, 6};
+constexpr Opening small{{80, 72, 8}, Direction::east, 2, 3};
+
+void ignite(Transit& world, DimensionId level, Opening frame, std::uint32_t id) {
+    const auto where = [level](auto) { return level; };
+    world.advance(world.admit({ticket(id, chunk_of(frame.origin), 1)}, where));
+    std::vector<CommandBody> build;
+    for (int u = -1; u <= frame.width; ++u)
+        for (int v = -1; v <= frame.height; ++v)
+            if (u < 0 || u == frame.width || v < 0 || v == frame.height)
+                build.push_back(place(frame.origin.relative(frame.along, u).relative(Direction::up, v), blocks::obsidian()));
+    build.push_back(place(frame.origin, registry_block("fire")));
+    const auto state = world.advance(world.admit(std::move(build), where));
+    require(state_at(state, frame.origin, level) == circuit::gameplay::detail::nether_portal(frame.along), "lit opening");
+}
+
+SpawnItem suspended(Vec3 pos, Vec3 velocity = {}) {
+    return {pos, velocity, {items::coal, 2}, 17, 84, true, true};
+}
+
+CIRCUIT_TEST("a Nether gate preserves item identity and rekindles the cooldown in either dimension") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool outbound : {false, true}) {
+        Transit trial(game);
+        ignite(trial, lower, wide, 11);
+        ignite(trial, surface, small, 12);
+        const auto from = outbound ? surface : lower, to = outbound ? lower : surface;
+        const auto spawn = outbound ? suspended({80.5, 72.75, 8.5}) : suspended({10.375, 77.75, 3.5});
+        auto pending = trial.advance(trial.admit({spawn}, [from](auto) { return from; }));
+        const auto& e = only(pending, from);
+        require(e.item().portal.nether_entry == block_of(spawn.position) && e.item().age == 85, "first contact saved");
+        pending.level(from).entities.front().item().rotation = {33.f, 14.f};
+        trial.open(pending);
+        const auto arrived = trial.advance({});
+        const auto& next = only(arrived, to);
+        require(arrived.level(from).entities.empty() && next.id == e.id && next.uuid == e.uuid &&
+                next.item().rotation.yaw == 123.f && next.item().rotation.pitch == 14.f &&
+                trial.strict->entity_occupied(e.uuid) && trial.oracle->entity_occupied(e.uuid), "move the existing item");
+        require(next.item().age == (outbound ? 86 : 85) && next.item().pickup_delay == (outbound ? 15 : 16) &&
+                next.item().portal == ItemPortalState{false, 300}, "only the later level runs the traveller");
+        const auto expected = outbound ? Vec3{10.5, 76.56818181818181, 2.142857142857143} : Vec3{81., 73.31521739130434, 8.375};
+        require(std::abs(next.position.x - expected.x) < 1.e-10 && std::abs(next.position.y - expected.y) < 1.e-10 &&
+                std::abs(next.position.z - expected.z) < 1.e-10, "observed relative position");
+        trial.open(arrived);
+        const auto held = trial.advance({});
+        require(only(held, to).item().portal == ItemPortalState{false, 300}, "continued overlap prevents a bounce");
+    }
+}
+
+CIRCUIT_TEST("a saved portal is found without promoting all columns in the search square") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Transit trial(game);
+        ignite(trial, lower, wide, 11);
+        trial.advance(trial.admit({RemoveTicket{11}}, [](auto) { return lower; }));
+        ignite(trial, surface, small, 12);
+        const auto pending = trial.advance(trial.admit({suspended({81., 73.5, 9.1})}));
+        const auto& old = pending.level(lower);
+        require(std::ranges::all_of(old.chunks, [](const auto& c) { return c.level == ChunkLevel::unloaded; }),
+                "only saved sections contain the destination");
+        trial.open(pending);
+        const auto arrived = trial.advance({});
+        const auto& e = only(arrived, lower);
+        require(e.position == Vec3{11.1, 78.13636363636364, 3.5} && e.item().rotation.yaw == 90.f &&
+                arrived.level(lower).blocks == old.blocks, "reuse the wide Z opening even on an edge contact");
+    }
+}
+
+CIRCUIT_TEST("two item arrivals share one new Nether gate and its four landing pads in the void") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Transit trial(game);
+        ignite(trial, surface, small, 11);
+        trial.advance(trial.admit({suspended({80.5, 72.75, 8.5}), suspended({81.5, 73.75, 8.75})}));
+        const auto arrived = trial.advance({});
+        const auto& l = arrived.level(lower);
+        require(l.entities.size() == 2 && l.blocks.size() == 24 && l.entities[0].position == Vec3{9.5, 72.75, 1.5} &&
+                l.entities[1].position == Vec3{10.5, 73.75, 1.75}, "one shared fallback opening");
+        for (int x : {9, 10}) for (int z : {0, 2})
+            require(state_at(arrived, {x, 71, z}, lower) == blocks::obsidian(), "support on both sides");
+        require(std::ranges::count_if(arrived.tickets, [](const Ticket& t) {
+            return t.type == TicketType::portal && t.dimension == lower;
+        }) == 1, "a single portal ticket holds the landing");
+    }
+}
+
+CIRCUIT_TEST("a moving return differentiates last-cell contact from departure contact on both releases") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Transit trial(game);
+        ignite(trial, lower, {{-10, 69, 5}, Direction::east, 3, 4}, 11);
+        ignite(trial, surface, {{-80, 67, 40}, Direction::east, 4, 5}, 12);
+        trial.advance(trial.admit({suspended({-8.5, 70., 5.5}, {0., 0.125, 0.375})}, [](auto) { return lower; }));
+        const auto arrived = trial.advance({});
+        const auto& e = only(arrived, surface);
+        require(e.position == Vec3{-78., 68.425, 40.875} && e.item().portal.cooldown == 300 &&
+                e.velocity == Vec3{0., 0.125 * 0.98, 0.375 * double(0.98f)}, "return keeps its post-drag motion");
+        const auto after = trial.advance({});
+        require(only(after, surface).item().portal.cooldown == (trial.bundle.protocol == 769 ? 299 : 300),
+                "only the later release records the departure cell");
+    }
+}
 } // namespace

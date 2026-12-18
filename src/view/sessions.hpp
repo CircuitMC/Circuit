@@ -67,6 +67,7 @@ public:
         // Set from the persisted generator. The same biome can have a floor.
         bool void_preset{};
         gameplay::BiomeField::Handle biomes{};
+        bool stored_biomes{};
         // Opaque value shared by login and every respawn in the same world.
         std::int64_t hashed_seed{};
         // Exempt connections from the floating check without granting flight.
