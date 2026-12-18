@@ -436,6 +436,7 @@ Every block property round-trips unchanged, including dust shapes, lever mountin
 
 By default, an import that meets unsupported content imports nothing and lists every kind with its count. With `--substitute-unsupported`, the import goes ahead:
 - **Blocks** with invalid properties are replaced by a stand-in of the same coarse shape: air for blocks without collision, obsidian for unbreakable blocks, stone for full light-blocking solids and glass for other solids. Unknown blocks become air.
+- **Dropped item gravity** accepts a missing `NoGravity` or a byte of zero or one. One requires v15 and persistent identities. Invalid or unsupported flags count as one substitution per drop and restore normal gravity. Export writes this tag only for true. Command-origin drops, pending portal entries or returns, and active cooldowns still prevent export. Import never infers pending travel from a saved item or its position.
 - **Invalid item rotation** counts as one substitution per affected drop. Both angles become positive zero and an otherwise valid item is kept.
 - **Other unsupported content** such as block entities, items and entities is dropped.
 
