@@ -133,6 +133,9 @@ public:
     }
     const Entity* peek_entity(EntityId id) override { return find_entity(id); }
     Entity* entity(EntityId id) override { return find_entity(id); }
+    bool can_spawn_linked(unsigned count) const override {
+        return o_.identities_ && o_.identities_->can_birth({o_.next_entity_id_}, count);
+    }
     EntityId spawn_entity(const Entity& prototype) override {
         // Entity ids are counted over all levels.
         if (o_.next_entity_id_ == UINT64_MAX) throw std::overflow_error("oracle: entity ids exhausted");

@@ -16,6 +16,9 @@ public:
     // admission order. No transient reservation carries into another tick.
     void begin(const gameplay::WorldDump& state);
     [[nodiscard]] bool admit(const contracts::CommandBody& body);
+    // Preflight one birth or a linked pair, such as a calf and its orb.
+    // Call birth() in order with no other identity changes in between.
+    [[nodiscard]] bool can_birth(contracts::EntityId first, unsigned count) const;
     [[nodiscard]] Uuid birth(contracts::EntityId id);
     void remove(Uuid uuid);
 
