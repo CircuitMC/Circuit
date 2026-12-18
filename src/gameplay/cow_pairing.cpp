@@ -9,8 +9,9 @@ namespace {
 constexpr std::uint8_t minimum_elapsed = 57;
 constexpr double birth_distance = 3.0;
 
-bool valid_cow(const Cow& cow) {
-    return cow.uuid != entity::Uuid{} && contracts::within_border(cow.position) && !cow.timers.egg_lay_time;
+bool valid_candidate(const BreedCandidate& cow) {
+    return cow.uuid != entity::Uuid{} && contracts::within_border(cow.position) &&
+           contracts::valid_animal(cow.species, cow.timers.egg_lay_time.has_value());
 }
 
 bool conflicting(const Cow& cow) {
@@ -27,7 +28,7 @@ double distance_squared(const Cow& a, const Cow& b) {
 
 std::expected<Pairing, PairingError>
 select_partner(const Cow& cow, std::span<const Cow> others, std::optional<Courtship> prior, CowTurn turn) noexcept {
-    if (!valid_cow(cow)) return std::unexpected(PairingError::invalid_cow);
+    if (!valid_candidate(cow)) return std::unexpected(PairingError::invalid_cow);
     if (conflicting(cow)) return std::unexpected(PairingError::conflicting_counters);
     if (others.size() == 2 && others.front().uuid == others.back().uuid)
         return std::unexpected(PairingError::duplicate_identity);
@@ -37,7 +38,7 @@ select_partner(const Cow& cow, std::span<const Cow> others, std::optional<Courts
     const Cow* nearest = nullptr;
     const Cow* partner = nullptr;
     for (const auto& other : others) {
-        if (!valid_cow(other)) return std::unexpected(PairingError::invalid_cow);
+        if (!valid_candidate(other) || other.species != cow.species) return std::unexpected(PairingError::invalid_cow);
         if (other.uuid == cow.uuid) return std::unexpected(PairingError::duplicate_identity);
         if (other.position.y != cow.position.y) return std::unexpected(PairingError::unsupported_group);
         if (conflicting(other)) return std::unexpected(PairingError::conflicting_counters);

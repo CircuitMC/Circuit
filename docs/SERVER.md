@@ -164,7 +164,16 @@ The local command handler also accepts absolute and relative block coordinates f
 
 Under the v15 rules with local commands and the current chunk projection, use `/summon minecraft:cow 4 0 4 {NoAI:0b,NoGravity:0b,PersistenceRequired:1b}` on an open, loaded stone, glass, dirt or snow-free grass block floor at Y −1. The feet must be at an integer height. Use absolute coordinates and keep both zero flags explicit. The optional integer fields `Age` and `InLove` must be nonnegative and at most one can be positive. The only accepted explicit `ForcedAge` is zero. Version 1.21.8 also accepts `variant:"minecraft:temperate"`.
 
-To try courtship, summon another adult two blocks away and feed both wheat. An isolated pair can approach on level ground and produce a calf. You can also set `InLove:600` on both summons. An adult following a single stationary mate on these dry surfaces can climb one block or drop up to three. Both adults must be at the same height to produce a calf. Walking pairs still require level ground. This profile excludes general wandering, steering through unknown terrain and arbitrary herd behavior. A changed or unsupported floor can prevent a spawn. Circuit reports an invalid cow command or failed placement to its sender.
+To try courtship, summon another adult two blocks away and feed both wheat. A calf born here can join a walking pair after it matures and eats wheat on a supported floor. Growing up or loading a saved world alone does not start a walk. An isolated pair can approach on level ground and produce a calf. You can also set `InLove:600` on both summons. An adult following a single stationary mate on these dry surfaces can climb one block or drop up to three. Both adults must be at the same height to produce a calf. Walking pairs still require level ground. This profile excludes general wandering, steering through unknown terrain and arbitrary herd behavior. A changed or unsupported floor can prevent a spawn. Circuit reports an invalid cow command or failed placement to its sender.
+
+Under the same v15 rules, try a pair of white sheep or temperate chickens with AI enabled, gravity disabled and movement speed set to zero. Run either command twice, changing X from 4 to 6 for the second adult.
+
+```text
+/summon sheep 4 0 4 {NoAI:0b,NoGravity:1b,PersistenceRequired:1b,Color:0b,Sheared:0b,attributes:[{id:"minecraft:movement_speed",base:0d}]}
+/summon chicken 4 0 4 {NoAI:0b,NoGravity:1b,PersistenceRequired:1b,EggLayTime:6800,attributes:[{id:"minecraft:movement_speed",base:0d}]}
+```
+
+Use an open, loaded floor at Y −1. Give wheat to both sheep or wheat seeds to both chickens. These adults can breed in place. The commands require the exact fleece settings for sheep and an explicit signed egg timer for chickens. Adults count down their own egg timers during courtship. A chick starts with its own timer, which pauses until adulthood. Other fleece colors, shearing, free roaming and general flock movement are outside this profile.
 
 Use `/place template demo:hut ~ ~ ~ clockwise_90 left_right` with local commands enabled to place `data/demo/structure/hut.nbt` from a configured data pack. Without coordinates the origin is the sender's block position. After the coordinates, choose `none`, `clockwise_90`, `180` or `counterclockwise_90`, then optionally `none`, `left_right` or `front_back`. Placement mirrors before rotating about the origin. Only full integrity is supported.
 

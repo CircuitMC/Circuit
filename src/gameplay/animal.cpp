@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "animal_internal.hpp"
 #include <circuit/gameplay/animal.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <limits>
@@ -55,6 +56,13 @@ std::optional<Snapshot> initialize(const contracts::SpawnAnimal& spawn, contract
     return Snapshot{spawn.species, {spawn.age, spawn.in_love, spawn.egg_lay_time, true}, seed};
 }
 
+std::int32_t renew_egg_timer(std::uint64_t& state) noexcept {
+    auto rng = LevelRandom::from_state(state);
+    const auto delay = 6000 + rng.next_int(6000);
+    state = rng.state();
+    return delay;
+}
+
 std::optional<Advance> advance(const Snapshot& before) noexcept {
     if (!valid(before)) return std::nullopt;
     auto result = tick(before.timers);
@@ -62,9 +70,7 @@ std::optional<Advance> advance(const Snapshot& before) noexcept {
     if (!result && result.error() == TimerError::egg_delay_required) {
         // Bounds and frequencies were checked on each target server.
         // The deterministic entity stream belongs to Circuit.
-        auto rng = LevelRandom::from_state(state);
-        result = tick(before.timers, 6000 + rng.next_int(6000));
-        state = rng.state();
+        result = tick(before.timers, renew_egg_timer(state));
     }
     if (!result) return std::nullopt;
     return Advance{{before.species, result->timers, state}, result->laid_egg};

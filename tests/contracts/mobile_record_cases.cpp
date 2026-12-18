@@ -147,14 +147,14 @@ CIRCUIT_TEST("controlled livestock reject conflicting modes, counters, timers an
     }
 }
 
-CIRCUIT_TEST("reserved flock records cannot activate gameplay before the matching rules") {
+CIRCUIT_TEST("controlled sheep and chickens require v15 for execution") {
     auto a = SpawnAnimal{.species = AnimalSpecies::sheep, .position = {1.5, 3, 0.5}, .controlled_livestock = true};
     for (auto species : {AnimalSpecies::sheep, AnimalSpecies::chicken}) {
         a.species = species;
         if (species == AnimalSpecies::chicken) a.egg_lay_time = 6800;
         const TickInput one{1, {{1, a}}};
-        require(!supports_extensions(one.commands, portal_rules) && !supports_extensions(one.commands, player_rules),
-                "activation stays distinct from decoding");
+        require(supports_extensions(one.commands, portal_rules) && !supports_extensions(one.commands, player_rules),
+                "the release history selects the exact rules");
     }
 }
 } // namespace

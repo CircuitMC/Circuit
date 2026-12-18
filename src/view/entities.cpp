@@ -320,8 +320,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         // A zero-speed override is already tracked inside the first
         // bundle and sent again with the initial metadata. Default speeds
         // appear on the next tick. Returning viewers see one complete bundle.
-        const bool controlled = *species == AnimalSpecies::cow &&
-                                e.animal().activity.origin == gameplay::animal::CowOrigin::controlled;
+        const bool controlled = e.animal().activity.origin == gameplay::animal::BreedOrigin::controlled;
         c.animal = born && !controlled ? AnimalState::awaiting_speed : AnimalState::current;
         if (!born || controlled) out.send(to, animal_speed(wire_, c.number, controlled ? 0.f : defaults.speed));
         out.send(to, packet(wire_, "bundle_delimiter").bytes());

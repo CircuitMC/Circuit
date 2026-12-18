@@ -5,6 +5,7 @@
 #include <map>
 #include "../../src/gameplay/cow_breeding.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/items.hpp>
 #include <limits>
 
 namespace {
@@ -447,4 +448,35 @@ CIRCUIT_TEST("a walking cow needs a dry default state under every corner") {
     }
 }
 
+
+CIRCUIT_TEST("a failed third reservation leaves the parents, egg timer, identities and traces untouched") {
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture flock(**BundleRegistry::select_for_replay(release, portal_rules));
+        flock.loot = true;
+        auto& hen = flock.animals.at({1});
+        auto& mate = flock.animals.at({2});
+        hen.set_kind(EntityKind::chicken);
+        mate.set_kind(EntityKind::chicken);
+        hen.position = {-0.5, -56, 0.5};
+        mate.position = {1.5, -56, 0.5};
+        hen.animal().no_gravity = mate.animal().no_gravity = true;
+        hen.animal().timers = {0, 500, 1, false};
+        mate.animal().timers = {0, 500, 25, true};
+        hen.animal().activity = {mate.uuid, BreedOrigin::controlled, BreedDecision::evaluate, 57};
+        hen.last_tick = flock.at - 1;
+        const auto a = hen;
+        const auto b = mate;
+        for (unsigned n : {1U, 2U}) {
+            flock.capacity = n;
+            auto proposal = advance_breeding(flock, hen.id, 0, 0);
+            require(!proposal && proposal.error() == CowError::exhausted && !flock.records && !flock.traces &&
+                    flock.animals.size() == 2 && same_record(hen, a) && same_record(mate, b), "no partial family");
+        }
+        flock.capacity = 3;
+        require(advance_breeding(flock, hen.id, 0, 0).has_value() && flock.records == 3 &&
+                flock.animals.at({10}).kind == EntityKind::chicken &&
+                flock.animals.at({11}).kind == EntityKind::experience_orb &&
+                flock.animals.at({12}).item().stack == ItemStack{items::egg, 1}, "retry in the same turn");
+    }
+}
 } // namespace

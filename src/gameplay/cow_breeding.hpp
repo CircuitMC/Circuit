@@ -21,6 +21,7 @@ struct CowUpdate {
     AnimalPayload after;
     std::uint64_t own_random;
     std::optional<Birth> birth{};
+    bool laid_egg{};
 };
 
 enum class CowError { invalid, unsupported, duplicate, unavailable, exhausted };
@@ -38,11 +39,20 @@ enum class CowError { invalid, unsupported, duplicate, unavailable, exhausted };
 [[nodiscard]] std::expected<CowUpdate, CowError>
 plan_cow_turn(const Entity& self, std::span<const Entity* const> others, std::uint64_t slot, bool do_mob_loot);
 
+[[nodiscard]] std::expected<CowUpdate, CowError>
+plan_breed_turn(const Entity& self, std::span<const Entity* const> others, std::uint64_t slot, bool do_mob_loot);
+
 // Call once before the initiator's ordinary timer update in a serial root.
 // The ordered tick list must be sealed before any birth can enter the world.
 [[nodiscard]] std::expected<void, CowError>
-advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started);
+advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started);
 
+[[nodiscard]] inline std::expected<void, CowError>
+advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started) {
+    const auto* self = ctx.peek_entity(id);
+    if (!self || self->kind != EntityKind::cow) return std::unexpected(CowError::invalid);
+    return advance_breeding(ctx, id, slot, started);
+}
 
 // Caller-owned motion between proposals. Checkpoint continuity requires
 // this exact state and the matching animal record, even if the local ID

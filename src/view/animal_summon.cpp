@@ -22,7 +22,7 @@ std::string_view trim(std::string_view field) {
     return field;
 }
 
-// A zero-speed cow must carry exactly one base override. Accept either
+// A zero-speed animal must carry exactly one base override. Accept either
 // field order, and reject extra entries, modifiers and conflicting values.
 bool zero_speed(std::string_view value) {
     if (!value.starts_with('[') || !value.ends_with(']')) return false;
@@ -46,7 +46,7 @@ bool zero_speed(std::string_view value) {
     return id && base;
 }
 
-// Only the exact zero-speed cow override can contain nested data.
+// Only the exact zero-speed override can contain nested data.
 // Unknown fields and repeated names are rejected, even for equal values.
 bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_view data) {
     if (!data.starts_with('{') || !data.ends_with('}')) return false;
@@ -65,8 +65,11 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
         const auto comma = data.find(',', end);
         const auto value = trim(data.substr(0, comma));
         if (name == "NoAI" && !no_ai && (value == "1b" || value == "0b")) no_ai = value == "1b";
-        else if (speed && !spawn.controlled_cow && spawn.species == AnimalSpecies::cow &&
-                 bundle.rules && bundle.rules->id == portal_rules && zero_speed(value)) spawn.controlled_cow = true;
+        else if (speed && !spawn.controlled_cow && !spawn.controlled_livestock &&
+                 bundle.rules && bundle.rules->id == portal_rules && zero_speed(value)) {
+            if (spawn.species == AnimalSpecies::cow) spawn.controlled_cow = true;
+            else spawn.controlled_livestock = true;
+        }
         else if (name == "NoGravity" && !no_gravity && (value == "1b" || value == "0b")) no_gravity = value == "1b";
         else if (name == "ForcedAge" && !forced_age && value == "0") forced_age = true;
         else if (name == "PersistenceRequired" && !persistent && value == "1b") persistent = true;
@@ -91,6 +94,10 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
         if (!no_ai || spawn.controlled_cow || spawn.species != AnimalSpecies::cow ||
             !bundle.rules || bundle.rules->id != portal_rules) return false;
         spawn.mobile_cow = true;
+    } else if (spawn.controlled_livestock) {
+        // Preserve the stationary grammar. Active sheep explicitly name
+        // their fleece and active chickens already require an egg timer.
+        if (!no_ai || (sheep && (!color || !sheared))) return false;
     } else {
         if (forced_age) return false;
         if (!spawn.controlled_cow) return no_ai.value_or(false);

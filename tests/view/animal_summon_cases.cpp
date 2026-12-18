@@ -361,5 +361,103 @@ CIRCUIT_TEST("two walking summons accept wheat by network number and produce one
         require(restored.engine->dump().overworld().entities == family, "identities and activity restored");
     }
 }
+
+CIRCUIT_TEST("controlled sheep and chickens require an explicit supported adult profile") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (auto species : {AnimalSpecies::sheep, AnimalSpecies::chicken}) {
+            const bool bird = species == AnimalSpecies::chicken;
+            const auto parse = [&](std::string_view fields) {
+                const std::array<std::string_view, 4> args{"4", "0", "4", fields};
+                return view::animal_summon(bundle, species, args);
+            };
+            const std::string suffix = bird ? ",EggLayTime:6800" : ",Sheared:0b,Color:0b";
+            const auto start = "{" + std::string(controlled);
+            const auto body = start + suffix;
+            SpawnAnimal expected{.species = species, .position = {4.5, 0, 4.5}, .controlled_livestock = true};
+            if (bird) expected.egg_lay_time = 6800;
+            require(parse(body + "}") == expected, "zero speed adult");
+            require(parse(body + ",ForcedAge:0,InLove:0,Age:0}") == expected, "signed zero counters");
+            const auto temperate = parse(body + R"(,variant:"minecraft:temperate"})");
+            require(bird && bundle.protocol == 772 ? temperate == expected : !temperate, "variant scope");
+            require(!parse(start + "}") && !parse(body + suffix + "}"), "missing or repeated profile data");
+            require(!parse(start + ",Color:0b}") && !parse(start + ",Sheared:0b}"), "partial fleece");
+            for (auto tail : {",NoAI:0b", ",NoGravity:1b", ",Age:-1", ",InLove:-1", ",Age:1,InLove:1",
+                              ",EggLayTime:1", ",Sheared:1b", ",Color:2b", ",ForcedAge:1", ",age:0",
+                              R"(,attributes:[{id:"minecraft:movement_speed",base:0d}])"}) {
+                require(!parse(body + tail + "}"), tail);
+            }
+            const std::string attributes = R"(,PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0d}])";
+            for (auto flags : {"{NoGravity:1b", "{NoGravity:0b,NoAI:0b", "{NoGravity:1b,NoAI:1b"})
+                require(!parse(flags + attributes + suffix + "}"), flags);
+        }
+    }
+}
+
+CIRCUIT_TEST("only authorized current v15 commands admit a flock, in original order") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto submit = [&](std::string_view rules, bool allow, view::ChunkProjection layout) {
+            Host h(version, rules, nullptr, 1, allow, {}, false, 2, false, runtime::server_engine_factory(),
+                   std::numeric_limits<std::size_t>::max(), layout);
+            h.join();
+            h.tick();
+            const auto next = h.queue.next_admission();
+            h.command("summon minecraft:sheep 4 0 4 {" + std::string(controlled) + ",Color:0b,Sheared:0b,InLove:360}");
+            h.command("summon chicken 6 0 4 {" + std::string(controlled) + ",EggLayTime:6800,Age:20}");
+            h.sessions.process(h.network, h.out, *h.engine);
+            const TickInput input{2, h.queue.drain()};
+            if (!allow || rules != portal_rules || layout != view::ChunkProjection::current) {
+                require(input.commands.empty() && h.queue.next_admission() == next, "no history");
+                return;
+            }
+            const SpawnAnimal sheep{.species = AnimalSpecies::sheep, .position = {4.5, 0, 4.5},
+                                    .in_love = 360, .controlled_livestock = true};
+            const SpawnAnimal hen{.species = AnimalSpecies::chicken, .position = {6.5, 0, 4.5},
+                                  .age = 20, .egg_lay_time = 6800, .controlled_livestock = true};
+            require(input.commands == std::vector<Command>{{next, sheep, level}, {next + 1, hen, level}} &&
+                    h.queue.next_admission() == next + 2, "two distinct recorded adults");
+            const ReplayLog log{version, std::string(portal_rules), 7, {input}, std::string(h.bundle.rules->block_registry)};
+            require(check_replay_rules(log, h.bundle) && decode_replay(encode_replay(log).value()) == log,
+                    "command provenance survives a replay");
+        };
+        submit(portal_rules, true, view::ChunkProjection::current);
+        submit(portal_rules, true, view::ChunkProjection::first_generation);
+        submit(player_rules, true, view::ChunkProjection::current);
+        submit(portal_rules, false, view::ChunkProjection::current);
+    }
+}
+
+CIRCUIT_TEST("flock parents accept food by network number and produce one visible young animal") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool bird : {false, true}) {
+        Host h(version, portal_rules, nullptr, 0, true);
+        h.join();
+        h.tick();
+        const std::string name = bird ? "chicken" : "sheep";
+        const std::string fields = bird ? ",EggLayTime:6800}" : ",Color:0b,Sheared:0b}";
+        for (auto x : {"0", "2"})
+            h.command("summon " + name + " " + x + " 0 2 {" + std::string(controlled) + fields);
+        const auto food = bird ? items::wheat_seeds : items::wheat;
+        h.tick({SetPlayerSlot{player, 36, {food, 2}}, SetGameRule{"doMobLoot", 0}});
+        const auto adds = h.selected({h.packet("add_entity")});
+        require(adds.size() == 2, "two parents");
+        for (const auto& packet : adds) {
+            const auto id = protocol::open_packet(packet)->fields.varint().value();
+            h.input(h.play("interact").varint(id).varint(0).varint(0).boolean(false).take());
+        }
+        h.tick();
+        require(h.engine->player(player)->slots[36].empty() && h.selected({h.packet("entity_event")}).size() == 2,
+                "one feeding per parent");
+        for (int i = 0; i < 64; ++i) h.tick();
+        const auto saved = h.engine->dump();
+        const auto& family = saved.overworld().entities;
+        require(family.size() == 3 && family[0].animal().timers.age > 0 && family[1].animal().timers.age > 0 &&
+                family[2].kind == (bird ? EntityKind::chicken : EntityKind::sheep) &&
+                family[2].animal().activity.origin == animal::BreedOrigin::born &&
+                family[2].animal().timers.age < 0 && family[2].animal().timers.egg_lay_time.has_value() == bird &&
+                h.selected({h.packet("add_entity")}).size() == 1, "one baby with its own timers");
+        Host restored(version, portal_rules, &saved);
+        require(restored.engine->dump().overworld().entities == family, "the same family after restore");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

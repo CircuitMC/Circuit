@@ -328,7 +328,7 @@ void Oracle::restore(const WorldDump& state) {
     for (const auto& level : state.levels)
         for (const auto& e : level.entities) {
             if (!gameplay::detail::active_in_level(e, bundle_.rules->id, level.dimension)) bad("invalid or inactive entity kind");
-            if (e.has_cow_activity() && state.started > state.time) bad("future cow startup");
+            if (e.has_breeding_activity() && state.started > state.time) bad("future breeding startup");
             if (e.has_item_portal_state()) {
                 if (bundle_.rules->id != contracts::portal_rules) bad("item portal state is not active");
                 if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) bad("invalid item portal state");

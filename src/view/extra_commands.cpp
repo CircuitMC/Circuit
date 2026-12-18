@@ -195,7 +195,7 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
                 }
                 return true;
             }
-            if ((animal->controlled_cow || animal->mobile_cow) &&
+            if ((animal->controlled_cow || animal->mobile_cow || animal->controlled_livestock) &&
                 (!current || !supports_extension({0, *animal, level}, bundle_.rules->id))) return false;
             if (!engine.block(level, block_of(animal->position))) return reject("commands.summon.failed");
             const auto admission = commands_.admit(*animal, level);

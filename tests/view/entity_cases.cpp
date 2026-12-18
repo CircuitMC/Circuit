@@ -1014,6 +1014,39 @@ CIRCUIT_TEST("a controlled cow delivers its zero speed inside the spawn bundle a
     }
 }
 
+CIRCUIT_TEST("controlled sheep and chickens keep the zero override when a viewer returns") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (const auto& species : animal_packets(bundle)) {
+            if (species.kind == EntityKind::cow) continue;
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(species.animal(0));
+            e.animal().timers.no_ai = false;
+            e.animal().activity.origin = animal::BreedOrigin::controlled;
+            auto zero = species;
+            zero.speed = 0;
+            const auto speed_packet = zero.attributes(3);
+            const auto meta = protocol::Writer().varint(species.later ? 0x5c : 0x5d).varint(3)
+                .u8(5).u8(8).u8(1).u8(9).u8(3).f32(species.health).u8(255).take();
+            const auto spawn = species.appearance(e, 3, false).at(1);
+            const Bytes delimiter{std::byte{0}};
+            s.view.announce(world, e, s.c.out);
+            s.both({delimiter, spawn, meta, speed_packet, delimiter, species.movement(3, 0), meta, speed_packet});
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+            s.view.move(b, camera(14.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})} &&
+                    !s.view.resolve(b, 3), "one viewer leaves");
+            s.view.move(b, camera(2.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{delimiter, spawn, meta, speed_packet, delimiter},
+                    "no stationary AI flag or default movement speed");
+        }
+    }
+}
+
 CIRCUIT_TEST("a calf and a following experience orb retain separate identities and default attributes") {
     for (auto v : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
