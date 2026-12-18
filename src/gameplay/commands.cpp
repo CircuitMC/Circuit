@@ -550,6 +550,17 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
             if (detail::light_with(ctx, c.pos, c.face, charge, c.player)) spend_fire_item(charge);
         };
     }
+    if (held.item == items::ender_eye && ctx.bundle().rules->id == contracts::player_rules &&
+        detail::accepts_portal_eye(clicked)) {
+        if ((c.reach & 1) == 0) return std::unexpected(ErrorCode::out_of_reach);
+        return [&ctx, c, clicked] {
+            detail::insert_eye(ctx, c.pos, clicked);
+            if (!c.survival) return;
+            auto& inv = ctx.player(c.player);
+            if (--inv.slots[c.slot].count == 0) inv.slots[c.slot] = {};
+            detail::record_slot(ctx, inv, c.slot);
+        };
+    }
     // Bone meal acts on the clicked block as a dispenser's does, used up in
     // survival when it acts (not compared with a client yet).
     static const auto bone_meal = items::by_name("minecraft:bone_meal");
