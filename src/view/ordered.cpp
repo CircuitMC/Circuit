@@ -97,6 +97,26 @@ std::optional<EntityView::Removal> EntityView::retire(Target target, net::Outbox
     return later;
 }
 
+void EntityView::love_started(Target target, net::Outbox& out, std::size_t& staged) const {
+    const auto audience = subscribers_.find(target);
+    if (audience == subscribers_.end()) return;
+    net::Frame frame;
+    std::int32_t previous{};
+    for (auto id : audience->second) {
+        const auto number = network_id(id, target);
+        if (!number || observers_.at(slot(id)).candidates.at(target.second).animal == AnimalState::none) continue;
+        if (!frame || previous != *number) {
+            frame = out.share(wire_.entity_event(*number, 18));
+            previous = *number;
+        }
+        out.send(id, frame);
+        if (++staged == 4096) {
+            out.flush();
+            staged = 0;
+        }
+    }
+}
+
 void EntityView::stack(Target target, std::uint64_t packed, net::Outbox& out) {
     const auto audience = subscribers_.find(target);
     if (audience == subscribers_.end()) return;
@@ -147,6 +167,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         bool changed_slot{};
     };
     ItemPickup pickup{};
+    std::size_t animal_frames{};
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
         if (observe) observe(e);
@@ -245,6 +266,13 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (auto later = view_.retire({level, {e.a}}, out, deferred)) after_slots.push_back(*later);
             break;
         }
+        case animal_love_started:
+            // Subscribers joining after a frozen group must not inherit
+            // its transient status when the complete trace is delivered.
+            if (avatars() && config_.chunk_projection == ChunkProjection::current &&
+                (!prefix_ || i >= prefix_->records))
+                view_.love_started({level, {e.a}}, out, animal_frames);
+            break;
         case entity_stack_changed:
             view_.stack({level, {e.a}}, e.c, out);
             break;

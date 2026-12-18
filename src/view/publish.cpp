@@ -599,7 +599,14 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         blocks(engine, out, batch, pistons, interactions, groups);
         participants(batch, out);
     }, [&] {
-        if (published_ == engine.time()) return;
+        if (!advanced) {
+            if (prefix_ && prefix_->pending) {
+                std::size_t staged{};
+                for (auto animal : prefix_->love_started)
+                    view_.love_started({level, animal}, out, staged);
+            }
+            return;
+        }
         ordered(engine, out, observe, after_slots, pistons);
         // The arm animation follows the interaction it accompanies, and
         // precedes the next velocity update regardless of client order.
@@ -658,7 +665,10 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     });
     if (prefix_) {
         if (advanced) prefix_.reset();
-        else prefix_->pending = false;
+        else {
+            prefix_->pending = false;
+            prefix_->love_started.clear();
+        }
     }
     inventories(engine, out);
     // The old entity number belongs to this connection generation. A

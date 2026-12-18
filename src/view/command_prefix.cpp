@@ -27,6 +27,7 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     // Validate the complete receipt before changing a subscription. One
     // command may write the same slot repeatedly or produce no slot at all.
     std::map<SlotKey, std::uint64_t> touched;
+    std::vector<EntityId> love_started;
     auto last = prefix_ ? prefix_->admission : 0;
     auto root = receipt.first_root;
     std::size_t index{};
@@ -37,6 +38,7 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         const auto owner = actor(command.body, used);
         last = command.admission;
         bool verdict = false;
+        bool may_feed = false;
         for (; index < receipt.events.size() && receipt.events[index].key.root == root; ++index) {
             const auto& event = receipt.events[index];
             if (event.key.tick != receipt.target || event.key.phase != Phase::commands || event.key.level != 0 ||
@@ -45,8 +47,17 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
             if (event.kind == TraceKind::command_applied || event.kind == TraceKind::command_rejected) {
                 if (verdict || event.a != last) throw std::logic_error("unexpected frozen command verdict");
                 verdict = true;
+                may_feed = event.kind == TraceKind::command_applied;
+            }
+            if (event.kind == TraceKind::animal_love_started) {
+                const auto* use = std::get_if<PlayerUseAnimal>(&command.body);
+                if (!may_feed || !use || !event.a || use->target.value != event.a || event.b || event.c)
+                    throw std::logic_error("invalid frozen animal feedback");
+                love_started.push_back(use->target);
+                may_feed = false;
             }
             if (event.kind == TraceKind::player_slot_changed && event.c >> 48 <= player_slots) {
+                may_feed = false;
                 if (owner != PlayerKey{event.a, event.b}) throw std::logic_error("foreign frozen slot");
                 const auto slot = static_cast<std::uint8_t>(event.c >> 48);
                 touched[{owner, slot}] = event.c & ((std::uint64_t{1} << 48) - 1);
@@ -71,6 +82,7 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     prefix_->records += index;
     prefix_->last = receipt.events.back();
     prefix_->pending = true;
+    prefix_->love_started = std::move(love_started);
     for (const auto& slot : receipt.slots) {
         prefix_->slots[{slot.player, slot.slot}] = slot.value;
         const auto owner = online_.find({slot.player.hi, slot.player.lo});

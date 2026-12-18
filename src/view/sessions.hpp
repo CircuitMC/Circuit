@@ -438,6 +438,9 @@ private:
         contracts::TraceRecord last{};
         bool pending{};
         std::map<SlotKey, contracts::ItemStack> slots;
+        // Transient effects belong to the next publication only. Store
+        // simulation identities and resolve each live audience at delivery.
+        std::vector<contracts::EntityId> love_started;
     };
     std::optional<CommittedPrefix> prefix_;
     [[nodiscard]] std::optional<gameplay::PlayerInventory> inventory_at(const runtime::Engine& engine,
