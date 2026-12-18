@@ -182,7 +182,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerRespawn>(body)) return 54;
     if (std::holds_alternative<PlayerAttack>(body)) return 55;
     if (const auto* key = std::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
-    if (std::holds_alternative<SpawnAnimal>(body)) return 59;
+    if (const auto* animal = std::get_if<SpawnAnimal>(&body)) return animal->controlled_cow ? 69 : 59;
     if (const auto* use = std::get_if<PlayerUseAnimal>(&body)) return use->inspect_hand ? 68 : 64;
     if (std::holds_alternative<PlayerFeedAnimal>(body)) return 65;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
@@ -557,8 +557,9 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         else c.body = PlayerUseAnimal{player, target, hand, tag == 68};
         return valid_player_extension(c.body, c.dimension);
     }
-    case 59: {
+    case 59: case 69: {
         SpawnAnimal body;
+        body.controlled_cow = tag == 69;
         std::uint8_t species{}, timer{};
         if (!r.get(species) || !r.vec(body.position) || !within_border(body.position) ||
             !r.get(body.age) || !r.get(body.in_love) || !r.get(timer) || timer > 1) return false;
@@ -566,7 +567,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         if (!valid_animal(body.species, timer != 0)) return false;
         if (timer && !r.get(body.egg_lay_time.emplace())) return false;
         c.body = body;
-        return true;
+        return valid_player_extension(c.body, c.dimension);
     }
     case 58: case 66: {
         PlayerSneak body;
@@ -1043,6 +1044,7 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
                 (p->held > 8 || !finite(p->position))) return std::unexpected(ErrorCode::malformed_record);
             if (tag_of(c.body) >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
             if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
+            if (tag_of(c.body) == 69 && log.rules_id != portal_rules) return std::unexpected(ErrorCode::rules_mismatch);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;
         }

@@ -6,7 +6,7 @@
 
 namespace circuit::contracts {
 
-// Explicit input for a stationary, persistent animal with NoAI and
+// Tag 59 creates a stationary, persistent animal with NoAI and
 // NoGravity. Keep this separate from the legacy free-form summon intent.
 enum class AnimalSpecies : std::uint8_t { chicken = 1, cow = 2, sheep = 3 };
 
@@ -16,6 +16,9 @@ struct SpawnAnimal {
     std::int32_t age{}, in_love{};
     // An explicit signed countdown is required for chickens only.
     std::optional<std::int32_t> egg_lay_time{};
+    // Tag 69 opts into an AI cow with NoGravity and a zero speed
+    // override. It must never be inferred from a legacy animal body.
+    bool controlled_cow{};
     bool operator==(const SpawnAnimal&) const = default;
 };
 
