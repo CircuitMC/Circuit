@@ -134,6 +134,8 @@ void Sessions::restore(const gameplay::WorldDump& state) {
     if (!players_.empty() || published_) throw std::logic_error("restore requires a fresh session set");
     if (scores_) scores_.emplace(bundle_.protocol, state.scores.image());
     else if (!state.scores.empty()) throw std::invalid_argument("inactive session scoreboard");
+    if ((!scores_ && !state.bossbars.empty()) || !bars_.restore(state.bossbars.image()))
+        throw std::invalid_argument("inactive or malformed session boss bars");
     for (const auto& event : state.overworld().block_events)
         queued_[{event.pos, static_cast<std::uint64_t>(event.block), event.event}].push_back(event.param);
     for (const auto& t : state.tickets) {

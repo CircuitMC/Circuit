@@ -367,8 +367,10 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         if (has_book()) out.send(id, recipe_data());
         send_settings(p, client.live_settings, out);
         if (has_book()) book_start(p, inventory.value_or(gameplay::PlayerInventory{}), out);
-        if (scores_)
+        if (scores_) {
             for (const auto& packet : scores_->join()) out.send(id, packet);
+            bar_join(p, out);
+        }
         const auto base = block_of(home);
         const auto shared_spawn = wire_.spawn_position({base.x, base.y, base.z}, config_.spawn_angle);
         if (current) {

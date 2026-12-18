@@ -273,7 +273,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         // unknown root before resolving any target or reading a component.
         const std::string_view text = command->text;
         const auto root = text.substr(0, text.find(' '));
-        if (offline_roster(p) && (root == "title" || root == "tellraw")) {
+        if (offline_roster(p) && (root == "title" || root == "tellraw" || (scores_ && root == "bossbar"))) {
             using namespace command_feedback;
             if (text.size() > 1024 || illegal_chat_text(text)) return;
             const auto response = diagnostic(text, {translated("command.unknown.command"), 0}, bundle_.protocol == 772);

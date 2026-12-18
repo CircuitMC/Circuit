@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "../server/command_target.hpp"
+#include "../server/wire.hpp"
+#include "command_error.hpp"
+#include <circuit/gameplay/bossbar.hpp>
+#include <span>
+
+namespace circuit::view {
+
+// The caller supplies one authorized command source and a snapshot of eligible
+// accounts. A successful parse has no effect before authoritative admission.
+[[nodiscard]] std::expected<contracts::BossMutation, command_feedback::CommandError>
+boss_write(bool permitted, int protocol, std::string_view text, contracts::PlayerKey sender,
+           std::span<const server::CommandPlayer> players);
+
+struct BossDelivery {
+    std::vector<contracts::PlayerKey> recipients;
+    protocol::Bytes packet;
+};
+
+// A display UUID belongs to a live bar. It is supplied by the session, not
+// reconstructed from a resource identifier or stored player membership.
+[[nodiscard]] std::optional<protocol::Bytes> boss_join(const server::Wire&, protocol::Uuid display,
+                                                       const gameplay::BossBar&, contracts::PlayerKey);
+[[nodiscard]] std::vector<BossDelivery> boss_changes(const server::Wire&, protocol::Uuid display,
+                                                     const gameplay::BossBar* before, const gameplay::BossBar* after);
+
+// Use the removed bar for removal and the new bar for other writes. Player
+// display names are supplied in audience order, not sorted storage order.
+[[nodiscard]] protocol::nbt::Tag boss_success(const contracts::BossMutation&, const gameplay::BossBar&,
+                                               bool modern, std::span<const protocol::nbt::Tag> names = {});
+
+} // namespace circuit::view

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <format>
 #include <stdexcept>
+#include <type_traits>
 
 namespace circuit::view {
 namespace {
@@ -76,8 +77,12 @@ void Sessions::score_command(Peer sender, std::string_view command, net::Outbox&
         return score_reply(sender, out, "Too many pending scoreboard requests", true);
 
     if (auto* query = std::get_if<server::ScoreQuery>(&*request)) {
-        if (score_requests_.empty()) return score_read(sender, out, *query);
-        score_requests_.push_back({score_requests_.back().admission, sender, std::move(*query)});
+        if (score_requests_.empty() && bar_requests_.empty()) return score_read(sender, out, *query);
+        // A score read also waits for any earlier boss write. Keep the
+        // response on the same side of the other HUD packet as its input.
+        const auto prior = std::max(score_requests_.empty() ? 0 : score_requests_.back().admission,
+                                    bar_requests_.empty() ? 0 : bar_requests_.back().admission);
+        score_requests_.push_back({prior, sender, std::move(*query)});
         return;
     }
     // Reserve reply ownership before admission. A connection ID includes its
@@ -89,35 +94,74 @@ void Sessions::score_command(Peer sender, std::string_view command, net::Outbox&
     }
 }
 
-void Sessions::score_publish(const runtime::Engine& engine, net::Outbox& out, bool advanced) {
+// Both projections receive their own immutable outcomes. Merge by admission
+// before addressing either HUD or answering a query issued between writes.
+void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool advanced) {
     if (!advanced && (!prefix_ || !prefix_->pending)) return;
-    auto updates = advanced ? engine.score_updates() : std::span<const runtime::ScoreUpdate>(prefix_->scores);
+    auto scores = advanced ? engine.score_updates() : std::span<const runtime::ScoreUpdate>(prefix_->scores);
+    auto bars = advanced ? engine.boss_updates() : std::span<const runtime::BossUpdate>(prefix_->bossbars);
     if (prefix_) {
-        const auto count = prefix_->scores_sent;
-        if (count > updates.size() || (advanced && !std::ranges::equal(updates.first(count), prefix_->scores)))
-            throw std::logic_error("score prefix changed after publication");
-        updates = updates.subspan(count);
-        if (!advanced) prefix_->scores_sent += updates.size();
+        const auto skip = [advanced](auto& updates, const auto& sent, std::size_t count) {
+            if (count > updates.size() || (advanced && !std::ranges::equal(updates.first(count), sent)))
+                throw std::logic_error("HUD prefix changed after publication");
+            updates = updates.subspan(count);
+        };
+        skip(scores, prefix_->scores, prefix_->scores_sent);
+        skip(bars, prefix_->bossbars, prefix_->bars_sent);
     }
-    auto it = score_requests_.begin();
+
+    // Validate owners and the complete order before sending the first packet.
+    const auto ordered = [&](auto visit) {
+        std::size_t i{}, j{};
+        while (i != scores.size() || j != bars.size()) {
+            if (j == bars.size() || (i < scores.size() && scores[i].admission < bars[j].admission))
+                visit(scores[i++]);
+            else visit(bars[j++]);
+        }
+    };
+    auto score = score_requests_.begin();
+    auto bar = bar_requests_.begin();
     std::uint64_t previous{};
-    for (const auto& update : updates) {
-        if (update.admission <= previous || (it != score_requests_.end() && it->admission < update.admission))
-            throw std::logic_error("out-of-order scoreboard receipt");
-        previous = update.admission;
-        while (it != score_requests_.end() && it->admission == previous) ++it;
-    }
-    if (advanced && it != score_requests_.end()) throw std::logic_error("missing scoreboard receipt");
+    ordered([&](const auto& update) {
+        const auto id = update.admission;
+        if (id <= previous || (score != score_requests_.end() && score->admission < id) ||
+            (bar != bar_requests_.end() && bar->admission < id))
+            throw std::logic_error("out-of-order HUD receipt");
+        previous = id;
+        if (bar != bar_requests_.end() && bar->admission == id) {
+            if constexpr (std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::BossUpdate>) {
+                if (bar->expected != update.command) throw std::logic_error("wrong boss bar response");
+                ++bar;
+            } else throw std::logic_error("wrong boss bar admission");
+        }
+        while (score != score_requests_.end() && score->admission == id) {
+            if (!score->query && !std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::ScoreUpdate>)
+                throw std::logic_error("wrong scoreboard admission");
+            ++score;
+        }
+    });
+    if (advanced && (score != score_requests_.end() || bar != bar_requests_.end()))
+        throw std::logic_error("missing HUD receipt");
+
     const auto send = [&](const net::Bytes& packet) { broadcast(packet, out); };
-    for (const auto& update : updates) {
-        scores_->commit({update.admission, update.command, update.result, update.source}, send);
+    ordered([&](const auto& update) {
+        constexpr bool board = std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::ScoreUpdate>;
+        if constexpr (board)
+            scores_->commit({update.admission, update.command, update.result, update.source}, send);
+        else bar_commit(update, out);
         while (!score_requests_.empty() && score_requests_.front().admission == update.admission) {
             const auto& request = score_requests_.front();
             if (request.query) score_read(request.sender, out, *request.query);
-            else if (!update.result) score_reply(request.sender, out, message(update.result.error()), true);
-            else score_reply(request.sender, out, std::format("Scoreboard command result {}", *update.result));
+            else if constexpr (board) {
+                if (!update.result) score_reply(request.sender, out, message(update.result.error()), true);
+                else score_reply(request.sender, out, std::format("Scoreboard command result {}", *update.result));
+            }
             score_requests_.pop_front();
         }
+    });
+    if (prefix_ && !advanced) {
+        prefix_->scores_sent += scores.size();
+        prefix_->bars_sent += bars.size();
     }
 }
 } // namespace circuit::view
