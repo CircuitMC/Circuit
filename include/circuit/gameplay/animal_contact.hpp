@@ -15,7 +15,7 @@ namespace circuit::gameplay {
     if (rules != contracts::portal_rules || level != contracts::DimensionId::overworld || p.timers.no_ai)
         return false;
     if (p.no_gravity) return p.activity.origin == animal::CowOrigin::controlled;
-    return p.activity.origin == animal::CowOrigin::born || p.activity.origin == animal::CowOrigin::mobile;
+    return p.activity.origin == animal::CowOrigin::born || p.activity.walking();
 }
 
 } // namespace circuit::gameplay

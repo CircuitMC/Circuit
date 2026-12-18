@@ -14,8 +14,9 @@
 #include <vector>
 
 // Checkpoint files: the canonical state of an engine between ticks, with the
-// identity needed to continue it. Read formats 1 to 70. Write base 53, 54
-// or 55. Mark boss bar order (70, v15), mobile cow steering (69, v15 with 63 and 58),
+// identity needed to continue it. Read formats 1 to 72. Write base 53, 54
+// or 55. Mark chicken and sheep activity (72 and 71, v15 with 58),
+// boss bar order (70, v15), mobile cow steering (69, v15 with 63 and 58),
 // global boss bars (68, v15), scoreboard (67, v15),
 // precise registry block ticks (66, v15),
 // item returns (65, v15 with 62), item NoGravity (64, v15),
@@ -24,7 +25,7 @@
 // pending hoppers (60, base 55), command-summoned items (59, base 55),
 // stationary animals (58, base 55), sparse sequences (57) and item
 // rotations (56) only when present, in this order.
-//   "CIRCKPT\0", [u32 70], [u32 69], [u32 68], [u32 67], [u32 66], [u32 65], [u32 64], [u32 63], [u32 62], [u32 61], [u32 60], [u32 59], [u32 58], [u32 57], [u32 56], u32 base, bundle id, rule-set id, block registry id,
+//   "CIRCKPT\0", [u32 72], [u32 71], [u32 70], [u32 69], [u32 68], [u32 67], [u32 66], [u32 65], [u32 64], [u32 63], [u32 62], [u32 61], [u32 60], [u32 59], [u32 58], [u32 57], [u32 56], u32 base, bundle id, rule-set id, block registry id,
 //   u64 seed, u64 tick, u64 raw length, u64 compressed length, zlib(body),
 //   SHA-256 of all before.
 // When present, the scoreboard follows the start time and optional restart

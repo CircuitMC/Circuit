@@ -21,6 +21,9 @@ struct SpawnAnimal {
     bool controlled_cow{};
     // Tag 73 selects a normal-gravity adult. Never infer it from tag 69.
     bool mobile_cow{};
+    // Controlled white sheep (74) and chickens (75) use distinct tags.
+    // Both are zero-speed, persistent adults with gravity disabled.
+    bool controlled_livestock{};
     bool operator==(const SpawnAnimal&) const = default;
 };
 

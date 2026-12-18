@@ -75,4 +75,86 @@ CIRCUIT_TEST("mobile cow histories activate only under the portal rules") {
             supports_extensions(one.commands, portal_rules) && !supports_extensions(one.commands, player_rules),
             "separate activation for normal gravity");
 }
+
+CIRCUIT_TEST("controlled sheep and chickens retain their species, timers and replay choices") {
+    auto sheep = SpawnAnimal{.species = AnimalSpecies::sheep, .position = {-0.5, -56, 0.5},
+                             .in_love = 600, .controlled_livestock = true};
+    auto hen = sheep;
+    hen.species = AnimalSpecies::chicken;
+    hen.egg_lay_time = 6800;
+    for (auto body : {sheep, hen}) {
+        const auto current = encode_tick_input(TickInput{1, {{1, body}}});
+        const bool bird = body.species == AnimalSpecies::chicken;
+        require(current.size() == (bird ? 60 : 56) && current.at(20) == std::byte(bird ? 75 : 74), "distinct stable tag");
+        require(decode_tick_input(current) == TickInput{1, {{1, body}}}, "complete controlled record");
+        for (auto i : {69, 73, bird ? 74 : 75}) {
+            auto mixed = current;
+            mixed.at(20) = std::byte(i);
+            require(!decode_tick_input(mixed), "the tag cannot substitute a different species");
+        }
+        for (std::size_t n = 0; n < current.size(); ++n)
+            require(!decode_tick_input(std::span(current).first(n)), "no incomplete animal");
+        auto prior = current;
+        prior.at(20) = std::byte{59};
+        body.controlled_livestock = false;
+        require(encode_tick_input(TickInput{1, {{1, body}}}) == prior &&
+                decode_tick_input(prior) == TickInput{1, {{1, body}}}, "stationary bytes preserved");
+    }
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
+        const TickInput one{1, {{1, sheep}, {2, adult()}, {3, hen}}};
+        ReplayLog history{release, std::string(portal_rules), 41, {one}, std::string(bundle.rules->block_registry)};
+        const auto wire = encode_replay(history).value();
+        require(decode_replay(wire) == history, "mixed history");
+        for (const auto& body : {sheep, hen}) {
+            history.ticks.front().commands = {{1, body}};
+            auto changed = encode_replay(history).value();
+            changed.at(8 + history.bundle_id.size() + 2 + portal_rules.size() - 1) = std::byte{'4'};
+            require(!decode_replay(changed), "a controlled animal cannot enter a v14 history");
+            auto old = history;
+            old.rules_id = player_rules;
+            require(!encode_replay(old), "no downgrade");
+        }
+    }
+}
+
+CIRCUIT_TEST("controlled livestock reject conflicting modes, counters, timers and dimensions") {
+    auto sheep = SpawnAnimal{.species = AnimalSpecies::sheep, .position = {-0.5, -56, 0.5},
+                             .in_love = 600, .controlled_livestock = true};
+    auto hen = sheep;
+    hen.species = AnimalSpecies::chicken;
+    hen.egg_lay_time = 6800;
+    for (auto body : {sheep, hen}) {
+        const auto fails = [&](auto change) {
+            auto bad = body;
+            change(bad);
+            require(!encode_tick_input(TickInput{1, {{1, bad}}}, {}), "invalid controlled animal");
+        };
+        fails([](auto& a) { a.mobile_cow = true; });
+        fails([](auto& a) { a.controlled_cow = true; });
+        fails([](auto& a) { a.age = 40; });
+        fails([](auto& a) { a.age = -1; });
+        fails([](auto& a) { a.in_love = -1; });
+        fails([](auto& a) { a.species = AnimalSpecies::cow; a.egg_lay_time.reset(); });
+        fails([](auto& a) { a.egg_lay_time = a.egg_lay_time ? std::nullopt : std::optional{42}; });
+        for (auto dim : {DimensionId::the_end, DimensionId::the_nether})
+            require(!encode_tick_input(TickInput{1, {{1, body, dim}}}, {}), "wrong level");
+        body.in_love = 0;
+        body.age = INT32_MAX;
+        if (body.egg_lay_time) body.egg_lay_time = INT32_MIN;
+        const TickInput limit{1, {{1, body}}};
+        require(decode_tick_input(encode_tick_input(limit)) == limit, "signed timer boundaries");
+    }
+}
+
+CIRCUIT_TEST("reserved flock records cannot activate gameplay before the matching rules") {
+    auto a = SpawnAnimal{.species = AnimalSpecies::sheep, .position = {1.5, 3, 0.5}, .controlled_livestock = true};
+    for (auto species : {AnimalSpecies::sheep, AnimalSpecies::chicken}) {
+        a.species = species;
+        if (species == AnimalSpecies::chicken) a.egg_lay_time = 6800;
+        const TickInput one{1, {{1, a}}};
+        require(!supports_extensions(one.commands, portal_rules) && !supports_extensions(one.commands, player_rules),
+                "activation stays distinct from decoding");
+    }
+}
 } // namespace

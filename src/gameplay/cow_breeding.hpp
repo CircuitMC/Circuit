@@ -25,6 +25,7 @@ struct CowUpdate {
 
 enum class CowError { invalid, unsupported, duplicate, unavailable, exhausted };
 
+[[nodiscard]] bool valid_breeding_activity(const EntityHeader&, const AnimalPayload&) noexcept;
 [[nodiscard]] bool valid_cow_activity(const EntityHeader&, const AnimalPayload&) noexcept;
 
 // The movement profile requires a complete body footprint on a dry,

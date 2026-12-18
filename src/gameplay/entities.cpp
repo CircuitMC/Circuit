@@ -851,7 +851,8 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
 
 constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view name) {
     const auto adult = *animal::dimensions(*animal_species(kind), 0);
-    return {kind, name, 4, adult.width, adult.height, run_animal,
+    const std::uint8_t version = kind == EntityKind::cow ? 4 : 5;
+    return {kind, name, version, adult.width, adult.height, run_animal,
             [](const Entity& a, const Entity& b) { return a.animal() == b.animal(); }};
 }
 } // namespace

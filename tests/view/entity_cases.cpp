@@ -734,6 +734,69 @@ CIRCUIT_TEST("walking cows deliver velocity, landing, movement and head turns to
     }
 }
 
+CIRCUIT_TEST("walking adults born in the world regain the same visible heading and speed on re-entry") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
+        const auto observe = [&](animal::CowOrigin origin) {
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(animal_packets(bundle)[1].animal(0));
+            e.animal().activity.origin = origin;
+            e.animal().no_gravity = false;
+            e.animal().timers.no_ai = false;
+            e.animal().activity.yaw = 270;
+            e.velocity = {0.02, -0.0784, 0};
+            s.view.announce(world, e, s.c.out, false);
+            auto first_seen = s.c.take(b);
+            require(first_seen.size() == 5 && first_seen == s.c.take(a), "restored walker shown to both observers");
+            s.view.move(b, camera(8.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            s.c.take(b);
+            e.position.x += 0.1;
+            e.animal().activity.yaw = 180;
+            s.scene.changed({first});
+            e.last_tick = s.scene.tick;
+            s.view.publish(s.scene, s.c.out);
+            auto delta = s.c.take(a);
+            require(!delta.empty() && s.c.take(b).empty(), "one visible turn");
+            s.view.move(b, camera(2.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            auto returned = s.c.take(b);
+            require(returned.size() == 5 && returned != first_seen && s.c.take(a).empty(), "fresh heading on re-entry");
+            return std::array{first_seen, delta, returned};
+        };
+        require(observe(animal::CowOrigin::walking_born) == observe(animal::CowOrigin::mobile),
+                "the movement wire format is independent of the birthplace");
+    }
+}
+
+CIRCUIT_TEST("a visible born cow starts walking without being retired or respawned") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
+        const bool later = bundle.protocol == 772;
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(animal_packets(bundle)[1].animal(0));
+        e.animal().activity.origin = animal::CowOrigin::born;
+        e.animal().no_gravity = false;
+        e.animal().timers.no_ai = false;
+        s.view.announce(world, e, s.c.out, false);
+        require(s.c.take(a).size() == 5 && s.c.take(b).size() == 5, "original visible number");
+        e.animal().activity.origin = animal::CowOrigin::walking_born;
+        e.velocity = {0.02, -0.0784, 0};
+        e.position.x += .125;
+        e.animal().activity.yaw = 270;
+        s.scene.changed({first});
+        e.last_tick = s.scene.tick;
+        s.view.publish(s.scene, s.c.out);
+        const auto turn = protocol::Writer().varint(later ? 0x2f : 0x30).varint(3)
+            .i16(512).i16(0).i16(0).i8(-64).i8(0).boolean(false).take();
+        s.both({s.c.wire.entity_motion(3, e.velocity), turn});
+        require(s.view.network_id(a, {world, first}) == 3 && s.view.network_id(b, {world, first}) == 3,
+                "both clients still address the original id");
+        s.view.publish(s.scene, s.c.out);
+        s.both({});
+    }
+}
+
 CIRCUIT_TEST("walking cow deltas handle turns, accumulated velocity and large steps without probing hidden peers") {
     for (auto v : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);

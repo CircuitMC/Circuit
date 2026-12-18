@@ -230,7 +230,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const bool summon = spawn && portal_view_ && e.command_summoned_item();
     const auto species = gameplay::animal_species(e.kind);
     const bool walking = portal_view_ && e.kind == EntityKind::cow &&
-                         e.animal().activity.origin == gameplay::animal::CowOrigin::mobile;
+                         e.animal().activity.walking();
     if (spawn) {
         if (!c.number) {
             const Target target{observer.camera.dimension, e.id};
@@ -270,8 +270,12 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         observer.visible.emplace(c.number, e.id);
         c.visible = true;
     } else if (walking) {
+        // Feeding may start an approach on an already visible adult.
+        // Keep its existing number and establish a known velocity once.
+        const bool starting = !c.walk;
+        if (starting) c.walk = std::make_unique<Walk>();
         auto& walk = *c.walk;
-        if (changed_speed(e.velocity, walk.sent)) {
+        if (starting || changed_speed(e.velocity, walk.sent)) {
             out.send(to, wire_.entity_motion(c.number, e.velocity));
             walk.sent = e.velocity;
         }
@@ -465,7 +469,7 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         // Never read a new column or resolve a hidden target for a look.
         std::map<entity::Uuid, Vec3> cows;
         if (portal_view_ && std::ranges::any_of(shown, [](const Entity* e) {
-                return e->kind == EntityKind::cow && e->animal().activity.origin == gameplay::animal::CowOrigin::mobile;
+                return e->kind == EntityKind::cow && e->animal().activity.walking();
             })) {
             for (const auto* e : shown)
                 if (e->kind == EntityKind::cow) cows.emplace(e->uuid, e->position);
