@@ -135,11 +135,11 @@ void check_tree(const Bytes& packet, bool modern) {
         "all literals, flags, edges, parsers and properties match the official projection");
 }
 
-void exercise(const char* version, bool enabled, bool supplied) {
+void exercise(const char* version, bool enabled, bool supplied, bool targets = false) {
     Host h(version, player_rules);
     view::Sessions::Config config{2, 2, 1, 64, 1000, start};
     config.allow_local_commands = enabled;
-    if (supplied) config.local_command_tree = h.out.share(view::local_command_tree(h.bundle));
+    if (supplied) config.local_command_tree = h.out.share(view::local_command_tree(h.bundle, {}, false, targets));
     view::Sessions sessions(h.bundle, std::move(config), h.queue);
     sessions.restore(h.engine->dump());
     const auto tick = [&] {
@@ -153,7 +153,10 @@ void exercise(const char* version, bool enabled, bool supplied) {
     tick();
     const auto joined = h.selected({h.packet("commands")});
     require(joined.size() == 1, "one command tree on join");
-    if (enabled && supplied) {
+    if (enabled && supplied && targets) {
+        require(joined.front() == view::local_command_tree(h.bundle, {}, false, true) &&
+                joined.front() != view::local_command_tree(h.bundle), "expanded player grammar only when requested");
+    } else if (enabled && supplied) {
         const bool modern = h.bundle.protocol == 772;
         require(storage::sha256_hex(joined.front()) == (modern
             ? "19e10381213170aaf0f690dbd6e9ea450acb08039f935c66ce2657d0a06b1e19"
@@ -203,6 +206,12 @@ CIRCUIT_TEST("command tree remains empty for unauthorized and execution-only ses
         exercise(version, false, true);
         exercise(version, true, false);
     }
+}
+
+CIRCUIT_TEST("player command declarations require permission and repeat on respawn") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"})
+        for (bool enabled : {false, true})
+            for (bool supplied : {false, true}) exercise(version, enabled, supplied, true);
 }
 
 } // namespace
