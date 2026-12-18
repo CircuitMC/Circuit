@@ -6,6 +6,7 @@
 #endif
 #include "../support/light_reference.hpp"
 #include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <cmath>
@@ -133,6 +134,9 @@ public:
     }
     const Entity* peek_entity(EntityId id) override { return find_entity(id); }
     Entity* entity(EntityId id) override { return find_entity(id); }
+    bool can_spawn_linked(unsigned count) const override {
+        return o_.identities_ && o_.identities_->can_birth({o_.next_entity_id_}, count);
+    }
     EntityId spawn_entity(const Entity& prototype) override {
         // Entity ids are counted over all levels.
         if (o_.next_entity_id_ == UINT64_MAX) throw std::overflow_error("oracle: entity ids exhausted");
@@ -245,17 +249,30 @@ private:
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data,
                std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
-               bool live_columns, std::span<const FlatLayer> layers)
-    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers) {}
+               bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
+               const std::optional<FlatTree>& tree)
+    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree) {}
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump* state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
-               bool live_columns, std::span<const FlatLayer> layers)
-    : terrain_base_(floor_y.value_or(bundle.world.min_y)), live_columns_(live_columns), bundle_(bundle), seed_(seed),
+               bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
+               const std::optional<FlatTree>& tree)
+    : terrain_base_(floor_y.value_or(bundle.world.min_y)), live_columns_(live_columns), void_platform_(void_platform),
+      bundle_(bundle), seed_(seed),
       sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
       ctx_(std::make_unique<Context>(*this)) {
     if (!bundle.rules) throw std::invalid_argument("oracle: bundle has no executable rules");
+    if (tree && tree->varies()) {
+        auto plan = FlatGrove::compile(bundle, layers, *tree, seed);
+        if (!plan) throw std::invalid_argument(plan.error());
+        grove_ = std::move(*plan);
+    } else if (tree) {
+        auto cells = flat_decorations(bundle, layers, *tree);
+        if (!cells) throw std::invalid_argument(cells.error());
+        decorations_ = std::move(*cells);
+    }
+    if (void_platform && (floor_y || !layers.empty())) throw std::invalid_argument("oracle: conflicting overworld generators");
     if (floor_y) {
         if (!layers.empty()) throw std::invalid_argument("oracle: conflicting overworld generators");
         if (!bundle.shape(DimensionId::overworld).contains_y(*floor_y))
@@ -277,8 +294,9 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump& state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
-               bool live_columns, std::span<const FlatLayer> layers)
-    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers) {}
+               bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
+               const std::optional<FlatTree>& tree)
+    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree) {}
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
@@ -287,7 +305,7 @@ void Oracle::restore(const WorldDump& state) {
             if (!e.has_active_kind(bundle_.rules->id)) bad("invalid or inactive entity kind");
             if (e.has_item_portal_state()) bad("item portal state is not active");
         }
-    if (!gameplay::valid_avatars(state, bundle_.rules->id == contracts::player_rules)) bad("player avatar");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle_.rules->id))) bad("player avatar");
     if (contracts::persistent_rules(bundle_.rules->id)) identities_.emplace(state);
     else if (state.has_entity_identity()) bad("persistent entity identities require newer rules");
     time_ = state.time;
@@ -353,7 +371,7 @@ void Oracle::restore(const WorldDump& state) {
         if (!l.pending_hoppers_have_blocks()) bad("missing hopper block");
         for (const auto& [pos, be] : l.block_entities) {
             column(pos);
-            if (!be.valid_cooldown(bundle_.rules->id == contracts::player_rules)) bad("block entity cooldown");
+            if (!be.valid_cooldown(contracts::has_player_rules(bundle_.rules->id))) bad("block entity cooldown");
             if (!lv.block_entities.emplace(pos, be).second) bad("duplicate block entity");
         }
         // Entities may be above or below the world height (falling out of it),
@@ -506,7 +524,7 @@ void Oracle::start() {
         auto& lv = at(level);
         // Client/drown: a ceiling placed this tick still meets standing
         // eyes once. The following tick begins in the smaller space.
-        if (bundle_.rules->id == contracts::player_rules && !lv.presences.empty()) {
+        if (contracts::has_player_rules(bundle_.rules->id) && !lv.presences.empty()) {
             ctx_->use_level(level);
             for (const auto& [key, p] : lv.presences)
                 poses.sample(*ctx_, key, p.position, p.spectator);
@@ -622,7 +640,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         const bool awake = level_awake(active, time_, at(level).last_active, started_);
         run_random_ticks(level);
         run_block_events(level);
-        if (awake && bundle_.rules->id == contracts::player_rules && !at(level).presences.empty()) {
+        if (awake && contracts::has_player_rules(bundle_.rules->id) && !at(level).presences.empty()) {
             ctx_->begin_root(Phase::entities, 0);
             gameplay::tick_avatars(*ctx_, at(level).presences, batch_->poses, weather_.rain_visible());
         }
@@ -679,6 +697,23 @@ void Oracle::apply_levels(DimensionId level) {
                 for (auto& [id, e] : lv.entities)
                     if (contracts::chunk_of(contracts::block_of(e.position)) == c) e.returns = time_ + gameplay::entity_return;
             } else if (level == DimensionId::overworld) {
+                if (grove_)
+                    for (const auto& [p, block] : grove_->column(c))
+                        lv.blocks[{origin.x + p.x, p.y, origin.z + p.z}] = block;
+                for (const auto& [local, block] : decorations_)
+                    lv.blocks[{origin.x + local.x, local.y, origin.z + local.z}] = block;
+                if (void_platform_) {
+                    for (int i = 0; i < 256; ++i) {
+                        const int x = origin.x + (i & 15), z = origin.z + (i >> 4);
+                        if (std::max(std::abs(x - 8), std::abs(z - 8)) > 16) continue;
+                        auto state = blocks::stone();
+                        if (x == 8 && z == 8) {
+                            const auto id = registry::find_block(bundle_.schema.content_release, "minecraft:cobblestone").value();
+                            state = BlockState::registered(registry::block(id).default_state);
+                        }
+                        lv.blocks[{x, bundle_.world.min_y + 3, z}] = state;
+                    }
+                }
                 auto y = terrain_base_;
                 for (const auto state : terrain_) {
                     if (!state.is_air()) {

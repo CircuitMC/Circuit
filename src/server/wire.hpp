@@ -345,6 +345,10 @@ public:
     Bytes player_position(std::int32_t teleport_id, Vec3 pos, float yaw, float pitch) const;
     Bytes keep_alive(std::int64_t id) const;
     Bytes system_chat(const protocol::nbt::Tag& text, bool overlay = false) const;
+    enum class TitlePart { title, subtitle, actionbar };
+    Bytes title_text(TitlePart part, const protocol::nbt::Tag& text) const;
+    Bytes title_times(std::int32_t fade_in, std::int32_t stay, std::int32_t fade_out) const;
+    Bytes clear_titles(bool reset_times) const;
     // Offline player message. Supply the broadcast time and the receiving
     // connection's delivery index (only protocol 772 writes that index).
     Bytes player_chat(Uuid sender, std::string_view text, const protocol::nbt::Tag& display_name,

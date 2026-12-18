@@ -117,7 +117,10 @@ CIRCUIT_TEST("column generations validate awaiting ownership and reject forged o
     require(generation(empty, 1) == ordinary.bytes && read(ordinary.bytes).value() == c, "original generation bytes");
     require(!read(generation(empty, 2)) && !unsupported, "new generation needs a pending entity");
     require(!read(generation(empty, 3)) && unsupported, "flat layout requires an explicit template and at least one column");
-    require(!read(generation(empty, 4)) && unsupported, "unknown generations cannot fall back silently");
+    require(!read(generation(empty, 4)) && unsupported, "a platform generation requires an explicit template");
+    require(!read(generation(empty, 5)) && unsupported, "a decorated generation needs a nonempty valid tree");
+    require(!read(generation(empty, 6)) && unsupported, "a variable grove requires a sealed descriptor");
+    require(!read(generation(empty, 7)) && unsupported, "unknown generations cannot fall back silently");
     auto header = empty;
     header.state.level(ow).entities.push_back(waiting);
     require(!read(generation(header, 1)) && !unsupported, "no column payloads in old headers");

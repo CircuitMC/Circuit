@@ -16,18 +16,22 @@ AddTicket border(std::uint32_t id, ChunkPos pos) { return {id, pos, 0, TicketTyp
 struct Terrain {
     const VersionBundle& bundle;
     runtime::EngineOptions options;
+    std::uint64_t seed;
     std::unique_ptr<runtime::Engine> strict, oracle;
     Admissions admit;
 
-    Terrain(const VersionBundle& b, FlatLayers layers, const WorldDump* saved = nullptr) : bundle(b) {
+    Terrain(const VersionBundle& b, FlatLayers layers, const WorldDump* saved = nullptr, bool platform = false,
+            std::optional<FlatTree> tree = {}, std::uint64_t world_seed = 7) : bundle(b), seed(world_seed) {
+        options.flat_tree = std::move(tree);
+        options.void_start_platform = platform;
         options.chunk_lifecycle = runtime::ChunkLifecycle::live;
         options.flat_layers = std::move(layers);
         open(saved);
     }
 
     void open(const WorldDump* saved) {
-        strict = runtime::strict_engine_factory()(bundle, 7, options, saved);
-        oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, options, saved);
+        strict = runtime::strict_engine_factory()(bundle, seed, options, saved);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, seed, options, saved);
         require(strict->dump() == oracle->dump(), "matching terrain at startup");
     }
 
@@ -346,14 +350,146 @@ CIRCUIT_TEST("flat feature requests never fall back to an undecorated generator"
                 if (kind == 2) options.flat_tree->height_rand_a = 4;
             }
             for (const auto& make : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
-                bool refused = false;
-                try {
-                    (void)make(bundle, 41, options, nullptr);
-                } catch (const std::invalid_argument&) {
-                    refused = true;
-                }
-                require(refused, "reject declared features until the engine can place them");
+                auto engine = make(bundle, 41, options, nullptr);
+                Admissions admit;
+                engine->advance(admit({border(1, {})}));
+                const auto loaded = engine->dump();
+                const auto marker = kind == 0 ? BlockPos{8, -61, 8} : BlockPos{0, -60, 0};
+                const auto name = kind == 0 ? "minecraft:cobblestone" : "minecraft:oak_log";
+                const auto block = registry::find_block(bundle.schema.content_release, name).value();
+                const auto expected = BlockState::registered(registry::block(block).default_state);
+                require(state_at(loaded, marker) == expected, "feature present on the first visit");
+                auto resumed = make(bundle, 41, options, &loaded);
+                require(resumed->dump() == loaded, "feature state survives restore");
             }
         }
+    }
+}
+
+CIRCUIT_TEST("a void platform spans nine independent columns and leaves the surrounding ring empty") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const auto center = registry::find_block(bundle.schema.content_release, "minecraft:cobblestone").value();
+        const auto expected = BlockState::registered(registry::block(center).default_state);
+        const auto y = bundle.world.min_y + 3;
+        std::vector<CommandBody> west, east;
+        for (int x = -2; x <= 2; ++x)
+            for (int z = -2; z <= 2; ++z)
+                west.emplace_back(border(static_cast<std::uint32_t>(west.size() + 1), {x, z}));
+        east.assign(west.rbegin(), west.rend());
+        Terrain a(bundle, {}, nullptr, true), b(bundle, {}, nullptr, true);
+        // Separate steps prevent ticket sorting from erasing the order.
+        for (int i = 0; i < 25; ++i) {
+            a.step(a.admit({west[i]}));
+            b.step(b.admit({east[i]}));
+        }
+        const auto first = a.strict->dump();
+        const auto other = b.strict->dump();
+        require(first.overworld().blocks == other.overworld().blocks && first.overworld().blocks.size() == 33 * 33,
+                "same complete footprint from each side");
+        for (int z = -8; z <= 24; ++z)
+            for (int x = -8; x <= 24; ++x) {
+                const auto block = x == 8 && z == 8 ? expected : blocks::stone();
+                require(state_at(first, {x, y, z}) == block, "one cobblestone and an otherwise stone floor");
+            }
+    }
+}
+
+CIRCUIT_TEST("a resumed void generator never fills a missing block or a mined-out column") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const auto y = bundle.world.min_y + 3;
+        Terrain world(bundle, {}, nullptr, true);
+        world.step(world.admit({border(1, {-1, -1}), border(2, {0, 0})}));
+        std::vector<CommandBody> edits{place({8, y, 8}, blocks::glass())};
+        for (int x = -8; x < 0; ++x)
+            for (int z = -8; z < 0; ++z) edits.push_back(place({x, y, z}, blocks::air()));
+        world.step(world.admit(std::move(edits)));
+        const auto saved = world.step(world.admit({RemoveTicket{1}, RemoveTicket{2}}));
+        Terrain reopened(bundle, {}, &saved, true);
+        const auto restored = reopened.step(reopened.admit({border(3, {-1, -1}), border(4, {0, 0}), border(5, {1, 1})}));
+        require(state_at(restored, {8, y, 8}) == blocks::glass() && state_at(restored, {-8, y, -8}).is_air() &&
+                state_at(restored, {24, y, 24}) == blocks::stone() && restored.overworld().blocks.size() == 256 + 81,
+                "restore edits, retain air and generate only the untouched corner");
+        const auto end = reopened.step(reopened.admit({border(6, {0, 0})}, [](auto) { return DimensionId::the_end; }));
+        require(end.level(DimensionId::the_end).blocks.empty(), "platform generator stays in the overworld");
+    }
+}
+
+CIRCUIT_TEST("tree crowns are clipped to each column before either exploration order, edits and reload") {
+    constexpr auto home = DimensionId::overworld;
+    const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
+    const FlatTree tree{"minecraft:oak_log", "minecraft:oak_leaves", 5, 2, 3};
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const auto y = bundle.world.min_y + 4;
+        const BlockPos trunk{4096, y + 4, 0}, west{4095, y + 4, 0}, north{4096, y + 4, -1}, corner{4095, y + 4, -1};
+        const auto leaf = registry::find_block(bundle.schema.content_release, tree.leaves).value();
+        const auto expected = [&](int distance) {
+            const std::array props{registry::Property{"distance", std::to_string(distance)}};
+            return BlockState::registered(registry::state_of(leaf, props).value());
+        };
+        const auto log = registry::find_block(bundle.schema.content_release, tree.log).value();
+        Terrain east_first(bundle, layers, nullptr, false, tree), west_first(bundle, layers, nullptr, false, tree);
+        const std::array<BlockPos, 4> sites{trunk, north, west, corner};
+        for (unsigned i = 0; i < sites.size(); ++i) {
+            east_first.step(east_first.admit({border(1 + i, chunk_of(sites[i]))}));
+            west_first.step(west_first.admit({border(1 + i, chunk_of(sites[3 - i]))}));
+            if (i == 0) {
+                require(west_first.strict->block(home, corner) == expected(2), "corner appears before the trunk");
+                require(!west_first.strict->column({home, chunk_of(trunk)}), "generating one corner does not load a neighbour");
+            }
+        }
+        const auto original = east_first.strict->dump();
+        require(original.overworld().blocks == west_first.strict->dump().overworld().blocks &&
+                state_at(original, trunk) == BlockState::registered(registry::block(log).default_state) &&
+                state_at(original, north) == expected(1) && state_at(original, west) == expected(1) &&
+                state_at(original, corner) == expected(2), "same complete trees from both directions");
+        east_first.step(east_first.admit({place(west, blocks::glass())}));
+        const auto saved = east_first.step(east_first.admit({RemoveTicket{3}}));
+        Terrain reopened(bundle, layers, &saved, false, tree);
+        const auto after = reopened.step(reopened.admit({border(5, chunk_of(west)), border(6, {254, 0})}));
+        require(state_at(after, west) == blocks::glass() && state_at(after, {4079, y + 4, 0}) == expected(1),
+                "reloading a changed crown and extending the same forest preserve the edit");
+    }
+}
+
+CIRCUIT_TEST("a variable grove keeps clipped crowns and edits across both approach directions and a cold seam") {
+    const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
+    const FlatTree tree{"minecraft:oak_log", "minecraft:oak_leaves", 4, 2, 3, 11, 0};
+    constexpr std::array<ChunkPos, 4> sites{{{255, -1}, {255, 0}, {256, -1}, {256, 0}}};
+    constexpr BlockPos corner{4095, -47, -1};
+    constexpr BlockPos trunk{4096, -47, 0};
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const auto leaves = registry::find_block(bundle.schema.content_release, tree.leaves).value();
+        const auto log = registry::find_block(bundle.schema.content_release, tree.log).value();
+        const std::array props{registry::Property{"distance", "2"}};
+        const auto expected = BlockState::registered(registry::state_of(leaves, props).value());
+        Terrain west(bundle, layers, nullptr, false, tree, 41), east(bundle, layers, nullptr, false, tree, 41);
+        for (std::uint32_t i = 0; i < sites.size(); ++i) {
+            const auto a = west.step(west.admit({border(i + 1, sites[i])}));
+            const auto b = east.step(east.admit({border(i + 1, sites[sites.size() - i - 1])}));
+            if (i == 0)
+                require(state_at(a, corner) == expected && !west.strict->column({surface, chunk_of(trunk)}),
+                        "a tall tree contributes across two seams before its anchor loads");
+            if (i == 1) {
+                west.open(&a);
+                east.open(&b);
+            }
+        }
+        const auto final = west.strict->dump();
+        require(final.overworld().blocks == east.strict->dump().overworld().blocks &&
+                state_at(final, trunk) == BlockState::registered(registry::block(log).default_state),
+                "all four columns match after opposite approaches with an interruption");
+
+        Terrain edited(bundle, layers, nullptr, false, tree, 41);
+        edited.step(edited.admit({border(1, sites[0])}));
+        edited.step(edited.admit({place(corner, blocks::glass())}));
+        const auto saved = edited.step(edited.admit({RemoveTicket{1}}));
+        Terrain restored(bundle, layers, &saved, false, tree, 41);
+        const auto loaded = restored.step(restored.admit({border(2, sites[3]), border(3, sites[0])}));
+        require(state_at(loaded, corner) == blocks::glass() && state_at(loaded, trunk) == state_at(final, trunk),
+                "creating the anchor cannot overwrite an earlier edit to a borrowed crown");
     }
 }

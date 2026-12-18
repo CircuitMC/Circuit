@@ -184,6 +184,9 @@ public:
     // Pointer stays valid until the current root finishes or the entity moves
     // between chunks or is removed.
     virtual Entity* entity(EntityId id) = 0;
+    // Check linked births in this serial root, including the final ID
+    // counter and all UUID reservations. Does not assign an identity.
+    [[nodiscard]] virtual bool can_spawn_linked(unsigned) const { return false; }
     // Assigns the entity id. Ids are a level-wide counter: executors that run
     // roots in parallel stage the assignment and give out ids in serial order.
     virtual EntityId spawn_entity(const Entity& prototype) = 0;

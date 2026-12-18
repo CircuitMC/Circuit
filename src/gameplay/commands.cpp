@@ -444,7 +444,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
     if (!held.empty()) fire_item = detail::fire_item(held.item);
     // A non-sneaking player can use shears with either hand. Older histories
     // only activate the block with the main hand.
-    if (!c.sneaking && (!off_hand || ctx.bundle().rules->id == contracts::player_rules) &&
+    if (!c.sneaking && (!off_hand || contracts::has_player_rules(ctx.bundle().rules->id)) &&
         held.item == items::shears && (detail::shears_carve(clicked) || detail::full_hive(clicked)))
         return [&ctx, c, clicked] {
             if (detail::shears_carve(clicked)) detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
@@ -550,7 +550,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
             if (detail::light_with(ctx, c.pos, c.face, charge, c.player)) spend_fire_item(charge);
         };
     }
-    if (held.item == items::ender_eye && ctx.bundle().rules->id == contracts::player_rules &&
+    if (held.item == items::ender_eye && contracts::has_player_rules(ctx.bundle().rules->id) &&
         detail::accepts_portal_eye(clicked)) {
         if ((c.reach & 1) == 0) return std::unexpected(ErrorCode::out_of_reach);
         return [&ctx, c, clicked] {
@@ -705,7 +705,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         if (head_with_base && c.survival && is_piston(ctx.block(base_pos).type())) detail::destroy_block(ctx, base_pos);
         // The mining cost applies once per survival break, even when
         // unbreaking spares the tool (client/ench-unbreaking).
-        if (c.survival && ctx.bundle().rules->id == contracts::player_rules) {
+        if (c.survival && contracts::has_player_rules(ctx.bundle().rules->id)) {
             auto& avatar = *ctx.player(c.player).avatar;
             avatar.exhaustion = std::min(40.0f, avatar.exhaustion + 0.005f);
         }
@@ -777,7 +777,7 @@ std::int32_t mend(RuleContext& ctx, const contracts::PlayerKey key, std::uint8_t
 
 Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
     if (c.selected < contracts::hotbar_first || c.selected >= contracts::offhand_slot) return std::unexpected(ErrorCode::invalid_slot);
-    if (ctx.bundle().rules->id == contracts::player_rules) {
+    if (contracts::has_player_rules(ctx.bundle().rules->id)) {
         // The pickup request can follow a lethal hit, a disconnect or a
         // change of hand or game mode in the very same batch.
         const auto* inv = ctx.peek_player(c.player);
@@ -885,7 +885,7 @@ Plan plan(RuleContext& ctx, const contracts::SwapHands& c) {
 // goes into the inventory (thrown from below the eyes without room, as a
 // bucket's fill is).
 Plan plan(RuleContext& ctx, const contracts::ConsumeItem& c) {
-    if (c.with_components && ctx.bundle().rules->id != contracts::player_rules) return std::unexpected(ErrorCode::unknown_command);
+    if (c.with_components && !contracts::has_player_rules(ctx.bundle().rules->id)) return std::unexpected(ErrorCode::unknown_command);
     if (!(c.slot == contracts::offhand_slot || (c.slot >= contracts::hotbar_first && c.slot < contracts::hotbar_first + 9)))
         return std::unexpected(ErrorCode::invalid_slot);
     const auto* inventory = ctx.peek_player(c.player);
@@ -1127,7 +1127,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
         ctx.record(TraceKind::command_rejected, {}, command.admission, static_cast<std::uint64_t>(ErrorCode::unsupported));
         return;
     }
-    if (ctx.bundle().rules->id == contracts::player_rules) {
+    if (contracts::has_player_rules(ctx.bundle().rules->id)) {
         // A stale click must not act as a creative hand after a mode or slot change.
         const auto matches = [&](auto& use, bool survival) {
             const auto* inv = ctx.peek_player(use.player);

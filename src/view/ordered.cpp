@@ -284,7 +284,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             break;
         case level_event: {
             const bool destroyed = e.a == 2001;
-            if (destroyed && avatars() && config_.chunk_projection == ChunkProjection::current) break;
+            if (ignition::level_effect(e) && avatars() && config_.chunk_projection == ChunkProjection::current) break;
             const auto data = destroyed ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
             send(nearby(center, 64), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), data));
             break;

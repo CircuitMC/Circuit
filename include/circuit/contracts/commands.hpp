@@ -707,7 +707,7 @@ struct Command {
 // update or write. Decoding bytes alone does not select a rule set.
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
     return !player_extension(command.body) ||
-           (rules == player_rules && valid_player_extension(command.body, command.dimension));
+           (has_player_rules(rules) && valid_player_extension(command.body, command.dimension));
 }
 
 [[nodiscard]] inline bool supports_extensions(const std::vector<Command>& commands, std::string_view rules) noexcept {
@@ -757,6 +757,11 @@ public:
     bool cancel(std::uint64_t admission) { return pending_.erase(admission) == 1; }
     [[nodiscard]] std::size_t size() const noexcept { return pending_.size(); }
     [[nodiscard]] std::uint64_t next_admission() const noexcept { return next_; }
+    // Availability for a single-owner batch. Does not validate command
+    // bodies, reserve slots, or make cancelled admission IDs reusable.
+    [[nodiscard]] bool can_admit(std::size_t count) const noexcept {
+        return count <= capacity_ - pending_.size() && count <= UINT64_MAX - next_;
+    }
     std::vector<Command> drain() {
         std::vector<Command> out;
         out.reserve(pending_.size());

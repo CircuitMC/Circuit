@@ -12,7 +12,7 @@ inline void spend_levels(RuleContext& ctx, PlayerInventory& inv, BlockPos at, st
     const auto level = inv.xp_level;
     const auto progress = inv.xp_progress;
     experience::give_levels(inv, -cost);
-    if (inv.xp_total != total || (ctx.bundle().rules->id == contracts::player_rules &&
+    if (inv.xp_total != total || (contracts::has_player_rules(ctx.bundle().rules->id) &&
                                  (inv.xp_level != level || inv.xp_progress != progress)))
         ctx.record(TraceKind::player_experience_changed, at, inv.player.hi, inv.player.lo,
                    static_cast<std::uint64_t>(static_cast<std::uint32_t>(inv.xp_total)));

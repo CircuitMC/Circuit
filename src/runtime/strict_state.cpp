@@ -113,10 +113,12 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
 StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t world_seed,
                          const EngineOptions& options, const WorldDump* initial)
     : RuleContext(bundle, options.data.get()),
-      live_columns(options.chunk_lifecycle == ChunkLifecycle::live), seed(world_seed),
+      live_columns(options.chunk_lifecycle == ChunkLifecycle::live), void_start_platform(options.void_start_platform),
+      seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
-    if (options.void_start_platform || options.flat_tree) throw std::invalid_argument("flat features are not active");
+    if (void_start_platform && (options.overworld_floor_y || !options.flat_layers.empty()))
+        invalid("conflicting overworld generators");
     std::vector<std::pair<std::int32_t, BlockState>> terrain;
     if (const auto floor = options.overworld_floor_y) {
         if (!options.flat_layers.empty()) invalid("conflicting overworld generators");
@@ -143,7 +145,17 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
         slot->random = gameplay::initial_level_random(seed, id, options.level_random_seed);
         slot->random_tick = gameplay::initial_random_tick(seed, id, options.level_random_seed);
     }
-    level(DimensionId::overworld).store.set_flat_terrain(terrain);
+    gameplay::FlatDecorations decorations;
+    if (options.flat_tree && options.flat_tree->varies()) {
+        auto plan = gameplay::FlatGrove::compile(bundle, options.flat_layers, *options.flat_tree, seed);
+        if (!plan) invalid(plan.error());
+        grove = std::move(*plan);
+    } else if (options.flat_tree) {
+        auto cells = gameplay::flat_decorations(bundle, options.flat_layers, *options.flat_tree);
+        if (!cells) invalid(cells.error());
+        decorations = std::move(*cells);
+    }
+    level(DimensionId::overworld).store.set_flat_terrain(terrain, decorations);
     current = snapshot(true);
     previous = current;
 }
@@ -154,7 +166,7 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!e.has_active_kind(bundle().rules->id)) invalid("invalid or inactive entity kind");
             if (e.has_item_portal_state()) invalid("item portal state is not active");
         }
-    if (!gameplay::valid_avatars(state, bundle().rules->id == contracts::player_rules)) invalid("player avatar");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id))) invalid("player avatar");
     if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);
         header.entity_namespace = identities->world_namespace();
@@ -196,7 +208,7 @@ void StrictWorld::restore(const WorldDump& state) {
         if (!l.pending_hoppers_have_blocks()) invalid("missing hopper block");
         for (const auto& [pos, be] : l.block_entities) {
             if (!positions.insert(pos).second) invalid("duplicate block entity");
-            if (!be.valid_cooldown(bundle().rules->id == contracts::player_rules)) invalid("block entity cooldown");
+            if (!be.valid_cooldown(contracts::has_player_rules(bundle().rules->id))) invalid("block entity cooldown");
         }
         for (const auto& entry : l.turn_offs)
             if (entry.second > state.time) invalid("torch turn-off");

@@ -155,6 +155,9 @@ private:
     std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override;
     const Entity* peek_entity(EntityId id) override { return active().find(id); }
     Entity* entity(EntityId id) override;
+    bool can_spawn_linked(unsigned count) const override {
+        return identities && identities->can_birth({header.next_entity_id}, count);
+    }
     EntityId spawn_entity(const Entity& prototype) override;
     void relocate_entity(EntityId id, contracts::Vec3 position) override;
     void remove_entity(EntityId id) override;
@@ -173,6 +176,8 @@ private:
     std::uint32_t& random_tick_state() override { return active().random_tick; }
 
     const bool live_columns;
+    std::optional<gameplay::FlatGrove> grove;
+    const bool void_start_platform;
     const std::uint64_t seed;
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;

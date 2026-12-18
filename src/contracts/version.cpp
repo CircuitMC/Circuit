@@ -846,7 +846,11 @@ Result<const VersionBundle*> BundleRegistry::select_for_replay(std::string_view 
     };
     static constexpr auto persistent = with_rules(identity_rules);
     static constexpr auto players = with_rules(player_rules);
-    return &(rules_id == player_rules ? players : persistent)[*legacy - bundles.data()];
+    static constexpr auto portals = with_rules(portal_rules);
+    const auto index = *legacy - bundles.data();
+    if (rules_id == portal_rules) return &portals[index];
+    if (rules_id == player_rules) return &players[index];
+    return &persistent[index];
 }
 
 } // namespace circuit::contracts

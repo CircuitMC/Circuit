@@ -81,7 +81,7 @@ struct BlockEntity {
     bool operator==(const BlockEntity&) const = default;
 
     [[nodiscard]] static std::int16_t initial_cooldown(BlockType type, const contracts::VersionBundle& bundle) noexcept {
-        return type == BlockType::hopper && bundle.rules && bundle.rules->id == contracts::player_rules ? -1 : 0;
+        return type == BlockType::hopper && bundle.rules && contracts::has_player_rules(bundle.rules->id) ? -1 : 0;
     }
     [[nodiscard]] bool valid_cooldown(bool players) const noexcept {
         if (cooldown >= 0) return cooldown <= 255;
@@ -344,7 +344,7 @@ struct Entity : EntityHeader {
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
         return matches_kind() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
-                                  (rules == contracts::player_rules && animal_species(kind)));
+                                  (contracts::has_player_rules(rules) && animal_species(kind)));
     }
     [[nodiscard]] bool has_item_portal_state() const noexcept {
         return kind == EntityKind::item && matches_kind() && item().portal.active();
@@ -354,7 +354,7 @@ struct Entity : EntityHeader {
     }
     [[nodiscard]] bool supports_item_origin(const contracts::VersionBundle& bundle) const noexcept {
         return !command_summoned_item() || ((bundle.protocol == 769 || bundle.protocol == 772) &&
-                                           bundle.rules && bundle.rules->id == contracts::player_rules);
+                                           bundle.rules && contracts::has_player_rules(bundle.rules->id));
     }
     [[nodiscard]] EntityFields fields() const;
     // Reject foreign payloads before replacing the record. Preserve inactive

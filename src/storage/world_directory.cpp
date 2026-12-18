@@ -137,7 +137,7 @@ WorldDirectory::WorldDirectory(Filesystem& fs, Path root, std::string bundle_id,
 
 Status WorldDirectory::acquire() {
     if (lock_) return {};
-    if (mode_ != WalMode::ordinary && (mode_ != WalMode::prefixes || rules_id_ != contracts::player_rules))
+    if (mode_ != WalMode::ordinary && (mode_ != WalMode::prefixes || !contracts::has_player_rules(rules_id_)))
         return std::unexpected("prefix logs require player rules");
     if (contracts::persistent_rules(rules_id_) != expected_namespace_.has_value() || expected_namespace_ == entity::Uuid{})
         return std::unexpected("world namespace does not match the requested rules");
@@ -269,7 +269,7 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     if (sha256_hex(*data) != sha) return std::unexpected(std::format("{} does not match the manifest", name));
     const bool indexed = name.starts_with("gen-");
     const auto format = detail::checkpoint_format(*data);
-    const auto expected = rules_id_ == contracts::player_rules ? detail::player_format : detail::identity_format;
+    const auto expected = contracts::has_player_rules(rules_id_) ? detail::player_format : detail::identity_format;
     if (!indexed && ((format.extended() && !format.valid()) ||
                      (expected_namespace_ ? format.base != expected : format.base > detail::legacy_format))) {
         unsupported = true;
@@ -341,7 +341,7 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
     if (!std::equal(magic.begin(), magic.end(), reinterpret_cast<const char*>(in.data())) ||
         format < 0 || format > prefix_segment_format || get(in, segment_magic_size, 8) != tick)
         return std::unexpected(std::format("{} has an invalid header at tick {}", name, tick));
-    if ((format >= segment_format) != (rules_id_ == contracts::player_rules))
+    if ((format >= segment_format) != (contracts::has_player_rules(rules_id_)))
         return std::unexpected("segment belongs to other player rules");
     if (framed) {
         const auto generation = parse_segment(name)->generation;
@@ -541,7 +541,7 @@ std::expected<PendingCheckpoint, std::string> WorldDirectory::begin_checkpoint(s
         if (auto ok = fs_.append(root_ / segment_, {}, true); !ok) return std::unexpected(ok.error());
     // A new generation never reuses a name the durable manifest refers to.
     const auto generation = generation_ + 1;
-    const auto header = segment_header(tick, rules_id_ == contracts::player_rules);
+    const auto header = segment_header(tick, contracts::has_player_rules(rules_id_));
     const auto seg = segment_name(tick, generation);
     if (auto ok = fs_.write_file(root_ / seg, header); !ok) return std::unexpected(ok.error());
     if (auto ok = fs_.sync_directory(root_); !ok) return std::unexpected(ok.error());
@@ -785,7 +785,7 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
         next.has_activation = manifest_->has_activation;
     }
     const bool framed = next.prefix_from.has_value();
-    auto header = segment_header(tick, rules_id_ == contracts::player_rules,
+    auto header = segment_header(tick, contracts::has_player_rules(rules_id_),
                                  framed ? WalMode::prefixes : WalMode::ordinary);
     auto position = progress_;
     if (framed) {
@@ -914,12 +914,12 @@ Status WorldDirectory::encode_record(const contracts::TickInput& input, bool pre
         if (!framed && mode_ == WalMode::prefixes) next.admission = std::max(next.admission, cmd.admission);
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(cmd.dimension)))
             return std::unexpected("command in unknown dimension");
-        if (rules_id_ != contracts::player_rules) {
+        if (!contracts::has_player_rules(rules_id_)) {
             if (const auto* p = std::get_if<contracts::PlayerPresence>(&cmd.body); p && (p->held > 8 || !contracts::finite(p->position)))
                 return std::unexpected("invalid legacy presence");
         }
     }
-    if (rules_id_ != contracts::player_rules && std::ranges::any_of(input.commands, [](const auto& cmd) {
+    if (!contracts::has_player_rules(rules_id_) && std::ranges::any_of(input.commands, [](const auto& cmd) {
             if (const auto* c = std::get_if<contracts::ConsumeItem>(&cmd.body)) return c->with_components;
             return std::holds_alternative<contracts::PlayerMove>(cmd.body) || std::holds_alternative<contracts::PlayerMode>(cmd.body) ||
                    std::holds_alternative<contracts::PlayerHurt>(cmd.body) || std::holds_alternative<contracts::PlayerEffect>(cmd.body) ||

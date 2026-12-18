@@ -15,6 +15,9 @@ constexpr Vec3 stand{-2.5, 1, -3.25};
 
 struct Feeding final : rules::RuleStub {
     using RuleStub::RuleStub;
+    Feeding(const VersionBundle& bundle, const PlayerAvatar& actor)
+        : RuleStub(bundle), inv{.player = feeder, .cursor = {}, .anvil_name = {},
+                                .known_crafting = {}, .drag_slots = {}, .avatar = actor} {}
     Entity cow{EntityKind::cow};
     PlayerInventory inv;
     std::vector<TraceRecord> events;
@@ -36,11 +39,8 @@ CIRCUIT_TEST("adult feeding reports the target before charging and stays silent 
     constexpr PlayerUseAnimal use{feeder, cow_id, 0, true};
     constexpr PlayerFeedAnimal feed{feeder, cow_id};
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
-        Feeding ctx(**BundleRegistry::select_for_replay(id, player_rules));
-        ctx.inv.player = feeder;
-        auto& actor = ctx.inv.avatar.emplace();
-        actor.position = stand;
-        actor.game_mode = 0;
+        Feeding ctx(**BundleRegistry::select_for_replay(id, player_rules),
+                    PlayerAvatar{.living = {}, .position = stand, .game_mode = 0});
         ctx.inv.slots[36] = {items::wheat, 3};
         ctx.cow.id = cow_id;
         ctx.cow.position = {-1.5, 1.25, -2.125};

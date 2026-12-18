@@ -30,6 +30,10 @@ struct CalendarError {
     std::int32_t minimum{}, ticks{};
 };
 
+// The minimum applies after converting a decimal tick, second or day
+// count to whole ticks. On failure, diagnostics refer to the input text.
+std::expected<int, CalendarError> parse_duration(std::string_view text, int minimum, std::size_t cursor);
+
 // Preserve empty words here. The local error cursor counts the original
 // separators. A diagnostic retains views only until the caller formats it.
 std::expected<Calendar, CalendarError> parse_calendar(std::span<const std::string_view> args);

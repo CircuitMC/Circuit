@@ -296,4 +296,50 @@ CIRCUIT_TEST("both sides of a chunk boundary publish the observed lever and lamp
     }
 }
 
+CIRCUIT_TEST("three actions on one lever preserve intermediate corrections and reset the next receipt") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        InteractionHost h(version);
+        constexpr BlockPos at{18, -60, 7};
+        const auto target = at.relative(Direction::east);
+        std::vector<CommandBody> floor;
+        for (int x = 15; x <= 19; ++x)
+            for (int z = 6; z <= 7; ++z) floor.push_back(place({x, -61, z}, blocks::stone()));
+        h.tick(std::move(floor));
+        h.command("gamemode survival Bob");
+        h.command("tp Alice 15.5 -60 6.5");
+        h.command("tp Bob 16.5 -60 6.5");
+        h.tick();
+        h.confirm(2);
+        h.network.receive(h.watcher, h.play("accept_teleportation").varint(2).take());
+        h.tick();
+        require(h.sessions.find(h.id)->position == Vec3{15.5, -60, 6.5} &&
+                h.sessions.find(h.watcher)->position == Vec3{16.5, -60, 6.5} &&
+                h.sessions.find(h.watcher)->profile.game_mode == 0, "both observers have confirmed their positions");
+
+        h.prepare(at);
+        const auto up = h.cell(at, on), down = h.cell(at, off), air = h.cell(target, blocks::air());
+        const auto click = [&](int sequence) {
+            h.network.receive(h.watcher, h.play("use_item_on").varint(0).position({at.x, at.y, at.z})
+                                  .varint(static_cast<int>(Direction::east)).f32(1.f).f32(.5f).f32(.5f)
+                                  .boolean(false).boolean(false).varint(sequence).take());
+        };
+        for (int sequence : {556, 558, 555}) click(sequence);
+        h.tick();
+        require(h.engine->block(level, at) == on &&
+                std::ranges::count_if(h.engine->events(), [](const auto& e) {
+                    return e.kind == TraceKind::block_changed && e.dimension == level && e.pos == BlockPos{18, -60, 7};
+                }) == 3, "three committed lever writes in one tick");
+        require(h.mine() == std::vector<Bytes>{up} &&
+                h.other() == std::vector<Bytes>{up, air, down, air, up, air, up, h.wire.block_changed_ack(558)},
+                "the watcher sees only the final cell, the actor receives each pair before the shared cell");
+        h.publish_only();
+        require(h.mine().empty() && h.other().empty(), "idle publication does not repeat the packets");
+        click(4);
+        h.tick();
+        require(h.engine->block(level, at) == off && h.mine() == std::vector<Bytes>{down} &&
+                h.other() == std::vector<Bytes>{down, air, down, h.wire.block_changed_ack(4)},
+                "a later publication acknowledges its own lower sequence");
+    }
+}
+
 } // namespace circuit::test::avatar

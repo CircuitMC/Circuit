@@ -146,7 +146,7 @@ public:
 private:
     std::uint64_t consume(net::Inbox&, net::Outbox&, const Dispatch&, Clock::time_point, const runtime::Engine*);
     void join(net::ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine);
-    [[nodiscard]] bool avatars() const { return bundle_.rules->id == contracts::player_rules; }
+    [[nodiscard]] bool avatars() const { return contracts::has_player_rules(bundle_.rules->id); }
     [[nodiscard]] bool offline_roster(const Player& player) const {
         return avatars() && config_.chunk_projection == ChunkProjection::current &&
                !player.verified && player.profile.properties.empty();

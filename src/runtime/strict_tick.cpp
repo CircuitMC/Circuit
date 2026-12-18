@@ -3,6 +3,8 @@
 #include "strict_world.hpp"
 #include "../gameplay/column_access.hpp"
 #include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/block_registry.hpp>
+#include <algorithm>
 #include <circuit/gameplay/sky.hpp>
 
 #ifdef CIRCUIT_BENCH_RESOURCES
@@ -166,7 +168,24 @@ void StrictWorld::update_levels() {
         } else {
             lv.loaded.insert_or_assign(pos, target);
         }
+        const bool decorate = (grove || void_start_platform) && dimension() == DimensionId::overworld &&
+                              status != ChunkLevel::unloaded && !lv.store.record(pos);
         lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, live_columns);
+        if (decorate && grove) {
+            const auto base = chunk_origin(pos);
+            for (const auto& [p, block] : grove->column(pos))
+                lv.store.write({base.x + p.x, p.y, base.z + p.z}, block, [this] { drop_cursor(); });
+        } else if (decorate && pos.x >= -1 && pos.x <= 1 && pos.z >= -1 && pos.z <= 1) {
+            // Clip the feature to this new column. Neither a loaded
+            // neighbour nor an edited column can supply its contents.
+            const auto origin = chunk_origin(pos, world().min_y + 3);
+            const auto cobble = gameplay::registry::find_block(bundle().schema.content_release, "minecraft:cobblestone").value();
+            const auto center = BlockState::registered(gameplay::registry::block(cobble).default_state);
+            for (int z = std::max(-8, origin.z); z <= std::min(24, origin.z + 15); ++z)
+                for (int x = std::max(-8, origin.x); x <= std::min(24, origin.x + 15); ++x)
+                    lv.store.write({x, origin.y, z}, x == 8 && z == 8 ? center : gameplay::blocks::stone(),
+                                   [this] { drop_cursor(); });
+        }
         lv.update_activity(pos);
         if (status == ChunkLevel::unloaded) continue;
         const auto before = gameplay::status_of(prior.load);
@@ -286,7 +305,7 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
     appearances.clear();
     records.clear();
     auto& poses = pending.emplace(gameplay::weather_stream(seed, header.time)).poses;
-    if (bundle().rules->id == contracts::player_rules) {
+    if (contracts::has_player_rules(bundle().rules->id)) {
         for (auto id : contracts::level_order) {
             if (level(id).players.empty()) continue;
             enter(id);
@@ -326,7 +345,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         random_ticks();
         block_events();
         if (gameplay::level_awake(busy, header.time, lv.last_active, header.started)) {
-            if (bundle().rules->id == contracts::player_rules && !lv.players.empty()) {
+            if (contracts::has_player_rules(bundle().rules->id) && !lv.players.empty()) {
                 root(Phase::entities, 0);
                 if (gameplay::tick_avatars(*this, lv.players, pending->poses, header.weather.rain_visible())) lv.random_order.reset();
             }

@@ -8,7 +8,7 @@ namespace circuit::gameplay {
 namespace {
 using namespace contracts;
 
-bool enabled(const RuleContext& ctx) { return ctx.bundle().rules->id == player_rules; }
+bool enabled(const RuleContext& ctx) { return has_player_rules(ctx.bundle().rules->id); }
 
 Result<PlayerPresence> join(RuleContext& ctx, PlayerPresence p) {
     if (p.held > 8) return std::unexpected(ErrorCode::invalid_argument);

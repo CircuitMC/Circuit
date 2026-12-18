@@ -242,7 +242,7 @@ bool light_with(RuleContext& ctx, BlockPos pos, Direction face, bool charge, con
         const float draw = ctx.random_float();
         if (charge) {
             const float second = ctx.random_float();
-            if (ctx.bundle().rules->id == contracts::player_rules)
+            if (contracts::has_player_rules(ctx.bundle().rules->id))
                 play_sound(ctx, at, contracts::SoundEvent::fire_charge_use, 1.0f + (draw - second) * 0.2f);
         } else play_sound(ctx, at, contracts::SoundEvent::flint_and_steel_use, 0.8f + draw * 0.4f, user);
     };

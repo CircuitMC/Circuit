@@ -39,11 +39,16 @@ namespace circuit::storage {
 enum class WalMode { ordinary, prefixes };
 
 // Optional write policy for a deterministic overworld. A single stone
-// floor and bottom-up layers are mutually exclusive. Neither means void.
+// floor, bottom-up layers and a start platform are mutually exclusive.
+// No selected feature denotes an empty overworld.
 // Recovery reads the stored rows directly, independent of this setting.
 struct FlatColumns {
     std::optional<std::int32_t> floor_y{};
     gameplay::FlatLayers layers{};
+    // Exclusive with a stone floor and nonempty flat layers.
+    bool void_start_platform{};
+    // Periodic decoration requires a layer stack topped with dirt.
+    std::optional<gameplay::FlatTree> tree{};
     bool operator==(const FlatColumns&) const = default;
 };
 

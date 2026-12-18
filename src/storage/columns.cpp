@@ -22,7 +22,16 @@ using contracts::ChunkKey;
 using contracts::ChunkPos;
 using gameplay::LevelDump;
 constexpr std::string_view generation_magic = "CIRCGEN";
-constexpr std::uint8_t original = 1, with_awaiting = 2, with_flat_rows = 3;
+constexpr std::uint8_t original = 1, with_awaiting = 2;
+bool shared_generation(std::uint8_t version) {
+    switch (static_cast<FlatRows::Kind>(version)) {
+    case FlatRows::Kind::rows:
+    case FlatRows::Kind::platform:
+    case FlatRows::Kind::tree:
+    case FlatRows::Kind::grove: return true;
+    }
+    return false;
+}
 
 std::optional<ChunkPos> owner(const gameplay::Entity& e) {
     if (!contracts::within_border(e.position)) return {};
@@ -207,7 +216,7 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
             if (result.rows && result.rows->matches(column, level.chunks.size() + 1)) {
                 // split() already checked ownership against the entire set.
                 // Keep the lifecycle record in the header and no file hash.
-                result.version = with_flat_rows;
+                result.version = static_cast<std::uint8_t>(result.rows->kind());
                 level.chunks.push_back(column.chunks.front());
                 result.columns.erase({level.dimension, pos});
                 continue;
@@ -242,7 +251,7 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
     w.raw(protocol::as_bytes(generation_magic)).u8(files->version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
-    if (files->version == with_flat_rows) files->rows->write(w);
+    if (shared_generation(files->version)) files->rows->write(w);
     w.varint(static_cast<std::int32_t>(files->columns.size()));
     for (const auto& [key, hash] : files->columns)
         w.u8(static_cast<std::uint8_t>(key.dimension)).i32(key.pos.x).i32(key.pos.z).string(hash, 64);
@@ -257,13 +266,14 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     const auto version = r.u8();
     const auto serial = r.i64();
     if (!magic || !std::ranges::equal(*magic, protocol::as_bytes(generation_magic)) ||
-        (version != original && version != with_awaiting && version != with_flat_rows)) {
+        (!version || (version != original && version != with_awaiting && !shared_generation(*version)))) {
         unsupported = true;
         return std::unexpected("unsupported generation format");
     }
     // Do not replace a sealed compact generation with a fallback whose
     // data cannot represent the unsupported contents.
-    unsupported = version == with_flat_rows;
+    const bool shared = shared_generation(*version);
+    unsupported = shared;
     if (serial != static_cast<std::int64_t>(generation)) return std::unexpected("generation number mismatch");
     const auto size = r.length(CheckpointLimits{}.max_bytes);
     if (!size) return std::unexpected("invalid world header size");
@@ -275,12 +285,12 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     }
     auto result = decode_header(*header, {}, false, &unsupported);
     if (!result) return std::unexpected(result.error());
-    unsupported = version == with_flat_rows || layout.item_portals;
+    unsupported = shared || layout.item_portals;
     auto& state = result->state;
     std::optional<FlatRows> rows;
     std::vector<LevelDump::Chunk> compact;
-    if (version == with_flat_rows) {
-        auto profile = FlatRows::read(r, *result);
+    if (shared) {
+        auto profile = FlatRows::read(r, *result, static_cast<FlatRows::Kind>(*version));
         if (!profile) return std::unexpected(profile.error());
         rows.emplace(std::move(*profile));
         compact.swap(state.level(contracts::DimensionId::overworld).chunks);

@@ -6,8 +6,8 @@
 #include <limits>
 
 namespace circuit::server {
-namespace {
-std::expected<int, CalendarError> duration(std::string_view text, int minimum, std::size_t cursor) {
+
+std::expected<int, CalendarError> parse_duration(std::string_view text, int minimum, std::size_t cursor) {
     const auto number = text.substr(0, text.find_first_not_of("0123456789.-"));
     if (number.empty()) return std::unexpected(CalendarError{"parsing.float.expected", cursor});
     float value{};
@@ -38,7 +38,6 @@ std::expected<int, CalendarError> duration(std::string_view text, int minimum, s
     if (unit.size() != text.size()) return std::unexpected(CalendarError{"command.expected.separator", cursor});
     return ticks;
 }
-} // namespace
 
 std::expected<Calendar, CalendarError> parse_calendar(std::span<const std::string_view> args) {
     if (args.empty() || (args[0] != "time" && args[0] != "weather"))
@@ -76,7 +75,7 @@ std::expected<Calendar, CalendarError> parse_calendar(std::span<const std::strin
     else if (action == "set" && arg == "night") result.ticks = 13000;
     else if (action == "set" && arg == "midnight") result.ticks = 18000;
     else {
-        const auto parsed = duration(arg, result.kind == Calendar::weather ? 1 : 0, cursor);
+        const auto parsed = parse_duration(arg, result.kind == Calendar::weather ? 1 : 0, cursor);
         if (!parsed) return std::unexpected(parsed.error());
         result.ticks = *parsed;
         if (action == "add") result.kind = Calendar::add;
