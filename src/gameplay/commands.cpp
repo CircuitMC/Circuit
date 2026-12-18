@@ -149,6 +149,7 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
+    if (c.species == contracts::AnimalSpecies::pig) return std::unexpected(ErrorCode::invalid_argument);
     if (c.mobile_livestock) return std::unexpected(ErrorCode::invalid_argument);
     if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
         return std::unexpected(ErrorCode::out_of_bounds);
@@ -1152,6 +1153,17 @@ Plan plan(RuleContext&, const contracts::SetGameRule&) { return std::unexpected(
 Plan plan(RuleContext&, const contracts::SetDayTime&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetWeather&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetDifficulty&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::SetPlayerSpawn&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerWake&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::SetDefaultGameMode&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerBow&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerShield&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerGive&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerAttackAnimal&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerSnowball&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerEgg&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerBottle&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerPearl&) { return std::unexpected(ErrorCode::unknown_command); }
 } // namespace
 
 void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {

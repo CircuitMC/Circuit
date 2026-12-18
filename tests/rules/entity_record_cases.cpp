@@ -2,8 +2,12 @@
 #include "../support/check.hpp"
 #include "../../src/gameplay/internal.hpp"
 #include "rule_stub.hpp"
+#include <circuit/contracts/animal_health.hpp>
+#include <circuit/gameplay/bow.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/wool.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include <cmath>
 #include <format>
 #include <limits>
 #include <optional>
@@ -24,8 +28,24 @@ Entity of(EntityKind kind) {
     case EntityKind::experience_orb: e.orb().experience = 7; break;
     case EntityKind::boat: e.boat().variant = 2; e.boat().status = 1; break;
     case EntityKind::minecart: e.minecart().yaw = 90.0f; break;
+    case EntityKind::endermite:
+        e.seeded = true;
+        e.endermite().lifetime = 51;
+        break;
+    case EntityKind::ender_pearl:
+        e.seeded = true;
+        e.ender_pearl().thrown = SnowballThrow{{17, 23}};
+        break;
+    case EntityKind::experience_bottle:
+        e.seeded = true;
+        e.experience_bottle().thrown = SnowballThrow{{17, 23}};
+        break;
+    case EntityKind::egg:
+        e.seeded = true;
+        e.egg().thrown = SnowballThrow{{17, 23}};
+        break;
     case EntityKind::arrow: e.arrow().life = 20; e.arrow().fire = 100; break;
-    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
+    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep: case EntityKind::pig:
         e.seeded = true;
         e.animal().timers.no_ai = e.animal().no_gravity = true;
         if (kind == EntityKind::chicken) e.animal().timers.egg_lay_time = 0;
@@ -33,6 +53,206 @@ Entity of(EntityKind kind) {
     default: break;
     }
     return e;
+}
+
+
+
+CIRCUIT_TEST("an executor without a block entity creation contract cannot admit new cages") {
+    const auto& b = **circuit::contracts::BundleRegistry::select_for_replay("java-1.21.8", circuit::contracts::portal_rules);
+    const circuit::test::rules::RuleStub inactive(b);
+    require(!inactive.available_block_entity_order(), "no optimistic placement without an order");
+}
+
+CIRCUIT_TEST("spawner animals are independent of the ambient generation option and keep their species") {
+    using animal::BreedOrigin;
+    for (const auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::chicken, EntityKind::pig}) {
+        auto adult = of(kind);
+        auto& p = adult.animal();
+        p.no_gravity = p.timers.no_ai = false;
+        const bool cow = kind == EntityKind::cow;
+        p.activity.origin = cow ? BreedOrigin::cage_cow : BreedOrigin::cage_flock;
+        require(p.activity.walking() && !p.activity.wild() && p.activity.from_spawner() &&
+                !entity_payload_fault(adult), "configured cage origin");
+        p.activity.origin = cow ? BreedOrigin::cage_flock : BreedOrigin::cage_cow;
+        require(entity_payload_fault(adult).has_value(), "wrong species");
+    }
+}
+
+CIRCUIT_TEST("the configured cage clock is simulated state and cannot coexist with opaque data") {
+    using namespace circuit::contracts;
+    WorldDump state;
+    auto& be = state.level(DimensionId::overworld).block_entities.emplace_back().second;
+    be.kind = BlockType::other;
+    const auto inert = digest(state);
+    be.spawner = PassiveSpawner{AnimalSpecies::cow};
+    const auto initial = digest(state);
+    --be.spawner->delay;
+    require(be.valid_spawner() && inert != initial && initial != digest(state), "clock contributes to the digest");
+    be.saved = Blob(std::vector<std::byte>{std::byte{0}});
+    require(!be.valid_spawner(), "cannot discard saved data");
+    be.saved = {};
+    be.kind = BlockType::hopper;
+    require(!be.valid_spawner(), "wrong block entity");
+}
+
+CIRCUIT_TEST("natural adults retain an origin separate from commanded and bred animals") {
+    using animal::BreedOrigin;
+    for (auto species : {EntityKind::cow, EntityKind::chicken, EntityKind::sheep, EntityKind::pig}) {
+        auto body = of(species);
+        auto& p = body.animal();
+        const bool cow = species == EntityKind::cow;
+        p.activity.origin = cow ? BreedOrigin::wild_cow : BreedOrigin::wild_flock;
+        require(p.activity.walking() && p.activity.wild(), "a natural group has walking adults");
+        require(entity_payload_fault(body).has_value(), "stationary flags cannot be reused");
+        p.no_gravity = p.timers.no_ai = false;
+        require(!entity_payload_fault(body) && !body.has_active_kind(), "only in a versioned overworld");
+        WorldDump state;
+        auto& saved = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(body);
+        const auto before = digest(state);
+        saved.animal().activity.origin = cow ? BreedOrigin::mobile : BreedOrigin::walking_flock;
+        require(!saved.animal().activity.wild() && digest(state) != before, "origin participates in replay");
+        p.timers.age = -1;
+        require(entity_payload_fault(body).has_value(), "no young natural adult");
+        p.timers.age = 0;
+        p.activity.origin = cow ? BreedOrigin::wild_flock : BreedOrigin::wild_cow;
+        require(entity_payload_fault(body).has_value(), "no cross-species origin");
+    }
+}
+
+CIRCUIT_TEST("only an active sheep can retain the intermediate grazing clock") {
+    auto sheep = of(EntityKind::sheep);
+    auto& p = sheep.animal();
+    p.timers.grazing = 39;
+    require(entity_payload_fault(sheep).has_value(), "NoAI cannot start grazing");
+    p.timers.no_ai = false;
+    p.activity.origin = animal::BreedOrigin::controlled;
+    p.activity.next = animal::BreedDecision::skip;
+    require(!entity_payload_fault(sheep), "first residual turn");
+    WorldDump state;
+    auto& subject = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(sheep);
+    const auto before = digest(state);
+    subject.animal().timers.grazing = 1;
+    require(!entity_payload_fault(subject) && digest(state) != before, "a distinct final turn");
+    p.timers.grazing = 40;
+    require(entity_payload_fault(sheep).has_value(), "reject impossible remaining time");
+    p.timers.grazing = 1;
+    p.activity.next = animal::BreedDecision::opening;
+    require(entity_payload_fault(sheep).has_value(), "a pending bite follows a decision");
+    for (auto kind : {EntityKind::pig, EntityKind::cow, EntityKind::chicken}) {
+        auto other = of(kind);
+        auto& body = other.animal();
+        body.timers.no_ai = false;
+        body.activity.origin = animal::BreedOrigin::controlled;
+        body.activity.next = animal::BreedDecision::evaluate;
+        require(!entity_payload_fault(other), "a supported actor");
+        body.timers.grazing = 2;
+        require(entity_payload_fault(other).has_value(), "no grazing on other species");
+    }
+}
+
+CIRCUIT_TEST("sheep preserve all sixteen coat colors independently of shearing and juvenile age") {
+    using namespace circuit::contracts;
+    auto original = of(EntityKind::sheep);
+    WorldDump dump;
+    auto& body = dump.level(DimensionId::overworld).entities.emplace_back(original);
+    const auto white = digest(dump);
+    for (std::uint8_t i = 0; i < 16; ++i) {
+        auto sheep = original;
+        sheep.animal().wool_color = i;
+        require(!entity_payload_fault(sheep) && sheep.has_active_kind(portal_rules) &&
+                sheep.has_active_kind(player_rules) == !i && !sheep.has_active_kind(), "color eligibility");
+        body = sheep;
+        require((digest(dump) == white) == !i && (body == original) == !i, "nonwhite digest");
+        const auto intact = digest(dump);
+        body.animal().sheared = true;
+        require(!entity_payload_fault(body) && digest(dump) != intact &&
+                sheep.restore_fields(body.kind, body.fields()) && sheep == body, "a cut coat still has a color");
+        body.animal().sheared = false;
+        body.animal().timers.age = -100;
+        require(!entity_payload_fault(body) && body.animal().wool_color == i, "lamb");
+        const auto wool_item = wool::items_by_color[i], dye = wool::dyes_by_color[i];
+        require(wool::dye_color(dye) == i && !wool::dye_color(wool_item) &&
+                wool::one_piece(pack_stack({wool_item, 1})) && !wool::one_piece(pack_stack({wool_item, 2})) &&
+                !wool::one_piece(pack_stack({dye, 1})), "one ordinary wool item");
+    }
+    for (auto kind : {EntityKind::pig, EntityKind::cow, EntityKind::chicken, EntityKind::sheep}) {
+        auto invalid = of(kind);
+        invalid.animal().wool_color = kind == EntityKind::sheep ? 16 : 1;
+        require(entity_payload_fault(invalid).has_value() && !original.restore_fields(kind, invalid.fields()),
+                "only a sheep can carry a valid color");
+    }
+}
+
+CIRCUIT_TEST("only an adult sheep can carry a sheared coat and only v15 can restore one") {
+    auto sheep = of(EntityKind::sheep);
+    auto& p = sheep.animal();
+    p.sheared = true;
+    require(!entity_payload_fault(sheep) && sheep.has_active_kind(circuit::contracts::portal_rules) &&
+            !sheep.has_active_kind(circuit::contracts::player_rules) && !sheep.has_active_kind(),
+            "a stored coat must not enter legacy rules or unversioned projections");
+    Entity restored = of(EntityKind::sheep);
+    require(restored != sheep && restored.restore_fields(sheep.kind, sheep.fields()) && restored == sheep,
+            "field projection preserves the coat");
+    WorldDump state;
+    auto& body = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(sheep);
+    const auto cut = digest(state);
+    body.animal().sheared = false;
+    require(digest(state) != cut, "coat contributes to the digest");
+    p.timers.age = 33;
+    require(!entity_payload_fault(sheep), "a breeding cooldown is still adult");
+    p.timers.age = -1;
+    require(entity_payload_fault(sheep).has_value(), "a lamb cannot enter the sheared profile");
+    for (auto kind : {EntityKind::pig, EntityKind::cow, EntityKind::chicken}) {
+        auto other = of(kind);
+        other.animal().sheared = true;
+        require(entity_payload_fault(other).has_value() && !restored.restore_fields(kind, other.fields()),
+                "no foreign coat on another species");
+    }
+}
+
+CIRCUIT_TEST("food pursuit preserves stopping time and steering independently of mate and love state") {
+    auto e = of(EntityKind::pig);
+    auto& p = e.animal();
+    p.food_follow.active = true;
+    require(entity_payload_fault(e).has_value(), "stationary animals cannot follow");
+    p.timers.no_ai = p.no_gravity = false;
+    p.activity.origin = animal::BreedOrigin::walking_flock;
+    require(entity_payload_fault(e).has_value(), "opening has no previous decision");
+    p.activity.next = animal::BreedDecision::skip;
+    for (auto f : {FoodFollow{true, 0, 9}, {true, 0, 0}, {false, 99, 0}, {false, 1, 0}}) {
+        p.food_follow = f;
+        auto copy = of(EntityKind::pig);
+        require(!entity_payload_fault(e) && copy.restore_fields(e.kind, e.fields()) && copy == e,
+                "independent pursuit record");
+        auto sheep = of(EntityKind::sheep);
+        sheep.animal() = p;
+        require(!entity_payload_fault(sheep), "a sheep can follow food with the shared walking profile");
+        sheep.animal().activity.origin = animal::BreedOrigin::mobile;
+        require(entity_payload_fault(sheep).has_value(), "food pursuit does not authorize a cattle profile");
+        auto hen = of(EntityKind::chicken);
+        hen.animal() = p;
+        require(entity_payload_fault(hen).has_value(), "food pursuit cannot substitute for the egg timer");
+    }
+    for (auto f : {FoodFollow{true, 0, 10}, {false, 0, 1}, {false, 100, 0}, {true, 1, 0}}) {
+        p.food_follow = f;
+        require(entity_payload_fault(e).has_value(), "invalid steering or contradictory stop state");
+    }
+    p.food_follow = {true, 0, 1};
+    p.activity.target = {1, 2};
+    require(entity_payload_fault(e).has_value(), "a mate and a food route cannot own motion together");
+    p.activity.cancel();
+    e.position.y = 1.5;
+    require(entity_payload_fault(e).has_value(), "no saved ground route in flight");
+    e.position.y = 1;
+    WorldDump state;
+    auto& follow = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(e).animal().food_follow;
+    const auto first = digest(state);
+    follow.waypoint = 2;
+    require(first != digest(state), "route changes digest");
+    follow = {false, 2, 0};
+    const auto stopped = digest(state);
+    --follow.cooldown;
+    require(stopped != first && stopped != digest(state), "restart boundary changes digest");
 }
 
 CIRCUIT_TEST("breeding damage and death preserve each species limit and the observer-independent state") {
@@ -62,6 +282,206 @@ CIRCUIT_TEST("breeding damage and death preserve each species limit and the obse
         }
         require(e.animal().injury == AnimalInjury{hp, 9, 1}, "retain all fields after rejection");
     }
+}
+
+CIRCUIT_TEST("a burning animal must have a supported injury and at most one hundred turns left") {
+    for (auto kind : {EntityKind::cow, EntityKind::chicken, EntityKind::sheep, EntityKind::pig}) {
+        auto e = of(kind);
+        auto& p = e.animal();
+        p.timers.arrow_fire = 100;
+        require(entity_payload_fault(e).has_value(), "unavailable on stationary records");
+        p.timers.no_ai = p.no_gravity = false;
+        p.activity.origin = animal::BreedOrigin::born;
+        require(entity_payload_fault(e).has_value(), "no underlying damage");
+        p.injury = {3, 10, 0, false, 3};
+        auto copy = of(kind);
+        require(!entity_payload_fault(e) && copy.restore_fields(kind, e.fields()) && copy == e, "projection");
+        p.timers.arrow_fire = 101;
+        require(entity_payload_fault(e).has_value() && !copy.restore_fields(kind, e.fields()), "out of range");
+        WorldDump state;
+        auto& left = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(copy).animal().timers.arrow_fire;
+        const auto previous = digest(state);
+        --left;
+        require(previous != digest(state), "the timer participates in the digest");
+    }
+}
+
+CIRCUIT_TEST("animal health and prior hit preserve exact fractions without aliasing a different payload") {
+    using circuit::contracts::encode_animal_health;
+    using circuit::contracts::read_animal_health;
+    for (float hp : {0.f, 1.f, 1.25f, 4.f, 8.79232f, 9.792f, 10.f}) {
+        const auto code = encode_animal_health(hp);
+        require(read_animal_health(code) == hp && code >> 32 == (hp != std::floor(hp)), "canonical trace");
+    }
+    for (auto bits : std::array<std::uint64_t, 6>{11, 1ULL << 32, 0x13f800000ULL, 0x17fc00000ULL,
+                                                  0x180000000ULL, 0x23fc00000ULL})
+        require(!read_animal_health(bits), "malformed trace health");
+    for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::chicken, EntityKind::pig}) {
+        auto e = of(kind);
+        const auto original = e;
+        const float limit = static_cast<float>(AnimalInjury::maximum(kind));
+        const float weak = .208f;
+        e.animal().injury.hurt_time = 10;
+        require(e.set_animal_health(limit - weak, weak) && e.animal_health() == limit - weak &&
+                e.animal_last_hit() == weak && !entity_payload_fault(e), "loss smaller than one");
+        const auto copy = e;
+        auto clone = of(kind);
+        require(clone.restore_fields(kind, copy.fields()) && clone == copy, "exact health projection");
+        for (float bad : {-0.f, -1.f, limit + 1, std::numeric_limits<float>::quiet_NaN(),
+                          std::numeric_limits<float>::infinity()}) {
+            require(!e.set_animal_health(bad, weak) && !e.set_animal_health(limit - weak, bad) &&
+                    e == copy && !read_animal_health(encode_animal_health(bad == limit + 1 ? 11.f : bad)),
+                    "reject invalid health before mutation");
+        }
+        for (float bad : {-0.f, -1.f, 1.f, limit, .25f, std::numeric_limits<float>::quiet_NaN()}) {
+            auto fields = copy.fields();
+            fields.animal_fractions.remaining = bad;
+            require(!e.restore_fields(kind, fields) && e == copy, "invalid or mismatched projection");
+        }
+        auto item = of(EntityKind::item);
+        auto f = item.fields();
+        f.animal_fractions.remaining = -0.f;
+        require(!item.restore_fields(item.kind, f), "do not discard a foreign negative zero");
+        require(e.set_animal_health(limit - .3f, .3f) && e != clone && e.animal().injury == clone.animal().injury &&
+                clone == copy && clone.animal_last_hit() == weak, "same coarse fields, different values");
+        require(e.set_animal_health(std::numeric_limits<float>::min(), .3f) &&
+                !e.animal().injury.dead(kind) && !entity_payload_fault(e), "positive health never aliases death");
+        require(e.set_animal_health(limit, weak) && !e.animal_fractions().remaining &&
+                e.animal_last_hit() == weak && !entity_payload_fault(e), "healing during protection");
+        e.animal().injury.hurt_time = 0;
+        require(e.set_animal_health(limit, 0) && !e.animal_fractions().present() && e == original,
+                "whole values release the extended data");
+        e = copy;
+        e.set_kind(EntityKind::item);
+        require(!e.animal_fractions().present() && !e.set_animal_health(2, .25f), "retag clears exact data");
+    }
+}
+
+CIRCUIT_TEST("only a validated fixed arrow wound may retain motion in the new rule set") {
+    for (auto kind : {EntityKind::cow, EntityKind::chicken, EntityKind::sheep, EntityKind::pig}) {
+        for (bool ai : {false, true}) {
+            auto e = of(kind);
+            auto& p = e.animal();
+            if (ai) {
+                p.activity.origin = animal::BreedOrigin::controlled;
+                p.timers.no_ai = false;
+            }
+            e.velocity.x = 0.4f;
+            require(entity_payload_fault(e).has_value(), "no velocity on an uninjured fixed animal");
+            p.injury = {3, 10, 0, false, 3};
+            p.timers.arrow_fire = 100;
+            require(!entity_payload_fault(e) && !e.has_active_kind(circuit::contracts::player_rules) &&
+                    !e.has_active_kind(), "a fixed arrow victim needs v15");
+            auto copy = of(kind);
+            require(copy.restore_fields(kind, e.fields()), "a complete wound is representable");
+            e.velocity.y = std::numeric_limits<double>::infinity();
+            require(entity_payload_fault(e).has_value(), "finite velocity only");
+            e.velocity = {};
+            p.injury = {};
+            require(entity_payload_fault(e).has_value(), "no fire without an injury");
+            p.injury = {3, 10, 0, false, 4};
+            require(entity_payload_fault(e).has_value(), "no excess loss");
+            p.injury = {2, 10, 0, true};
+            require(entity_payload_fault(e).has_value(), "no landing on either fixed profile");
+        }
+    }
+}
+
+CIRCUIT_TEST("an arrow wound preserves its effective loss independently of accumulated damage") {
+    static_assert(sizeof(AnimalInjury) == 4);
+    for (auto kind : {EntityKind::cow, EntityKind::chicken, EntityKind::sheep, EntityKind::pig}) {
+        auto e = of(kind);
+        auto& p = e.animal();
+        p.injury = {3, 10, 0, true};
+        require(entity_payload_fault(e).has_value(), "a stationary source cannot borrow a landing record");
+        p.injury = {3, 10, 0, false, 2};
+        p.timers.no_ai = p.no_gravity = false;
+        p.activity.origin = animal::BreedOrigin::born;
+        require(!entity_payload_fault(e), "a second shot can add to an earlier wound");
+        auto copy = of(kind);
+        require(copy.restore_fields(kind, e.fields()) && copy == e, "projection");
+        for (AnimalInjury bad : {AnimalInjury{0, 0, 0, false, 1}, {1, 10, 0, true, 1},
+                                 {1, 10, 0, false, 2}, {2, 11, 0, false, 2}}) {
+            copy.animal().injury = bad;
+            require(entity_payload_fault(copy).has_value() && !e.restore_fields(kind, copy.fields()),
+                    "conflicting, excessive or impossible wound");
+        }
+        WorldDump state;
+        auto& wound = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(e).animal().injury;
+        const auto previous = digest(state);
+        wound.arrow_damage = 1;
+        require(previous != digest(state), "the retained loss participates in the digest");
+    }
+}
+
+CIRCUIT_TEST("a stronger fatal shot retains the first hurt clock until it expires") {
+    require(AnimalInjury{10, 7, 0, false, 6}.valid(EntityKind::cow) &&
+            AnimalInjury{10, 0, 7, false, 6}.valid(EntityKind::cow), "an interrupted countdown");
+    require(!AnimalInjury{10, 0, 0, false, 6}.valid(EntityKind::cow) &&
+            !AnimalInjury{10, 9, 2, false, 6}.valid(EntityKind::cow) &&
+            !AnimalInjury{10, 7, 0, true}.valid(EntityKind::cow), "impossible or non-arrow countdown");
+}
+
+CIRCUIT_TEST("a landing can remove one point or exhaust all health before the death clock starts") {
+    static_assert(sizeof(AnimalInjury) == 4);
+    for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::pig}) {
+        auto e = of(kind);
+        auto& p = e.animal();
+        p.injury = {1, 10, 0, true};
+        require(entity_payload_fault(e).has_value(), "not a stationary record");
+        p.timers.no_ai = p.no_gravity = false;
+        p.activity.origin = animal::BreedOrigin::born;
+        require(!entity_payload_fault(e), "a healthy survivor can have an odd loss");
+        const auto hp = static_cast<std::uint8_t>(AnimalInjury::maximum(kind));
+        p.injury.damage = hp;
+        require(!entity_payload_fault(e) && p.injury.dead(kind), "an impact starts at death time zero");
+        auto copy = of(kind);
+        require(copy.restore_fields(kind, e.fields()) && copy == e, "retain that boundary in projections");
+        for (AnimalInjury bad : {AnimalInjury{0, 0, 0, true}, {1, 11, 0, true}, {1, 10, 1, true},
+                                 {hp, 9, 0, true}, {hp, 10, 1, true}, {hp, 0, 20, true}, {hp, 10, 0}}) {
+            copy.animal().injury = bad;
+            require(entity_payload_fault(copy).has_value() && !e.restore_fields(kind, copy.fields()),
+                    "reject a corrupt source or countdown before mutation");
+        }
+        WorldDump state;
+        auto& wound = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(e).animal().injury;
+        wound = {4, 0, 0};
+        const auto earlier = digest(state);
+        wound.landed = true;
+        require(!wound.dead(kind) && earlier != digest(state), "a four-point impact keeps its provenance");
+    }
+    require(!AnimalInjury{1, 10, 0, true}.valid(EntityKind::chicken), "flight does not store landing damage");
+}
+
+CIRCUIT_TEST("an item pickup recipient survives copies without changing other items or legacy inactive fields") {
+    using namespace circuit::contracts;
+    const PlayerKey first{11, 42}, next{23, 16};
+    auto loose = of(EntityKind::item);
+    auto held = loose;
+    require(!loose.item_owner() && !held.set_item_owner(PlayerKey{}) && held == loose, "reject an empty UUID");
+    require(held.set_item_owner(first) && held.item_owner() == first && held != loose, "restriction participates in equality");
+    require(held.has_active_kind(portal_rules) && !held.has_active_kind(player_rules) && !held.has_active_kind(),
+            "a prior ruleset cannot lose the recipient");
+    auto copy = held;
+    require(copy.set_item_owner(next) && copy.item_owner() == next && copy != held && held.item_owner() == first,
+            "changes leave shared copies intact");
+    auto fields = held.fields();
+    fields.last_dy = -0.;
+    fields.yaw = -0.f;
+    require(copy.restore_fields(EntityKind::item, fields) && copy.item_owner() == first &&
+            std::signbit(copy.saved_last_dy()) && std::signbit(copy.saved_yaw()), "round trip both extensions");
+    require(copy.set_item_owner({}) && !copy.item_owner() && std::signbit(copy.saved_last_dy()) &&
+            std::signbit(copy.saved_yaw()), "removing ownership retains signed zeros");
+    const auto before = copy.fields();
+    fields.item_owner = PlayerKey{};
+    require(!copy.restore_fields(EntityKind::item, fields) && copy.fields() == before, "restore is atomic");
+    auto snow = of(EntityKind::snowball);
+    auto foreign = snow.fields();
+    foreign.item_owner = first;
+    require(!snow.set_item_owner(first) && !snow.restore_fields(EntityKind::snowball, foreign),
+            "only dropped items carry the restriction");
+    held.set_kind(EntityKind::snowball);
+    require(!held.item_owner(), "changing kind clears retained data");
 }
 
 CIRCUIT_TEST("an End return is distinct from entry, cooldown and every legacy item state") {
@@ -208,13 +628,284 @@ CIRCUIT_TEST("each kind's own fields are checked and the others must keep their 
     expect(e, "entity state of another kind", "a snowball with a stack");
 }
 
+CIRCUIT_TEST("thrown eggs have an independent identity and versioned one-item appearance") {
+    static_assert(sizeof(EggPayload) == sizeof(SnowballPayload));
+    namespace c = circuit::contracts;
+    const auto& old = **c::BundleRegistry::select_for_replay("java-1.21.4", c::portal_rules);
+    const auto& current = **c::BundleRegistry::select_for_replay("java-1.21.8", c::portal_rules);
+    const auto& historical = **c::BundleRegistry::select_for_replay("java-1.21.8", c::player_rules);
+    const auto original = of(EntityKind::egg);
+    auto e = original;
+    require(!entity_payload_fault(e) && !e.has_active_kind() && e.supports_egg(old) &&
+            e.supports_egg(current) && !e.supports_egg(historical), "the new type cannot alias a legacy entity");
+    const auto plain = e.fields();
+    auto foreign = plain;
+    foreign.player_snowball = foreign.player_egg;
+    require(!e.restore_fields(EntityKind::snowball, plain) && !e.restore_fields(e.kind, foreign) && e == original,
+            "a different payload or a second active field is rejected");
+    const auto invalid = [&](auto edit) {
+        auto fields = plain;
+        edit(fields);
+        require(!e.restore_fields(e.kind, fields) && e == original, "invalid throw rejected without partial assignment");
+    };
+    invalid([](auto& f) { f.player_egg.reset(); });
+    invalid([](auto& f) { f.player_egg->owner = {}; });
+    invalid([](auto& f) { f.player_egg->yaw = std::numeric_limits<float>::quiet_NaN(); });
+    invalid([](auto& f) { f.player_egg->pitch = 91; });
+    invalid([](auto& f) { f.player_egg->projectile = {items::snowball, 1}; });
+    invalid([](auto& f) { f.player_egg->projectile = {items::egg, 1}; });
+    invalid([](auto& f) { f.player_egg->projectile = {items::brown_egg, 2}; });
+    invalid([](auto& f) { f.yaw = -0.f; });
+    WorldDump state;
+    auto& saved = state.level(c::DimensionId::overworld).entities.emplace_back(e);
+    const auto initial = digest(state);
+    for (auto item : {items::blue_egg, items::brown_egg}) {
+        auto f = plain;
+        f.player_egg->projectile = {item, 1};
+        require(e.restore_fields(e.kind, f) && !e.supports_egg(old) && e.supports_egg(current), "later variants");
+        saved = e;
+        require(initial != digest(state), "item selection is part of the digest");
+    }
+    require(e.restore_fields(e.kind, plain) && e == original, "reset the stack");
+}
+
+CIRCUIT_TEST("a thrown experience bottle keeps its own item, shooter and replay stream") {
+    static_assert(sizeof(ExperienceBottlePayload) <= sizeof(AnimalPayload));
+    namespace c = circuit::contracts;
+    const auto original = of(EntityKind::experience_bottle);
+    auto e = original;
+    require(!entity_payload_fault(e) && !e.has_active_kind(), "a distinct persisted kind");
+    const auto plain = e.fields();
+    const auto invalid = [&](auto edit) {
+        auto fields = plain;
+        edit(fields);
+        require(!e.restore_fields(e.kind, fields) && e == original, "reject without damaging the valid record");
+    };
+    invalid([](auto& f) { f.player_egg = f.player_bottle; });
+    invalid([](auto& f) { f.player_bottle.reset(); });
+    invalid([](auto& f) { f.player_bottle->owner = {}; });
+    invalid([](auto& f) { f.player_bottle->yaw = std::numeric_limits<float>::quiet_NaN(); });
+    invalid([](auto& f) { f.player_bottle->pitch = 91; });
+    invalid([](auto& f) { f.player_bottle->projectile = {items::egg, 1}; });
+    invalid([](auto& f) { f.player_bottle->projectile = {items::experience_bottle, 1}; });
+    invalid([](auto& f) { f.player_bottle->projectile = {items::experience_bottle, 2}; });
+    invalid([](auto& f) { f.yaw = -0.f; });
+    require(!e.restore_fields(EntityKind::egg, plain) && !e.restore_fields(EntityKind::snowball, plain),
+            "other kinds cannot claim this shot");
+    WorldDump dump;
+    auto& actor = dump.level(c::DimensionId::overworld).entities.emplace_back(original);
+    const auto hash = digest(dump);
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& live = **c::BundleRegistry::select_for_replay(version, c::portal_rules);
+        const auto& old = **c::BundleRegistry::select_for_replay(version, c::player_rules);
+        require(e.supports_bottle(live) && !e.supports_bottle(old), "only admitted by v15");
+        const auto altered = [&](auto edit) {
+            actor = original;
+            edit(actor);
+            require(!entity_payload_fault(actor) && digest(dump) != hash, "each field affects continuation");
+        };
+        altered([](auto& a) { a.experience_bottle().thrown->owner.lo++; });
+        altered([](auto& a) { a.experience_bottle().thrown->yaw = -0.f; });
+        altered([](auto& a) { a.experience_bottle().thrown->pitch = 7.f; });
+        altered([](auto& a) { a.experience_bottle().thrown->left_owner = true; });
+        altered([](auto& a) { a.experience_bottle().in_water = true; });
+        altered([](auto& a) { a.own_random = 6809; });
+    }
+}
+
+CIRCUIT_TEST("a pearl carries its own owner, item and water history") {
+    static_assert(sizeof(EnderPearlPayload) <= sizeof(AnimalPayload));
+    namespace c = circuit::contracts;
+    const auto original = of(EntityKind::ender_pearl);
+    auto e = original;
+    require(!entity_payload_fault(e) && !e.has_active_kind(), "a versioned projectile");
+    const auto plain = e.fields();
+    const auto invalid = [&](auto edit) {
+        auto fields = plain;
+        edit(fields);
+        require(!e.restore_fields(e.kind, fields) && e == original, "invalid fields leave the record intact");
+    };
+    invalid([](auto& f) { f.player_bottle = f.player_pearl; });
+    invalid([](auto& f) { f.player_pearl.reset(); });
+    invalid([](auto& f) { f.pearl_ticket_delay = 40; });
+    invalid([](auto& f) { f.player_pearl->owner = {}; });
+    invalid([](auto& f) { f.player_pearl->yaw = std::numeric_limits<float>::quiet_NaN(); });
+    invalid([](auto& f) { f.player_pearl->pitch = 91; });
+    invalid([](auto& f) { f.player_pearl->projectile = {items::experience_bottle, 1}; });
+    invalid([](auto& f) { f.player_pearl->projectile = {items::ender_pearl, 1}; });
+    invalid([](auto& f) { f.player_pearl->projectile = {items::ender_pearl, 2}; });
+    invalid([](auto& f) { f.last_dy = -0.; });
+    require(!e.restore_fields(EntityKind::egg, plain) && !e.restore_fields(EntityKind::experience_bottle, plain),
+            "distinct kinds never share ownership records");
+    WorldDump dump;
+    auto& actor = dump.level(c::DimensionId::the_nether).entities.emplace_back(original);
+    const auto hash = digest(dump);
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& live = **c::BundleRegistry::select_for_replay(version, c::portal_rules);
+        const auto& old = **c::BundleRegistry::select_for_replay(version, c::player_rules);
+        require(e.supports_pearl(live) && !e.supports_pearl(old), "only admitted by v15");
+        const auto altered = [&](auto edit) {
+            actor = original;
+            edit(actor);
+            require(!entity_payload_fault(actor) && digest(dump) != hash, "every field affects continuation");
+        };
+        altered([](auto& a) { a.ender_pearl().thrown->owner.lo++; });
+        altered([](auto& a) { a.ender_pearl().thrown->yaw = -0.f; });
+        altered([](auto& a) { a.ender_pearl().thrown->pitch = 7.f; });
+        altered([](auto& a) { a.ender_pearl().thrown->left_owner = true; });
+        altered([](auto& a) { a.ender_pearl().in_water = true; });
+        altered([](auto& a) { a.ender_pearl().ticket_delay = 39; });
+        altered([](auto& a) { a.own_random = 6809; });
+    }
+}
+
+CIRCUIT_TEST("pearl tickets extend by host and keep exactly the center active for forty following turns") {
+    namespace c = circuit::contracts;
+    constexpr auto ow = c::DimensionId::overworld;
+    constexpr auto nether = c::DimensionId::the_nether;
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& limits = c::BundleRegistry::select_for_replay(version, c::portal_rules).value()->limits;
+        TicketSet tickets;
+        require(tickets.add({2, {60, 0}, 0, c::TicketType::portal, 30, 300}, ow, 0, limits).has_value(),
+                "reserve a portal identity");
+        require(tickets.hold_pearl({50, 0}, ow, 1, limits) && tickets.hold_pearl({50, 0}, nether, 1, limits),
+                "identical coordinates can hold two independent tickets");
+        const auto levels = tickets.levels(nether);
+        require(levels.size() == 25 && levels.at({nether, {50, 0}}) == ChunkLevels{31, 31} &&
+                levels.at({nether, {49, 0}}) == ChunkLevels{32, 32} &&
+                levels.at({nether, {52, 2}}) == ChunkLevels{33, 33}, "concentric rings");
+        const auto before = tickets.list();
+        require(before.size() == 3 && before[1].id == 3 && before[1].expires == 42 && before[2].id == 4 &&
+                before[2].type == c::TicketType::ender_pearl, "first activity");
+        require(tickets.hold_pearl({50, 0}, ow, 40, limits) && tickets.hold_pearl({50, 0}, ow, 40, limits),
+                "simultaneous renewal");
+        require(tickets.list().size() == 3 && tickets.list()[1].expires == 81 && tickets.expire(41, nether).empty() &&
+                tickets.expire(42, nether) == std::vector<std::uint32_t>{4} &&
+                tickets.expire(80, ow).empty() && tickets.expire(81, ow) == std::vector<std::uint32_t>{3},
+                "renewal leaves all other tickets untouched");
+        require(!tickets.hold_pearl({c::world_border / 16 - 1, 0}, ow, 84, limits) &&
+                !tickets.hold_pearl({60, 0}, ow, UINT64_MAX - 40, limits) &&
+                !tickets.hold_pearl({50, 0}, static_cast<c::DimensionId>(200), 84, limits) &&
+                tickets.list() == std::vector{before.front()}, "invalid range leaves no partial ticket");
+    }
+}
+
+CIRCUIT_TEST("an offline pearl has a UUID and a flight level independent of its owner's level") {
+    namespace c = circuit::contracts;
+    const auto& bundle = **c::BundleRegistry::select_for_replay("java-1.21.8", c::portal_rules);
+    const auto& prior = **c::BundleRegistry::select_for_replay("java-1.21.8", c::player_rules);
+    WorldDump world;
+    world.entity_namespace = circuit::entity::Uuid{8, 29};
+    world.next_entity_id = 8;
+    auto& player = world.players.emplace_back();
+    player.player = {17, 23};
+    player.avatar.emplace();
+    auto old = of(EntityKind::ender_pearl);
+    old.uuid = {5, 7};
+    old.id = {7};
+    old.position = {11.5, 65.25, -3.5};
+    old.velocity = {.1, -.2, .6};
+    old.ender_pearl().ticket_delay = 37;
+    old.ender_pearl().in_water = true;
+    old.ender_pearl().thrown->yaw = -0.f;
+    old.ender_pearl().thrown->pitch = -3.125f;
+    old.ender_pearl().thrown->left_owner = true;
+    old.own_random = 0x12345678;
+    const auto empty = digest(world);
+    auto& stored = player.pearls.emplace_back(SavedPearl::save(old, c::DimensionId::the_end));
+    require(world.has_saved_pearls() && world.valid_saved_pearls(bundle) && !world.valid_saved_pearls(prior) &&
+            digest(world) != empty && stored.dimension == c::DimensionId::the_end, "independent host");
+    const auto hash = digest(world);
+    const auto original = stored;
+    const auto altered = [&](auto edit) {
+        edit(stored);
+        require(digest(world) != hash, "a suspended field affects continuation");
+        stored = original;
+    };
+    altered([](auto& p) { p.uuid.low++; });
+    altered([](auto& p) { p.dimension = c::DimensionId::the_nether; });
+    altered([](auto& p) { p.position.z++; });
+    altered([](auto& p) { p.velocity.x *= -1; });
+    altered([](auto& p) { p.pitch = 0; });
+    altered([](auto& p) { p.yaw = 0; });
+    altered([](auto& p) { p.left_owner = false; });
+    altered([](auto& p) { p.own_random++; });
+    const auto fresh = stored.resume(player.player, {8});
+    require(fresh.uuid == old.uuid && fresh.id.value == 8 && fresh.position == old.position &&
+            fresh.velocity == old.velocity && fresh.own_random == old.own_random && fresh.seeded &&
+            fresh.ender_pearl().thrown == old.ender_pearl().thrown && !fresh.ender_pearl().ticket_delay &&
+            !fresh.ender_pearl().in_water && !fresh.tick_count && !fresh.last_tick, "resume the original identity");
+    auto& host = world.level(c::DimensionId::overworld);
+    host.presences.push_back({player.player, {}});
+    require(!world.valid_saved_pearls(bundle), "an online owner cannot have suspended pearls");
+    host.presences.clear();
+    host.entities.push_back(old);
+    require(!world.valid_saved_pearls(bundle), "the same owner cannot have active and suspended pearls");
+}
+
+CIRCUIT_TEST("an endermite has an independent lifetime and rotation record") {
+    static_assert(sizeof(EndermitePayload) <= sizeof(AnimalPayload));
+    namespace c = circuit::contracts;
+    auto e = of(EntityKind::endermite);
+    auto& m = e.endermite();
+    m.yaw = -127.f;
+    m.pitch = 29.f;
+    m.head_yaw = 115.f;
+    m.lifetime = 2399;
+    const auto* descriptor = entity_descriptor(e.kind);
+    require(descriptor->width == .4f && descriptor->height == .3f && descriptor->wire_type == "minecraft:endermite" &&
+            m.health == 8.f && !entity_payload_fault(e) && !e.has_active_kind(), "pearl-born monster");
+    const auto original = e;
+    const auto invalid = [&](auto edit) {
+        auto fields = original.fields();
+        edit(fields);
+        require(!e.restore_fields(e.kind, fields) && e == original, "foreign or corrupt endermite record");
+    };
+    invalid([](auto& f) { f.endermite.reset(); });
+    invalid([](auto& f) { f.player_pearl = SnowballThrow{{17, 20}}; });
+    invalid([](auto& f) { f.animal.emplace(); });
+    invalid([](auto& f) { f.endermite->health = -0.f; });
+    invalid([](auto& f) { f.endermite->health = 8.01f; });
+    invalid([](auto& f) { f.endermite->health = std::numeric_limits<float>::quiet_NaN(); });
+    invalid([](auto& f) { f.endermite->yaw = std::numeric_limits<float>::infinity(); });
+    invalid([](auto& f) { f.endermite->head_yaw = std::numeric_limits<float>::quiet_NaN(); });
+    invalid([](auto& f) { f.endermite->pitch = 91; });
+    invalid([](auto& f) { f.endermite->lifetime = 2400; });
+    invalid([](auto& f) { f.endermite->death_time = 1; });
+    invalid([](auto& f) { f.endermite->hurt_time = 11; });
+    invalid([](auto& f) { f.endermite->health = 0; f.endermite->death_time = 20; });
+    invalid([](auto& f) { f.last_dy = -0.; });
+    require(!e.restore_fields(EntityKind::ender_pearl, original.fields()), "no projectile carrier");
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& live = **c::BundleRegistry::select_for_replay(version, c::portal_rules);
+        const auto& old = **c::BundleRegistry::select_for_replay(version, c::player_rules);
+        require(e.supports_endermite(live) && !e.supports_endermite(old), "requires v15");
+    }
+    WorldDump dump;
+    auto& actor = dump.level(c::DimensionId::the_nether).entities.emplace_back(e);
+    const auto hash = digest(dump);
+    const auto altered = [&](auto edit) {
+        edit(actor.endermite());
+        require(digest(dump) != hash && actor != e, "each endermite field affects continuation");
+        actor = e;
+    };
+    altered([](auto& p) { --p.lifetime; });
+    altered([](auto& p) { ++p.yaw; });
+    altered([](auto& p) { ++p.pitch; });
+    altered([](auto& p) { ++p.head_yaw; });
+    altered([](auto& p) { p.health = 4.f; });
+    altered([](auto& p) { p.hurt_time = 10; });
+    altered([](auto& p) { p.health = 0; p.death_time = 19; });
+}
 CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat checkpoint projection") {
     require(!entity_descriptor(EntityKind{}) && !entity_descriptor(static_cast<EntityKind>(entity_kind_count)), "invalid ids");
     for (std::uint8_t i = 1; i < entity_kind_count; ++i) {
         const auto k = static_cast<EntityKind>(i);
         const auto& d = *entity_descriptor(k);
         auto e = of(k);
-        const auto version = k == EntityKind::item ? 7 : k == EntityKind::cow ? 5 : animal_species(k) ? 7 : 1;
+        const auto version = k == EntityKind::item ? 8 : k == EntityKind::arrow ? 3 : k == EntityKind::snowball ? 2 :
+                             k == EntityKind::cow ? 15 : k == EntityKind::chicken ? 17 :
+                             k == EntityKind::sheep ? 20 : animal_species(k) ? 18 : 1;
         require(d.kind == k && d.payload_version == version && d.tick && d.width > 0 && d.height > 0 &&
                 !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
         Entity copy;
@@ -457,3 +1148,228 @@ CIRCUIT_TEST("stationary animal renewal commits a single drop before updating it
         require(failed && ctx.touches == touches, "invalid header refused before mutable lookup");
     }
 }
+
+namespace {
+CIRCUIT_TEST("zero loss protection belongs to a living animal and cannot alias an existing wound") {
+    for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::pig, EntityKind::chicken}) {
+        auto animal = of(kind);
+        const auto plain = animal;
+        auto& p = animal.animal();
+        p.snow_contact = 10;
+        require(!p.injury.active() && !entity_payload_fault(animal) &&
+                !animal.has_active_kind(circuit::contracts::player_rules) &&
+                animal.has_active_kind(circuit::contracts::portal_rules), "healthy and protected");
+        auto copy = plain;
+        require(copy.restore_fields(kind, animal.fields()) && copy == animal, "explicit impact");
+        WorldDump before;
+        const auto dim = circuit::contracts::DimensionId::overworld;
+        before.level(dim).entities.push_back(copy);
+        auto next = before;
+        next.level(dim).entities.front().animal().snow_contact = 9;
+        require(digest(next) != digest(before) && !first_difference(before, next).empty(), "hash the countdown");
+        p.snow_contact = 11;
+        require(entity_payload_fault(animal) && !copy.restore_fields(kind, animal.fields()), "invalid window");
+        p.snow_contact = 0;
+        require(entity_payload_fault(animal).has_value(), "an empty record cannot stand in for absence");
+        animal.velocity.x = .4;
+        require(!entity_payload_fault(animal), "fixed body carries motion after protection ends");
+        p.injury = {1, 0, 0, false, 1};
+        require(entity_payload_fault(animal).has_value(), "a wound already retains the motion");
+        p.snow_contact = 10;
+        require(!entity_payload_fault(animal), "a new impact after the old protection has ended");
+        p.injury.hurt_time = 1;
+        require(entity_payload_fault(animal).has_value(), "no overlapping clocks");
+        p.injury.damage = static_cast<std::uint8_t>(AnimalInjury::maximum(kind));
+        p.injury.hurt_time = 0;
+        p.injury.death_time = 11;
+        require(entity_payload_fault(animal).has_value(), "no contact during death");
+    }
+}
+
+CIRCUIT_TEST("player snowballs retain the owner and separation state without retagging old throws") {
+    static_assert(sizeof(SnowballPayload) <= sizeof(ArrowPayload));
+    auto ball = of(EntityKind::snowball);
+    const auto old = ball;
+    require(!ball.fields().player_snowball && ball.has_active_kind(), "ordinary projectile");
+    ball.snowball().thrown = SnowballThrow{{18, 4}, -175.5f, 24.75f, false};
+    const auto fields = ball.fields();
+    auto copy = old;
+    require(!entity_payload_fault(ball) && ball.has_active_kind(circuit::contracts::portal_rules) &&
+            !ball.has_active_kind(circuit::contracts::player_rules) && !ball.has_active_kind() &&
+            !copy.restore_fields(EntityKind::arrow, fields) && copy == old &&
+            copy.restore_fields(ball.kind, fields) && copy == ball, "typed, v15-only state");
+    WorldDump baseline;
+    const auto dim = circuit::contracts::DimensionId::overworld;
+    baseline.level(dim).entities.push_back(ball);
+    const auto vary = [&](auto edit) {
+        auto changed = baseline;
+        edit(*changed.level(dim).entities.front().snowball().thrown);
+        require(changed != baseline && digest(changed) != digest(baseline) &&
+                !first_difference(changed, baseline).empty(), "compare and hash every throw field");
+    };
+    vary([](auto& t) { t.owner.hi++; });
+    vary([](auto& t) { t.owner.lo++; });
+    vary([](auto& t) { t.left_owner = true; });
+    vary([](auto& t) { t.yaw = 360.f; });
+    vary([](auto& t) { t.pitch = -90.f; });
+    const auto bad = [&](auto edit) {
+        auto invalid = ball;
+        edit(*invalid.snowball().thrown);
+        require(entity_payload_fault(invalid) && !copy.restore_fields(ball.kind, invalid.fields()) &&
+                copy == ball, "malformed throw refused without mutation");
+    };
+    bad([](auto& t) { t.owner = {}; });
+    bad([](auto& t) { t.yaw = std::numeric_limits<float>::infinity(); });
+    bad([](auto& t) { t.pitch = std::numeric_limits<float>::quiet_NaN(); });
+    bad([](auto& t) { t.yaw = -361; });
+    bad([](auto& t) { t.pitch = 91; });
+    bad([](auto& t) { t.projectile = {items::snowball, 1}; });
+    const auto patch = circuit::contracts::ComponentPatch::make(
+        772, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+    const circuit::contracts::ItemStack custom{items::snowball, 1, 0, patch};
+    vary([&](auto& t) { t.projectile = custom; });
+    bad([&](auto& t) { t.projectile = custom; t.projectile.count = 2; });
+    bad([&](auto& t) { t.projectile = custom; t.projectile.damage = 1; });
+    bad([&](auto& t) { t.projectile = custom; t.projectile.item = items::arrow; });
+    ball.snowball().thrown->projectile = custom;
+    require(copy.restore_fields(ball.kind, ball.fields()) && copy == ball, "a retained custom stack");
+    require(copy.restore_fields(ball.kind, old.fields()) && copy == old, "legacy state replaces a throw");
+}
+
+CIRCUIT_TEST("player arrows keep the shooter and rotation separate from legacy projectiles") {
+    auto original = of(EntityKind::arrow);
+    const auto legacy = original.fields();
+    require(!legacy.player_arrow && original.has_active_kind(), "unowned projectile");
+    original.arrow().shot = PlayerArrow{{1, 4}, true, false, 7, -160, 29, true, 4, 2};
+    original.arrow().in_ground = true;
+    auto copy = original;
+    copy.set_kind(EntityKind::item);
+    const auto fields = original.fields();
+    require(!entity_payload_fault(original) && original.has_active_kind(circuit::contracts::portal_rules) &&
+            !original.has_active_kind(circuit::contracts::player_rules) && !original.has_active_kind(), "v15 shot");
+    require(!copy.restore_fields(EntityKind::snowball, fields) && copy.restore_fields(EntityKind::arrow, fields) && copy == original,
+            "typed field restoration");
+    WorldDump first;
+    first.level(circuit::contracts::DimensionId::overworld).entities.push_back(original);
+    auto second = first;
+    second.level(circuit::contracts::DimensionId::overworld).entities[0].arrow().shot->owner.lo++;
+    require(first != second && !first_difference(first, second).empty() && digest(first) != digest(second),
+            "identity contributes to the state comparison");
+    const auto bad = [&](auto alter) {
+        auto e = original;
+        alter(*e.arrow().shot);
+        require(entity_payload_fault(e).has_value(), "malformed bow metadata");
+    };
+    bad([](auto& a) { a.owner = {}; });
+    bad([](auto& a) { a.shake = 8; });
+    bad([](auto& a) { a.yaw = std::numeric_limits<float>::quiet_NaN(); });
+    bad([](auto& a) { a.pitch = -91; });
+    bad([](auto& a) { a.projectile = {items::arrow, 1}; });
+    bad([](auto& a) { a.projectile = {items::spectral_arrow, 2}; });
+    bad([](auto& a) { a.projectile = {items::stick, 1}; });
+    bad([](auto& a) { a.projectile = {items::tipped_arrow, 0}; });
+    bad([](auto& a) { a.projectile = {items::spectral_arrow, 1, 1}; });
+    for (auto item : {items::spectral_arrow, items::tipped_arrow}) {
+        second = first;
+        auto& arrow = second.level(circuit::contracts::DimensionId::overworld).entities[0];
+        arrow.arrow().shot->projectile = {item, 1};
+        require(!entity_payload_fault(arrow) && copy.restore_fields(EntityKind::arrow, arrow.fields()) &&
+                copy == arrow && digest(first) != digest(second) && !first_difference(first, second).empty(),
+                "carried ammunition belongs to the projectile");
+    }
+    require(copy.restore_fields(EntityKind::arrow, legacy) && !copy.arrow().shot, "legacy replacement clears the shooter");
+}
+} // namespace
+
+namespace {
+CIRCUIT_TEST("a bow prefers held arrows and refuses to substitute for a selected special arrow") {
+    PlayerInventory inv;
+    const ItemStack ordinary{items::arrow, 1}, bow{items::bow, 1};
+    inv.avatar.emplace();
+    inv.avatar->held = 6;
+    inv.slots[42] = bow;
+    inv.slots[5] = ordinary;
+    require(!bow_ammunition(inv) && !can_draw_bow(inv, 42, false) && can_draw_bow(inv, 42, true),
+            "no ammunition in armor or crafting slots");
+    inv.slots[9] = ordinary;
+    inv.slots[36] = ordinary;
+    inv.slots[45] = {items::spectral_arrow, 1};
+    require(bow_ammunition(inv) == 45 && !can_draw_bow(inv, 42, false), "off-hand arrow has priority");
+    inv.slots[45] = {};
+    require(bow_ammunition(inv) == 36 && can_draw_bow(inv, 42, false), "hotbar before backpack");
+    inv.slots[45] = bow;
+    inv.slots[42] = {items::tipped_arrow, 1};
+    require(bow_ammunition(inv) == 42 && !can_draw_bow(inv, 45, false), "selected hand before earlier hotbar slots");
+    inv.slots[42] = {};
+    inv.slots[36] = {};
+    require(bow_ammunition(inv) == 9 && can_draw_bow(inv, 45, false), "off-hand bow");
+    require(!can_draw_bow(inv, 9, true) && !can_draw_bow(inv, 255, false), "invalid hands");
+}
+
+CIRCUIT_TEST("a player arrow uses the current pose and single precision bounds for pickup") {
+    using circuit::gameplay::in_arrow_pickup_range;
+    const auto within = [](int pose, double dx, double dy) {
+        return in_arrow_pickup_range({-8.5, -60, 4.5}, pose, {-8.5 + dx, -60 + dy, 4.5});
+    };
+    require(within(0, 1.55000001, 0) && !within(0, 1.550000012, 0) &&
+            within(0, 0, 2.29999995) && !within(0, 0, 2.29999996), "standing");
+    require(within(5, 0, 1.99999999) && !within(5, 0, 2.0) &&
+            within(3, 0, 1.1) && !within(3, 0, 1.1000001), "crouching and crawling");
+    require(within(2, 1.350000001, 0.35) && !within(2, 1.350000002, 0.35), "in bed");
+    require(within(0, 0, -0.999999) && !within(0, 0, -1), "touching the lower pickup face is not overlap");
+}
+CIRCUIT_TEST("animal effect copies are immutable values distinct from inactive stack and motion metadata") {
+    static_assert(sizeof(AnimalInjury) == 4);
+    const std::vector<effects::Effect> data{{0, {{2, 80}, {0, 100, true, false, false}}}};
+    auto a = of(EntityKind::cow);
+    require(!a.set_animal_effects(data), "no uninjured actor in this arrow profile");
+    a.animal().injury = {2, 10, 0, false, 2};
+    WorldDump state;
+    auto& e = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(a);
+    const auto pristine = digest(state);
+    require(e.set_animal_effects(data) && e != a && !e.has_active_kind(circuit::contracts::player_rules),
+            "effectful entity equality and version");
+    const auto affected = digest(state);
+    auto copy = e;
+    Entity independent = of(EntityKind::cow);
+    require(independent.restore_fields(EntityKind::cow, e.fields()) && independent == copy && copy == e &&
+            affected != pristine, "separate equal allocations compare by value");
+    auto changed = data;
+    changed.front().levels.back().icon = true;
+    require(e.set_animal_effects(changed) && copy != e && copy.animal_effects() == data &&
+            digest(state) != affected, "hidden flags survive shared snapshots");
+    require(e.set_animal_effects({}) && digest(state) == pristine && a == e, "empty state restores legacy hash");
+    auto illegal = copy.fields();
+    illegal.last_dy = -0.0;
+    require(!e.restore_fields(e.kind, illegal), "legacy negative zero cannot replace effects");
+    for (auto bad : {effects::Level{2, 12}, effects::Level{-1, 40}, effects::Level{1, -2}}) {
+        auto list = data;
+        list.front().levels.back() = bad;
+        require(!copy.set_animal_effects(list) && copy == independent, "invalid shadow leaves the record unchanged");
+    }
+    auto fake = data;
+    fake.push_back(data.front());
+    require(!copy.set_animal_effects(fake), "no duplicate effect IDs");
+    auto snowball = of(EntityKind::snowball);
+    auto flat = snowball.fields();
+    flat.last_dy = -0.0;
+    flat.yaw = -0.0f;
+    flat.stack = {items::stone, 0};
+    require(snowball.restore_fields(snowball.kind, flat), "historic inactive fields");
+    auto other = snowball;
+    flat.animal_effects = data;
+    require(!other.restore_fields(other.kind, flat) && !other.set_animal_effects(data) &&
+            other == snowball && std::signbit(other.saved_last_dy()) && std::signbit(other.saved_yaw()) &&
+            other.saved_stack() == flat.stack, "nonanimals retain their original inactive values");
+    other.set_kind(EntityKind::cow);
+    copy.set_kind(EntityKind::snowball);
+    require(copy.animal_effects().empty() && !std::signbit(other.saved_yaw()) && other.saved_stack() == circuit::contracts::ItemStack{},
+            "retagging releases either form");
+    const AnimalInjury recovered{0, 9, 0, false, 2, true};
+    require(recovered.valid(EntityKind::cow) && !AnimalInjury{0, 9, 0, false, 2}.valid(EntityKind::cow) &&
+            !AnimalInjury{2, 9, 0, false, 2, true}.valid(EntityKind::cow) &&
+            !AnimalInjury{1, 9, 0, false, 5, true}.valid(EntityKind::chicken),
+            "healing is explicit and cannot enlarge the last loss");
+}
+
+} // namespace

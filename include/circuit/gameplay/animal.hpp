@@ -17,6 +17,8 @@ struct Timers {
     std::int32_t in_love{};
     std::optional<std::int32_t> egg_lay_time{};
     bool no_ai{}; // changes the age used for the love check
+    std::uint8_t grazing{}; // remaining turns after a sheep starts eating
+    std::uint8_t arrow_fire{}; // active turns left on a burning arrow victim
     bool operator==(const Timers&) const = default;
 };
 
@@ -49,6 +51,7 @@ struct Dimensions {
     case contracts::AnimalSpecies::chicken: return Dimensions{0.4F * scale, 0.7F * scale};
     case contracts::AnimalSpecies::cow: return Dimensions{0.9F * scale, 1.4F * scale};
     case contracts::AnimalSpecies::sheep: return Dimensions{0.9F * scale, 1.3F * scale};
+    case contracts::AnimalSpecies::pig: return Dimensions{0.9F * scale, 0.9F * scale};
     }
     return std::nullopt;
 }

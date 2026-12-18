@@ -4,6 +4,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/biomes.hpp>
 #include <circuit/gameplay/block.hpp>
+#include <bitset>
 #include <cstdint>
 #include <expected>
 #include <functional>
@@ -30,19 +31,29 @@ public:
         const contracts::VersionBundle& bundle, std::uint64_t seed,
         std::span<const std::string> materials, Sample sample, BiomeField::Handle biomes = {});
 
-    // Place one supported tree feature per candidate column on the
-    // original, unmodified surface. The new sampler owns its source.
+    // The mask addresses roots, not individual trunk or leaf blocks.
+    // Heights are first-free offsets above min_y in Z,X order. Zero
+    // denotes a missing surface or an entirely full vertical column.
+    using TreeMask = std::function<std::bitset<256>(contracts::ChunkPos, std::span<const std::uint16_t, 256>)>;
+
+    // Evaluate the supported tree placement on the original surface,
+    // including neighbouring attempts. The sampler owns its source.
     [[nodiscard]] static std::expected<Handle, std::string> with_trees(
-        const contracts::VersionBundle& bundle, Handle ground, const FlatTree& tree);
+        const contracts::VersionBundle& bundle, Handle ground, const FlatTree& tree, TreeMask mask = {});
 
     [[nodiscard]] bool matches(const contracts::VersionBundle& bundle, std::uint64_t seed) const noexcept;
     [[nodiscard]] std::span<const BlockState> palette() const noexcept { return palette_; }
     [[nodiscard]] const BiomeField::Handle& biomes() const noexcept { return biomes_; }
+    [[nodiscard]] bool has_trees() const noexcept { return trees_; }
+    // A later trunk can displace a previously scheduled leaf in a
+    // counted placement. Preserve the original block tick target.
+    [[nodiscard]] std::uint32_t covered_leaf_target() const noexcept { return covered_leaf_target_; }
     [[nodiscard]] Cells column(contracts::ChunkPos pos) const;
 
 private:
     Terrain() = default;
     bool trees_{};
+    std::uint32_t covered_leaf_target_{};
     std::string version_;
     std::uint64_t seed_{};
     contracts::WorldShape shape_{};

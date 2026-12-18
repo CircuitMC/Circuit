@@ -47,6 +47,14 @@ struct DeathLocation {
     bool operator==(const DeathLocation&) const = default;
 };
 
+struct RespawnPoint {
+    contracts::DimensionId dimension{};
+    contracts::BlockPos position{};
+    float angle{};
+    bool forced{};
+    bool operator==(const RespawnPoint&) const = default;
+};
+
 struct PlayerAvatar {
     LivingState living;
     contracts::DimensionId dimension{contracts::DimensionId::overworld};
@@ -61,17 +69,22 @@ struct PlayerAvatar {
     PlayerPortalState portal{};
     std::optional<DeathLocation> last_death{};
     bool awaiting_credits{}, seen_credits{};
+    std::optional<RespawnPoint> respawn{};
+    std::optional<contracts::BlockPos> sleeping_at{};
+    std::uint8_t sleep_timer{};
+    [[nodiscard]] bool has_sleep_data() const noexcept { return sleeping_at.has_value() || sleep_timer != 0; }
     [[nodiscard]] bool has_travel_data() const noexcept {
-        return portal.active() || last_death.has_value() || awaiting_credits || seen_credits;
+        return portal.active() || last_death.has_value() || respawn.has_value() || awaiting_credits || seen_credits ||
+               has_sleep_data();
     }
     bool operator==(const PlayerAvatar&) const = default;
 };
 
 enum class Harm : std::uint8_t {
     fall, void_, starve, kill, magic, wither, in_fire, soul_fire, on_fire, lava, hot_floor, drown, in_wall, cactus, freeze,
-    sweet_berry_bush, player_attack, thorns
+    sweet_berry_bush, player_attack, thorns, bad_respawn_point, arrow, ender_pearl
 };
-inline constexpr std::uint8_t harm_count = 18;
+inline constexpr std::uint8_t harm_count = 21;
 
 namespace living {
 
@@ -80,6 +93,7 @@ using Equipment = std::array<contracts::ItemStack, equipment::slot_count>;
 [[nodiscard]] double attribute(const LivingState&, attributes::Attribute, const Equipment& = {},
                                bool creative = false, bool sprinting = false);
 [[nodiscard]] std::optional<std::int32_t> amplifier(const LivingState&, std::uint8_t id);
+[[nodiscard]] bool valid_effects(const std::vector<effects::Effect>&);
 [[nodiscard]] bool valid(const LivingState&);
 [[nodiscard]] bool valid(const PlayerAvatar&); // player movement and recovery admit heights from -4096 to 4096
 

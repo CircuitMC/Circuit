@@ -852,9 +852,25 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
 constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view name) {
     const auto adult = *animal::dimensions(*animal_species(kind), 0);
     // Sheep and chicken schema 7 adds normal-speed adult steering.
-    const std::uint8_t version = kind == EntityKind::cow ? 5 : 7;
+    // Sheep schema 10 adds a grazing clock independent of the coat flag.
+    // Cattle, sheep and pigs can also retain a ground impact.
+    // A configured cage is an independent origin, even in a world
+    // without ambient population. Each species can retain arrow damage
+    // and its partial immunity separately from ground and void damage.
+    // Fixed profiles may retain an arrow wound, its residual impulse
+    // and a burn clock without acquiring a walking origin. Effects
+    // and recovery are distinct from the last successful hit. Optional
+    // precision preserves fractional health and the protected hit amount.
+    // Sheep schema 19 stores wool color independently of the sheared flag.
+    // Each species can retain a zero-damage snowball impact (100).
+    // Chicken schema 17 distinguishes hatchlings and climate variants.
+    const std::uint8_t version = kind == EntityKind::cow ? 15 : kind == EntityKind::chicken ? 17 :
+                                 kind == EntityKind::sheep ? 20 : 18;
     return {kind, name, version, adult.width, adult.height, run_animal,
-            [](const Entity& a, const Entity& b) { return a.animal() == b.animal(); }};
+            [](const Entity& a, const Entity& b) {
+                return a.animal() == b.animal() && a.animal_fractions() == b.animal_fractions() &&
+                       a.animal_effects() == b.animal_effects();
+            }};
 }
 } // namespace
 
@@ -864,16 +880,17 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
     // Schemas 4 and 5 add portal state (62) and disabled gravity (64).
     // Schema 6 distinguishes a return from the End (65).
     // Schema 7 carries a Nether entry point and accepts cooldowns there (73).
+    // Schema 8 carries the optional pickup recipient (96).
     static constexpr EntityDescriptor descriptors[] = {
-        {EntityKind::item, "minecraft:item", 7, item_size, item_size, run_item,
-         [](const Entity& a, const Entity& b) { return a.item() == b.item(); }},
+        {EntityKind::item, "minecraft:item", 8, item_size, item_size, run_item,
+         [](const Entity& a, const Entity& b) { return a.item() == b.item() && a.item_owner() == b.item_owner(); }},
         {EntityKind::falling_block, "minecraft:falling_block", 1, 0.98f, 0.98f, detail::run_falling_block,
          [](const Entity& a, const Entity& b) { return a.falling() == b.falling(); }},
         {EntityKind::primed_tnt, "minecraft:tnt", 1, 0.98f, 0.98f, detail::run_primed_tnt,
          [](const Entity& a, const Entity& b) { return a.tnt() == b.tnt(); }},
-        {EntityKind::arrow, "minecraft:arrow", 1, 0.5, 0.5, detail::run_arrow,
+        {EntityKind::arrow, "minecraft:arrow", 3, 0.5, 0.5, detail::run_arrow,
          [](const Entity& a, const Entity& b) { return a.arrow() == b.arrow(); }},
-        {EntityKind::snowball, "minecraft:snowball", 1, item_size, item_size, detail::run_snowball,
+        {EntityKind::snowball, "minecraft:snowball", 2, item_size, item_size, detail::run_snowball,
          [](const Entity& a, const Entity& b) { return a.snowball() == b.snowball(); }},
         {EntityKind::minecart, "minecraft:minecart", 1, 0.98f, 0.7f, detail::run_minecart,
          [](const Entity& a, const Entity& b) { return a.minecart() == b.minecart(); }},
@@ -884,6 +901,19 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
         animal_descriptor(EntityKind::chicken, "minecraft:chicken"),
         animal_descriptor(EntityKind::cow, "minecraft:cow"),
         animal_descriptor(EntityKind::sheep, "minecraft:sheep"),
+        animal_descriptor(EntityKind::pig, "minecraft:pig"),
+        {EntityKind::egg, "minecraft:egg", 1, item_size, item_size,
+         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive egg"); },
+         [](const Entity& a, const Entity& b) { return a.egg() == b.egg(); }},
+        {EntityKind::experience_bottle, "minecraft:experience_bottle", 1, item_size, item_size,
+         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive experience bottle"); },
+         [](const Entity& a, const Entity& b) { return a.experience_bottle() == b.experience_bottle(); }},
+        {EntityKind::ender_pearl, "minecraft:ender_pearl", 1, item_size, item_size,
+         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive ender pearl"); },
+         [](const Entity& a, const Entity& b) { return a.ender_pearl() == b.ender_pearl(); }},
+        {EntityKind::endermite, "minecraft:endermite", 1, .4f, .3f,
+         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive endermite"); },
+         [](const Entity& a, const Entity& b) { return a.endermite() == b.endermite(); }},
     };
     static_assert(std::size(descriptors) == entity_kind_count - 1);
     const auto id = static_cast<unsigned>(k);

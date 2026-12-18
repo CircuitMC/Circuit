@@ -29,6 +29,9 @@ struct SetBlock {
     // Operator command placement has its own history tag. Ordinary
     // direct writes keep the original behavior and byte representation.
     bool command_placement{};
+    // Only tag 81 carries a configured cage. Raw tag 0 and operator
+    // tag 62 do not enable block entity behavior on their own.
+    std::optional<PassiveSpawner> spawner{};
     bool operator==(const SetBlock&) const = default;
 };
 // Interaction with a block, as a player's use: toggles a lever, cycles a
@@ -41,6 +44,8 @@ struct InsertItem {
     BlockPos pos;
     std::uint8_t slot{};
     ItemStack stack;
+    // Tag 89 assigns the slot, including an empty stack. Tag 2 still adds.
+    bool replace{};
     bool operator==(const InsertItem&) const = default;
 };
 struct SpawnItem {
@@ -585,7 +590,24 @@ struct PlayerResume {
     std::uint8_t held{};
     bool operator==(const PlayerResume&) const = default;
 };
-// The rules reset only a dead avatar. Server policy supplies the spawn.
+// A forced point is in the command source's dimension. Its coordinate
+// domain includes locations above and below the buildable layers.
+[[nodiscard]] inline bool valid_spawn_point(BlockPos position, float angle) noexcept {
+    return within_border(position) && position.y >= -20'000'000 && position.y < 20'000'000 &&
+           angle >= -180.0f && angle < 180.0f && (angle != 0.0f || !std::signbit(angle));
+}
+struct PlayerWake {
+    PlayerKey player;
+    bool operator==(const PlayerWake&) const = default;
+};
+
+struct SetPlayerSpawn {
+    PlayerKey player;
+    BlockPos position;
+    float angle{};
+    bool operator==(const SetPlayerSpawn&) const = default;
+};
+// The session supplies the fallback for a dead avatar or a return from the End.
 struct PlayerRespawn {
     PlayerKey player;
     Vec3 position;
@@ -617,9 +639,70 @@ struct PlayerAttack {
     bool sprinting{};
     bool operator==(const PlayerAttack&) const = default;
 };
+// One operator grant per recipient. Split at the effective stack limit
+// during execution so a partial insert cannot discard the overflow.
+struct PlayerGive {
+    PlayerKey player;
+    ItemStack unit;
+    std::uint16_t count{};
+    std::uint64_t stream{};
+    bool crouching{};
+    bool operator==(const PlayerGive&) const = default;
+};
+// The target is a simulation identity, never a connection's entity number.
+struct PlayerAttackAnimal {
+    PlayerKey player;
+    EntityId target;
+    std::int32_t charge_ticks{};
+    bool sprinting{};
+    bool operator==(const PlayerAttackAnimal&) const = default;
+};
+// Active guard in this tick. The view measures the raise delay. Keep
+// the slot explicit so replay can recheck the actual hand on impact.
+struct PlayerShield {
+    PlayerKey player;
+    std::uint8_t slot{};
+    bool operator==(const PlayerShield&) const = default;
+};
+// Release a drawn bow. The server measures the hold and chooses the
+// random stream. The simulation derives the launch from the player's
+// current position, pose, mode, bow and available ammunition.
+struct PlayerBow {
+    PlayerKey player;
+    std::uint8_t slot{};
+    std::uint16_t ticks{};
+    float yaw{}, pitch{};
+    std::uint64_t stream{};
+    bool operator==(const PlayerBow&) const = default;
+};
+// An instantaneous throw carries the rotation from the use packet.
+// The simulation resolves the player, hand, position and mode on use.
+enum class ThrownItem : std::uint8_t { snowball, egg, bottle, pearl };
+template<ThrownItem Kind>
+struct PlayerThrow {
+    PlayerKey player;
+    std::uint8_t slot{};
+    float yaw{}, pitch{};
+    std::uint64_t stream{};
+    bool operator==(const PlayerThrow&) const = default;
+};
+using PlayerSnowball = PlayerThrow<ThrownItem::snowball>;
+using PlayerEgg = PlayerThrow<ThrownItem::egg>;
+using PlayerBottle = PlayerThrow<ThrownItem::bottle>;
+using PlayerPearl = PlayerThrow<ThrownItem::pearl>;
+// Default for later first joins. Existing avatars have their own game mode.
+struct SetDefaultGameMode {
+    std::uint8_t mode{};
+    bool operator==(const SetDefaultGameMode&) const = default;
+};
 struct PlayerMode {
     PlayerKey player;
     std::uint8_t mode{};
+    // Tag 50 with mode 2 was a rejected input. Keep it distinct in old logs.
+    bool adventure{};
+    // Dedicated server override. Unlike a personal change it may also
+    // apply while the owner is on the death screen or awaiting credits.
+    bool forced{};
     bool operator==(const PlayerMode&) const = default;
 };
 struct PlayerHurt {
@@ -642,7 +725,8 @@ using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, Remo
                                  SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
                                  SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
                                  PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak, SpawnAnimal, PlayerUseAnimal, PlayerFeedAnimal,
-                                 ScoreMutation, BossMutation>;
+                                 ScoreMutation, BossMutation, SetPlayerSpawn, PlayerWake, SetDefaultGameMode, PlayerBow, PlayerShield,
+                                 PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl>;
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.
@@ -658,9 +742,17 @@ struct Command {
 // Tags from 59 onward require a player history. The corresponding direct
 // writes and precomputed wear decisions keep their old behavior.
 [[nodiscard]] constexpr bool player_extension(const CommandBody& body) noexcept {
+    if (std::holds_alternative<PlayerGive>(body) || std::holds_alternative<PlayerAttackAnimal>(body)) return true;
+    if (std::holds_alternative<PlayerSnowball>(body) || std::holds_alternative<PlayerEgg>(body) ||
+        std::holds_alternative<PlayerBottle>(body) || std::holds_alternative<PlayerPearl>(body)) return true;
+    if (std::holds_alternative<PlayerBow>(body) || std::holds_alternative<PlayerShield>(body)) return true;
+    if (std::holds_alternative<SetDefaultGameMode>(body)) return true;
+    if (std::holds_alternative<PlayerWake>(body) || std::holds_alternative<SetPlayerSpawn>(body)) return true;
+    if (const auto* mode = std::get_if<PlayerMode>(&body)) return mode->adventure || mode->forced;
     if (const auto* key = std::get_if<PlayerSneak>(&body)) return !key->held;
+    if (const auto* item = std::get_if<InsertItem>(&body)) return item->replace;
     if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon || item->no_gravity;
-    if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement;
+    if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement || set->spawner;
     if (const auto* item = std::get_if<PlayerUseItem>(&body)) return item->trace_view;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
     if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
@@ -670,11 +762,42 @@ struct Command {
 }
 
 [[nodiscard]] inline bool valid_player_extension(const CommandBody& body, DimensionId dimension) noexcept {
+    if (const auto* mode = std::get_if<SetDefaultGameMode>(&body))
+        return dimension == DimensionId::overworld && mode->mode <= 3;
     if (const auto* bar = std::get_if<BossMutation>(&body))
         return dimension == DimensionId::overworld && bar->valid();
     if (const auto* score = std::get_if<ScoreMutation>(&body))
         return dimension == DimensionId::overworld && score->valid();
     const bool level = valid_dimension(static_cast<std::uint8_t>(dimension));
+    if (const auto* item = std::get_if<InsertItem>(&body); item && item->replace) {
+        // One addressed block, even when two halves share a menu.
+        return level && within_border(item->pos) && item->slot < 27 &&
+               (item->stack.empty() ? item->stack == ItemStack{} : item->stack.count <= max_stack_size);
+    }
+    if (const auto* give = std::get_if<PlayerGive>(&body))
+        return level && give->player != PlayerKey{} && give->unit.item && give->unit.count == 1 &&
+               give->count && give->count <= 100 * max_stack_size;
+    if (const auto* hit = std::get_if<PlayerAttackAnimal>(&body))
+        return level && hit->player != PlayerKey{} && hit->target.value && hit->target.value != UINT64_MAX && hit->charge_ticks >= 0;
+    if (const auto* shield = std::get_if<PlayerShield>(&body))
+        return level && shield->player != PlayerKey{} && shield->slot >= hotbar_first && shield->slot <= offhand_slot;
+    const auto aimed = [level](const auto& action) {
+        return level && action.player != PlayerKey{} && action.slot >= hotbar_first && action.slot <= offhand_slot &&
+               std::abs(action.yaw) <= 360.0f && std::abs(action.pitch) <= 90.0f;
+    };
+    if (const auto* snow = std::get_if<PlayerSnowball>(&body)) return aimed(*snow);
+    if (const auto* egg = std::get_if<PlayerEgg>(&body)) return aimed(*egg);
+    if (const auto* bottle = std::get_if<PlayerBottle>(&body)) return aimed(*bottle);
+    if (const auto* pearl = std::get_if<PlayerPearl>(&body)) return aimed(*pearl);
+    if (const auto* bow = std::get_if<PlayerBow>(&body)) return aimed(*bow);
+    if (const auto* mode = std::get_if<PlayerMode>(&body); mode && mode->forced)
+        return level && !mode->adventure && mode->mode <= 3 && mode->player != PlayerKey{};
+    if (const auto* mode = std::get_if<PlayerMode>(&body); mode && mode->adventure)
+        return level && mode->mode == 2 && mode->player != PlayerKey{};
+    if (const auto* wake = std::get_if<PlayerWake>(&body))
+        return dimension == DimensionId::overworld && wake->player != PlayerKey{};
+    if (const auto* target = std::get_if<SetPlayerSpawn>(&body))
+        return level && target->player != PlayerKey{} && valid_spawn_point(target->position, target->angle);
     if (const auto* key = std::get_if<PlayerSneak>(&body); key && !key->held)
         return level && key->player != PlayerKey{};
     if (const auto* item = std::get_if<SpawnItem>(&body); item && (item->command_summon || item->no_gravity)) {
@@ -701,9 +824,12 @@ struct Command {
     if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
         if (!level || !valid_animal(animal->species, animal->egg_lay_time.has_value()) ||
             !within_border(animal->position)) return false;
+        if (animal->wool_color && (animal->species != AnimalSpecies::sheep || animal->wool_color > 15))
+            return false;
+        if (animal->species == AnimalSpecies::pig && dimension != DimensionId::overworld) return false;
         const auto modes = animal->controlled_cow + animal->mobile_cow + animal->controlled_livestock + animal->mobile_livestock;
         if (modes == 0) return true;
-        const bool flock = animal->species == AnimalSpecies::sheep || animal->species == AnimalSpecies::chicken;
+        const bool flock = animal->species != AnimalSpecies::cow;
         return modes == 1 && flock == (animal->controlled_livestock || animal->mobile_livestock) && dimension == DimensionId::overworld &&
                animal->age >= 0 && animal->in_love >= 0 && (!animal->age || !animal->in_love);
     }
@@ -716,18 +842,40 @@ struct Command {
     }
     if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream)
         return level && !mine->spared;
-    if (const auto* set = std::get_if<SetBlock>(&body); set && set->command_placement) return level;
+    if (const auto* set = std::get_if<SetBlock>(&body)) {
+        if (set->spawner) return dimension == DimensionId::overworld && set->command_placement && set->spawner->valid();
+        if (set->command_placement) return level;
+    }
     return true;
 }
 
 // Check the whole batch before the first identity reservation, clock
 // update or write. Decoding bytes alone does not select a rule set.
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
+    if (const auto* mode = std::get_if<PlayerMode>(&command.body); mode && (mode->adventure || mode->forced) && rules != portal_rules)
+        return false;
+    if (const auto* item = std::get_if<InsertItem>(&command.body); item && item->replace && rules != portal_rules)
+        return false;
+    if (const auto* set = std::get_if<SetBlock>(&command.body); set && set->spawner && rules != portal_rules)
+        return false;
+    if ((std::holds_alternative<PlayerGive>(command.body) || std::holds_alternative<PlayerAttackAnimal>(command.body)) &&
+        rules != portal_rules) return false;
+    if (std::holds_alternative<PlayerShield>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<PlayerPearl>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<PlayerBottle>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<PlayerEgg>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<PlayerSnowball>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<PlayerBow>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<SetDefaultGameMode>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<PlayerWake>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<SetPlayerSpawn>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<BossMutation>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
     if (const auto* animal = std::get_if<SpawnAnimal>(&command.body)) {
-        if (animal->mobile_livestock) return false;
-        if ((animal->mobile_cow || animal->controlled_cow || animal->controlled_livestock) && rules != portal_rules)
+        if (animal->wool_color && rules != portal_rules) return false;
+        if (animal->species == AnimalSpecies::pig && rules != portal_rules) return false;
+        if ((animal->mobile_cow || animal->controlled_cow || animal->controlled_livestock ||
+             animal->mobile_livestock) && rules != portal_rules)
             return false;
     }
     if (const auto* item = std::get_if<SpawnItem>(&command.body); item && item->no_gravity && rules != portal_rules)

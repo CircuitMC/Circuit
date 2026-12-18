@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "flat_tree.hpp"
+#include <circuit/gameplay/random_sequence.hpp>
 #include <circuit/gameplay/terrain.hpp>
+#include <circuit/gameplay/world_types.hpp>
 #include <algorithm>
 #include <array>
 #include <mutex>
@@ -14,13 +16,23 @@ namespace circuit::gameplay {
 class TerrainTrees {
     using Cells = Terrain::Cells;
     using Chunk = contracts::ChunkPos;
-    using Tile = std::shared_ptr<const Cells>;
+    struct Surface {
+        Cells cells;
+        std::bitset<256> allowed;
+        int start(int xz) const {
+            int y = static_cast<int>(cells.size() / 256);
+            while (y && !cells[(y - 1) * 256 + xz]) --y;
+            return y;
+        }
+    };
+    using Tile = std::shared_ptr<const Surface>;
     struct CacheEntry {
         Chunk pos{};
         Tile cells;
     };
     Terrain::Handle ground_;
     FlatGrove grove_;
+    Terrain::TreeMask mask_;
     int height_, base_;
     std::array<std::uint8_t, 8> slots_;
     std::uint8_t dirt_;
@@ -41,7 +53,16 @@ class TerrainTrees {
             const std::lock_guard lock(mutex_);
             if (entry.cells && entry.pos == pos) return entry.cells;
         }
-        auto cells = std::make_shared<const Cells>(ground_->column(pos));
+        auto cells = std::make_shared<Surface>();
+        cells->cells = ground_->column(pos);
+        if (mask_) {
+            std::array<std::uint16_t, 256> heights{};
+            for (int i = 0; i < 256; ++i) {
+                const auto h = cells->start(i);
+                if (h < height_) heights[i] = static_cast<std::uint16_t>(h);
+            }
+            cells->allowed = mask_(pos, heights);
+        }
         const std::lock_guard lock(mutex_);
         entry = {pos, cells};
         return cells;
@@ -54,7 +75,7 @@ class TerrainTrees {
         Chunk center;
         std::array<Tile, 9> tiles{};
 
-        const Cells* get(int dx, int dz) {
+        const Surface* get(int dx, int dz) {
             auto& slot = tiles[(dz + 1) * 3 + dx + 1];
             if (!slot) {
                 const Chunk pos{center.x + dx, center.z + dz};
@@ -65,14 +86,13 @@ class TerrainTrees {
         }
         bool solid(int x, int y, int z) {
             const auto* tile = get((x + 16) / 16 - 1, (z + 16) / 16 - 1);
-            return tile && (*tile)[y * 256 + (z & 15) * 16 + (x & 15)] != 0;
+            return tile && tile->cells[y * 256 + (z & 15) * 16 + (x & 15)] != 0;
         }
         std::optional<int> root(int x, int z, int height) {
             const auto* tile = get((x + 16) / 16 - 1, (z + 16) / 16 - 1);
             if (!tile) return {};
             const int index = (z & 15) * 16 + (x & 15);
-            int start = forest.height_;
-            while (start && !(*tile)[(start - 1) * 256 + index]) --start;
+            const int start = tile->start(index);
             if (!start || start + height + 1 >= forest.height_) return {};
             // The supported two-layer clearance uses just the trunk at
             // the first block and a one-block margin on each higher row.
@@ -86,44 +106,58 @@ class TerrainTrees {
 
 public:
     TerrainTrees(Terrain::Handle ground, FlatGrove grove, contracts::WorldShape shape,
-                 std::array<std::uint8_t, 8> slots, std::uint8_t dirt, BlockState log)
-        : ground_(std::move(ground)), grove_(std::move(grove)), height_(shape.height),
+                 std::array<std::uint8_t, 8> slots, std::uint8_t dirt, BlockState log, Terrain::TreeMask mask)
+        : ground_(std::move(ground)), grove_(std::move(grove)), mask_(std::move(mask)), height_(shape.height),
           base_(shape.min_y + 1), slots_(slots), dirt_(dirt), log_(log) {}
 
     Cells column(Chunk pos) const {
         Ground ground{*this, pos};
-        auto result = *ground.get(0, 0);
-        struct Root { int x, y, z; std::uint32_t variant; };
-        std::array<Root, 9> roots{};
+        auto result = ground.get(0, 0)->cells;
+        struct Root { int x, y, z; FlatGrove::Site site; };
+        if (!grove_.attempts_) return result;
+        std::vector<Root> roots;
+        roots.reserve(9 * static_cast<std::size_t>(grove_.attempts_));
         int low = height_, high = 0;
-        std::size_t count{};
         constexpr int radius = 3, reach = 6;
         constexpr auto near = [](int n) { return n >= -radius - reach && n < 16 + radius + reach; };
         for (int dz = -1; dz <= 1; ++dz) {
             for (int dx = -1; dx <= 1; ++dx) {
-                const auto site = grove_.sample(pos.x + dx, pos.z + dz);
-                const int x = 16 * dx + site.x, z = 16 * dz + site.z;
-                if (!near(x) || !near(z)) continue;
-                const int height = grove_.base_ + static_cast<int>(site.variant);
-                const auto y = ground.root(x, z, height);
-                if (!y) continue;
-                roots[count++] = {x, *y, z, site.variant};
-                low = std::min(low, *y);
-                high = std::max(high, *y + height);
-                if (!dx && !dz) result[(*y - 1) * 256 + z * 16 + x] = dirt_;
+                auto sequence = grove_.stream(pos.x + dx, pos.z + dz);
+                const auto count = grove_.draw_count(sequence);
+                for (int attempt = 0; attempt < count; ++attempt) {
+                    auto site = grove_.draw_position(sequence);
+                    if (site.absent) continue;
+                    // The biome check is a placement modifier. A failed
+                    // attempt never draws trunk height or crown corners.
+                    // A valid tree draws both even if this column clips it.
+                    if (mask_) {
+                        const auto* origin = ground.get(dx, dz);
+                        if (!origin || !origin->allowed[site.z * 16 + site.x]) continue;
+                    }
+                    grove_.draw_shape(sequence, site);
+                    const int x = 16 * dx + site.x, z = 16 * dz + site.z;
+                    if (!near(x) || !near(z)) continue;
+                    const int height = grove_.base_ + static_cast<int>(site.variant);
+                    const auto y = ground.root(x, z, height);
+                    if (!y) continue;
+                    roots.push_back({x, *y, z, site});
+                    low = std::min(low, *y);
+                    high = std::max(high, *y + height);
+                    if (!dx && !dz) result[(*y - 1) * 256 + z * 16 + x] = dirt_;
+                }
             }
         }
-        if (!count) return result;
+        if (roots.empty()) return result;
 
         constexpr int margin = reach + 1, width = 16 + margin * 2, layer = width * width;
         constexpr std::uint8_t leaf = 7, air = 255;
         std::vector<std::uint8_t> grid((high - low + 3) * layer, air);
         std::vector<int> queue;
         queue.reserve(256);
-        for (std::size_t i = 0; i < count; ++i) {
-            const auto [x, y, z, variant] = roots[i];
-            for (const auto& part : grove_.variants_[variant]) {
+        for (const auto& [x, y, z, site] : roots) {
+            for (const auto& part : grove_.variants_[site.variant]) {
                 for (const auto& [cell, state] : part) {
+                    if (!grove_.keeps(site, cell)) continue;
                     const int px = x + (cell.x < 8 ? cell.x : cell.x - 16);
                     const int pz = z + (cell.z < 8 ? cell.z : cell.z - 16);
                     const int py = y + cell.y - base_;
@@ -132,7 +166,7 @@ public:
                     const int at = (py - low + 1) * layer + (pz + margin) * width + px + margin;
                     // Competing crowns agree on the species. A trunk
                     // wins over foliage whichever root was visited first.
-                    if (state == log_) {
+                    if (state == log_ && grid[at] != 0) {
                         grid[at] = 0;
                         queue.push_back(at);
                     } else if (grid[at] == air) grid[at] = leaf;
@@ -164,7 +198,7 @@ public:
 };
 
 std::expected<Terrain::Handle, std::string> Terrain::with_trees(
-    const contracts::VersionBundle& bundle, Handle ground, const FlatTree& tree) {
+    const contracts::VersionBundle& bundle, Handle ground, const FlatTree& tree, TreeMask mask) {
     if (!ground || !bundle.rules || bundle.rules->id != contracts::portal_rules ||
         !ground->matches(bundle, ground->seed_) || ground->trees_)
         return std::unexpected("tree features require an undecorated v15 terrain source");
@@ -186,6 +220,10 @@ std::expected<Terrain::Handle, std::string> Terrain::with_trees(
     result->palette_ = ground->palette_;
     result->biomes_ = ground->biomes_;
     result->trees_ = true;
+    if (tree.attempts > 1) {
+        result->covered_leaf_target_ = registry_tick_target((*blocks)[1]);
+        if (!result->covered_leaf_target_) return std::unexpected("unknown counted leaf target");
+    }
     const auto slot = [&](BlockState state) -> std::optional<std::uint8_t> {
         auto& palette = result->palette_;
         const auto found = std::ranges::find(palette, state);
@@ -203,7 +241,7 @@ std::expected<Terrain::Handle, std::string> Terrain::with_trees(
         slots[i] = *at;
     }
     result->sample_ = [forest = std::make_shared<TerrainTrees>(
-        std::move(ground), std::move(*grove), bundle.world, slots, *base, blocks->front())](contracts::ChunkPos pos) {
+        std::move(ground), std::move(*grove), bundle.world, slots, *base, blocks->front(), std::move(mask))](contracts::ChunkPos pos) {
         return forest->column(pos);
     };
     return result;

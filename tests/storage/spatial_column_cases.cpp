@@ -292,6 +292,24 @@ CIRCUIT_TEST("per-column biome palettes reject the wrong dimension, truncated in
     }
 }
 
+Checkpoint forest_sample(const char* id, const Terrain::Handle& wooded) {
+    auto c = sample(id);
+    c.rules_id = portal_rules;
+    auto& level = c.state.level(primary);
+    level.blocks.clear();
+    for (const auto& chunk : level.chunks) {
+        const auto cells = wooded->column(chunk.pos);
+        const auto origin = chunk_origin(chunk.pos, -64);
+        for (int i = 0; i < 384 * 256; ++i) {
+            if (!cells[i]) continue;
+            const BlockPos p{origin.x + i % 16, origin.y + i / 256, origin.z + i / 16 % 16};
+            level.blocks.emplace_back(p, wooded->palette()[cells[i]].raw());
+        }
+    }
+    canonicalize(c.state);
+    return c;
+}
+
 CIRCUIT_TEST("spatial forests omit original terrain, retain a single seam edit and authenticate the canopy on restart") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
@@ -301,20 +319,8 @@ CIRCUIT_TEST("spatial forests omit original terrain, retain a single seam edit a
         const auto wooded = make();
         FlatColumns policy;
         policy.terrain = wooded;
-        auto c = sample(id);
-        c.rules_id = portal_rules;
+        auto c = forest_sample(id, wooded);
         auto& level = c.state.level(primary);
-        level.blocks.clear();
-        for (const auto& chunk : level.chunks) {
-            const auto cells = wooded->column(chunk.pos);
-            const auto origin = chunk_origin(chunk.pos, -64);
-            for (int i = 0; i < 384 * 256; ++i) {
-                if (!cells[i]) continue;
-                const BlockPos p{origin.x + i % 16, origin.y + i / 256, origin.z + i / 16 % 16};
-                level.blocks.emplace_back(p, wooded->palette()[cells[i]].raw());
-            }
-        }
-        canonicalize(c.state);
         MemoryFilesystem disk;
         std::set<std::string> damaged;
         const auto initial = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
@@ -335,6 +341,173 @@ CIRCUIT_TEST("spatial forests omit original terrain, retain a single seam edit a
         const auto restored = restore(make()).value();
         require(restored == c && state_at(restored.state, edit) == blocks::glass() && damaged.empty(),
                 "independent generation and storage agree on the seam");
+    }
+}
+
+CIRCUIT_TEST("spatial tree recovery authenticates the original canopy before restoring distances, gaps and pending ticks") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto plant = [&](const char* leaves = "minecraft:oak_leaves") {
+            return Terrain::with_trees(b, field(id), {"minecraft:birch_log", leaves, 5, 2, 3}).value();
+        };
+        FlatColumns policy;
+        policy.terrain = plant();
+        auto c = forest_sample(id, policy.terrain);
+        auto& level = c.state.level(primary);
+        const auto changed = registry_block("oak_leaves", {{"distance", "7"}});
+        constexpr BlockPos edge{-1, 8, 0}, gap{-1, 7, 0}, other{1, 8, 0};
+        const auto target = registry_tick_target(changed);
+        for (const auto p : {edge, gap, other})
+            require(registry_tick_target(state_at(c.state, p)) == target && state_at(c.state, p) != changed,
+                    "three generated leaves straddling the seam");
+        for (auto& [p, raw] : level.blocks)
+            if (p == edge) raw = changed.raw();
+        std::erase_if(level.blocks, [](const auto& cell) { return cell.first == BlockPos{-1, 7, 0}; });
+        MemoryFilesystem disk;
+        const auto verify = [&](std::uint8_t flag) {
+            std::set<std::string> damaged;
+            const auto saved = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+            require(saved.columns.empty() && saved.bytes.at(7) == std::byte{11}, "spatial tree generation");
+            const auto restore = [&](auto bytes, Terrain::Handle source) {
+                bool unsupported{};
+                ColumnIndex references;
+                return load_columns(disk, root, 1, bytes, saving_format(c).value().base, references, unsupported,
+                                    damaged, [&](const auto&) { return source; });
+            };
+            const auto restored = restore(saved.bytes, plant()).value();
+            require(restored == c && encode_checkpoint(restored) == encode_checkpoint(c), "exact queue and canopy");
+            require(!restore(saved.bytes, plant("minecraft:birch_leaves")) && !restore(saved.bytes, field(id)),
+                    "changes cannot hide a new generator");
+            circuit::protocol::Reader reader(saved.bytes);
+            reader.raw(16).value();
+            reader.prefixed_bytes(saved.bytes.size()).value();
+            const auto pos = reader.position_in_input();
+            require(reader.u8() == 7 && reader.u8() == flag && reader.varint() == 1, "one gap and a spatial digest");
+            for (int value : {1 - flag, 2, 255}) {
+                auto bad = saved.bytes;
+                bad.at(pos + 1) = std::byte(value);
+                require(!restore(bad, plant()), "settled flag agrees with the exact tick owners");
+            }
+            auto bad = saved.bytes;
+            bad.at(pos) = std::byte{6};
+            require(!restore(bad, plant()), "reject flat tree substitution");
+            for (BlockPos p : {edge, BlockPos{0, 3, 0}, BlockPos{-17, 8, 0}}) {
+                auto bytes = saved.bytes;
+                circuit::protocol::Writer w;
+                w.i32(p.x).i32(p.y).i32(p.z);
+                std::ranges::copy(w.take(), bytes.begin() + static_cast<std::ptrdiff_t>(reader.position_in_input()));
+                require(!restore(bytes, plant()), "illegal gap");
+            }
+        };
+        verify(1);
+        level.next_suborder = 4;
+        level.ticks = {{TickList::block, {other, BlockType::other, 12, 0, 1, target}}};
+        verify(1);
+        level.ticks.push_back({TickList::block, {edge, BlockType::other, 9, 1, 3, target}});
+        canonicalize(c.state);
+        verify(0);
+        std::set<std::string> damaged;
+        for (auto& [p, raw] : c.state.level(primary).blocks)
+            if (p == other) raw = blocks::glass().raw();
+        const auto mixed = stage_columns(disk, root, 2, c, {}, nullptr, damaged, policy).value();
+        require(mixed.columns.size() == 1 && mixed.columns.contains({primary, {0, 0}}), "physical pending cell");
+        ColumnIndex refs;
+        bool unsupported{};
+        const auto actual = load_columns(disk, root, 2, mixed.bytes, saving_format(c).value().base, refs, unsupported,
+                                         damaged, [&](const auto&) { return plant(); });
+        require(actual && *actual == c && refs == mixed.columns, "split tick ownership on load");
+    }
+}
+
+CIRCUIT_TEST("woodland recovery checks the placement mask and biome cells before restoring a cross-column edit") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        using circuit::gameplay::BiomeField;
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto make = [&](bool grow = true, bool different = false) {
+            const std::array names{std::string("minecraft:plains"), std::string("minecraft:desert")};
+            auto biome = BiomeField::create(b, 49, names, [different](ChunkPos pos) {
+                BiomeField::Cells at(1536, pos.x < 0);
+                if (different) at.back() ^= 1;
+                return at;
+            }).value();
+            const auto allow = [grow](ChunkPos pos, std::span<const std::uint16_t, 256>) {
+                std::bitset<256> result;
+                if (grow && pos.x >= 0) result.set();
+                return result;
+            };
+            return Terrain::with_trees(b, field(id, 49, 0, std::move(biome)),
+                                       {"minecraft:birch_log", "minecraft:oak_leaves", 5, 2, 3}, allow).value();
+        };
+        FlatColumns policy;
+        policy.terrain = make();
+        auto c = forest_sample(id, policy.terrain);
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        const auto first = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+        require(first.columns.empty() && first.bytes.at(7) == std::byte{9}, "regenerate trees and both biomes");
+        constexpr BlockPos edit{-1, 8, 0};
+        require(!state_at(c.state, edit).is_air(), "western leaf from an eastern trunk");
+        for (auto& [p, raw] : c.state.level(primary).blocks)
+            if (p == edit) raw = blocks::glass().raw();
+        const auto next = stage_columns(disk, root, 2, c, {}, nullptr, damaged, policy).value();
+        require(next.columns.size() == 1 && next.columns.contains({primary, {-1, 0}}), "single physical edit");
+        const auto load = [&](Terrain::Handle source) {
+            bool unsupported{};
+            ColumnIndex index;
+            return load_columns(disk, root, 2, next.bytes, saving_format(c).value().base, index, unsupported,
+                                damaged, [&](const auto&) { return source; });
+        };
+        require(!load(make(false)) && !load(make(true, true)), "missing root or changed biome is not the same source");
+        const auto restored = load(make()).value();
+        require(restored == c && state_at(restored.state, edit) == blocks::glass() && damaged.empty(),
+                "an independently regenerated neighbour cannot repaint the glass");
+    }
+}
+
+CIRCUIT_TEST("counted woodland keeps a stale leaf tick under a later trunk and rejects a different target") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto plant = [&](const char* leaves, bool counted) {
+            FlatTree tree{"minecraft:birch_log", leaves, 5, 2, 3, 0, 0, true};
+            tree.attempts = counted ? 5 : 1;
+            return Terrain::with_trees(b, field(id), tree).value();
+        };
+        const auto target = registry_tick_target(registry_block("oak_leaves"));
+        const auto birch = registry_tick_target(registry_block("birch_leaves"));
+        FlatColumns policy;
+        policy.terrain = plant("minecraft:oak_leaves", true);
+        require(target && birch && target != birch && policy.terrain->covered_leaf_target() == target &&
+                plant("minecraft:birch_leaves", true)->covered_leaf_target() == birch &&
+                !plant("minecraft:oak_leaves", false)->covered_leaf_target(), "exact provider and attempt limit");
+        auto c = forest_sample(id, policy.terrain);
+        auto& level = c.state.level(primary);
+        const auto trunk = registry_tick_target(registry_block("birch_log"));
+        const auto find = std::ranges::find_if(level.blocks, [&](const auto& cell) {
+            return registry_tick_target(BlockState::decode(cell.second).value()) == trunk;
+        });
+        require(find != level.blocks.end(), "a generated trunk");
+        const auto pos = find->first;
+        level.next_suborder = 2;
+        level.ticks = {{TickList::block, {pos, BlockType::other, 12, 0, 1, target}}};
+        std::set<std::string> damaged;
+        MemoryFilesystem disk;
+        const auto saved = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+        require(saved.columns.empty() && saved.bytes.at(7) == std::byte{11}, "the trunk is part of the original terrain");
+        ColumnIndex index;
+        bool unsupported{};
+        const auto restored = load_columns(disk, root, 1, saved.bytes, saving_format(c).value().base, index, unsupported,
+                                            damaged, [&](const auto&) { return plant("minecraft:oak_leaves", true); });
+        require(restored && *restored == c && index.empty() && !unsupported &&
+                !matches_tick_target(restored->state.level(primary).ticks.front().tick, state_at(restored->state, pos)),
+                "round trip must not retarget the pending update");
+        level.ticks.front().tick.registry_target = birch;
+        const auto other = stage_columns(disk, root, 2, c, {}, nullptr, damaged, policy).value();
+        require(other.columns.size() == 1 && other.columns.contains({primary, chunk_of(pos)}),
+                "a different target needs its own column");
+        level.ticks.front().tick.registry_target = target;
+        find->second = blocks::glass().raw();
+        const auto edit = stage_columns(disk, root, 3, c, {}, nullptr, damaged, policy).value();
+        require(edit.columns.size() == 1 && edit.columns.contains({primary, chunk_of(pos)}), "an edited trunk stays edited");
     }
 }
 } // namespace

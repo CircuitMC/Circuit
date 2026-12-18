@@ -925,7 +925,8 @@ Status WorldDirectory::encode_record(const contracts::TickInput& input, bool pre
             return std::holds_alternative<contracts::PlayerMove>(cmd.body) || std::holds_alternative<contracts::PlayerMode>(cmd.body) ||
                    std::holds_alternative<contracts::PlayerHurt>(cmd.body) || std::holds_alternative<contracts::PlayerEffect>(cmd.body) ||
                    std::holds_alternative<contracts::PlayerResume>(cmd.body) || std::holds_alternative<contracts::PlayerRespawn>(cmd.body) ||
-                   std::holds_alternative<contracts::PlayerAttack>(cmd.body) || std::holds_alternative<contracts::PlayerSneak>(cmd.body);
+                   std::holds_alternative<contracts::PlayerAttack>(cmd.body) || std::holds_alternative<contracts::PlayerSneak>(cmd.body) ||
+                   std::holds_alternative<contracts::PlayerWake>(cmd.body);
         })) return std::unexpected("player command requires a player history");
     if (input.tick != last_tick_ + 1) return std::unexpected(std::format("tick {} does not follow {}", input.tick, last_tick_));
     const auto payload = contracts::encode_tick_input(input, framed ? next.remaining() : wal_limits);

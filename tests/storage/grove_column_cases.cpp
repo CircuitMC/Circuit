@@ -6,6 +6,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/storage/world_directory.hpp>
 #include <algorithm>
+#include <map>
 #include <array>
 #include <bit>
 #include <set>
@@ -609,5 +610,264 @@ CIRCUIT_TEST("settled leaf removals may be the only remaining difference") {
         level.blocks = old;
         check(disk, c, landscape, 6, 0);
     }
+}
+
+CIRCUIT_TEST("blob grove descriptors retain corners without saving a pristine payload and reject a changed selector") {
+    for (auto id : releases) {
+        for (bool square : {false, true}) {
+            auto policy = landscape;
+            policy.tree->blob = true;
+            policy.tree->in_square = square;
+            policy.tree->height_rand_a = 0;
+            MemoryFilesystem disk;
+            const auto c = sample(id, policy, 41, {{-2, -2}, {-2, -1}, {256, 0}, {255, -1}});
+            const auto bytes = check(disk, c, policy, 6, 0).bytes;
+            protocol::Reader r(bytes);
+            (void)r.raw(16).value();
+            (void)r.prefixed_bytes(bytes.size()).value();
+            require(r.u16() == 4, "base rows");
+            (void)r.raw(16).value();
+            const auto start = r.position_in_input();
+            const int algorithm = square ? 4 : 3;
+            require(r.u8() == algorithm && r.i64() == 41 && r.u8() == (0xb0 | algorithm), "algorithm and selector");
+            for (int offset : {0, 1, 9, 13, 14}) {
+                auto invalid = bytes;
+                invalid.at(start + offset) ^= std::byte{1};
+                ColumnIndex index;
+                std::set<std::string> damaged;
+                bool unsupported{};
+                require(!load_columns(disk, root, 1, invalid, 55, index, unsupported, damaged) && unsupported && damaged.empty(),
+                        "a corrupted selector cannot be interpreted as another generator");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("the tree rarity filter nests one frozen descriptor and rejects invalid chances") {
+    for (auto id : releases) {
+        for (int i = 0; i < 4; ++i) {
+            auto policy = landscape;
+            policy.tree->in_square = (i & 1) != 0;
+            policy.tree->blob = (i & 2) != 0;
+            policy.tree->height_rand_a = 0;
+            policy.tree->rarity = 3;
+            MemoryFilesystem disk;
+            const auto c = sample(id, policy, 41, {{-2, -2}, {-2, -1}, {258, -2}, {257, -2}});
+            const auto bytes = check(disk, c, policy, 6, 0).bytes;
+            protocol::Reader r(bytes);
+            (void)r.raw(16).value();
+            (void)r.prefixed_bytes(bytes.size()).value();
+            require(r.u16() == 4, "base rows");
+            (void)r.raw(16).value();
+            const auto start = r.position_in_input();
+            require(r.u8() == 5 && r.i64() == 41 && r.u8() == (0xc1 + i) && r.i32() == 3,
+                    "the filter precedes the existing tree fields");
+            if (policy.tree->blob) require(r.u8() == (0xb1 + i), "the inner crown remains distinct");
+            for (int field : {0, 9, 10, 13}) {
+                auto bad = bytes;
+                bad.at(start + field) = field == 10 ? std::byte{0x80} : field == 9 ? std::byte{0xc5} : std::byte{};
+                ColumnIndex index;
+                std::set<std::string> damaged;
+                bool unsupported{};
+                require(!load_columns(disk, root, 1, bad, 55, index, unsupported, damaged) && unsupported && damaged.empty(),
+                        "the wrapper must specify one known algorithm and a strictly positive chance");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("counted trees preserve overlapping trunks, cross-column crowns and edits in any order") {
+    for (auto id : releases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        auto profile = landscape;
+        profile.tree = FlatTree{"minecraft:birch_log", "minecraft:birch_leaves", 4, 2, 3, 3, 1, true, true, 0, 7};
+        const auto seed = static_cast<std::uint64_t>(-24987);
+        const auto grove = FlatGrove::compile(bundle, profile.layers, *profile.tree, seed).value();
+        const auto log = registry::find_block(bundle.schema.content_release, "birch_log").value();
+        // Two of seven observed attempts coincide at (8,14), with
+        // heights four and six. Later draws still reach (4,1) and (4,0).
+        std::map<std::pair<int, int>, int> heights;
+        const auto cells = grove.column({-1, -1});
+        for (const auto& [p, block] : cells)
+            if (registry::block_of(block.registry_state()) == log) ++heights[{p.x, p.z}];
+        require(heights == decltype(heights){{{3, 2}, 7}, {{8, 14}, 6}, {{13, 5}, 6}, {{0, 4}, 6},
+                                             {{4, 1}, 7}, {{4, 0}, 6}}, "all six trunks and no duplicate cells");
+        std::vector<ChunkPos> columns{{-2, -1}, {-1, -1}, {-1, 0}, {0, 0}, {255, 2}, {256, 2}};
+        auto saved = sample(id, profile, seed, columns);
+        MemoryFilesystem disk;
+        const auto forward = check(disk, saved, profile, 6, 0);
+        std::ranges::reverse(columns);
+        const auto reverse = sample(id, profile, seed, columns);
+        require(check(disk, reverse, profile, 6, 0).bytes == forward.bytes, "reverse exploration is byte identical");
+        auto& blocks = saved.state.level(ow).blocks;
+        require(std::erase_if(blocks, [](const auto& entry) { return entry.first == BlockPos{-8, -55, -2}; }) == 1,
+                "remove the top log at the shared site");
+        const auto changed = check(disk, saved, profile, 6, 1);
+        require(changed.columns.contains({ow, {-1, -1}}), "only the edited column needs a physical file");
+        require(sample(id, profile, seed, columns) == reverse, "reading the adjacent crown cannot mutate the baseline");
+    }
+}
+
+CIRCUIT_TEST("the scattered tree count has a unique bounded descriptor and never changes legacy bytes") {
+    for (auto id : releases) for (bool blob : {false, true}) {
+        auto policy = landscape;
+        policy.tree->in_square = true;
+        policy.tree->blob = blob;
+        policy.tree->height_rand_a = 0;
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        for (int attempts : {0, 1, 4, 256}) {
+            policy.tree->attempts = attempts;
+            MemoryFilesystem disk;
+            const auto c = sample(id, policy, 41, {{-1, 0}, {0, 0}});
+            const auto bytes = check(disk, c, policy, 6, 0).bytes;
+            protocol::Reader r(bytes);
+            (void)r.raw(16).value();
+            (void)r.prefixed_bytes(bytes.size()).value();
+            require(r.u16() == 4, "base rows");
+            (void)r.raw(16).value();
+            const auto start = r.position_in_input();
+            if (attempts == 1) {
+                require(r.u8() == (blob ? 4 : 2) && r.i64() == 41, "original unwrapped algorithm");
+                continue;
+            }
+            require(r.u8() == 6 && r.i64() == 41 && r.u8() == (blob ? 0xd4 : 0xd2) && r.u16() == attempts,
+                    "count wrapper selects a horizontal scatter algorithm");
+            if (!attempts) require(FlatGrove::compile(bundle, policy.layers, *policy.tree, 41)->column({}).empty(), "no candidates");
+            const auto refuse = [&](std::uint8_t tag, unsigned count) {
+                auto bad = bytes;
+                bad.at(start + 9) = std::byte(tag);
+                bad.at(start + 10) = std::byte(count >> 8);
+                bad.at(start + 11) = std::byte(count & 255);
+                ColumnIndex index;
+                std::set<std::string> damaged;
+                bool unsupported{};
+                require(!load_columns(disk, root, 1, bad, 55, index, unsupported, damaged) && unsupported && damaged.empty(),
+                        "invalid count cannot silently change terrain");
+            };
+            refuse(0xd1, 2);
+            refuse(0xd3, 2);
+            refuse(blob ? 0xd4 : 0xd2, 1);
+            refuse(blob ? 0xd4 : 0xd2, 257);
+        }
+        for (int attempts : {-1, 257}) {
+            policy.tree->attempts = attempts;
+            require(!FlatGrove::compile(bundle, policy.layers, *policy.tree, 41), "out of range");
+        }
+        policy.tree->attempts = 2;
+        policy.tree->rarity = 1;
+        require(!FlatGrove::compile(bundle, policy.layers, *policy.tree, 41), "two wrappers");
+        policy.tree->rarity = 0;
+        policy.tree->in_square = false;
+        require(!FlatGrove::compile(bundle, policy.layers, *policy.tree, 41), "no scatter");
+    }
+}
+
+CIRCUIT_TEST("counted grove ticks keep the original leaf target when a later log occupies the same cell") {
+    for (auto id : releases) {
+        MemoryFilesystem disk;
+        auto policy = landscape;
+        policy.tree = FlatTree{"minecraft:oak_log", "minecraft:oak_leaves", 4, 2, 3, 4, 2, true, true, 0, 4};
+        auto c = sample(id, policy, 41, {{-1, 0}});
+        c.rules_id = portal_rules;
+        auto& level = c.state.level(ow);
+        // The reference chunks contain an oak leaf update at this trunk.
+        constexpr BlockPos pos{-4, -54, 6};
+        const auto log = state_at(c.state, pos);
+        require(log == registry_block("oak_log"), "the observed upper log is already present");
+        level.next_suborder = 2;
+        const auto target = registry_tick_target(registry_block("oak_leaves"));
+        level.ticks = {{TickList::block, {pos, BlockType::other, 4, 0, 1, target}}};
+        require(!matches_tick_target(level.ticks.front().tick, log), "this tick no longer targets its current block");
+        check(disk, c, policy, 8, 0);
+        level.ticks.front().tick.registry_target = registry_tick_target(foliage::leaf(id, "1"));
+        check(disk, c, policy, 1, 1);
+        level.ticks.front().tick.registry_target = target;
+        for (auto& [p, raw] : level.blocks)
+            if (p == pos) raw = registry_block("birch_log").raw();
+        check(disk, c, policy, 1, 1);
+    }
+}
+
+CIRCUIT_TEST("weighted grove counts consume a source draw and preserve shared crowns across reload") {
+    for (auto id : releases) for (bool blob : {false, true}) {
+        auto profile = landscape;
+        auto& tree = *profile.tree;
+        tree.in_square = true;
+        tree.blob = blob;
+        tree.attempts = 5;
+        tree.choices = {{0, 2}, {5, 3}, {1, 7}};
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        std::vector<ChunkPos> order{{-2, -1}, {-1, -1}, {-1, 0}, {0, 0}, {255, 2}, {256, 2}};
+        MemoryFilesystem disk;
+        auto c = sample(id, profile, 41, order);
+        const auto bytes = check(disk, c, profile, 6, 0).bytes;
+        std::ranges::reverse(order);
+        const auto reverse = sample(id, profile, 41, order);
+        same(c, reverse);
+        require(check(disk, reverse, profile, 6, 0).bytes == bytes, "direction cannot change regenerated crowns");
+        auto& blocks = c.state.level(ow).blocks;
+        const auto log = registry::find_block(bundle.schema.content_release, "oak_log").value();
+        const auto split = std::ranges::find_if(blocks, [&](const auto& cell) {
+            const auto state = BlockState::decode(cell.second).value();
+            return state.is(BlockType::other) && registry::block_of(state.registry_state()) == log;
+        });
+        require(split != blocks.end(), "the fixture has a trunk");
+        blocks.erase(split);
+        check(disk, c, profile, 6, 1);
+        protocol::Reader r(bytes);
+        (void)r.raw(16).value();
+        (void)r.prefixed_bytes(bytes.size()).value();
+        require(r.u16() == 4, "base rows");
+        (void)r.raw(16).value();
+        const auto start = r.position_in_input();
+        require(r.u8() == 7 && r.i64() == 41 && r.u8() == (blob ? 0xe4 : 0xe2) && r.u16() == 3,
+                "scattered ordered distribution");
+        for (auto [value, weight] : tree.choices)
+            require(r.u16() == value && r.i32() == weight, "preserve count and weight in pack order");
+        const auto refuse = [&](std::size_t offset, unsigned value) {
+            auto bad = bytes;
+            bad.at(start + offset) = std::byte(value);
+            ColumnIndex index;
+            std::set<std::string> damaged;
+            bool unsupported{};
+            require(!load_columns(disk, root, 1, bad, 55, index, unsupported, damaged) && unsupported && damaged.empty(),
+                    "malformed distribution must never regenerate a different forest");
+        };
+        refuse(9, 0xe1);
+        refuse(11, 0);
+        refuse(10, 1);
+        refuse(12, 2);
+        refuse(17, 0);
+        refuse(14, 0xff);
+        tree.attempts = 1;
+        tree.choices = {{1, 1}};
+        const auto sampled = sample(id, profile, 41, order);
+        check(disk, sampled, profile, 6, 0);
+        tree.choices.clear();
+        require(sampled != sample(id, profile, 41, order), "a single weighted choice consumes the first random draw");
+        tree.attempts = 0;
+        tree.choices = {{0, 1}};
+        require(FlatGrove::compile(bundle, profile.layers, tree, 41)->column({}).empty(), "all zero count");
+        check(disk, sample(id, profile, 41, order), profile, 6, 0);
+    }
+}
+
+CIRCUIT_TEST("weighted grove counts reject malformed bounds and overflowing totals") {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", player_rules);
+    auto tree = *landscape.tree;
+    tree.in_square = true;
+    auto valid = [&](std::vector<FlatTree::Count> choices) {
+        tree.choices = std::move(choices);
+        return FlatGrove::compile(bundle, landscape.layers, tree, 41).has_value();
+    };
+    require(valid({{1, 2147483647}}) && valid(std::vector<FlatTree::Count>(257, {1, 1})), "valid limits");
+    require(!valid({{1, 2147483647}, {0, 1}}) && !valid(std::vector<FlatTree::Count>(258, {1, 1})), "reject overflow");
+    require(!valid({{1, 0}}) && !valid({{1, -2}}) && !valid({{-1, 1}, {1, 1}}), "reject negative and empty weights");
+    require(!valid({{0, 1}}) && !valid({{2, 1}}), "maximum must agree with the descriptor");
+    tree.rarity = 1;
+    require(!valid({{1, 1}}), "rarity is a separate placement");
+    tree.rarity = 0;
+    tree.in_square = false;
+    require(!valid({{1, 1}}), "count requires horizontal scatter");
 }
 } // namespace

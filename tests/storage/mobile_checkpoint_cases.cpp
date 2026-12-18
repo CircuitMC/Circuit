@@ -3,6 +3,9 @@
 #include "../support/check.hpp"
 #include "memory_fs.hpp"
 #include <circuit/storage/world_directory.hpp>
+#include <circuit/protocol/codec.hpp>
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
 #include <array>
 #include <limits>
@@ -635,6 +638,1223 @@ CIRCUIT_TEST("mobile sheep and hens survive mixed player travel and cattle damag
         actor.animal().activity.origin = animal::BreedOrigin::flock_born;
         actor.animal().timers.egg_lay_time.reset();
         require(!saving_format(c), "no implicit chicken timer");
+    }
+}
+
+CIRCUIT_TEST("pig profiles keep the independent 79 marker even without movement or a mate") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto origin : {CowOrigin::stationary, CowOrigin::controlled, CowOrigin::born,
+                            CowOrigin::walking_flock, CowOrigin::flock_born}) {
+            auto c = breeding_pair(game, EntityKind::pig);
+            auto& l = c.state.level(ow);
+            auto& p = l.entities.front().animal();
+            p.activity.origin = origin;
+            if (origin == CowOrigin::stationary) p = l.entities.back().animal();
+            if (origin == CowOrigin::born || p.activity.walking()) {
+                p.no_gravity = false;
+                p.injury = {8, 4, 0};
+                if (p.activity.walking()) {
+                    p.activity.yaw = 180.5F;
+                    p.activity.waypoint_code = 6;
+                } else {
+                    p.activity.cancel();
+                    p.timers.age = -1400;
+                    p.timers.in_love = 0;
+                }
+            }
+            const auto full = storage::encode_checkpoint(c);
+            const auto column = encode_column(l, 55);
+            for (const auto* b : {&full, &column})
+                require(b->at(11) == std::byte{79} && b->at(15) == std::byte{58} &&
+                        b->at(19) == std::byte{55}, "a pig cannot borrow a different species marker");
+            require(storage::decode_checkpoint(full) == c && decode_column(column, home, 55) == l,
+                    "profile, steering, injury and timers survive");
+            for (int marker : {63, 69, 71, 72, 74, 76, 77, 78, 80, 255}) {
+                auto bad = column;
+                bad[11] = std::byte(marker);
+                require(!decode_column(bad, home, 55), "a pig cannot hide under another outer marker");
+            }
+            auto bad = column;
+            bad.erase(bad.begin() + 8, bad.begin() + 12);
+            require(!decode_column(bad, home, 55), "pig needs its own marker");
+            bad = column;
+            bad[15] = std::byte{79};
+            require(!decode_column(bad, home, 55), "repeated marker and no 58");
+            auto layout = saving_format(c).value();
+            layout.pigs = false;
+            bool refused = false;
+            try { (void)encode_header(c, layout); }
+            catch (const std::invalid_argument&) { refused = true; }
+            require(refused, "old layout cannot flatten a pig");
+            c.rules_id = contracts::player_rules;
+            require(!saving_format(c), "stationary and active pigs equally require v15");
+            c.rules_id = contracts::portal_rules;
+            p.timers.egg_lay_time = 12;
+            require(!saving_format(c), "no pig can carry an egg countdown");
+            p.timers.egg_lay_time.reset();
+            p.activity.origin = CowOrigin::walking_born;
+            require(!saving_format(c), "the cattle profile is not a pig profile");
+        }
+    }
+}
+
+CIRCUIT_TEST("pig, walking sheep and avatar travel recover intact without changing earlier column bytes") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(id, EntityKind::sheep);
+        auto& level = c.state.level(ow);
+        auto& sheep = level.entities.front().animal();
+        sheep.activity.origin = CowOrigin::walking_flock;
+        sheep.no_gravity = false;
+        auto& player = c.state.players.emplace_back();
+        player.player = {123, 456};
+        auto& avatar = player.avatar.emplace();
+        avatar.dimension = ow;
+        avatar.position = {-1.5, -56, .5};
+        avatar.portal.cooldown = 5;
+        const auto legacy = storage::encode_checkpoint(c);
+        const auto previous = encode_column(level, 55);
+        const auto add = [&] {
+            auto pig = breeding_pair(id, EntityKind::pig).state.level(ow).entities.back();
+            pig.id = {c.state.next_entity_id++};
+            pig.uuid = {21, pig.id.value};
+            level.entities.push_back(pig);
+        };
+        add();
+        const auto wire = storage::encode_checkpoint(c);
+        const auto column = encode_column(level, 55);
+        require(wire.at(11) == std::byte{79} && wire.at(15) == std::byte{78} &&
+                wire.at(19) == std::byte{77} && wire.at(23) == std::byte{71} &&
+                column.at(11) == std::byte{79} && column.at(15) == std::byte{78} &&
+                column.at(19) == std::byte{71} && decode_column(column, home, 55) == level &&
+                storage::decode_checkpoint(wire) == c, "travel stays out of the animal column");
+        level.entities.pop_back();
+        --c.state.next_entity_id;
+        require(storage::encode_checkpoint(c) == legacy && encode_column(level, 55) == previous,
+                "old snapshots and columns are byte stable");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path path{"/pig-profile"};
+        storage::WorldDirectory dir(fs, path, id, c.rules_id, ns);
+        dir.checkpoint_columns(c).value();
+        dir.append({40, {}}, true).value();
+        c.state.time = 40;
+        add();
+        auto& pig = level.entities.back().animal();
+        pig.love_cause = player.player;
+        dir.checkpoint_columns(c).value();
+        auto disk = fs.crashed();
+        const auto restored = storage::WorldDirectory(disk, path, id, c.rules_id, ns).recover().value().value();
+        require(restored.checkpoint == c && restored.inputs.empty() && restored.notes.empty(), "the newer generation wins");
+    }
+}
+
+CIRCUIT_TEST("pig food pursuit survives cold columns and vanishes from the wire when idle") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::pig);
+        auto& level = c.state.level(ow);
+        auto& p = level.entities.front().animal();
+        p.activity.origin = CowOrigin::walking_flock;
+        p.activity.cancel();
+        p.no_gravity = false;
+        p.timers.in_love = 0;
+        const auto idle = storage::encode_checkpoint(c);
+        const auto column = encode_column(level, 55);
+        const auto idle_size = storage::checkpoint_body(c).size();
+        require(idle.at(11) == std::byte{79} && column.at(11) == std::byte{79}, "original wire");
+        const auto old = saving_format(c).value();
+        for (auto f : {FoodFollow{true, 0, 1}, {true, 0, 0}, {false, 99, 0}, {false, 1, 0}}) {
+            p.food_follow = f;
+            const auto bytes = encode_column(level, 55);
+            const auto full = storage::encode_checkpoint(c);
+            // The column carries a four-byte marker. The checkpoint
+            // compresses its body separately from that marker.
+            require(bytes.size() == column.size() + 7 && storage::checkpoint_body(c).size() == idle_size + 3,
+                    "a single walking record, no extra bytes for the stationary neighbour");
+            for (auto* b : {&full, &bytes}) {
+                require(b->at(11) == std::byte{80} && b->at(15) == std::byte{79} &&
+                        b->at(19) == std::byte{58} && b->at(23) == std::byte{55}, "explicit marker chain");
+            }
+            require(decode_column(bytes, home, 55) == level && storage::decode_checkpoint(full) == c,
+                    "cold steering and delay preserved");
+            auto bad = bytes;
+            bad.erase(bad.begin() + 12, bad.begin() + 16);
+            require(!decode_column(bad, home, 55), "marker 80 requires pig records");
+            bad = bytes;
+            bad[15] = std::byte{80};
+            require(!decode_column(bad, home, 55), "no repeated marker");
+            bool rejected = false;
+            try { (void)encode_header(c, old); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected, "cannot strip an active route by choosing an older header");
+        }
+        p.food_follow = {true, 0, 9};
+        const auto routed = encode_column(level, 55);
+        p.food_follow = {true, 0, 8};
+        const auto shifted = encode_column(level, 55);
+        const auto wp = std::mismatch(routed.begin(), routed.end(), shifted.begin(), shifted.end()).first;
+        require(wp != routed.end() && wp - routed.begin() >= 2 && *wp == std::byte{9}, "route encoding");
+        auto malformed = routed;
+        const auto i = static_cast<std::size_t>(wp - routed.begin());
+        for (auto bad : {std::array{2, 0, 9}, {1, 0, 10}, {1, 1, 9}, {0, 0, 9}, {0, 100, 0}, {0, 0, 0}}) {
+            for (unsigned j = 0; j < 3; ++j) malformed[i - 2 + j] = std::byte(bad[j]);
+            require(!decode_column(malformed, home, 55), "invalid or surplus route marker");
+        }
+        p.food_follow = {};
+        require(storage::encode_checkpoint(c) == idle && encode_column(level, 55) == column, "idle bytes unchanged");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path path{"/pig-food"};
+        storage::WorldDirectory dir(fs, path, game, c.rules_id, ns);
+        dir.checkpoint_columns(c).value();
+        dir.append({40, {}}, true).value();
+        c.state.time = 40;
+        p.food_follow.cooldown = 99;
+        dir.checkpoint_columns(c).value();
+        auto disk = fs.crashed();
+        const auto actual = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+        require(actual.checkpoint == c && actual.notes.empty(), "waiting state wins over idle generation");
+        c.rules_id = contracts::player_rules;
+        require(!saving_format(c), "v14 has no food route");
+    }
+}
+
+CIRCUIT_TEST("shared food routes preserve every walking species without changing idle or stationary bytes") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::chicken, EntityKind::pig}) {
+            auto c = breeding_pair(game, kind);
+            auto& level = c.state.level(ow);
+            auto& p = level.entities.front().animal();
+            p.activity.cancel();
+            p.activity.origin = kind == EntityKind::cow ? CowOrigin::mobile : CowOrigin::walking_flock;
+            p.no_gravity = false;
+            p.timers.in_love = 0;
+            const auto full = storage::encode_checkpoint(c);
+            const auto idle = encode_column(level, 55);
+            const auto old = saving_format(c).value();
+            require(!old.food_follow && storage::decode_checkpoint(full) == c, "old snapshot remains inactive");
+            const int inner = kind == EntityKind::cow ? 69 : kind == EntityKind::pig ? 79 : 78;
+            require(idle.at(11) == std::byte(inner), "independent species marker");
+            for (auto follow : {FoodFollow{true, 0, 2}, {false, 57, 0}}) {
+                p.food_follow = follow;
+                const auto saved = storage::encode_checkpoint(c);
+                auto column = encode_column(level, 55);
+                require(column.size() == idle.size() + 7 && column.at(11) == std::byte{80} &&
+                        column.at(15) == std::byte(inner) && decode_column(column, home, 55) == level &&
+                        storage::decode_checkpoint(saved) == c, "only a walker gets the added field group");
+                column.erase(column.begin() + 12, column.begin() + 16);
+                require(!decode_column(column, home, 55), "food alone cannot authorize a walking profile");
+                bool refused = false;
+                try { (void)encode_header(c, old); }
+                catch (const std::invalid_argument&) { refused = true; }
+                require(refused, "never project the new state through an idle layout");
+            }
+            p.food_follow = {};
+            require(encode_column(level, 55) == idle && storage::encode_checkpoint(c) == full,
+                    "state drains back to the previous bytes");
+            level.entities.back().animal().food_follow.active = true;
+            require(!saving_format(c), "stationary actors never get a route");
+        }
+    }
+}
+
+CIRCUIT_TEST("cut white coats require marker 82 and preserve legacy columns when absent") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::sheep);
+        auto& level = c.state.level(ow);
+        auto& a = level.entities.front().animal();
+        auto& b = level.entities.back().animal();
+        const auto legacy = storage::encode_checkpoint(c);
+        const auto clean = encode_column(level, 55);
+        const auto old = saving_format(c).value();
+        require(!old.sheared && legacy[11] == std::byte{71} && storage::decode_checkpoint(legacy) == c,
+                "existing controlled sheep do not change bytes");
+        b.sheared = true;
+        const auto cut = storage::encode_checkpoint(c);
+        const auto row = encode_column(level, 55);
+        require(cut[11] == std::byte{82} && cut[15] == std::byte{71} && cut[19] == std::byte{58} &&
+                storage::decode_checkpoint(cut) == c, "stationary and controlled sheep in one world");
+        require(row.size() == clean.size() + 6 && row[11] == std::byte{82} && decode_column(row, home, 55) == level,
+                "one boolean per sheep in marked columns");
+        bool rejected = false;
+        try { (void)encode_header(c, old); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "an old header cannot erase a coat");
+        a.sheared = true;
+        const auto both = encode_column(level, 55);
+        b.sheared = false;
+        const auto front = encode_column(level, 55);
+        const auto offset = [](const auto& first, const auto& second) {
+            return static_cast<std::size_t>(std::mismatch(first.begin(), first.end(), second.begin(), second.end()).first - first.begin());
+        };
+        const auto i = offset(both, row), j = offset(both, front);
+        require(i < j && j < row.size() && row[i] == std::byte{0} && row[j] == std::byte{1}, "two independent fields");
+        auto broken = row;
+        broken[i] = std::byte{2};
+        require(!decode_column(broken, home, 55), "a sheared flag is canonical");
+        broken = row;
+        broken[j] = std::byte{0};
+        require(!decode_column(broken, home, 55), "a marker without any coat change is invalid");
+        broken = row;
+        broken[15] = std::byte{82};
+        require(!decode_column(broken, home, 55), "no repeated marker");
+        a.sheared = false;
+        require(storage::encode_checkpoint(c) == legacy && encode_column(level, 55) == clean, "absence restores old bytes");
+
+        a = b;
+        const auto stationary = storage::encode_checkpoint(c);
+        require(stationary[11] == std::byte{58}, "ordinary stationary sheep retain their historical representation");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path path{"/sheared"};
+        storage::WorldDirectory dir(fs, path, game, c.rules_id, ns);
+        dir.checkpoint_columns(c).value();
+        dir.append({40, {}}, true).value();
+        c.state.time = 40;
+        b.sheared = true;
+        const auto changed = storage::encode_checkpoint(c);
+        require(changed[11] == std::byte{82} && changed[15] == std::byte{58} &&
+                storage::decode_checkpoint(changed) == c, "no artificial activity record");
+        dir.checkpoint_columns(c).value();
+        auto disk = fs.crashed();
+        const auto restored = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+        require(restored.checkpoint == c && restored.notes.empty() && restored.inputs.empty(),
+                "recover the actual cold column without generation rollback");
+        c.rules_id = contracts::player_rules;
+        require(!saving_format(c), "stationary sheared sheep require v15");
+        b.sheared = false;
+        require(saving_format(c).value().wire() == 58, "legacy stationary sheep remain supported");
+    }
+}
+
+CIRCUIT_TEST("marker 83 preserves a single grazing clock with and without a coat byte") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::sheep);
+        auto& level = c.state.level(ow);
+        auto& eater = level.entities.front().animal();
+        eater.activity.cancel();
+        eater.timers.in_love = 0;
+        const auto plain = storage::encode_checkpoint(c);
+        const auto normal_column = encode_column(level, 55);
+        const auto base = saving_format(c).value();
+        require(plain[11] == std::byte{71} && !base.grazing, "legacy active sheep");
+        eater.timers.grazing = 39;
+        const auto active = storage::encode_checkpoint(c);
+        const auto row = encode_column(level, 55);
+        require(active[11] == std::byte{83} && active[15] == std::byte{71} &&
+                storage::decode_checkpoint(active) == c && decode_column(row, home, 55) == level &&
+                row.size() == normal_column.size() + 6, "one byte for each of two sheep plus one marker");
+        bool rejected = false;
+        try { (void)encode_header(c, base); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "legacy encoder cannot erase a bite in progress");
+        eater.timers.grazing = 1;
+        const auto final = encode_column(level, 55);
+        const auto i = std::mismatch(row.begin(), row.end(), final.begin(), final.end()).first - row.begin();
+        require(i < static_cast<std::ptrdiff_t>(row.size()) && row[i] == std::byte{39} && final[i] == std::byte{1},
+                "remaining time stored directly");
+        for (auto value : {0, 40, 255}) {
+            auto broken = row;
+            broken[i] = static_cast<std::byte>(value);
+            require(!decode_column(broken, home, 55), "unnecessary or invalid timer");
+        }
+        auto duplicate = row;
+        duplicate[15] = std::byte{83};
+        require(!decode_column(duplicate, home, 55), "duplicate marker");
+        eater.sheared = true;
+        const auto both = storage::encode_checkpoint(c);
+        require(both[11] == std::byte{83} && both[15] == std::byte{82} && both[19] == std::byte{71} &&
+                storage::decode_checkpoint(both) == c, "independent flags");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path path{"/grazing"};
+        storage::WorldDirectory dir(fs, path, game, c.rules_id, ns);
+        dir.checkpoint_columns(c).value();
+        auto disk = fs.crashed();
+        const auto recovered = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+        require(recovered.checkpoint == c && recovered.notes.empty(), "cold column restored");
+        eater.sheared = false;
+        eater.timers.grazing = 0;
+        require(storage::encode_checkpoint(c) == plain && encode_column(level, 55) == normal_column,
+                "no clock or coat returns to the original bytes");
+    }
+}
+CIRCUIT_TEST("marker 85 distinguishes a ground impact from the same accumulated void injury") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = snapshot(game);
+        auto& level = c.state.level(ow);
+        auto& adult = level.entities.front().animal();
+        adult.activity.cancel();
+        auto& wound = adult.injury;
+        wound = {4, 3, 0};
+        const auto prior = storage::encode_checkpoint(c);
+        const auto old = encode_column(level, 55);
+        const auto legacy = saving_format(c).value();
+        require(!legacy.landing && old[11] == std::byte{76}, "old column without a source byte");
+        wound.landed = true;
+        const auto marked = storage::encode_checkpoint(c);
+        const auto row = encode_column(level, 55);
+        require(marked.at(11) == std::byte{85} && marked.at(15) == std::byte{76} &&
+                storage::decode_checkpoint(marked) == c && decode_column(row, home, 55) == level &&
+                row.size() == old.size() + 5, "one strict flag for the only injury record");
+        bool rejected{};
+        try { (void)encode_header(c, legacy); }
+        catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "no stale encoder may silently forget an impact");
+        const std::array bytes{std::byte{4}, std::byte{3}, std::byte{}, std::byte{1}};
+        const auto found = std::ranges::search(row, bytes);
+        require(!found.empty(), "damage, hurt time, death time and impact flag");
+        for (auto value : {0, 2, 255}) {
+            auto broken = row;
+            broken[found.begin() - row.begin() + 3] = static_cast<std::byte>(value);
+            require(!decode_column(broken, home, 55), "no redundant markers or noncanonical booleans");
+        }
+        auto duplicate = row;
+        duplicate[15] = std::byte{85};
+        require(!decode_column(duplicate, home, 55), "an impact may have only one marker");
+        auto hidden = row;
+        hidden.erase(hidden.begin() + 8, hidden.begin() + 12);
+        require(!decode_column(hidden, home, 55), "unannounced impact bytes");
+        wound.landed = false;
+        require(storage::encode_checkpoint(c) == prior && encode_column(level, 55) == old,
+                "preserve the exact older bytes");
+        auto unsupported = legacy;
+        unsupported.walking_injuries = false;
+        unsupported.landing = true;
+        require(!unsupported.valid(), "no landing marker without an injury layout");
+    }
+}
+
+CIRCUIT_TEST("a fatal landing survives a cold checkpoint at death time zero") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::pig}) {
+        auto c = kind == EntityKind::cow ? snapshot(game) : breeding_pair(game, kind);
+        auto& l = c.state.level(ow);
+        auto& subject = l.entities.front().animal();
+        subject.activity.cancel();
+        subject.activity.origin = kind == EntityKind::cow ? CowOrigin::mobile : CowOrigin::walking_flock;
+        subject.no_gravity = false;
+        subject.injury = {static_cast<std::uint8_t>(AnimalInjury::maximum(kind)), 10, 0, true};
+        const auto bytes = storage::encode_checkpoint(c);
+        require(bytes[11] == std::byte{85} && storage::decode_checkpoint(bytes) == c &&
+                decode_column(encode_column(l, 55), home, 55) == l, "an impact precedes the first death turn");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path path{"/impact"};
+        storage::WorldDirectory writer(fs, path, game, c.rules_id, ns);
+        writer.checkpoint_columns(c).value();
+        auto disk = fs.crashed();
+        const auto restored = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+        require(restored.checkpoint == c && restored.notes.empty(), "no fallback or countdown advance");
+        c.rules_id = contracts::player_rules;
+        require(!saving_format(c), "a landing requires the v15 world rules");
+    }
+}
+
+CIRCUIT_TEST("marker 86 preserves a natural adult even in a cold column containing an explicit animal") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::chicken, EntityKind::sheep}) {
+            const bool cow = kind == EntityKind::cow;
+            auto c = cow ? snapshot(game) : breeding_pair(game, kind);
+            auto& level = c.state.level(ow);
+            auto& actor = level.entities.front().animal();
+            actor.no_gravity = false;
+            actor.activity.origin = cow ? CowOrigin::mobile : CowOrigin::walking_flock;
+            const auto active = actor.activity.origin;
+            const auto prior = storage::encode_checkpoint(c);
+            const auto old = encode_column(level, 55);
+            const auto plain = saving_format(c).value();
+            require(!plain.wild, "no new marker for commanded animals");
+            actor.activity.origin = cow ? CowOrigin::wild_cow : CowOrigin::wild_flock;
+            const auto marked = storage::encode_checkpoint(c);
+            const auto row = encode_column(level, 55);
+            require(marked.at(11) == std::byte{86} && row.at(11) == std::byte{86} && row.size() == old.size() + 4 &&
+                    storage::decode_checkpoint(marked) == c && decode_column(row, home, 55) == level,
+                    "the origin fits the existing activity byte");
+            auto hidden = row;
+            hidden.erase(hidden.begin() + 8, hidden.begin() + 12);
+            require(!decode_column(hidden, home, 55), "an old layout cannot carry a natural adult");
+            std::size_t differences{};
+            for (std::size_t i = 12; i < old.size(); ++i) {
+                if (old[i] == hidden[i]) continue;
+                require(old[i] == static_cast<std::byte>(active) &&
+                        hidden[i] == static_cast<std::byte>(actor.activity.origin), "only the origin changed");
+                auto broken = row;
+                broken[i + 4] = old[i];
+                require(!decode_column(broken, home, 55), "superfluous marker");
+                broken[i + 4] = cow ? std::byte{8} : std::byte{7};
+                require(!decode_column(broken, home, 55), "foreign natural species");
+                ++differences;
+            }
+            require(differences == 1, "one natural actor");
+            bool denied{};
+            try { (void)encode_header(c, plain); } catch (const std::invalid_argument&) { denied = true; }
+            require(denied, "no stale encoder");
+            circuit::test::MemoryFilesystem fs;
+            const storage::Path path{"/herd"};
+            storage::WorldDirectory writer(fs, path, game, c.rules_id, ns);
+            writer.checkpoint_columns(c).value();
+            writer.append({40, {}}, true).value();
+            auto image = fs.crashed();
+            const auto recovered = storage::WorldDirectory(image, path, game, c.rules_id, ns).recover().value().value();
+            require(recovered.checkpoint == c && recovered.inputs == std::vector<contracts::TickInput>{{40, {}}} &&
+                    recovered.notes.empty(), "cold identity and roll-forward history");
+            actor.activity.origin = active;
+            require(storage::encode_checkpoint(c) == prior && encode_column(level, 55) == old,
+                    "an unchanged commanded group retains its bytes");
+        }
+}
+
+CIRCUIT_TEST("marker 87 isolates configured spawners and reconstructs cold clocks without ambient generation") {
+    constexpr BlockPos pos{-2, -59, 6};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = snapshot(game);
+        auto& level = c.state.level(ow);
+        level.entities.clear();
+        level.next_block_entity_order = 1;
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(game, contracts::portal_rules);
+        const auto id = registry::find_block(bundle.schema.content_release, "spawner").value();
+        const auto raw = BlockState::registered(registry::block(id).default_state).raw();
+        level.blocks.emplace_back(pos, raw);
+        auto& be = level.block_entities.emplace_back(pos, BlockEntity{}).second;
+        be.kind = BlockType::other;
+        const auto prior = encode_column(level, 55);
+        const auto legacy = storage::encode_checkpoint(c);
+        const auto old = saving_format(c).value();
+        be.spawner = contracts::PassiveSpawner{contracts::AnimalSpecies::cow, 1, 200, 200, 4, 6, 16, 4};
+        const auto row = encode_column(level, 55);
+        const auto wire = storage::encode_checkpoint(c);
+        auto payload = level;
+        payload.next_block_entity_order = 0; // The next order belongs to the generation header.
+        require(row.at(11) == std::byte{87} && row.at(15) == std::byte{55} &&
+                wire.at(11) == std::byte{87} && storage::decode_checkpoint(wire) == c &&
+                decode_column(row, home, 55) == payload, "one complete configuration");
+        bool stale{};
+        try { (void)encode_header(c, old); } catch (const std::invalid_argument&) { stale = true; }
+        require(stale, "no stale checkpoint layout");
+        auto hidden = row;
+        hidden.erase(hidden.begin() + 8, hidden.begin() + 12);
+        require(!decode_column(hidden, home, 55), "hidden configuration");
+        auto twice = row;
+        twice.insert(twice.begin() + 8, row.begin() + 8, row.begin() + 12);
+        require(!decode_column(twice, home, 55), "no duplicate marker");
+        const std::array signature{std::byte{2}, std::byte{0}, std::byte{1}, std::byte{0}, std::byte{200},
+                                   std::byte{0}, std::byte{200}, std::byte{0}, std::byte{4}, std::byte{0},
+                                   std::byte{6}, std::byte{0}, std::byte{16}, std::byte{0}, std::byte{4}};
+        const auto field = std::ranges::search(row, signature);
+        require(!field.empty(), "spawner wire order");
+        const auto offset = static_cast<std::size_t>(field.begin() - row.begin());
+        for (auto index : {0u, 3u, 7u, 9u, 11u, 13u}) {
+            auto bad = row;
+            bad[offset + index] = std::byte{255};
+            require(!decode_column(bad, home, 55), "non-canonical spawner record");
+        }
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path root{"/spawner"};
+        storage::WorldDirectory writer(fs, root, game, c.rules_id, ns);
+
+        writer.checkpoint_columns(c).value();
+        const contracts::TickInput tick{40, {{3, contracts::SetBlock{pos, raw, std::nullopt, true, be.spawner}}}};
+        writer.append(tick, true).value();
+        auto image = fs.crashed();
+        const auto recovered = storage::WorldDirectory(image, root, game, c.rules_id, ns).recover().value().value();
+        require(recovered.checkpoint == c && recovered.inputs == std::vector{tick}, "exact clock and set command");
+        const auto reject = [&](auto edit) {
+            auto bad = c;
+            edit(bad.state.level(ow));
+            require(!saving_format(bad), "invalid cage, host or order");
+        };
+        reject([](auto& l) { l.blocks.clear(); });
+        reject([](auto& l) { l.blocks.front().second = blocks::stone().raw(); });
+        reject([](auto& l) { l.blocks.push_back(l.blocks.front()); });
+        reject([](auto& l) { l.block_entities.emplace_back(BlockPos{-3, -59, 6}, BlockEntity{}); });
+        reject([](auto& l) { l.next_block_entity_order = 0; });
+        reject([](auto& l) { l.block_entities[0].second.spawner->delay = -2; });
+        reject([](auto& l) { l.block_entities[0].second.signal = 1; });
+        reject([](auto& l) { l.chunks.clear(); });
+        auto old_rules = c;
+        old_rules.rules_id = contracts::player_rules;
+        require(!saving_format(old_rules), "no activation in old worlds");
+        be.spawner.reset();
+
+        require(storage::encode_checkpoint(c) == legacy && encode_column(level, 55) == prior, "opaque profile unchanged");
+    }
+}
+
+CIRCUIT_TEST("marker 87 preserves spawner adults after the host is gone and composes with ambient groups") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::sheep, EntityKind::chicken}) {
+            const bool cow = kind == EntityKind::cow;
+            auto c = cow ? snapshot(game) : breeding_pair(game, kind);
+            auto& level = c.state.level(ow);
+            auto& a = level.entities[0].animal();
+            a.no_gravity = false;
+            a.activity.origin = cow ? CowOrigin::cage_cow : CowOrigin::cage_flock;
+            const auto row = encode_column(level, 55);
+            require(row.at(11) == std::byte{87} && row.at(15) != std::byte{86} &&
+                    decode_column(row, home, 55) == level, "spawner-specific origin");
+            auto wrongly_tagged = row;
+            wrongly_tagged[11] = std::byte{86};
+            require(!decode_column(wrongly_tagged, home, 55), "not an ambient adult");
+            auto& second = level.entities.back().animal();
+            second.no_gravity = second.timers.no_ai = false;
+            second.activity.origin = cow ? CowOrigin::wild_cow : CowOrigin::wild_flock;
+            const auto both = storage::encode_checkpoint(c);
+            require(both.at(11) == std::byte{87} && both.at(15) == std::byte{86} &&
+                    storage::decode_checkpoint(both) == c, "one of each origin");
+        }
+}
+CIRCUIT_TEST("a fatal arrow wound survives a cold checkpoint without the spent projectile") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::pig, EntityKind::chicken}) {
+            auto c = kind == EntityKind::cow ? snapshot(game) : breeding_pair(game, kind);
+            auto& l = c.state.level(ow);
+            auto& subject = l.entities.front().animal();
+            subject.activity.cancel();
+            subject.activity.origin = kind == EntityKind::cow ? CowOrigin::mobile : CowOrigin::walking_flock;
+            subject.no_gravity = false;
+            const auto prior = storage::encode_checkpoint(c);
+            const auto legacy = saving_format(c).value();
+            const auto hp = static_cast<std::uint8_t>(AnimalInjury::maximum(kind));
+            subject.injury = {hp, 10, 0, false, 3};
+            const auto bytes = storage::encode_checkpoint(c);
+            const auto row = encode_column(l, 55);
+            require(bytes.at(11) == std::byte{91} && bytes.at(15) != std::byte{90} &&
+                    storage::decode_checkpoint(bytes) == c && decode_column(row, home, 55) == l,
+                    "the wound outlives the shot");
+            bool rejected{};
+            try { (void)encode_header(c, legacy); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected, "an old writer cannot discard the source");
+            const std::array fields{static_cast<std::byte>(hp), std::byte{10}, std::byte{}, std::byte{3}};
+            const auto found = std::ranges::search(row, fields);
+            require(!found.empty(), "the effective damage follows the death clock");
+            for (auto value : {0, 11, 131, 255}) {
+                auto broken = row;
+                broken[found.begin() - row.begin() + 3] = static_cast<std::byte>(value);
+                require(!decode_column(broken, home, 55), "validate the full byte before narrowing");
+            }
+            auto hidden = row;
+            hidden.erase(hidden.begin() + 8, hidden.begin() + 12);
+            require(!decode_column(hidden, home, 55), "unmarked wound");
+            circuit::test::MemoryFilesystem fs;
+            const storage::Path path{"/arrow"};
+            storage::WorldDirectory writer(fs, path, game, c.rules_id, ns);
+            writer.checkpoint_columns(c).value();
+            auto disk = fs.crashed();
+            const auto restored = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+            require(restored.checkpoint == c && restored.notes.empty(), "unticked death and identity survive recovery");
+            subject.injury = {};
+            require(storage::encode_checkpoint(c) == prior, "absence restores the exact previous encoding");
+        }
+}
+
+CIRCUIT_TEST("an arrow wound can coexist with another shot and a separate landing wound") {
+    auto c = snapshot("java-1.21.4");
+    auto& l = c.state.level(ow);
+    auto& a = l.entities.front().animal();
+    a.activity.cancel();
+    a.injury = {2, 10, 0, false, 2};
+    auto& other = l.entities.back().animal();
+    other.timers.no_ai = other.no_gravity = false;
+    other.activity.origin = CowOrigin::mobile;
+    other.injury = {2, 6, 0, true};
+    auto& arrow = l.entities.emplace_back(EntityKind::arrow);
+    arrow.id = {c.state.next_entity_id++};
+    arrow.uuid = {8, arrow.id.value};
+    arrow.position = {-2, -55, 0.5};
+    arrow.arrow().shot = PlayerArrow{{1, 2}};
+    const auto bytes = storage::encode_checkpoint(c);
+    require(bytes.at(11) == std::byte{91} && bytes.at(15) == std::byte{90} && bytes.at(19) == std::byte{85} &&
+            storage::decode_checkpoint(bytes) == c && decode_column(encode_column(l, 55), home, 55) == l,
+            "independent sources, one body");
+    c.rules_id = contracts::player_rules;
+    require(!saving_format(c), "a v14 world cannot hold this history");
+}
+
+CIRCUIT_TEST("arrow fire survives a cold column independently of the last source of injury") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::pig, EntityKind::chicken}) {
+            auto c = kind == EntityKind::cow ? snapshot(game) : breeding_pair(game, kind);
+            auto& l = c.state.level(ow);
+            auto& subject = l.entities.front().animal();
+            subject.activity.cancel();
+            subject.activity.origin = kind == EntityKind::cow ? CowOrigin::mobile : CowOrigin::walking_flock;
+            subject.no_gravity = false;
+            subject.injury = {3, 10, 0, false, 3};
+            const auto prior = storage::encode_checkpoint(c);
+            const auto legacy = saving_format(c).value();
+            subject.timers.arrow_fire = 100;
+            const auto bytes = storage::encode_checkpoint(c);
+            const auto row = encode_column(l, 55);
+            require(bytes.at(11) == std::byte{92} && bytes.at(15) == std::byte{91} &&
+                    storage::decode_checkpoint(bytes) == c && decode_column(row, home, 55) == l,
+                    "independent of the arrow record");
+            bool rejected{};
+            try { (void)encode_header(c, legacy); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected, "an old writer cannot omit an active timer");
+            const std::array fields{std::byte{3}, std::byte{10}, std::byte{}, std::byte{3}, std::byte{100}};
+            const auto found = std::ranges::search(row, fields);
+            require(!found.empty(), "timer follows the loss");
+            for (auto value : {0, 101, 228, 255}) {
+                auto broken = row;
+                broken[found.begin() - row.begin() + 4] = static_cast<std::byte>(value);
+                require(!decode_column(broken, home, 55), "unnecessary marker or out of range");
+            }
+            auto hidden = row;
+            hidden.erase(hidden.begin() + 8, hidden.begin() + 12);
+            require(!decode_column(hidden, home, 55), "unmarked timer");
+            circuit::test::MemoryFilesystem fs;
+            const storage::Path path{"/burn"};
+            storage::WorldDirectory writer(fs, path, game, c.rules_id, ns);
+            writer.checkpoint_columns(c).value();
+            auto disk = fs.crashed();
+            const auto restored = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+            require(restored.checkpoint == c && restored.notes.empty(), "opening burn clock survives recovery");
+            subject.timers.arrow_fire = 0;
+            require(storage::encode_checkpoint(c) == prior, "the final timer restores the exact previous encoding");
+            if (kind != EntityKind::chicken) {
+                subject.timers.arrow_fire = 1;
+                subject.injury = {3, 10, 0, true};
+                const auto landing = storage::encode_checkpoint(c);
+                require(landing.at(11) == std::byte{92} && landing.at(15) == std::byte{85} &&
+                        storage::decode_checkpoint(landing) == c, "a landing can replace the last arrow wound");
+                c.rules_id = contracts::player_rules;
+                require(!saving_format(c), "v14 cannot represent this state");
+            }
+        }
+}
+
+CIRCUIT_TEST("fixed animal wounds round trip with or without walking records in the same column") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::pig, EntityKind::chicken})
+            for (bool stationary : {false, true}) {
+                auto c = breeding_pair(game, kind);
+                auto& l = c.state.level(ow);
+                auto& actor = l.entities.front();
+                auto& p = actor.animal();
+                p.activity.cancel();
+                p.timers.in_love = 0;
+                if (stationary) {
+                    p.activity = {};
+                    p.timers.no_ai = true;
+                    p.timers.age = -400;
+                }
+                const auto prior = storage::encode_checkpoint(c);
+                const auto old = saving_format(c).value();
+                actor.velocity = {0.4f, 0.1, 0};
+                p.injury = {3, 8, 0, false, 3};
+                p.timers.arrow_fire = 98;
+                const auto bytes = storage::encode_checkpoint(c);
+                const auto row = encode_column(l, 55);
+                require(bytes.at(11) == std::byte{94} && bytes.at(15) == std::byte{92} &&
+                        bytes.at(19) == std::byte{91} && storage::decode_checkpoint(bytes) == c &&
+                        decode_column(row, home, 55) == l, "two fixed records, one wounded");
+                bool rejected{};
+                try { (void)encode_header(c, old); }
+                catch (const std::invalid_argument&) { rejected = true; }
+                require(rejected, "no silent downgrade");
+                const std::array fields{std::byte{3}, std::byte{8}, std::byte{}, std::byte{3}, std::byte{98}};
+                const auto found = std::ranges::search(row, fields);
+                require(!found.empty(), "fixed record layout");
+                for (auto [offset, value] : {std::pair{0, 0}, {1, 11}, {2, 22}, {3, 0}, {3, 129}, {4, 101}}) {
+                    auto broken = row;
+                    broken[found.begin() - row.begin() + offset] = static_cast<std::byte>(value);
+                    require(!decode_column(broken, home, 55), "invalid fixed wound");
+                }
+                auto hidden = row;
+                hidden.erase(hidden.begin() + 8, hidden.begin() + 12);
+                require(!decode_column(hidden, home, 55), "missing marker");
+                auto untagged = row;
+                untagged.at(16) = std::byte{90};
+                require(!decode_column(untagged, home, 55), "marker 91 is required");
+                circuit::test::MemoryFilesystem fs;
+                const storage::Path path{"/fixed"};
+                storage::WorldDirectory writer(fs, path, game, c.rules_id, ns);
+                writer.checkpoint_columns(c).value();
+                auto disk = fs.crashed();
+                const auto restored = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+                require(restored.checkpoint == c && restored.notes.empty(), "cold injury and velocity");
+                p.injury = {};
+                p.timers.arrow_fire = 0;
+                actor.velocity = {};
+                require(storage::encode_checkpoint(c) == prior, "old profile restored exactly");
+                p.injury = {3, 10, 0, false, 3};
+                auto& other = l.entities.back().animal();
+                other.no_gravity = other.timers.no_ai = false;
+                other.activity.origin = kind == EntityKind::cow ? CowOrigin::mobile : CowOrigin::walking_flock;
+                if (kind != EntityKind::chicken) other.injury = {2, 10, 0, true};
+                const auto mixed = storage::encode_checkpoint(c);
+                require(mixed.at(11) == std::byte{94} && mixed.at(15) == std::byte{91} &&
+                        storage::decode_checkpoint(mixed) == c && decode_column(encode_column(l, 55), home, 55) == l,
+                        "landing flags remain exclusive to mobile and born records");
+                c.rules_id = contracts::player_rules;
+                require(!saving_format(c), "reject legacy rules");
+            }
+}
+
+CIRCUIT_TEST("only marked recovery permits full health during a retained landing cooldown") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::cow);
+        auto& l = c.state.level(ow);
+        auto& p = l.entities.front().animal();
+        p.no_gravity = p.timers.no_ai = false;
+        p.activity.origin = CowOrigin::mobile;
+        p.activity.cancel();
+        p.injury = {1, 6, 0, true};
+        const auto old = encode_column(l, 55);
+        p.injury = {0, 6, 0, true};
+        require(!saving_format(c), "historic landing marker cannot encode zero loss");
+        p.injury.recovered = true;
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto row = encode_column(l, 55);
+        require(bytes.at(11) == std::byte{95} && bytes.at(15) == std::byte{85} &&
+                storage::decode_checkpoint(bytes) == c && decode_column(row, home, 55) == l,
+                "recovered landing without a retained arrow loss");
+        p.injury.damage = 1;
+        require(!saving_format(c), "nonzero damage conflicts with a fully healed landing");
+        p.injury.recovered = false;
+        require(encode_column(l, 55) == old, "historic landing bytes unchanged");
+    }
+}
+
+CIRCUIT_TEST("animal effects and residual arrow loss survive the two player formats and cold columns") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::pig, EntityKind::chicken}) {
+            auto c = breeding_pair(game, kind);
+            auto& l = c.state.level(ow);
+            auto& actor = l.entities.front();
+            auto& p = actor.animal();
+            p.activity.cancel();
+            p.timers.in_love = 0;
+            p.injury = {2, 10, 0, false, 2};
+            const auto prior = storage::encode_checkpoint(c);
+            const auto plain = encode_column(l, 55);
+            const auto old = saving_format(c).value();
+            require(actor.set_animal_effects({{2, {{1, 91}, {0, 111, true, false, false}}}}), "dual level");
+            const auto bytes = storage::encode_checkpoint(c);
+            const auto row = encode_column(l, 55);
+            require(bytes.at(11) == std::byte{95} && bytes.at(15) == std::byte{94} &&
+                    storage::decode_checkpoint(bytes) == c && decode_column(row, home, 55) == l,
+                    "a second uneffected animal in the layout");
+            bool refused{};
+            try { (void)encode_header(c, old); }
+            catch (const std::invalid_argument&) { refused = true; }
+            require(refused, "cannot downgrade");
+            const std::array fields{std::byte{2}, std::byte{10}, std::byte{}, std::byte{2},
+                                    std::byte{}, std::byte{1}, std::byte{2}, std::byte{2},
+                                    std::byte{1}, std::byte{91}, std::byte{}, std::byte{1}, std::byte{1},
+                                    std::byte{}, std::byte{111}, std::byte{1}, std::byte{}, std::byte{}};
+            const auto found = std::ranges::search(row, fields);
+            require(!found.empty(), "effect layout");
+            for (auto [offset, value] : {std::pair{3, 66}, {4, 1}, {4, 2}, {5, 255}, {6, 255},
+                                         {7, 0}, {9, 0}, {10, 2}, {13, 1}}) {
+                auto broken = row;
+                broken[found.begin() - row.begin() + offset] = static_cast<std::byte>(value);
+                require(!decode_column(broken, home, 55), "effect integrity before bit packing");
+            }
+            auto broken = row;
+            broken.erase(broken.begin() + 8, broken.begin() + 12);
+            require(!decode_column(broken, home, 55), "missing marker");
+            require(actor.set_animal_effects({}) && storage::encode_checkpoint(c) == prior &&
+                    encode_column(l, 55) == plain, "unchanged previous encoding");
+            p.injury = {0, 9, 0, false, 2, true};
+            actor.velocity.x = 0.4f;
+            const auto healed = storage::encode_checkpoint(c);
+            require(healed.at(11) == std::byte{95} && storage::decode_checkpoint(healed) == c,
+                    "residual motion and immunity at full health without current effects");
+            circuit::test::MemoryFilesystem fs;
+            const storage::Path path{"/effects"};
+            storage::WorldDirectory writer(fs, path, game, c.rules_id, ns);
+            writer.checkpoint_columns(c).value();
+            auto disk = fs.crashed();
+            const auto restored = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+            require(restored.checkpoint == c && restored.notes.empty(), "recovery survives a crash");
+            c.rules_id = contracts::player_rules;
+            require(!saving_format(c), "unchanged historic rules");
+        }
+}
+
+CIRCUIT_TEST("a fractional landing and an item recipient coexist without any direct hit") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::cow);
+        auto& l = c.state.level(ow);
+        auto& item = l.entities.emplace_back(EntityKind::item);
+        item.id = {c.state.next_entity_id++};
+        item.uuid = {22, 88};
+        item.position = {-2.5, -56, .5};
+        item.last_tick = 34;
+        item.item().stack = {items::wheat, 1};
+        require(item.set_item_owner(contracts::PlayerKey{15, 41}), "independent pickup restriction");
+        auto& cow = l.entities.front();
+        auto& p = cow.animal();
+        p.timers.in_love = 0;
+        p.no_gravity = p.timers.no_ai = false;
+        p.activity.origin = CowOrigin::mobile;
+        p.activity.cancel();
+        p.injury = {1, 6, 0, true};
+        const auto prior = storage::encode_checkpoint(c);
+        const auto baseline = saving_format(c).value();
+        require(prior.at(11) == std::byte{96} && prior.at(15) == std::byte{85}, "before correction");
+        auto unused = baseline;
+        unused.animal_fractions = true;
+        require(!storage::decode_checkpoint(encode_header(c, unused)), "unused precision marker");
+        require(cow.set_animal_health(8.75f, 0), "the previous source is a landing");
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto row = encode_column(l, 55);
+        require(bytes.at(11) == std::byte{97} && bytes.at(15) == std::byte{96} && bytes.at(19) == std::byte{85} &&
+                !saving_format(c)->arrow_injuries && storage::decode_checkpoint(bytes) == c &&
+                decode_column(row, home, 55) == l, "canonical order and independent payloads");
+        require(cow.set_animal_health(9, 0) && storage::encode_checkpoint(c) == prior,
+                "removing fractional state restores the previous owner layout");
+    }
+}
+
+CIRCUIT_TEST("fractional hits preserve exact state, old integer bytes and column recovery") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::chicken, EntityKind::pig}) {
+            auto c = breeding_pair(game, kind);
+            auto& l = c.state.level(ow);
+            auto& body = l.entities.front();
+            auto& p = body.animal();
+            p.activity.cancel();
+            p.timers.in_love = 0;
+            p.injury = {1, 10, 0, false, 1};
+            const float limit = static_cast<float>(AnimalInjury::maximum(kind));
+            const auto prior = storage::encode_checkpoint(c);
+            const auto column = encode_column(l, 55);
+            const auto legacy = saving_format(c).value();
+            const auto hash = digest(c.state);
+            const auto hp = limit - .208f;
+            require(body.set_animal_health(hp, .208f) && p.injury.damage == 1 && p.injury.arrow_damage == 1 &&
+                    digest(c.state) != hash, "fractional state must not alias an integral hash");
+            const auto bytes = storage::encode_checkpoint(c);
+            const auto row = encode_column(l, 55);
+            require(bytes.at(11) == std::byte{97} && bytes.at(15) == std::byte{94} &&
+                    storage::decode_checkpoint(bytes) == c && decode_column(row, home, 55) == l, "fractional health");
+            bool refused{};
+            try { (void)encode_header(c, legacy); }
+            catch (const std::invalid_argument&) { refused = true; }
+            require(refused, "cannot silently downgrade a fractional hit");
+            const std::array fields{std::byte{1}, std::byte{10}, std::byte{}, std::byte{1}, std::byte{3}};
+            auto payload = std::ranges::search(row, fields);
+            require(!payload.empty() && row.end() - payload.end() >= 8, "injury and mask");
+            const auto offset = payload.begin() - row.begin();
+            for (int value : {0, 1, 2, 4, 7, 255}) {
+                auto bad = row;
+                bad[offset + 4] = std::byte(value);
+                require(!decode_column(bad, home, 55), "changed mask");
+            }
+            for (int cursor : {5, 9}) {
+                for (float bad : {-0.f, 0.f, 1.f, -1.25f, limit + .25f, std::numeric_limits<float>::infinity(),
+                                  std::numeric_limits<float>::quiet_NaN()}) {
+                    auto forged = row;
+                    const auto bits = std::bit_cast<std::uint32_t>(bad);
+                    for (unsigned n = 0; n < 4; ++n)
+                        forged[offset + cursor + n] = std::byte((bits >> (24 - 8 * n)) & 255);
+                    require(!decode_column(forged, home, 55), "noncanonical floating value");
+                }
+                auto wrong = row;
+                wrong[offset + (cursor == 5 ? 0 : 3)] = std::byte{2};
+                require(!decode_column(wrong, home, 55), "coarse injury disagrees");
+            }
+            auto broken = row;
+            broken.erase(broken.begin() + 8, broken.begin() + 12);
+            require(!decode_column(broken, home, 55), "cannot strip marker");
+            for (auto [now, previous] : {std::pair{hp, 1.f}, {limit - 1.f, .208f}, {limit, .208f}}) {
+                require(body.set_animal_health(now, previous), "one precise field");
+                const auto wire = storage::encode_checkpoint(c);
+                require(wire.at(11) == std::byte{97} && storage::decode_checkpoint(wire) == c &&
+                        decode_column(encode_column(l, 55), home, 55) == l, "independent extensions");
+            }
+            require(body.set_animal_effects({{2, {{1, 91}}}}) && body.set_animal_health(hp, .208f) &&
+                    !body.animal_effects().empty(), "changing health keeps active effects");
+            circuit::test::MemoryFilesystem fs;
+            const storage::Path path{"/fractions"};
+            storage::WorldDirectory writer(fs, path, game, c.rules_id, ns);
+            writer.checkpoint_columns(c).value();
+            auto disk = fs.crashed();
+            const auto restored = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+            require(restored.checkpoint == c && restored.notes.empty(), "saved fractional hit and effects");
+            c.rules_id = contracts::player_rules;
+            require(!saving_format(c), "no legacy rules");
+            c.rules_id = contracts::portal_rules;
+            require(body.set_animal_effects({}) && body.animal_health() == hp && body.set_animal_health(limit - 1, 1) &&
+                    storage::encode_checkpoint(c) == prior && encode_column(l, 55) == column && digest(c.state) == hash,
+                    "exact restoration of unextended bytes");
+        }
+}
+
+CIRCUIT_TEST("marker 98 retains each coat independently and leaves white sheep unchanged") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::sheep);
+        auto& level = c.state.level(ow);
+        auto& a = level.entities.front().animal();
+        auto& b = level.entities.back().animal();
+        const auto white = storage::encode_checkpoint(c);
+        const auto clean = encode_column(level, 55);
+        const auto old = saving_format(c).value();
+        require(!old.wool_colors && white[11] == std::byte{71}, "controlled and stationary white sheep");
+        for (std::uint8_t i = 1; i <= 15; ++i) {
+            b.wool_color = i;
+            const auto packed = storage::encode_checkpoint(c);
+            const auto row = encode_column(level, 55);
+            require(packed[11] == std::byte{98} && packed[15] == std::byte{71} && packed[19] == std::byte{58} &&
+                    row.size() == clean.size() + 6 && storage::decode_checkpoint(packed) == c &&
+                    decode_column(row, home, 55) == level, "one byte per sheep");
+        }
+        bool refused{};
+        try { (void)encode_header(c, old); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "cannot demote a colored record");
+        const auto black = encode_column(level, 55);
+        b.wool_color = 1;
+        const auto orange = encode_column(level, 55);
+        const auto cursor = std::mismatch(black.begin(), black.end(), orange.begin(), orange.end()).first;
+        require(cursor != black.end() && *cursor == std::byte{15}, "unique coat byte");
+        for (int invalid : {0, 16, 64, 65, 255}) {
+            auto bad = black;
+            bad[cursor - black.begin()] = static_cast<std::byte>(invalid);
+            require(!decode_column(bad, home, 55), "check raw color, reject redundant white marker");
+        }
+        auto bad = black;
+        bad.erase(bad.begin() + 8, bad.begin() + 12);
+        require(!decode_column(bad, home, 55), "cannot remove color marker");
+        bad = black;
+        bad[15] = std::byte{98};
+        require(!decode_column(bad, home, 55), "no repeated marker");
+        a.wool_color = 4;
+        b.sheared = true;
+        const auto mixed = storage::encode_checkpoint(c);
+        require(mixed[11] == std::byte{98} && mixed[15] == std::byte{82} &&
+                storage::decode_checkpoint(mixed) == c, "same body can contain both extensions");
+        a.wool_color = b.wool_color = 0;
+        b.sheared = false;
+        require(storage::encode_checkpoint(c) == white && encode_column(level, 55) == clean, "white again");
+    }
+}
+
+CIRCUIT_TEST("colored sheep survive cold recovery alongside cuts and fractional wounds") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::sheep);
+        auto& level = c.state.level(ow);
+        auto& adult = level.entities.front();
+        auto& lamb = level.entities.back();
+        adult.animal() = lamb.animal();
+        lamb.animal().timers.age = -101;
+        lamb.animal().wool_color = 6;
+        adult.animal().sheared = true;
+        adult.animal().wool_color = 9;
+        adult.animal().injury = {1, 10, 0, false, 1};
+        require(adult.set_animal_health(8.f - .208f, .208f), "partly damaged");
+        const auto bytes = storage::encode_checkpoint(c);
+        require(bytes[11] == std::byte{98} && bytes[15] == std::byte{97} &&
+                storage::decode_checkpoint(bytes) == c, "both extensions recover independently");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path root{"/wool"};
+        storage::WorldDirectory directory(fs, root, game, c.rules_id, ns);
+        directory.checkpoint_columns(c).value();
+        directory.append({40, {}}, true).value();
+        auto disk = fs.crashed();
+        const auto saved = storage::WorldDirectory(disk, root, game, c.rules_id, ns).recover().value().value();
+        require(saved.checkpoint == c && saved.inputs == std::vector<contracts::TickInput>{{40, {}}} &&
+                saved.notes.empty(), "no rollback or duplicate");
+        require(adult.set_animal_health(8.f, 0.f) && !adult.animal_fractions().present(),
+                "clear the separate fractional record before the color-only legacy control");
+        adult.animal() = lamb.animal();
+        c.rules_id = contracts::player_rules;
+        require(!saving_format(c), "color alone requires v15");
+        adult.animal().wool_color = lamb.animal().wool_color = 0;
+        require(saving_format(c).value().wire() == 58, "stationary white history remains valid");
+    }
+}
+
+CIRCUIT_TEST("snowball impacts use a dedicated clock after the projectile is gone") {
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(release, EntityKind::sheep);
+        auto& level = c.state.level(ow);
+        auto& subject = level.entities.back();
+        auto& contact = subject.animal().snow_contact;
+        const auto clean = storage::encode_checkpoint(c);
+        const auto column = encode_column(level, 55);
+        const auto old = saving_format(c).value();
+        contact = 10;
+        const auto packed = storage::encode_checkpoint(c);
+        const auto row = encode_column(level, 55);
+        require(packed.at(11) == std::byte{100} && packed.at(15) == std::byte{71} &&
+                packed.at(19) == std::byte{58} && storage::decode_checkpoint(packed) == c &&
+                row.size() == column.size() + 6 && decode_column(row, home, 55) == level,
+                "a healthy sheep can be protected without an arrow or a snowball entity");
+        bool rejected{};
+        try { (void)encode_header(c, old); } catch (const std::invalid_argument&) { rejected = true; }
+        require(rejected, "a legacy writer cannot drop protection");
+        contact = 1;
+        const auto low = encode_column(level, 55);
+        const auto diff = std::mismatch(row.begin(), row.end(), low.begin(), low.end()).first;
+        require(diff != row.end() && *diff == std::byte{11}, "one countdown field");
+        for (unsigned value : {0, 1, 12, 255}) {
+            auto invalid = row;
+            invalid.at(diff - row.begin()) = std::byte(value);
+            require(!decode_column(invalid, home, 55), "redundant marker, missing velocity or bad countdown");
+        }
+        auto invalid = row;
+        invalid.erase(invalid.begin() + 8, invalid.begin() + 12);
+        require(!decode_column(invalid, home, 55), "missing contact marker");
+        contact = 0;
+        subject.velocity.z = 0.4;
+        require(decode_column(encode_column(level, 55), home, 55) == level, "motion only after expiration");
+        subject.velocity = {};
+        contact.reset();
+        require(storage::encode_checkpoint(c) == clean && encode_column(level, 55) == column, "older bytes intact");
+        contact = 8;
+        subject.animal().injury = {1, 0, 0, false, 1};
+        subject.animal().wool_color = 7;
+        const auto mixed = storage::encode_checkpoint(c);
+        require(mixed.at(11) == std::byte{100} && mixed.at(15) == std::byte{98} &&
+                mixed.at(19) == std::byte{94} && mixed.at(23) == std::byte{91} &&
+                storage::decode_checkpoint(mixed) == c, "older arrow loss remains separate");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path path{"/snow-impact"};
+        storage::WorldDirectory dir(fs, path, release, c.rules_id, ns);
+        dir.checkpoint_columns(c).value();
+        dir.append({40, {}}, true).value();
+        auto disk = fs.crashed();
+        const auto recovered = storage::WorldDirectory(disk, path, release, c.rules_id, ns).recover().value().value();
+        require(recovered.checkpoint == c && recovered.notes.empty() && recovered.inputs.size() == 1,
+                "cold impact and journal recovered exactly once");
+    }
+}
+
+CIRCUIT_TEST("hatched chicken heading and variant survive independently of steering and the lay clock") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::chicken);
+        const auto variant_game = std::string_view(game) == "java-1.21.8";
+        auto& level = c.state.level(ow);
+        auto& chick = level.entities.back();
+        auto& p = chick.animal();
+        p.activity.origin = CowOrigin::born;
+        p.timers = {-24000, 0, 7324, false};
+        p.no_gravity = false;
+        const auto old = storage::encode_checkpoint(c);
+        const auto legacy = encode_column(level, 55);
+        auto extra = saving_format(c).value();
+        extra.chicken_data = true;
+        require(old.at(11) == std::byte{72} && !storage::decode_checkpoint(encode_header(c, extra)),
+                "no marker for ordinary offspring");
+        p.hatched = true;
+        p.activity.yaw = -72.125f;
+        const auto stamp = digest(c.state);
+        const auto cold = encode_column(level, 55);
+        require(cold.size() == legacy.size() + 10 && cold.at(11) == std::byte{102} &&
+                cold.at(15) == std::byte{72} && decode_column(cold, home, 55) == level,
+                "two flags, one yaw and one marker");
+        const auto field = std::ranges::search(cold, circuit::protocol::as_bytes("ticks"));
+        require(!field.empty() && field.begin() - cold.begin() >= 6, "chicken payload boundary");
+        const auto offset = static_cast<std::size_t>(field.begin() - cold.begin()) - 6;
+        require(cold.at(offset) == std::byte{4}, "temperate hatch");
+        for (const int raw : {0, 1, 2, 3, 7, 8, 12, 255}) {
+            auto broken = cold;
+            broken[offset] = std::byte(raw);
+            require(!decode_column(broken, home, 55), "invalid flags or unclaimed yaw");
+        }
+        auto nan = cold;
+        std::fill_n(nan.begin() + offset + 1, 4, std::byte{255});
+        require(!decode_column(nan, home, 55), "nonfinite hatch heading");
+        p.activity.yaw = 0;
+        require(digest(c.state) != stamp, "nonwalking heading in digest");
+        const auto plain = storage::encode_checkpoint(c);
+        require(storage::decode_checkpoint(plain) == c, "keep the hatch flag even at zero yaw");
+        for (const auto variant : {ChickenVariant::warm, ChickenVariant::cold}) {
+            p.chicken_variant = variant;
+            require(saving_format(c).has_value() == variant_game, "colored offspring need the newer protocol");
+            if (!variant_game) continue;
+            const auto bytes = storage::encode_checkpoint(c);
+            require(storage::decode_checkpoint(bytes) == c, "colored hatchling");
+            p.hatched = false;
+            require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                    "bred variant has no launch yaw");
+            p.hatched = true;
+        }
+        p.chicken_variant = ChickenVariant::temperate;
+        p.timers.age = 0;
+        p.activity.origin = CowOrigin::flock_born;
+        p.activity.yaw = 347.25f;
+        require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "walking keeps a single yaw");
+        p.activity.origin = CowOrigin::born;
+        p.timers.age = -24000;
+        p.activity.yaw = 0;
+        p.hatched = false;
+        require(old == storage::encode_checkpoint(c) && legacy == encode_column(level, 55), "legacy bytes");
+        level.entities.front().animal().hatched = true;
+        require(!saving_format(c), "controlled parents cannot claim hatch origin");
+    }
+}
+
+
+CIRCUIT_TEST("eggs and chicken descendants require their actual host in checkpoints and cold columns") {
+    using contracts::DimensionId;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto host : {DimensionId::the_nether, DimensionId::the_end}) {
+        auto c = breeding_pair(game, EntityKind::chicken);
+        auto& l = c.state.levels.front();
+        auto& actor = l.entities.front();
+        auto& p = actor.animal();
+        p.activity = {};
+        p.activity.origin = CowOrigin::born;
+        p.no_gravity = false;
+        p.timers = {-24000, 0, 7033, false};
+        p.hatched = true;
+        for (auto& e : l.entities) e.position.y = 0;
+        const auto original = storage::encode_checkpoint(c);
+        const auto original_column = encode_column(l, 55);
+        require(original.at(11) == std::byte{102} && original_column.at(11) == std::byte{102}, "old Overworld layout");
+        auto extra = saving_format(c).value();
+        extra.animal_levels = true;
+        require(!storage::decode_checkpoint(encode_header(c, extra)), "redundant dimension marker");
+        const contracts::ChunkKey key{host, home.pos};
+        l.dimension = host;
+        const auto verify = [&](int previous) {
+            const auto packed = storage::encode_checkpoint(c);
+            const auto raw = encode_column(l, 55);
+            require(packed.at(11) == std::byte{103} && packed.at(15) == std::byte(previous) &&
+                    raw.at(11) == std::byte{103} && raw.at(15) == std::byte(previous) &&
+                    storage::decode_checkpoint(packed) == c && decode_column(raw, key, 55) == l,
+                    "new marker wraps the same payload");
+            auto stripped = raw;
+            stripped.erase(stripped.begin() + 8, stripped.begin() + 12);
+            require(!decode_column(stripped, key, 55) && !decode_column(raw, home, 55),
+                    "a host cannot disappear or silently become the Overworld");
+            auto duplicated = raw;
+            duplicated.insert(duplicated.begin() + 8, raw.begin() + 8, raw.begin() + 12);
+            require(!decode_column(duplicated, key, 55), "one wrapper at most");
+            auto old = saving_format(c).value();
+            old.animal_levels = false;
+            bool refused{};
+            try { (void)encode_header(c, old); } catch (const std::invalid_argument&) { refused = true; }
+            require(refused, "cannot demote this history");
+        };
+        verify(102);
+        actor.position.y = 256;
+        require(!saving_format(c), "top is exclusive");
+        actor.position.y = 255.875;
+        verify(102);
+        actor.position.y = -.125;
+        actor.on_ground = true;
+        require(!saving_format(c), "cannot stand below the level");
+        actor.on_ground = false;
+        verify(102);
+        actor.position.y = 0;
+        l.dimension = ow;
+        require(storage::encode_checkpoint(c) == original && encode_column(l, 55) == original_column,
+                "unchanged records retain exact bytes");
+        l.dimension = host;
+        p.hatched = false;
+        verify(72);
+        p.timers.age = 0;
+        p.activity.origin = CowOrigin::flock_born;
+        verify(78);
+        p.activity.origin = CowOrigin::walking_flock;
+        require(!saving_format(c), "offspring support does not authorize another origin");
+        actor.set_kind(EntityKind::egg);
+        actor.seeded = true;
+        actor.own_random = 6174;
+        actor.egg().thrown = SnowballThrow{{61, 72}, 18.f, -4.f, true};
+        verify(101);
+        c.rules_id = contracts::player_rules;
+        require(!saving_format(c), "old rules cannot adopt new records");
     }
 }
 } // namespace

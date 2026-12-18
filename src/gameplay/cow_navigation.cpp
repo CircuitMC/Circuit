@@ -28,6 +28,7 @@ float ground_speed(AnimalSpecies species) noexcept {
     switch (species) {
     case AnimalSpecies::cow: return 0.2F;
     case AnimalSpecies::sheep: return 0.23F;
+    case AnimalSpecies::pig:
     case AnimalSpecies::chicken: return 0.25F;
     }
     return 0;

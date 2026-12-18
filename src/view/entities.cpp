@@ -36,6 +36,7 @@ AnimalDefaults animal_defaults(AnimalSpecies species) {
     case AnimalSpecies::chicken: return {4, 0.25F};
     case AnimalSpecies::cow: return {10, 0.2F};
     case AnimalSpecies::sheep: return {8, 0.23F};
+    case AnimalSpecies::pig: return {10, 0.25F};
     }
     throw std::logic_error("unknown animal species");
 }

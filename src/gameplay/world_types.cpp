@@ -5,6 +5,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/throwable.hpp>
 #include <cmath>
 #include <algorithm>
 #include <bit>
@@ -36,6 +37,44 @@ bool valid_tick_target(const contracts::VersionBundle& bundle, TickList list, co
     const auto state = BlockState::registered(tick.registry_target);
     return block_ticks_scheduled(state) || detail::is_pointed_dripstone(state) || detail::is_cauldron(state)
         || (name.ends_with("eyeblossom") && detail::is_growing_plant(state));
+}
+
+bool is_passive_spawner(BlockState state) noexcept {
+    if (!state.is(BlockType::other)) return false;
+    const auto id = registry::block_of(state.registry_state());
+    return id && registry::game_name(*id) == "spawner" && registry::block(*id).default_state == state.registry_state();
+}
+
+bool BlockEntity::valid_spawner() const {
+    if (!spawner) return true;
+    BlockEntity canonical{};
+    canonical.kind = BlockType::other;
+    canonical.order = order;
+    canonical.spawner = spawner;
+    return spawner->valid() && *this == canonical;
+}
+
+bool LevelDump::valid_spawners(bool detached, bool borrowed) const {
+    std::map<BlockPos, bool> cages;
+    std::set<std::uint64_t> orders;
+    for (const auto& [pos, be] : block_entities) {
+        if (!be.spawner) continue;
+        if (dimension != contracts::DimensionId::overworld || !be.valid_spawner() ||
+            !contracts::within_border(pos) || (!detached && be.order >= next_block_entity_order) ||
+            !cages.emplace(pos, false).second || !orders.insert(be.order).second) return false;
+    }
+    if (cages.empty()) return true;
+    for (const auto& [pos, be] : block_entities)
+        if (!be.spawner && (cages.contains(pos) || orders.contains(be.order))) return false;
+    if (borrowed) return true;
+    for (const auto& [pos, raw] : blocks) {
+        const auto it = cages.find(pos);
+        if (it == cages.end()) continue;
+        const auto state = BlockState::decode(raw);
+        if (it->second || !state || !is_passive_spawner(*state)) return false;
+        it->second = true;
+    }
+    return std::ranges::all_of(cages, [](const auto& entry) { return entry.second; });
 }
 
 // Snapshots assembled from columns need not yet be in position order.
@@ -83,6 +122,28 @@ contracts::Result<void> TicketSet::restore(const Ticket& t, const contracts::Rul
     if (auto ok = check_reach(t.center, t.reach()); !ok) return ok;
     tickets_.emplace(t.id, t);
     return {};
+}
+
+bool TicketSet::hold_pearl(ChunkPos center, contracts::DimensionId level, Tick now, const contracts::RuleLimits& limits) {
+    // First observed on the turn that enters the chunk and still
+    // active forty turns later. Expiration runs before the next turn.
+    constexpr std::uint8_t active = 31;
+    constexpr std::uint32_t lifetime = 41;
+    constexpr auto type = contracts::TicketType::ender_pearl;
+    if (!contracts::valid_dimension(static_cast<std::uint8_t>(level)) || now > UINT64_MAX - lifetime) return false;
+    // The spawn ticket is 1. Share the allocator range used by portals.
+    std::uint32_t free = 2;
+    for (auto& [id, t] : tickets_) {
+        if (t.dimension == level && t.center == center && t.type == type && t.level == active && !t.radius) {
+            if (t.expires) t.expires = std::max(t.expires, now + lifetime);
+            return true;
+        }
+        if (id == free) {
+            if (free == UINT32_MAX) return false;
+            ++free;
+        }
+    }
+    return add({free, center, 0, type, active, lifetime}, level, now, limits).has_value();
 }
 
 contracts::Result<void> TicketSet::remove(std::uint32_t id) {
@@ -255,7 +316,37 @@ std::string text(const Entity& e) {
                        fields.pickup_delay, e.returns, fields.carried.raw(), fields.fall_time, fields.fuse, fields.health, fields.in_ground, fields.life, fields.fire, fields.variant, fields.status, fields.last_dy, fields.in_water, e.piston_tick,
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
+    if (const auto& mite = fields.endermite)
+        result += std::format(" endermite lifetime={} rotation=({},{},{}) health={} hurt={} death={}",
+                              mite->lifetime, mite->yaw, mite->pitch, mite->head_yaw, mite->health, mite->hurt_time, mite->death_time);
+    if (const auto& pearl = fields.player_pearl)
+        result += std::format(" pearl={}:{} rotation=({},{}) left_owner={} item={} components={} ticket_delay={}",
+                              pearl->owner.hi, pearl->owner.lo, pearl->yaw, pearl->pitch, pearl->left_owner,
+                              pearl->projectile.item, pearl->projectile.components.hash(), fields.pearl_ticket_delay);
+    if (const auto& bottle = fields.player_bottle)
+        result += std::format(" bottle={}:{} rotation=({},{}) left_owner={} item={} components={}",
+                              bottle->owner.hi, bottle->owner.lo, bottle->yaw, bottle->pitch, bottle->left_owner,
+                              bottle->projectile.item, bottle->projectile.components.hash());
+    if (const auto& egg = fields.player_egg)
+        result += std::format(" egg={}:{} rotation=({},{}) left_owner={} item={} components={}",
+                              egg->owner.hi, egg->owner.lo, egg->yaw, egg->pitch, egg->left_owner,
+                              egg->projectile.item, egg->projectile.components.hash());
+    if (const auto& ball = fields.player_snowball)
+        result += std::format(" throw={}:{} rotation=({},{}) left_owner={}",
+                              ball->owner.hi, ball->owner.lo, ball->yaw, ball->pitch, ball->left_owner);
+    if (fields.player_snowball && !fields.player_snowball->projectile.empty())
+        result += std::format(" snowball_components={}", fields.player_snowball->projectile.components.hash());
+    if (const auto& shot = fields.player_arrow)
+        result += std::format(" bow={}:{} creative_only={} critical={} shake={} rotation=({},{}) left_owner={} power={} punch={}",
+                              shot->owner.hi, shot->owner.lo, shot->creative_only, shot->critical, shot->shake, shot->yaw, shot->pitch,
+                              shot->left_owner, shot->power, shot->punch);
+    if (fields.player_arrow && !fields.player_arrow->projectile.empty()) {
+        const auto& ammo = fields.player_arrow->projectile;
+        result += std::format(" ammunition={} components={}", contracts::pack_stack(ammo), ammo.components.hash());
+    }
     if (fields.command_summon) result += " command_summon";
+    if (fields.item_owner)
+        result += std::format(" item_owner={:016x}{:016x}", fields.item_owner->hi, fields.item_owner->lo);
     if (fields.item_no_gravity) result += " item_no_gravity";
     if (fields.item_portal.returning) result += " portal_return";
     if (fields.item_portal.nether_entry) result += " nether_entry=" + pos_text(*fields.item_portal.nether_entry);
@@ -264,12 +355,23 @@ std::string text(const Entity& e) {
     if (fields.animal) {
         const auto& t = fields.animal->timers;
         result += std::format(" animal_age={} in_love={} egg_lay_time={} no_ai={} no_gravity={}", t.age, t.in_love,
-                              t.egg_lay_time ? std::to_string(*t.egg_lay_time) : "none", t.no_ai, fields.animal->no_gravity);
+                              t.egg_lay_time ? std::to_string(*t.egg_lay_time) : "none", t.no_ai, bool{fields.animal->no_gravity});
         if (const auto& a = fields.animal->activity; a != animal::BreedActivity{})
             result += std::format(" origin={} decision={} target={}.{} elapsed={}", static_cast<unsigned>(a.origin),
                                   static_cast<unsigned>(a.next), a.target.high, a.target.low, a.elapsed);
-        if (const auto& a = fields.animal->activity; a.walking())
+        if (const auto& a = fields.animal->activity; a.walking() || fields.animal->hatched)
             result += std::format(" yaw_bits={} waypoint_code={}", a.yaw_bits(), a.waypoint_code);
+        if (const auto exact = fields.animal_fractions; exact.present())
+            result += std::format(" fractional_health={} previous={}", exact.remaining, exact.previous);
+        if (fields.animal->chicken_data())
+            result += std::format(" chicken_variant={} hatched={}", static_cast<unsigned>(fields.animal->chicken_variant),
+                                  fields.animal->hatched);
+        if (const auto impact = fields.animal->snow_contact) result += std::format(" snow_contact={}", *impact);
+        if (const auto color = fields.animal->wool_color) result += std::format(" wool_color={}", color);
+        if (fields.animal->sheared) result += " sheared";
+        if (fields.animal->timers.grazing) result += std::format(" grazing={}", fields.animal->timers.grazing);
+        if (const auto f = fields.animal->food_follow; f.present())
+            result += std::format(" food_follow={} cooldown={} route={}", f.active, f.cooldown, f.waypoint);
         if (fields.animal->forced_age) result += std::format(" forced_age={}", fields.animal->forced_age);
         if (const auto& cause = fields.animal->love_cause)
             result += std::format(" love_cause={:016x}{:016x}", cause->hi, cause->lo);
@@ -301,6 +403,9 @@ std::string text(const PlayerInventory& p) {
         slots = std::format("avatar ({},{},{}) mode={} health={} food={} ticks={} ",
                             a.position.x, a.position.y, a.position.z, a.game_mode, a.living.health, a.food, a.living.ticks_alive);
     }
+    for (const auto& pearl : p.pearls)
+        slots += std::format("pearl={:016x}{:016x} in {} at ({},{},{}) ", pearl.uuid.high, pearl.uuid.low,
+                             static_cast<unsigned>(pearl.dimension), pearl.position.x, pearl.position.y, pearl.position.z);
     for (std::size_t i = 0; i < p.slots.size(); ++i)
         if (!p.slots[i].empty()) slots += std::format("{}:{}x{}/{} ", i, p.slots[i].item, p.slots[i].count, p.slots[i].damage);
     for (std::size_t i = 0; i < p.table.size(); ++i)
@@ -346,8 +451,59 @@ std::string compare(std::string_view name, const std::vector<T>& a, const std::v
 }
 } // namespace
 
+SavedPearl SavedPearl::save(const Entity& e, contracts::DimensionId level) {
+    const auto& shot = e.ender_pearl().thrown.value();
+    return {level, e.uuid, e.position, e.velocity, e.own_random, shot.yaw, shot.pitch, shot.left_owner, shot.projectile};
+}
+
+Entity SavedPearl::resume(contracts::PlayerKey owner, EntityId id) const {
+    Entity e{EntityKind::ender_pearl};
+    e.id = id;
+    e.uuid = uuid;
+    e.position = position;
+    e.velocity = velocity;
+    e.seeded = true;
+    e.own_random = own_random;
+    e.ender_pearl().thrown = SnowballThrow{owner, yaw, pitch, left_owner, projectile};
+    return e;
+}
+
+bool WorldDump::has_saved_pearls() const {
+    return std::ranges::any_of(players, [](const auto& p) { return !p.pearls.empty(); });
+}
+
+bool WorldDump::valid_saved_pearls(const contracts::VersionBundle& bundle) const {
+    std::set<contracts::PlayerKey> absent;
+    for (const auto& p : players) {
+        if (p.pearls.empty()) continue;
+        if (!entity_namespace || !p.avatar || p.player == contracts::PlayerKey{} || !absent.insert(p.player).second ||
+            p.pearls.size() > INT32_MAX) return false;
+        for (const auto& pearl : p.pearls) {
+            if (!contracts::valid_dimension(static_cast<std::uint8_t>(pearl.dimension)) || pearl.uuid == entity::Uuid{} ||
+                !contracts::within_border(pearl.position) || !valid_velocity(pearl.velocity) || pearl.own_random >> 48)
+                return false;
+            const auto& shape = bundle.shape(pearl.dimension);
+            if (pearl.position.y < shape.min_y - 131072.0 ||
+                pearl.position.y >= shape.min_y + shape.height + 4096.0) return false;
+            const auto e = pearl.resume(p.player, {1});
+            if (!e.supports_pearl(bundle) || entity_payload_fault(e)) return false;
+        }
+    }
+    if (absent.empty()) return true;
+    for (const auto& l : levels) {
+        for (const auto& p : l.presences)
+            if (absent.contains(p.player)) return false;
+        for (const auto& e : l.entities)
+            if (e.kind == EntityKind::ender_pearl && e.matches_kind() && e.ender_pearl().thrown &&
+                absent.contains(e.ender_pearl().thrown->owner)) return false;
+    }
+    // IdentityIndex checks UUIDs against other players and live or saved
+    // entities, including pearls belonging to another disconnected owner.
+    return true;
+}
+
 bool WorldDump::has_entity_identity() const {
-    if (entity_namespace) return true;
+    if (entity_namespace || has_saved_pearls()) return true;
     for (const auto& level : levels)
         for (const auto& e : level.entities)
             if (e.uuid != entity::Uuid{}) return true;
@@ -371,6 +527,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
         return "game rules: set only in the second";
     }
     if (a.day_time != b.day_time) return std::format("day time {} != {}", a.day_time, b.day_time);
+    if (a.default_game_mode != b.default_game_mode) return "default game mode";
     if (a.difficulty != b.difficulty) return std::format("difficulty {} != {}", a.difficulty, b.difficulty);
     if (a.sequence_settings != b.sequence_settings) return "random sequence settings";
     if (a.weather != b.weather) {
@@ -433,6 +590,16 @@ private:
 
 std::uint64_t digest(const WorldDump& d) {
     Hasher h;
+    const auto hash_effects = [&](const std::vector<effects::Effect>& list) {
+        h.add(list.size());
+        for (const auto& effect : list) {
+            h.add(effect.id); h.add(effect.levels.size());
+            for (const auto& level : effect.levels) {
+                h.add(level.amplifier); h.add(level.duration);
+                h.add(level.ambient); h.add(level.particles); h.add(level.icon);
+            }
+        }
+    };
     h.add(d.time);
     h.add(d.next_entity_id);
     // Preserve the digest of the legacy rules and all frozen replays.
@@ -445,6 +612,10 @@ std::uint64_t digest(const WorldDump& d) {
     }
     h.add(static_cast<std::uint64_t>(d.day_time));
     h.add(d.difficulty);
+    if (d.default_game_mode) {
+        h.add(0x67616d656d6f6465ULL);
+        h.add(*d.default_game_mode);
+    }
     h.add(static_cast<std::uint64_t>(static_cast<std::uint32_t>(d.sequence_settings.salt)));
     h.add(static_cast<std::uint64_t>(d.sequence_settings.include_world_seed) | static_cast<std::uint64_t>(d.sequence_settings.include_sequence_id) << 1);
     const auto& w = d.weather;
@@ -500,6 +671,14 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(static_cast<std::uint32_t>(count));
             }
             h.add(be.components.hash()); h.add(be.saved.hash());
+            if (be.spawner) {
+                const auto& cage = *be.spawner;
+                h.add(UINT64_MAX);
+                h.add(static_cast<std::uint8_t>(cage.species));
+                h.add(static_cast<std::uint16_t>(cage.delay));
+                h.add(cage.min_delay); h.add(cage.max_delay); h.add(cage.count);
+                h.add(cage.nearby); h.add(cage.activation_range); h.add(cage.spawn_range);
+            }
             for (const auto& s : be.slots) { h.add(contracts::pack_stack(s)); h.add(s.components.hash()); }
         }
         h.add(l.entities.size());
@@ -511,6 +690,50 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(fields.stack.components.hash());
             h.add(e.tick_count); h.add(static_cast<std::uint32_t>(fields.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(fields.pickup_delay);
             h.add(e.returns); h.add(fields.carried.raw()); h.add(fields.fall_time); h.add(static_cast<std::uint32_t>(fields.fuse)); h.add(static_cast<std::uint32_t>(fields.health));
+            if (const auto& mite = fields.endermite) {
+                h.add(0x456e646d69746501ULL);
+                h.add(mite->lifetime);
+                h.add(std::bit_cast<std::uint32_t>(mite->yaw));
+                h.add(std::bit_cast<std::uint32_t>(mite->pitch));
+                h.add(std::bit_cast<std::uint32_t>(mite->head_yaw));
+                h.add(std::bit_cast<std::uint32_t>(mite->health));
+                h.add(mite->hurt_time);
+                h.add(mite->death_time);
+            }
+            if (const auto& ball = fields.player_bottle ? fields.player_bottle :
+                                   fields.player_pearl ? fields.player_pearl :
+                                   fields.player_egg ? fields.player_egg : fields.player_snowball) {
+                h.add(fields.player_bottle ? 0x5870426f74746c65ULL :
+                      fields.player_pearl ? 0x456e64506561726cULL :
+                      fields.player_egg ? 0x5468726f77456767ULL : 0x536e6f7762616c6cULL);
+                h.add(ball->owner.hi);
+                h.add(ball->owner.lo);
+                h.add(std::bit_cast<std::uint32_t>(ball->yaw));
+                h.add(std::bit_cast<std::uint32_t>(ball->pitch));
+                h.add(ball->left_owner);
+                if (fields.player_pearl) h.add(fields.pearl_ticket_delay);
+                if (!ball->projectile.empty()) {
+                    h.add(contracts::pack_stack(ball->projectile));
+                    h.add(ball->projectile.components.hash());
+                }
+            }
+            if (const auto& shot = fields.player_arrow) {
+                h.add(0x426f774172726f77ULL);
+                h.add(shot->owner.hi);
+                h.add(shot->owner.lo);
+                h.add(shot->creative_only);
+                h.add(shot->critical);
+                h.add(shot->shake);
+                h.add(shot->left_owner);
+                h.add(shot->power);
+                h.add(shot->punch);
+                h.add(std::bit_cast<std::uint32_t>(shot->yaw));
+                h.add(std::bit_cast<std::uint32_t>(shot->pitch));
+                if (!shot->projectile.empty()) {
+                    h.add(contracts::pack_stack(shot->projectile));
+                    h.add(shot->projectile.components.hash());
+                }
+            }
             h.add(fields.in_ground); h.add(static_cast<std::uint32_t>(fields.life)); h.add(static_cast<std::uint32_t>(fields.fire));
             h.add(fields.variant); h.add(fields.status); h.add(contracts::double_bits(fields.last_dy)); h.add(fields.in_water);
             h.add(e.piston_tick); h.add(e.piston_push);
@@ -532,6 +755,12 @@ std::uint64_t digest(const WorldDump& d) {
                 // A nonfinite angle pair distinct from the portal and summon markers.
                 h.add(UINT64_MAX);
                 h.add(UINT64_MAX - 1);
+            }
+            if (fields.item_owner) {
+                h.add(UINT64_MAX);
+                h.add(UINT64_MAX - 2);
+                h.add(fields.item_owner->hi);
+                h.add(fields.item_owner->lo);
             }
             if (fields.item_portal.active()) {
                 // The second all-ones word cannot be a finite angle pair or an origin flag.
@@ -564,7 +793,7 @@ std::uint64_t digest(const WorldDump& d) {
                     h.add(brain.target.high);
                     h.add(brain.target.low);
                     h.add(brain.elapsed);
-                    if (brain.walking()) {
+                    if (brain.walking() || fields.animal->hatched) {
                         h.add(brain.yaw_bits());
                         h.add(brain.waypoint_code);
                     }
@@ -576,7 +805,56 @@ std::uint64_t digest(const WorldDump& d) {
                     h.add(UINT64_MAX);
                     h.add(injury.damage);
                     h.add(injury.hurt_time);
-                    h.add(injury.death_time);
+                    h.add(injury.death_time | (std::uint64_t{injury.landed} << 8) |
+                          (std::uint64_t{injury.arrow_damage} << 9) |
+                          (std::uint64_t{fields.animal->timers.arrow_fire} << 16));
+                }
+                if (const auto f = fields.animal->food_follow; f.present()) {
+                    // Feeding has one sentinel, injury two. A third cannot
+                    // be a damage counter or the next entity identity.
+                    h.add(UINT64_MAX);
+                    h.add(UINT64_MAX);
+                    h.add(UINT64_MAX);
+                    h.add(f.active);
+                    h.add(f.cooldown);
+                    h.add(f.waypoint);
+                }
+                if (fields.animal->sheared) {
+                    // The fourth sentinel cannot be a food-route flag.
+                    h.add(UINT64_MAX);
+                    h.add(UINT64_MAX);
+                    h.add(UINT64_MAX);
+                    h.add(UINT64_MAX);
+                    h.add(true);
+                }
+                if (const auto remaining = fields.animal->timers.grazing) {
+                    // Longer than the optional coat delimiter.
+                    for (int i = 0; i < 5; ++i) h.add(UINT64_MAX);
+                    h.add(remaining);
+                }
+                if (!fields.animal_effects.empty() || fields.animal->injury.recovered) {
+                    // Distinct from the five-word grazing delimiter.
+                    for (int i = 0; i < 6; ++i) h.add(UINT64_MAX);
+                    h.add(fields.animal->injury.recovered);
+                    hash_effects(fields.animal_effects);
+                }
+                if (const auto f = fields.animal_fractions; f.present()) {
+                    for (int i = 0; i < 7; ++i) h.add(UINT64_MAX);
+                    h.add(std::bit_cast<std::uint32_t>(f.remaining));
+                    h.add(std::bit_cast<std::uint32_t>(f.previous));
+                }
+                if (fields.animal->chicken_data()) {
+                    for (int i = 0; i < 9; ++i) h.add(UINT64_MAX);
+                    h.add(static_cast<std::uint8_t>(fields.animal->chicken_variant));
+                    h.add(fields.animal->hatched);
+                }
+                if (const auto impact = fields.animal->snow_contact) {
+                    h.add(0x536e6f77486974ULL);
+                    h.add(*impact);
+                }
+                if (const auto color = fields.animal->wool_color) {
+                    for (int i = 0; i < 8; ++i) h.add(UINT64_MAX);
+                    h.add(color);
                 }
                 if (fields.animal->has_feeding_data()) {
                     // Delimit the extension from the next entity ID or tick count.
@@ -627,16 +905,34 @@ std::uint64_t digest(const WorldDump& d) {
                     h.add(static_cast<std::uint8_t>(a.last_death->dimension));
                     h.add(a.last_death->position);
                 }
+                if (a.respawn) {
+                    h.add(0x7265737061776e01ULL);
+                    h.add(static_cast<std::uint8_t>(a.respawn->dimension));
+                    h.add(a.respawn->position);
+                    real(a.respawn->angle);
+                    h.add(a.respawn->forced);
+                }
+                if (a.has_sleep_data()) {
+                    h.add(0x736c656570000001ULL);
+                    h.add(a.sleep_timer);
+                    h.add(a.sleeping_at.has_value());
+                    if (a.sleeping_at) h.add(*a.sleeping_at);
+                }
             }
             real(life.health); real(life.absorption); h.add(life.fire_ticks); h.add(life.air); h.add(life.frozen_ticks);
             h.add(life.hurt_cooldown); real(life.last_hurt); h.add(life.ticks_alive); h.add(life.dead);
-            h.add(life.effects.size());
-            for (const auto& effect : life.effects) {
-                h.add(effect.id); h.add(effect.levels.size());
-                for (const auto& level : effect.levels) {
-                    h.add(level.amplifier); h.add(level.duration);
-                    h.add(level.ambient); h.add(level.particles); h.add(level.icon);
-                }
+            hash_effects(life.effects);
+        }
+        if (!p.pearls.empty()) {
+            h.add(0x506561726c730001ULL);
+            h.add(p.pearls.size());
+            for (const auto& pearl : p.pearls) {
+                h.add(static_cast<std::uint8_t>(pearl.dimension));
+                h.add(pearl.uuid.high); h.add(pearl.uuid.low);
+                h.add(pearl.position); h.add(pearl.velocity); h.add(pearl.own_random);
+                h.add(std::bit_cast<std::uint32_t>(pearl.yaw)); h.add(std::bit_cast<std::uint32_t>(pearl.pitch));
+                h.add(pearl.left_owner);
+                h.add(contracts::pack_stack(pearl.projectile)); h.add(pearl.projectile.components.hash());
             }
         }
         h.add(p.player.hi); h.add(p.player.lo); h.add(contracts::pack_stack(p.cursor)); h.add(p.cursor.components.hash());
@@ -745,13 +1041,119 @@ std::uint64_t digest(const WorldDump& d) {
     return h.value();
 }
 
-struct Entity::Legacy {
-    // Older readers accepted an "empty" stack (zero id or zero count)
-    // with other fields still populated, and compared signed zeros by value.
-    ItemStack stack;
-    double last_dy;
-    float yaw;
+struct Entity::Extra {
+    // Older readers accepted a logically empty stack with extra
+    // metadata and negative zero in inactive motion fields.
+    struct Retained {
+        ItemStack stack;
+        double last_dy;
+        float yaw;
+        std::optional<contracts::PlayerKey> recipient{};
+    };
+    using Effects = std::vector<effects::Effect>;
+    struct Animal { Effects effects; AnimalFractions fractions; };
+    std::variant<Retained, Animal> value;
 };
+
+std::optional<contracts::PlayerKey> Entity::item_owner() const noexcept {
+    if (kind != EntityKind::item || !extra_) return {};
+    const auto* kept = std::get_if<Extra::Retained>(&extra_->value);
+    return kept ? kept->recipient : std::nullopt;
+}
+
+bool Entity::set_item_owner(std::optional<contracts::PlayerKey> recipient) {
+    if (kind != EntityKind::item || !matches_kind() || recipient == contracts::PlayerKey{}) return false;
+    if (recipient == item_owner()) return true;
+    const auto dy = saved_last_dy();
+    const auto yaw = saved_yaw();
+    if (recipient || std::signbit(dy) || std::signbit(yaw))
+        extra_ = std::make_shared<Extra>(Extra::Retained{{}, dy, yaw, recipient});
+    else extra_.reset();
+    return true;
+}
+
+namespace {
+// Fractional hits need nonzero source and injury fields. Keep live
+// animals strictly below the death sentinel even for very small HP.
+std::uint8_t injury_code(float maximum, float hp) noexcept {
+    if (hp == maximum) return 0;
+    return static_cast<std::uint8_t>(std::max(1.f, maximum - std::ceil(hp)));
+}
+std::uint8_t impact_code(float hit) noexcept {
+    if (!hit) return 0;
+    return static_cast<std::uint8_t>(std::max(1.f, std::floor(hit)));
+}
+bool bounded(float n, float limit) noexcept {
+    return n >= 0 && n <= limit && !std::signbit(n);
+}
+} // namespace
+
+bool AnimalFractions::valid(EntityKind kind, AnimalInjury injury) const noexcept {
+    if (!present()) return true;
+    const float limit = static_cast<float>(AnimalInjury::maximum(kind));
+    if (!limit || !bounded(remaining, limit) || !bounded(previous, limit)) return false;
+    if (remaining && (remaining == std::floor(remaining) || injury_code(limit, remaining) != injury.damage ||
+                      (!injury.landed && !injury.arrow_damage))) return false;
+    if (previous && (previous == std::floor(previous) || impact_code(previous) != injury.arrow_damage)) return false;
+    return true;
+}
+
+const std::vector<effects::Effect>& Entity::animal_effects() const noexcept {
+    static const Extra::Effects empty;
+    const auto* data = extra_ ? std::get_if<Extra::Animal>(&extra_->value) : nullptr;
+    return data ? data->effects : empty;
+}
+
+AnimalFractions Entity::animal_fractions() const noexcept {
+    const auto* data = extra_ ? std::get_if<Extra::Animal>(&extra_->value) : nullptr;
+    return data ? data->fractions : AnimalFractions{};
+}
+
+float Entity::animal_health() const noexcept {
+    if (!animal_species(kind) || !matches_kind()) return 0;
+    if (const auto hp = animal_fractions().remaining) return hp;
+    return static_cast<float>(AnimalInjury::maximum(kind)) - animal().injury.damage;
+}
+
+float Entity::animal_last_hit() const noexcept {
+    if (!animal_species(kind) || !matches_kind()) return 0;
+    if (const auto prior = animal_fractions().previous) return prior;
+    return static_cast<float>(animal().injury.arrow_damage);
+}
+
+void Entity::keep_animal_extra(AnimalFractions fractions, std::vector<effects::Effect> list) {
+    if (list.empty() && !fractions.present()) extra_.reset();
+    else extra_ = std::make_shared<Extra>(Extra::Animal{std::move(list), fractions});
+}
+
+bool Entity::set_animal_effects(std::vector<effects::Effect> list) {
+    if (!matches_kind() || !animal_species(kind) || !living::valid_effects(list) ||
+        (!list.empty() && !animal().injury.active())) return false;
+    keep_animal_extra(animal_fractions(), std::move(list));
+    return true;
+}
+
+bool Entity::set_animal_health(float hp, float last) {
+    if (!animal_species(kind) || !matches_kind()) return false;
+    const float limit = static_cast<float>(AnimalInjury::maximum(kind));
+    if (!bounded(hp, limit) || !bounded(last, limit)) return false;
+    auto wound = animal().injury;
+    wound.damage = injury_code(limit, hp);
+    wound.arrow_damage = impact_code(last);
+    wound.recovered = wound.healing_required();
+    AnimalFractions f{hp == std::floor(hp) ? 0.f : hp, last == std::floor(last) ? 0.f : last};
+    if (!f.valid(kind, wound) || (last && wound.landed)) return false;
+    if (f != animal_fractions()) keep_animal_extra(f, animal_effects());
+    animal().injury = wound;
+    return true;
+}
+
+bool Entity::set_animal_extra(AnimalFractions f, std::vector<effects::Effect> list) {
+    if (!matches_kind() || !animal_species(kind) || !f.valid(kind, animal().injury) ||
+        !living::valid_effects(list) || (!list.empty() && !animal().injury.active())) return false;
+    keep_animal_extra(f, std::move(list));
+    return true;
+}
 
 namespace {
 constexpr std::size_t slot(EntityKind kind) { return static_cast<std::size_t>(kind) - 1; }
@@ -761,18 +1163,29 @@ auto& animal_payload(EntityKind kind, auto& payload) {
     case EntityKind::chicken: return std::get<slot(EntityKind::chicken)>(payload);
     case EntityKind::cow: return std::get<slot(EntityKind::cow)>(payload);
     case EntityKind::sheep: return std::get<slot(EntityKind::sheep)>(payload);
+    case EntityKind::pig: return std::get<slot(EntityKind::pig)>(payload);
     default: throw std::bad_variant_access{};
     }
 }
 
 bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& payload) {
-    if (payload.injury.active() && payload.activity.origin != animal::BreedOrigin::born && !payload.activity.walking()) return false;
+    if (!payload.valid_chicken_data(kind)) return false;
+    if (!payload.valid_snow_contact(kind, e.velocity)) return false;
+    if (payload.fixed_profile()) {
+        if ((payload.injury.active() || payload.timers.arrow_fire) && !payload.fixed_wound()) return false;
+        if (!payload.injury.valid(kind) || payload.timers.arrow_fire > 100) return false;
+    }
+    if (payload.timers.grazing && payload.activity.origin == animal::BreedOrigin::stationary) return false;
+    if (payload.wool_color && (kind != EntityKind::sheep || payload.wool_color > 15)) return false;
+    if (payload.sheared && (kind != EntityKind::sheep || payload.timers.age < 0)) return false;
+    if (payload.food_follow.present() && !payload.activity.walking()) return false;
     if (payload.activity != animal::BreedActivity{}) {
         e.kind = kind; // During decode the header still has the old variant.
         return animal::valid_breeding_activity(e, payload);
     }
     const auto species = *animal_species(kind);
-    return payload.no_gravity && e.seeded && e.velocity == Vec3{} && !e.piston_tick && e.piston_push == Vec3{} &&
+    const bool motion = payload.fixed_motion() ? valid_velocity(e.velocity) : e.velocity == Vec3{};
+    return payload.no_gravity && e.seeded && motion && !e.piston_tick && e.piston_push == Vec3{} &&
            e.fall_distance == 0 && animal::valid({species, payload.timers, e.own_random});
 }
 } // namespace
@@ -787,39 +1200,47 @@ void Entity::set_kind(EntityKind k) {
     case EntityKind::primed_tnt: payload_.emplace<TntPayload>(); break;
     case EntityKind::arrow: payload_.emplace<ArrowPayload>(); break;
     case EntityKind::snowball: payload_.emplace<SnowballPayload>(); break;
+    case EntityKind::egg: payload_.emplace<EggPayload>(); break;
+    case EntityKind::experience_bottle: payload_.emplace<ExperienceBottlePayload>(); break;
+    case EntityKind::ender_pearl: payload_.emplace<EnderPearlPayload>(); break;
+    case EntityKind::endermite: payload_.emplace<EndermitePayload>(); break;
     case EntityKind::minecart: payload_.emplace<MinecartPayload>(); break;
     case EntityKind::boat: payload_.emplace<BoatPayload>(); break;
     case EntityKind::experience_orb: payload_.emplace<OrbPayload>(); break;
     case EntityKind::chicken: payload_.emplace<slot(EntityKind::chicken)>(); break;
     case EntityKind::cow: payload_.emplace<slot(EntityKind::cow)>(); break;
     case EntityKind::sheep: payload_.emplace<slot(EntityKind::sheep)>(); break;
+    case EntityKind::pig: payload_.emplace<slot(EntityKind::pig)>(); break;
     default: throw std::invalid_argument("entity kind");
     }
     kind = k;
-    legacy_.reset();
+    extra_.reset();
 }
 
 const ItemStack& Entity::saved_stack() const {
     static const ItemStack empty;
     if (kind == EntityKind::item) return item().stack;
-    return legacy_ ? legacy_->stack : empty;
+    const auto* inactive = extra_ ? std::get_if<Extra::Retained>(&extra_->value) : nullptr;
+    return inactive ? inactive->stack : empty;
 }
 
 double Entity::saved_last_dy() const {
     if (kind == EntityKind::boat) return boat().last_dy;
-    return legacy_ ? legacy_->last_dy : 0.0;
+    const auto* inactive = extra_ ? std::get_if<Extra::Retained>(&extra_->value) : nullptr;
+    return inactive ? inactive->last_dy : 0.0;
 }
 
 float Entity::saved_yaw() const {
     if (kind == EntityKind::minecart) return minecart().yaw;
-    return legacy_ ? legacy_->yaw : 0.0f;
+    const auto* inactive = extra_ ? std::get_if<Extra::Retained>(&extra_->value) : nullptr;
+    return inactive ? inactive->yaw : 0.0f;
 }
 
 bool Entity::operator==(const Entity& b) const {
     if (static_cast<const EntityHeader&>(*this) != static_cast<const EntityHeader&>(b)) return false;
     if (!matches_kind() || !b.matches_kind()) return payload_ == b.payload_;
     return entity_descriptor(kind)->equal_payload(*this, b)
-        && ((!legacy_ && !b.legacy_) || saved_stack() == b.saved_stack());
+        && ((!extra_ && !b.extra_) || saved_stack() == b.saved_stack());
 }
 
 EntityFields Entity::fields() const {
@@ -838,6 +1259,7 @@ EntityFields Entity::fields() const {
         f.command_summon = item().command_summon;
         f.item_portal = item().portal;
         f.item_no_gravity = item().no_gravity;
+        f.item_owner = item_owner();
         break;
     case EntityKind::experience_orb:
         f.experience = orb().experience;
@@ -854,8 +1276,20 @@ EntityFields Entity::fields() const {
         f.in_ground = arrow().in_ground;
         f.life = arrow().life;
         f.fire = arrow().fire;
+        f.player_arrow = arrow().shot;
         break;
-    case EntityKind::snowball: break;
+    case EntityKind::snowball: f.player_snowball = snowball().thrown; break;
+    case EntityKind::egg: f.player_egg = egg().thrown; break;
+    case EntityKind::endermite: f.endermite = endermite(); break;
+    case EntityKind::ender_pearl:
+        f.player_pearl = ender_pearl().thrown;
+        f.in_water = ender_pearl().in_water;
+        f.pearl_ticket_delay = ender_pearl().ticket_delay;
+        break;
+    case EntityKind::experience_bottle:
+        f.player_bottle = experience_bottle().thrown;
+        f.in_water = experience_bottle().in_water;
+        break;
     case EntityKind::minecart:
         f.in_water = minecart().in_water;
         f.flipped = minecart().flipped;
@@ -864,8 +1298,10 @@ EntityFields Entity::fields() const {
         f.variant = boat().variant;
         f.status = boat().status;
         break;
-    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
+    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep: case EntityKind::pig:
         f.animal = animal();
+        f.animal_effects = animal_effects();
+        f.animal_fractions = animal_fractions();
         break;
     }
     return f;
@@ -876,7 +1312,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     Entity next(k);
     switch (k) {
     case EntityKind::item:
-        if (!f.item_portal.valid()) return false;
+        if (!f.item_portal.valid() || !next.set_item_owner(f.item_owner)) return false;
         next.item() = {f.stack, f.age, f.health, f.fire, f.pickup_delay, f.item_rotation, f.command_summon};
         next.item().portal = f.item_portal;
         next.item().no_gravity = f.item_no_gravity;
@@ -884,15 +1320,42 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     case EntityKind::experience_orb: next.orb() = {f.experience, f.orbs, f.age, f.health}; break;
     case EntityKind::falling_block: next.falling() = {f.carried, f.fall_time}; break;
     case EntityKind::primed_tnt: next.tnt() = {f.fuse}; break;
-    case EntityKind::arrow: next.arrow() = {f.in_ground, f.life, f.fire}; break;
-    case EntityKind::snowball: break;
+    case EntityKind::arrow: next.arrow() = {f.in_ground, f.life, f.fire, f.player_arrow}; break;
+    case EntityKind::snowball:
+        next.snowball().thrown = f.player_snowball;
+        if (f.player_snowball && entity_payload_fault(next)) return false;
+        break;
+    case EntityKind::endermite:
+        if (!f.endermite || f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
+        next.endermite() = *f.endermite;
+        if (entity_payload_fault(next)) return false;
+        break;
+    case EntityKind::ender_pearl:
+        if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
+        next.ender_pearl().thrown = f.player_pearl;
+        next.ender_pearl().in_water = f.in_water;
+        next.ender_pearl().ticket_delay = f.pearl_ticket_delay;
+        if (entity_payload_fault(next)) return false;
+        break;
+    case EntityKind::experience_bottle:
+        if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
+        next.experience_bottle().thrown = f.player_bottle;
+        next.experience_bottle().in_water = f.in_water;
+        if (entity_payload_fault(next)) return false;
+        break;
+    case EntityKind::egg:
+        if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
+        next.egg().thrown = f.player_egg;
+        if (entity_payload_fault(next)) return false;
+        break;
     case EntityKind::minecart: next.minecart() = {f.in_water, f.yaw, f.flipped}; break;
     case EntityKind::boat: next.boat() = {f.variant, f.status, f.last_dy}; break;
-    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
+    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep: case EntityKind::pig:
         if (!f.animal || !valid_animal_record(*this, k, *f.animal)) return false;
         // These records have no legacy encodings with inactive metadata.
         if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.animal() = *f.animal;
+        if (!next.set_animal_extra(f.animal_fractions, f.animal_effects)) return false;
         break;
     }
     // An inactive stack with actual contents or a nonzero foreign field
@@ -903,14 +1366,45 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     if ((k != EntityKind::item && f.stack != ItemStack{}) ||
         (k != EntityKind::boat && std::signbit(f.last_dy)) ||
         (k != EntityKind::minecart && std::signbit(f.yaw))) {
-        next.legacy_ = std::make_shared<Legacy>(k == EntityKind::item ? ItemStack{} : f.stack,
-                                               k == EntityKind::boat ? 0.0 : f.last_dy,
-                                               k == EntityKind::minecart ? 0.0f : f.yaw);
+        next.extra_ = std::make_shared<Extra>(Extra::Retained{
+            k == EntityKind::item ? ItemStack{} : f.stack,
+            k == EntityKind::boat ? 0.0 : f.last_dy,
+            k == EntityKind::minecart ? 0.0f : f.yaw, f.item_owner});
     }
     kind = k;
     payload_ = std::move(next.payload_);
-    legacy_ = std::move(next.legacy_);
+    extra_ = std::move(next.extra_);
     return true;
+}
+
+bool Entity::supports_endermite(const contracts::VersionBundle& bundle) const noexcept {
+    return kind != EntityKind::endermite || (matches_kind() && bundle.rules && bundle.rules->id == contracts::portal_rules &&
+                                            (bundle.protocol == 769 || bundle.protocol == 772));
+}
+
+bool Entity::supports_pearl(const contracts::VersionBundle& bundle) const noexcept {
+    if (kind != EntityKind::ender_pearl) return true;
+    if (!matches_kind() || !ender_pearl().thrown || !bundle.rules || bundle.rules->id != contracts::portal_rules ||
+        (bundle.protocol != 769 && bundle.protocol != 772)) return false;
+    const auto& patch = ender_pearl().thrown->projectile.components;
+    return patch.empty() || patch.protocol() == bundle.protocol;
+}
+
+bool Entity::supports_bottle(const contracts::VersionBundle& bundle) const noexcept {
+    if (kind != EntityKind::experience_bottle) return true;
+    if (!matches_kind() || !experience_bottle().thrown || !bundle.rules || bundle.rules->id != contracts::portal_rules ||
+        (bundle.protocol != 769 && bundle.protocol != 772)) return false;
+    const auto& patch = experience_bottle().thrown->projectile.components;
+    return patch.empty() || patch.protocol() == bundle.protocol;
+}
+
+bool Entity::supports_egg(const contracts::VersionBundle& bundle) const noexcept {
+    if (kind != EntityKind::egg) return true;
+    if (!matches_kind() || !egg().thrown || !bundle.rules || bundle.rules->id != contracts::portal_rules ||
+        (bundle.protocol != 769 && bundle.protocol != 772)) return false;
+    const auto& stack = egg().thrown->projectile;
+    return (stack.empty() || throwable_egg(stack.item, bundle.protocol)) &&
+           (stack.components.empty() || stack.components.protocol() == bundle.protocol);
 }
 
 std::optional<std::string_view> entity_payload_fault(const Entity& e) {
@@ -948,6 +1442,17 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         break;
     case EntityKind::arrow: {
         const auto& a = e.arrow();
+        if (const auto& shot = a.shot) {
+            const auto& ammo = shot->projectile;
+            if (ammo != contracts::ItemStack{} &&
+                (ammo.count != 1 || ammo.damage ||
+                 (ammo.item != items::spectral_arrow && ammo.item != items::tipped_arrow &&
+                  !(ammo.item == items::arrow && !ammo.components.empty())) ||
+                 (!ammo.components.empty() && ammo.components.protocol() != 769 && ammo.components.protocol() != 772)))
+                return "arrow ammunition";
+            if (shot->owner == contracts::PlayerKey{} || shot->shake > 7 ||
+                !(std::abs(shot->yaw) <= 360.f && std::abs(shot->pitch) <= 90.f)) return "player arrow state";
+        }
         if (a.life < 0 || a.life > 32767 || a.fire < -32768 || a.fire > 32767) return "arrow state";
         break;
     }
@@ -966,9 +1471,61 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     case EntityKind::minecart:
         if (!std::isfinite(e.minecart().yaw) || std::abs(e.minecart().yaw) >= 360.0f) return "minecart yaw";
         break;
-    case EntityKind::snowball: break;
-    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep:
+    case EntityKind::endermite: {
+        const auto& m = e.endermite();
+        if (m.lifetime >= EndermitePayload::expires) return "endermite lifetime";
+        if (!std::isfinite(m.yaw) || !std::isfinite(m.head_yaw) || !(std::abs(m.pitch) <= 90.f))
+            return "endermite rotation";
+        if (!(m.health >= 0.f && m.health <= 8.f) || std::signbit(m.health) ||
+            m.hurt_time > 10 || m.death_time >= 20 || (m.death_time && m.health > 0.f))
+            return "endermite injury";
+        break;
+    }
+    case EntityKind::ender_pearl:
+    case EntityKind::experience_bottle: {
+        const bool pearl = e.kind == EntityKind::ender_pearl;
+        if (pearl && e.ender_pearl().ticket_delay > EnderPearlPayload::renew_after)
+            return "player pearl ticket";
+        const auto& shot = pearl ? e.ender_pearl().thrown : e.experience_bottle().thrown;
+        if (!shot || shot->owner == contracts::PlayerKey{} ||
+            !(std::abs(shot->yaw) <= 360.f && std::abs(shot->pitch) <= 90.f))
+            return pearl ? "player pearl state" : "player bottle state";
+        const auto& stack = shot->projectile;
+        if (stack == contracts::ItemStack{}) break;
+        if (stack.item != (pearl ? items::ender_pearl : items::experience_bottle) ||
+            stack.count != 1 || stack.damage || stack.components.empty() ||
+            (stack.components.protocol() != 769 && stack.components.protocol() != 772))
+            return pearl ? "thrown ender pearl item" : "thrown experience bottle item";
+        break;
+    }
+    case EntityKind::egg: {
+        const auto& thrown = e.egg().thrown;
+        if (!thrown || thrown->owner == contracts::PlayerKey{} ||
+            !(std::abs(thrown->yaw) <= 360.f && std::abs(thrown->pitch) <= 90.f)) return "player egg state";
+        const auto& stack = thrown->projectile;
+        if (stack == contracts::ItemStack{}) break;
+        const bool plain = stack.item == items::egg;
+        if (stack.count != 1 || stack.damage || !egg_item(stack.item) ||
+            (plain && stack.components.empty()) ||
+            (!stack.components.empty() && stack.components.protocol() != 772 &&
+             !(plain && stack.components.protocol() == 769))) return "thrown egg item";
+        break;
+    }
+    case EntityKind::snowball:
+        if (const auto& ball = e.snowball().thrown) {
+            const auto& stack = ball->projectile;
+            if (stack != contracts::ItemStack{} &&
+                (stack.item != items::snowball || stack.count != 1 || stack.damage || stack.components.empty() ||
+                 (stack.components.protocol() != 769 && stack.components.protocol() != 772)))
+                return "thrown snowball item";
+            if (ball->owner == contracts::PlayerKey{} ||
+                !(std::abs(ball->yaw) <= 360.f && std::abs(ball->pitch) <= 90.f)) return "player snowball state";
+        }
+        break;
+    case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep: case EntityKind::pig:
         if (!valid_animal_record(e, e.kind, e.animal())) return "stationary animal state";
+        if (!e.animal_fractions().valid(e.kind, e.animal().injury)) return "fractional animal health";
+        if (!e.animal_effects().empty() && !e.animal().injury.active()) return "unattached animal effects";
         break;
     }
     return std::nullopt;

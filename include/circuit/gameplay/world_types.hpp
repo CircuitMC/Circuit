@@ -43,6 +43,8 @@ using contracts::ItemStack;
 using contracts::Tick;
 using contracts::TickList;
 
+[[nodiscard]] bool is_passive_spawner(BlockState state) noexcept;
+
 struct BlockEntity {
     BlockType kind{};
     std::uint64_t order{}; // Creation order; also the block-entity tick order.
@@ -82,6 +84,10 @@ struct BlockEntity {
     // of its own, kept as the target version saves it (network NBT, without
     // the position) and never interpreted.
     contracts::Blob saved{};
+    // An active spawner has structured state only. Never interpret an
+    // opaque block entity from a previous history as this profile.
+    std::optional<contracts::PassiveSpawner> spawner{};
+    [[nodiscard]] bool valid_spawner() const;
     bool operator==(const BlockEntity&) const = default;
 
     [[nodiscard]] static std::int16_t initial_cooldown(BlockType type, const contracts::VersionBundle& bundle) noexcept {
@@ -117,15 +123,17 @@ inline constexpr double max_entity_speed = 64.0;
 // Stable save tags. An entity record can exist before its tick is enabled.
 enum class EntityKind : std::uint8_t {
     item = 1, falling_block = 2, primed_tnt = 3, arrow = 4, snowball = 5, minecart = 6, boat = 7, experience_orb = 8,
-    chicken = 9, cow = 10, sheep = 11,
+    chicken = 9, cow = 10, sheep = 11, pig = 12, egg = 13, experience_bottle = 14, ender_pearl = 15,
+    endermite = 16,
 };
-inline constexpr std::uint8_t entity_kind_count = 12; // kinds are 1 to entity_kind_count - 1
+inline constexpr std::uint8_t entity_kind_count = 17; // kinds are 1 to entity_kind_count - 1
 
 [[nodiscard]] constexpr std::optional<contracts::AnimalSpecies> animal_species(EntityKind kind) noexcept {
     switch (kind) {
     case EntityKind::chicken: return contracts::AnimalSpecies::chicken;
     case EntityKind::cow: return contracts::AnimalSpecies::cow;
     case EntityKind::sheep: return contracts::AnimalSpecies::sheep;
+    case EntityKind::pig: return contracts::AnimalSpecies::pig;
     default: return std::nullopt;
     }
 }
@@ -135,6 +143,7 @@ inline constexpr std::uint8_t entity_kind_count = 12; // kinds are 1 to entity_k
     case contracts::AnimalSpecies::chicken: return EntityKind::chicken;
     case contracts::AnimalSpecies::cow: return EntityKind::cow;
     case contracts::AnimalSpecies::sheep: return EntityKind::sheep;
+    case contracts::AnimalSpecies::pig: return EntityKind::pig;
     }
     return std::nullopt;
 }
@@ -154,7 +163,7 @@ inline constexpr std::int32_t item_health = 5;
 // Experience orbs go at age 6000 too, and have 5 health as items do.
 inline constexpr std::int32_t orb_despawn_age = 6000;
 
-// Shared by all eight records, including saved and returning entities.
+// Shared by all records, including saved and returning entities.
 struct EntityHeader {
     EntityId id;
     entity::Uuid uuid{}; // zero only in worlds without persistent identities
@@ -260,13 +269,70 @@ struct TntPayload {
     std::int32_t fuse{};
     bool operator==(const TntPayload&) const = default;
 };
+// Only bow arrows carry this state. The owner is a persistent player
+// identity, never a connection or the observer's entity number.
+struct PlayerArrow {
+    contracts::PlayerKey owner;
+    bool creative_only{};
+    bool critical{};
+    std::uint8_t shake{};
+    float yaw{}, pitch{};
+    bool left_owner{};
+    std::uint8_t power{}, punch{};
+    // An empty stack is the original ordinary arrow. Store a single
+    // recoverable item for other ammunition, including its components.
+    contracts::ItemStack projectile{};
+    bool operator==(const PlayerArrow&) const = default;
+};
 struct ArrowPayload {
     bool in_ground{};
     std::int32_t life{}, fire{};
+    std::optional<PlayerArrow> shot{};
     bool operator==(const ArrowPayload&) const = default;
 };
+// A throw uses the persistent shooter identity. Dispensers and earlier
+// records carry no throw, so their existing projectile behavior is separate.
+struct SnowballThrow {
+    contracts::PlayerKey owner;
+    float yaw{}, pitch{};
+    bool left_owner{};
+    contracts::ItemStack projectile{}; // empty for an ordinary snowball
+    bool operator==(const SnowballThrow&) const = default;
+};
 struct SnowballPayload {
+    std::optional<SnowballThrow> thrown{};
     bool operator==(const SnowballPayload&) const = default;
+};
+struct EggPayload {
+    // The throw keeps its own launch and hatch stream in EntityHeader.
+    // Empty projectile means a plain, unmodified egg.
+    std::optional<SnowballThrow> thrown{};
+    bool operator==(const EggPayload&) const = default;
+};
+struct ExperienceBottlePayload {
+    // Empty projectile means a single ordinary bottle. The entity's
+    // own stream survives flight and supplies the yield at contact.
+    std::optional<SnowballThrow> thrown{};
+    bool in_water{}; // at the end of the preceding turn
+    bool operator==(const ExperienceBottlePayload&) const = default;
+};
+struct EnderPearlPayload {
+    // The owner is a persistent player key, even after the player
+    // changes levels. An empty item denotes an ordinary pearl.
+    std::optional<SnowballThrow> thrown{};
+    bool in_water{};
+    // Turns until renewal in this chunk. Zero requests a new ticket.
+    static constexpr std::uint8_t renew_after = 39;
+    std::uint8_t ticket_delay{};
+    bool operator==(const EnderPearlPayload&) const = default;
+};
+// A pearl-born endermite ages independently of the runtime ID.
+struct EndermitePayload {
+    static constexpr std::uint16_t expires = 2400;
+    float yaw{}, pitch{}, head_yaw{}, health{8.f};
+    std::uint16_t lifetime{};
+    std::uint8_t hurt_time{}, death_time{};
+    bool operator==(const EndermitePayload&) const = default;
 };
 struct MinecartPayload {
     bool in_water{};
@@ -280,37 +346,85 @@ struct BoatPayload {
     bool operator==(const BoatPayload&) const = default;
 };
 
-// The observed void hazard deals four points per hit, with the final
-// hit limited by the animal's remaining health. Countdown fields are
-// stored after a turn, including the turn on which a hit occurred.
+// A void hit precedes the age and injury clocks. A ground impact
+// happens after them and can leave a dying animal at death time zero.
+// Keep the source even after the transient timers expire.
 struct AnimalInjury {
     std::uint8_t damage{}, hurt_time{}, death_time{};
+    bool landed : 1 {};
+    // A nonzero loss identifies an arrow wound. Persist the amount
+    // separately from cumulative injury during the hurt window.
+    std::uint8_t arrow_damage : 6 {};
+    // Healing can leave a live hurt window or residual motion even
+    // after an arrow loss or a later landing has been healed.
+    bool recovered : 1 {};
 
-    [[nodiscard]] constexpr bool active() const noexcept { return damage || hurt_time || death_time; }
+    [[nodiscard]] constexpr bool healing_required() const noexcept {
+        return arrow_damage > damage || (landed && !damage);
+    }
+    [[nodiscard]] constexpr bool active() const noexcept {
+        return damage || hurt_time || death_time || landed || arrow_damage || recovered;
+    }
     [[nodiscard]] static constexpr unsigned maximum(EntityKind kind) noexcept {
         switch (kind) {
+        case EntityKind::pig:
         case EntityKind::cow: return 10;
         case EntityKind::sheep: return 8;
         case EntityKind::chicken: return 4;
         default: return 0;
         }
     }
+    [[nodiscard]] constexpr bool dead(EntityKind kind) const noexcept {
+        return damage && damage == maximum(kind);
+    }
     [[nodiscard]] constexpr bool valid(EntityKind kind) const noexcept {
         const auto limit = maximum(kind);
-        if (!limit || damage > limit || hurt_time > 9 || death_time > 19) return false;
+        if (arrow_damage && (landed || arrow_damage > limit)) return false;
+        if (recovered != healing_required()) return false;
+        const bool impact = landed || arrow_damage;
+        if (!limit || damage > limit || hurt_time > (impact ? 10 : 9) || death_time > 19) return false;
+        if (landed && kind == EntityKind::chicken) return false;
+        // A stronger arrow within the same window can finish the
+        // animal without resetting its original hurt countdown.
+        if (damage == limit && arrow_damage)
+            return (death_time || hurt_time) && hurt_time <= (death_time < 10 ? 10 - death_time : 0);
         if (damage == limit)
-            return death_time && hurt_time == (death_time < 10 ? 10 - death_time : 0);
-        return !death_time && damage % 4 == 0 && (damage || !hurt_time);
+            return (death_time || impact) && hurt_time == (death_time < 10 ? 10 - death_time : 0);
+        return !death_time && (impact || damage % 4 == 0) && (damage || recovered || !hurt_time);
     }
     bool operator==(const AnimalInjury&) const = default;
 };
 
+// Independent of the mate UUID, love cause and courtship duration.
+// Each active turn resolves a live player again.
+struct FoodFollow {
+    bool active{};
+    std::uint8_t cooldown{};
+    std::uint8_t waypoint{};
+    [[nodiscard]] constexpr bool present() const noexcept { return active || cooldown || waypoint; }
+    bool operator==(const FoodFollow&) const = default;
+};
+
 // Kind gives the species. The entity header owns the random stream.
+// Stable save values, independent of the client registry order.
+enum class ChickenVariant : std::uint8_t { temperate, warm, cold };
+
 struct AnimalPayload {
     animal::Timers timers;
-    bool no_gravity{};
-    AnimalInjury injury{}; // fits the gap before forced_age
+    AnimalInjury injury{};
     std::int32_t forced_age{};
+    FoodFollow food_follow{};
+    // In memory only. The two wire flags remain independent booleans.
+    bool no_gravity : 1 {};
+    bool sheared : 1 {}; // Adult sheep only.
+    // A checked dye index. Keep invalid 16..63 distinguishable in
+    // memory and check the full byte before assigning it on input.
+    std::uint8_t wool_color : 6 {};
+    // A zero-loss impact has its own protection window. When it
+    // expires only a fixed body with residual motion needs a record.
+    std::optional<std::uint8_t> snow_contact{};
+    ChickenVariant chicken_variant{};
+    bool hatched{};
     // An explicitly stored all-zero UUID is distinct from an absent cause.
     std::optional<contracts::PlayerKey> love_cause{};
     animal::BreedActivity activity{};
@@ -318,9 +432,44 @@ struct AnimalPayload {
     constexpr AnimalPayload(animal::Timers counters, bool floating = false, std::int32_t growth = 0,
                             std::optional<contracts::PlayerKey> cause = {}, animal::BreedActivity brain = {},
                             AnimalInjury wound = {}) noexcept
-        : timers(counters), no_gravity(floating), injury(wound), forced_age(growth), love_cause(cause), activity(brain) {}
+        : timers(counters), injury(wound), forced_age(growth), no_gravity(floating), love_cause(cause), activity(brain) {}
     [[nodiscard]] bool has_feeding_data() const noexcept { return forced_age != 0 || love_cause.has_value(); }
+    [[nodiscard]] bool fixed_profile() const noexcept {
+        return activity.origin == animal::BreedOrigin::stationary ||
+               activity.origin == animal::BreedOrigin::controlled;
+    }
+    [[nodiscard]] bool fixed_wound() const noexcept { return fixed_profile() && injury.arrow_damage; }
+    [[nodiscard]] bool fixed_motion() const noexcept {
+        return fixed_profile() && (injury.arrow_damage || snow_contact);
+    }
+    [[nodiscard]] bool chicken_data() const noexcept {
+        return hatched || chicken_variant != ChickenVariant::temperate;
+    }
+    [[nodiscard]] bool valid_chicken_data(EntityKind kind) const noexcept {
+        return !chicken_data() || (kind == EntityKind::chicken && chicken_variant <= ChickenVariant::cold &&
+            (activity.origin == animal::BreedOrigin::born || activity.origin == animal::BreedOrigin::flock_born));
+    }
+    [[nodiscard]] bool valid_snow_contact(EntityKind kind, contracts::Vec3 velocity) const noexcept {
+        if (!snow_contact) return true;
+        if (injury.hurt_time || injury.dead(kind) || *snow_contact > 10) return false;
+        return *snow_contact || (fixed_profile() && !fixed_wound() && velocity != contracts::Vec3{});
+    }
     bool operator==(const AnimalPayload&) const = default;
+};
+
+// Positive zero means the corresponding ordinary injury field is
+// sufficient. The remaining health is stored directly: subtracting a
+// rounded loss from the maximum can lose small residual health.
+struct AnimalFractions {
+    float remaining{}, previous{};
+    [[nodiscard]] constexpr bool present() const noexcept {
+        return std::bit_cast<std::uint32_t>(remaining) || std::bit_cast<std::uint32_t>(previous);
+    }
+    [[nodiscard]] bool valid(EntityKind, AnimalInjury) const noexcept;
+    bool operator==(const AnimalFractions& b) const noexcept {
+        return std::bit_cast<std::uint32_t>(remaining) == std::bit_cast<std::uint32_t>(b.remaining) &&
+               std::bit_cast<std::uint32_t>(previous) == std::bit_cast<std::uint32_t>(b.previous);
+    }
 };
 
 // The flat checkpoint and digest projection. The versioned body interleaves
@@ -352,6 +501,7 @@ struct EntityFields {
     std::uint8_t variant{};
     std::uint8_t status{};
     double last_dy{};
+    // Bottles and pearls also use the in_water field for the next drag factor.
     // Minecarts: whether water held it at the end of its last tick (what its
     // next tick's motion follows; none before its first), its yaw in degrees
     // (which decides whether another minecart pushes it) and whether the yaw
@@ -364,6 +514,16 @@ struct EntityFields {
     bool command_summon{};
     ItemPortalState item_portal{};
     bool item_no_gravity{};
+    std::optional<contracts::PlayerKey> item_owner{};
+    std::optional<PlayerArrow> player_arrow{};
+    std::vector<effects::Effect> animal_effects{};
+    AnimalFractions animal_fractions{};
+    std::optional<SnowballThrow> player_snowball{};
+    std::optional<SnowballThrow> player_egg{};
+    std::optional<SnowballThrow> player_bottle{};
+    std::optional<SnowballThrow> player_pearl{};
+    std::uint8_t pearl_ticket_delay{};
+    std::optional<EndermitePayload> endermite{};
     bool operator==(const EntityFields&) const = default;
 };
 
@@ -392,18 +552,55 @@ struct Entity : EntityHeader {
     const ArrowPayload& arrow() const { return std::get<ArrowPayload>(payload_); }
     SnowballPayload& snowball() { return std::get<SnowballPayload>(payload_); }
     const SnowballPayload& snowball() const { return std::get<SnowballPayload>(payload_); }
+    EggPayload& egg() { return std::get<EggPayload>(payload_); }
+    const EggPayload& egg() const { return std::get<EggPayload>(payload_); }
+    ExperienceBottlePayload& experience_bottle() { return std::get<ExperienceBottlePayload>(payload_); }
+    const ExperienceBottlePayload& experience_bottle() const { return std::get<ExperienceBottlePayload>(payload_); }
+    EnderPearlPayload& ender_pearl() { return std::get<EnderPearlPayload>(payload_); }
+    const EnderPearlPayload& ender_pearl() const { return std::get<EnderPearlPayload>(payload_); }
+    EndermitePayload& endermite() { return std::get<EndermitePayload>(payload_); }
+    const EndermitePayload& endermite() const { return std::get<EndermitePayload>(payload_); }
     MinecartPayload& minecart() { return std::get<MinecartPayload>(payload_); }
     const MinecartPayload& minecart() const { return std::get<MinecartPayload>(payload_); }
     BoatPayload& boat() { return std::get<BoatPayload>(payload_); }
     const BoatPayload& boat() const { return std::get<BoatPayload>(payload_); }
     AnimalPayload& animal();
     const AnimalPayload& animal() const;
+    [[nodiscard]] const std::vector<effects::Effect>& animal_effects() const noexcept;
+    [[nodiscard]] bool set_animal_effects(std::vector<effects::Effect>);
+    [[nodiscard]] AnimalFractions animal_fractions() const noexcept;
+    [[nodiscard]] float animal_health() const noexcept;
+    [[nodiscard]] float animal_last_hit() const noexcept;
+    [[nodiscard]] bool set_animal_health(float remaining, float previous);
+    [[nodiscard]] bool set_animal_extra(AnimalFractions, std::vector<effects::Effect>);
+    // A pickup restriction names a persistent recipient, independent of
+    // the connection and of the entity that may have thrown this stack.
+    [[nodiscard]] std::optional<contracts::PlayerKey> item_owner() const noexcept;
+    [[nodiscard]] bool set_item_owner(std::optional<contracts::PlayerKey>);
 
     std::int32_t& health() { return kind == EntityKind::item ? item().health : orb().health; }
     [[nodiscard]] bool matches_kind() const noexcept { return payload_.index() + 1 == static_cast<unsigned>(kind); }
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
-        if (gravity_free_item()) return rules == contracts::portal_rules;
+        if (animal_fractions().present() && rules != contracts::portal_rules) return false;
+        if (!animal_effects().empty() && rules != contracts::portal_rules) return false;
+        if (kind == EntityKind::arrow && matches_kind() && arrow().shot && rules != contracts::portal_rules) return false;
+        if (kind == EntityKind::ender_pearl)
+            return rules == contracts::portal_rules && seeded && matches_kind() && ender_pearl().thrown.has_value();
+        if (kind == EntityKind::experience_bottle)
+            return rules == contracts::portal_rules && seeded && matches_kind() && experience_bottle().thrown.has_value();
+        if (kind == EntityKind::egg)
+            return rules == contracts::portal_rules && seeded && matches_kind() && egg().thrown.has_value();
+        if (kind == EntityKind::snowball && matches_kind() && snowball().thrown && rules != contracts::portal_rules) return false;
+        if (matches_kind() && animal_species(kind) && animal().snow_contact && rules != contracts::portal_rules)
+            return false;
+        if (matches_kind() && animal_species(kind) && animal().fixed_wound() && rules != contracts::portal_rules)
+            return false;
+        if (kind == EntityKind::pig && rules != contracts::portal_rules) return false;
+        if (kind == EntityKind::sheep && matches_kind() && (animal().sheared || animal().wool_color) &&
+            rules != contracts::portal_rules)
+            return false;
+        if (gravity_free_item() || item_owner()) return rules == contracts::portal_rules;
         return matches_kind() && !has_breeding_activity() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
                                   (contracts::has_player_rules(rules) && animal_species(kind)));
     }
@@ -422,6 +619,18 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool command_summoned_item() const noexcept {
         return kind == EntityKind::item && matches_kind() && item().command_summon;
     }
+    [[nodiscard]] bool supports_endermite(const contracts::VersionBundle&) const noexcept;
+    [[nodiscard]] bool supports_pearl(const contracts::VersionBundle&) const noexcept;
+    [[nodiscard]] bool supports_bottle(const contracts::VersionBundle&) const noexcept;
+    [[nodiscard]] bool supports_egg(const contracts::VersionBundle&) const noexcept;
+    [[nodiscard]] bool supports_chicken(const contracts::VersionBundle& bundle) const noexcept {
+        if (kind != EntityKind::chicken) return true;
+        if (!matches_kind()) return false;
+        if (!animal().chicken_data()) return true;
+        return bundle.rules && bundle.rules->id == contracts::portal_rules && animal().valid_chicken_data(kind) &&
+               (bundle.protocol == 772 || (bundle.protocol == 769 &&
+                                           animal().chicken_variant == ChickenVariant::temperate));
+    }
     [[nodiscard]] bool supports_item_origin(const contracts::VersionBundle& bundle) const noexcept {
         if (gravity_free_item())
             return (bundle.protocol == 769 || bundle.protocol == 772) &&
@@ -439,12 +648,14 @@ struct Entity : EntityHeader {
     bool operator==(const Entity&) const;
 
 private:
-    // Each stable kind owns its slot, including the three kinds that
+    // Each stable kind owns its slot, including the four kinds that
     // share a timer schema. Retagging a payload cannot change its species.
     std::variant<ItemPayload, FallingPayload, TntPayload, ArrowPayload, SnowballPayload, MinecartPayload,
-                 BoatPayload, OrbPayload, AnimalPayload, AnimalPayload, AnimalPayload> payload_;
-    struct Legacy;
-    std::shared_ptr<const Legacy> legacy_; // absent on canonical records
+                 BoatPayload, OrbPayload, AnimalPayload, AnimalPayload, AnimalPayload, AnimalPayload, EggPayload,
+                 ExperienceBottlePayload, EnderPearlPayload, EndermitePayload> payload_;
+    void keep_animal_extra(AnimalFractions, std::vector<effects::Effect>);
+    struct Extra;
+    std::shared_ptr<const Extra> extra_; // retained item data, legacy fields or active effects
 };
 
 class RuleContext;
@@ -483,6 +694,22 @@ inline constexpr std::array<std::string_view, 10> boat_types{"minecraft:oak_boat
 enum class RemovalReason : std::uint8_t {
     despawned = 1, fell_out_of_world = 2, picked_up = 3, command = 4, merged = 5, unloaded = 6, exploded = 7, hurt = 8,
     changed_dimension = 9
+};
+
+// A pearl is absent from every level while its owner is offline.
+// Player data owns the UUID. A later join supplies a fresh runtime ID
+// and starts a new water and chunk ticket history at the saved position.
+struct SavedPearl {
+    contracts::DimensionId dimension{};
+    entity::Uuid uuid{};
+    Vec3 position{}, velocity{};
+    std::uint64_t own_random{};
+    float yaw{}, pitch{};
+    bool left_owner{};
+    ItemStack projectile{};
+    [[nodiscard]] static SavedPearl save(const Entity&, contracts::DimensionId);
+    [[nodiscard]] Entity resume(contracts::PlayerKey, EntityId) const;
+    bool operator==(const SavedPearl&) const = default;
 };
 
 // A player's inventory in the simulation: the slots of the player's own window
@@ -561,9 +788,10 @@ struct PlayerInventory {
     // Persistent player rules retain an avatar even with no items or
     // connection. Its PlayerKey is the durable player UUID.
     std::optional<PlayerAvatar> avatar{};
+    std::vector<SavedPearl> pearls; // in original flight order
     [[nodiscard]] bool empty() const noexcept {
         const auto none = [](const ItemStack& s) { return s.empty(); };
-        return !avatar && cursor.empty() && drag_stage == 0 && std::ranges::all_of(slots, none) && std::ranges::all_of(table, none) && table_recipe == -1
+        return !avatar && pearls.empty() && cursor.empty() && drag_stage == 0 && std::ranges::all_of(slots, none) && std::ranges::all_of(table, none) && table_recipe == -1
             && std::ranges::all_of(cutter, none) && cutter_recipe == -1 && std::ranges::all_of(smith, none)
             && std::ranges::all_of(grind, none) && std::ranges::all_of(loom, none) && loom_pattern == -1
             && std::ranges::all_of(anvil, none) && anvil_name.empty() && anvil_cost == 0 && std::ranges::all_of(enchant, none)
@@ -673,6 +901,9 @@ public:
     contracts::Result<void> add(const contracts::AddTicket& command, contracts::DimensionId dimension, Tick now,
                                 const contracts::RuleLimits& limits);
     contracts::Result<void> remove(std::uint32_t id);
+    // A player pearl keeps its center active for the next 40 ticks.
+    // Further pearls in that chunk can extend the same ticket.
+    [[nodiscard]] bool hold_pearl(ChunkPos, contracts::DimensionId, Tick, const contracts::RuleLimits&);
     // Removes the level's tickets whose lifetime is over by `now`; returns their ids.
     std::vector<std::uint32_t> expire(Tick now, contracts::DimensionId dimension);
     // Restores a ticket as listed.
@@ -830,6 +1061,9 @@ struct LevelDump {
     std::vector<std::pair<std::string, RandomSequence>> sequences;
     bool operator==(const LevelDump&) const = default;
     [[nodiscard]] bool pending_hoppers_have_blocks() const;
+    // Detached columns have no level-wide block entity counter. During
+    // streaming saves, the caller checks the hosts in borrowed sections.
+    [[nodiscard]] bool valid_spawners(bool detached, bool borrowed) const;
 };
 
 // Canonical, storage-independent view of all simulation state, used to compare
@@ -862,9 +1096,14 @@ struct WorldDump {
     std::vector<MapData> maps; // ascending id
     ScoreSnapshot scores{}; // Global, independent of column residency.
     BossSnapshot bossbars{};
+    // Unset in histories that have never selected a default. Personal modes
+    // stay with the player and are not derived from this field on restore.
+    std::optional<std::uint8_t> default_game_mode{};
     bool operator==(const WorldDump&) const = default;
     // Also detect incomplete snapshots at boundaries that cannot keep UUIDs.
     [[nodiscard]] bool has_entity_identity() const;
+    [[nodiscard]] bool has_saved_pearls() const;
+    [[nodiscard]] bool valid_saved_pearls(const contracts::VersionBundle&) const;
     // A level's state; an empty one when the level has no column.
     [[nodiscard]] const LevelDump& level(contracts::DimensionId dimension) const;
     // The level's entry, added in order when absent.

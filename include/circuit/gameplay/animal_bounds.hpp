@@ -4,12 +4,25 @@
 
 namespace circuit::gameplay {
 
-// Both supported v15 Overworld profiles share this floor. A walking cow
-// below it requires a new marker before taking its first void damage.
+// The floor also selects the marker for a falling walking cow.
 inline constexpr std::int32_t legacy_walking_min_y = -64;
 
+[[nodiscard]] constexpr std::int32_t walking_floor(contracts::DimensionId level) noexcept {
+    return level == contracts::DimensionId::overworld ? legacy_walking_min_y : 0;
+}
+
+// Offspring may mature, follow food and breed in their own dimension.
+// This grants no new command, habitat or spawner origin.
+[[nodiscard]] constexpr bool breeding_host(EntityKind kind, animal::BreedOrigin origin,
+                                            contracts::DimensionId level) noexcept {
+    if (level == contracts::DimensionId::overworld) return true;
+    return contracts::valid_dimension(static_cast<std::uint8_t>(level)) &&
+           kind == EntityKind::chicken &&
+           (origin == animal::BreedOrigin::born || origin == animal::BreedOrigin::flock_born);
+}
+
 // An animal subject to gravity can fall below the terrain without leaving the horizontal
-// column. The v15 rule and primary dimension are verified at admission.
+// column. The v15 rule and origin are verified at admission.
 // Keep the regular restore safety bound and the old stationary interval.
 [[nodiscard]] inline bool valid_animal_height(const Entity& e, contracts::WorldShape shape) noexcept {
     if (shape.contains_position_y(e.position.y)) return true;

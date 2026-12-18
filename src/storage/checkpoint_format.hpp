@@ -34,6 +34,37 @@ constexpr std::int32_t column_biomes_format = 75;
 constexpr std::int32_t walking_injuries_format = 76;
 constexpr std::int32_t avatar_travel_format = 77;
 constexpr std::int32_t walking_flock_format = 78;
+constexpr std::int32_t pig_format = 79;
+constexpr std::int32_t food_follow_format = 80;
+constexpr std::int32_t player_spawn_format = 81;
+constexpr std::int32_t sheared_format = 82;
+constexpr std::int32_t grazing_format = 83;
+constexpr std::int32_t player_sleep_format = 84;
+constexpr std::int32_t landing_format = 85;
+constexpr std::int32_t wild_format = 86;
+constexpr std::int32_t spawner_format = 87;
+// The avatar payload already has a mode byte. Older readers must reject
+// the snapshot instead of mistaking an adventure player for a corrupt one.
+constexpr std::int32_t adventure_format = 88;
+constexpr std::int32_t default_mode_format = 89;
+constexpr std::int32_t player_arrow_format = 90;
+constexpr std::int32_t arrow_injury_format = 91;
+constexpr std::int32_t arrow_fire_format = 92;
+constexpr std::int32_t arrow_ammo_format = 93;
+constexpr std::int32_t fixed_wound_format = 94;
+constexpr std::int32_t animal_effect_format = 95;
+constexpr std::int32_t item_owner_format = 96;
+constexpr std::int32_t animal_fraction_format = 97;
+constexpr std::int32_t wool_color_format = 98;
+constexpr std::int32_t snowball_format = 99;
+constexpr std::int32_t snow_contact_format = 100;
+constexpr std::int32_t egg_format = 101;
+constexpr std::int32_t chicken_data_format = 102;
+constexpr std::int32_t animal_levels_format = 103;
+constexpr std::int32_t bottle_format = 104;
+constexpr std::int32_t pearl_format = 105;
+constexpr std::int32_t saved_pearls_format = 106;
+constexpr std::int32_t endermite_format = 107;
 
 // Version gates use the base beneath the optional markers.
 // Migration proofs must match the outermost version.
@@ -62,12 +93,70 @@ struct CheckpointFormat {
     bool walking_injuries{};
     bool avatar_travel{};
     bool walking_flock{};
+    bool pigs{};
+    bool food_follow{};
+    bool player_spawn{};
+    bool sheared{};
+    bool grazing{};
+    bool player_sleep{};
+    bool landing{};
+    bool wild{};
+    bool spawners{};
+    bool adventure{};
+    bool default_mode{};
+    bool player_arrows{};
+    bool arrow_injuries{};
+    bool arrow_fire{};
+    bool arrow_ammo{};
+    bool fixed_wounds{};
+    bool animal_effects{};
+    bool item_owners{};
+    bool animal_fractions{};
+    bool wool_colors{};
+    bool snowballs{};
+    bool snow_contact{};
+    bool eggs{};
+    bool chicken_data{};
+    bool animal_levels{};
+    bool bottles{};
+    bool pearls{};
+    bool saved_pearls{};
+    bool endermites{};
     [[nodiscard]] bool extended() const {
         return rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding
             || item_portals || cow_activity || item_no_gravity || item_return || tick_targets || scoreboard || bossbars || mobile_cows
-            || boss_order || sheep_activity || chicken_activity || nether_items || animal_injuries || column_biomes || walking_injuries || avatar_travel || walking_flock;
+            || boss_order || sheep_activity || chicken_activity || nether_items || animal_injuries || column_biomes || walking_injuries || avatar_travel || walking_flock || pigs || food_follow || player_spawn || sheared || grazing || player_sleep || landing || wild || spawners || adventure || default_mode || player_arrows || arrow_injuries || arrow_fire || arrow_ammo || fixed_wounds || animal_effects || item_owners || animal_fractions || wool_colors || snowballs || snow_contact || eggs || chicken_data || animal_levels || bottles || pearls || saved_pearls || endermites;
     }
     [[nodiscard]] std::int32_t wire() const {
+        if (endermites) return endermite_format;
+        if (saved_pearls) return saved_pearls_format;
+        if (pearls) return pearl_format;
+        if (bottles) return bottle_format;
+        if (animal_levels) return animal_levels_format;
+        if (chicken_data) return chicken_data_format;
+        if (eggs) return egg_format;
+        if (snow_contact) return snow_contact_format;
+        if (snowballs) return snowball_format;
+        if (wool_colors) return wool_color_format;
+        if (animal_fractions) return animal_fraction_format;
+        if (item_owners) return item_owner_format;
+        if (animal_effects) return animal_effect_format;
+        if (fixed_wounds) return fixed_wound_format;
+        if (arrow_ammo) return arrow_ammo_format;
+        if (arrow_fire) return arrow_fire_format;
+        if (arrow_injuries) return arrow_injury_format;
+        if (player_arrows) return player_arrow_format;
+        if (default_mode) return default_mode_format;
+        if (adventure) return adventure_format;
+        if (spawners) return spawner_format;
+        if (wild) return wild_format;
+        if (landing) return landing_format;
+        if (player_sleep) return player_sleep_format;
+        if (grazing) return grazing_format;
+        if (sheared) return sheared_format;
+        if (player_spawn) return player_spawn_format;
+        if (food_follow) return food_follow_format;
+        if (pigs) return pig_format;
         if (walking_flock) return walking_flock_format;
         if (avatar_travel) return avatar_travel_format;
         if (walking_injuries) return walking_injuries_format;
@@ -93,13 +182,29 @@ struct CheckpointFormat {
         return rotations ? rotation_format : base;
     }
     [[nodiscard]] bool valid() const {
+        if (arrow_ammo && !player_arrows) return false;
+        if (wild && !mobile_cows && !walking_flock && !pigs) return false;
+        if (fixed_wounds && (!animals || !arrow_injuries)) return false;
+        const bool moving = animal_injuries || walking_injuries || walking_flock || pigs;
+        if (animal_levels && !eggs && !chicken_activity) return false;
+        if (chicken_data && !chicken_activity) return false;
+        if (snow_contact && !animals) return false;
+        if (wool_colors && !animals) return false;
+        if (animal_fractions && (!animals || (!arrow_injuries && !landing))) return false;
+        if (animal_effects && (!animals || (!moving && !fixed_wounds))) return false;
+        if (landing && !moving) return false;
+        if ((arrow_injuries || arrow_fire) && !moving && !fixed_wounds) return false;
+        if (grazing && !sheep_activity) return false;
+        if (sheared && !animals) return false;
+        if ((player_spawn || player_sleep) && !avatar_travel) return false;
         if (animal_injuries && !cow_activity && !sheep_activity && !chicken_activity) return false;
+        if (food_follow && !pigs && !walking_flock && !mobile_cows) return false;
         if (walking_flock && !sheep_activity && !chicken_activity) return false;
         if (walking_injuries && !mobile_cows) return false;
         if (mobile_cows && !cow_activity) return false;
         if ((item_return || nether_items) && !item_portals) return false;
-        if ((feeding || cow_activity || sheep_activity || chicken_activity) && !animals) return false;
-        if (avatar_travel || column_biomes || animals || summoned_items || pending_hoppers || item_portals || item_no_gravity || tick_targets || scoreboard || bossbars || boss_order)
+        if ((feeding || cow_activity || sheep_activity || chicken_activity || pigs) && !animals) return false;
+        if (endermites || saved_pearls || pearls || bottles || eggs || snowballs || item_owners || arrow_fire || arrow_injuries || player_arrows || default_mode || adventure || spawners || avatar_travel || column_biomes || animals || summoned_items || pending_hoppers || item_portals || item_no_gravity || tick_targets || scoreboard || bossbars || boss_order)
             return base == player_format;
         return base >= (extended() ? legacy_format : 1) && base <= player_format;
     }

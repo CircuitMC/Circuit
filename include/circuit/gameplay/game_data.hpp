@@ -8,6 +8,7 @@
 #include <circuit/gameplay/recipes.hpp>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -123,6 +124,10 @@ struct GameData {
         std::vector<std::uint32_t> exclusive;
     };
     std::unordered_map<std::uint32_t, EnchantmentRules> enchantment_rules;
+    // Resolve named enchantments against the selected release's registry.
+    struct BowEnchantments {
+        std::optional<std::uint32_t> infinity, flame, power, punch;
+    } bow{};
     // What each enchantment does to players (by id): the slots it works in,
     // the attribute modifiers it gives there, the protection it adds and the
     // damage it keeps off.
@@ -230,6 +235,20 @@ struct GameData {
     // its potion's or its item's name; set by the server from the language
     // file of the official jar. Without it the rules name items by their id.
     std::function<std::string(const contracts::ItemStack&)> display_name;
+    // Resolved block tags from this pack stack, including empty tags.
+    // Entries are ascending internal block IDs, independent of wire order.
+    std::int32_t block_tag_protocol{};
+    std::map<std::string, std::vector<std::uint32_t>, std::less<>> block_tags;
+    // Effects in impact order, with durations already scaled for a
+    // projectile. An absent color leaves the default arrow appearance.
+    struct ArrowEffects {
+        ItemEffects effects;
+        std::optional<std::int32_t> color{};
+        // A marked stack may be consumed and still disallow recovery.
+        bool intangible{};
+    };
+    // No value for invalid ammunition or unsupported components.
+    std::function<std::optional<ArrowEffects>(const contracts::ItemStack&)> arrow_effects_of;
 };
 
 // A map's data by its id (null for an id no map has), for map extending:

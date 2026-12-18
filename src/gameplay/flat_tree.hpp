@@ -8,4 +8,8 @@ namespace circuit::gameplay::flat_detail {
 using TreePalette = std::array<BlockState, 8>;
 std::expected<TreePalette, std::string> tree_palette(const contracts::VersionBundle& bundle, const FlatTree& tree);
 
+// A complete shape before filtering random corners or clipping to a column.
+std::expected<FlatDecorations, std::string> tree_shape(
+    const contracts::VersionBundle&, std::span<const FlatLayer>, const FlatTree&);
+
 } // namespace circuit::gameplay::flat_detail

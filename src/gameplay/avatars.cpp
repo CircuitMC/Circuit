@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/avatars.hpp>
+#include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <utility>
@@ -71,12 +72,13 @@ bool PlayerPortalState::valid(contracts::DimensionId dim) const noexcept {
                                                     : nether_entry->y >= 0 && nether_entry->y < 256;
 }
 
-bool valid_avatars(const WorldDump& state, bool players, bool travel) {
+bool valid_avatars(const WorldDump& state, bool players, bool travel, bool adventure) {
     std::map<PlayerKey, const PlayerAvatar*> by_key;
     for (const auto& inv : state.players) {
         if (!inv.avatar) continue;
         if (!travel && inv.avatar->has_travel_data()) return false;
-        if (!players || inv.player == PlayerKey{} || !living::valid(*inv.avatar) ||
+        if (!players || inv.player == PlayerKey{} || !valid_player_mode(inv.avatar->game_mode, adventure) ||
+            !living::valid(*inv.avatar) ||
             !by_key.emplace(inv.player, &*inv.avatar).second) return false;
     }
     if (!players) return true;

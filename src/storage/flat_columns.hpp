@@ -6,7 +6,7 @@
 
 namespace circuit::storage::detail {
 
-// Versions 8 and 10 supplement a v5 or v6 tree with the observed canopy
+// Versions 8, 10 and 11 supplement a tree profile with the observed canopy
 // and pending block updates. Absent leaves are explicit air, never inferred.
 struct LeafOverlay {
     static constexpr std::size_t limit = std::size_t{1} << 18;
@@ -35,6 +35,8 @@ public:
     }
     void write(protocol::Writer&, std::span<const std::string> digests = {}) const;
 
+    static constexpr std::size_t max_records = std::size_t{1} << 18;
+    [[nodiscard]] static bool valid_empty(const gameplay::LevelDump::Chunk&, contracts::Tick now);
     [[nodiscard]] bool ordered(const gameplay::LevelDump& level) const;
     [[nodiscard]] bool matches(const gameplay::LevelDump& column, std::size_t count,
                                std::string* digest = nullptr, LeafOverlay* leaves = nullptr) const;
@@ -54,9 +56,12 @@ private:
     struct Grove {
         std::uint64_t seed;
         std::uint8_t algorithm;
+        std::int32_t rarity, attempts;
+        std::vector<gameplay::FlatTree::Count> choices;
         std::array<std::uint8_t, 7> fields;
         std::size_t bound;
         gameplay::FlatGrove generator;
+        std::uint32_t covered_leaf_target{};
     };
     Status compile_grove(const contracts::VersionBundle&, const gameplay::FlatTree&, std::uint64_t seed);
     gameplay::Terrain::Handle terrain_;

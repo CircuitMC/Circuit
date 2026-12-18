@@ -70,6 +70,9 @@ struct ImportOptions {
     // biome cells that differ from the selected overworld generator.
     // Requires v15 and a destination identity namespace.
     bool read_dimensions{};
+    // Activate simple passive spawners only on explicit v15 import.
+    // Other imports retain their uninterpreted block entity data.
+    bool read_passive_spawners{};
 };
 
 // Reported only by explicit single-experiment conversion. A report
