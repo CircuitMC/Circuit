@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "animal_internal.hpp"
+#include "item_travel.hpp"
 #include <limits>
 #include <stdexcept>
 #include <tuple>
@@ -534,6 +535,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     const bool changed_block = contracts::block_of(start) != contracts::block_of(p);
     if ((ticks % 40 == 0 || (changed_block && ticks % 2 == 0)) && !merge_with_neighbours(ctx, id)) return;
     auto* self = ctx.entity(id);
+    if (ctx.bundle().rules->id == contracts::portal_rules) detail::item_portal_turn(ctx, *self, start);
     if (self->item().age != item_age_never) ++self->item().age;
     if (self->item().age >= item_despawn_age) {
         ctx.record(TraceKind::entity_removed, contracts::block_of(self->position), id.value, static_cast<std::uint64_t>(RemovalReason::despawned));

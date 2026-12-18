@@ -124,7 +124,11 @@ private:
     void chunks();
     void random_ticks();
     void block_events();
+    // Entries stay in the UUID index while in transit. No command or
+    // checkpoint is admitted between the two level phases.
+    std::vector<std::unique_ptr<Entity>> end_arrivals;
     void tick_entities();
+    void accept_end_arrivals();
     void tick_block_entities();
 
     Tick now() const override;
