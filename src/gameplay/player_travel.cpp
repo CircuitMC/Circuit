@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "player_travel.hpp"
+#include "internal.hpp"
+#include <circuit/gameplay/rng.hpp>
+#include <algorithm>
+#include <bit>
+#include <stdexcept>
+
+namespace circuit::gameplay::detail {
+namespace {
+using contracts::DimensionId;
+constexpr auto cooldown = PlayerPortalState::cooldown_ticks;
+
+void contact(RuleContext& ctx, PlayerPortalState& portal, const physics::Aabb& body) {
+    const auto box = body.deflate(1e-7);
+    const auto low = contracts::block_of({box.min_x, box.min_y, box.min_z});
+    const auto high = contracts::block_of({box.max_x, box.max_y, box.max_z});
+    for (int y = low.y; y <= high.y; ++y) {
+        if (!ctx.world().contains_y(y)) continue;
+        for (int z = low.z; z <= high.z; ++z)
+            for (int x = low.x; x <= high.x; ++x) {
+                const BlockPos p{x, y, z};
+                const auto cell = ctx.block(p);
+                if (cell.is_air() || cell.is_unloaded()) continue;
+                const bool gate = ctx.dimension() != DimensionId::the_end && is_nether_portal(cell);
+                if (!gate && (ctx.dimension() == DimensionId::the_nether || cell != end_portal_block() ||
+                              box.min_y >= y + 0.75 || box.max_y <= y + 0.375)) continue;
+                if (portal.cooldown) portal.cooldown = cooldown;
+                else if (gate) portal.nether_entry = p;
+                else {
+                    portal.charge = 0;
+                    portal.end_entry = true;
+                }
+                return;
+            }
+    }
+}
+
+// Repeat visits return without a respawn command. Resolve that landing
+// from replayable inputs without consuming either dimension's level RNG.
+BlockPos return_target(RuleContext& ctx, contracts::PlayerKey key, BlockPos home) {
+    const auto r = std::clamp(ctx.game_rule("spawnRadius"), 0, 64);
+    if (!r) return home;
+    Rng rng(key.hi ^ std::rotl(key.lo, 31) ^ ctx.now());
+    const auto offset = [&] { return static_cast<int>(rng.bounded(2 * r + 1)) - r; };
+    const BlockPos p{home.x + offset(), home.y, home.z + offset()};
+    return contracts::within_border(p) ? p : home;
+}
+
+Vec3 spawn_surface(RuleContext& ctx, BlockPos p) {
+    const auto top = ctx.column_top(p.x, p.z);
+    if (!top) throw std::logic_error("missing player return column");
+    for (int y = *top; y >= ctx.world().min_y; --y) {
+        const auto cell = ctx.block({p.x, y, p.z});
+        if (cell.is_air()) continue;
+        const auto boxes = physics::collision_boxes(cell, ctx.bundle().schema.content_release);
+        if (boxes.empty()) continue;
+        return {p.x + 0.5, y + 1., p.z + 0.5};
+    }
+    return {p.x + 0.5, double(std::clamp(p.y, ctx.world().min_y, ctx.world().min_y + ctx.world().height - 1)), p.z + 0.5};
+}
+} // namespace
+
+std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::PlayerKey key,
+                                              PlayerAvatar& a, player::Pose pose, BlockPos spawn) {
+    auto& portal = a.portal;
+    if (portal.cooldown) --portal.cooldown;
+    if (a.game_mode == 3) {
+        portal.charge = 0;
+        portal.nether_entry.reset();
+        portal.end_entry = false;
+        return {};
+    }
+    const auto dim = ctx.dimension();
+    // Containers have no separate dimension. Close them in the source
+    // world while the old presence still owns its viewer count.
+    const auto leave = [&] {
+        auto at = a.position;
+        at.y += 1.32;
+        plan_close(ctx, {key, at, {}}).value()();
+    };
+    if (portal.end_entry) {
+        leave();
+        portal = {};
+        if (dim == DimensionId::the_end && !a.seen_credits) {
+            a.awaiting_credits = true;
+            return {};
+        }
+        if (dim == DimensionId::the_end)
+            return PlayerTrip{key, DimensionId::overworld, {}, pose.id(), return_target(ctx, key, spawn)};
+        return PlayerTrip{key, DimensionId::the_end, {}, pose.id(), {}};
+    }
+    if (const auto entry = portal.nether_entry) {
+        const int delay = ctx.game_rule(a.game_mode == 1 ? "playersNetherPortalCreativeDelay" :
+                                                        "playersNetherPortalDefaultDelay");
+        if (portal.charge >= delay) {
+            leave();
+            portal = {};
+            const auto to = dim == DimensionId::overworld ? DimensionId::the_nether : DimensionId::overworld;
+            auto source = nether_opening(*entry, [&](BlockPos p) { return ctx.block(p); });
+            return PlayerTrip{key, to, NetherTrip{source, PortalSearch(to, a.position)}, pose.id(), {}};
+        }
+        ++portal.charge;
+        portal.nether_entry.reset();
+    } else portal.charge = std::max(0, portal.charge - 4);
+    contact(ctx, portal, player::body(a.position, pose.id()));
+    return {};
+}
+
+void request_player_landing(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, const PlayerTrip& trip) {
+    if (trip.gate) request_gate_column(tickets, now, limits, trip.destination, trip.gate->search);
+    else if (trip.destination == DimensionId::the_end) request_end_platform(tickets, now, limits);
+    else request_return_column(tickets, now, limits, trip.spawn);
+}
+
+Presence land_player(RuleContext& ctx, const PlayerTrip& trip, float spawn_angle) {
+    auto& a = ctx.player(trip.key).avatar.value();
+    if (trip.gate) {
+        const auto& gate = *trip.gate;
+        const auto to = gate_exit(ctx, gate);
+        const auto shape = player::body({}, trip.pose);
+        a.position = gate_position(a.position, shape.max_x - shape.min_x, shape.max_y, gate.source, to);
+        if ((gate.source ? gate.source->along : contracts::Direction::east) != to.along) a.yaw += 90.f;
+    } else if (trip.destination == DimensionId::the_end) {
+        place_end_platform(ctx);
+        a.position = {100.5, 49., 0.5};
+        a.yaw = 90.f;
+    } else {
+        a.position = spawn_surface(ctx, trip.spawn);
+        a.yaw = spawn_angle;
+        a.pitch = 0;
+    }
+    a.on_ground = false;
+    a.fall_distance = 0;
+    a.dimension = trip.destination;
+    a.portal = {};
+    a.portal.cooldown = cooldown;
+    if (!living::valid(a)) throw std::logic_error("invalid portal landing");
+    return {trip.key, a.position, false, a.held};
+}
+} // namespace circuit::gameplay::detail

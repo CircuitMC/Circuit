@@ -66,6 +66,10 @@ struct ImportOptions {
     // Preserve named registry block jobs even after a replacement. Requires
     // the v15 rules and a persistent namespace for the destination.
     bool read_tick_targets{};
+    // Read complete columns in DIM-1 and DIM1, and preserve named
+    // biome cells that differ from the selected overworld generator.
+    // Requires v15 and a destination identity namespace.
+    bool read_dimensions{};
 };
 
 // Reported only by explicit single-experiment conversion. A report
@@ -97,6 +101,7 @@ struct ImportReport {
     // When present, no floor is implied by an empty layer vector.
     std::optional<gameplay::VoidPreset> void_preset{};
     float spawn_angle{}; // degrees, independent of the spawn block
+    std::vector<contracts::ChunkKey> other_forced{}; // ordered Nether and End forced chunks
 };
 
 struct ImportResult {
@@ -129,6 +134,10 @@ struct ExportOptions {
     // With no layers, minecraft:the_void and spawn.y one below min_y.
     std::optional<gameplay::VoidPreset> void_preset{};
     float spawn_angle{}; // degrees, independent of the spawn block
+    // Atomically include Nether and End folders and stored biome
+    // palettes. Requires v15 and a matching world namespace.
+    bool write_dimensions{};
+    std::vector<contracts::ChunkKey> other_forced{};
 };
 
 struct ExportReport {

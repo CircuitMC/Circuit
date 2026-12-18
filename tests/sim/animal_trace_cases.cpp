@@ -21,3 +21,17 @@ CIRCUIT_TEST("visible events and command prefixes keep love feedback in order wi
     const auto alone = circuit::runtime::capture_command_prefix(4, 3, std::array{start, love}, {});
     require(alone.events == std::vector{start, love} && alone.slots.empty(), "feedback needs no slot change");
 }
+
+CIRCUIT_TEST("birth feedback shares the acting root and is visible before the new entity") {
+    const TraceRecord hidden{{8, Phase::entities, 19, 0}, TraceKind::level_random_draw, {}};
+    const TraceRecord birth{{8, Phase::entities, 19, 1}, TraceKind::animal_bred, {-2, -60, 3}, 19, 42, 17};
+    const TraceRecord child{{8, Phase::entities, 19, 2}, TraceKind::entity_spawned, birth.pos, 42};
+    const std::array trace{hidden, birth, child};
+    require(circuit::runtime::visible_events(trace) == std::vector{birth, child},
+            "project the parent before announcing the newborn");
+}
+
+CIRCUIT_TEST("injury is visible on the damage turn before the animal disappears") {
+    const TraceRecord hit{{1, Phase::entities, 5, 0}, TraceKind::animal_void_hurt, {2, -129, 3}, 5, 0, 4};
+    require(circuit::runtime::visible_events(std::array{hit}) == std::vector{hit}, "a hit needs no removal");
+}

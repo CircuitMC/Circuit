@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/animal_bounds.hpp>
 #include "checkpoint_format.hpp"
 #include "columns.hpp"
 #include <algorithm>
@@ -180,12 +181,19 @@ void stack(Writer& w, const contracts::ItemStack& s) {
 }
 
 template <class Blocks>
-void encode_chunks(Writer& w, const gameplay::LevelDump& l, Blocks blocks) {
+void encode_chunks(Writer& w, const gameplay::LevelDump& l, bool saved_biomes, Blocks blocks) {
     w.varint(static_cast<std::int32_t>(l.chunks.size()));
     for (std::size_t i = 0; i < l.chunks.size(); ++i) {
         const auto& ch = l.chunks[i];
         w.i32(ch.pos.x).i32(ch.pos.z).varint(static_cast<std::int32_t>(ch.generation)).u8(static_cast<std::uint8_t>(ch.level));
         w.u8(ch.load).u8(ch.simulation).varlong(static_cast<std::int64_t>(ch.saved_at)).varlong(static_cast<std::int64_t>(ch.resumes));
+        if (saved_biomes) {
+            if (!ch.biomes.accepts(l.dimension)) throw std::invalid_argument("wrong biome dimension");
+            const auto names = ch.biomes.palette();
+            w.varint(static_cast<std::int32_t>(names.size()));
+            for (const auto& key : names) w.string(key, 64);
+            w.raw(std::as_bytes(ch.biomes.cells()));
+        } else if (ch.biomes) throw std::invalid_argument("unmarked saved biome column");
         const auto sections = blocks(i);
         w.varint(static_cast<std::int32_t>(sections.size()));
         for (const auto& [sy, bytes] : sections) w.i32(sy).raw(bytes);
@@ -217,6 +225,12 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool avatar_travel = base == detail::avatar_travel_format;
+    if (avatar_travel) base = r.i32().value_or(0);
+    const bool column_biomes = base == detail::column_biomes_format;
+    if (column_biomes) base = r.i32().value_or(0);
+    const bool nether_items = base == detail::nether_items_format;
+    if (nether_items) base = r.i32().value_or(0);
     const bool chicken_activity = base == detail::chicken_activity_format;
     if (chicken_activity) base = r.i32().value_or(0);
     const bool sheep_activity = base == detail::sheep_activity_format;
@@ -253,7 +267,7 @@ detail::CheckpointFormat read_format(Reader& r) {
     if (rotations) base = r.i32().value_or(0);
     return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding,
             item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard, bossbars,
-            mobile_cows, boss_order, sheep_activity, chicken_activity};
+            mobile_cows, boss_order, sheep_activity, chicken_activity, nether_items, column_biomes, avatar_travel};
 }
 
 bool stores_activity(const auto& format, gameplay::EntityKind kind) {
@@ -263,6 +277,9 @@ bool stores_activity(const auto& format, gameplay::EntityKind kind) {
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.avatar_travel) w.i32(detail::avatar_travel_format);
+    if (format.column_biomes) w.i32(detail::column_biomes_format);
+    if (format.nether_items) w.i32(detail::nether_items_format);
     if (format.chicken_activity) w.i32(detail::chicken_activity_format);
     if (format.sheep_activity) w.i32(detail::sheep_activity_format);
     if (format.boss_order) w.i32(detail::boss_order_format);
@@ -296,13 +313,14 @@ bool has_sparse_sequences(const gameplay::LevelDump& level) {
 
 // A single pass collects all entity extensions for a column or generation.
 // Never infer a command origin from counters on an unmarked item.
-void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
+void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contracts::DimensionId level) {
     if (e.kind == gameplay::EntityKind::item) {
         format.rotations |= e.item().rotation.bits() != 0;
         format.summoned_items |= e.item().command_summon;
         format.item_portals |= e.item().portal.active();
         format.item_no_gravity |= e.item().no_gravity;
         format.item_return |= e.item().portal.returning;
+        format.nether_items |= e.item().portal.needs_nether(level);
     } else if (gameplay::animal_species(e.kind)) {
         format.animals = true;
         format.feeding |= e.animal().has_feeding_data();
@@ -373,6 +391,13 @@ Status observe_targets(detail::CheckpointFormat& format, const gameplay::LevelDu
 }
 
 Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDump& level, const Checkpoint* checkpoint = nullptr) {
+    for (const auto& chunk : level.chunks) {
+        if (!chunk.biomes) continue;
+        format.column_biomes = true;
+        if (format.base != detail::player_format || !chunk.biomes.accepts(level.dimension) ||
+            (checkpoint && checkpoint->rules_id != contracts::portal_rules))
+            return std::unexpected("invalid saved biome dimension or rules");
+    }
     if (auto ok = observe_targets(format, level, checkpoint); !ok) return ok;
     for (const auto& [pos, be] : level.block_entities) {
         if (!be.valid_cooldown(format.base == detail::player_format)) return std::unexpected("invalid block entity cooldown");
@@ -382,6 +407,10 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.avatar_travel != expected.avatar_travel)
+        return std::unexpected("inconsistent player travel marker");
+    if (actual.column_biomes != expected.column_biomes) return std::unexpected("inconsistent saved biome marker");
+    if (actual.nether_items != expected.nether_items) return std::unexpected("inconsistent Nether item marker");
     if (actual.chicken_activity != expected.chicken_activity) return std::unexpected("inconsistent chicken activity marker");
     if (actual.sheep_activity != expected.sheep_activity) return std::unexpected("inconsistent sheep activity marker");
     if (actual.boss_order != expected.boss_order) return std::unexpected("inconsistent boss bar order marker");
@@ -451,6 +480,8 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (e.has_breeding_activity() &&
                 (c.rules_id != contracts::portal_rules || level.dimension != contracts::DimensionId::overworld))
                 return std::unexpected("breeding animal outside supported history");
+            if (e.has_item_portal_state() && e.item().portal.needs_nether(level.dimension) && c.rules_id != contracts::portal_rules)
+                return std::unexpected("Nether item requires a matching rule set");
             if (e.has_item_portal_state() && e.item().portal.returning && c.rules_id != contracts::portal_rules)
                 return std::unexpected("item return requires a matching rule set");
             if (e.has_item_portal_state() && !valid_portal_item(e, level.dimension))
@@ -461,7 +492,7 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (!contracts::within_border(e.position) ||
                 (e.kind == gameplay::EntityKind::item
                     ? e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0
-                    : !shape.contains_position_y(e.position.y)))
+                    : !gameplay::valid_animal_height(e, shape)))
                 return std::unexpected("invalid hosted entity position");
             if (e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
                 return std::unexpected("invalid hosted entity tick");
@@ -520,6 +551,13 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
             w.boolean(fields.item_portal.returning);
         else if (fields.item_portal.returning)
             throw std::invalid_argument("unmarked item return");
+        if (format.nether_items && e.kind == gameplay::EntityKind::item) {
+            const auto& entry = fields.item_portal.nether_entry;
+            w.boolean(entry.has_value());
+            if (entry) pos(w, *entry);
+        } else if (fields.item_portal.needs_nether(l.dimension)) {
+            throw std::invalid_argument("unmarked Nether item");
+        }
         if (fields.animal) {
             if (!format.animals || !format.valid() || gameplay::entity_payload_fault(e))
                 throw std::invalid_argument("invalid stationary animal encoding");
@@ -597,7 +635,7 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, detail::CheckpointFor
     for (const auto& p : l.presences)
         w.i64(static_cast<std::int64_t>(p.player.hi)).i64(static_cast<std::int64_t>(p.player.lo)).f64(p.position.x).f64(p.position.y)
             .f64(p.position.z).boolean(p.spectator).u8(p.held);
-    encode_chunks(w, l, blocks);
+    encode_chunks(w, l, format.column_biomes, blocks);
     encode_block_entities(w, l, format);
     encode_entities(w, l, format);
     encode_ticks(w, l, format);
@@ -605,11 +643,26 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, detail::CheckpointFor
     encode_turn_offs(w, l);
 }
 
-void encode_avatar(Writer& w, const gameplay::PlayerAvatar& a) {
+bool has_avatar_travel(const gameplay::WorldDump& state) {
+    return std::ranges::any_of(state.players, [](const auto& p) { return p.avatar && p.avatar->has_travel_data(); });
+}
+
+void encode_avatar(Writer& w, const gameplay::PlayerAvatar& a, bool travel) {
     if (!gameplay::living::valid(a)) throw std::invalid_argument("invalid player avatar");
     w.u8(static_cast<std::uint8_t>(a.dimension)).f64(a.position.x).f64(a.position.y).f64(a.position.z);
     w.f32(a.yaw).f32(a.pitch).u8(a.game_mode).u8(a.held).boolean(a.on_ground).boolean(a.sprinting).f64(a.fall_distance);
     w.varint(a.food).f32(a.saturation).f32(a.exhaustion).varint(a.food_timer);
+    if (travel) {
+        const auto& portal = a.portal;
+        const std::uint8_t flags = (portal.nether_entry ? 1 : 0) | (portal.end_entry ? 2 : 0) |
+            (a.last_death ? 4 : 0) | (a.awaiting_credits ? 8 : 0) | (a.seen_credits ? 16 : 0);
+        w.u8(flags).varint(portal.charge).u8(portal.cooldown);
+        if (portal.nether_entry) pos(w, *portal.nether_entry);
+        if (a.last_death) {
+            w.u8(static_cast<std::uint8_t>(a.last_death->dimension));
+            pos(w, a.last_death->position);
+        }
+    } else if (a.has_travel_data()) throw std::invalid_argument("unmarked player travel");
     const auto& life = a.living;
     w.f32(life.health).f32(life.absorption).varint(life.fire_ticks).varint(life.air).varint(life.frozen_ticks);
     w.varint(life.hurt_cooldown).f32(life.last_hurt).varlong(static_cast<std::int64_t>(life.ticks_alive)).boolean(life.dead);
@@ -682,12 +735,18 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
         throw std::invalid_argument("invalid scoreboard format");
     if (format.tick_targets && (!format.valid() || c.rules_id != contracts::portal_rules))
         throw std::invalid_argument("invalid registry tick format");
+    if (format.column_biomes && (!format.valid() || c.rules_id != contracts::portal_rules))
+        throw std::invalid_argument("invalid saved biome format");
+    if (format.avatar_travel && (!format.valid() || c.rules_id != contracts::portal_rules))
+        throw std::invalid_argument("player travel requires v15");
+    if (format.nether_items && (!format.valid() || c.rules_id != contracts::portal_rules))
+        throw std::invalid_argument("invalid Nether item format");
     if (format.item_return && (!format.valid() || c.rules_id != contracts::portal_rules))
         throw std::invalid_argument("invalid item return format");
     if (format.item_no_gravity && c.rules_id != contracts::portal_rules)
         throw std::invalid_argument("item gravity requires a matching rule set");
     const bool players = contracts::has_player_rules(c.rules_id);
-    if (!gameplay::valid_avatars(c.state, players)) throw std::invalid_argument("invalid checkpoint players");
+    if (!gameplay::valid_avatars(c.state, players, format.avatar_travel)) throw std::invalid_argument("invalid checkpoint players");
     if (players && !c.state.entity_namespace) throw std::invalid_argument("player rules require persistent identities");
     const auto& s = c.state;
     w.varlong(static_cast<std::int64_t>(s.time)).varlong(static_cast<std::int64_t>(s.next_entity_id));
@@ -753,7 +812,7 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
         if (players) w.boolean(p.avatar.has_value());
         if (p.avatar) {
             if (!players) throw std::invalid_argument("player avatar under legacy rules");
-            encode_avatar(w, *p.avatar);
+            encode_avatar(w, *p.avatar, format.avatar_travel);
         }
     }
     w.varint(s.last_map_id).varint(static_cast<std::int32_t>(s.maps.size()));
@@ -789,6 +848,9 @@ struct BodyReader {
     bool boss_order{};
     bool sheep_activity{};
     bool chicken_activity{};
+    bool nether_items{};
+    bool column_biomes{};
+    bool avatar_travel{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -852,6 +914,25 @@ bool decode_chunks(BodyReader& b, gameplay::LevelDump& s) {
             return false;
         if (b.version >= 8 && (!b.get(b.r.u8(), ch.load) || !b.get(b.r.u8(), ch.simulation))) return false;
         if (b.version >= 9 && (!b.u64(ch.saved_at) || !b.u64(ch.resumes))) return false;
+        if (b.column_biomes) {
+            std::size_t count{};
+            if (!b.get(b.r.length(256), count)) return false;
+            if (count) {
+                std::vector<std::string> palette(count);
+                for (auto& key : palette) if (!b.get(b.r.string(64), key)) return false;
+                gameplay::BiomeField::Cells indices;
+                if (count > 1) {
+                    indices.resize(gameplay::ColumnBiomes::cell_count(s.dimension));
+                    for (auto& slot : indices) if (!b.get(b.r.u8(), slot)) return false;
+                }
+                auto saved = gameplay::ColumnBiomes::create(s.dimension, std::move(palette), std::move(indices));
+                if (!saved) {
+                    b.error = saved.error();
+                    return false;
+                }
+                ch.biomes = std::move(*saved);
+            }
+        }
         if (!b.count(secs, 6)) return false;
         // Column and section positions stay within the coordinates block
         // positions can express; the engine checks them against the world.
@@ -1134,6 +1215,15 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
             return false;
         if (b.item_return && tag == gameplay::EntityKind::item && !b.get(b.r.boolean(), fields.item_portal.returning))
             return false;
+        if (tag == gameplay::EntityKind::item) {
+            if (b.nether_items) {
+                bool entry{};
+                if (!b.get(b.r.boolean(), entry) || (entry && !b.pos(fields.item_portal.nether_entry.emplace()))) return false;
+            } else if (fields.item_portal.needs_nether(s.dimension)) {
+                b.error = "unmarked Nether item";
+                return false;
+            }
+        }
         if (gameplay::animal_species(tag)) {
             if (!b.animals) {
                 b.error = "unmarked stationary animal";
@@ -1273,6 +1363,21 @@ bool decode_avatar(BodyReader& b, gameplay::PlayerAvatar& a) {
         !b.get(b.r.boolean(), a.sprinting) || !b.get(b.r.f64(), a.fall_distance) || !b.get(b.r.varint(), a.food) ||
         !b.get(b.r.f32(), a.saturation) || !b.get(b.r.f32(), a.exhaustion) || !b.get(b.r.varint(), a.food_timer)) return false;
     a.dimension = static_cast<contracts::DimensionId>(dimension);
+    if (b.avatar_travel) {
+        std::uint8_t flags{};
+        if (!b.get(b.r.u8(), flags) || flags > 31 || !b.get(b.r.varint(), a.portal.charge) ||
+            !b.get(b.r.u8(), a.portal.cooldown)) return false;
+        if ((flags & 1) && !b.pos(a.portal.nether_entry.emplace())) return false;
+        a.portal.end_entry = flags & 2;
+        if (flags & 4) {
+            auto& d = a.last_death.emplace();
+            std::uint8_t id{};
+            if (!b.get(b.r.u8(), id) || !b.pos(d.position)) return false;
+            d.dimension = static_cast<contracts::DimensionId>(id);
+        }
+        a.awaiting_credits = flags & 8;
+        a.seen_credits = flags & 16;
+    }
     auto& life = a.living;
     std::size_t effects{};
     if (!b.get(b.r.f32(), life.health) || !b.get(b.r.f32(), life.absorption) || !b.get(b.r.varint(), life.fire_ticks) ||
@@ -1733,7 +1838,7 @@ std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, 
     CheckpointFormat layout{format};
     if (auto ok = observe_timers(layout, column); !ok) throw std::invalid_argument(ok.error());
     if (layout.pending_hoppers && !column.pending_hoppers_have_blocks()) throw std::invalid_argument("missing hopper block");
-    for (const auto& e : column.entities) observe(layout, e);
+    for (const auto& e : column.entities) observe(layout, e, column.dimension);
     record.raw(protocol::as_bytes(column_magic));
     write_format(record, layout);
     record.u8(static_cast<std::uint8_t>(column.dimension));
@@ -1743,8 +1848,8 @@ std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, 
         write(payload, column);
         record.string(tag, 32).prefixed_bytes(payload.bytes());
     };
-    field("sections", [](Writer& w, const gameplay::LevelDump& c) {
-        encode_chunks(w, c, [&](std::size_t) {
+    field("sections", [layout](Writer& w, const gameplay::LevelDump& c) {
+        encode_chunks(w, c, layout.column_biomes, [&](std::size_t) {
             SparseSections sections;
             for (const auto& [p, raw] : c.blocks) sections[p.y >> 4][contracts::section_local_index(p)] = raw;
             return packed_sections(sections);
@@ -1765,7 +1870,8 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
     const auto dimension = r.u8();
     const auto count = r.length(column_fields.size());
     if (!magic_bytes || !std::ranges::equal(*magic_bytes, protocol::as_bytes(column_magic)) || !layout.valid() ||
-        layout.sparse_sequences || layout.scoreboard || layout.bossbars || layout.boss_order || layout.base != format ||
+        layout.avatar_travel || layout.sparse_sequences || layout.scoreboard || layout.bossbars || layout.boss_order || layout.base != format ||
+        (layout.mobile_cows && key.dimension != contracts::DimensionId::overworld) ||
         dimension != static_cast<std::uint8_t>(key.dimension) || count != column_fields.size())
         return std::unexpected("invalid column header");
     gameplay::LevelDump column;
@@ -1782,7 +1888,8 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
         if (!payload) return std::unexpected("truncated column field");
         BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers,
                      layout.feeding, layout.item_portals, layout.cow_activity, layout.item_no_gravity, layout.item_return, layout.tick_targets,
-                     false, false, layout.mobile_cows, false, layout.sheep_activity, layout.chicken_activity};
+                     false, false, layout.mobile_cows, false, layout.sheep_activity, layout.chicken_activity, layout.nether_items,
+                     layout.column_biomes};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
@@ -1790,7 +1897,7 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
     CheckpointFormat actual{format};
     if (auto ok = observe_timers(actual, column); !ok) return std::unexpected(ok.error());
     if (actual.pending_hoppers && !column.pending_hoppers_have_blocks()) return std::unexpected("missing hopper block");
-    for (const auto& e : column.entities) observe(actual, e);
+    for (const auto& e : column.entities) observe(actual, e, column.dimension);
     if (auto ok = check_markers(actual, layout); !ok) return std::unexpected(ok.error());
     return column;
 }
@@ -1845,6 +1952,9 @@ namespace detail {
 static std::expected<CheckpointFormat, std::string> select_format(const Checkpoint& c, SnapshotSections sections) {
     const auto base = contracts::has_player_rules(c.rules_id) ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
     CheckpointFormat format{base};
+    format.avatar_travel = has_avatar_travel(c.state);
+    if (format.avatar_travel && c.rules_id != contracts::portal_rules)
+        return std::unexpected("player travel requires v15");
     const auto& bars = c.state.bossbars.image();
     format.bossbars = !bars.entries.empty();
     format.boss_order = bars.order.has_value();
@@ -1861,7 +1971,7 @@ static std::expected<CheckpointFormat, std::string> select_format(const Checkpoi
             if (!e.matches_kind()) return std::unexpected("entity state of another kind");
             if (e.kind == gameplay::EntityKind::item && !e.item().rotation.finite())
                 return std::unexpected("invalid item rotation");
-            observe(format, e);
+            observe(format, e, level.dimension);
         }
     }
     if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity)
@@ -1885,15 +1995,16 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
     }
     if (format.sparse_sequences && !sparse) return std::unexpected("redundant sparse sequence marker");
     CheckpointFormat actual{format.base};
+    actual.avatar_travel = has_avatar_travel(c.state);
     actual.scoreboard = !c.state.scores.empty();
     actual.bossbars = !c.state.bossbars.image().entries.empty();
     actual.boss_order = c.state.bossbars.image().order.has_value();
     for (const auto& level : c.state.levels) {
         if (auto ok = observe_timers(actual, level, &c); !ok) {
-            if (unsupported && actual.tick_targets) *unsupported = true;
+            if (unsupported && (actual.tick_targets || actual.column_biomes)) *unsupported = true;
             return ok;
         }
-        for (const auto& e : level.entities) observe(actual, e);
+        for (const auto& e : level.entities) observe(actual, e, level.dimension);
     }
     if (unsupported && ((actual.pending_hoppers && !format.pending_hoppers) || (actual.feeding && !format.feeding) ||
                         actual.item_portals != format.item_portals || actual.cow_activity != format.cow_activity ||
@@ -1901,7 +2012,9 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
                         actual.tick_targets != format.tick_targets || actual.scoreboard != format.scoreboard ||
                         actual.bossbars != format.bossbars || actual.mobile_cows != format.mobile_cows ||
                         actual.boss_order != format.boss_order || actual.sheep_activity != format.sheep_activity ||
-                        actual.chicken_activity != format.chicken_activity))
+                        actual.chicken_activity != format.chicken_activity || actual.nether_items != format.nether_items ||
+                        actual.column_biomes != format.column_biomes ||
+                        actual.avatar_travel != format.avatar_travel))
         *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
     if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity)
@@ -1997,7 +2110,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     // from an older generation that cannot represent the new state.
     if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.item_return || format.tick_targets || format.scoreboard ||
                         format.bossbars || format.mobile_cows || format.boss_order ||
-                        format.sheep_activity || format.chicken_activity))
+                        format.sheep_activity || format.chicken_activity || format.nether_items ||
+                        format.column_biomes || format.avatar_travel))
         *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
@@ -2027,6 +2141,12 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
         return std::unexpected("global scoreboard requires a matching rule set");
     if (format.tick_targets && c.rules_id != contracts::portal_rules)
         return std::unexpected("registry tick targets require a matching rule set");
+    if (format.column_biomes && c.rules_id != contracts::portal_rules)
+        return std::unexpected("saved biomes require matching rules");
+    if (format.avatar_travel && c.rules_id != contracts::portal_rules)
+        return std::unexpected("player travel requires v15");
+    if (format.nether_items && c.rules_id != contracts::portal_rules)
+        return std::unexpected("Nether item requires a matching rule set");
     if (format.item_return && c.rules_id != contracts::portal_rules)
         return std::unexpected("item return requires a matching rule set");
     if (format.item_no_gravity && c.rules_id != contracts::portal_rules)
@@ -2037,11 +2157,12 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
         return std::unexpected("extended checkpoint format does not match the world rules");
     BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers,
                  format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity, format.item_return, format.tick_targets, format.scoreboard,
-                 format.bossbars, format.mobile_cows, format.boss_order, format.sheep_activity, format.chicken_activity};
+                 format.bossbars, format.mobile_cows, format.boss_order, format.sheep_activity, format.chicken_activity, format.nether_items,
+                 format.column_biomes, format.avatar_travel};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
-    if (!gameplay::valid_avatars(c.state, format.base == detail::player_format)) return std::unexpected("invalid checkpoint players");
+    if (!gameplay::valid_avatars(c.state, format.base == detail::player_format, format.avatar_travel)) return std::unexpected("invalid checkpoint players");
     if (format.base < 13) // no level random saved: each level's starts as in a new world
         for (auto& l : c.state.levels) l.random = gameplay::initial_level_random(c.seed, l.dimension, {}).state();
     if (c.state.time != static_cast<std::uint64_t>(*tick)) return std::unexpected("checkpoint tick mismatch");
@@ -2052,7 +2173,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     }
     if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.tick_targets || format.scoreboard ||
                         format.bossbars || format.mobile_cows || format.boss_order ||
-                        format.sheep_activity || format.chicken_activity)) *unsupported = false;
+                        format.sheep_activity || format.chicken_activity || format.nether_items ||
+                        format.column_biomes || format.avatar_travel)) *unsupported = false;
     return c;
 }
 

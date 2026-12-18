@@ -39,4 +39,29 @@ private:
     Sample sample_;
 };
 
+// An imported column may differ from the configured source. Share its
+// immutable palette across snapshots and lifecycle changes. An empty
+// handle means the column can use the configured biome source. A
+// one-entry palette needs no array of zeros.
+class ColumnBiomes {
+public:
+    [[nodiscard]] static std::expected<ColumnBiomes, std::string> create(
+        contracts::DimensionId dimension, std::vector<std::string> palette, BiomeField::Cells cells);
+    [[nodiscard]] static std::size_t cell_count(contracts::DimensionId dimension) noexcept;
+    [[nodiscard]] explicit operator bool() const noexcept { return bool(data_); }
+    [[nodiscard]] bool accepts(contracts::DimensionId dimension) const noexcept;
+    [[nodiscard]] std::span<const std::string> palette() const noexcept;
+    [[nodiscard]] std::span<const std::uint8_t> cells() const noexcept;
+    [[nodiscard]] bool operator==(const ColumnBiomes& other) const noexcept;
+
+private:
+    struct Data {
+        contracts::DimensionId dimension;
+        std::vector<std::string> names;
+        BiomeField::Cells indices;
+        bool operator==(const Data&) const = default;
+    };
+    std::shared_ptr<const Data> data_;
+};
+
 } // namespace circuit::gameplay

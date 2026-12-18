@@ -12,6 +12,7 @@
 #include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include "../../src/gameplay/column_access.hpp"
+#include "../../src/gameplay/item_travel.hpp"
 #include <array>
 #include <deque>
 #include <map>
@@ -95,6 +96,7 @@ private:
         gameplay::ChunkLevels levels;
         contracts::Tick saved_at{}; // unloaded: the tick from which its pending ticks wait
         contracts::Tick resumes{};  // loaded: scheduled ticks and block entities run from this tick
+        gameplay::ColumnBiomes biomes{};
     };
     using TickKey = std::pair<contracts::BlockPos, gameplay::BlockType>;
     // One level's state: plain global containers, as the serial order sees them.
@@ -139,6 +141,9 @@ private:
     std::vector<gameplay::Entity> end_arrivals_;
     void run_entities(contracts::DimensionId level);
     void accept_end_arrivals();
+    std::vector<std::pair<gameplay::Entity, gameplay::detail::NetherTrip>> nether_arrivals_;
+    void find_portal(contracts::DimensionId level, gameplay::detail::PortalSearch& search);
+    void accept_nether_arrivals();
     void run_block_entities(contracts::DimensionId level);
     Level& at(contracts::DimensionId level) { return levels_[static_cast<std::size_t>(level)]; }
 

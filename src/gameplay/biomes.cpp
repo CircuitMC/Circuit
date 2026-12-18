@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/biomes.hpp>
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -42,6 +43,56 @@ BiomeField::Cells BiomeField::column(contracts::ChunkPos pos) const {
     if (cells.size() != static_cast<std::size_t>(shape_.height) * 4 || std::ranges::max(cells) >= names_.size())
         throw std::invalid_argument("invalid biome column");
     return cells;
+}
+
+std::size_t ColumnBiomes::cell_count(contracts::DimensionId dimension) noexcept {
+    // Both supported editions have 24 overworld sections and 16
+    // sections in the Nether and End, each with 64 quart cells.
+    return (dimension == contracts::DimensionId::overworld ? 24u : 16u) * 64u;
+}
+
+std::expected<ColumnBiomes, std::string> ColumnBiomes::create(
+    contracts::DimensionId dimension, std::vector<std::string> palette, BiomeField::Cells cells) {
+    if (!contracts::valid_dimension(static_cast<std::uint8_t>(dimension)) ||
+        palette.empty() || palette.size() > 256 || !std::ranges::is_sorted(palette) ||
+        std::ranges::adjacent_find(palette) != palette.end() ||
+        cells.size() != (palette.size() == 1 ? 0 : cell_count(dimension)))
+        return std::unexpected("invalid saved biome column");
+    constexpr std::string_view prefix = "minecraft:";
+    for (const auto& name : palette)
+        if (!name.starts_with(prefix) || name.size() <= prefix.size() || name.size() > 64 ||
+            name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", prefix.size()) != name.npos)
+            return std::unexpected("invalid saved biome name");
+    if (!cells.empty()) {
+        std::array<bool, 256> used{};
+        for (const auto index : cells) {
+            if (index >= palette.size()) return std::unexpected("invalid saved biome index");
+            used[index] = true;
+        }
+        if (std::ranges::count(used, true) != static_cast<std::ptrdiff_t>(palette.size()))
+            return std::unexpected("unused saved biome");
+    }
+    ColumnBiomes result;
+    result.data_ = std::make_shared<const Data>(dimension, std::move(palette), std::move(cells));
+    return result;
+}
+
+bool ColumnBiomes::accepts(contracts::DimensionId dimension) const noexcept {
+    return !data_ || dimension == data_->dimension;
+}
+
+std::span<const std::string> ColumnBiomes::palette() const noexcept {
+    if (!data_) return {};
+    return data_->names;
+}
+
+std::span<const std::uint8_t> ColumnBiomes::cells() const noexcept {
+    if (!data_) return {};
+    return data_->indices;
+}
+
+bool ColumnBiomes::operator==(const ColumnBiomes& other) const noexcept {
+    return data_ == other.data_ || (data_ && other.data_ && *data_ == *other.data_);
 }
 
 } // namespace circuit::gameplay

@@ -258,6 +258,7 @@ std::string text(const Entity& e) {
     if (fields.command_summon) result += " command_summon";
     if (fields.item_no_gravity) result += " item_no_gravity";
     if (fields.item_portal.returning) result += " portal_return";
+    if (fields.item_portal.nether_entry) result += " nether_entry=" + pos_text(*fields.item_portal.nether_entry);
     if (fields.item_portal.active())
         result += std::format(" portal_pending={} portal_cooldown={}", fields.item_portal.pending, fields.item_portal.cooldown);
     if (fields.animal) {
@@ -468,6 +469,15 @@ std::uint64_t digest(const WorldDump& d) {
         }
         for (const auto& c : l.chunks) {
             h.add(contracts::pack_chunk(c.pos)); h.add(c.generation); h.add(static_cast<std::uint64_t>(c.level)); h.add(c.load); h.add(c.simulation); h.add(c.saved_at); h.add(c.resumes);
+            if (c.biomes) {
+                h.add(UINT64_MAX);
+                h.add(c.biomes.palette().size());
+                for (const auto& key : c.biomes.palette()) {
+                    h.add(key.size());
+                    for (unsigned char ch : key) h.add(ch);
+                }
+                for (auto cell : c.biomes.cells()) h.add(cell);
+            }
         }
         h.add(l.presences.size());
         for (const auto& p : l.presences) { h.add(p.player.hi); h.add(p.player.lo); h.add(p.position); h.add(p.spectator); h.add(p.held); }
@@ -529,6 +539,10 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(UINT64_MAX);
                 // Prior records used at most 32 bits. Retain those digest
                 // words and distinguish a return from the legacy direction.
+                if (fields.item_portal.nether_entry) {
+                    h.add(std::uint64_t{1} << 33);
+                    h.add(*fields.item_portal.nether_entry);
+                }
                 h.add((static_cast<std::uint64_t>(fields.item_portal.returning) << 32) |
                       (static_cast<std::uint64_t>(fields.item_portal.cooldown) << 1) | fields.item_portal.pending);
             }
@@ -593,6 +607,18 @@ std::uint64_t digest(const WorldDump& d) {
             real(a.yaw); real(a.pitch); h.add(a.game_mode); h.add(a.held);
             h.add(a.on_ground); h.add(a.sprinting); h.add(contracts::double_bits(a.fall_distance));
             h.add(a.food); real(a.saturation); real(a.exhaustion); h.add(a.food_timer);
+            if (a.has_travel_data()) {
+                h.add(0x706f7274616c5001ULL);
+                h.add(a.portal.charge); h.add(a.portal.cooldown);
+                h.add(a.portal.nether_entry.has_value());
+                if (a.portal.nether_entry) h.add(*a.portal.nether_entry);
+                h.add(a.portal.end_entry); h.add(a.awaiting_credits); h.add(a.seen_credits);
+                h.add(a.last_death.has_value());
+                if (a.last_death) {
+                    h.add(static_cast<std::uint8_t>(a.last_death->dimension));
+                    h.add(a.last_death->position);
+                }
+            }
             real(life.health); real(life.absorption); h.add(life.fire_ticks); h.add(life.air); h.add(life.frozen_ticks);
             h.add(life.hurt_cooldown); real(life.last_hurt); h.add(life.ticks_alive); h.add(life.dead);
             h.add(life.effects.size());
@@ -887,6 +913,12 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             return "entity stack";
         if (!it.rotation.finite()) return "item rotation";
         if (!it.portal.valid() || (it.portal.active() && !valid_velocity(e.velocity))) return "item portal state";
+        if (const auto source = it.portal.nether_entry) {
+            constexpr double reach = max_entity_speed + 2.;
+            if (!contracts::finite(e.position) || std::abs(e.position.x - source->x) > reach ||
+                std::abs(e.position.y - source->y) > reach || std::abs(e.position.z - source->z) > reach)
+                return "distant item portal contact";
+        }
         if (!valid_item_age(it.age)) return "entity age";
         // Both releases keep live drops with nonpositive Health. Damage, not
         // loading, performs the removal check. Both NBT counters are signed.

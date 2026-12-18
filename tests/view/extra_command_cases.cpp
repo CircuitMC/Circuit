@@ -202,5 +202,90 @@ CIRCUIT_TEST("loopback effect commands keep rule order and clear lingering level
         require(h.engine->player(player)->avatar->living.dead && h.sessions.size() == 1, "creative death");
     }
 }
+
+CIRCUIT_TEST("group effect filters use the same live selection as experience and include earlier clears") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 0, true);
+        h.join();
+        constexpr PlayerKey bob{8, 9};
+        auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{bob.hi, bob.lo}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        h.command("scoreboard objectives add S dummy");
+        h.command("scoreboard players set bob S 8");
+        h.command("experience set bob 4 levels");
+        h.tick();
+        const auto effects_at = [&](PlayerKey key) { return h.engine->player(key)->avatar->living.effects; };
+        h.command("effect give @a[scores={S=8},level=4] speed infinite 1 true");
+        h.command("effect give @a[name=!bob] haste infinite");
+        h.tick();
+        const auto self = effects_at(player), other = effects_at(bob);
+        require(self.size() == 1 && self.front().id == effects::id("haste").value() &&
+                other.size() == 1 && other.front().id == effects::id("speed").value(),
+                "each recipient sees only its matching effect");
+        h.command("effect give @e[type=player,name=bob] haste 30");
+        h.command("effect clear @p[name=bob]");
+        h.tick();
+        require(effects_at(player).size() == 1 && effects_at(bob).empty(), "clear includes the earlier queued effect");
+        h.command("effect give @a[limit=0] speed 10");
+        h.command("effect clear @a[level=-1]");
+        h.command("effect clear @e[type=item]");
+        h.tick();
+        require(effects_at(player).size() == 1 && effects_at(bob).empty(), "no fallback after selector rejection");
+        h.command("effect clear ALICE");
+        h.tick();
+        require(effects_at(player).empty(), "direct names share the ordinary player lookup");
+    }
+}
+
+CIRCUIT_TEST("a full effect queue cannot leave partial admissions or an uncommitted preview") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 0, true);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{8, 9}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        h.command("effect give @a haste infinite");
+        h.command("effect give @e speed infinite");
+        h.tick();
+        const auto first = h.queue.next_admission();
+        h.queue = CommandQueue(3, first);
+        h.selected({});
+        h.command("effect clear @a[limit=2]");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        require(h.queue.size() == 0 && h.queue.next_admission() == first && h.selected({h.packet("system_chat")}) ==
+                    std::vector<Bytes>{h.wire.system_chat(protocol::nbt::colored_text("Cannot queue all effect changes.", "red"))},
+                "clearing four effects with only three slots changes no player");
+        h.command("effect clear @s");
+        h.command("effect give @a[limit=2] strength infinite");
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(h.queue.size() == 2 && h.queue.next_admission() == first + 2,
+                "the first player's two effects still exist and neither recipient takes a partial grant");
+        h.command("effect clear @p[name=bob] haste");
+        h.tick();
+        const auto remaining = h.engine->player({8, 9})->avatar->living.effects;
+        require(h.engine->player(player)->avatar->living.effects.empty() && remaining.size() == 1 &&
+                remaining.front().id == effects::id("speed").value(), "the entire third slot is available");
+    }
+}
+
+CIRCUIT_TEST("extended effect targeting is unavailable without permission or in earlier projections") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool enabled : {false, true}) {
+            Host h(version, player_rules, nullptr, 0, enabled, {}, false, 2, false, runtime::server_engine_factory(),
+                   std::numeric_limits<std::size_t>::max(),
+                   enabled ? view::ChunkProjection::first_generation : view::ChunkProjection::current);
+            h.join();
+            h.tick();
+            h.command("effect give @a[name=Alice] speed infinite");
+            h.command("effect give @s haste infinite");
+            h.tick();
+            const auto active = h.engine->player(player)->avatar->living.effects;
+            require(enabled ? active.size() == 1 && active.front().id == effects::id("haste").value() : active.empty(),
+                    "only the original authorized spelling reaches the old projection");
+        }
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

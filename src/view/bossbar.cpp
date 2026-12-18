@@ -199,7 +199,10 @@ Tag boss_query(const BossRead& read, const gameplay::BossBars& bars, const gamep
 }
 
 std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std::string_view text, PlayerKey sender,
-                                              std::span<const server::CommandPlayer> players) {
+                                              std::span<const server::CommandPlayer> players,
+                                              const gameplay::Scoreboard* scores,
+                                              std::vector<PlayerKey>* recipient_order) {
+    if (recipient_order) recipient_order->clear();
     const auto reject = [](std::size_t cursor) {
         return std::unexpected(CommandError{translated("command.unknown.argument"), cursor});
     };
@@ -238,11 +241,19 @@ std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std:
     }
     if (option == "players") {
         Write::Players selected;
-        if (args == "@a") {
-            if (players.empty() || players.size() > contracts::max_boss_players) return reject(cursor);
-            selected.members.reserve(players.size());
-            for (const auto& player : players) selected.members.push_back(player.key);
-            std::ranges::sort(selected.members);
+        if (args.starts_with('@')) {
+            auto matches = server::match_player_selector(args, sender, players, true, true, {}, scores,
+                                                         server::SelectorReadiness::settled);
+            if (!matches) {
+                if (const auto error = server::player_selector_error(args))
+                    return std::unexpected(CommandError{translated(std::string(error->reason)), cursor + error->offset});
+                if (server::valid_player_selector(args, true))
+                    return std::unexpected(CommandError{Tag::string("Wait for the player selection to settle.")});
+                return reject(cursor);
+            }
+            if (matches->size() > contracts::max_boss_players) return reject(cursor);
+            selected.members.reserve(matches->size());
+            for (const auto* match : *matches) selected.members.push_back(match->key);
         } else if (!args.empty()) {
             const auto target = server::select_command_player(args, sender, players);
             if (!target) return std::unexpected(CommandError{translated("argument.entity.notfound.player")});
@@ -250,7 +261,13 @@ std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std:
         } else if (field + option.size() != text.size()) {
             return reject(cursor);
         }
-        return finish(std::move(selected));
+        // A successful empty selection removes the previous audience. Save
+        // canonical membership but use the selection order for this reply.
+        if (recipient_order) *recipient_order = selected.members;
+        std::ranges::sort(selected.members);
+        auto command = finish(std::move(selected));
+        if (!command && recipient_order) recipient_order->clear();
+        return command;
     }
     if (option == "value" || option == "max") {
         std::int32_t number{};

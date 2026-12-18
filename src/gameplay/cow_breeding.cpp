@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/animal_bounds.hpp>
 #include "cow_breeding.hpp"
 #include "cow_navigation.hpp"
 #include "cow_contact.hpp"
@@ -188,7 +189,7 @@ bool move_calf(RuleContext& ctx, Entity& body) {
     body.velocity.y = (body.velocity.y - 0.08) * 0.98F;
     if (body.kind == EntityKind::chicken && !body.on_ground && body.velocity.y < 0) body.velocity.y *= 0.6;
     return valid_velocity(body.velocity) && contracts::within_border(body.position) &&
-           ctx.world().contains_position_y(body.position.y) &&
+           valid_animal_height(body, ctx.world()) &&
            ctx.chunk_generation(contracts::chunk_of(contracts::block_of(body.position))).has_value();
 }
 
@@ -263,7 +264,7 @@ std::expected<void, CowError>
 advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started) {
     const auto* previous = ctx.peek_entity(id);
     if (!previous || !eligible_record(*previous, previous->kind) || previous->last_tick >= ctx.now() || started >= ctx.now() ||
-        !ctx.world().contains_position_y(previous->position.y)) return std::unexpected(CowError::invalid);
+        !valid_animal_height(*previous, ctx.world())) return std::unexpected(CowError::invalid);
     if (previous->animal().activity.walking())
         return advance_walking_adult(ctx, *previous, slot, started);
     auto self = *previous;
@@ -282,8 +283,10 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
             if (candidate == id) continue;
             const auto* other = ctx.peek_entity(candidate);
             if (!other || other->kind != self.kind || other->returns ||
-                other->animal().activity.walking() ||
-                other->position.y != start.y || other->animal().timers.in_love <= 0) continue;
+                other->animal().activity.walking() || other->position.y != start.y) continue;
+            // A stationary summon may have a positive love counter while
+            // growing or cooling down. Its own turn resolves that state.
+            if (other->animal().timers.age || other->animal().timers.in_love <= 0) continue;
             if (count < local.size()) local[count++] = other;
             else {
                 if (herd.empty()) herd.assign(local.begin(), local.end());
@@ -424,7 +427,7 @@ advance_mobile_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot,
         if (!other || other->kind != EntityKind::cow || other->returns) continue;
         if (other->id != key || !eligible_record(*other)) return std::unexpected(CowError::invalid);
         if (!ids.insert(key).second) return std::unexpected(CowError::duplicate);
-        if (other->animal().timers.in_love <= 0) continue;
+        if (other->animal().timers.age || other->animal().timers.in_love <= 0) continue;
         // Support stationary mates and an isolated pair of walking adults.
         // Do not turn a zero-speed command or a calf into a mobile target.
         if (other->animal().activity.origin != CowOrigin::stationary &&

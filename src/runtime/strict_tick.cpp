@@ -4,6 +4,7 @@
 #include "strict_world.hpp"
 #include "../gameplay/column_access.hpp"
 #include "../gameplay/item_travel.hpp"
+#include "../gameplay/player_travel.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
@@ -298,10 +299,10 @@ void StrictWorld::tick_entities() {
     for (std::size_t slot = 0; slot < order.size(); ++slot) {
         const auto id = order[slot];
         root(Phase::entities, id.value);
-        if (bundle().rules->id == contracts::portal_rules && dimension() != DimensionId::the_nether) {
+        if (bundle().rules->id == contracts::portal_rules) {
             const auto* e = lv.find(id);
             if (e && gameplay::detail::transferring_item(*this, *e)) {
-                const bool to_end = dimension() == DimensionId::overworld;
+                const bool to_end = e->item().portal.pending;
                 if (to_end && end_arrivals.empty()) {
                     gameplay::detail::request_end_platform(tickets, header.time, bundle().limits);
                     level(DimensionId::the_end).tickets_changed = true;
@@ -319,6 +320,27 @@ void StrictWorld::tick_entities() {
                 lv.update_activity(from);
                 if (to_end) {
                     end_arrivals.push_back(std::move(traveller));
+                } else if (traveller->item().portal.nether_entry) {
+                    auto trip = gameplay::detail::plan_trip(*this, *traveller);
+                    if (dimension() == DimensionId::overworld) {
+                        constexpr auto dest = DimensionId::the_nether;
+                        level(dest).store.find_portal(trip.search);
+                        gameplay::detail::request_gate_column(tickets, header.time, bundle().limits, dest, trip.search);
+                        level(dest).tickets_changed = true;
+                        nether_arrivals.emplace_back(std::move(traveller), std::move(trip));
+                    } else {
+                        constexpr auto dest = DimensionId::overworld;
+                        enter(dest);
+                        active().store.find_portal(trip.search);
+                        const auto old = tickets.list();
+                        gameplay::detail::request_gate_column(tickets, header.time, bundle().limits, dest, trip.search);
+                        update_levels(old, true);
+                        return_entities();
+                        active().last_active = header.time;
+                        gameplay::detail::finish_trip(*this, *traveller, trip);
+                        publish_traveller(std::move(traveller));
+                        enter(DimensionId::the_nether);
+                    }
                 } else {
                     // The overworld has already completed its own entity
                     // phase. Only activate the landing and publish the item.
@@ -352,6 +374,18 @@ void StrictWorld::publish_traveller(std::unique_ptr<Entity> item) {
     lv.update_activity(target);
     appearances.emplace(std::pair{dimension(), e.id}, e);
     gameplay::detail::record_arrival(*this, e);
+}
+
+void StrictWorld::accept_nether_arrivals() {
+    root(Phase::chunks, 1);
+    active().last_active = header.time;
+    for (auto& [item, trip] : nether_arrivals) {
+        // An earlier traveller may just have built a suitable exit.
+        if (!trip.search.nearest()) active().store.find_portal(trip.search);
+        gameplay::detail::finish_trip(*this, *item, trip);
+        publish_traveller(std::move(item));
+    }
+    nether_arrivals.clear();
 }
 
 void StrictWorld::accept_end_arrivals() {
@@ -428,13 +462,25 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         if (header.day_time == INT64_MAX) throw std::overflow_error("strict: day time exhausted");
         ++header.day_time;
     }
+    // Forward transfers share the destination's ordinary load pass.
+    // Delay their presence until its own avatars have taken their turn.
+    std::vector<gameplay::detail::PlayerTrip> arrivals;
     for (auto id : contracts::level_order) {
         enter(id);
         scheduled(TickList::block);
         scheduled(TickList::fluid);
         chunks();
+        if (id == DimensionId::the_nether && !nether_arrivals.empty()) accept_nether_arrivals();
         if (id == DimensionId::the_end && !end_arrivals.empty()) accept_end_arrivals();
         auto& lv = active();
+        std::vector<Presence> incoming;
+        for (auto& trip : arrivals) {
+            if (trip.destination != id) continue;
+            if (incoming.empty()) root(Phase::chunks, 2);
+            if (trip.gate && !trip.gate->search.nearest()) lv.store.find_portal(trip.gate->search);
+            incoming.push_back(gameplay::detail::land_player(*this, trip, overworld_spawn_angle));
+            lv.last_active = header.time;
+        }
         if (lv.loaded.empty()) continue;
         const bool busy = !lv.players.empty() || tickets.keeps_active(id);
         if (busy) lv.last_active = header.time;
@@ -444,6 +490,40 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             if (contracts::has_player_rules(bundle().rules->id) && !lv.players.empty()) {
                 root(Phase::entities, 0);
                 if (gameplay::tick_avatars(*this, lv.players, pending->poses, header.weather.rain_visible())) lv.random_order.reset();
+                if (bundle().rules->id == contracts::portal_rules) {
+                    const auto departed = std::erase_if(lv.players, [&](const auto& entry) {
+                        const auto key = entry.first;
+                        auto& avatar = player(key).avatar.value();
+                        auto trip = gameplay::detail::player_portal_turn(
+                            *this, key, avatar, pending->poses.get(key).pose, overworld_spawn);
+                        if (!trip) return avatar.awaiting_credits;
+                        const auto to = trip->destination;
+                        auto& dst = level(to);
+                        if (trip->gate) dst.store.find_portal(trip->gate->search);
+                        if (to != DimensionId::overworld) {
+                            gameplay::detail::request_player_landing(tickets, header.time, bundle().limits, *trip);
+                            dst.tickets_changed = true;
+                            arrivals.push_back(std::move(*trip));
+                        } else {
+                            enter(to);
+                            const auto before = tickets.list();
+                            gameplay::detail::request_player_landing(tickets, header.time, bundle().limits, *trip);
+                            update_levels(before, true);
+                            return_entities();
+                            dst.last_active = header.time;
+                            dst.random_order.reset();
+                            auto p = gameplay::detail::land_player(*this, *trip, overworld_spawn_angle);
+                            if (!dst.players.emplace(key, p).second) throw std::logic_error("strict: duplicate returning player");
+                            enter(id);
+                        }
+                        return true;
+                    });
+                    if (departed) lv.random_order.reset();
+                }
+            }
+            for (const auto& p : incoming) {
+                if (!lv.players.emplace(p.player, p).second) throw std::logic_error("strict: duplicate arrival");
+                lv.random_order.reset();
             }
             tick_entities();
             tick_block_entities();

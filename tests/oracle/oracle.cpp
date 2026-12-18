@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include "../../src/gameplay/entity_turn.hpp"
 #include "oracle.hpp"
 #include "../../src/gameplay/item_travel.hpp"
+#include "../../src/gameplay/player_travel.hpp"
 #ifdef CIRCUIT_BENCH_RESOURCES
 #include "../../tools/bench/resources.hpp"
 #endif
@@ -334,7 +336,7 @@ void Oracle::restore(const WorldDump& state) {
                 if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) bad("invalid item portal state");
             }
         }
-    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle_.rules->id))) bad("player avatar");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle_.rules->id), bundle_.rules->id == contracts::portal_rules)) bad("player avatar");
     if (contracts::persistent_rules(bundle_.rules->id)) identities_.emplace(state);
     else if (state.has_entity_identity()) bad("persistent entity identities require newer rules");
     time_ = state.time;
@@ -390,7 +392,8 @@ void Oracle::restore(const WorldDump& state) {
             if ((c.level == ChunkLevel::unloaded && c.resumes != 0) || (c.level != ChunkLevel::unloaded && c.saved_at != 0))
                 bad("chunk reload ticks");
             if (c.level != status_of(c.load)) bad("chunk status and load level disagree");
-            ChunkInfo info{contracts::Generation{c.generation}, c.level, {c.load, c.simulation}, c.saved_at, c.resumes};
+            if (!c.biomes.accepts(l.dimension)) bad("biomes for another dimension");
+            ChunkInfo info{contracts::Generation{c.generation}, c.level, {c.load, c.simulation}, c.saved_at, c.resumes, c.biomes};
             if (!lv.chunks.emplace(c.pos, info).second) bad("duplicate column");
         }
         const auto column = [&](BlockPos p) {
@@ -431,7 +434,7 @@ void Oracle::restore(const WorldDump& state) {
             if (!std::isfinite(e.fall_distance) || e.fall_distance < 0.0 || e.fall_distance > highest - lowest) bad("entity fall distance");
             if (const auto fault = entity_payload_fault(e)) bad(*fault);
             const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
-            if (animal_species(e.kind) && (owner == lv.chunks.end() || !shape.contains_position_y(e.position.y) || e.last_tick > time_))
+            if (animal_species(e.kind) && (owner == lv.chunks.end() || !circuit::gameplay::valid_animal_height(e, shape) || e.last_tick > time_))
                 bad("stationary animal host or tick");
             if (!e.supports_item_origin(bundle_) ||
                 (e.command_summoned_item() && (owner == lv.chunks.end() || e.last_tick > time_)))
@@ -681,6 +684,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         if (day_time_ == INT64_MAX) throw std::overflow_error("oracle: day time exhausted");
         ++day_time_;
     }
+    std::vector<gameplay::detail::PlayerTrip> forward;
     // Each level runs its phases, in level order: the scheduled ticks of its
     // loaded chunks, then its chunk stage (tickets expire and chunk levels
     // change), then the rest where chunks are loaded.
@@ -696,7 +700,16 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ctx_->begin_root(Phase::chunks, 0);
         tickets_.expire(time_, level);
         apply_levels(level);
+        if (level == DimensionId::the_nether && !nether_arrivals_.empty()) accept_nether_arrivals();
         if (level == DimensionId::the_end && !end_arrivals_.empty()) accept_end_arrivals();
+        std::vector<Presence> landing;
+        for (auto& trip : forward) {
+            if (trip.destination != level) continue;
+            if (landing.empty()) ctx_->begin_root(Phase::chunks, 2);
+            if (trip.gate && !trip.gate->search.nearest()) find_portal(level, trip.gate->search);
+            at(level).last_active = time_;
+            landing.push_back(gameplay::detail::land_player(*ctx_, trip, overworld_spawn_angle_));
+        }
         if (!loaded(level)) continue;
         // Idle: no players and no forced chunks for too long.
         const bool active = !at(level).presences.empty() || tickets_.keeps_active(level);
@@ -707,7 +720,37 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         if (awake && contracts::has_player_rules(bundle_.rules->id) && !at(level).presences.empty()) {
             ctx_->begin_root(Phase::entities, 0);
             gameplay::tick_avatars(*ctx_, at(level).presences, batch_->poses, weather_.rain_visible());
+            if (bundle_.rules->id == contracts::portal_rules) {
+                auto& source = at(level).presences;
+                for (auto it = source.begin(); it != source.end();) {
+                    const auto key = it->first;
+                    auto& avatar = ctx_->player(key).avatar.value();
+                    auto trip = gameplay::detail::player_portal_turn(
+                        *ctx_, key, avatar, batch_->poses.get(key).pose, overworld_spawn_);
+                    if (!trip && !avatar.awaiting_credits) {
+                        ++it;
+                        continue;
+                    }
+                    it = source.erase(it);
+                    if (!trip) continue;
+                    const auto target = trip->destination;
+                    if (trip->gate) find_portal(target, trip->gate->search);
+                    gameplay::detail::request_player_landing(tickets_, time_, bundle_.limits, *trip);
+                    if (target == DimensionId::overworld) {
+                        ctx_->use_level(target);
+                        apply_levels(target);
+                        at(target).last_active = time_;
+                        const auto p = gameplay::detail::land_player(*ctx_, *trip, overworld_spawn_angle_);
+                        if (!at(target).presences.emplace(key, p).second)
+                            throw std::logic_error("oracle: duplicate returning player");
+                        ctx_->use_level(level);
+                    } else forward.push_back(*trip);
+                }
+            }
         }
+        for (const auto& p : landing)
+            if (!at(level).presences.emplace(p.player, p).second)
+                throw std::logic_error("oracle: duplicate arriving player");
         if (awake) run_entities(level);
         if (awake) run_block_entities(level);
     }
@@ -801,7 +844,8 @@ void Oracle::apply_levels(DimensionId level) {
                     ++y;
                 }
             }
-            lv.chunks[c] = {generation, want, levels, 0, resumes};
+            auto& arriving = lv.chunks[c];
+            arriving = {generation, want, levels, 0, resumes, arriving.biomes};
             ++lv.light_version;
             ctx_->record(TraceKind::chunk_loaded, origin, generation.value, static_cast<std::uint64_t>(want), 0);
         } else if (want == ChunkLevel::unloaded) {
@@ -944,25 +988,41 @@ void Oracle::run_entities(DimensionId level) {
             continue;
         }
         const auto origin = contracts::block_of(it->second.position);
-        if (level == DimensionId::overworld && end_arrivals_.empty())
+        if (it->second.item().portal.pending && end_arrivals_.empty())
             gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
         ctx_->record(TraceKind::entity_removed, origin, id.value,
                      static_cast<std::uint64_t>(RemovalReason::changed_dimension), 0);
         auto node = lv.entities.extract(it);
-        if (level == DimensionId::overworld) {
+        const bool via_nether = node.mapped().item().portal.nether_entry.has_value();
+        if (node.mapped().item().portal.pending) {
             end_arrivals_.push_back(std::move(node.mapped()));
             continue;
+        }
+        std::optional<gameplay::detail::NetherTrip> trip;
+        if (via_nether) {
+            trip = gameplay::detail::plan_trip(*ctx_, node.mapped());
+            const auto dest = level == DimensionId::overworld ? DimensionId::the_nether : DimensionId::overworld;
+            find_portal(dest, trip->search);
+            gameplay::detail::request_gate_column(tickets_, time_, bundle_.limits, dest, trip->search);
+            if (dest == DimensionId::the_nether) {
+                nether_arrivals_.emplace_back(std::move(node.mapped()), *trip);
+                continue;
+            }
         }
         constexpr auto target = DimensionId::overworld;
         auto& landing = at(target);
         ctx_->use_level(target);
-        if (!return_ready) {
+        if (trip) {
+            apply_levels(target);
+            landing.last_active = time_;
+            gameplay::detail::finish_trip(*ctx_, node.mapped(), *trip);
+        } else if (!return_ready) {
             gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, overworld_spawn_);
             apply_levels(target);
             landing.last_active = time_;
             return_ready = true;
         }
-        gameplay::detail::return_arrival(*ctx_, node.mapped(), overworld_spawn_, overworld_spawn_angle_);
+        if (!trip) gameplay::detail::return_arrival(*ctx_, node.mapped(), overworld_spawn_, overworld_spawn_angle_);
         const auto arrival = landing.entities.insert(std::move(node));
         if (!arrival.inserted) throw std::logic_error("oracle: duplicate return");
         const auto& entity = arrival.position->second;
@@ -970,6 +1030,32 @@ void Oracle::run_entities(DimensionId level) {
         gameplay::detail::record_arrival(*ctx_, entity);
         ctx_->use_level(level);
     }
+}
+
+void Oracle::find_portal(DimensionId level, gameplay::detail::PortalSearch& search) {
+    // The reference level already contains the saved columns. Examine
+    // the relevant range of its ordered block map without changing it.
+    const auto& cells = at(level).blocks;
+    const auto x = search.target().x, radius = search.radius();
+    for (auto it = cells.lower_bound({x - radius, INT32_MIN, INT32_MIN}); it != cells.end() && it->first.x <= x + radius; ++it)
+        if (gameplay::detail::is_nether_portal(it->second)) search.consider(it->first);
+}
+
+void Oracle::accept_nether_arrivals() {
+    constexpr auto target = DimensionId::the_nether;
+    auto& world = at(target);
+    world.last_active = time_;
+    ctx_->begin_root(Phase::chunks, 1);
+    for (auto& [traveller, trip] : nether_arrivals_) {
+        if (!trip.search.nearest()) find_portal(target, trip.search);
+        gameplay::detail::finish_trip(*ctx_, traveller, trip);
+        const auto id = traveller.id;
+        const auto [it, inserted] = world.entities.emplace(id, std::move(traveller));
+        if (!inserted) throw std::logic_error("oracle: duplicate Nether traveller");
+        appearances_.emplace(std::pair{target, id}, it->second);
+        gameplay::detail::record_arrival(*ctx_, it->second);
+    }
+    nether_arrivals_.clear();
 }
 
 void Oracle::accept_end_arrivals() {
@@ -1030,7 +1116,7 @@ WorldDump Oracle::dump() const {
             l.chunks.push_back({c, info.generation.value, info.level,
                                 info.level == ChunkLevel::unloaded ? contracts::unloaded_level : info.levels.load,
                                 info.level == ChunkLevel::unloaded ? contracts::unloaded_level : info.levels.simulation,
-                                info.level == ChunkLevel::unloaded ? info.saved_at : 0, info.resumes > time_ ? info.resumes : 0});
+                                info.level == ChunkLevel::unloaded ? info.saved_at : 0, info.resumes > time_ ? info.resumes : 0, info.biomes});
         for (const auto& [p, s] : lv.blocks) l.blocks.push_back({p, s.raw()});
         for (const auto& [p, be] : lv.block_entities) l.block_entities.push_back({p, be});
         for (const auto& [id, e] : lv.entities) l.entities.push_back(e);

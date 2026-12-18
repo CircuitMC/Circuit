@@ -1393,7 +1393,10 @@ int main() {
                 auto& item = state.level(DimensionId::overworld).entities.at(0).item();
                 item.portal = {true, 0};
                 reject(selected);
-                item.portal = {false, 299};
+                item.portal = {false, -1};
+                reject(selected);
+                item.portal = {};
+                item.portal.nether_entry = BlockPos{15, 0, 0};
                 reject(selected);
                 item.portal = {false, 0, true};
                 reject(selected);
@@ -1407,6 +1410,45 @@ int main() {
         }
     });
 
+    suite.run("Anvil retains hosted item portal cooldowns with persistent identities on both releases", [&] {
+        const anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
+        const anvil::ExportOptions output{.expected_entity_namespace = options.entity_namespace};
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, portal_rules);
+            const auto& previous = **BundleRegistry::select_for_replay(version, player_rules);
+            const auto input = rotation_world(selected, false);
+            for (int ticks : {1, 299, 300, INT32_MAX}) {
+                auto drop = stone_drop(15.875);
+                drop.set("NoGravity", Tag::byte(1));
+                drop.set("PortalCooldown", Tag::int_(ticks));
+                write_drop(input / "entities/r.0.0.mca", selected, drop, {}, {});
+                const auto read = [&](const fs::path& dir) {
+                    auto loaded = anvil::import_world(dir, selected, options);
+                    require(loaded && loaded->report.entities == 1 && loaded->report.unsupported.empty(),
+                            loaded ? "one hosted item" : loaded.error());
+                    const auto& e = loaded->state.overworld().entities.at(0);
+                    require(e.item().portal == ItemPortalState{false, ticks} && e.gravity_free_item() &&
+                            e.uuid == circuit::entity::Uuid{0, 7}, "cooldown, gravity and identity are independent");
+                    return std::move(loaded->state);
+                };
+                auto state = read(input);
+                const auto dir = root / std::format("item-cooldown-{}-{}", version, ticks);
+                const auto saved = anvil::export_world(state, selected, dir, output);
+                require(saved.has_value(), saved ? "" : saved.error());
+                (void)read(dir);
+                const auto old = anvil::import_world(dir, previous, options);
+                require(!old && old.error().contains("item entity with PortalCooldown"), "legacy reader refuses the field");
+            }
+            for (const auto& bad : {Tag::byte(0), Tag::short_(300), Tag::long_(1), Tag::int_(-1), Tag::string("300")}) {
+                auto drop = stone_drop(15.875);
+                drop.set("PortalCooldown", bad);
+                write_drop(input / "entities/r.0.0.mca", selected, drop, {}, {});
+                const auto failed = anvil::import_world(input, selected, options);
+                require(!failed && failed.error().contains("item entity with PortalCooldown"), "invalid signed Int field");
+            }
+        }
+    });
+
     suite.run("Anvil gravity does not imply item travel and never erases a pending End return", [&] {
         for (const auto version : {"java-1.21.4", "java-1.21.8"}) for (bool waiting : {false, true}) {
             const auto& selected = **BundleRegistry::select_for_replay(version, portal_rules);
@@ -1414,12 +1456,12 @@ int main() {
             const auto input = rotation_world(selected, waiting);
             auto drop = stone_drop(waiting ? 16.125 : 15.875);
             drop.set("NoGravity", Tag::byte(1));
-            drop.set("PortalCooldown", Tag::int_(299));
+            drop.set("PortalCooldown", Tag::int_(waiting ? 299 : -1));
             write_drop(input / "entities/r.0.0.mca", selected, drop, pos, pos);
             anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
             const auto rejected = anvil::import_world(input, selected, options);
             require(!rejected && rejected.error().contains("item entity with PortalCooldown (1)"),
-                    "a true gravity flag does not hide a cooldown");
+                    "a gravity flag cannot hide a negative or unhosted cooldown");
             options.unsupported = anvil::Unsupported::substitute;
             auto read = anvil::import_world(input, selected, options);
             require(read && read->report.unsupported.size() == 1 &&

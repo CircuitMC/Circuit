@@ -65,13 +65,14 @@ void serve(const Config& config, bool read_console) {
         .use_spawn_radius = config.player_rules,
         .local_command_tree = config.allow_local_commands
                                   ? out->share(view::local_command_tree(bundle, config.difficulty, true, config.player_rules,
-                                                                          true, view::HudCommands::with_queries))
+                                                                          true, view::HudCommands::with_queries, config.player_rules))
                                   : net::Frame{},
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,
         .flat_biome = world.flat_biome(),
         .void_preset = world.void_preset(),
         .biomes = world.biomes(),
+        .stored_biomes = world.stored_biomes(),
         .hashed_seed = world.hashed_seed(),
         .allow_flight = config.allow_flight,
         .local_seed = config.allow_local_commands ? std::optional{world.seed()} : std::nullopt,

@@ -59,6 +59,9 @@ enum class TraceKind : std::uint8_t {
     player_impulse = 35,        // immediately after player_strike with impulse, a/b/c = x/y/z double_bits
     player_hurt = 36,           // a and b = target key, c = non-melee hurt source and flags
     animal_love_started = 37,   // pos = block at the animal's feet, a = target entity id, b = c = 0
+    animal_bred = 38,           // Immediately before the newborn spawn. pos = birth cell.
+                                // a = initiating parent, b = offspring, c = mate (entity ids).
+    animal_void_hurt = 39,      // pos = feet before movement, a = entity, b/c = new/previous health
 };
 
 // player_strike flags. The high 32 bits carry the damage indicator count.

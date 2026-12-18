@@ -22,7 +22,7 @@ public:
                            const std::vector<server::RegistryEntries>* standard = nullptr,
                            ChunkProjection projection = ChunkProjection::current,
                            std::string_view flat_biome = default_flat_biome, bool void_preset = false,
-                           gameplay::BiomeField::Handle biomes = {});
+                           gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false);
 
     [[nodiscard]] bool supports(net::RegistryLayout layout) const { return chunks_.supports(layout); }
     bool join(std::shared_ptr<net::Peer> peer, contracts::ChunkKey center, std::uint8_t radius,

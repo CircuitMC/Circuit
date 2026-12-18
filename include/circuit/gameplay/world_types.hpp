@@ -17,6 +17,7 @@
 #include <circuit/gameplay/scoreboard.hpp>
 #include <circuit/gameplay/cow_activity.hpp>
 #include <circuit/gameplay/block.hpp>
+#include <circuit/gameplay/biomes.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/maps.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
@@ -198,23 +199,33 @@ struct ItemRotation {
 };
 
 // A contact is accepted for the next eligible entity turn, independently
-// of the block then at the source. Keep the two flags in the same word.
+// of the block then at the source. A Nether contact remembers which
+// interior block to measure, including a crossing that ended outside.
 struct ItemPortalState {
     bool pending{}, returning{};
     std::int32_t cooldown{};
+    std::optional<BlockPos> nether_entry;
 
     constexpr ItemPortalState() noexcept = default;
     constexpr ItemPortalState(bool enter, std::int32_t ticks = 0, bool leave = false) noexcept
         : pending(enter), returning(leave), cooldown(ticks) {}
-    [[nodiscard]] bool waiting() const noexcept { return pending || returning; }
+    [[nodiscard]] bool waiting() const noexcept { return pending || returning || nether_entry; }
     [[nodiscard]] bool active() const noexcept { return waiting() || cooldown != 0; }
     [[nodiscard]] bool valid() const noexcept {
+        if (nether_entry)
+            return !pending && !returning && !cooldown && contracts::within_border(*nether_entry) &&
+                   nether_entry->y >= -64 && nether_entry->y < 320;
         return !(pending && returning) && (waiting() ? cooldown == 0 : cooldown >= 0);
+    }
+    [[nodiscard]] bool needs_nether(contracts::DimensionId level) const noexcept {
+        return nether_entry || (level == contracts::DimensionId::the_nether && active());
     }
     [[nodiscard]] bool accepts(contracts::DimensionId level) const noexcept {
         if (!active()) return true;
         if (level == contracts::DimensionId::overworld) return !returning;
-        return level == contracts::DimensionId::the_end && !pending;
+        if (level == contracts::DimensionId::the_nether)
+            return !pending && !returning && (!nether_entry || (nether_entry->y >= 0 && nether_entry->y < 256));
+        return level == contracts::DimensionId::the_end && !pending && !nether_entry;
     }
     bool operator==(const ItemPortalState&) const = default;
 };
@@ -760,6 +771,7 @@ struct LevelDump {
         // after a reload, while still ahead; else 0.
         Tick saved_at{};
         Tick resumes{};
+        ColumnBiomes biomes{};
         bool operator==(const Chunk&) const = default;
     };
     struct PendingTick {

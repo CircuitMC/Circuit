@@ -30,22 +30,28 @@ void check_biome(const data::DataPacks& packs, std::string_view name) {
         if (step.kind() != Kind::array || !step.items().empty()) unsupported("biome feature");
 }
 
-int check_noise(const Json& settings, contracts::WorldShape shape) {
+struct NoiseShape {
+    int cell;
+    SpatialSurface::Sea sea;
+};
+
+NoiseShape check_noise(const Json& settings, contracts::WorldShape shape) {
     flag(settings, "disable_mob_generation", true);
     flag(settings, "aquifers_enabled", false);
     flag(settings, "ore_veins_enabled", false);
     flag(settings, "legacy_random_source", false);
-    integer(settings, "sea_level", shape.min_y, shape.min_y);
+    const auto level = integer(settings, "sea_level", shape.min_y, shape.min_y + shape.height);
     const auto& noise = object(settings, "noise", 4);
     integer(noise, "min_y", shape.min_y, shape.min_y);
     integer(noise, "height", shape.height, shape.height);
     integer(noise, "size_horizontal", 1, 4);
     const auto size = integer(noise, "size_vertical", 1, 4);
     const auto& fluid = object(settings, "default_fluid", 2);
-    expect(fluid, "Name", "minecraft:water");
+    const auto& name = text(fluid, "Name");
+    if (name != "minecraft:water" && name != "minecraft:lava") unsupported("global fluid");
     expect(object(fluid, "Properties", 1), "level", "0");
     array(settings, "spawn_target", 0);
-    return size * 4;
+    return {size * 4, {level, name == "minecraft:lava"}};
 }
 
 const Json& expression(const Json& settings, bool climate = false) {
@@ -109,7 +115,8 @@ std::expected<gameplay::FlatLayers, std::string> read_density_preset(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset) {
     try {
         const auto settings = read_settings(packs, preset);
-        const auto cell = check_noise(settings, bundle.world);
+        const auto [cell, sea] = check_noise(settings, bundle.world);
+        if (sea.level != bundle.world.min_y || sea.lava) unsupported("a fluid profile requires spatial terrain");
         const auto& block = text(field(settings, "default_block"), "Name");
         auto samples = vertical_density(expression(settings), definitions(packs, "worldgen/density_function"),
                                         bundle.world, cell);
@@ -127,31 +134,32 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     try {
         Json source;
         const auto settings = read_settings(packs, preset, allow_biomes ? &source : nullptr);
-        const auto height = check_noise(settings, bundle.world);
+        const auto [height, sea] = check_noise(settings, bundle.world);
         const auto width = 4 * integer(field(settings, "noise"), "size_horizontal", 1, 4);
         const auto& functions = definitions(packs, "worldgen/density_function");
         const auto& noises = definitions(packs, "worldgen/noise");
-        gameplay::BiomeField::Handle biomes;
+        BiomeMap biomes;
         if (source.kind() != Kind::null) {
             auto field = compile_biomes(bundle, packs, source, object(settings, "noise_router", 15), seed, width, height);
             if (!field) return std::unexpected(field.error());
             biomes = std::move(*field);
-            for (const auto& name : biomes->palette()) check_biome(packs, name);
+            for (const auto& name : biomes.field->palette()) check_biome(packs, name);
         }
-        const auto& density = expression(settings, static_cast<bool>(biomes));
+        const auto& density = expression(settings, static_cast<bool>(biomes.field));
         auto graph = SpatialDensity::compile(density, functions, noises, std::bit_cast<std::int64_t>(seed),
                                              bundle.world, width, height);
         if (!graph) return std::unexpected(graph.error());
         const auto& fill = text(field(settings, "default_block"), "Name");
         auto paints = SpatialSurface::compile(bundle, field(settings, "surface_rule"), fill,
                                                std::bit_cast<std::int64_t>(seed), noises,
-                                               biomes ? biomes->palette() : std::span<const std::string>{});
+                                               biomes.field ? &biomes : nullptr, sea);
         if (!paints) return std::unexpected(paints.error());
-        if (!biomes && !graph->uses_noise() && !paints->uses_noise()) unsupported("height-only graph for a spatial preset");
+        if (sea.level == bundle.world.min_y && !biomes.field && !graph->uses_noise() && !paints->uses_noise())
+            unsupported("height-only graph for a spatial preset");
         return gameplay::Terrain::create(bundle, seed, paints->materials(),
             [field = std::move(*graph), surface = *paints](contracts::ChunkPos pos) {
                 return surface.paint(pos, field.column(pos));
-            }, std::move(biomes));
+            }, std::move(biomes.field));
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
     }

@@ -27,7 +27,7 @@ enum class HudCommands { disabled, basic, with_completions, with_queries };
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
                                             std::optional<std::uint8_t> difficulty = {}, bool include_seed = false,
                                             bool include_targets = false, bool include_scores = false,
-                                            HudCommands hud = HudCommands::disabled);
+                                            HudCommands hud = HudCommands::disabled, bool include_experience_and_kill = false);
 
 // Overworld play sessions owned by the simulation thread. The caller owns
 // the command queue, chooses when to advance, and flushes the outbox.
@@ -67,6 +67,7 @@ public:
         // Set from the persisted generator. The same biome can have a floor.
         bool void_preset{};
         gameplay::BiomeField::Handle biomes{};
+        bool stored_biomes{};
         // Opaque value shared by login and every respawn in the same world.
         std::int64_t hashed_seed{};
         // Exempt connections from the floating check without granting flight.
@@ -108,6 +109,8 @@ public:
         std::int32_t number{1};
         std::uint8_t chat_visibility{};
         std::uint32_t chat_index{}; // per connection, only on protocol 772
+        // Position, tracking and the current view ticket share one dimension.
+        contracts::DimensionId dimension{contracts::DimensionId::overworld};
         [[nodiscard]] contracts::PlayerKey key() const { return {profile.uuid.high, profile.uuid.low}; }
     };
 
@@ -195,7 +198,7 @@ private:
     struct BarCompletion {
         std::int32_t transaction, start;
         std::string prefix;
-        enum class Domain { ids, get_fields, set_fields } domain{Domain::ids};
+        enum class Domain { ids, get_fields, set_fields, recipients } domain{Domain::ids};
     };
     using HudQuery = std::variant<server::ScoreQuery, BarCompletion, BossRead>;
     void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&);
@@ -211,7 +214,8 @@ private:
     void publish_hud(const runtime::Engine&, net::Outbox&, bool advanced);
     void score_reply(std::optional<net::ConnId>, net::Outbox&, std::string text, bool error = false) const;
     void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&) const;
-    bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
+    bool extra_command(Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
+    [[nodiscard]] bool experience_settled() const;
     void component_command(Player&, std::string_view, net::Outbox&);
     [[nodiscard]] const gameplay::Scoreboard* selector_scores(std::string_view text) const;
     [[nodiscard]] std::vector<server::CommandPlayer> command_roster(std::string_view expression = {}) const;
@@ -230,7 +234,9 @@ private:
     void send_position(Player& p, net::Outbox& out);
     [[nodiscard]] bool teleport_ready(const Player&) const;
     [[nodiscard]] bool teleport_group(std::span<const contracts::Command> admitted) const;
-    void publish_mode(Player& p, std::uint8_t mode, net::Outbox& out);
+    void mode_command(Player& sender, std::string_view token, std::uint8_t mode, net::Outbox&);
+    void mode_frames(const Player&, std::uint8_t mode, std::uint8_t flags, net::Outbox&);
+    std::uint8_t publish_mode(Player&, std::uint8_t mode, net::Outbox&, bool deferred = false);
     void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
 
@@ -478,6 +484,23 @@ private:
     std::map<contracts::ChunkPos, std::set<net::ConnId>> cameras_;
     std::map<std::uint64_t, Action> actions_;
     std::vector<MotionReport> reports_;
+    // One receipt per consecutive admission range. Only the initiating
+    // connection owns the reply, even when a target disconnects.
+    struct PlayerNotice {
+        enum class Kind { kill, grant, points, mode };
+        std::uint64_t next{}, last{};
+        net::ConnId sender{};
+        net::Bytes reply;
+        Kind kind{};
+        bool applied{};
+        // Mode changes also notify the affected player, if still connected.
+        net::ConnId target{};
+        std::uint8_t mode{}, flags{};
+        bool deferred{};
+    };
+    void mode_result(const PlayerNotice&, net::Outbox&);
+    std::deque<PlayerNotice> player_notices_;
+    bool defer_modes_{};
     using BlockKey = std::tuple<contracts::BlockPos, std::uint64_t, std::uint64_t>;
     std::map<BlockKey, std::deque<std::uint8_t>> queued_;
     // A frozen tick may leave a score write pending across many turns.

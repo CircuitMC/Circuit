@@ -2355,6 +2355,84 @@ CIRCUIT_TEST("world spawn angle metadata fails closed on noncanonical or incompl
 }
 
 
+CIRCUIT_TEST("a global sea regenerates clean columns and preserves submerged edits across Anvil") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":35)");
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=41\ngame-rule.spawnChunkRadius=0\n"
+                                   "omit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.version = game;
+        c.world = tmp.path / "sea";
+        constexpr BlockPos west{-1, -16, 0}, east{0, -16, 0}, far{4096, -16, -1};
+        const auto check = [&](World& w) {
+            require(w.seed() == 41 && w.engine().block(level, west) == blocks::glass() &&
+                    w.engine().block(level, east) == blocks::water_source(), "only one side of the seam changed");
+        };
+        const auto pending_water = [](const WorldDump& dump) {
+            std::vector<std::pair<BlockPos, Tick>> keys;
+            for (const auto& event : dump.overworld().ticks) {
+                require(event.list == TickList::fluid && event.tick.block == BlockType::water,
+                        "a source update keeps its fluid key");
+                keys.emplace_back(event.tick.pos, event.tick.due);
+            }
+            std::ranges::sort(keys);
+            return keys;
+        };
+        std::vector<std::pair<BlockPos, Tick>> pending;
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(AddTicket{1000, chunk_of(west), 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1001, chunk_of(east), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            w.save(1002);
+            require(w.engine().block(level, west) == blocks::water_source() &&
+                    w.engine().block(level, east) == blocks::water_source() && terrain_files(c) == 0,
+                    "both untouched columns share the source");
+            w.commands().admit(place(west, blocks::glass())).value();
+            w.advance();
+            check(w);
+            pending = pending_water(w.engine().dump());
+            require(pending.size() == 5, "all five loaded neighbouring sources must be revisited");
+            w.save(1003);
+            require(terrain_files(c) >= 1, "the changed column needs its own payload");
+        }
+        const auto output = tmp.path / "exports";
+        auto launch = c;
+        launch.seed = 777;
+        launch.density_preset.clear();
+        {
+            World w(launch, World::Open::existing);
+            check(w);
+            require(pending_water(w.engine().dump()) == pending, "native recovery retains source positions and deadlines");
+            const auto report = w.export_to(output);
+            require(report.chunks == 2 && report.scheduled_ticks == pending.size(), "export neighbouring liquid and edited columns");
+        }
+        c.world = tmp.path / "import";
+        c.seed = 0;
+        const auto data = app::load_world_data(c);
+        const auto report = app::import_from(c, *data, output, false);
+        require(report.chunks == 2 && report.scheduled_ticks == pending.size(), "import both columns and pending updates");
+        launch.world = c.world;
+        {
+            World w(launch, World::Open::play);
+            // Anvil imports are cold until a ticket loads the column.
+            const auto cold = w.engine().dump();
+            require(pending_water(cold) == pending, "Anvil retains each scheduled source and deadline");
+            require(state_at(cold, west) == blocks::glass() && state_at(cold, east) == blocks::water_source(),
+                    "the cold checkpoint already owns the edit and neighbouring source");
+            w.commands().admit(AddTicket{1004, chunk_of(far), 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1005, chunk_of(east), 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1006, chunk_of(west), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            check(w);
+            require(w.engine().block(level, far) == blocks::water_source(), "an unexplored section uses the saved sea");
+            w.save(1007);
+        }
+    }
+}
+
 CIRCUIT_TEST("spatial spline terrain preserves an edited seam when later columns use the saved graph") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Temp tmp;
@@ -2396,6 +2474,85 @@ CIRCUIT_TEST("spatial spline terrain preserves an edited seam when later columns
             w.advance();
             w.save(1102);
             require(terrain_files(c) == 1, "only the modified column needs a file after checkpoint rotation");
+        }
+    }
+}
+
+CIRCUIT_TEST("Anvil conversion omits reproducible flat columns immediately and keeps dimension-local payloads") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        c.version = game;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = c.entity_namespace;
+        const auto layer = blocks::stone().raw();
+        const auto forest = gameplay::ColumnBiomes::create(level, {"minecraft:forest"}, {}).value();
+        auto& surface = state.level(level);
+        for (int x = -1; x <= 1; ++x) {
+            surface.chunks.push_back({.pos = {x, 0}});
+            if (x == 1) surface.chunks.back().biomes = forest;
+            for (int i = 0; i < 16; ++i)
+                for (int z = 0; z < 16; ++z) surface.blocks.emplace_back(BlockPos{16 * x + i, -61, z}, layer);
+        }
+        constexpr auto nether = DimensionId::the_nether;
+        constexpr auto end = DimensionId::the_end;
+        for (auto dim : {nether, end}) {
+            auto& l = state.level(dim);
+            l.chunks.push_back({.pos = {0, 0}});
+            l.blocks.emplace_back(BlockPos{2, 4, 7}, dim == nether ? layer : blocks::glass().raw());
+        }
+        server::anvil::ExportOptions out;
+        out.expected_entity_namespace = c.entity_namespace;
+        out.write_dimensions = true;
+        out.forced_chunks = {{0, 0}};
+        out.other_forced = {{nether, {0, 0}}, {end, {0, 0}}};
+        const auto source = temp.path / "source";
+        const auto saved = server::anvil::export_world(state, c.bundle(), source, out);
+        require(saved && saved->chunks == 5, saved ? "all source chunks" : saved.error());
+        std::optional<WorldDump> reference;
+        for (bool compact : {false, true}) {
+            c.world = temp.path / (compact ? "compact" : "complete");
+            c.omit_pristine_columns = compact;
+            const auto report = app::import_from(c, data, source, false);
+            require(report.chunks == 5 && report.forced_chunks == out.forced_chunks &&
+                    report.other_forced == out.other_forced, "all permanent selections at conversion");
+            const auto files = storage::PosixFilesystem{}.list(c.world).value();
+            const auto count = std::ranges::count_if(files, [](const auto& f) { return f.starts_with("col-"); });
+            require(count == (compact ? 3 : 5), "omit only exact plains columns before the first startup");
+            {
+                World reader(c, data, World::Open::existing);
+                const auto restored = reader.engine().dump();
+                require(reader.stored_biomes() && reader.next_ticket() == 1003 && restored.tickets.size() == 3 &&
+                        restored.overworld().chunks.at(2).biomes == forest &&
+                        restored.overworld().blocks == state.overworld().blocks, "biome-only change and negative coordinate");
+                if (reference) require(restored == *reference, "the compact representation is lossless");
+                else reference = restored;
+                const auto copy = temp.path / (compact ? "export-compact" : "export-full");
+                reader.export_to(copy);
+                server::anvil::ImportOptions in;
+                in.entity_namespace = c.entity_namespace;
+                in.read_dimensions = true;
+                const auto after = server::anvil::import_world(copy, c.bundle(), in);
+                require(after && after->report.forced_chunks == out.forced_chunks &&
+                        after->report.other_forced == out.other_forced &&
+                        after->state.overworld().chunks.at(2).biomes == forest &&
+                        after->state.level(nether).blocks == state.level(nether).blocks &&
+                        after->state.level(end).blocks == state.level(end).blocks, "immediate export after recovery");
+            }
+            {
+                World live(c, data, World::Open::play);
+                live.advance();
+                const auto active = live.engine().dump();
+                for (auto dim : contracts::level_order) {
+                    const auto& columns = active.level(dim).chunks;
+                    const auto spot = std::ranges::find(columns, ChunkPos{}, &WorldDump::Chunk::pos);
+                    require(spot != columns.end() && spot->level == ChunkLevel::entity_ticking,
+                            "each dimension activates its own forced center");
+                }
+            }
         }
     }
 }

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "surface_column.hpp"
+#include "biome_source.hpp"
+#include "biome_zoom.hpp"
 #include "density_json.hpp"
 #include "registries.hpp"
 #include "terrain_noise.hpp"
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cmath>
 #include <stdexcept>
 
@@ -35,10 +38,12 @@ int anchor(const Json& test, std::string_view key, contracts::WorldShape shape) 
 
 struct Depth {
     int y, floor, ceiling;
+    std::optional<int> water;
+    std::uint8_t biome;
 };
 
 using Signals = std::array<double, max_noises>;
-enum class Test { always, floor, ceiling, height, height_with_depth, noise, replace };
+enum class Test { always, floor, ceiling, height, height_with_depth, water, water_with_depth, noise, biome, replace };
 
 struct Step {
     Test test{Test::always};
@@ -46,6 +51,7 @@ struct Step {
     bool invert{};
     std::size_t skip{};
     double low{}, high{};
+    std::bitset<256> selected{};
 
     bool match(Depth d, const Signals& samples) const {
         switch (test) {
@@ -54,7 +60,10 @@ struct Step {
         case Test::ceiling: return d.ceiling <= value;
         case Test::height: return d.y >= value;
         case Test::height_with_depth: return d.y + d.floor >= value;
+        case Test::water: return !d.water || d.y >= *d.water + value;
+        case Test::water_with_depth: return !d.water || d.y + d.floor >= *d.water + value;
         case Test::noise: return samples[value] >= low && samples[value] <= high;
+        case Test::biome: return selected[d.biome];
         case Test::replace: break;
         }
         throw std::logic_error("not a surface condition");
@@ -66,6 +75,24 @@ struct Rules {
     std::vector<std::string> blocks;
     std::vector<TerrainNoise> noises;
     std::vector<Step> steps;
+    bool spatial_biomes{};
+    int sea{}, lava_top{}, upper_fluid{}, lower_fluid{};
+
+    void fluids(std::optional<SpatialSurface::Sea> settings) {
+        sea = settings ? settings->level : shape.min_y;
+        if (sea < shape.min_y || sea > shape.min_y + shape.height) unsupported("global fluid level");
+        if (sea == shape.min_y) return;
+        // The lower lava layer exists only under the global sea. A lava
+        // preset has a single region up to the selected surface.
+        lava_top = settings->lava ? sea : std::min(sea, -54);
+        auto reserve = [&](std::string_view key) {
+            if (blocks.size() >= 255) unsupported("fluid palette size");
+            blocks.emplace_back(key);
+            return static_cast<int>(blocks.size());
+        };
+        if (lava_top > shape.min_y) lower_fluid = reserve("minecraft:lava");
+        if (sea > lava_top) upper_fluid = reserve("minecraft:water");
+    }
 
     int choose(Depth d, const Signals& signals) const {
         for (std::size_t i = 0; i < steps.size();) {
@@ -79,20 +106,35 @@ struct Rules {
     // Measure every uninterrupted solid run from the unmodified input.
     // Pass the vertical profile or one X,Z stack of a complete column.
     template<class Emit>
-    void visit(std::span<const double> density, int xz, const Signals& signals, Emit emit) const {
+    void visit(std::span<const double> density, int xz, const Signals& signals, Emit emit,
+               std::span<const std::uint8_t> biomes = {}) const {
         const auto stride = density.size() / static_cast<std::size_t>(shape.height);
         auto solid = [&](int y) { return density[y * stride + xz] > 0.; };
-        int y = 0;
-        while (y < shape.height) {
-            if (!solid(y)) {
-                ++y;
+        // Air clears the water line and the depth from above. Fluid
+        // occupies a cavity without counting as another stone block.
+        int top = shape.height;
+        int above = 0;
+        std::optional<int> water;
+        while (top > 0) {
+            if (!solid(top - 1)) {
+                --top;
+                const auto y = shape.min_y + top;
+                if (y < sea) {
+                    if (!water) water = y + 1;
+                    emit(top * stride + xz, y < lava_top ? lower_fluid : upper_fluid);
+                } else {
+                    above = 0;
+                    water.reset();
+                }
                 continue;
             }
-            const auto begin = y;
-            while (y < shape.height && solid(y)) ++y;
-            for (auto at = begin; at < y; ++at) {
-                const int id = choose({shape.min_y + at, y - at, at - begin + 1}, signals);
-                emit(at * stride + xz, id);
+            int bottom = top - 1;
+            while (bottom && solid(bottom - 1)) --bottom;
+            while (top > bottom) {
+                --top;
+                const auto index = top * stride + xz;
+                const auto slot = biomes.empty() ? std::uint8_t{} : biomes[index];
+                emit(index, choose({shape.min_y + top, ++above, top - bottom + 1, water, slot}, signals));
             }
         }
     }
@@ -107,6 +149,7 @@ public:
 
     void compile(const Json& root, std::string_view fill) {
         out_.shape = bundle_.world;
+        out_.sea = out_.shape.min_y;
         if (out_.shape.height <= 0 || static_cast<std::size_t>(out_.shape.height) > max_height)
             unsupported("surface height");
         material(fill);
@@ -177,9 +220,12 @@ private:
                 return std::ranges::any_of(list.items(), [&](const auto& entry) { return entry.as_string() == id; });
             };
             const auto match = biomes_.empty() ? selected("minecraft:plains") : selected(biomes_.front());
-            if (std::ranges::any_of(biomes_, [&](const auto& id) { return selected(id) != match; }))
-                unsupported("surface rule requires per-block biome selection");
-            return {Test::always, 0, !match};
+            if (std::ranges::all_of(biomes_, [&](const auto& id) { return selected(id) == match; }))
+                return {Test::always, 0, !match};
+            Step step{Test::biome};
+            for (std::size_t i = 0; i < biomes_.size(); ++i) step.selected.set(i, selected(biomes_[i]));
+            out_.spatial_biomes = true;
+            return step;
         }
         if (name == "minecraft:stone_depth") {
             fields(test, 5);
@@ -198,9 +244,9 @@ private:
         if (name == "minecraft:water") {
             fields(test, 4);
             integer(test, "surface_depth_multiplier", 0, 0);
-            integer(test, "offset", -4096, 4096);
-            boolean(test, "add_stone_depth");
-            return {}; // Dry profiles have no water above the surface.
+            const int offset = integer(test, "offset", -4096, 4096);
+            const bool depth = boolean(test, "add_stone_depth");
+            return {depth ? Test::water_with_depth : Test::water, offset};
         }
         if (name == "minecraft:noise_threshold") {
             fields(test, 4);
@@ -266,14 +312,27 @@ std::expected<gameplay::FlatLayers, std::string> surface_column(
     }
 }
 
-struct SpatialSurface::Plan : Rules {};
+struct SpatialSurface::Plan : Rules {
+    gameplay::BiomeField::Sample window;
+    std::int64_t hashed_seed{};
+    std::size_t palette_size{};
+};
 
 std::expected<SpatialSurface, std::string> SpatialSurface::compile(
     const contracts::VersionBundle& bundle, const auth::Json& rule, std::string_view fill,
-    std::int64_t seed, const Definitions& noises, std::span<const std::string> biomes) {
+    std::int64_t seed, const Definitions& noises, const BiomeMap* biomes, std::optional<Sea> sea) {
     try {
         auto plan = std::make_shared<Plan>();
-        Compiler(bundle, *plan, seed, &noises, biomes).compile(rule, fill);
+        if (biomes && (!biomes->field || !biomes->field->matches(bundle, seed))) unsupported("surface biome identity");
+        const auto names = biomes ? biomes->field->palette() : std::span<const std::string>{};
+        Compiler(bundle, *plan, seed, &noises, names).compile(rule, fill);
+        plan->fluids(sea);
+        if (plan->spatial_biomes) {
+            if (!biomes || !biomes->window) unsupported("missing biome window");
+            plan->window = biomes->window;
+            plan->hashed_seed = hashed_world_seed(seed);
+            plan->palette_size = names.size();
+        }
         return SpatialSurface{std::move(plan)};
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
@@ -290,7 +349,7 @@ gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::spa
     if (samples.size() != 256 * static_cast<std::size_t>(plan_->shape.height))
         throw std::invalid_argument("wrong spatial density sample count");
     gameplay::Terrain::Cells result(samples.size());
-    if (plan_->steps.empty()) {
+    if (plan_->steps.empty() && plan_->sea == plan_->shape.min_y) {
         std::ranges::transform(samples, result.begin(), [](double value) {
             if (!std::isfinite(value)) unsupported("non-finite density");
             return value > 0.;
@@ -298,12 +357,19 @@ gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::spa
         return result;
     }
     validate(samples);
+    std::vector<std::uint8_t> biomes;
+    if (plan_->window) {
+        const auto cells = plan_->window(pos);
+        if (std::ranges::any_of(cells, [&](auto id) { return id >= plan_->palette_size; }))
+            throw std::invalid_argument("surface biome outside local palette");
+        biomes = block_biomes(pos, plan_->shape, plan_->hashed_seed, cells);
+    }
     const auto origin = contracts::chunk_origin(pos);
     Signals signals{};
     for (int xz = 0; xz < 256; ++xz) {
         for (std::size_t i = 0; i < plan_->noises.size(); ++i)
             signals[i] = plan_->noises[i].sample(origin.x + xz % 16, 0, origin.z + xz / 16);
-        plan_->visit(samples, xz, signals, [&](std::size_t i, int id) { result[i] = static_cast<std::uint8_t>(id); });
+        plan_->visit(samples, xz, signals, [&](std::size_t i, int id) { result[i] = static_cast<std::uint8_t>(id); }, biomes);
     }
     return result;
 }

@@ -3,6 +3,7 @@
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/scoreboard.hpp>
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cmath>
 #include <limits>
@@ -140,7 +141,8 @@ struct Selector {
     bool shifted() const { return x || y || z || boxed(); }
     bool spatial() const { return shifted() || distance || sort != Sort::arbitrary; }
 
-    bool parse(std::string_view token, bool multiple) {
+    bool parse(std::string_view token, bool multiple, PlayerTargetError* issue = nullptr) {
+        const auto input = token.data();
         if (!token.starts_with('@') || token.size() < 2 || token.size() > 1024) return false;
         self = token[1] == 's';
         const bool typed = token[1] == 'n' || token[1] == 'e';
@@ -168,7 +170,11 @@ struct Selector {
             auto value = field.substr(equal + 1);
             if (key == "limit" && !self && !limit) {
                 const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), limit.emplace());
-                if (ec != std::errc{} || end != value.data() + value.size() || *limit <= 0) return false;
+                if (ec != std::errc{} || end != value.data() + value.size()) return false;
+                if (*limit <= 0) {
+                    if (issue) *issue = {static_cast<std::size_t>(value.data() - input), "argument.entity.options.limit.toosmall"};
+                    return false;
+                }
             } else if (key == "sort" && !self && !ordered) {
                 ordered = true;
                 if (value == "nearest") sort = Sort::nearest;
@@ -309,10 +315,83 @@ bool each_candidate(const Selector& selector, const CommandPlayer* source,
 }
 } // namespace
 
+std::optional<PlayerTargetError> player_selector_error(std::string_view token) {
+    Selector selector;
+    PlayerTargetError issue{};
+    if (!selector.parse(token, true, &issue) && !issue.reason.empty()) return issue;
+    return {};
+}
+
+PlayerTargetHints player_target_hints(std::string_view token) {
+    PlayerTargetHints result;
+    if (token.size() > 1024) return result;
+    constexpr std::string_view heads = "aenprs";
+    if (token.empty() || !token.starts_with('@')) {
+        result.names = token.empty() || valid_player_name(token);
+        if (!token.empty()) return result;
+    }
+    if (token.size() < 2 || !heads.contains(token[1])) {
+        if (token.size() <= 2) result.options = {"@a", "@e", "@n", "@p", "@r", "@s"};
+        return result;
+    }
+    if (token.size() == 2) {
+        result.start = 2;
+        result.options = {"["};
+        return result;
+    }
+    if (token[2] != '[' || token.contains(']')) return result;
+
+    // Suggestions describe the argument grammar. They grant no access to a
+    // selector and do not resolve a roster, a scoreboard or a position.
+    constexpr std::string_view fields[]{
+        "advancements=", "distance=", "dx=", "dy=", "dz=", "gamemode=", "level=", "limit=", "name=", "nbt=",
+        "predicate=", "scores=", "sort=", "tag=", "team=", "type=", "x=", "x_rotation=", "y=", "y_rotation=", "z="};
+    constexpr auto count = std::size(fields);
+    std::array<bool, count> used{};
+    auto remaining = token.substr(3);
+    while (true) {
+        // A comma in a score map does not start another selector option.
+        std::size_t from{};
+        if (remaining.starts_with("scores={")) {
+            const auto end = remaining.find('}');
+            if (end == remaining.npos) return result;
+            from = end + 1;
+        }
+        const auto comma = remaining.find(',', from);
+        if (comma == remaining.npos) break;
+        const auto field = remaining.substr(0, comma);
+        const auto it = std::ranges::find_if(fields, [&](auto key) { return field.starts_with(key); });
+        if (it == std::end(fields) || field.size() == it->size()) return result;
+        const auto key = *it;
+        const bool repeatable = key == "tag=" || key == "nbt=" || key == "predicate=" ||
+            ((key == "name=" || key == "gamemode=" || key == "type=" || key == "team=") && field[key.size()] == '!');
+        if (!repeatable) used[it - std::begin(fields)] = true;
+        remaining.remove_prefix(comma + 1);
+    }
+    if (remaining.starts_with("name=")) {
+        auto name = remaining.substr(5);
+        if (name.starts_with('!')) name.remove_prefix(1);
+        if (name.empty() || valid_player_name(name)) {
+            result.start = token.size();
+            result.options = {",", "]"};
+        }
+        return result;
+    }
+    result.start = token.size() - remaining.size();
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto field = fields[i];
+        if (used[i] || !field.starts_with(remaining) || field == remaining) continue;
+        if (token[1] == 's' && (field == "limit=" || field == "sort=")) continue;
+        if (field == "type=" && token[1] != 'e' && token[1] != 'n') continue;
+        result.options.push_back(field);
+    }
+    return result;
+}
+
 std::expected<std::vector<const CommandPlayer*>, std::string_view> match_player_selector(
     std::string_view token, std::optional<contracts::PlayerKey> actor, std::span<const CommandPlayer> players,
     bool multiple, bool allow_position, std::optional<contracts::Vec3> origin,
-    const gameplay::Scoreboard* scores) {
+    const gameplay::Scoreboard* scores, SelectorReadiness readiness) {
     const auto selector = selector_for(token, multiple);
     if (!selector) return std::unexpected("Invalid player selector.");
     std::optional<CommandPlayer> source;
@@ -325,8 +404,9 @@ std::expected<std::vector<const CommandPlayer*>, std::string_view> match_player_
         if (origin) source->position = *origin;
     }
     if (selector->self && !source) return std::unexpected("Missing selector actor.");
+    const bool settled = origin.has_value() || readiness == SelectorReadiness::settled;
     if (selector->spatial() && (!allow_position || !source || !contracts::finite(source->position) ||
-                                (selector->shifted() && !origin && !source->positioned)))
+                                ((selector->shifted() || settled) && !origin && !source->positioned)))
         return std::unexpected("Missing selector position.");
 
     // The requested limit is never an allocation size. Visit the full
@@ -335,20 +415,20 @@ std::expected<std::vector<const CommandPlayer*>, std::string_view> match_player_
     const auto* ref = source ? &*source : nullptr;
     if (selector->self || selector->limit == 1) {
         BestPlayer best;
-        if (!each_candidate(*selector, ref, players, scores, best, origin.has_value()))
+        if (!each_candidate(*selector, ref, players, scores, best, settled))
             return std::unexpected("Invalid selector target.");
         if (best.match) matches.push_back(best.match);
         return matches;
     }
     if (selector->sort == Sort::arbitrary && !selector->limit) {
         const auto append = [&](const auto& player, double) { matches.push_back(&player); };
-        if (!each_candidate(*selector, ref, players, scores, append, origin.has_value()))
+        if (!each_candidate(*selector, ref, players, scores, append, settled))
             return std::unexpected("Invalid selector target.");
         return matches;
     }
     std::vector<BestPlayer> ranked;
     const auto add = [&](const auto& player, double rank) { ranked.push_back({&player, rank}); };
-    if (!each_candidate(*selector, ref, players, scores, add, origin.has_value()))
+    if (!each_candidate(*selector, ref, players, scores, add, settled))
         return std::unexpected("Invalid selector target.");
     auto count = ranked.size();
     if (selector->limit) count = std::min(count, static_cast<std::size_t>(*selector->limit));

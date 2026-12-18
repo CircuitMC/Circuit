@@ -291,9 +291,23 @@ public:
         std::int32_t dimension_type{};
         std::uint8_t game_mode{};
         std::int64_t hashed_seed{};
+        // Borrowed only by join_game. The caller supplies the order, which
+        // need not match the registry IDs in the server's data pack.
+        std::span<const contracts::DimensionId> dimensions{contracts::level_order.data(), 1};
+        contracts::DimensionId dimension{contracts::DimensionId::overworld};
+        std::int32_t sea_level{-63};
+        bool flat{true};
+        std::int32_t portal_cooldown{};
+        std::uint8_t keep_data{}; // Respawn only. Bit 0 keeps attributes, bit 1 keeps entity data.
+        std::int8_t previous_game_mode{-1};
+        struct DeathLocation {
+            contracts::DimensionId dimension{};
+            contracts::BlockPos position{};
+        };
+        std::optional<DeathLocation> last_death{};
     };
     Bytes join_game(const JoinGame& j) const;
-    // Respawning in the overworld after death, keeping no client data.
+    // Respawning in the current world or switching worlds.
     Bytes respawn(const JoinGame& j) const;
     // The death screen, with the death message.
     Bytes combat_kill(std::int32_t entity_id, const protocol::nbt::Tag& message) const;
@@ -308,6 +322,7 @@ public:
     enum class Particle : std::uint8_t { damage_indicator, sweep_attack };
     Bytes particles(Particle particle, Vec3 at, Vec3 offset, float speed, std::int32_t count) const;
     Bytes game_event(std::uint8_t event, float value) const;
+    Bytes win_game() const;
     Bytes player_abilities(std::uint8_t flags, float flying_speed, float fov_modifier) const;
     Bytes set_held_slot(std::int32_t slot) const;
     Bytes set_health(float health, std::int32_t food, float saturation) const;
@@ -342,7 +357,10 @@ public:
     Bytes block_changed_ack(std::int32_t sequence) const;
     Bytes player_rotation(float yaw, float pitch) const;
     Bytes player_look_at(Vec3 point, std::optional<std::int32_t> entity, bool eyes) const;
-    Bytes player_position(std::int32_t teleport_id, Vec3 pos, float yaw, float pitch) const;
+    // The relative mask covers x, y, z, yaw, pitch, the three velocity
+    // components and rotation of the velocity. No flags means absolute.
+    Bytes player_position(std::int32_t teleport_id, Vec3 pos, float yaw, float pitch,
+                          std::uint32_t relative = 0, Vec3 delta = {}) const;
     Bytes keep_alive(std::int64_t id) const;
     Bytes system_chat(const protocol::nbt::Tag& text, bool overlay = false) const;
     enum class TitlePart { title, subtitle, actionbar };

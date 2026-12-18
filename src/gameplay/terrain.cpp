@@ -23,14 +23,21 @@ std::expected<Terrain::Handle, std::string> Terrain::create(
     result->shape_ = bundle.world;
     result->palette_.push_back(blocks::air());
     for (const auto& name : materials) {
-        // Reuse the same eligibility checks as generated layers. Such
-        // blocks require no placement tick, fluid or block entity.
-        const std::array layer{FlatLayer{name, 1}};
-        const auto state = expand_flat_layers(bundle, layer);
-        if (!state || state->size() != 1 || state->front().is_air() ||
-            std::ranges::find(result->palette_, state->front()) != result->palette_.end())
+        // A noise generator can supply source fluids directly. Its solid
+        // materials still follow the more restrictive flat layer contract.
+        BlockState state;
+        if (name == "minecraft:water") state = blocks::water_source();
+        else if (name == "minecraft:lava") state = lava_source();
+        else {
+            const std::array layer{FlatLayer{name, 1}};
+            const auto expanded = expand_flat_layers(bundle, layer);
+            if (!expanded || expanded->size() != 1)
+                return std::unexpected("invalid terrain material");
+            state = expanded->front();
+        }
+        if (state.is_air() || std::ranges::find(result->palette_, state) != result->palette_.end())
             return std::unexpected("invalid or repeated terrain material");
-        result->palette_.push_back(state->front());
+        result->palette_.push_back(state);
     }
     result->sample_ = std::move(sample);
     result->biomes_ = std::move(biomes);

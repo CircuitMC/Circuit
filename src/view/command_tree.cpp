@@ -47,7 +47,7 @@ struct Node {
 
 net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty,
                               bool include_seed, bool include_targets, bool include_scores,
-                              HudCommands menu) {
+                              HudCommands menu, bool include_experience_and_kill) {
     const auto* ids = protocol::PacketIds::for_protocol(bundle.protocol);
     if (!ids) throw std::invalid_argument("unknown protocol for local command tree");
     const bool modern = bundle.protocol == 772;
@@ -78,10 +78,18 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const bool hud = menu != HudCommands::disabled && placement;
     const auto boss = hud && scores ? add(0, "bossbar") : 0;
     const auto settings = difficulty ? add(0, "difficulty", true) : 0;
+    const bool actions = targets && include_experience_and_kill;
+    const auto experience = actions ? add(0, "experience") : 0;
+    if (actions) {
+        const auto xp = add(0, "xp");
+        nodes[xp].flags |= 8;
+        nodes[xp].redirect = experience;
+    }
     const auto fill = placement ? add(0, "fill") : 0;
     const auto force = add(0, "forceload");
     const auto mode = targets ? add(0, "gamemode") : 0;
     const auto rule = add(0, "gamerule");
+    const auto kill = actions ? add(0, "kill", true) : 0;
     const auto rotate = targets ? add(0, "rotate") : 0;
     const auto scoreboard = scores ? add(0, "scoreboard") : 0;
     if (placement && include_seed) add(0, "seed", true);
@@ -108,6 +116,9 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const auto inspect = reads ? add(boss, "get") : 0;
     if (difficulty)
         for (auto name : difficulty_names) add(settings, name, true);
+    const auto grant = actions ? add(experience, "add") : 0;
+    const auto assign = actions ? add(experience, "set") : 0;
+    const auto inspect_xp = actions ? add(experience, "query") : 0;
     const auto first = placement ? add(fill, "from", false, Parser::position) : 0;
     const auto load = add(force, "add");
     const auto remove = add(force, "remove");
@@ -116,6 +127,8 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     std::vector<std::pair<std::int32_t, const contracts::GameRule*>> rules;
     for (const auto& r : bundle.schema.game_rules)
         if (!r.experimental) rules.emplace_back(add(rule, r.name, true), &r);
+
+    if (actions) entity(kill, "targets", true, 0);
 
     // In 769 the unbounded integer leaf is shared with an earlier command
     // outside this projection. It still precedes the column arguments.
@@ -153,6 +166,9 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     if (dynamic) existing(erase, true);
     const auto target_bar = dynamic ? existing(update, false) : 0;
     const auto source_bar = reads ? existing(inspect, false) : 0;
+    const auto recipients = actions ? entity(grant, "target", false, players) : 0;
+    const auto assignees = actions ? entity(assign, "target", false, players) : 0;
+    const auto measured = actions ? entity(inspect_xp, "target", false, single | players) : 0;
     const auto last = placement ? add(first, "to", false, Parser::position) : 0;
     const auto from = add(load, "from", true, Parser::column);
     const auto clear_from = add(remove, "from", true, Parser::column);
@@ -227,6 +243,20 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
         if (modern) add(source_bar, "players", true);
         else nodes[source_bar].children.push_back(shared_players);
     }
+    const auto units = [&](std::int32_t parent) {
+        add(parent, "points", true);
+        add(parent, "levels", true);
+    };
+    const auto delta = actions ? add(recipients, "amount", true, Parser::integer) : 0;
+    const auto amount = actions ? add(assignees, "amount", true, Parser::integer, {0}) : 0;
+    if (actions) {
+        units(measured);
+        if (!modern) {
+            // In 769 both amounts reuse the query's unit literals.
+            nodes[delta].children = nodes[measured].children;
+            nodes[amount].children = nodes[measured].children;
+        }
+    }
     if (placement) add(last, "block", true, Parser::block);
     add(from, "to", true, Parser::column);
     add(clear_from, "to", true, Parser::column);
@@ -257,6 +287,10 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
         add(maximum, "max", true, Parser::integer, {1});
         add(visible, "visible", true, Parser::boolean);
         entity(audience, "targets", true, players);
+    }
+    if (actions && modern) {
+        units(delta);
+        units(amount);
     }
     if (targets) look = entity(subject, "facingEntity", true, single);
     if (scores) {

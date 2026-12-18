@@ -6,7 +6,7 @@
 
 namespace circuit::gameplay {
 // Presence is the active, per-level projection of the durable player.
-[[nodiscard]] bool valid_avatars(const WorldDump&, bool players);
+[[nodiscard]] bool valid_avatars(const WorldDump&, bool players, bool travel = false);
 [[nodiscard]] bool avatar_input(const contracts::CommandBody&);
 // Sample pose and equipment at a tick boundary from the same state
 // a restore would see. Commands may move a ceiling or swap a helmet.
@@ -30,7 +30,7 @@ using AttackHands = std::map<contracts::PlayerKey, contracts::ItemStack>;
     RuleContext&, const contracts::CommandBody&, AvatarPoses&, AttackHands&);
 // Apply the same inventory and experience plans on a lethal command
 // and on a lethal tick. Caller removes the dead player's presence.
-void player_death(RuleContext&, contracts::PlayerKey, const PlayerAvatar&);
+void player_death(RuleContext&, contracts::PlayerKey, PlayerAvatar&);
 // Fire aspect starts after this tick's burn, including for a player
 // who left in the same batch. A new life cancels the old ignition.
 using Ignitions = std::map<contracts::PlayerKey, std::int32_t>;

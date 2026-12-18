@@ -4,6 +4,7 @@
 #include "../support/scenario.hpp"
 #include "memory_fs.hpp"
 #include <circuit/gameplay/terrain.hpp>
+#include <circuit/protocol/codec.hpp>
 #include <array>
 
 namespace {
@@ -210,6 +211,84 @@ CIRCUIT_TEST("spatial biome generations bind names, every quart sample and the g
         const auto physical = stage_columns(disk, root, 2, c, {}, nullptr, damaged, policy).value();
         require(physical.columns.size() == 2 && physical.bytes[7] == std::byte{1},
                 "an invalid sample is never proof that terrain can be omitted");
+    }
+}
+
+CIRCUIT_TEST("biome-only edits retain one file and restore every index even if all blocks regenerate") {
+    using circuit::gameplay::BiomeField;
+    using circuit::gameplay::ColumnBiomes;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = sample(id);
+        c.rules_id = portal_rules;
+        auto& record = c.state.level(primary).chunks.front();
+        const auto prior = encode_checkpoint(c);
+        const auto original = saving_format(c).value();
+        BiomeField::Cells indices(1536);
+        for (std::size_t i = 0; i < indices.size(); ++i) indices[i] = (i + i / 64) % 3;
+        record.biomes = ColumnBiomes::create(primary, {"minecraft:desert", "minecraft:forest", "minecraft:plains"}, indices).value();
+        const auto encoded = encode_checkpoint(c);
+        require(encoded.at(11) == std::byte{75} && encoded.at(15) == prior.at(11) && decode_checkpoint(encoded) == c,
+                "digest, palette and all indices round trip under the extra marker");
+        bool threw{};
+        try { (void)encode_header(c, original); }
+        catch (const std::invalid_argument&) { threw = true; }
+        require(threw, "an explicit older writer cannot drop saved biomes");
+        auto legacy = c;
+        legacy.rules_id = player_rules;
+        require(!saving_format(legacy), "a v15 column cannot be mislabelled");
+        MemoryFilesystem disk;
+        FlatColumns policy;
+        policy.terrain = field(id);
+        std::set<std::string> damaged;
+        const auto saved = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+        require(saved.columns.size() == 1 && saved.columns.contains({primary, record.pos}), "only the edited column owns bytes");
+        bool unsupported{};
+        ColumnIndex refs;
+        const auto got = load_columns(disk, root, 1, saved.bytes, original.base, refs, unsupported, damaged,
+                                      [&](const auto&) { return field(id); });
+        require(got && *got == c && !unsupported && refs == saved.columns, "mixed reference and generated columns");
+        record.biomes = {};
+        require(encode_checkpoint(c) == prior, "the last override restores identical legacy bytes");
+        auto unused = original;
+        unused.column_biomes = true;
+        require(!decode_checkpoint(encode_header(c, unused)), "a redundant marker is refused");
+    }
+}
+
+CIRCUIT_TEST("per-column biome palettes reject the wrong dimension, truncated indices and unused names") {
+    using circuit::gameplay::BiomeField;
+    using circuit::gameplay::ColumnBiomes;
+    for (auto dim : circuit::contracts::level_order) {
+        auto c = sample("java-1.21.8");
+        auto& l = c.state.level(primary);
+        l.dimension = dim;
+        l.chunks.resize(1);
+        l.blocks.clear();
+        BiomeField::Cells indices(ColumnBiomes::cell_count(dim));
+        indices.back() = 1;
+        l.chunks.front().biomes = ColumnBiomes::create(dim, {"minecraft:desert", "minecraft:plains"}, indices).value();
+        const ChunkKey key{dim, l.chunks.front().pos};
+        const auto good = encode_column(l, 55);
+        require(decode_column(good, key, 55) == l, "stored palette and exact volume");
+        auto wrong = good;
+        const auto last = std::ranges::search(wrong, circuit::protocol::as_bytes("minecraft:plains"));
+        require(!last.empty() && static_cast<std::size_t>(wrong.end() - last.end()) > indices.size(), "complete biome field");
+        auto& slot = last.end()[indices.size() - 1];
+        for (unsigned value : {0u, 2u}) {
+            slot = static_cast<std::byte>(value);
+            require(!decode_column(wrong, key, 55), "unused palette entry or invalid index");
+        }
+        wrong = good;
+        wrong.erase(wrong.begin() + 8, wrong.begin() + 12);
+        require(!decode_column(wrong, key, 55), "a marked payload is not legacy data");
+        wrong = good;
+        wrong.resize(wrong.size() / 2);
+        require(!decode_column(wrong, key, 55), "truncated indices");
+        l.dimension = dim == primary ? DimensionId::the_nether : primary;
+        bool threw = false;
+        try { (void)encode_column(l, 55); }
+        catch (const std::invalid_argument&) { threw = true; }
+        require(threw, "a volume carries its dimension");
     }
 }
 } // namespace

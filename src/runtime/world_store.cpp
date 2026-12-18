@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "world_store.hpp"
+#include "../gameplay/nether_travel.hpp"
 
 #ifdef CIRCUIT_BENCH_RESOURCES
 #include "../../tools/bench/resources.hpp"
@@ -212,6 +213,7 @@ ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, 
         constexpr auto bound = contracts::world_border / 16;
         if (record.pos.x < -bound || record.pos.x >= bound || record.pos.z < -bound || record.pos.z >= bound)
             throw std::invalid_argument("column outside world border");
+        if (!record.biomes.accepts(dimension_)) throw std::invalid_argument("biomes for another dimension");
         if (record.level != gameplay::status_of(record.load)) throw std::invalid_argument("inconsistent load level");
         auto [it, inserted] = columns_.try_emplace(record.pos);
         if (!inserted) throw std::invalid_argument("duplicate column");
@@ -286,6 +288,39 @@ ColumnStore::Payload& ColumnStore::ensure_payload(ChunkPos pos) {
     auto& column = columns_.at(pos);
     if (column.record.level == ChunkLevel::unloaded) throw std::logic_error("write to saved column");
     return column.data();
+}
+
+void ColumnStore::find_portal(gameplay::detail::PortalSearch& search) const {
+    using contracts::Direction;
+    const auto east = gameplay::detail::nether_portal(Direction::east);
+    const auto south = gameplay::detail::nether_portal(Direction::south);
+    const auto center = search.target();
+    const auto radius = search.radius();
+    const auto low = contracts::chunk_of({center.x - radius, 0, center.z - radius});
+    const auto high = contracts::chunk_of({center.x + radius, 0, center.z + radius});
+    // Only read existing columns. An unloaded column retains its
+    // sections and need not be promoted just to try a portal link.
+    for (int x = low.x; x <= high.x; ++x) for (int z = low.z; z <= high.z; ++z) {
+        const ChunkPos pos{x, z};
+        visit(pos);
+        const auto found = columns_.find(pos);
+        if (found == columns_.end()) continue;
+        const auto& column = found->second;
+        const auto inspect = [&](const Entry& entry) {
+            if (!entry.section.includes(east, south)) return;
+            const auto origin = contracts::chunk_origin(pos, entry.y * 16);
+            const auto blocks = entry.section.view();
+            for (std::uint32_t i = 0; i != 4096; ++i) {
+                const auto cell = blocks.at(i);
+                if (cell == east || cell == south)
+                    search.consider({origin.x + int(i & 15), origin.y + int(i >> 8), origin.z + int((i >> 4) & 15)});
+            }
+        };
+        if (column.generated)
+            for (const auto& entry : flat_.entries)
+                if (!column.blocks.find(entry.y)) inspect(entry);
+        for (const auto& entry : column.blocks.entries) inspect(entry);
+    }
 }
 
 const Section* ColumnStore::readable(BlockPos pos) const {
@@ -419,7 +454,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
             for (auto& entity : column.payload->entities) entity->returns = now + gameplay::entity_return;
             if (!column.payload->entities.empty()) returning_.insert(pos);
         }
-        record = {pos, generation->value, next, levels.load, levels.simulation, 0, now + gameplay::reload_resume};
+        record = {pos, generation->value, next, levels.load, levels.simulation, 0, now + gameplay::reload_resume, record.biomes};
         resumes_.emplace(record.resumes, pos);
         return;
     }
@@ -432,7 +467,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         returning_.erase(pos);
         if (column.payload)
             for (auto& entity : column.payload->entities) entity->returns = 0;
-        record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, live_columns ? now : now + 1, 0};
+        record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, live_columns ? now : now + 1, 0, record.biomes};
     } else {
         record.level = next;
         record.load = levels.load;

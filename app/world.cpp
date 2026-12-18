@@ -2,13 +2,12 @@
 #include "world.hpp"
 #include "../src/server/anvil_experiment.hpp"
 #include "../src/server/anvil_density.hpp"
+#include "../src/server/biome_zoom.hpp"
 #include "../src/server/flat_tree.hpp"
 #include "../src/server/density_preset.hpp"
 #include "../src/server/wire.hpp"
 #include <circuit/runtime/strict.hpp>
-#include <openssl/evp.h>
 #include <algorithm>
-#include <array>
 #include <bit>
 #include <cmath>
 #include <fstream>
@@ -29,9 +28,12 @@ bool retained_on_startup(const gameplay::Ticket& ticket, bool typed) {
     return typed && ticket.id != spawn_ticket && (ticket.type == TicketType::forced || ticket.type == TicketType::portal);
 }
 
+bool permanent_forced_chunk(const gameplay::Ticket& t, bool typed) {
+    return retained_on_startup(t, typed) && t.type == TicketType::forced && !t.radius && t.level == 31 && !t.expires;
+}
+
 bool managed_forced_chunk(const gameplay::Ticket& t, bool typed) {
-    return retained_on_startup(t, typed) && t.dimension == overworld && t.type == TicketType::forced &&
-           !t.radius && t.level == 31 && !t.expires;
+    return t.dimension == overworld && permanent_forced_chunk(t, typed);
 }
 
 std::optional<AddTicket> start_ticket(const VersionBundle& bundle, BlockPos spawn, std::int32_t radius) {
@@ -367,19 +369,8 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
 }
 
 std::int64_t World::hashed_seed() const {
-    // Both the hash input and the truncated digest use little-endian order.
-    // Read the seed selected by recovery, which may differ from the launch options.
-    std::array<unsigned char, 8> input{};
-    for (std::size_t i = 0; i < input.size(); ++i)
-        input[i] = static_cast<unsigned char>(config_.seed >> (8 * i));
-    std::array<unsigned char, 32> digest{};
-    unsigned int length = 0;
-    if (EVP_Digest(input.data(), input.size(), digest.data(), &length, EVP_sha256(), nullptr) != 1 ||
-        length != digest.size()) throw std::runtime_error("cannot hash the world seed");
-    std::uint64_t value = 0;
-    for (std::size_t i = 0; i < input.size(); ++i)
-        value |= std::uint64_t{digest[i]} << (8 * i);
-    return std::bit_cast<std::int64_t>(value);
+    // Recovery can select a different seed from the launch options.
+    return server::hashed_world_seed(config_.seed);
 }
 
 void World::restore(storage::Recovery& recovery) {
@@ -514,6 +505,17 @@ void World::restore(storage::Recovery& recovery) {
         if (!recovery.inputs.empty()) throw std::runtime_error("replaying the world log requires the original data packs");
     }
     check_items(server::Wire(bundle_.protocol, data_->components), recovery);
+    // A client using a minimal registry cannot switch layouts later.
+    // Check even sleeping columns before accepting the first connection.
+    for (const auto& level : recovery.checkpoint.state.levels) {
+        for (const auto& column : level.chunks) {
+            if (!column.biomes) continue;
+            stored_biomes_ = true;
+            for (const auto& key : column.biomes.palette())
+                if (!server::registry_index(data_->registries, "minecraft:worldgen/biome", key))
+                    throw std::runtime_error("unknown biome in stored column: " + key);
+        }
+    }
     engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &recovery.checkpoint.state);
     for (const auto& input : recovery.inputs) {
         engine_->advance(input.commands);
@@ -836,16 +838,22 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     out.spawn_angle = spawn_angle_;
     if (config_.builtin_pack.empty()) out.components = data_->components;
     out.expected_entity_namespace = config_.entity_namespace;
+    out.write_dimensions = bundle_.rules->id == contracts::portal_rules;
     const auto state = engine_->dump();
     bool omitted = false;
     for (const auto& t : state.tickets) {
         if (managed_forced_chunk(t, typed_)) out.forced_chunks.push_back(t.center);
+        else if (out.write_dimensions && permanent_forced_chunk(t, typed_))
+            out.other_forced.push_back({t.dimension, t.center});
         else if (retained_on_startup(t, typed_)) omitted = true;
     }
     // Several runtime IDs can represent the same /forceload mark.
     std::ranges::sort(out.forced_chunks);
     const auto duplicates = std::ranges::unique(out.forced_chunks);
     out.forced_chunks.erase(duplicates.begin(), duplicates.end());
+    std::ranges::sort(out.other_forced);
+    const auto others = std::ranges::unique(out.other_forced);
+    out.other_forced.erase(others.begin(), others.end());
     auto report = external ? server::anvil::export_pack_world(state, bundle_, target, *external, out)
         : config_.builtin_pack.empty() ? server::anvil::export_world(state, bundle_, target, out)
         : server::anvil::export_experimental_world(state, bundle_, target, *data_, out);
@@ -866,6 +874,7 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     in.read_empty_flat = true;
     in.read_void_platform = true;
     in.read_tick_targets = bundle.rules->id == contracts::portal_rules;
+    in.read_dimensions = bundle.rules->id == contracts::portal_rules;
     if (config.builtin_pack.empty()) in.components = data.components;
     in.entity_namespace = config.entity_namespace;
     if (substitute) in.unsupported = server::anvil::Unsupported::substitute;
@@ -933,6 +942,10 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
         if (next_ticket == INT32_MAX) throw std::overflow_error("ticket numbers exhausted");
         imported->state.tickets.push_back({next_ticket++, pos, 0, TicketType::forced, 31, 0, overworld});
     }
+    for (const auto& key : imported->report.other_forced) {
+        if (next_ticket == INT32_MAX) throw std::overflow_error("ticket numbers exhausted");
+        imported->state.tickets.push_back({next_ticket++, key.pos, 0, TicketType::forced, 31, 0, key.dimension});
+    }
     runtime::server_engine_factory()(bundle, imported->report.seed, options, &imported->state);
     const auto radius = gameplay::game_rule_value(bundle, imported->state.game_rules, "spawnChunkRadius");
     (void)start_ticket(bundle, imported->report.spawn, radius);
@@ -940,12 +953,12 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
                         config.builtin_pack, empty, options.flat_tree, imported->report.spawn_angle, config.density_preset,
                         options.terrain);
     std::optional<storage::FlatColumns> profile;
-    if (external && config.omit_pristine_columns) {
-        profile.emplace();
-        profile->layers = layers;
-        profile->tree = options.flat_tree;
-        profile->terrain = options.terrain;
-    }
+    // The first conversion checkpoint uses the same source as later saves.
+    // External region files and edited biome palettes are never treated as
+    // proof of a match. The column writer compares the complete payload.
+    if (config.omit_pristine_columns)
+        profile = storage::FlatColumns{options.overworld_floor_y, options.flat_layers, options.void_start_platform,
+                                       options.flat_tree, options.terrain};
     check_directory(config.world, true);
     storage::PosixFilesystem files;
     storage::WorldDirectory directory(files, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);

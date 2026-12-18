@@ -2,16 +2,34 @@
 #pragma once
 #include <circuit/gameplay/world_types.hpp>
 #include <cstdint>
+#include <limits>
+#include <optional>
 
 // Player experience (minecraft.wiki "Experience"; the official servers'
 // level, progress and total after every orb a player takes, checked with a
 // protocol client on both versions).
 namespace circuit::gameplay::experience {
 
-// The points a player at `level` needs for the next level.
+// Queries preserve the signed low 32 bits at extreme levels, including
+// negative and zero requirements. Such values are not valid divisors.
 constexpr std::int32_t needed(std::int32_t level) noexcept {
-    return level >= 30 ? 112 + (level - 30) * 9 : level >= 15 ? 37 + (level - 15) * 5 : 7 + level * 2;
+    if (level >= 30) return static_cast<std::int32_t>(112u + (static_cast<std::uint32_t>(level) - 30u) * 9u);
+    return level >= 15 ? 37 + (level - 15) * 5 : level >= 0 ? 7 + level * 2 : 0;
 }
+
+constexpr auto last_point_level = 30 + (std::numeric_limits<std::int32_t>::max() - 112) / 9;
+
+// The two supported protocols return whole points within the current level.
+[[nodiscard]] std::optional<std::int32_t> points_at_level(const PlayerInventory& player) noexcept;
+
+// Compute a point grant without touching inventory or consuming an orb.
+// Reject a carry past the first unrepresentable level before committing.
+struct Balance {
+    std::int32_t level{}, total{};
+    float progress{};
+    void apply(PlayerInventory& player) const noexcept;
+};
+[[nodiscard]] std::optional<Balance> after_points(const PlayerInventory* player, std::int32_t points) noexcept;
 
 // Gives a player experience points: the progress grows by the points over
 // what the level needs, in single precision; each whole level carries what

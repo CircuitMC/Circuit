@@ -16,6 +16,8 @@
 #include <utility>
 #include <vector>
 
+namespace circuit::gameplay::detail { class PortalSearch; }
+
 namespace circuit::runtime::detail {
 
 // One 16x16x16 section. An untouched section is all air and owns no allocation.
@@ -27,6 +29,13 @@ public:
         return gameplay::SectionView::make(bits_ ? palette_.get() : &air, words_.get(), bits_);
     }
     [[nodiscard]] bool ticks_randomly() const noexcept { return random_ticking_ != 0; }
+
+    [[nodiscard]] bool includes(gameplay::BlockState a, gameplay::BlockState b) const noexcept {
+        if (!bits_) return a == air || b == air;
+        for (std::uint16_t i = 0; i < size_; ++i)
+            if (uses_[i] && (palette_[i] == a || palette_[i] == b)) return true;
+        return false;
+    }
 
     // index is section_local_index(pos). States come from validated commands
     // and rules. As in the oracle, all three kinds of air read back as air.
@@ -103,6 +112,7 @@ public:
     explicit ColumnStore(contracts::WorldShape shape, const gameplay::LevelDump& initial = {}, Import mode = Import::all);
 
     // A view borrows the palette and words until the next cursor drop.
+    void find_portal(gameplay::detail::PortalSearch& search) const;
     // Missing and saved columns and positions outside the height have no view.
     [[nodiscard]] std::optional<gameplay::SectionView> section(contracts::BlockPos pos) const;
     [[nodiscard]] bool ticks_randomly(contracts::BlockPos pos) const;

@@ -10,6 +10,7 @@
 #include "avatar.hpp"
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
+#include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <algorithm>
 #include <charconv>
@@ -39,6 +40,13 @@ nbt::Tag message(std::string key, std::initializer_list<std::string> values = {}
         tag.set("with", std::move(args));
     }
     return tag;
+}
+
+nbt::Tag numbers(std::initializer_list<std::int32_t> values, bool modern) {
+    if (!modern) return nbt::Tag::int_array(values);
+    auto list = nbt::Tag::list(nbt::TagType::int_);
+    for (auto value : values) list.push(nbt::Tag::int_(value));
+    return list;
 }
 
 nbt::Tag effect_reply(std::string key, std::optional<std::uint8_t> id, const std::string& target) {
@@ -136,7 +144,8 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
     out.send(sender.id, wire_.system_chat(reply));
 }
 
-bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, const runtime::Engine& engine) {
+bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args, net::Outbox& out,
+                             const runtime::Engine& engine) {
     if (!config_.allow_local_commands || args.empty()) return false;
     const auto action = args.front();
     const auto target = [&](std::string_view name) -> Player* {
@@ -214,6 +223,55 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
         admit(std::move(*summon), {p.id});
         return true;
     }
+    const auto audience = [&](std::string_view token) {
+        return server::select_command_audience(token, p.key(), command_roster(token), selector_scores(token));
+    };
+    const auto connected = [&](PlayerKey key) -> Player& {
+        return players_.at(online_.at({key.hi, key.lo}));
+    };
+    const bool current = avatars() && config_.chunk_projection == ChunkProjection::current;
+    const bool modern = bundle_.protocol == 772;
+    const auto error = [&](std::string key, std::optional<std::size_t> cursor = {}) {
+        const auto response = command_feedback::diagnostic(raw, {message(std::move(key)), cursor}, modern);
+        out.send(p.id, wire_.system_chat(response.message));
+        if (response.context) out.send(p.id, wire_.system_chat(*response.context));
+        return true;
+    };
+    if (current && (action == "xp" || action == "experience") && count >= 2 && args[1] == "query") {
+        if (count < 4) return error("command.unknown.command", raw.size());
+        if (args[3] != "levels" && args[3] != "points")
+            return error("command.unknown.argument", args[3].data() - raw.data());
+        if (count > 4) return error("command.unknown.argument", args[4].data() - raw.data());
+        if (args[2].starts_with('@') && server::valid_player_selector(args[2], true) &&
+            !server::valid_player_selector(args[2], false))
+            return error("argument.player.toomany", 0);
+        // A read never admits a command or predicts the result of an
+        // earlier inventory change, death or kill in the same batch.
+        const auto unsettled = [&] {
+            out.send(p.id, wire_.system_chat(nbt::colored_text("Wait for the current experience update.", "red")));
+            return true;
+        };
+        if (!experience_settled() || !commands_.all_pending([](auto, const CommandBody& body, auto) {
+            return !std::holds_alternative<PlayerHurt>(body) && !std::holds_alternative<PlayerAttack>(body);
+        })) return unsettled();
+        const auto* chosen = command_target(p, args[2]);
+        if (!chosen) return error("argument.entity.notfound.player");
+        const auto inventory = engine.player(chosen->key());
+        if (!inventory || clients_.at(chosen->id).published_level != inventory->xp_level) return unsettled();
+        auto values = nbt::Tag::list(nbt::TagType::compound);
+        values.push(display_name(*chosen, modern));
+        const auto result = args[3] == "levels" ? std::optional{inventory->xp_level}
+                                                 : gameplay::experience::points_at_level(*inventory);
+        if (!result) return unsettled();
+        auto number = nbt::Tag::compound();
+        number.set("", nbt::Tag::int_(*result));
+        values.push(std::move(number));
+        auto reply = nbt::Tag::compound();
+        reply.set("with", std::move(values));
+        reply.set("translate", nbt::Tag::string("commands.experience.query." + std::string(args[3])));
+        out.send(p.id, wire_.system_chat(reply));
+        return true;
+    }
     if (action == "xp" || action == "experience") {
         if ((count != 4 && count != 5) || (args[1] != "add" && args[1] != "set")) return false;
         const bool set = args[1] == "set";
@@ -231,29 +289,76 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
             return true;
         }
 
-        const auto selected = server::select_command_audience(args[2], p.key(), command_roster(args[2]),
-                                                               selector_scores(args[2]));
+        const auto selected = audience(args[2]);
         // Reserve room for the entire audience before changing anyone. The
         // points limit still depends on each player's level at execution.
-        if (selected.empty() || !commands_.can_admit(selected.size())) return false;
-        for (auto key : selected) change(players_.at(online_.at({key.hi, key.lo})));
+        if (selected.empty()) return error("argument.entity.notfound.player");
+        if (!commands_.can_admit(selected.size())) {
+            out.send(p.id, wire_.system_chat(nbt::colored_text("Cannot queue all experience changes.", "red")));
+            return true;
+        }
+        auto reply = nbt::Tag::compound();
+        const auto single = selected.size() == 1;
+        if (single) {
+            auto values = nbt::Tag::list(nbt::TagType::compound);
+            auto number = nbt::Tag::compound();
+            number.set("", nbt::Tag::int_(amount));
+            values.push(std::move(number));
+            values.push(display_name(connected(selected.front()), modern));
+            reply.set("with", std::move(values));
+        } else reply.set("with", numbers({amount, static_cast<std::int32_t>(selected.size())}, modern));
+        reply.set("translate", nbt::Tag::string(std::format("commands.experience.{}.{}.success.{}",
+            set ? "set" : "add", levels ? "levels" : "points", single ? "single" : "multiple")));
+        const auto kind = set && !levels ? PlayerNotice::Kind::points : PlayerNotice::Kind::grant;
+        const auto first = commands_.next_admission();
+        for (auto key : selected) change(connected(key));
+        player_notices_.push_back({first, commands_.next_admission() - 1, p.id, wire_.system_chat(reply), kind});
         return true;
     }
+    const auto kill_full = [&] {
+        out.send(p.id, wire_.system_chat(nbt::colored_text("Cannot queue all kill targets.", "red")));
+        return true;
+    };
     if (action == "kill" && count == 2 && args[1] == "@e[type=item]") {
-        for (const auto& world : engine.dump().levels)
-            if (world.dimension == level)
-                for (const auto& entity : world.entities)
-                    if (entity.kind == gameplay::EntityKind::item) admit(RemoveEntity{entity.id}, {p.id});
+        const auto world = engine.dump();
+        const auto& entities = world.overworld().entities;
+        const auto items = std::ranges::count(entities, gameplay::EntityKind::item, &gameplay::Entity::kind);
+        if (current && !commands_.can_admit(static_cast<std::size_t>(items))) return kill_full();
+        for (const auto& entity : entities)
+            if (entity.kind == gameplay::EntityKind::item) admit(RemoveEntity{entity.id}, {p.id});
         return true;
     }
     if (!avatars()) return false;
     auto& sender = AvatarView::of(clients_.at(p.id).avatar);
     if (action == "kill" && count <= 2) {
-        auto* chosen = count == 1 ? &p : target(args[1]);
-        if (!chosen) return false;
-        admit(PlayerHurt{chosen->key(), std::numeric_limits<float>::max(),
-                         static_cast<std::uint8_t>(gameplay::Harm::kill)}, {chosen->id});
-        sender.kill_feedback.push_back(wire_.system_chat(message("commands.kill.success.single", {chosen->profile.name})));
+        const auto kill = [&](const Player& chosen) {
+            admit(PlayerHurt{chosen.key(), std::numeric_limits<float>::max(),
+                             static_cast<std::uint8_t>(gameplay::Harm::kill)}, {chosen.id});
+        };
+        if (!current) {
+            auto* chosen = count == 1 ? &p : target(args[1]);
+            if (!chosen) return false;
+            kill(*chosen);
+            sender.kill_feedback.push_back(wire_.system_chat(message("commands.kill.success.single", {chosen->profile.name})));
+            return true;
+        }
+        const auto selected = count == 1 ? std::vector<PlayerKey>{p.key()} : audience(args[1]);
+        if (selected.empty()) return error("argument.entity.notfound.entity");
+        if (!commands_.can_admit(selected.size())) return kill_full();
+        auto reply = nbt::Tag::compound();
+        if (selected.size() == 1) {
+            auto names = nbt::Tag::list(nbt::TagType::compound);
+            names.push(display_name(connected(selected.front()), modern));
+            reply.set("with", std::move(names));
+            reply.set("translate", nbt::Tag::string("commands.kill.success.single"));
+        } else {
+            const auto size = static_cast<std::int32_t>(selected.size());
+            reply.set("with", numbers({size}, modern));
+            reply.set("translate", nbt::Tag::string("commands.kill.success.multiple"));
+        }
+        const auto first = commands_.next_admission();
+        for (auto key : selected) kill(connected(key));
+        player_notices_.push_back({first, commands_.next_admission() - 1, p.id, wire_.system_chat(reply), PlayerNotice::Kind::kill});
         return true;
     }
     if (action != "effect" || count < 2) return false;
@@ -320,24 +425,39 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
     const auto selector = count >= 3 ? args[2] : "@s";
     std::vector<Player*> chosen;
     if (selector == "@a" || selector == "@e") {
+        // Keep the recorded order of these two historical spellings.
         for (auto& [_, other] : players_) chosen.push_back(&other);
+    } else if (config_.chunk_projection == ChunkProjection::current) {
+        for (auto key : audience(selector)) chosen.push_back(&connected(key));
     } else if (auto* single = target(selector)) chosen.push_back(single);
     if (chosen.empty()) return fail(message("argument.entity.notfound.entity"), 0);
+
+    // "clear" can cost several admissions per player. Preview the commands
+    // against a copy first, including effects queued earlier this tick.
     bool changed = false;
+    std::vector<std::pair<net::ConnId, PlayerEffect>> changes;
     for (auto* to : chosen) {
         auto inv = engine.player(to->key());
         if (!inv || !inv->avatar || inv->avatar->living.dead) continue;
         auto& state = inv->avatar->living;
-        auto& pending = AvatarView::of(clients_.at(to->id).avatar).effect_commands;
+        const auto& pending = AvatarView::of(clients_.at(to->id).avatar).effect_commands;
         for (const auto& prior : pending) preview(state, prior);
-        const auto submit = [&](std::uint8_t id) {
+        const auto cost = which ? 1u : state.effects.size();
+        if (!commands_.can_admit(changes.size() + cost)) {
+            out.send(p.id, wire_.system_chat(nbt::colored_text("Cannot queue all effect changes.", "red")));
+            return true;
+        }
+        const auto stage = [&](std::uint8_t id) {
             const PlayerEffect effect{to->key(), id, amplifier, duration, count == 7 && args[6] == "true"};
             changed |= preview(state, effect);
-            pending.push_back(effect);
-            admit(effect, {to->id});
+            changes.emplace_back(to->id, effect);
         };
-        if (which) submit(*which);
-        else while (!state.effects.empty()) submit(state.effects.back().id);
+        if (which) stage(*which);
+        else while (!state.effects.empty()) stage(state.effects.back().id);
+    }
+    for (const auto& [id, effect] : changes) {
+        AvatarView::of(clients_.at(id).avatar).effect_commands.push_back(effect);
+        admit(effect, {id});
     }
     const std::string operation = give ? "give" : which ? "clear.specific" : "clear.everything";
     const bool many = chosen.size() > 1;

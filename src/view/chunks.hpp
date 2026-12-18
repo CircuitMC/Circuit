@@ -7,6 +7,7 @@
 #include <circuit/runtime/engine.hpp>
 #include <array>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 
@@ -37,11 +38,11 @@ public:
     explicit ChunkView(const contracts::VersionBundle& bundle,
                        const std::vector<server::RegistryEntries>* standard = nullptr,
                        std::string_view flat_biome = default_flat_biome, bool void_preset = false,
-                       gameplay::BiomeField::Handle biomes = {});
+                       gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false);
 
     // A connection's layout must allow a later return to the overworld.
     [[nodiscard]] bool supports(net::RegistryLayout layout) const {
-        return valid_registry_layout(layout) && (layout == net::RegistryLayout::standard || (!overworld_ && !biomes_));
+        return valid_registry_layout(layout) && (layout == net::RegistryLayout::standard || (!overworld_ && !biomes_ && !stored_biomes_));
     }
     [[nodiscard]] std::optional<ChunkPacket> chunk(
         const runtime::Engine& engine, contracts::ChunkKey key, net::RegistryLayout layout = net::RegistryLayout::standard);
@@ -79,6 +80,9 @@ private:
     gameplay::BiomeField::Handle biomes_;
     std::vector<std::int32_t> biome_ids_;
     std::int32_t biome_count_{};
+    bool stored_biomes_{};
+    std::unordered_map<std::string, std::int32_t> saved_keys_;
+    std::optional<Encoding> nether_, end_;
     std::optional<VoidLighting> void_lighting_;
     std::unordered_map<contracts::ChunkKey, SentLight> sent_;
 };

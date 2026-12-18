@@ -39,8 +39,15 @@ struct BiomeSource {
     auto operator<=>(const BiomeSource&) const = default;
 };
 
+// Both views close over one immutable sampler. The second view includes
+// a one-cell border for queries between cell centres, with 36 cells per Y.
+struct BiomeMap {
+    gameplay::BiomeField::Handle field;
+    gameplay::BiomeField::Sample window;
+};
+
 // The caller checks each biome definition and the rest of the noise settings.
-[[nodiscard]] std::expected<gameplay::BiomeField::Handle, std::string> compile_biomes(
+[[nodiscard]] std::expected<BiomeMap, std::string> compile_biomes(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, const auth::Json& source,
     const auth::Json& router, std::uint64_t seed, int cell_width, int cell_height);
 

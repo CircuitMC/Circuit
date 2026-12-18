@@ -18,7 +18,7 @@ public:
                const std::vector<server::RegistryEntries>* standard = nullptr,
                ChunkProjection projection = ChunkProjection::current,
                std::string_view flat_biome = default_flat_biome, bool void_preset = false,
-               gameplay::BiomeField::Handle biomes = {});
+               gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false);
 
     // The configured cap is a horizontal radius in blocks. Items in
     // current player worlds also respect the effective view radius.

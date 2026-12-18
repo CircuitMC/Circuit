@@ -130,6 +130,7 @@ struct ColumnSnapshot {
     // there is one entry per section, including fully dark sections.
     std::optional<contracts::Tick> light_tick;
     std::vector<SectionLight> light;
+    gameplay::ColumnBiomes biomes{};
 };
 
 // Final values of player inventory slots touched by a command prefix.

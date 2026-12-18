@@ -275,7 +275,7 @@ struct EntityTest {
 
 struct ExecutionPlayer {
     std::string token;
-    bool at;
+    bool at, group;
 };
 
 struct Condition {
@@ -290,8 +290,9 @@ struct ScoreLine {
     std::string text;
 };
 
+using Modifier = std::variant<Position, Condition, ExecutionPlayer>;
 struct Step {
-    std::vector<std::variant<Position, Condition, ExecutionPlayer>> modifiers;
+    std::vector<Modifier> modifiers;
     // A terminal test, placement, function call, calendar command or score statement.
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine> action;
 };
@@ -306,9 +307,10 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             if (step.modifiers.size() == max_modifiers) return std::unexpected("too many execute modifiers");
             if (args.front() == "as" || args.front() == "at") {
                 if (!bundle.rules || bundle.rules->id != portal_rules || args.size() < 2 ||
-                    !valid_execution_target(args[1], false))
-                    return std::unexpected("expected a single execution player under v15");
-                step.modifiers.emplace_back(ExecutionPlayer{std::string(args[1]), args.front() == "at"});
+                    !valid_execution_target(args[1], true))
+                    return std::unexpected("expected an execution player under v15");
+                const bool group = !valid_execution_target(args[1], false);
+                step.modifiers.emplace_back(ExecutionPlayer{std::string(args[1]), args.front() == "at", group});
                 args = args.subspan(2);
                 continue;
             }
@@ -658,6 +660,8 @@ struct Plan {
     const std::vector<Program>& programs;
     std::int32_t fill_limit;
     std::int64_t day_time;
+    std::size_t step_limit, visits{};
+    std::optional<std::size_t> fork_limit{};
     CommandReport report{};
     std::vector<std::variant<Box, SetDayTime, SetWeather, std::vector<SetBlock>, ScoreMutation>> changes{};
     std::optional<bool> current{};
@@ -792,50 +796,121 @@ struct Plan {
         return {};
     }
 
+    std::expected<void, std::string> bind(Frame& frame, const CommandPlayer& player, bool at) const {
+        if (!at) {
+            frame.actor = &player;
+            return {};
+        }
+        const auto pos = player.position;
+        const auto& shape = source.bundle.shape(source.level);
+        if (!player.positioned || !within_border(pos) || pos.y < shape.min_y || pos.y >= shape.min_y + shape.height)
+            return std::unexpected("A settled target within the world is required.");
+        frame.at = &player;
+        frame.origin = block_of(pos);
+        frame.uncertain = 0;
+        frame.positioned = false;
+        return {};
+    }
+
+    std::expected<void, std::string> expand(const ExecutionPlayer& fork, const Frame& frame,
+                                            std::vector<Frame>& next) {
+        if (!source.sender.allowed || source.level != DimensionId::overworld)
+            return std::unexpected("An authorized overworld player is required.");
+        auto context = selection(frame, fork.token);
+        const auto actor = std::ranges::find(context.online, context.player, &CommandPlayer::name);
+        if (context.player.empty() || actor == context.online.end())
+            return std::unexpected("Execution requires an online player.");
+        if (!context.origin) {
+            context.allow_position &= actor->positioned;
+            context.origin = actor->position;
+        }
+        const auto players = match_player_selector(fork.token, actor->key, context.online, true,
+                                                   context.allow_position, context.origin, context.scores);
+        if (!players) return std::unexpected(std::string(players.error()));
+        if (players->empty()) {
+            ++report.skipped;
+            return {};
+        }
+        if (!fork_limit) {
+            const auto limit = gameplay::game_rule_value(source.bundle, source.rules, "maxCommandForkCount");
+            fork_limit = std::clamp(limit, 0, static_cast<std::int32_t>(max_steps));
+        }
+        if (players->size() > *fork_limit - next.size())
+            return std::unexpected("Command fork limit exceeded.");
+        for (const auto* player : *players) {
+            next.push_back(frame);
+            if (auto ok = bind(next.back(), *player, fork.at); !ok) return ok;
+        }
+        return {};
+    }
+
+    std::expected<bool, std::string> modify(const Modifier& modifier, Frame& frame) {
+        if (const auto* player = std::get_if<ExecutionPlayer>(&modifier)) {
+            const auto result = target(frame, player->token, false);
+            if (!result) return std::unexpected(std::string(result.error()));
+            if (!*result) return false;
+            if (auto ok = bind(frame, **result, player->at); !ok) return std::unexpected(std::move(ok.error()));
+            return true;
+        }
+        if (const auto* pos = std::get_if<Position>(&modifier)) {
+            frame.at = nullptr;
+            frame.positioned = true;
+            frame.uncertain &= pos->relative_axes();
+            if (!pos->resolve(frame.origin, source.bundle.shape(source.level)))
+                return std::unexpected("Invalid execution origin.");
+            return true;
+        }
+        return test(std::get<Condition>(modifier), frame);
+    }
+
     std::expected<void, std::string> collect(const Step& step, Frame frame, bool top) {
-        if (!top || !std::holds_alternative<std::size_t>(step.action)) ++report.steps;
+        // Compute a whole modifier across the current contexts before
+        // planning any action. A sibling write cannot change who qualified.
+        std::span<Frame> frames(&frame, 1);
+        std::vector<Frame> expanded;
+        const bool charged = !top || !std::holds_alternative<std::size_t>(step.action);
+        if (charged && ++report.steps > step_limit) return std::unexpected("Command chain limit exceeded.");
         for (const auto& modifier : step.modifiers) {
-            if (const auto* player = std::get_if<ExecutionPlayer>(&modifier)) {
-                const auto result = target(frame, player->token, false);
-                if (!result) return std::unexpected(std::string(result.error()));
-                if (!*result) {
-                    ++report.skipped;
-                    if (top) report.reply = Reply::skipped;
+            if (frames.size() > max_source_modifiers - visits)
+                return std::unexpected("Too many command modifiers.");
+            visits += frames.size();
+            if (const auto* player = std::get_if<ExecutionPlayer>(&modifier); player && player->group) {
+                std::vector<Frame> next;
+                for (const auto& current : frames)
+                    if (auto ok = expand(*player, current, next); !ok) return ok;
+                if (charged && next.size() > frames.size()) {
+                    report.steps += next.size() - frames.size();
+                    if (report.steps > step_limit) return std::unexpected("Command chain limit exceeded.");
+                }
+                expanded = std::move(next);
+                frames = expanded;
+            } else {
+                std::size_t size{};
+                for (auto& current : frames) {
+                    const auto match = modify(modifier, current);
+                    if (!match) return std::unexpected(match.error());
+                    if (*match) frames[size++] = current;
+                }
+                if (&modifier == &step.modifiers.back() && std::holds_alternative<std::monostate>(step.action)) {
+                    if (top) report.reply = size ? Reply::passed : Reply::failed;
                     return {};
                 }
-                if (player->at) {
-                    const auto pos = (*result)->position;
-                    const auto& shape = source.bundle.shape(source.level);
-                    if (!(*result)->positioned || !within_border(pos) || pos.y < shape.min_y ||
-                        pos.y >= shape.min_y + shape.height)
-                        return std::unexpected("A settled target within the world is required.");
-                    frame.at = *result;
-                    frame.origin = block_of(pos);
-                    frame.uncertain = 0;
-                    frame.positioned = false;
-                } else frame.actor = *result;
-                continue;
+                report.skipped += frames.size() - size;
+                frames = frames.first(size);
             }
-            if (const auto* pos = std::get_if<Position>(&modifier)) {
-                frame.at = nullptr;
-                frame.positioned = true;
-                frame.uncertain &= pos->relative_axes();
-                if (!pos->resolve(frame.origin, source.bundle.shape(source.level)))
-                    return std::unexpected("Invalid execution origin.");
-                continue;
-            }
-            const auto hit = test(std::get<Condition>(modifier), frame);
-            if (!hit) return std::unexpected(hit.error());
-            if (&modifier == &step.modifiers.back() && std::holds_alternative<std::monostate>(step.action)) {
-                if (top) report.reply = *hit ? Reply::passed : Reply::failed;
-                return {};
-            }
-            if (!*hit) {
-                ++report.skipped;
+            if (frames.empty()) {
                 if (top) report.reply = Reply::skipped;
                 return {};
             }
         }
+        const bool group = frames.size() > 1;
+        if (top && group) report.reply = Reply::group;
+        for (const auto& branch : frames)
+            if (auto ok = action(step, branch, top && !group); !ok) return ok;
+        return {};
+    }
+
+    std::expected<void, std::string> action(const Step& step, const Frame& frame, bool top) {
         if (const auto* call = std::get_if<std::size_t>(&step.action)) {
             if (top) report.reply = Reply::function;
             for (const auto& child : programs[*call].steps)
@@ -961,7 +1036,8 @@ std::expected<CommandReport, std::string> Functions::execute(
     const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
     if (std::cmp_greater(work, chain)) return std::unexpected("Command chain limit exceeded.");
     const auto limit = gameplay::game_rule_value(bundle, source.rules, "commandModificationBlockLimit");
-    Plan plan{source, queue, index.programs, limit, source.day_time};
+    Plan plan{source, queue, index.programs, limit, source.day_time,
+              std::min(max_steps, static_cast<std::size_t>(chain))};
     if (auto ok = plan.collect(*root, {source.origin, source.moving ? 7u : 0u}, true); !ok)
         return std::unexpected(std::move(ok.error()));
     auto& report = plan.report;

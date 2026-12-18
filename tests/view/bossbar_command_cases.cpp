@@ -39,7 +39,8 @@ CIRCUIT_TEST("boss writes validate authority before arguments and own their reso
         roster[0].key = cory;
         require(all && all->id == label && std::get<Write::Players>(all->write).members ==
                 std::vector<PlayerKey>{bob, alice}, "canonical owned ids independent of roster order");
-        for (auto command : {"bossbar set meter players bOB", "bossbar set meter players @a[name=Bob,limit=1]"}) {
+        for (auto command : {"bossbar set meter players bOB", "bossbar set meter players @a[name=Bob,limit=1]",
+                             "bossbar set meter players @a[name=Bob]"}) {
             auto match = parse(command);
             require(match && std::get<Write::Players>(match->write).members == std::vector<PlayerKey>{bob},
                     "shared single-player selector and exact target");
@@ -49,7 +50,7 @@ CIRCUIT_TEST("boss writes validate authority before arguments and own their reso
         require(std::get<Write::Players>(parse("bossbar set meter players")->write).members.empty(),
                 "empty set has no target");
         require(parse("bossbar set meter name Plain").has_value() == (protocol == 772), "version-specific names");
-        for (auto bad : {"bossbar set meter players @a[name=Bob]", "bossbar set meter players Missing",
+        for (auto bad : {"bossbar set meter players @a[name=Bob,limit=0]", "bossbar set meter players Missing",
                          "bossbar set meter players Alice Bob", "bossbar set meter players ",
                          "bossbar remove meter extra", "bossbar add not:valid:here x",
                          "bossbar set meter value -1", "bossbar set meter max 0", "bossbar set meter value 2147483648",
@@ -60,6 +61,42 @@ CIRCUIT_TEST("boss writes validate authority before arguments and own their reso
         std::vector<server::CommandPlayer> too_many(contracts::max_boss_players + 1, both[0]);
         require(!view::boss_write(true, protocol, "bossbar set meter players @a", alice, too_many) &&
                 !parse("bossbar add meter \"" + std::string(1024, 'm') + "\""), "no truncated operation");
+    }
+}
+
+CIRCUIT_TEST("boss audiences retain selector order for feedback and canonical keys for persistent membership") {
+    for (int protocol : {769, 772}) {
+        std::vector<PlayerKey> order;
+        auto roster = std::to_array(both);
+        const auto write = [&](std::string_view selector) {
+            return view::boss_write(true, protocol, "bossbar set meter players " + std::string(selector),
+                                    alice, roster, nullptr, &order);
+        };
+        for (auto group : {"@a", "@a[distance=..1]", "@p[limit=2]", "@e[type=player]"}) {
+            const auto parsed = write(group);
+            require(parsed && std::get<Write::Players>(parsed->write).members == std::vector<PlayerKey>{bob, alice} &&
+                    order == std::vector<PlayerKey>{alice, bob}, group);
+        }
+        const auto ranked = write("@a[sort=furthest,limit=2]");
+        require(ranked && std::get<Write::Players>(ranked->write).members == std::vector<PlayerKey>{bob, alice} &&
+                order == std::vector<PlayerKey>{bob, alice}, "farthest name is first in the confirmation");
+        require(write("@n[type=player]") && order == std::vector<PlayerKey>{alice}, "nearest typed entity");
+        require(write("@a[name=!Alice]") && order == std::vector<PlayerKey>{bob}, "exclude a matching account");
+        const auto none = write("@a[name=bob]");
+        require(none && order.empty() && std::get<Write::Players>(none->write).members.empty(),
+                "selector names use exact case and an empty result is a clearing write");
+        const auto failure = write("@a[limit=0]");
+        require(!failure && failure.error().cursor == std::string_view("bossbar set meter players @a[limit=").size() &&
+                failure.error().reason.find("translate")->text() == "argument.entity.options.limit.toosmall",
+                "a nonpositive limit points to the numeric value");
+        roster[1].positioned = false;
+        require(write("@a") && !order.empty() && !write("@a[distance=..1]") && order.empty() &&
+                !write("@a[level=0]") && !write("@a[scores={Count=1}]") && !write("@r"),
+                "an unresolved or unsupported filter is never a clearing mutation");
+        roster[1].positioned = true;
+        roster[1].xp_level = 4;
+        roster[0].xp_level = 8;
+        require(write("@a[level=..4]") && order == std::vector<PlayerKey>{bob}, "published level predicate");
     }
 }
 

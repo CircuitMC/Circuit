@@ -83,7 +83,7 @@ struct Heightmaps {
 } // namespace
 
 ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<server::RegistryEntries>* standard,
-                     std::string_view flat_biome, bool void_preset, gameplay::BiomeField::Handle biomes)
+                     std::string_view flat_biome, bool void_preset, gameplay::BiomeField::Handle biomes, bool stored_biomes)
     : bundle_(bundle), wire_(bundle.protocol), palette_(make_palette(bundle)),
       direct_bits_(std::bit_width(static_cast<unsigned>(protocol::ContentTables::for_protocol(bundle.protocol)->state_count() - 1))) {
     const auto* canonical = server::synced_registries(bundle.schema.registries);
@@ -106,11 +106,27 @@ ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<s
     encodings_.at(std::to_underlying(net::RegistryLayout::standard)) = prepare(*plains);
     encodings_.at(std::to_underlying(net::RegistryLayout::minimal)) = prepare(minimal_plains(bundle));
     if (flat != plains) overworld_ = prepare(*flat);
+    const auto registry = std::ranges::find(*standard, biome_registry, &server::RegistryEntries::registry);
+    biome_count_ = static_cast<std::int32_t>(registry->entries.size());
+    const bool dimensions = bundle.rules && bundle.rules->id == contracts::portal_rules;
+    if (stored_biomes && !dimensions) throw std::invalid_argument("view: stored biomes require v15");
+    if (dimensions) {
+        stored_biomes_ = stored_biomes;
+        for (std::int32_t i = 0; i < biome_count_; ++i) {
+            const auto name = registry->entries[static_cast<std::size_t>(i)];
+            if (server::registry_index(*canonical, biome_registry, name)) saved_keys_.emplace(name, i);
+        }
+        auto fallback = [&](const char* name) {
+            const auto it = saved_keys_.find(name);
+            if (it == saved_keys_.end()) throw std::invalid_argument("view: missing dimension biome");
+            return prepare(it->second);
+        };
+        nether_ = fallback("minecraft:nether_wastes");
+        end_ = fallback("minecraft:the_end");
+    }
     if (biomes) {
         if (biomes->release() != bundle.id || void_preset || overworld_)
             throw std::invalid_argument("view: inconsistent biome source");
-        const auto registry = std::ranges::find(*standard, biome_registry, &server::RegistryEntries::registry);
-        biome_count_ = static_cast<std::int32_t>(registry->entries.size());
         for (const auto& name : biomes->palette()) {
             const auto id = server::registry_index(*standard, biome_registry, name);
             if (!id || !server::registry_index(*canonical, biome_registry, name))
@@ -176,20 +192,36 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
     const bool modern = bundle_.protocol >= 770;
     Heightmaps maps;
     Writer data;
-    gameplay::BiomeField::Cells cells;
-    if (biomes_ && column.key.dimension == contracts::DimensionId::overworld) {
-        cells = biomes_->column(column.key.pos);
-        if (cells.size() != column.sections.size() * 64) throw std::invalid_argument("view: biome height mismatch");
+    gameplay::BiomeField::Cells generated;
+    std::span<const std::uint8_t> cells;
+    std::vector<std::int32_t> saved;
+    std::span<const std::int32_t> palette;
+    if (column.biomes) {
+        if (!column.biomes.accepts(column.key.dimension)) throw std::invalid_argument("view: wrong saved biome dimension");
+        for (const auto& name : column.biomes.palette()) {
+            const auto it = saved_keys_.find(name);
+            if (it == saved_keys_.end()) throw std::invalid_argument("view: missing saved biome");
+            saved.push_back(it->second);
+        }
+        palette = saved;
+        cells = column.biomes.cells();
+    } else if (biomes_ && column.key.dimension == contracts::DimensionId::overworld) {
+        generated = biomes_->column(column.key.pos);
+        cells = generated;
+        palette = biome_ids_;
     }
+    if (!palette.empty() && (palette.size() != 1 || !cells.empty()) && cells.size() != column.sections.size() * 64)
+        throw std::invalid_argument("view: biome height mismatch");
     const auto write_biomes = [&](std::size_t s) {
         std::array<std::int32_t, 64> ids;
-        for (std::size_t i = 0; i < ids.size(); ++i) ids[i] = biome_ids_[cells[s * 64 + i]];
+        if (cells.empty()) ids.fill(palette.front());
+        else for (std::size_t i = 0; i < ids.size(); ++i) ids[i] = palette[cells[s * 64 + i]];
         server::encode_biomes(data, ids, biome_count_, !modern);
     };
     for (std::size_t s = 0; s < column.sections.size(); ++s) {
         const auto& blocks = column.sections[s];
         if (!blocks) {
-            if (cells.empty()) data.raw(encoding.empty_section);
+            if (palette.empty()) data.raw(encoding.empty_section);
             else {
                 server::encode_block_states(data, nullptr, direct_bits_, !modern, 0);
                 write_biomes(s);
@@ -211,7 +243,7 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
             if (gameplay::motion_blocking(block)) maps.motion[cell] = height;
             if (modern && gameplay::motion_blocking_no_leaves(block)) maps.no_leaves[cell] = height;
         }
-        if (cells.empty()) server::encode_section(data, states, encoding.biome, direct_bits_, !modern, non_air);
+        if (palette.empty()) server::encode_section(data, states, encoding.biome, direct_bits_, !modern, non_air);
         else {
             server::encode_block_states(data, &states, direct_bits_, !modern, non_air);
             write_biomes(s);
@@ -258,9 +290,15 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
         forget(key);
         return std::nullopt;
     }
-    const auto& encoding = overworld_ && key.dimension == contracts::DimensionId::overworld
-                               ? *overworld_ : encodings_.at(std::to_underlying(layout));
-    auto bytes = encode(*column, encoding, implicit_light(engine, *column));
+    if (column->biomes && layout != net::RegistryLayout::standard)
+        throw std::invalid_argument("view: saved biomes require standard registries");
+    const auto* encoding = &encodings_.at(std::to_underlying(layout));
+    if (layout == net::RegistryLayout::standard) {
+        if (overworld_ && key.dimension == contracts::DimensionId::overworld) encoding = &*overworld_;
+        if (nether_ && key.dimension == contracts::DimensionId::the_nether) encoding = &*nether_;
+        if (end_ && key.dimension == contracts::DimensionId::the_end) encoding = &*end_;
+    }
+    auto bytes = encode(*column, *encoding, implicit_light(engine, *column));
     // Another watcher joining this generation must not advance the
     // baseline of existing watchers, even if light is still pending.
     auto [it, fresh] = sent_.try_emplace(key);

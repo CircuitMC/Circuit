@@ -18,7 +18,8 @@ namespace circuit::server {
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset);
 
 // Named, seeded spatial fields are evaluated once per new column. A
-// height-only graph must still satisfy the original layer constraints.
+// dry height-only graph must still satisfy the original layer constraints.
+// Profiles with a nonempty sea always use the spatial representation.
 // Enable biome sampling only when the caller can preserve the field.
 [[nodiscard]] std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset, std::uint64_t seed,

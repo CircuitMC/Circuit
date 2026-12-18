@@ -129,6 +129,7 @@ public:
         runtime::ColumnSnapshot result;
         result.key = key;
         result.generation = chunk->generation;
+        result.biomes = chunk->biomes;
         result.tick = after_.time;
         const auto& shape = bundle_.shape(key.dimension);
         result.min_y = shape.min_y;

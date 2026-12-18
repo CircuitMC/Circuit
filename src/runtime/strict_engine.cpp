@@ -253,6 +253,7 @@ public:
         ColumnSnapshot out;
         out.key = key;
         out.generation = generation->value;
+        out.biomes = store.record(c)->biomes;
         out.tick = time();
         const auto& shape = bundle_.shape(id);
         out.min_y = shape.min_y;

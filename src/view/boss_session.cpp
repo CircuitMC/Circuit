@@ -10,7 +10,6 @@
 namespace circuit::view {
 namespace {
 using namespace command_feedback;
-using Write = contracts::BossMutation;
 
 // Retain the display names captured at authorization only until the
 // corresponding command receipt. A frozen backlog must remain bounded.
@@ -65,10 +64,16 @@ void Sessions::complete_command(net::ConnId sender, const server::Wire::Completi
             return empty();
         token.remove_prefix(n + 1);
         domain = setting ? set_fields : get_fields;
+        if (setting && token.starts_with("players ")) {
+            token.remove_prefix(sizeof("players ") - 1);
+            domain = recipients;
+        }
     }
     // Never retain an arbitrary client string across a long freeze.
+    constexpr std::string_view resource = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-:/";
+    constexpr std::string_view selector = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-:/@[],=!{} ";
     if (token.size() > contracts::max_boss_id_bytes ||
-        token.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-:/") != token.npos)
+        token.find_first_not_of(domain == recipients ? selector : resource) != token.npos)
         return empty();
     const auto start = static_cast<std::int32_t>(input.text.size() - token.size());
     read_hud(sender, BarCompletion{input.transaction, start, std::string(token), domain}, out);
@@ -83,6 +88,50 @@ void Sessions::bar_matches(net::ConnId sender, const BarCompletion& query, net::
     });
     const std::string_view prefix(lower.data(), query.prefix.size());
     using enum BarCompletion::Domain;
+    if (query.domain == recipients) {
+        auto hints = server::player_target_hints(query.prefix);
+        auto& matches = hints.options;
+        const auto grammar = matches.size();
+        if (hints.names) {
+            const auto fold = [](unsigned char c) { return c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c; };
+            matches.reserve(matches.size() + listing_order_.size());
+            for (const auto id : listing_order_) {
+                const std::string_view name = players_.at(id).profile.name;
+                if (name != query.prefix && name.size() >= prefix.size() &&
+                    std::ranges::equal(prefix, name.substr(0, prefix.size()), {}, fold, fold))
+                    matches.push_back(name);
+            }
+            std::ranges::stable_sort(matches, [&](auto a, auto b) {
+                return std::ranges::lexicographical_compare(a, b, {}, fold, fold);
+            });
+        }
+        // Labels belong to grammar entries only. Match views into the roster
+        // and tooltip pointers remain local to this one serialization.
+        std::vector<Tag> labels;
+        if (!hints.names) labels.reserve(grammar);
+        std::vector<const Tag*> tips(matches.size());
+        for (std::size_t i = 0; i < matches.size(); ++i) {
+            const auto word = matches[i];
+            if (word.size() == 2 && word.front() == '@') {
+                constexpr std::string_view codes = "aenprs";
+                static const std::array<Tag, 6> selectors{
+                    translated("argument.entity.selector.allPlayers"), translated("argument.entity.selector.allEntities"),
+                    translated("argument.entity.selector.nearestEntity"), translated("argument.entity.selector.nearestPlayer"),
+                    translated("argument.entity.selector.randomPlayer"), translated("argument.entity.selector.self")};
+                const auto index = codes.find(word[1]);
+                if (index != codes.npos) tips[i] = &selectors[index];
+            } else if (!hints.names && word.ends_with('=')) {
+                labels.push_back(translated("argument.entity.options." + std::string(word.substr(0, word.size() - 1)) +
+                                            ".description"));
+                tips[i] = &labels.back();
+            }
+        }
+        const auto offset = static_cast<std::int32_t>(hints.start);
+        out.send(sender, wire_.suggestions(query.transaction, matches.empty() ? 0 : query.start + offset,
+                                          matches.empty() ? 0 : static_cast<std::int32_t>(prefix.size()) - offset,
+                                          matches, tips));
+        return;
+    }
     if (query.domain != ids) {
         static constexpr std::array<std::string_view, 7> fields{
             "color", "max", "name", "players", "style", "value", "visible"};
@@ -140,23 +189,19 @@ void Sessions::bar_command(const Player& sender, std::string_view text, net::Out
             return score_reply(sender.id, out, "Too many pending boss bar requests", true);
         return read_hud(sender.id, std::move(*read), out);
     }
-    const auto roster = command_roster();
-    auto parsed = boss_write(true, bundle_.protocol, text, sender.key(), roster);
+    const auto roster = command_roster(text);
+    std::vector<contracts::PlayerKey> order;
+    auto parsed = boss_write(true, bundle_.protocol, text, sender.key(), roster, selector_scores(text), &order);
     if (!parsed) return reject(parsed.error());
-    const auto* audience = std::get_if<Write::Players>(&parsed->write);
-    const auto count = audience ? audience->members.size() : 0;
+    const auto count = order.size();
     if (bar_requests_.size() >= max_requests || count > max_waiting_names - pending_bar_names_)
         return score_reply(sender.id, out, "Too many pending boss bar requests", true);
 
     std::vector<Tag> names;
-    if (count) {
-        names.reserve(count);
-        for (const auto& member : roster) {
-            if (!std::ranges::binary_search(audience->members, member.key)) continue;
-            const auto id = online_.at({member.key.hi, member.key.lo});
-            names.push_back(display_name(players_.at(id), modern));
-        }
-        if (names.size() != count) throw std::logic_error("incomplete boss bar roster");
+    names.reserve(count);
+    for (const auto key : order) {
+        const auto id = online_.at({key.hi, key.lo});
+        names.push_back(display_name(players_.at(id), modern));
     }
     bar_requests_.push_back({commands_.next_admission(), sender.id, *parsed, std::move(names)});
     if (!commands_.admit(std::move(*parsed))) {

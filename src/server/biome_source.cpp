@@ -8,7 +8,9 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 
 namespace circuit::server {
@@ -40,20 +42,23 @@ BiomeSource::Interval range(const Json& a) {
     return {lo, hi};
 }
 
-Field::Sample checkerboard(BiomeSource source, int height) {
+auto checkerboard(BiomeSource source, int height) {
     const auto shift = (source.scale + 2) % 32;
-    return [shift, height, slots = std::move(source.slots)](contracts::ChunkPos pos) {
-        Field::Cells values(height * 4);
+    return [shift, height, slots = std::move(source.slots)](contracts::ChunkPos pos, bool window) {
+        const int margin = window ? 1 : 0;
+        const int side = 4 + 2 * margin;
+        const std::size_t plane = side * side;
+        Field::Cells values(plane * (height / 4));
         const auto n = static_cast<int>(slots.size());
         // Use the signed coordinates of each 4-block cell. Division
         // towards zero would put the negative side in the wrong square.
-        for (int z = 0; z < 4; ++z) for (int x = 0; x < 4; ++x) {
-            const int row = (pos.z * 4 + z) >> shift;
-            const int col = (pos.x * 4 + x) >> shift;
-            values[4 * z + x] = slots[((row + col) % n + n) % n];
+        for (int z = 0; z < side; ++z) for (int x = 0; x < side; ++x) {
+            const int row = (pos.z * 4 + z - margin) >> shift;
+            const int col = (pos.x * 4 + x - margin) >> shift;
+            values[side * z + x] = slots[((row + col) % n + n) % n];
         }
-        for (std::size_t i = 16; i < values.size(); i += 16)
-            std::copy_n(values.begin(), 16, values.begin() + static_cast<std::ptrdiff_t>(i));
+        for (std::size_t i = plane; i < values.size(); i += plane)
+            std::copy_n(values.begin(), plane, values.begin() + static_cast<std::ptrdiff_t>(i));
         return values;
     };
 }
@@ -82,11 +87,12 @@ struct Climate {
     std::vector<Region> regions;
     int height;
 
-    Field::Cells operator()(contracts::ChunkPos pos) const {
+    Field::Cells operator()(contracts::ChunkPos pos, bool window) const {
         std::array<std::vector<double>, 6> fields;
         for (std::size_t a = 0; a < axes.size(); ++a)
-            if (axes[a].function) fields[a] = axes[a].function->quart_column(pos);
-        Field::Cells result(height * 4);
+            if (const auto& axis = axes[a].function)
+                fields[a] = window ? axis->quart_window(pos) : axis->quart_column(pos);
+        Field::Cells result(height / 4 * (window ? 36 : 16));
         for (std::size_t i = 0; i < result.size(); ++i) {
             std::array<double, 6> sample;
             for (std::size_t a = 0; a < axes.size(); ++a)
@@ -167,16 +173,27 @@ std::expected<BiomeSource, std::string> BiomeSource::parse(
     }
 }
 
-std::expected<gameplay::BiomeField::Handle, std::string> compile_biomes(
+std::expected<BiomeMap, std::string> compile_biomes(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, const auth::Json& source,
     const auth::Json& router, std::uint64_t seed, int cell_width, int cell_height) {
     try {
         auto profile = BiomeSource::parse(bundle, source);
         if (!profile) return std::unexpected(profile.error());
-        const auto& names = profile->names;
+        const auto make_map = [&](auto sample) -> std::expected<BiomeMap, std::string> {
+            const auto shared = std::make_shared<const decltype(sample)>(std::move(sample));
+            auto field = Field::create(bundle, seed, profile->names,
+                [shared](contracts::ChunkPos pos) { return (*shared)(pos, false); });
+            if (!field) return std::unexpected(field.error());
+            return BiomeMap{std::move(*field), [shared](contracts::ChunkPos pos) {
+                constexpr auto edge = contracts::world_border / 16;
+                if (pos.x < -edge || pos.x >= edge || pos.z < -edge || pos.z >= edge)
+                    throw std::out_of_range("biome window outside the overworld border");
+                return (*shared)(pos, true);
+            }};
+        };
         if (profile->kind != BiomeSource::Kind::climate) {
             for (const auto key : channels) integer(router, key, 0, 0);
-            return Field::create(bundle, seed, names, checkerboard(*profile, bundle.world.height));
+            return make_map(checkerboard(*profile, bundle.world.height));
         }
         Climate sampler{};
         sampler.height = bundle.world.height;
@@ -202,7 +219,7 @@ std::expected<gameplay::BiomeField::Handle, std::string> compile_biomes(
                 sampler.axes[i].value = coordinate(static_cast<float>(expr.as_number()));
             else sampler.axes[i].function.emplace(std::move(*graph));
         }
-        return Field::create(bundle, seed, names, std::move(sampler));
+        return make_map(std::move(sampler));
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
     }

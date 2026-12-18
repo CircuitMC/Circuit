@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include "../gameplay/entity_turn.hpp"
 #include "strict_world.hpp"
@@ -44,7 +45,7 @@ void validate_entity(const Entity& e, const contracts::WorldShape& shape, const 
     if (e.returns && e.returns <= state.time) invalid("entity return");
     if (!contracts::within_border(e.position)) invalid("entity position");
     if (e.position.y < floor || e.position.y >= ceiling) invalid("entity height");
-    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !shape.contains_position_y(e.position.y)))
+    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !gameplay::valid_animal_height(e, shape)))
         invalid("stationary animal tick or position");
     if (!gameplay::valid_velocity(e.velocity)) invalid("entity velocity");
     if (e.piston_tick > state.time || !contracts::finite(e.piston_push) ||
@@ -182,7 +183,7 @@ void StrictWorld::restore(const WorldDump& state) {
                 if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) invalid("invalid item portal state");
             }
         }
-    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id))) invalid("player avatar");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id), bundle().rules->id == contracts::portal_rules)) invalid("player avatar");
     if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);
         header.entity_namespace = identities->world_namespace();

@@ -38,6 +38,8 @@ std::string_view kind_name(TraceKind kind) {
     case TraceKind::player_impulse: return "player_impulse";
     case TraceKind::player_hurt: return "player_hurt";
     case TraceKind::animal_love_started: return "animal_love_started";
+    case TraceKind::animal_bred: return "animal_bred";
+    case TraceKind::animal_void_hurt: return "animal_void_hurt";
     case TraceKind::level_event: return "level_event";
     case TraceKind::recipe_used: return "recipe_used";
     case TraceKind::recipe_ghost: return "recipe_ghost";

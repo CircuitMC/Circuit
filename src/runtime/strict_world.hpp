@@ -4,6 +4,7 @@
 #include "projection.hpp"
 #include "ticket_levels.hpp"
 #include "world_store.hpp"
+#include "../gameplay/item_travel.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/weather.hpp>
 #include <circuit/gameplay/light.hpp>
@@ -133,6 +134,8 @@ private:
     std::vector<std::unique_ptr<Entity>> end_arrivals;
     void tick_entities();
     void accept_end_arrivals();
+    std::vector<std::pair<std::unique_ptr<Entity>, gameplay::detail::NetherTrip>> nether_arrivals;
+    void accept_nether_arrivals();
     void publish_traveller(std::unique_ptr<Entity> item);
     void tick_block_entities();
 

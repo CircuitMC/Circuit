@@ -446,4 +446,55 @@ CIRCUIT_TEST("controlled flocks follow the loaded opening order across a chunk s
         }
     }
 }
+
+CIRCUIT_TEST("a growing or cooling stationary animal cannot hide an eligible adult") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (int age : {-6, 6}) {
+        Pasture herd(game);
+        auto state = herd.ready(false, false);
+        auto& animals = state.level(primary).entities;
+        auto closer = animals.back();
+        closer.id = {6};
+        closer.uuid = {7, 6};
+        closer.position.x = 15.75;
+        closer.animal().timers.age = age;
+        animals.insert(animals.begin() + 1, closer);
+        herd.open(state);
+        state = herd.step();
+        const auto& seen = state.level(primary).entities;
+        const auto& timer = seen[1].animal().timers;
+        require(seen[0].animal().activity.target == seen[2].uuid && !timer.in_love &&
+                timer.age == (age < 0 ? -5 : 5), "only one mature mate and an independent stationary tick");
+    }
+}
+
+CIRCUIT_TEST("a newborn crosses the lower build limit without losing its owner, clock or acceleration") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::chicken}) {
+            Pasture herd(game);
+            auto seed = herd.ready(false, false);
+            auto& actors = seed.level(primary).entities;
+            actors.resize(1);
+            auto& baby = actors.front();
+            baby.set_kind(kind);
+            baby.animal() = {};
+            baby.animal().activity.origin = CowOrigin::born;
+            baby.animal().timers.age = -24000;
+            if (kind == EntityKind::chicken) baby.animal().timers.egg_lay_time = 6800;
+            double y = -64, vy = 0;
+            baby.position.y = y;
+            herd.open(seed);
+            for (int n = 1; n <= 36; ++n) {
+                auto state = herd.step();
+                const auto& actor = state.level(primary).entities.at(0);
+                y += vy;
+                vy = (vy - 0.08) * 0.98F;
+                if (kind == EntityKind::chicken) vy *= 0.6;
+                require(actor.position.y == y && actor.velocity.y == vy && !actor.on_ground &&
+                        actor.uuid == baby.uuid && actor.animal().timers.age == -24000 + n,
+                        "the observed descent continues below the build limit");
+                if (n == 12 || n == 35) herd.open(state);
+            }
+        }
+    }
+}
 } // namespace
