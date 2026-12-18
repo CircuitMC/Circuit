@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "anvil_density.hpp"
+#include "density_json.hpp"
+#include "density_preset.hpp"
+#include "flat_tree.hpp"
+#include <bit>
+#include <circuit/protocol/codec.hpp>
+#include <fstream>
+#include <format>
+#include <system_error>
+
+namespace circuit::server::anvil {
+namespace {
+namespace fs = std::filesystem;
+using namespace density_json;
+using protocol::nbt::Tag;
+using protocol::nbt::TagType;
+using Files = std::map<std::string, std::string>;
+
+void check_name(std::string_view name) {
+    if (name.empty() || name.size() > 128 || name.front() == '.' ||
+        name.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") != name.npos)
+        unsupported("invalid worldgen directory name");
+}
+
+// Bound the original input before a standalone load. Outside data/ only
+// the pack metadata affects generation. No overlay or filter is implicit.
+void check_directory(const fs::path& root) {
+    const auto meta = root / "pack.mcmeta";
+    if (fs::is_symlink(root) || !fs::is_directory(root) || fs::is_symlink(meta) || !fs::is_regular_file(meta) ||
+        fs::is_symlink(root / "data") || !fs::is_directory(root / "data"))
+        unsupported("expected a directory pack without links");
+    const auto size = fs::file_size(meta);
+    if (!size || size > 1024 * 1024) unsupported("pack metadata size");
+    std::string text(size, '\0');
+    std::ifstream input(meta, std::ios::binary);
+    if (!input.read(text.data(), static_cast<std::streamsize>(size)) || input.peek() != std::char_traits<char>::eof())
+        unsupported("cannot read pack metadata");
+    const auto info = Json::parse(text);
+    if (!info || info->kind() != Kind::object || info->members().size() != 1 || !info->find("pack"))
+        unsupported("worldgen conversion needs a plain pack");
+    std::size_t entries = 4096;
+    std::uintmax_t left = 8 * 1024 * 1024;
+    for (const auto& item : fs::recursive_directory_iterator(root / "data")) {
+        if (!entries || item.is_symlink()) unsupported("too many worldgen entries or symlink");
+        --entries;
+        if (item.is_directory()) continue;
+        if (!item.is_regular_file() || item.path().extension() != ".json") unsupported("non-JSON worldgen file");
+        const auto bytes = item.file_size();
+        if (!bytes || bytes > 256 * 1024 || bytes > left) unsupported("worldgen pack size");
+        left -= bytes;
+    }
+}
+
+data::DataPacks standalone(const contracts::VersionBundle& bundle, const fs::path& root) {
+    check_directory(root);
+    auto packs = data::DataPacks::load(bundle, {{}, {root}}, {});
+    if (!packs) unsupported(packs.error());
+    return std::move(*packs);
+}
+
+Files snapshot(const data::DataPacks& pack, bool trees) {
+    Files result;
+    for (std::string_view group : {"biome", "density_function", "noise", "noise_settings", "world_preset",
+                                   "configured_feature", "placed_feature"}) {
+        if (group != "biome" && trees != (group == "placed_feature" || group == "configured_feature")) continue;
+        const auto kind = "worldgen/" + std::string(group);
+        const auto* entries = pack.resources(kind);
+        if (trees && (!entries || entries->size() != 1)) unsupported("expected one tree and one placement");
+        if (!entries) continue;
+        for (const auto& [name, content] : *entries) {
+            const auto colon = name.find(':');
+            const auto ns = name.substr(0, colon);
+            if (colon == name.npos || ns == "." || ns == ".." ||
+                !(kind == "worldgen/biome" ? name == "minecraft:plains" : density_preset_name(name)))
+                unsupported("invalid worldgen resource name");
+            const auto path = "data/" + ns + "/" + kind + "/" + name.substr(colon + 1) + ".json";
+            if (!Json::parse(content) || !result.emplace(path, content).second) unsupported("invalid worldgen JSON");
+        }
+    }
+    if (result.empty() || pack.packs().size() != 1 || result.size() != pack.packs().front().files)
+        unsupported("worldgen conversion cannot omit pack resources");
+    return result;
+}
+
+std::string settings_id(const data::DataPacks& packs, std::string_view preset) {
+    const auto* entries = packs.resources("worldgen/world_preset");
+    if (!entries) unsupported("world preset");
+    const auto found = entries->find(std::string(preset));
+    if (found == entries->end()) unsupported("missing world preset");
+    const auto root = Json::parse(found->second);
+    if (!root) unsupported("world preset JSON");
+    const auto& world = field(field(*root, "dimensions"), "minecraft:overworld");
+    return text(field(world, "generator"), "settings");
+}
+} // namespace
+
+std::expected<WorldgenSource, std::string> WorldgenSource::select(
+    const contracts::VersionBundle& bundle, const data::PackOptions& options,
+    const data::DataPacks& active, std::string_view preset,
+    const gameplay::FlatLayers& trees) {
+    try {
+        const auto required = options.vanilla_jar.empty() ? 1u : 2u;
+        if (options.packs.size() != 1 || active.packs().size() != required ||
+            !active.builtin_experiment().empty() || (trees.empty() ? !density_preset_name(preset) : !preset.empty()))
+            unsupported("select exactly one external worldgen pack");
+        const auto& info = active.packs().back();
+        check_name(info.name);
+        const auto pack = standalone(bundle, options.packs.front());
+        const auto& supplied = pack.packs().front();
+        if (info.name != supplied.name || info.sha256 != supplied.sha256)
+            unsupported("selected pack changed after startup");
+        // Compile without the operator's vanilla archive. Everything
+        // needed for future exploration must be in the exported pack.
+        WorldgenSource result;
+        result.release_ = bundle.id;
+        result.min_y_ = bundle.world.min_y;
+        result.name_ = info.name;
+        if (!trees.empty()) {
+            auto tree = read_flat_tree(pack, "minecraft:plains");
+            if (!tree || !gameplay::FlatGrove::compile(bundle, trees, *tree, 0))
+                unsupported("invalid flat tree or layer stack");
+            const auto& json = pack.resources("worldgen/biome")->at("minecraft:plains");
+            const auto biome = Json::parse(json);
+            if (!biome) unsupported("flat tree biome");
+            check_dry_plains(*biome);
+            array(*biome, "features", 11);
+            result.tree_ = std::move(*tree);
+            result.layers_ = trees;
+        } else {
+            if (!read_density_preset(bundle, pack, preset) && !read_spatial_preset(bundle, pack, preset, 0))
+                unsupported("worldgen preset has external dependencies or unsupported rules");
+            result.settings_ = settings_id(pack, preset);
+        }
+        result.files_ = snapshot(pack, result.tree_.has_value());
+        result.files_.emplace("pack.mcmeta", std::format(
+            R"({{"pack":{{"pack_format":{},"description":"Circuit world generation"}}}})", bundle.schema.data_pack_format));
+        return result;
+    } catch (const std::invalid_argument& e) {
+        return std::unexpected(e.what());
+    } catch (const fs::filesystem_error& e) {
+        return std::unexpected(e.what());
+    }
+}
+
+Tag flat_generator(std::int32_t min_y, const ExportOptions& options, bool trees) {
+    auto gen = Tag::compound();
+    gen.set("seed", Tag::long_(std::bit_cast<std::int64_t>(options.seed)));
+    gen.set("generate_features", Tag::boolean(false));
+    gen.set("bonus_chest", Tag::boolean(false));
+    auto layers = Tag::list(TagType::compound);
+    const auto layer = [](std::string block, std::int32_t height) {
+        auto l = Tag::compound();
+        l.set("block", Tag::string(std::move(block)));
+        l.set("height", Tag::int_(height));
+        return l;
+    };
+    if (options.flat_layers.empty() && !options.void_preset) {
+        const auto air_below = options.floor_y - min_y;
+        if (air_below > 0) layers.push(layer("minecraft:air", air_below));
+        layers.push(layer("minecraft:stone", 1));
+    } else {
+        for (const auto& entry : options.flat_layers) layers.push(layer(entry.block, entry.height));
+    }
+    auto settings = Tag::compound();
+    settings.set("layers", std::move(layers));
+    settings.set("biome", Tag::string(options.flat_biome));
+    settings.set("features", Tag::boolean(trees || (options.void_preset && options.void_preset->start_platform)));
+    settings.set("lakes", Tag::boolean(false));
+    if (!options.void_preset || options.void_preset->explicit_structure_overrides)
+        settings.set("structure_overrides", Tag::list(trees ? TagType::end : TagType::string));
+    auto generator = Tag::compound();
+    generator.set("type", Tag::string("minecraft:flat"));
+    generator.set("settings", std::move(settings));
+    auto overworld = Tag::compound();
+    overworld.set("type", Tag::string("minecraft:overworld"));
+    overworld.set("generator", std::move(generator));
+    const auto noise = [](std::string type, std::string settings, std::string preset) {
+        auto biome_source = Tag::compound();
+        biome_source.set("type", Tag::string(preset == "minecraft:the_end" ? "minecraft:the_end" : "minecraft:multi_noise"));
+        if (preset != "minecraft:the_end") biome_source.set("preset", Tag::string(preset));
+        auto g = Tag::compound();
+        g.set("type", Tag::string("minecraft:noise"));
+        g.set("settings", Tag::string(std::move(settings)));
+        g.set("biome_source", std::move(biome_source));
+        auto d = Tag::compound();
+        d.set("type", Tag::string(std::move(type)));
+        d.set("generator", std::move(g));
+        return d;
+    };
+    auto dimensions = Tag::compound();
+    dimensions.set("minecraft:overworld", std::move(overworld));
+    dimensions.set("minecraft:the_nether", noise("minecraft:the_nether", "minecraft:nether", "minecraft:nether"));
+    dimensions.set("minecraft:the_end", noise("minecraft:the_end", "minecraft:end", "minecraft:the_end"));
+    gen.set("dimensions", std::move(dimensions));
+    return gen;
+}
+
+Tag WorldgenSource::generator(std::uint64_t seed) const {
+    if (tree_) {
+        ExportOptions options;
+        options.seed = seed;
+        options.flat_layers = layers_;
+        return flat_generator(min_y_, options, true);
+    }
+    auto source = Tag::compound();
+    source.set("type", Tag::string("minecraft:fixed"));
+    source.set("biome", Tag::string("minecraft:plains"));
+    auto generator = Tag::compound();
+    generator.set("type", Tag::string("minecraft:noise"));
+    generator.set("settings", Tag::string(settings_));
+    generator.set("biome_source", std::move(source));
+    auto world = Tag::compound();
+    world.set("type", Tag::string("minecraft:overworld"));
+    world.set("generator", std::move(generator));
+    auto dimensions = Tag::compound();
+    dimensions.set("minecraft:overworld", std::move(world));
+    auto result = Tag::compound();
+    result.set("seed", Tag::long_(std::bit_cast<std::int64_t>(seed)));
+    result.set("bonus_chest", Tag::boolean(false));
+    result.set("generate_features", Tag::boolean(false));
+    result.set("dimensions", std::move(dimensions));
+    return result;
+}
+
+std::expected<void, std::string> WorldgenSource::check_pack(
+    const contracts::VersionBundle& bundle, const fs::path& world) const {
+    try {
+        if (bundle.id != release_ || fs::is_symlink(world / "datapacks"))
+            unsupported("incompatible worldgen pack location or release");
+        const auto disk = standalone(bundle, world / "datapacks" / name_);
+        const auto contents = snapshot(disk, tree_.has_value());
+        if (contents.size() + 1 != files_.size()) unsupported("different worldgen resource count");
+        for (const auto& [key, value] : contents) {
+            const auto saved = files_.find(key);
+            if (saved == files_.end() || saved->second != value) unsupported("changed worldgen resource");
+        }
+        return {};
+    } catch (const std::invalid_argument& e) {
+        return std::unexpected(e.what());
+    } catch (const fs::filesystem_error& e) {
+        return std::unexpected(e.what());
+    }
+}
+
+std::expected<void, std::string> WorldgenSource::write_pack(const fs::path& world) const {
+    try {
+        const auto root = world / "datapacks" / name_;
+        if (!fs::create_directory(world / "datapacks") || !fs::create_directory(root))
+            return std::unexpected("cannot reserve worldgen pack directory");
+        for (const auto& [path, data] : files_) {
+            const auto dest = root / path;
+            fs::create_directories(dest.parent_path());
+            std::ofstream out(dest, std::ios::binary);
+            out.write(data.data(), static_cast<std::streamsize>(data.size()));
+            out.close();
+            if (!out) return std::unexpected("cannot write worldgen pack resource");
+        }
+        return {};
+    } catch (const fs::filesystem_error& e) {
+        return std::unexpected(e.what());
+    }
+}
+
+} // namespace circuit::server::anvil

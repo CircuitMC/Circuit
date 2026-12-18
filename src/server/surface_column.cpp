@@ -2,13 +2,16 @@
 #include "surface_column.hpp"
 #include "density_json.hpp"
 #include "registries.hpp"
-#include <bitset>
+#include "terrain_noise.hpp"
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <stdexcept>
 
 namespace circuit::server {
 namespace {
 using namespace density_json;
-constexpr std::size_t max_height = 4096;
-using Mask = std::bitset<max_height>;
+constexpr std::size_t max_height = 4096, max_noises = 16;
 
 void fields(const Json& value, std::size_t size) {
     if (value.kind() != Kind::object || value.members().size() != size) unsupported("surface fields");
@@ -20,56 +23,129 @@ bool boolean(const Json& value, std::string_view key) {
     return child.as_bool();
 }
 
+int anchor(const Json& test, std::string_view key, contracts::WorldShape shape) {
+    const auto& entry = object(test, key, 1);
+    const auto& tag = entry.members().front().first;
+    const int y = integer(entry, tag, -4064, 4062);
+    if (tag == "above_bottom") return shape.min_y + y;
+    if (tag == "below_top") return shape.min_y + shape.height - 1 - y;
+    if (tag != "absolute") unsupported("vertical anchor");
+    return y;
+}
+
 struct Depth {
     int y, floor, ceiling;
 };
 
-class Surface {
-public:
-    Surface(const contracts::VersionBundle& bundle, std::span<const double> samples, std::string_view fill)
-        : bundle_(bundle), blocks_(samples.size(), "minecraft:air"), depth_(samples.size()) {
-        validate(fill);
-        int run = 0;
-        for (std::size_t i = 0; i < samples.size(); ++i) {
-            if (!std::isfinite(samples[i])) unsupported("non-finite density");
-            if (samples[i] > 0.) {
-                solid_.set(i);
-                blocks_[i] = fill;
-                ++run;
-            } else run = 0;
-            depth_[i] = {bundle.world.min_y + static_cast<int>(i), 0, run};
+using Signals = std::array<double, max_noises>;
+enum class Test { always, floor, ceiling, height, height_with_depth, noise, replace };
+
+struct Step {
+    Test test{Test::always};
+    int value{};
+    bool invert{};
+    std::size_t skip{};
+    double low{}, high{};
+
+    bool match(Depth d, const Signals& samples) const {
+        switch (test) {
+        case Test::always: return true;
+        case Test::floor: return d.floor <= value;
+        case Test::ceiling: return d.ceiling <= value;
+        case Test::height: return d.y >= value;
+        case Test::height_with_depth: return d.y + d.floor >= value;
+        case Test::noise: return samples[value] >= low && samples[value] <= high;
+        case Test::replace: break;
         }
-        run = 0;
-        for (auto i = samples.size(); i-- > 0;) {
-            if (solid_[i]) ++run;
-            else run = 0;
-            depth_[i].floor = run;
+        throw std::logic_error("not a surface condition");
+    }
+};
+
+struct Rules {
+    contracts::WorldShape shape;
+    std::vector<std::string> blocks;
+    std::vector<TerrainNoise> noises;
+    std::vector<Step> steps;
+
+    int choose(Depth d, const Signals& signals) const {
+        for (std::size_t i = 0; i < steps.size();) {
+            const auto& step = steps[i];
+            if (step.test == Test::replace) return step.value;
+            i = step.match(d, signals) != step.invert ? i + 1 : step.skip;
         }
+        return 1; // The original fill material.
     }
 
-    gameplay::FlatLayers compile(const Json& root) {
-        apply(root, solid_, 0);
-        gameplay::FlatLayers runs;
-        for (auto block : blocks_) {
-            if (runs.empty() || runs.back().block != block) runs.push_back({std::string(block), 1});
-            else ++runs.back().height;
+    // Measure every uninterrupted solid run from the unmodified input.
+    // Pass the vertical profile or one X,Z stack of a complete column.
+    template<class Emit>
+    void visit(std::span<const double> density, int xz, const Signals& signals, Emit emit) const {
+        const auto stride = density.size() / static_cast<std::size_t>(shape.height);
+        auto solid = [&](int y) { return density[y * stride + xz] > 0.; };
+        int y = 0;
+        while (y < shape.height) {
+            if (!solid(y)) {
+                ++y;
+                continue;
+            }
+            const auto begin = y;
+            while (y < shape.height && solid(y)) ++y;
+            for (auto at = begin; at < y; ++at) {
+                const int id = choose({shape.min_y + at, y - at, at - begin + 1}, signals);
+                emit(at * stride + xz, id);
+            }
         }
-        if (!runs.empty() && runs.back().block == "minecraft:air") runs.pop_back();
-        if (auto expanded = gameplay::expand_flat_layers(bundle_, runs); !expanded) unsupported(expanded.error());
-        return runs;
+    }
+};
+
+class Compiler {
+public:
+    Compiler(const contracts::VersionBundle& bundle, Rules& out,
+             std::int64_t seed = 0, const SpatialSurface::Definitions* noises = nullptr)
+        : bundle_(bundle), out_(out), seed_(seed), definitions_(noises) {}
+
+    void compile(const Json& root, std::string_view fill) {
+        out_.shape = bundle_.world;
+        if (out_.shape.height <= 0 || static_cast<std::size_t>(out_.shape.height) > max_height)
+            unsupported("surface height");
+        material(fill);
+        rule(root, 0);
+        if (definitions_ && (out_.steps.size() > 128 || out_.blocks.size() > 255))
+            unsupported("spatial surface budget");
     }
 
 private:
     const contracts::VersionBundle& bundle_;
-    std::vector<std::string_view> blocks_;
-    std::vector<Depth> depth_;
-    Mask solid_;
+    Rules& out_;
+    std::int64_t seed_;
+    const SpatialSurface::Definitions* definitions_;
+    std::map<std::string, int> named_;
     std::size_t budget_ = 1024;
 
-    void validate(std::string_view id) const {
+    int material(std::string_view id) {
         if (id.size() > 64 || !id.starts_with("minecraft:") || id == "minecraft:air") unsupported("surface block");
+        const auto existing = std::ranges::find(out_.blocks, id);
+        if (existing != out_.blocks.end()) return static_cast<int>(existing - out_.blocks.begin()) + 1;
         const gameplay::FlatLayer test{std::string(id), 1};
         if (!gameplay::expand_flat_layers(bundle_, {&test, 1})) unsupported(id);
+        out_.blocks.emplace_back(id);
+        return static_cast<int>(out_.blocks.size());
+    }
+
+    int noise(const std::string& key) {
+        if (!definitions_) unsupported("noise on a shared profile");
+        if (auto seen = named_.find(key); seen != named_.end()) return seen->second;
+        const auto found = definitions_->find(key);
+        if (out_.noises.size() == max_noises || found == definitions_->end() || found->second.size() > 256 * 1024)
+            unsupported("surface noise");
+        const auto input = Json::parse(found->second);
+        if (!input) unsupported("invalid surface noise");
+        auto bank = TerrainNoise::compile(seed_, key, *input);
+        if (!bank) unsupported(bank.error());
+        const auto index = static_cast<int>(out_.noises.size());
+        out_.noises.emplace_back(std::move(*bank));
+        named_.emplace(key, index);
+        return index;
     }
 
     const std::string& type(const Json& node, unsigned depth) {
@@ -78,19 +154,13 @@ private:
         return text(node, "type");
     }
 
-    template<class F>
-    Mask match(F predicate) const {
-        Mask result;
-        for (std::size_t i = 0; i < depth_.size(); ++i)
-            if (solid_[i] && predicate(depth_[i])) result.set(i);
-        return result;
-    }
-
-    Mask condition(const Json& test, unsigned depth) {
+    Step condition(const Json& test, unsigned depth) {
         const auto& name = type(test, depth);
         if (name == "minecraft:not") {
             fields(test, 2);
-            return solid_ & ~condition(field(test, "invert"), depth + 1);
+            auto check = condition(field(test, "invert"), depth + 1);
+            check.invert = !check.invert;
+            return check;
         }
         if (name == "minecraft:biome") {
             fields(test, 2);
@@ -103,7 +173,7 @@ private:
                     unsupported("biome");
                 if (entry.as_string() == "minecraft:plains") plains = true;
             }
-            return plains ? solid_ : Mask{};
+            return {Test::always, 0, !plains};
         }
         if (name == "minecraft:stone_depth") {
             fields(test, 5);
@@ -111,61 +181,59 @@ private:
             if (side != "floor" && side != "ceiling") unsupported("surface type");
             flag(test, "add_surface_depth", false);
             integer(test, "secondary_depth_range", 0, 0);
-            const auto limit = 1 + integer(test, "offset", -4096, 4096);
-            const bool floor = side == "floor";
-            return match([&](Depth d) { return (floor ? d.floor : d.ceiling) <= limit; });
+            return {side == "floor" ? Test::floor : Test::ceiling, 1 + integer(test, "offset", -4096, 4096)};
         }
         if (name == "minecraft:y_above") {
             fields(test, 4);
             integer(test, "surface_depth_multiplier", 0, 0);
             const bool include = boolean(test, "add_stone_depth");
-            const auto& anchor = object(test, "anchor", 1);
-            const auto& tag = anchor.members().front().first;
-            int y = integer(anchor, tag, -4064, 4062);
-            if (tag == "above_bottom") y = bundle_.world.min_y + y;
-            else if (tag == "below_top") y = bundle_.world.min_y + bundle_.world.height - 1 - y;
-            else if (tag != "absolute") unsupported("vertical anchor");
-            return match([&](Depth d) { return d.y + (include ? d.floor : 0) >= y; });
+            return {include ? Test::height_with_depth : Test::height, anchor(test, "anchor", bundle_.world)};
         }
         if (name == "minecraft:water") {
             fields(test, 4);
             integer(test, "surface_depth_multiplier", 0, 0);
             integer(test, "offset", -4096, 4096);
             boolean(test, "add_stone_depth");
-            // The caller rejects aquifers and any fluid above min_y.
-            return solid_;
+            return {}; // Dry profiles have no water above the surface.
         }
-        unsupported("spatial or unknown surface test");
+        if (name == "minecraft:noise_threshold") {
+            fields(test, 4);
+            Step step{Test::noise, noise(text(test, "noise"))};
+            step.low = number(test, "min_threshold", -1e6, 1e6);
+            step.high = number(test, "max_threshold", -1e6, 1e6);
+            if (step.low > step.high) unsupported("inverted surface thresholds");
+            return step;
+        }
+        unsupported("surface test");
     }
 
-    // Return only the cells where a replacement occurred. A nested rule
-    // that makes no choice lets the next sibling handle those cells.
-    Mask apply(const Json& node, Mask available, unsigned depth) {
+    // Compile every branch, even those behind an unconditional result.
+    // Failed tests skip only their own child. An empty child falls through
+    // to its next sibling without claiming the cell.
+    void rule(const Json& node, unsigned depth) {
         const auto& name = type(node, depth);
         if (name == "minecraft:sequence") {
             fields(node, 2);
             const auto& entries = field(node, "sequence");
             if (entries.kind() != Kind::array || entries.items().size() > budget_) unsupported("surface sequence");
-            Mask used;
-            for (const auto& child : entries.items()) used |= apply(child, available & ~used, depth + 1);
-            return used;
-        }
-        if (name == "minecraft:condition") {
+            for (const auto& child : entries.items()) rule(child, depth + 1);
+        } else if (name == "minecraft:condition") {
             fields(node, 3);
-            const auto matches = condition(field(node, "if_true"), depth + 1);
-            return apply(field(node, "then_run"), available & matches, depth + 1);
-        }
-        if (name == "minecraft:block") {
+            const auto index = out_.steps.size();
+            out_.steps.push_back(condition(field(node, "if_true"), depth + 1));
+            rule(field(node, "then_run"), depth + 1);
+            out_.steps[index].skip = out_.steps.size();
+        } else if (name == "minecraft:block") {
             fields(node, 2);
             const auto& id = text(object(node, "result_state", 1), "Name");
-            validate(id);
-            for (std::size_t i = 0; i < blocks_.size(); ++i)
-                if (available[i]) blocks_[i] = id;
-            return available;
-        }
-        unsupported("spatial or unknown surface rule");
+            out_.steps.push_back({Test::replace, material(id)});
+        } else unsupported("surface rule");
     }
 };
+
+void validate(std::span<const double> density) {
+    if (!std::ranges::all_of(density, [](double x) { return std::isfinite(x); })) unsupported("non-finite density");
+}
 } // namespace
 
 std::expected<gameplay::FlatLayers, std::string> surface_column(
@@ -174,10 +242,64 @@ std::expected<gameplay::FlatLayers, std::string> surface_column(
     if (density.size() != static_cast<std::size_t>(bundle.world.height) || density.empty() || density.size() > max_height)
         return std::unexpected("wrong density column height");
     try {
-        return Surface(bundle, density, fill).compile(rule);
+        validate(density);
+        Rules rules;
+        Compiler(bundle, rules).compile(rule, fill);
+        std::vector<std::string_view> blocks(density.size(), "minecraft:air");
+        rules.visit(density, 0, {}, [&](std::size_t i, int id) { blocks[i] = rules.blocks[id - 1]; });
+        gameplay::FlatLayers runs;
+        for (auto block : blocks) {
+            if (runs.empty() || runs.back().block != block) runs.push_back({std::string(block), 1});
+            else ++runs.back().height;
+        }
+        if (!runs.empty() && runs.back().block == "minecraft:air") runs.pop_back();
+        if (auto expanded = gameplay::expand_flat_layers(bundle, runs); !expanded) unsupported(expanded.error());
+        return runs;
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
     }
+}
+
+struct SpatialSurface::Plan : Rules {};
+
+std::expected<SpatialSurface, std::string> SpatialSurface::compile(
+    const contracts::VersionBundle& bundle, const auth::Json& rule, std::string_view fill,
+    std::int64_t seed, const Definitions& noises) {
+    try {
+        auto plan = std::make_shared<Plan>();
+        Compiler(bundle, *plan, seed, &noises).compile(rule, fill);
+        return SpatialSurface{std::move(plan)};
+    } catch (const std::invalid_argument& error) {
+        return std::unexpected(error.what());
+    }
+}
+
+std::span<const std::string> SpatialSurface::materials() const noexcept { return plan_->blocks; }
+bool SpatialSurface::uses_noise() const noexcept { return !plan_->noises.empty(); }
+
+gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::span<const double> samples) const {
+    constexpr auto limit = contracts::world_border / 16;
+    if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
+        throw std::out_of_range("surface column outside world bounds");
+    if (samples.size() != 256 * static_cast<std::size_t>(plan_->shape.height))
+        throw std::invalid_argument("wrong spatial density sample count");
+    gameplay::Terrain::Cells result(samples.size());
+    if (plan_->steps.empty()) {
+        std::ranges::transform(samples, result.begin(), [](double value) {
+            if (!std::isfinite(value)) unsupported("non-finite density");
+            return value > 0.;
+        });
+        return result;
+    }
+    validate(samples);
+    const auto origin = contracts::chunk_origin(pos);
+    Signals signals{};
+    for (int xz = 0; xz < 256; ++xz) {
+        for (std::size_t i = 0; i < plan_->noises.size(); ++i)
+            signals[i] = plan_->noises[i].sample(origin.x + xz % 16, 0, origin.z + xz / 16);
+        plan_->visit(samples, xz, signals, [&](std::size_t i, int id) { result[i] = static_cast<std::uint8_t>(id); });
+    }
+    return result;
 }
 
 } // namespace circuit::server

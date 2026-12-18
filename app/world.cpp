@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "world.hpp"
 #include "../src/server/anvil_experiment.hpp"
+#include "../src/server/anvil_density.hpp"
 #include "../src/server/flat_tree.hpp"
 #include "../src/server/density_preset.hpp"
 #include "../src/server/wire.hpp"
@@ -800,11 +801,20 @@ void check_export_paths(const fs::path& world, const fs::path& target) {
         throw std::invalid_argument("export destination or staging path already exists");
 }
 
+static std::optional<server::anvil::WorldgenSource> conversion_source(
+    std::string_view preset, const Config& config, const VersionBundle& bundle, const server::ServerData& data) {
+    if (preset.empty() && !config.flat_features) return {};
+    if (!data.packs) throw std::invalid_argument("conversion requires the original worldgen pack");
+    if (config.flat_features && (config.flat_biome != "minecraft:plains" || config.flat_layers.empty() || config.void_preset))
+        throw std::invalid_argument("tree conversion requires an explicit flat plains layer stack");
+    auto result = config.flat_features
+        ? server::anvil::WorldgenSource::select(bundle, config.packs, *data.packs, preset, config.flat_layers)
+        : server::anvil::WorldgenSource::select(bundle, config.packs, *data.packs, preset);
+    if (!result) throw std::invalid_argument(result.error());
+    return std::move(*result);
+}
+
 server::anvil::ExportReport World::export_to(const std::filesystem::path& target) const {
-    if (!density_preset_.empty())
-        throw std::invalid_argument("Anvil export cannot yet include a density preset");
-    if (config_.flat_features)
-        throw std::invalid_argument("Anvil export cannot yet include a flat tree data pack");
     if (has_open_tick()) throw std::logic_error("cannot export an open command phase");
     check_export_paths(config_.world, target);
     server::anvil::ExportOptions out;
@@ -812,7 +822,8 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     out.seed = config_.seed;
     out.floor_y = config_.floor_y;
     out.flat_biome = config_.flat_biome;
-    out.flat_layers = config_.flat_layers;
+    const auto external = conversion_source(density_preset_, config_, bundle_, *data_);
+    if (!external) out.flat_layers = config_.flat_layers;
     out.void_preset = config_.void_preset;
     out.spawn = spawn_;
     out.spawn_angle = spawn_angle_;
@@ -828,7 +839,8 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     std::ranges::sort(out.forced_chunks);
     const auto duplicates = std::ranges::unique(out.forced_chunks);
     out.forced_chunks.erase(duplicates.begin(), duplicates.end());
-    auto report = config_.builtin_pack.empty() ? server::anvil::export_world(state, bundle_, target, out)
+    auto report = external ? server::anvil::export_pack_world(state, bundle_, target, *external, out)
+        : config_.builtin_pack.empty() ? server::anvil::export_world(state, bundle_, target, out)
         : server::anvil::export_experimental_world(state, bundle_, target, *data_, out);
     if (!report) throw std::runtime_error(report.error());
     if (omitted) report->notes.emplace_back("portal or nonstandard forced tickets are not exported");
@@ -837,10 +849,6 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
 
 server::anvil::ImportReport import_from(const Config& config, const server::ServerData& data,
                                         const std::filesystem::path& source, bool substitute) {
-    if (!config.density_preset.empty())
-        throw std::invalid_argument("Anvil import cannot yet verify a density preset");
-    if (config.flat_features)
-        throw std::invalid_argument("Anvil import cannot yet verify a flat tree data pack");
     if (config.world.empty()) throw std::invalid_argument("import requires --world");
     const auto& bundle = config.bundle();
     check_selection(config, bundle, data);
@@ -854,7 +862,9 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     if (config.builtin_pack.empty()) in.components = data.components;
     in.entity_namespace = config.entity_namespace;
     if (substitute) in.unsupported = server::anvil::Unsupported::substitute;
-    auto imported = config.builtin_pack.empty() ? server::anvil::import_world(source, bundle, in)
+    const auto external = conversion_source(config.density_preset, config, bundle, data);
+    auto imported = external ? server::anvil::import_pack_world(source, bundle, *external, in)
+        : config.builtin_pack.empty() ? server::anvil::import_world(source, bundle, in)
         : server::anvil::import_experimental_world(source, bundle, data, in);
     if (!imported) throw std::runtime_error(imported.error());
     runtime::EngineOptions options;
@@ -865,11 +875,28 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     const auto empty = imported->report.void_preset;
     if (config.flat_type && (layers != config.flat_layers || biome != config.flat_biome || empty != config.void_preset))
         throw std::invalid_argument("configured generator conflicts with the imported world");
-    // Exports of the legacy floor have exactly one stone layer, optionally
-    // preceded by air. Leave that format in use when no layer list was requested.
-    if (config.flat_layers.empty() && biome == "minecraft:plains" &&
+    if (external && external->tree()) {
+        options.flat_tree = external->tree();
+        options.flat_layers = layers;
+        options.overworld_spawn = imported->report.spawn;
+    } else if (external) {
+        // Determine the source of future columns using the imported seed.
+        // The blocks already present in Anvil always take precedence.
+        auto profile = server::read_density_preset(bundle, *data.packs, config.density_preset);
+        if (profile) {
+            layers = std::move(*profile);
+            options.flat_layers = layers;
+        } else {
+            auto terrain = server::read_spatial_preset(bundle, *data.packs, config.density_preset, imported->report.seed);
+            if (!terrain) throw std::runtime_error(terrain.error());
+            options.terrain = std::move(*terrain);
+        }
+        options.overworld_spawn = imported->report.spawn;
+    } else if (config.flat_layers.empty() && biome == "minecraft:plains" &&
         (layers.size() == 1 || (layers.size() == 2 && layers.front().block == "minecraft:air"))
         && layers.back() == gameplay::FlatLayer{"minecraft:stone", 1}) {
+        // Preserve the legacy representation of an optional air gap
+        // followed by exactly one layer of stone.
         options.overworld_floor_y = flat_surface(bundle, layers);
         layers.clear();
     } else if (!layers.empty()) options.flat_layers = layers;
@@ -877,8 +904,21 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     else options.overworld_floor_y = config.floor_y;
     if (config.explicit_floor && options.overworld_floor_y != config.floor_y)
         throw std::invalid_argument("floor-y conflicts with the imported generator");
-    const auto floor = empty ? bundle.world.min_y + (empty->start_platform ? 3 : -1) :
+    const auto floor = options.terrain ? spatial_top(bundle, *options.terrain) :
+        empty ? bundle.world.min_y + (empty->start_platform ? 3 : -1) :
         options.overworld_floor_y ? *options.overworld_floor_y : flat_surface(bundle, layers);
+    if (external) {
+        auto top = floor;
+        if (options.flat_tree) {
+            auto saved = config;
+            saved.floor_y = floor;
+            saved.seed = imported->report.seed;
+            top = tree_top(saved, *options.flat_tree);
+        }
+        if (imported->report.spawn != BlockPos{0, top, 0} ||
+            std::bit_cast<std::uint32_t>(imported->report.spawn_angle))
+            throw std::invalid_argument("custom preset requires its original spawn and heading");
+    }
     // Give marks permanent IDs before validating the checkpoint. The first
     // live chunk phase reconciles their footprints against the sleeping columns.
     std::uint32_t next_ticket = 1000;
@@ -890,14 +930,23 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     const auto radius = gameplay::game_rule_value(bundle, imported->state.game_rules, "spawnChunkRadius");
     (void)start_ticket(bundle, imported->report.spawn, radius);
     auto extra = encode(floor, imported->report.spawn, 1, next_ticket, data.fingerprint(), true, layers, biome,
-                        config.builtin_pack, empty, {}, imported->report.spawn_angle);
+                        config.builtin_pack, empty, options.flat_tree, imported->report.spawn_angle, config.density_preset,
+                        static_cast<bool>(options.terrain));
+    std::optional<storage::FlatColumns> profile;
+    if (external && config.omit_pristine_columns) {
+        profile.emplace();
+        profile->layers = layers;
+        profile->tree = options.flat_tree;
+        profile->terrain = options.terrain;
+    }
     check_directory(config.world, true);
     storage::PosixFilesystem files;
     storage::WorldDirectory directory(files, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);
     require(directory.acquire());
     if (files.exists(config.world / "manifest")) throw std::invalid_argument("destination already holds a world");
     require(directory.checkpoint_columns({std::string(bundle.id), std::string(bundle.rules->id), imported->report.seed,
-                                          std::move(imported->state), {{metadata, std::move(extra)}}}));
+                                          std::move(imported->state), {{metadata, std::move(extra)}}},
+                                         nullptr, std::move(profile)));
     return std::move(imported->report);
 }
 } // namespace circuit::app

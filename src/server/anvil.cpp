@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_experiment.hpp"
+#include "anvil_density.hpp"
+#include "density_preset.hpp"
 #include "registries.hpp"
 #include "server_data.hpp"
 #include "world_codec.hpp"
@@ -739,8 +741,8 @@ std::expected<void, std::string> check_level_experiment(
 class Importer {
 public:
     Importer(const contracts::VersionBundle& bundle, const ImportOptions& options,
-             std::optional<ExperimentIdentity> experiment = {})
-        : bundle_(bundle), options_(options), content_(bundle, options.components) {
+             std::optional<ExperimentIdentity> experiment = {}, const WorldgenSource* external = nullptr)
+        : bundle_(bundle), options_(options), content_(bundle, options.components), external_(external) {
         result_.report.experiment = std::move(experiment);
     }
 
@@ -1130,8 +1132,42 @@ private:
             }
             if (ignored > 0) note(std::format("{} game rules the version does not have were ignored", ignored));
         }
-        if (const auto* gen = child(*level, "WorldGenSettings", TagType::compound)) {
+        const auto* gen = child(*level, "WorldGenSettings", TagType::compound);
+        if (external_) {
+            const auto* packs = child(*level, "DataPacks", TagType::compound);
+            const auto entry = external_->entry();
+            const auto* enabled = packs ? child(*packs, "Enabled", TagType::list) : nullptr;
+            if (!enabled || packs->keys().size() != 2 || *enabled != pack_list(entry, true) ||
+                !same_members(packs->find("Disabled"), pack_list(entry, false)))
+                return std::unexpected("level.dat: different external worldgen pack selection");
+            const auto* seed = gen ? child(*gen, "seed", TagType::long_) : nullptr;
+            if (!seed) return std::unexpected("level.dat: missing external world seed");
+            report().seed = static_cast<std::uint64_t>(seed->integer());
+            if (nbt::canonical(*gen) != nbt::canonical(external_->generator(report().seed)))
+                return std::unexpected("level.dat: different or unsupported external generator");
+            if (!child(*level, "SpawnX", TagType::int_) || !child(*level, "SpawnY", TagType::int_) ||
+                !child(*level, "SpawnZ", TagType::int_))
+                return std::unexpected("level.dat: missing external world spawn");
+            if (auto valid = external_->check_pack(bundle_, file.parent_path()); !valid) return valid;
+            report().flat_layers = external_->layers();
+            note("preserved custom generator with " + entry);
+        } else if (gen) {
             report().seed = static_cast<std::uint64_t>(integer(*gen, "seed").value_or(0));
+            if (const auto* dimensions = child(*gen, "dimensions", TagType::compound); dimensions && options_.read_flat_biome) {
+                const auto* world = child(*dimensions, "minecraft:overworld", TagType::compound);
+                const auto* source = world ? child(*world, "generator", TagType::compound) : nullptr;
+                const auto* settings = source ? child(*source, "settings", TagType::compound) : nullptr;
+                const auto* features = settings ? child(*settings, "features", TagType::byte_) : nullptr;
+                const auto* packs = child(*level, "DataPacks", TagType::compound);
+                const auto* enabled = packs ? child(*packs, "Enabled", TagType::list) : nullptr;
+                if (features && features->integer() && enabled && std::ranges::any_of(enabled->items(), [](const Tag& pack) {
+                        return pack.type() == TagType::string && pack.text().starts_with("file/");
+                    }))
+                    return std::unexpected("level.dat: decorated terrain needs its explicit generator and data pack");
+                if (source && text(*source, "type") == "minecraft:noise" &&
+                    density_preset_name(text(*source, "settings").value_or("")))
+                    return std::unexpected("level.dat: a named noise generator needs its preset and data pack");
+            }
             if (gen->find("dimensions")) {
                 if (auto ok = read_flat_layers(*gen, bundle_, options_, report()); !ok) return ok;
                 if (report().flat_layers.empty() && !report().void_preset)
@@ -1173,7 +1209,7 @@ private:
         std::ranges::sort(files);
         if (std::ranges::adjacent_find(files, [](const auto& a, const auto& b) { return a.first == b.first; }) != files.end())
             return std::unexpected("duplicate region coordinates in " + dir.string());
-        const auto mode = !entities && report().flat_biome != plains ? NbtFile::flat_biomes : NbtFile::general;
+        const auto mode = !entities && (external_ || report().flat_biome != plains) ? NbtFile::flat_biomes : NbtFile::general;
         for (const auto& [rc, path] : files) {
             auto chunks = read_region(path, rc.first, rc.second, options_.max_chunk_bytes, mode);
             if (!chunks) return std::unexpected(chunks.error());
@@ -1222,7 +1258,7 @@ private:
             return {};
         }
         const auto* sections = child(root, "sections", TagType::list);
-        if (report().flat_biome != plains) {
+        if (external_ || report().flat_biome != plains) {
             if (auto ok = check_flat_biomes(sections, bundle_.world, report().flat_biome); !ok)
                 return std::unexpected(where + ": " + ok.error());
         }
@@ -1804,6 +1840,7 @@ private:
     const contracts::VersionBundle& bundle_;
     ImportOptions options_;
     Content content_;
+    const WorldgenSource* external_;
     ImportResult result_;
     std::uint64_t time_{};
     std::set<ChunkPos> imported_;
@@ -1824,8 +1861,9 @@ class Exporter {
 public:
     // The overworld's state; other levels are refused in run().
     Exporter(const WorldDump& state, const contracts::VersionBundle& bundle, const ExportOptions& options,
-             std::optional<ExperimentIdentity> experiment)
-        : world_(state), state_(state.overworld()), bundle_(bundle), options_(options), content_(bundle, options.components) {
+             std::optional<ExperimentIdentity> experiment, const WorldgenSource* external)
+        : world_(state), state_(state.overworld()), bundle_(bundle), options_(options),
+          content_(bundle, options.components), external_(external) {
         report_.experiment = std::move(experiment);
         for (const auto& [p, raw] : state_.blocks) blocks_.emplace(p, BlockState::decode(raw).value());
     }
@@ -1925,6 +1963,11 @@ private:
     }
 
     std::expected<void, std::string> write_all(const fs::path& dir) {
+        if (external_) {
+            if (auto ok = external_->write_pack(dir); !ok) return ok;
+            if (auto ok = external_->check_pack(bundle_, dir); !ok) return ok;
+            report_.notes.push_back("included custom generator with " + external_->entry());
+        }
         std::map<std::pair<std::int32_t, std::int32_t>, std::vector<std::pair<ChunkPos, Tag>>> regions, entity_regions;
         std::map<ChunkPos, std::vector<const std::pair<BlockPos, BlockEntity>*>> block_entities;
         for (const auto& be : state_.block_entities) block_entities[contracts::chunk_of(be.first)].push_back(&be);
@@ -2550,12 +2593,13 @@ private:
         data.set("SpawnZ", Tag::int_(options_.spawn.z));
         data.set("SpawnAngle", Tag::float_(options_.spawn_angle));
         auto packs = Tag::compound();
-        const auto experiment = report_.experiment ? std::string_view(report_.experiment->name) : std::string_view{};
-        packs.set("Enabled", pack_list(experiment, true));
-        packs.set("Disabled", pack_list(experiment, false));
+        const auto selected = external_ ? external_->entry() : report_.experiment ? report_.experiment->name : std::string{};
+        packs.set("Enabled", pack_list(selected, true));
+        packs.set("Disabled", pack_list(selected, false));
         data.set("DataPacks", std::move(packs));
-        if (report_.experiment) data.set("enabled_features", feature_list(experiment));
-        data.set("WorldGenSettings", world_gen());
+        if (report_.experiment) data.set("enabled_features", feature_list(selected));
+        data.set("WorldGenSettings", external_ ? external_->generator(options_.seed)
+                                                : flat_generator(bundle_.world.min_y, options_, false));
         // The End has not been visited: the game sets the fight up when it is.
         auto dragon = Tag::compound();
         dragon.set("NeedsStateScanning", Tag::boolean(true));
@@ -2569,64 +2613,12 @@ private:
 
     // The overworld uses supplied layers, empty terrain or the legacy floor.
     // The other dimensions use their presets.
-    Tag world_gen() const {
-        auto gen = Tag::compound();
-        gen.set("seed", Tag::long_(static_cast<std::int64_t>(options_.seed)));
-        gen.set("generate_features", Tag::boolean(false));
-        gen.set("bonus_chest", Tag::boolean(false));
-        auto layers = Tag::list(TagType::compound);
-        const auto layer = [](std::string block, std::int32_t height) {
-            auto l = Tag::compound();
-            l.set("block", Tag::string(std::move(block)));
-            l.set("height", Tag::int_(height));
-            return l;
-        };
-        if (options_.flat_layers.empty() && !options_.void_preset) {
-            const auto air_below = options_.floor_y - bundle_.world.min_y;
-            if (air_below > 0) layers.push(layer("minecraft:air", air_below));
-            layers.push(layer("minecraft:stone", 1));
-        } else {
-            for (const auto& entry : options_.flat_layers) layers.push(layer(entry.block, entry.height));
-        }
-        auto settings = Tag::compound();
-        settings.set("layers", std::move(layers));
-        settings.set("biome", Tag::string(options_.flat_biome));
-        settings.set("features", Tag::boolean(options_.void_preset && options_.void_preset->start_platform));
-        settings.set("lakes", Tag::boolean(false));
-        if (!options_.void_preset || options_.void_preset->explicit_structure_overrides)
-            settings.set("structure_overrides", Tag::list(TagType::string));
-        auto generator = Tag::compound();
-        generator.set("type", Tag::string("minecraft:flat"));
-        generator.set("settings", std::move(settings));
-        auto overworld = Tag::compound();
-        overworld.set("type", Tag::string("minecraft:overworld"));
-        overworld.set("generator", std::move(generator));
-        const auto noise = [this](std::string type, std::string settings, std::string preset) {
-            auto biome_source = Tag::compound();
-            biome_source.set("type", Tag::string(preset == "minecraft:the_end" ? "minecraft:the_end" : "minecraft:multi_noise"));
-            if (preset != "minecraft:the_end") biome_source.set("preset", Tag::string(preset));
-            auto g = Tag::compound();
-            g.set("type", Tag::string("minecraft:noise"));
-            g.set("settings", Tag::string(std::move(settings)));
-            g.set("biome_source", std::move(biome_source));
-            auto d = Tag::compound();
-            d.set("type", Tag::string(std::move(type)));
-            d.set("generator", std::move(g));
-            return d;
-        };
-        auto dimensions = Tag::compound();
-        dimensions.set("minecraft:overworld", std::move(overworld));
-        dimensions.set("minecraft:the_nether", noise("minecraft:the_nether", "minecraft:nether", "minecraft:nether"));
-        dimensions.set("minecraft:the_end", noise("minecraft:the_end", "minecraft:end", "minecraft:the_end"));
-        gen.set("dimensions", std::move(dimensions));
-        return gen;
-    }
-
     const WorldDump& world_;
     const gameplay::LevelDump& state_;
     const contracts::VersionBundle& bundle_;
     ExportOptions options_;
     Content content_;
+    const WorldgenSource* external_;
     std::map<BlockPos, BlockState> blocks_;
     std::vector<PaletteEntry> infos_;
     std::unordered_map<std::string, std::int32_t> ids_;
@@ -2775,9 +2767,20 @@ std::expected<ImportResult, std::string> import_world(const fs::path& source, co
     }
 }
 
+std::expected<ImportResult, std::string> import_pack_world(
+    const fs::path& source, const contracts::VersionBundle& bundle, const WorldgenSource& preset,
+    const ImportOptions& options) {
+    try {
+        return Importer(bundle, options, {}, &preset).run(source);
+    } catch (const std::invalid_argument& e) {
+        return std::unexpected(e.what());
+    }
+}
+
 static std::expected<ExportReport, std::string> export_checked(
     const gameplay::WorldDump& state, const contracts::VersionBundle& bundle, const fs::path& target,
-    const ExportOptions& options, std::optional<ExperimentIdentity> experiment) {
+    const ExportOptions& options, std::optional<ExperimentIdentity> experiment,
+    const WorldgenSource* external = nullptr) {
     try {
         if (state.has_entity_identity() || options.expected_entity_namespace) {
             if (!state.entity_namespace || state.entity_namespace != options.expected_entity_namespace)
@@ -2787,10 +2790,20 @@ static std::expected<ExportReport, std::string> export_checked(
                 for (const auto& e : level.entities)
                     if (auto fault = gameplay::entity_payload_fault(e)) return std::unexpected(std::string(*fault));
         }
-        return Exporter(state, bundle, options, std::move(experiment)).run(target);
+        return Exporter(state, bundle, options, std::move(experiment), external).run(target);
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
     }
+}
+
+std::expected<ExportReport, std::string> export_pack_world(
+    const gameplay::WorldDump& state, const contracts::VersionBundle& bundle, const fs::path& target,
+    const WorldgenSource& preset, const ExportOptions& options) {
+    if (!preset.matches(bundle) || options.void_preset || !options.flat_layers.empty() || options.flat_biome != plains ||
+        options.spawn.x || options.spawn.z || std::bit_cast<std::uint32_t>(options.spawn_angle) ||
+        !bundle.world.contains_y(options.spawn.y) || !bundle.world.contains_y(options.spawn.y + 2))
+        return std::unexpected("incompatible external generator, spawn or release");
+    return export_checked(state, bundle, target, options, {}, &preset);
 }
 
 std::expected<ExportReport, std::string> export_world(const gameplay::WorldDump& state, const contracts::VersionBundle& bundle,

@@ -5,6 +5,7 @@
 #include "memory_fs.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/storage/world_directory.hpp>
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <set>
@@ -339,6 +340,160 @@ CIRCUIT_TEST("pending leaf ticks alone keep a matching offset tree physical unti
         require(count() == 1, "the previous generation still owns the queue");
         saved(false);
         require(!count(), "both generations share the terrain once the queue has drained");
+    }
+}
+
+namespace foliage {
+constexpr BlockPos branch{4095, -47, -1};
+constexpr BlockPos edge{4080, -55, -16};
+
+BlockState leaf(const char* id, const char* distance, const char* persistent = "false") {
+    const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+    const auto block = registry::find_block(bundle.schema.content_release, "birch_leaves").value();
+    const std::array props{registry::Property{"distance", distance}, registry::Property{"persistent", persistent},
+                           registry::Property{"waterlogged", "false"}};
+    return BlockState::registered(registry::state_of(block, props).value());
+}
+
+Checkpoint active(const char* id, const std::vector<ChunkPos>& columns) {
+    auto c = sample(id, landscape, 41, columns);
+    c.rules_id = portal_rules;
+    auto& level = c.state.level(ow);
+    const auto target = registry_tick_target(leaf(id, "1"));
+    level.next_suborder = 2;
+    level.ticks = {{TickList::block, {branch, BlockType::other, 5, -1, 1, target}},
+                   {TickList::block, {edge, BlockType::other, 11, 1, 0, target}}};
+    for (auto& [p, raw] : level.blocks) {
+        if (p == branch) raw = leaf(id, "7").raw();
+        if (p == BlockPos{4080, -54, -1}) raw = leaf(id, "6").raw();
+    }
+    canonicalize(c.state);
+    return c;
+}
+} // namespace foliage
+
+CIRCUIT_TEST("pending grove leaves preserve exact distances and tick order without duplicating terrain") {
+    for (auto id : releases) {
+        MemoryFilesystem disk;
+        auto c = foliage::active(id, {{255, -1}, {256, -1}});
+        check(disk, c, landscape, 8, 0);
+        check(disk, c, {}, 1, 2);
+        for (auto& [p, raw] : c.state.level(ow).blocks)
+            if (p == BlockPos{4096, -64, -16}) raw = blocks::glass().raw();
+        const auto mixed = check(disk, c, landscape, 8, 1);
+        require(mixed.columns.contains({ow, {256, -1}}), "only the edited neighbour owns a physical file");
+        auto& level = c.state.level(ow);
+        level.ticks.clear();
+        check(disk, c, landscape, 1, 2);
+    }
+}
+
+CIRCUIT_TEST("pending leaves cannot hide an edit, a species change or another scheduled target") {
+    for (auto id : releases) {
+        MemoryFilesystem disk;
+        const auto c = foliage::active(id, {{255, -1}});
+        for (auto changed : {blocks::glass(), foliage::leaf(id, "3", "true"), registry_block("oak_leaves")}) {
+            auto other = c;
+            for (auto& [p, raw] : other.state.level(ow).blocks)
+                if (p == foliage::branch) raw = changed.raw();
+            check(disk, other, landscape, 1, 1);
+        }
+        auto other = c;
+        other.state.level(ow).ticks[0].tick.registry_target = registry_tick_target(registry_block("oak_leaves"));
+        check(disk, other, landscape, 1, 1);
+        other = c;
+        other.state.level(ow).ticks[0].tick.pos.y = -64;
+        check(disk, other, landscape, 1, 1);
+    }
+}
+
+CIRCUIT_TEST("leaf generations validate the profile and reject orphaned updates or spurious overrides") {
+    for (auto id : releases) {
+        MemoryFilesystem disk;
+        const auto c = foliage::active(id, {{255, -1}});
+        const auto saved = check(disk, c, landscape, 8, 0);
+        protocol::Reader reader(saved.bytes);
+        reader.raw(16).value();
+        reader.prefixed_bytes(saved.bytes.size()).value();
+        const auto pos = reader.position_in_input();
+        require(reader.u8() == 6, "leaf profile wraps the seeded tree algorithm");
+        for (unsigned kind : {0, 1, 2, 3, 4, 7, 8, 255}) {
+            auto bad = saved.bytes;
+            bad.at(pos) = std::byte(kind);
+            ColumnIndex index;
+            std::set<std::string> damaged;
+            bool unsupported{};
+            require(!load_columns(disk, root, 1, bad, 55, index, unsupported, damaged) &&
+                    unsupported && index.empty(), "no fallback to another generator");
+        }
+        const auto rows = FlatRows::resolve(c, landscape).value();
+        const auto& column = c.state.level(ow);
+        storage::detail::LeafOverlay overlay{};
+        require(rows.matches(column, 1, nullptr, &overlay) && overlay.blocks.size() == 2 && overlay.ticks.size() == 2,
+                "store only changed distances, including one without a tick of its own");
+        const auto reject = [&](auto mutate) {
+            auto other = overlay;
+            mutate(other);
+            LevelDump restored{};
+            restored.dimension = ow;
+            ColumnIndex index;
+            require(!rows.restore(restored, column.chunks, index, &other), "invalid leaf overlay");
+        };
+        reject([](auto& other) { other.ticks.clear(); });
+        reject([](auto& other) { other.ticks.front().tick.pos.x += 16; });
+        reject([](auto& other) { other.ticks.push_back(other.ticks.front()); });
+        reject([](auto& other) { other.blocks.front().first.y = -64; });
+        reject([](auto& other) { other.blocks.push_back(other.blocks.front()); });
+        reject([](auto& other) { other.blocks.front().second = blocks::stone().raw(); });
+        reject([&](auto& other) { other.blocks.front().second = foliage::leaf(id, "2").raw(); });
+    }
+}
+
+CIRCUIT_TEST("pending leaves record explicit gaps without dropping a floor, a trunk or a scheduled cell") {
+    for (auto id : releases) {
+        MemoryFilesystem disk;
+        constexpr BlockPos first{4080, -54, -1}, second{4095, -45, -16};
+        auto c = foliage::active(id, {{255, -1}});
+        auto& column = c.state.level(ow);
+        require(std::erase_if(column.blocks, [&](const auto& cell) {
+            return cell.first == first || cell.first == second;
+        }) == 2, "remove two distinct leaves");
+        const auto saved = check(disk, c, landscape, 8, 0);
+        protocol::Reader reader(saved.bytes);
+        reader.raw(16).value();
+        reader.prefixed_bytes(saved.bytes.size()).value();
+        require(reader.u8() == 6 && reader.varint() == 2, "two gaps in the seeded canopy");
+        const auto offset = reader.position_in_input();
+        const auto reject = [&](auto bad) {
+            ColumnIndex index;
+            std::set<std::string> damaged;
+            bool unsupported{};
+            require(!load_columns(disk, root, 1, bad, 55, index, unsupported, damaged), "reject invalid removal");
+        };
+        for (BlockPos pos : {second, foliage::edge, foliage::branch, BlockPos{4080, -64, -1},
+                             BlockPos{4080, -60, -16}, BlockPos{4064, -54, -1}}) {
+            auto bad = saved.bytes;
+            protocol::Writer xyz;
+            xyz.i32(pos.x).i32(pos.y).i32(pos.z);
+            std::ranges::copy(xyz.take(), bad.begin() + static_cast<std::ptrdiff_t>(offset));
+            reject(bad);
+        }
+        auto truncated = saved.bytes;
+        truncated.resize(offset + 23);
+        reject(truncated);
+        const auto rows = FlatRows::resolve(c, landscape).value();
+        storage::detail::LeafOverlay overlay;
+        for (BlockPos pos : {foliage::branch, BlockPos{4080, -64, -1}, BlockPos{4080, -60, -16}}) {
+            auto edited = c;
+            auto& level = edited.state.level(ow);
+            require(std::erase_if(level.blocks, [&](const auto& cell) { return cell.first == pos; }) == 1,
+                    "one additional missing cell");
+            check(disk, edited, landscape, 1, 1);
+            require(!rows.matches(level, 1, nullptr, &overlay) && overlay.missing.empty() &&
+                    overlay.blocks.empty() && overlay.ticks.empty(), "a rejected column cannot leak into the next");
+        }
+        column.ticks.clear();
+        check(disk, c, landscape, 1, 1);
     }
 }
 } // namespace

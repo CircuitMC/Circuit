@@ -141,4 +141,57 @@ CIRCUIT_TEST("a spatial graph cannot hide invalid resources behind a dead branch
     catch (const std::out_of_range&) { failed = true; }
     require(failed, "overflow before computing absolute coordinates");
 }
+
+CIRCUIT_TEST("spatial splines interpolate independent tangents, exact knots and linear tails") {
+    const Resources functions{{"lab:y", R"({"type":"y_clamped_gradient","from_y":-64,"to_y":256,
+                                              "from_value":-64,"to_value":256})"}};
+    const auto model = profile(R"({"type":"minecraft:spline","spline":{"coordinate":"lab:y","points":[
+        {"location":-32,"value":2,"derivative":-0.5},
+        {"location":32,"value":10,"derivative":0.25},
+        {"location":48,"value":3,"derivative":0}]}})", functions).value();
+    const auto column = model.column({-294, 106});
+    const auto hermite = [](double t, double a, double b, double d, double e) {
+        const double u = 1. - t;
+        return a * (1. + 2. * t) * u * u + b * (1. + 2. * u) * t * t + t * u * (u * d - t * e);
+    };
+    for (int y = -64; y < 320; ++y) {
+        const double expected = y < -32 ? 2. - (y + 32) / 2. :
+            y < 32 ? hermite((y + 32) / 64., 2, 10, -32, 16) :
+            y < 48 ? hermite((y - 32) / 16., 10, 3, 4, 0) : 3.;
+        require(cell(column, 11, y, 13) == expected, "two equivalent forms at dyadic coordinates");
+    }
+    const auto scalar = profile(R"({"type":"spline","spline":0.1})").value();
+    require(scalar.column({}).front() == static_cast<double>(0.1f), "single precision constant");
+}
+
+CIRCUIT_TEST("spatial splines track vertical ordinates inside interpolated grids and named references") {
+    const Resources graph{
+        {"lab:y", R"({"type":"y_clamped_gradient","from_y":-64,"to_y":256,"from_value":-64,"to_value":256})"},
+        {"lab:x", R"({"type":"spline","spline":{"coordinate":0.5,"points":[
+             {"location":0,"value":0,"derivative":0},
+             {"location":1,"derivative":0,"value":{"coordinate":"lab:y","points":[
+                 {"location":0,"value":3,"derivative":2}]}}]}})"}};
+    const auto direct = R"("lab:x")";
+    const auto combined = profile(binary("add", direct, unary("interpolated", direct)), graph).value();
+    const auto values = combined.column({1, -1});
+    for (int y = -64; y < 256; ++y)
+        require(cell(values, 15, y, 15) == 3. + 2. * y, "both schedules reach the nested knot");
+    require(!profile(unary("cache_2d", direct), graph), "an ordinate can depend on height");
+}
+
+CIRCUIT_TEST("spatial splines reject bad shapes, circular coordinates and collapsed float locations") {
+    const auto curve = [](const std::string& points) {
+        return R"({"type":"spline","spline":{"coordinate":0,"points":[)" + points + "]}}";
+    };
+    const std::string first = R"({"location":1,"derivative":0,"value":1})";
+    for (const auto& invalid : std::array<std::string, 9>{
+             "", "{}", first + "," + first, first + R"(,{"location":1.00000001,"derivative":0,"value":2})",
+             first + R"(,{"location":0,"derivative":0,"value":0})",
+             R"({"location":0,"derivative":0,"value":"lab:y"})", R"({"location":0,"value":3})",
+             R"({"location":0,"derivative":true,"value":0})", R"({"location":100000,"derivative":100000,"value":0})"})
+        require(!profile(curve(invalid)), "reject unsupported or unsafe control points");
+    require(!profile(R"("lab:recursive")", {{"lab:recursive",
+        R"({"type":"spline","spline":{"coordinate":"lab:recursive","points":[)" + first + "]}}"}}),
+        "the coordinate graph must be acyclic");
+}
 } // namespace

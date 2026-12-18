@@ -2,6 +2,8 @@
 #include "flat_columns.hpp"
 #include <algorithm>
 #include <bit>
+#include <map>
+#include <set>
 #include <stdexcept>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/flat.hpp>
@@ -58,6 +60,93 @@ bool valid_record(const LevelDump::Chunk& c, contracts::Tick now) {
     if (c.level == gameplay::ChunkLevel::unloaded)
         return !c.resumes && (c.saved_at <= now || c.saved_at - now == 1);
     return !c.saved_at && (!c.resumes || (c.resumes > now && c.resumes - now <= gameplay::reload_resume));
+}
+
+// A feature-aware generation may keep the actual distance of a
+// nonpersistent, dry leaf. No other leaf property or species may change.
+bool same_leaf(BlockState generated, std::uint32_t value) {
+    namespace registry = gameplay::registry;
+    const auto observed = BlockState::decode(value);
+    if (!observed || !observed->is(gameplay::BlockType::other) || !generated.is(gameplay::BlockType::other))
+        return false;
+    const auto block = registry::block_of(generated.registry_state());
+    if (!block || registry::block_of(observed->registry_state()) != block) return false;
+    const auto name = registry::game_name(*block);
+    if (name != "oak_leaves" && name != "birch_leaves") return false;
+    for (const auto& [key, field] : registry::properties(observed->registry_state()))
+        if (key != "distance" && field != "false") return false;
+    return true;
+}
+
+// Keep the queues bounded independently of the much larger upper bound
+// for reconstructed blocks. A writer can always fall back to full columns.
+constexpr auto max_leaf_entries = LeafOverlay::limit;
+using LeafCells = decltype(LevelDump::blocks);
+
+bool leaf_tick(const LevelDump::PendingTick& job, BlockState state) {
+    return job.list == contracts::TickList::block && job.tick.registry_target &&
+           same_leaf(state, state.raw()) && gameplay::matches_tick_target(job.tick, state);
+}
+
+bool leaf_ticks(const LevelDump& column, int base) {
+    for (const auto& job : column.ticks) {
+        if (job.tick.pos.y < base) return false;
+        const auto found = std::ranges::lower_bound(column.blocks, job.tick.pos, {}, &LeafCells::value_type::first);
+        if (found == column.blocks.end() || found->first != job.tick.pos) return false;
+        const auto state = BlockState::decode(found->second);
+        if (!state || !leaf_tick(job, *state)) return false;
+    }
+    return true;
+}
+
+// A sparse checkpoint in the generation header is only an overlay.
+// Its ticks cannot target a file-backed column or an ungenerated cell.
+Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafOverlay& overlay) {
+    if (overlay.ticks.empty() || overlay.ticks.size() > max_leaf_entries ||
+        overlay.blocks.size() > max_leaf_entries || overlay.missing.size() > max_leaf_entries)
+        return std::unexpected("invalid leaf overlay size");
+    struct Change {
+        const LevelDump::PendingTick* job{};
+        std::uint32_t raw{};
+        bool missing{};
+    };
+    std::map<contracts::BlockPos, Change> pending;
+    std::set<contracts::ChunkPos> owners;
+    for (const auto& job : overlay.ticks) {
+        const auto pos = job.tick.pos;
+        if (!pending.emplace(pos, Change{&job}).second) return std::unexpected("duplicate leaf update");
+        owners.insert(contracts::chunk_of(pos));
+    }
+    for (const auto& [pos, raw] : overlay.blocks) {
+        if (!raw || !owners.contains(contracts::chunk_of(pos)) || pending[pos].raw)
+            return std::unexpected("invalid leaf distance entry");
+        pending[pos].raw = raw;
+    }
+    for (const auto& pos : overlay.missing) {
+        if (!owners.contains(contracts::chunk_of(pos)) || !pending.emplace(pos, Change{nullptr, 0, true}).second)
+            return std::unexpected("invalid or conflicting leaf removal");
+    }
+    for (std::size_t i = first; i < level.blocks.size() && !pending.empty(); ++i) {
+        auto& [pos, raw] = level.blocks[i];
+        if (pos.y < base) continue;
+        const auto at = pending.find(pos);
+        if (at == pending.end()) continue;
+        const auto [job, saved, missing] = at->second;
+        const auto generated = BlockState::decode(raw);
+        if (!generated || (missing && !same_leaf(*generated, raw)) || (job && !leaf_tick(*job, *generated)) ||
+            (saved && (raw == saved || !same_leaf(*generated, saved))))
+            return std::unexpected("leaf overlay disagrees with generated canopy");
+        if (saved || missing) raw = saved;
+        pending.erase(at);
+    }
+    if (!pending.empty()) return std::unexpected("leaf update without a generated cell");
+    if (!overlay.missing.empty()) {
+        auto tail = std::remove_if(level.blocks.begin() + static_cast<std::ptrdiff_t>(first), level.blocks.end(),
+                                   [](const auto& cell) { return cell.second == 0; });
+        level.blocks.erase(tail, level.blocks.end());
+    }
+    level.ticks.insert(level.ticks.end(), overlay.ticks.begin(), overlay.ticks.end());
+    return {};
 }
 
 std::string resource(BlockState s) {
@@ -418,10 +507,14 @@ bool FlatRows::ordered(const LevelDump& level) const {
                               [](const auto& a, const auto& b) { return a.first >= b.first; }) == cells.end();
 }
 
-bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* digest) const {
+bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* digest, LeafOverlay* leaves) const {
     if (column.dimension != DimensionId::overworld || column.chunks.size() != 1 || !valid_record(column.chunks.front(), now_) ||
         !fits(count) || !column.block_entities.empty() || !column.entities.empty() ||
-        !column.ticks.empty() || !column.turn_offs.empty()) return false;
+        !column.turn_offs.empty()) return false;
+    const bool pending = !column.ticks.empty();
+    if (pending && (!leaves || (!grove_ && tree_.empty()) ||
+                    leaves->ticks.size() > max_leaf_entries ||
+                    column.ticks.size() > max_leaf_entries - leaves->ticks.size())) return false;
     if (terrain_) {
         const auto pos = column.chunks.front().pos;
         auto current = column.blocks.begin();
@@ -453,13 +546,24 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
     }
     const auto local_tree = grove_ ? grove_->generator.column(column.chunks.front().pos) : gameplay::FlatDecorations{};
     if (grove_ && local_tree.size() > grove_->bound) return false;
-    if (column.blocks.size() != cells_ + local_tree.size()) return false;
+    const auto total = cells_ + local_tree.size();
+    if (column.blocks.size() > total || (!pending && column.blocks.size() != total)) return false;
     const auto& pattern = grove_ ? local_tree : tree_;
-    // A complete count of distinct, correctly owned cells proves that there
-    // are no holes. Interior air is implicit and cannot have a stored cell.
+    // Only an explicitly recorded leaf removal may compensate for a
+    // missing cell. Holes in a row or trunk always require a full column.
     const auto chunk = column.chunks.front().pos;
     std::optional<contracts::BlockPos> previous;
     auto decoration = pattern.begin();
+    LeafCells changed;
+    std::vector<contracts::BlockPos> missing;
+    const auto origin = contracts::chunk_origin(chunk);
+    const auto gap = [&] {
+        const auto& [local, state] = *decoration;
+        if (!pending || !same_leaf(state, state.raw())) return false;
+        missing.push_back({origin.x + local.x, local.y, origin.z + local.z});
+        ++decoration;
+        return true;
+    };
     for (const auto& [pos, raw] : column.blocks) {
         if (!raw || contracts::chunk_of(pos) != chunk || (previous && *previous >= pos)) return false;
         const auto y = static_cast<std::int64_t>(pos.y) - min_y_;
@@ -467,17 +571,37 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
         if (static_cast<std::size_t>(y) < rows_.size()) {
             if (rows_[static_cast<std::size_t>(y)].raw() != raw) return false;
         } else {
-            const auto origin = contracts::chunk_origin(chunk);
             const contracts::BlockPos local{pos.x - origin.x, pos.y, pos.z - origin.z};
-            if (decoration == pattern.end() || decoration->first != local || decoration->second.raw() != raw) return false;
+            while (decoration != pattern.end() && decoration->first < local)
+                if (!gap()) return false;
+            if (decoration == pattern.end() || decoration->first != local) return false;
+            if (decoration->second.raw() != raw) {
+                if (!pending || !same_leaf(decoration->second, raw)) return false;
+                changed.emplace_back(pos, raw);
+            }
             ++decoration;
         }
         previous = pos;
     }
-    return decoration == pattern.end();
+    while (decoration != pattern.end())
+        if (!gap()) return false;
+    if (missing.size() != total - column.blocks.size()) return false;
+    // Only commit the overlay after the entire column has matched.
+    if (pending) {
+        if (leaves->blocks.size() > max_leaf_entries || changed.size() > max_leaf_entries - leaves->blocks.size() ||
+            leaves->missing.size() > max_leaf_entries || missing.size() > max_leaf_entries - leaves->missing.size() ||
+            !leaf_ticks(column, min_y_ + static_cast<int>(rows_.size()))) return false;
+        leaves->missing.insert(leaves->missing.end(), missing.begin(), missing.end());
+        leaves->blocks.insert(leaves->blocks.end(), changed.begin(), changed.end());
+        leaves->ticks.insert(leaves->ticks.end(), column.ticks.begin(), column.ticks.end());
+    }
+    return true;
 }
 
-Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& records, ColumnIndex& owners) const {
+Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& records, ColumnIndex& owners,
+                         const LeafOverlay* leaves) const {
+    if (leaves && !grove_ && tree_.empty()) return std::unexpected("leaf updates require a tree profile");
+    const auto first = level.blocks.size();
     if (level.dimension != DimensionId::overworld || records.empty() || !fits(records.size()))
         return std::unexpected("invalid flat column count");
     std::optional<contracts::ChunkPos> previous;
@@ -545,6 +669,7 @@ Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& 
             }
         }
     }
+    if (leaves) return restore_leaves(level, first, min_y_ + static_cast<int>(rows_.size()), *leaves);
     return {};
 }
 

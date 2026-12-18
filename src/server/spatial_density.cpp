@@ -34,7 +34,7 @@ double interpolate(double a, double b, double t) {
 }
 
 enum class Op {
-    value, gradient, noise, shifted, offset, offset_a, offset_b, grid, clamp, choice,
+    value, gradient, noise, shifted, offset, offset_a, offset_b, grid, clamp, choice, spline,
     add, multiply, minimum, maximum, abs, square, cube, half, quarter, squeeze
 };
 
@@ -43,6 +43,38 @@ struct Step {
     int a{-1}, b{-1}, c{-1}, resource{-1};
     double low{}, high{}, from{}, to{}, bound{};
     bool constant_y{true};
+};
+
+// Ordinates are registers: a control point may itself be a curve of
+// another field. Keeping them in the plan also bounds evaluation work.
+struct Point {
+    float location, slope;
+    int ordinate;
+};
+
+struct Curve {
+    std::vector<Point> points;
+
+    double sample(float x, const std::vector<double>& values) const {
+        const auto at = [&](const Point& p) { return static_cast<float>(values[p.ordinate]); };
+        const auto extend = [&](const Point& p) {
+            return p.slope == 0.f ? at(p) : at(p) + (x - p.location) * p.slope;
+        };
+        if (x < points.front().location) return extend(points.front());
+        if (x >= points.back().location) return extend(points.back());
+        const auto next = std::ranges::upper_bound(points, x, {}, &Point::location);
+        const Point& left = next[-1];
+        const Point& right = *next;
+        const float width = right.location - left.location;
+        const float t = (x - left.location) / width;
+        const float a = at(left), b = at(right);
+        // Cubic Hermite interpolation as a line plus a correction
+        // vanishing at both endpoints. Slopes are per coordinate unit.
+        const float chord = b - a;
+        const float rise = left.slope * width - chord;
+        const float fall = chord - right.slope * width;
+        return (a + t * chord) + t * (1.f - t) * (rise + t * (fall - rise));
+    }
 };
 
 struct Position {
@@ -78,6 +110,7 @@ struct SpatialDensity::Plan {
     int width, height;
     std::vector<Step> steps;
     std::vector<TerrainNoise> noises;
+    std::vector<Curve> curves;
     std::vector<int> corners, blocks, grids;
     int root{};
 
@@ -98,11 +131,14 @@ struct SpatialDensity::Plan {
                 grids.push_back(i);
                 knot[i] = true;
             }
-            for (int input : {step.a, step.b, step.c}) {
-                if (input < 0) continue;
+            const auto mark = [&](int input) {
+                if (input < 0) return;
                 if (knot[i]) knot[input] = true;
                 if (block[i] && !boundary) block[input] = true;
-            }
+            };
+            for (int input : {step.a, step.b, step.c}) mark(input);
+            if (step.op == Op::spline)
+                for (const auto& point : curves[step.resource].points) mark(point.ordinate);
         }
         for (int i = 0; i <= root; ++i) {
             if (knot[i]) corners.push_back(i);
@@ -124,6 +160,7 @@ struct SpatialDensity::Plan {
         case Op::offset_a: return 4. * noises[e.resource].sample(p.x * .25, 0., p.z * .25);
         case Op::offset_b: return 4. * noises[e.resource].sample(p.z * .25, p.x * .25, 0.);
         case Op::grid: return r[e.a];
+        case Op::spline: return curves[e.resource].sample(static_cast<float>(r[e.a]), r);
         case Op::clamp: return std::clamp(r[e.a], e.low, e.high);
         case Op::choice: return r[e.a] >= e.low && r[e.a] < e.high ? r[e.b] : r[e.c];
         case Op::add: return r[e.a] + r[e.b];
@@ -222,6 +259,46 @@ struct SpatialDensity::Plan::Builder {
         return static_cast<int>(plan.steps.size()) - 1;
     }
 
+    int spline(const Json& node, int depth) {
+        if (depth >= 64 || !remaining) unsupported("spline size or depth");
+        --remaining;
+        if (node.kind() == Kind::number) {
+            const auto value = node.as_number();
+            if (!(std::abs(value) <= 1e6)) unsupported("spline constant");
+            const double rounded = static_cast<float>(value);
+            return emit({.op = Op::value, .low = rounded, .bound = std::abs(rounded)});
+        }
+        if (node.kind() != Kind::object || node.members().size() != 2) unsupported("spline");
+        const auto& points = field(node, "points");
+        if (points.kind() != Kind::array || points.items().empty() || points.items().size() > remaining)
+            unsupported("spline points");
+        Step step{.op = Op::spline, .a = expression(field(node, "coordinate"), depth + 1)};
+        Curve curve;
+        curve.points.reserve(points.items().size());
+        double max_value{}, max_slope{};
+        double distance = plan.steps[step.a].bound;
+        for (const auto& item : points.items()) {
+            if (item.kind() != Kind::object || item.members().size() != 3) unsupported("spline point");
+            const auto x = static_cast<float>(number(item, "location", -1e6, 1e6));
+            const auto slope = static_cast<float>(number(item, "derivative", -1e6, 1e6));
+            if (!curve.points.empty() && x <= curve.points.back().location) unsupported("spline point order");
+            const int index = spline(field(item, "value"), depth + 1);
+            curve.points.push_back({x, slope, index});
+            const auto& value = plan.steps[index];
+            step.constant_y &= value.constant_y;
+            max_value = std::max(max_value, value.bound);
+            max_slope = std::max(max_slope, std::abs(double(slope)));
+            distance = std::max(distance, std::abs(double(x)));
+        }
+        // The chord weights sum to one, and the magnitudes of the
+        // two slope weights sum to t*(1-t). Also cover linear tails
+        // and leave headroom for float arithmetic before a noise shift.
+        step.bound = (max_value + 2. * distance * max_slope) * 1.00001;
+        step.resource = static_cast<int>(plan.curves.size());
+        plan.curves.push_back(std::move(curve));
+        return emit(step);
+    }
+
     int expression(const Json& obj, int depth = 0) {
         if (depth >= 64 || !remaining) unsupported("expression size or depth");
         --remaining;
@@ -246,6 +323,10 @@ struct SpatialDensity::Plan::Builder {
         const auto input = [&](std::string_view k) { return expression(field(obj, k), depth + 1); };
         const auto limit = [&](int k) { return plan.steps[k].bound; };
         Step step;
+        if (kind == "minecraft:spline") {
+            size(2);
+            return spline(field(obj, "spline"), depth + 1);
+        }
         if (kind == "minecraft:constant") {
             size(2);
             const auto n = scalar("argument");

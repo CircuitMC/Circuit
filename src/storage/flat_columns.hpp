@@ -6,6 +6,15 @@
 
 namespace circuit::storage::detail {
 
+// Version 8 supplements a v5 or v6 tree with the exact observed canopy
+// and pending block updates. Absent leaves are explicit air, never inferred.
+struct LeafOverlay {
+    static constexpr std::size_t limit = std::size_t{1} << 18;
+    decltype(gameplay::LevelDump::blocks) blocks;
+    decltype(gameplay::LevelDump::ticks) ticks;
+    std::vector<contracts::BlockPos> missing;
+};
+
 // Generations 3 through 6 are self-contained. Version 7 additionally
 // requires the original pack, and authenticates each reconstructed field
 // against the column digest stored in the index.
@@ -25,9 +34,9 @@ public:
 
     [[nodiscard]] bool ordered(const gameplay::LevelDump& level) const;
     [[nodiscard]] bool matches(const gameplay::LevelDump& column, std::size_t count,
-                               std::string* digest = nullptr) const;
+                               std::string* digest = nullptr, LeafOverlay* leaves = nullptr) const;
     Status restore(gameplay::LevelDump& level, const std::vector<gameplay::LevelDump::Chunk>& records,
-                   ColumnIndex& owners) const;
+                   ColumnIndex& owners, const LeafOverlay* leaves = nullptr) const;
 
 private:
     struct Platform {

@@ -75,6 +75,60 @@ struct DensityPack {
         replace(settings, R"("size_vertical":2)", R"("size_vertical":1)");
     }
 
+    void strata() {
+        files["data/lab/worldgen/noise/border.json"] = R"({"firstOctave":-4,"amplitudes":[0,1,0.25,0,0]})";
+        files["data/lab/worldgen/noise/grains.json"] = R"({"firstOctave":-5,"amplitudes":[1,0.25]})";
+        files[gradient] = R"({"type":"minecraft:y_clamped_gradient","from_y":-64,"to_y":319,"from_value":1.5,"to_value":-1.5})";
+        files[shape] = R"({"type":"minecraft:squeeze","argument":{"type":"minecraft:interpolated",
+            "argument":{"type":"minecraft:add","argument1":{"type":"minecraft:noise","noise":"lab:border",
+                "xz_scale":0.625,"y_scale":0.75},"argument2":"lab:y"}}})";
+        replace(settings, R"("size_vertical":2)", R"("size_vertical":1)");
+        replace(settings, R"("sequence":[])", R"("sequence":[
+            {"type":"minecraft:condition",
+             "if_true":{"type":"minecraft:stone_depth","surface_type":"floor","offset":1,
+                        "add_surface_depth":false,"secondary_depth_range":0},
+             "then_run":{"type":"minecraft:sequence","sequence":[
+                {"type":"minecraft:condition",
+                 "if_true":{"type":"minecraft:noise_threshold","noise":"lab:grains","min_threshold":0.09,"max_threshold":0.38},
+                 "then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:obsidian"}}},
+                {"type":"minecraft:condition",
+                 "if_true":{"type":"minecraft:y_above","anchor":{"absolute":145},"surface_depth_multiplier":0,
+                            "add_stone_depth":true},
+                 "then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:granite"}}},
+                {"type":"minecraft:condition",
+                 "if_true":{"type":"minecraft:not","invert":{"type":"minecraft:noise_threshold","noise":"lab:grains",
+                            "min_threshold":-0.46,"max_threshold":0.04}},
+                 "then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:sandstone"}}}]}},
+            {"type":"minecraft:condition",
+             "if_true":{"type":"minecraft:stone_depth","surface_type":"ceiling","offset":2,
+                        "add_surface_depth":false,"secondary_depth_range":0},
+             "then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:diorite"}}},
+            {"type":"minecraft:condition",
+             "if_true":{"type":"minecraft:not","invert":{"type":"minecraft:y_above","anchor":{"absolute":-44},
+                        "surface_depth_multiplier":0,"add_stone_depth":false}},
+             "then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:andesite"}}}])");
+    }
+
+    void terrace() {
+        strata();
+        files["data/lab/worldgen/density_function/axis.json"] =
+            R"({"type":"minecraft:noise","noise":"lab:border","xz_scale":0.625,"y_scale":0.75})";
+        files["data/lab/worldgen/density_function/minor.json"] =
+            R"({"type":"minecraft:noise","noise":"lab:grains","xz_scale":0.9,"y_scale":0})";
+        files[shape] = R"({"type":"minecraft:squeeze","argument":{"type":"minecraft:interpolated",
+            "argument":{"type":"minecraft:add","argument1":"lab:y",
+            "argument2":{"type":"minecraft:spline","spline":{"coordinate":"lab:axis","points":[
+                {"location":-0.45,"value":-0.55,"derivative":0.25},
+                {"location":-0.1,"derivative":0.85,"value":{"coordinate":"lab:minor","points":[
+                    {"location":-0.5,"value":-0.15,"derivative":0.3},
+                    {"location":0.65,"value":0.15,"derivative":-0.1}]}},
+                {"location":0.4,"derivative":0.06,"value":{"coordinate":"lab:y","points":[
+                    {"location":-0.8,"value":-0.55,"derivative":0.33},
+                    {"location":0.05,"value":0.23,"derivative":0.7},
+                    {"location":0.6,"value":0.9,"derivative":0.35}]}},
+                {"location":0.6,"value":0.54,"derivative":1.1}]}}}}})";
+    }
+
     void save() const {
         for (const auto& [file, content] : files) {
             std::filesystem::create_directories((root / file).parent_path());
