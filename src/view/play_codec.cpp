@@ -15,22 +15,49 @@ using protocol::Writer;
 namespace nbt = protocol::nbt;
 
 namespace {
-// The spawn information that login and respawn share.
+std::string_view dimension_key(contracts::DimensionId dimension) {
+    if (!contracts::valid_dimension(static_cast<std::uint8_t>(dimension)))
+        throw std::invalid_argument("invalid world dimension");
+    return contracts::dimension_name(dimension);
+}
+
+// The dimension type is a registry index. The world key is a separate
+// field, even when the client already knows the pack.
 void spawn_info(Writer& w, const Wire::JoinGame& j) {
-    w.varint(j.dimension_type).string("minecraft:overworld");
+    if (j.dimension_type < 0 || j.game_mode > 3 || j.previous_game_mode < -1 || j.previous_game_mode > 3 ||
+        j.portal_cooldown < 0)
+        throw std::invalid_argument("invalid player spawn information");
+    w.varint(j.dimension_type).string(dimension_key(j.dimension));
     w.i64(j.hashed_seed);
-    w.u8(j.game_mode).i8(-1);                    // game mode, previous game mode
-    w.boolean(false).boolean(true);              // debug, flat
-    w.boolean(false);                            // no death location
-    w.varint(0);                                 // portal cooldown
-    w.varint(-63);                               // sea level of the flat world
+    w.u8(j.game_mode).i8(j.previous_game_mode);
+    w.boolean(false).boolean(j.flat); // debug, flat
+    w.boolean(j.last_death.has_value());
+    if (const auto& death = j.last_death) {
+        const auto pos = death->position;
+        const WirePosition packed{pos.x, pos.y, pos.z};
+        if (!protocol::packable(packed)) throw std::invalid_argument("invalid death location");
+        w.string(dimension_key(death->dimension)).position(packed);
+    }
+    w.varint(j.portal_cooldown);
+    w.varint(j.sea_level);
 }
 } // namespace
 
 Bytes Wire::join_game(const JoinGame& j) const {
     Writer w;
     w.i32(j.entity_id).boolean(false);           // hardcore
-    w.varint(1).string("minecraft:overworld");   // dimension names
+    if (j.dimensions.empty() || j.dimensions.size() > contracts::dimension_count ||
+        std::ranges::find(j.dimensions, j.dimension) == j.dimensions.end())
+        throw std::invalid_argument("login requires the current world in its dimension list");
+    w.varint(static_cast<std::int32_t>(j.dimensions.size()));
+    std::array<bool, contracts::dimension_count> seen{};
+    for (auto dimension : j.dimensions) {
+        const auto key = dimension_key(dimension);
+        auto& known = seen[static_cast<std::size_t>(dimension)];
+        if (known) throw std::invalid_argument("duplicate world dimension");
+        known = true;
+        w.string(key);
+    }
     w.varint(j.max_players).varint(j.view_distance).varint(j.simulation_distance);
     w.boolean(false).boolean(true).boolean(false); // reduced debug info, respawn screen, limited crafting
     spawn_info(w, j);
@@ -40,7 +67,8 @@ Bytes Wire::join_game(const JoinGame& j) const {
 Bytes Wire::respawn(const JoinGame& j) const {
     Writer w;
     spawn_info(w, j);
-    w.u8(0); // keep neither attributes nor entity data
+    if (j.keep_data > 3) throw std::invalid_argument("invalid respawn data mask");
+    w.u8(j.keep_data);
     return packet(id_->respawn, w);
 }
 Bytes Wire::combat_kill(std::int32_t entity_id, const nbt::Tag& message) const {
@@ -70,6 +98,7 @@ Bytes Wire::particles(Particle particle, Vec3 at, Vec3 offset, float speed, std:
     return packet(id_->level_particles, w);
 }
 Bytes Wire::game_event(std::uint8_t event, float value) const { return packet(id_->game_event, Writer().u8(event).f32(value)); }
+Bytes Wire::win_game() const { return game_event(4, 0); }
 Bytes Wire::player_abilities(std::uint8_t flags, float flying_speed, float fov_modifier) const {
     return packet(id_->player_abilities, Writer().u8(flags).f32(flying_speed).f32(fov_modifier));
 }
@@ -223,10 +252,12 @@ Bytes Wire::player_look_at(Vec3 point, std::optional<std::int32_t> entity, bool 
     if (entity) w.varint(*entity).varint(eyes ? 1 : 0);
     return packet(id_->player_look_at, w);
 }
-Bytes Wire::player_position(std::int32_t teleport_id, Vec3 pos, float yaw, float pitch) const {
+Bytes Wire::player_position(std::int32_t teleport_id, Vec3 pos, float yaw, float pitch,
+                            std::uint32_t relative, Vec3 delta) const {
+    if (relative > 0x1ff) throw std::invalid_argument("invalid teleport flags");
     Writer w;
-    w.varint(teleport_id).f64(pos.x).f64(pos.y).f64(pos.z).f64(0).f64(0).f64(0).f32(yaw).f32(pitch);
-    w.i32(0); // teleport flags: every value absolute
+    w.varint(teleport_id).f64(pos.x).f64(pos.y).f64(pos.z).f64(delta.x).f64(delta.y).f64(delta.z)
+        .f32(yaw).f32(pitch).i32(static_cast<std::int32_t>(relative));
     return packet(id_->player_position, w);
 }
 void Wire::keep_alive(Writer& w, std::int64_t id) const {
