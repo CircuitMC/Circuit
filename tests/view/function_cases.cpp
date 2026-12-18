@@ -88,10 +88,10 @@ CIRCUIT_TEST("nested score functions plan conditions in command order and publis
     pack.write("data/probe/tags/function/stage.json", R"({"values":["probe:first","probe:second"]})");
     pack.add("start", "function #probe:stage\n");
     pack.add("bad", "scoreboard players set @s S 42\nexecute unless score X missing matches 3 run time set day\n");
-    pack.add("query", "scoreboard players set @s S 42\nscoreboard players get @s S\n");
+    pack.add("query", "scoreboard players set @s S 42\nscoreboard players get @a S\n");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = pack.load(version, portal_rules);
-        require(data->functions.size() == 4 && data->functions.tag_count() == 1, "read-only leaf disabled at load");
+        require(data->functions.size() == 4 && data->functions.tag_count() == 1, "multi-holder query disabled at load");
         Host h(version, portal_rules, nullptr, 1, true, data);
         h.join();
         h.tick();
@@ -131,6 +131,319 @@ CIRCUIT_TEST("nested score functions plan conditions in command order and publis
         require(h.selected({chat}) == std::vector<Bytes>{
                     h.wire.system_chat(protocol::nbt::colored_text("Cannot divide by zero", "red")),
                     h.wire.system_chat(protocol::nbt::text("Alice has 9 [S]"))}, "failure and read stay ordered");
+    }
+}
+
+CIRCUIT_TEST("nested score reads see only earlier writes and never enter an admitted command batch") {
+    FunctionPack pack;
+    pack.add("read", "scoreboard players set @s S 42\nscoreboard players get @s S\n");
+    pack.add("missing", "scoreboard players get absent S\n");
+    pack.add("many", "function probe:missing\nscoreboard players list\nscoreboard players list @s\n"
+                     "scoreboard objectives list\nexecute run function probe:read\n");
+    pack.add("late", "scoreboard players set @s S 1\nscoreboard players get @p[name=nobody] S\n");
+    pack.add("zeros", "scoreboard players operation X S /= Y S\nscoreboard players get X S\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        Host h(version, portal_rules);
+        const auto fingerprint = data->fingerprint();
+        const std::map<std::string, std::int32_t> rules;
+        Scoreboard board;
+        require(board.create("S").has_value() && data->functions.size() == 5, "load query programs");
+        const auto original = board.image();
+        server::CommandSource src{{}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                  &board, {true, "Alice"}};
+        const auto invoke = [&](std::string_view cmd) { return data->functions.execute(cmd, src, h.queue); };
+        h.queue = CommandQueue(0, UINT64_MAX);
+        src.score_reply_available = false;
+        const auto missing = invoke("function probe:missing");
+        require(missing && missing->reads == 1 && missing->last_read && !*missing->last_read &&
+                missing->last_read->error() == server::ScoreError::missing_score && !missing->query &&
+                !missing->last_score && !h.queue.size() && h.queue.next_admission() == UINT64_MAX,
+                "missing score is a non-mutating nested command failure");
+        h.queue = CommandQueue(1, 4);
+        require(!invoke("function probe:read"), "a preceding write still needs reply space");
+        src.score_reply_available = true;
+        src.pending_scores = true;
+        require(!invoke("function probe:read"), "do not predict across an unpublished write");
+        src.pending_scores = false;
+        require(!invoke("function probe:late") && !h.queue.size() && h.queue.next_admission() == 4,
+                "a later invalid selector prevents earlier writes");
+        const auto many = invoke("function probe:many");
+        require(many && many->admissions == 1 && many->reads == 5 && many->last_read && *many->last_read == 42 &&
+                many->last_score == 4 && !many->query && h.queue.size() == 1 && !invoke("function probe:missing"),
+                "the nested query observes its own write and cannot inspect a later queue");
+        auto batch = h.queue.drain();
+        require(batch.size() == 1 && std::holds_alternative<ScoreMutation>(batch.front().body),
+                "only the real write can reach the world log");
+        const auto zeros = invoke("function probe:zeros");
+        require(zeros && zeros->reads == 1 && zeros->last_read && *zeros->last_read == 0 &&
+                h.queue.size() == 1 && h.queue.next_admission() == 6 && board.image() == original,
+                "division created the pair in the invocation preview only");
+    }
+}
+
+CIRCUIT_TEST("execute scoreboard lookups follow earlier writes and share the ordinary ordered read channel") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.selected({});
+        const auto chat = h.packet("system_chat");
+        const auto first = h.queue.next_admission();
+        h.command("scoreboard objectives add S dummy");
+        h.command("scoreboard players set @s S 42");
+        h.command("execute run scoreboard players get @s S");
+        h.command("execute run scoreboard players list @s");
+        h.command("scoreboard players add @s S 1");
+        h.command("execute run scoreboard players get @s S");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        require(h.queue.size() == 3 && h.queue.next_admission() == first + 3 && h.selected({chat}).empty(),
+                "three reads take no admission and cannot publish old values");
+        h.tick();
+        const auto replies = h.selected({chat});
+        require(replies.size() == 6 && replies[2] == h.wire.system_chat(protocol::nbt::text("Alice has 42 [S]")) &&
+                replies[3] == h.wire.system_chat(protocol::nbt::text("1 entries S=42")) &&
+                replies[5] == h.wire.system_chat(protocol::nbt::text("Alice has 43 [S]")),
+                "the two ordered prefixes remain distinguishable");
+        h.tick();
+        require(h.selected({chat}).empty(), "republication cannot repeat the read");
+    }
+}
+
+CIRCUIT_TEST("execute as changes the actor while at changes only the position of a nested call") {
+    FunctionPack pack;
+    pack.add("leaf", "execute if entity @s[name=bob] run setblock ~ ~ ~ stone\n"
+                     "scoreboard players set @s S 5\nscoreboard players add @p S 2\n");
+    pack.write("data/probe/tags/function/call.json", R"({"values":["probe:leaf"]})");
+    pack.add("outer", "execute as BOB run function #probe:call\n"
+                      "execute at bob if entity @s[distance=5] run setblock ~ ~1 ~ glass\n"
+                      "execute at bob run scoreboard players add @p S 4\n"
+                      "execute if score @s S matches 2 run setblock ~1 ~ ~ stone\n"
+                      "execute as @s[name=nobody] run setblock ~2 ~ ~ stone\n");
+    pack.add("late", "scoreboard players add @s S 10\nexecute at offline run setblock ~ ~ ~ stone\n");
+    pack.add("bad", "execute if entity @s[name=unknown] as @a run setblock 1 2 3 stone\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        require(data->functions.size() == 3 && !pack.load(version)->functions.size(), "validate even skipped branches");
+        Host h(version, portal_rules);
+        const auto fingerprint = data->fingerprint();
+        const std::map<std::string, std::int32_t> rules;
+        Scoreboard board;
+        require(board.create("S").has_value(), "known objective");
+        const std::array online{server::CommandPlayer{{1, 1}, "Alice", {0.125, 5., 0.375}, 0},
+                                server::CommandPlayer{{2, 1}, "bob", {-2.875, 9., 0.375}, 1}};
+        server::CommandSource source{{0, 5, 0}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                      &board, {true, "Alice", online}};
+        const auto invoke = [&](std::string_view cmd) { return data->functions.execute(cmd, source, h.queue); };
+        require(!invoke("function probe:late") && !invoke("function probe:bad") &&
+                h.queue.next_admission() == 1 && !h.queue.size(), "a late error cannot admit the prefix");
+        const auto report = invoke("function probe:outer");
+        const auto writes = h.queue.drain();
+        require(report && report->admissions == 6 && report->skipped == 1 && writes.size() == 6 &&
+                std::get<SetBlock>(writes[0].body).pos == BlockPos{0, 5, 0} &&
+                std::get<SetBlock>(writes[3].body).pos == BlockPos{-3, 10, 0} &&
+                std::get<SetBlock>(writes[5].body).pos == BlockPos{1, 5, 0}, "position, negative floor and caller restoration");
+        require(std::get<ScoreMutation>(writes[1].body) == ScoreMutation{ScoreMutation::Set{{"bob", "S"}, 5}} &&
+                std::get<ScoreMutation>(writes[2].body) == ScoreMutation{ScoreMutation::Add{{"Alice", "S"}, 2}} &&
+                std::get<ScoreMutation>(writes[4].body) == ScoreMutation{ScoreMutation::Add{{"bob", "S"}, 4}} &&
+                board.size() == 0, "admissions own resolved names and never a selector");
+        const auto folded = invoke("execute as bob at @s if entity @s[distance=0] run scoreboard players get @s S");
+        require(folded && folded->query && folded->query->holder == "bob", "the next modifier observes the previous one");
+    }
+}
+
+CIRCUIT_TEST("player conditions cannot invert invalid syntax, uncertain location, missing authorization or a different level") {
+    using Reply = server::CommandReport::Reply;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const server::Functions functions;
+        const std::map<std::string, std::int32_t> rules;
+        std::array online{server::CommandPlayer{{1, 1}, "Alice", {0.5, 2., 0.5}, 1},
+                          server::CommandPlayer{{1, 2}, "bob", {0.5, 3., 0.5}, 0}};
+        server::CommandSource source{{0, 2, 0}, h.bundle, {}, rules, *h.engine, 0, 1, false, level,
+                                      nullptr, {true, "Alice", online}};
+        const auto invoke = [&](std::string_view cmd) { return functions.execute(cmd, source, h.queue); };
+        require(invoke("execute unless entity @a[name=offline]").value().reply == Reply::passed &&
+                invoke("execute if entity @s[name=offline]").value().reply == Reply::failed &&
+                invoke("execute as bob unless entity @s[gamemode=creative]").value().reply == Reply::passed &&
+                invoke("execute as @p[name=offline] run setblock ~ ~ ~ stone").value().reply == Reply::skipped,
+                "an empty selector is a normal non-match");
+        for (auto line : {"execute unless entity offline run setblock 1 2 3 stone", "execute as Alice",
+                          "execute at @a run setblock 1 2 3 stone", "execute at @s run", "execute at",
+                          "execute unless entity @e", "execute unless entity @a[limit=2]",
+                          "execute positioned 1 2 3 unless entity @s[distance=1]",
+                          "execute if entity @s[name=offline] at @a run setblock 1 2 3 stone"})
+            require(!invoke(line), line);
+        source.moving = true;
+        require(!invoke("execute as bob run setblock ~ ~ ~ stone") &&
+                !invoke("execute unless entity @p[name=offline]") &&
+                invoke("execute at bob if entity @s[distance=1]").value().reply == Reply::passed,
+                "only a new confirmed location supplies an origin");
+        source.moving = false;
+        online[1].positioned = false;
+        require(!invoke("execute unless entity @a[distance=1]") && !invoke("execute at bob run setblock ~ ~ ~ stone"),
+                "unsettled player");
+        online[1].positioned = true;
+        online[1].position.y = 1e30;
+        require(!invoke("execute at bob run setblock ~ ~ ~ stone"), "validate height before flooring");
+        online[1].position.y = 3.;
+        constexpr auto command = "execute as bob at @s run setblock ~ ~ ~ stone";
+        source.level = DimensionId::the_end;
+        require(!invoke(command), "never read the overworld roster in another dimension");
+        source.level = level;
+        source.sender.allowed = false;
+        require(!invoke(command), "the target cannot lend authority to the caller");
+        Host legacy(version, player_rules);
+        const server::CommandSource old{{}, legacy.bundle, {}, rules, *legacy.engine, 0, 1, false, level,
+                                        nullptr, {true, "Alice", online}};
+        require(!functions.execute(command, old, h.queue) && !h.queue.size() && h.queue.next_admission() == 1,
+                "earlier rules cannot admit this syntax");
+    }
+}
+
+CIRCUIT_TEST("player modifiers resolve each authorized call against the current live roster") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool enabled : {false, true}) {
+            Host h(version, portal_rules, nullptr, 1, enabled);
+            h.join();
+            auto peer = h.network.connect(h.bundle.protocol);
+            h.network.admit({peer, {protocol::Uuid{1, 6}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+            h.tick();
+            h.command("scoreboard objectives add S dummy");
+            h.tick();
+            h.command("execute as bob if entity @s[name=bob] run scoreboard players set @s S 8");
+            h.tick();
+            const auto board = Scoreboard::restore(h.engine->score_snapshot().image()).value();
+            require(enabled ? board.get({"bob", "S"}) == 8 && !board.get({"Alice", "S"}) : board.size() == 0,
+                    "the selected identity and the user's authorization remain separate");
+            h.network.leave(peer->id());
+            h.tick();
+            h.command("execute as bob run scoreboard players add @s S 2");
+            h.command("execute unless entity @a[name=bob] run scoreboard players set @s S 9");
+            h.tick();
+            const auto after = Scoreboard::restore(h.engine->score_snapshot().image()).value();
+            require(enabled ? after.get({"bob", "S"}) == 8 && after.get({"Alice", "S"}) == 9 : after.size() == 0,
+                    "a retained score is not an online player and no command falls back to Alice");
+        }
+    }
+}
+
+CIRCUIT_TEST("score selectors in nested tags resolve live names and see every earlier target") {
+    FunctionPack pack;
+    pack.add("first", "scoreboard players add @a S 2\n");
+    pack.add("second", "execute if score @a[name=bob,limit=1] S = @s S run scoreboard players operation @a S += @s S\n"
+                       "execute positioned 2 1 1 unless score @s S >= @a[name=bob,limit=1] S run setblock ~ ~ ~ glass\n");
+    pack.write("data/probe/tags/function/all.json", R"({"values":["probe:first","probe:second"]})");
+    pack.add("chain", "function #probe:all\n");
+    pack.add("bad", "scoreboard players operation @a S /= divisor S\n");
+    pack.add("bad_source", "scoreboard players operation @s S %= @a S\n");
+    pack.add("no_match", "scoreboard players add @a S 1\n"
+                         "execute unless score @p[name=nobody] S matches 0 run time set noon\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        require(data->functions.size() == 4 && data->functions.tag_count() == 1,
+                "invalid grammar fails at load and a selector with no current match remains valid");
+        Host h(version, portal_rules, nullptr, 1, true, data);
+        h.join();
+        const auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{1, 6}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        h.command("scoreboard objectives add S dummy");
+        h.tick();
+        h.selected({});
+        h.command("function probe:chain");
+        h.command("scoreboard players get @p[name=bob] S");
+        h.tick();
+        auto board = Scoreboard::restore(h.engine->score_snapshot().image()).value();
+        require(board.get({"Alice", "S"}) == 4 && board.get({"bob", "S"}) == 6 &&
+                h.engine->block(level, {2, 1, 1}) == blocks::glass(), "read both targets and execute at the new origin");
+        const std::vector chats{h.packet("system_chat")};
+        require(h.selected(chats) == std::vector<Bytes>{
+                    h.wire.system_chat(protocol::nbt::colored_text("Function probe:chain queued 5 changes and skipped 0 conditions.", "gray")),
+                    h.wire.system_chat(protocol::nbt::text("bob has 6 [S]"))},
+                "nested writes share one silent marker and a later query sees the last target");
+        h.command("execute if score @s S < @p[name=bob] S run scoreboard players add @a S 1");
+        h.command("scoreboard players get @s S");
+        h.tick();
+        require(h.selected(chats) == std::vector<Bytes>{
+                    h.wire.system_chat(protocol::nbt::text("Scoreboard command result 12")),
+                    h.wire.system_chat(protocol::nbt::text("Alice has 5 [S]"))},
+                "direct execution has one committed group result");
+        h.network.leave(peer->id());
+        h.tick();
+        const auto next = h.queue.next_admission();
+        h.command("function probe:no_match");
+        h.command("function probe:chain");
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(h.queue.size() == 0 && h.queue.next_admission() == next, "lost match cancels all preceding writes");
+    }
+}
+
+CIRCUIT_TEST("a nested operation sees every earlier source and admits its complete matrix or none") {
+    FunctionPack pack;
+    pack.add("pairs", "scoreboard players operation @a S += @a S\n");
+    pack.add("root", "scoreboard players operation @s S = @a S\nfunction probe:pairs\n"
+                     "execute if score bob S matches 24 run setblock 1 2 3 glass\n");
+    pack.add("miss", "scoreboard players set @s S 4\nscoreboard players operation @a S += @a[name=none] S\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        Host h(version, portal_rules);
+        const auto fingerprint = data->fingerprint();
+        const std::map<std::string, std::int32_t> rules;
+        Scoreboard board;
+        require(board.create("S") && board.set({"Alice", "S"}, 2) && board.set({"bob", "S"}, 3),
+                "ordered operands");
+        const auto initial = board.image();
+        const std::array online{server::CommandPlayer{{1, 1}, "Alice", {}, 0}, server::CommandPlayer{{1, 2}, "bob", {}, 0}};
+        const server::CommandSource source{{}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                           &board, {true, "Alice", online}};
+        const auto invoke = [&](std::string_view cmd) { return data->functions.execute(cmd, source, h.queue); };
+        h.queue = CommandQueue(6);
+        require(!invoke("function probe:miss") && !invoke("function probe:root") && !h.queue.size() &&
+                h.queue.next_admission() == 1 && board.image() == initial, "no write leaks from a refused invocation");
+        h.queue = CommandQueue(7);
+        const auto report = invoke("function probe:root");
+        require(report && report->last_score == 6 && report->admissions == 7 && !report->skipped &&
+                report->score_receipts == 1 && h.queue.size() == 7 && board.image() == initial,
+                "a nested chain retains a single silent marker");
+        const auto all = h.queue.drain();
+        for (std::size_t i = 0; i < 6; ++i)
+            require(board.apply(std::get<ScoreMutation>(all[i].body)).has_value(), "ordinary mutation");
+        require(board.get({"Alice", "S"}) == 9 && board.get({"bob", "S"}) == 24 &&
+                std::get<SetBlock>(all.back().body).pos == BlockPos{1, 2, 3}, "same simulation and planning order");
+    }
+}
+
+CIRCUIT_TEST("one score target budget covers nested functions and no partial group enters the queue") {
+    FunctionPack pack;
+    pack.add("scores", "scoreboard players set @a T 2\n");
+    pack.add("pair", "function probe:scores\nfunction probe:scores\n");
+    pack.add("extra", "function probe:pair\nscoreboard players set holder T 1\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        Host h(version, portal_rules);
+        const auto fingerprint = data->fingerprint();
+        std::vector<server::CommandPlayer> online;
+        std::vector<std::string> names;
+        names.reserve(server::max_score_targets / 2);
+        for (std::size_t i = 0; i < server::max_score_targets / 2; ++i) {
+            names.push_back("p" + std::to_string(i));
+            online.push_back({{4, i}, names.back(), {}, 0});
+        }
+        const std::map<std::string, std::int32_t> rules;
+        server::Scoreboard board;
+        require(board.create("T").has_value(), "score objective");
+        server::CommandSource src{{}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                  &board, {true, names.front(), online}};
+        CommandQueue fits(server::max_score_targets);
+        const auto report = data->functions.execute("function probe:pair", src, fits);
+        require(report && report->last_score == server::max_score_targets && fits.size() == server::max_score_targets &&
+                board.size() == 0, "two groups exactly fit without speculative writes");
+        CommandQueue full(server::max_score_targets - 1, 5), over(server::max_score_targets + 1, 5);
+        require(!data->functions.execute("function probe:pair", src, full) && full.next_admission() == 5 &&
+                !data->functions.execute("function probe:extra", src, over) && over.next_admission() == 5 &&
+                !full.size() && !over.size(), "both queue and invocation limits reject atomically");
     }
 }
 

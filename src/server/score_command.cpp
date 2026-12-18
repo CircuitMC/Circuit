@@ -3,6 +3,7 @@
 #include <circuit/auth/json.hpp>
 #include <algorithm>
 #include <charconv>
+#include <utility>
 
 namespace circuit::server {
 namespace {
@@ -101,15 +102,25 @@ Parsed objectives(Words fields) {
     return std::unexpected(syntax);
 }
 
-Parsed players(Words fields, ScoreSource source) {
-    const auto resolve = [source](Text holder) {
-        if (holder == "@s") return source.player;
-        const auto* player = command_player_named(holder, source.online);
-        return player ? player->name : holder;
-    };
+struct Binding {
+    bool syntax_only{};
+    std::vector<Text> targets{}, sources{};
+};
+
+Parsed players(Words fields, ScoreSource source, Binding* batch) {
     const auto verb = fields.take();
     if (verb == "list" && fields.rest.empty()) return ScoreQuery{ScoreQuery::holders};
-    const auto holder = resolve(fields.take());
+    const auto resolve = [&](Text token, bool multiple, bool operand = false) -> Text {
+        if (!token.starts_with('@') || token == "@s") return resolve_score_holder(token, source);
+        if (!batch) return {};
+        if (batch->syntax_only) return valid_player_selector(token, multiple) ? Text{"_"} : Text{};
+        if (!multiple) return resolve_score_holder(token, source);
+        auto& selected = operand ? batch->sources : batch->targets;
+        selected = select_player_names(token, source.player, source.online, true, source.allow_position, source.origin);
+        return selected.empty() ? Text{} : selected.front();
+    };
+    const auto token = fields.take();
+    const auto holder = resolve(token, verb != "list" && verb != "get");
     if (!Scoreboard::valid_holder(holder)) return std::unexpected(invalid_name);
     if (verb == "list" && fields.rest.empty()) return ScoreQuery{ScoreQuery::holder_scores, std::string(holder)};
     const auto objective = fields.take();
@@ -121,9 +132,16 @@ Parsed players(Words fields, ScoreSource source) {
         return ScoreQuery{ScoreQuery::get, std::string(holder), std::string(objective)};
     if (verb == "operation") {
         const auto op = operation(fields.take());
-        const auto from = resolve(fields.take());
+        const auto source_token = fields.take();
+        const auto from = resolve(source_token, true, true);
         const auto other = fields.take();
         if (!op || !fields.rest.empty()) return std::unexpected(syntax);
+        // A faulting operation creates zero records for the current pair.
+        // Do not guess where a multi-pair operation would stop.
+        if (*op == ScoreOperation::divide || *op == ScoreOperation::modulo) {
+            for (const auto name : {token, source_token})
+                if (name.starts_with('@') && !valid_player_selector(name, false)) return std::unexpected(syntax);
+        }
         if (!Scoreboard::valid_holder(from) || !Scoreboard::valid_objective(other)) return std::unexpected(invalid_name);
         return Mutation{Mutation::Operate{{holder, objective}, *op, {from, other}}};
     }
@@ -138,9 +156,7 @@ Parsed players(Words fields, ScoreSource source) {
         return Mutation{Mutation::Add{{holder, objective}, verb == "add" ? value : -value}};
     return std::unexpected(syntax);
 }
-} // namespace
-
-Parsed parse_score_command(Text command, ScoreSource source) {
+Parsed parse(Text command, ScoreSource source, Binding* batch) {
     if (!source.allowed) return std::unexpected(denied);
     if (command.size() > 1024 || std::ranges::any_of(command, [](unsigned char c) { return c < 32 || c == 127; }))
         return std::unexpected(syntax);
@@ -148,7 +164,129 @@ Parsed parse_score_command(Text command, ScoreSource source) {
     if (fields.take() != "scoreboard") return std::unexpected(syntax);
     const auto branch = fields.take();
     if (branch == "objectives") return objectives(fields);
-    if (branch == "players") return players(fields, source);
+    if (branch == "players") return players(fields, source, batch);
+    return std::unexpected(syntax);
+}
+
+// Construct the first operation in a new target row using the first source.
+Mutation retarget(const Mutation& mutation, Text name) {
+    using M = Mutation;
+    if (const auto* set = std::get_if<M::Set>(&mutation.write))
+        return {M::Set{{name, set->key.objective()}, set->value}};
+    if (const auto* add = std::get_if<M::Add>(&mutation.write))
+        return {M::Add{{name, add->key.objective()}, add->delta}};
+    if (const auto* reset = std::get_if<M::Reset>(&mutation.write))
+        return {M::Reset{std::string(name), reset->objective}};
+    const auto& op = std::get<M::Operate>(mutation.write);
+    return {M::Operate{{name, op.target.objective()}, op.op, op.source}};
+}
+} // namespace
+
+std::string_view resolve_score_holder(Text token, ScoreSource source) {
+    if (!source.allowed) return {};
+    if (token == "@s") return source.player;
+    if (token.starts_with('@')) {
+        const auto names = select_player_names(token, source.player, source.online, false, source.allow_position, source.origin);
+        return names.size() == 1 ? names.front() : Text{};
+    }
+    const auto* player = command_player_named(token, source.online);
+    return player ? player->name : token;
+}
+
+Parsed parse_score_command(Text command, ScoreSource source) {
+    return parse(command, source, nullptr);
+}
+
+namespace {
+Parsed check_score_statement(Text command) {
+    // Only the grammar matters while reading a pack. Never persist the
+    // placeholder used for syntax validation in a function or replay.
+    Binding syntax{true, {}};
+    return parse(command, {true, "_"}, &syntax);
+}
+} // namespace
+
+bool valid_score_write(Text command) {
+    const auto request = check_score_statement(command);
+    return request && std::holds_alternative<Mutation>(*request);
+}
+
+bool valid_score_statement(Text command) {
+    return check_score_statement(command).has_value();
+}
+
+std::expected<ScoreBatch, ScoreError> parse_score_batch(Text command, ScoreSource source) {
+    Binding batch;
+    auto request = parse(command, source, &batch);
+    if (!request) return std::unexpected(request.error());
+    if (auto* query = std::get_if<ScoreQuery>(&*request)) return std::move(*query);
+    const auto rows = std::max<std::size_t>(1, batch.targets.size());
+    const auto sources = std::max<std::size_t>(1, batch.sources.size());
+    if (rows > max_score_targets / sources) return std::unexpected(capacity);
+    if (!std::ranges::all_of(batch.targets, Scoreboard::valid_holder) ||
+        !std::ranges::all_of(batch.sources, Scoreboard::valid_holder)) return std::unexpected(invalid_name);
+    ScoreWrites writes;
+    writes.sources = sources;
+    auto& entries = writes.entries;
+    entries.reserve(rows * sources);
+    for (std::size_t i = 0; i < rows; ++i) {
+        if (!i) entries.push_back(std::move(std::get<Mutation>(*request)));
+        else entries.push_back(retarget(entries.front(), batch.targets[i]));
+        if (sources == 1) continue;
+        // Keep keys, not score values. A source may have been written by
+        // any earlier pair, including one within this row.
+        const auto& op = std::get<Mutation::Operate>(entries.back().write);
+        for (std::size_t j = 1; j < sources; ++j)
+            entries.push_back({Mutation::Operate{op.target, op.op, {batch.sources[j], op.source.objective()}}});
+    }
+    return writes;
+}
+
+bool fits_score_group(const Scoreboard& board, const ScoreWrites& writes, std::uint64_t pending) {
+    const auto& group = writes.entries;
+    if (group.empty() || !writes.sources || group.size() % writes.sources) return false;
+    if (group.size() == 1 || std::holds_alternative<Mutation::Reset>(group.front().write)) return true;
+    // A prior operation may have created two entries even on failure.
+    // Include uncommitted entries after a frozen queue drains.
+    const auto room = Scoreboard::max_scores - board.size();
+    const auto* op = std::get_if<Mutation::Operate>(&group.front().write);
+    const auto bound = group.size() / writes.sources + (op ? writes.sources : 0);
+    if (room >= bound && pending <= (room - bound) / 2) return true;
+    if (pending) return false;
+
+    // Visit each axis once, not every pair. Near the limit count the union
+    // of absent keys, including when both axes use the same objective.
+    std::vector<std::pair<Text, Text>> missing;
+    const auto count = [&](const contracts::ScoreKey& key) {
+        if (board.get({key.holder(), key.objective()}) == std::unexpected(ScoreError::missing_score))
+            missing.emplace_back(key.holder(), key.objective());
+    };
+    for (std::size_t i = 0; i < group.size(); i += writes.sources) {
+        const auto& write = group[i].write;
+        if (const auto* set = std::get_if<Mutation::Set>(&write)) count(set->key);
+        else if (const auto* add = std::get_if<Mutation::Add>(&write)) count(add->key);
+        else count(std::get<Mutation::Operate>(write).target);
+    }
+    if (op)
+        for (std::size_t j = 0; j < writes.sources; ++j)
+            count(std::get<Mutation::Operate>(group[j].write).source);
+    std::ranges::sort(missing);
+    return std::cmp_less_equal(std::ranges::unique(missing).begin() - missing.begin(), room);
+}
+
+ScoreResult score_query_result(const Scoreboard& board, const ScoreQuery& query) {
+    switch (query.kind) {
+    case ScoreQuery::get:
+        return board.get({query.holder, query.objective});
+    case ScoreQuery::objectives:
+        return static_cast<std::int32_t>(board.objectives().size());
+    case ScoreQuery::holders:
+        return static_cast<std::int32_t>(board.holder_count());
+    case ScoreQuery::holder_scores:
+        return static_cast<std::int32_t>(std::ranges::count_if(board.objectives(), [&](const auto& entry) {
+            return entry.second.scores.contains(query.holder);
+        }));
+    }
     return std::unexpected(syntax);
 }
 

@@ -83,6 +83,50 @@ CIRCUIT_TEST("score predicates reject malformed ranges and inaccessible or unpub
         require(!functions.execute(cmd, previous, old.queue) && !old.queue.size(), "v14 remains closed");
     }
 }
+CIRCUIT_TEST("explicit score queries defer to publication without reserving a command or a replay key") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const server::Functions functions;
+        const std::map<std::string, std::int32_t> rules;
+        server::Scoreboard board;
+        require(board.create("S") && board.set({"Alice", "S"}, 3) && board.create("T") &&
+                board.set({"Alice", "T"}, 1) && board.set({"Bob", "T"}, 0), "initial records");
+        const auto original = board.image();
+        server::CommandSource source{{}, h.bundle, {}, rules, *h.engine, 0, 1, false, level,
+                                     &board, {true, "Alice"}, true};
+        CommandQueue none(0, UINT64_MAX);
+        const auto check = [&](std::string_view line, std::int32_t value) {
+            const auto result = functions.execute(line, source, none);
+            require(result && result->reply == Reply::score_read && !result->last_read && !result->reads &&
+                    !result->last_score && !result->admissions && result->query, line);
+            const auto& query = *result->query;
+            const auto view = server::score_query(board, query);
+            require(view && view->result == value && server::score_query_result(board, query) == value, line);
+        };
+        constexpr auto get = "execute run scoreboard players get @s S";
+        check(get, 3);
+        check("execute run scoreboard objectives list", 2);
+        check("execute run scoreboard players list", 2);
+        check("execute run scoreboard players list @s", 2);
+        check("execute run scoreboard players list absent", 0);
+        require(!functions.execute("execute if score @s S matches 3 run scoreboard players get @s S", source, none),
+                "a condition still cannot read across a pending mutation");
+        source.score_reply_available = false;
+        require(!functions.execute(get, source, none), "explicit replies need space");
+        source.score_reply_available = true;
+        source.sender.allowed = false;
+        require(!functions.execute(get, source, none), "authorization required");
+        source.sender.allowed = true;
+        source.sender.player = {};
+        require(!functions.execute(get, source, none), "self needs an actor");
+        Host old(version, player_rules);
+        const server::CommandSource legacy{{}, old.bundle, {}, rules, *old.engine, 0, 1, false, level,
+                                           &board, {true, "Alice"}};
+        require(!functions.execute(get, legacy, none) && !none.size() && none.next_admission() == UINT64_MAX &&
+                board.image() == original, "earlier rules and persistent state remain unchanged");
+    }
+}
+
 CIRCUIT_TEST("score actions validate syntax, authorization, reply space and counters before batch admission") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules);
@@ -97,7 +141,9 @@ CIRCUIT_TEST("score actions validate syntax, authorization, reply space and coun
             require(!functions.execute(text, source, queue) && queue.size() == 0 && queue.next_admission() == id, text);
         };
         constexpr auto cmd = "execute if score @s S matches 3 run scoreboard players add @s S 4";
-        reject("execute run scoreboard players get @s S");
+        reject("execute run scoreboard players get @a S");
+        reject("execute run scoreboard players get @s bad:name");
+        reject("execute run scoreboard players list @s S");
         reject("execute if score @s S matches -1 run scoreboard players add @s S -1");
         reject("execute if score @s S matches -1 run scoreboard players set @s bad:name 0");
         reject(cmd, 0);
@@ -126,6 +172,34 @@ CIRCUIT_TEST("score actions validate syntax, authorization, reply space and coun
                                            &board, {true, "Alice"}};
         require(!functions.execute("execute run scoreboard objectives remove S", legacy, old.queue) && !old.queue.size(),
                 "new write syntax never opens on v14");
+    }
+}
+
+CIRCUIT_TEST("score conditions require a single live operand and do not substitute stale player coordinates") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const server::Functions functions;
+        const std::map<std::string, std::int32_t> rules;
+        server::Scoreboard board;
+        require(board.create("S") && board.set({"Alice", "S"}, 3) && board.set({"Bob", "S"}, 8), "initial scores");
+        const std::array players{server::CommandPlayer{player, "Alice", {}, 1},
+                                 server::CommandPlayer{{2, 6}, "Bob", {1, 0, 0}, 1}};
+        server::CommandSource source{{}, h.bundle, {}, rules, *h.engine, 0, 1, false, level,
+                                     &board, {true, "Alice", players}};
+        const auto ok = [&](auto command) {
+            const auto result = functions.execute(command, source, h.queue);
+            return result && result->reply == Reply::passed;
+        };
+        require(ok("execute if score @p[distance=1] S > @s S") &&
+                ok("execute positioned 1 0 2 if score @a[name=Bob,limit=1] S matches 8"), "two supported contexts");
+        source.moving = true;
+        for (auto text : {"execute if score @p[distance=1] S > @s S",
+                          "execute unless score @a[name=gone,limit=1] S matches 1",
+                          "execute positioned 1 0 2 if score @a[limit=1,sort=nearest] S matches 8",
+                          "execute if score @a S matches 1", "execute if score @s S = @a S",
+                          "execute run scoreboard players add @a[distance=0..1] S 1"})
+            require(!functions.execute(text, source, h.queue) && !h.queue.size() &&
+                    h.queue.next_admission() == 1, "no false hit, miss or admission on an unresolvable operand");
     }
 }
 

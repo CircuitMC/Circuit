@@ -62,7 +62,13 @@ scoreboard players get Alice wins
 
 The query reports 4. Clear the sidebar with `scoreboard objectives setdisplay sidebar`. To delete the objective and its scores, use `scoreboard objectives remove wins`.
 
-Only `dummy` objectives are supported. Use `objectives list` to see their names or `objectives modify wins rendertype hearts` to change rendering. A display name for `add` or `modify … displayname` can be a JSON string or an object containing only a string field named `text`. The `players` branch supports `list`, `get`, `set`, `add`, `remove`, `reset` and `operation`. Use a literal score holder or an online player name. Players can also use `@s`. No teams, wildcard targets or automatic criteria are available. Command suggestions cover only a subset of this syntax.
+Only `dummy` objectives are supported. Use `objectives list` to see their names or `objectives modify wins rendertype hearts` to change rendering. A display name for `add` or `modify … displayname` can be a JSON string or an object containing only a string field named `text`. The `players` branch supports `list`, `get`, `set`, `add`, `remove`, `reset` and `operation`. Use a literal score holder or an online player name. No teams, wildcard targets or automatic criteria are available. Command suggestions cover only a subset of this syntax.
+
+Use a single player selector such as `@s` or `@a[name=Bob,limit=1]` to read a score. For `set`, `add`, `remove`, `reset` and most operations, you can target up to 4,096 connected players with `@a` or a filtered group such as `@a[gamemode=survival]`. The attached console can select players by name and mode but has no position or self. Division and remainder require one target and one source.
+
+Other operations can use a group on either side. For example, `scoreboard players operation Total wins += @a wins` adds each online player's score to the total. The product of the two group sizes must not exceed 4,096. For each target, the server applies every source in roster order. If names overlap, later pairs read the results of earlier writes. The reply sums each target's final value with signed 32-bit wraparound.
+
+Group writes run in roster order and produce one reply after all targets commit. A selector with no match, insufficient queue space or insufficient space for the new scores rejects the entire request. Near the score limit, wait for earlier writes to commit before retrying.
 
 A scoreboard command can contain up to 1,024 bytes. The world holds up to 128 objectives and 65,536 scores. A list reply may abbreviate a long result and retains the full count. Missing scores read by an arithmetic operation start at zero. Division or remainder by zero fails but newly created entries persist.
 
@@ -86,7 +92,20 @@ scoreboard players add @s wins 1
 execute if score @s wins matches 5 run setblock ~ ~1 ~ stone
 ```
 
-The condition sees the new value in this call, including changes in nested functions and explicit function tags. If an earlier call has pending score writes, wait for their publication before testing scores in another call. A function can change scores and test them through `execute`. A standalone `scoreboard players get` or list line is unsupported and disables the function.
+An authorized player on v15 can use `execute if entity` and `execute unless entity` to check for online players. The `as` modifier changes who `@s` identifies. The `at` modifier changes the origin for relative block coordinates and distances. Neither changes who receives feedback or grants another player's permissions.
+
+```text
+/execute if entity @a[name=Bob] run scoreboard players add @s wins 1
+/execute as Bob at @s run setblock ~ ~1 ~ glass
+```
+
+These operations use the current overworld player list. Existence checks accept groups. The `as` and `at` forms accept only a name or a selector restricted to one player. A valid empty selector skips the branch. An unknown literal name, an invalid selector or a pending location needed by the command causes an error. Non-player entities, changing dimension, rotation and branching over multiple players are unavailable. Within a function, each line inherits the calling context. A line's changes to the actor and origin do not affect its siblings.
+
+Both sides of a score test accept a single player selector. An empty selector is an error, even under `unless`. A position-dependent selector requires a settled player location. After `execute positioned`, use `at` with a known player to supply one. Name and game mode filters work in either context.
+
+Functions and tags resolve targets when called. Each call may enqueue at most 4,096 score writes across its entire nested chain. A selector failure or an exceeded limit rejects the whole plan before any writes enter the queue. For example, use `execute if score @s wins matches 5 run scoreboard players add @a wins 1` to award every connected player one point.
+
+The condition sees the new value in this call, including changes in nested functions and explicit function tags. If an earlier call has pending score writes, wait for their publication before testing scores in another call. A function can change scores and test them through `execute`. Use `execute run scoreboard players get @s wins` to read a score with ordinary ordered feedback. A function may also call `scoreboard players get`, `scoreboard players list` or `scoreboard objectives list`. Nested reads use the same in-call state as conditions. Only the function summary is shown. A missing record does not create a score or stop the next instruction. Reads never enter the world log.
 
 A queue confirmation counts admitted changes. Individual operations may still fail during execution. If the call cannot be planned or the whole group cannot fit, the server queues none of it.
 

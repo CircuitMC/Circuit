@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -17,6 +18,7 @@ struct CommandPlayer {
     std::string_view name;
     contracts::Vec3 position;
     std::int32_t game_mode;
+    bool positioned{true}; // no outstanding movement or position correction
 };
 
 // Direct names match ASCII letters without regard to case. The first
@@ -32,5 +34,22 @@ struct CommandPlayer {
 // Unbounded groups are returned in roster order. Empty means no delivery.
 [[nodiscard]] std::vector<contracts::PlayerKey> select_command_audience(
     std::string_view token, contracts::PlayerKey sender, std::span<const CommandPlayer> players);
+
+// Check syntax independently of the current roster. For name-based
+// commands, return borrowed spellings in roster order. Console commands
+// have no sender and cannot use a self or location-dependent selector.
+[[nodiscard]] bool valid_player_selector(std::string_view token, bool multiple);
+[[nodiscard]] std::vector<std::string_view> select_player_names(
+    std::string_view token, std::string_view sender, std::span<const CommandPlayer> players,
+    bool multiple, bool allow_position = true, std::optional<contracts::Vec3> origin = {});
+
+// A successful null pointer is an empty selector. A missing literal name
+// or an unavailable spatial reference is an error, even under 'unless'.
+// Only the existence check accepts an unbounded group; it does not fork.
+// The returned player borrows the roster.
+[[nodiscard]] bool valid_execution_target(std::string_view token, bool existence);
+[[nodiscard]] std::expected<const CommandPlayer*, std::string_view> execution_player(
+    std::string_view token, std::string_view actor, std::span<const CommandPlayer> players,
+    bool existence, bool allow_position, std::optional<contracts::Vec3> origin);
 
 } // namespace circuit::server

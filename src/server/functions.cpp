@@ -241,7 +241,7 @@ struct ScoreCondition {
 
     static std::optional<ScoreCondition> parse(std::span<const std::string_view>& args) {
         const auto valid = [](std::string_view holder, std::string_view id) {
-            return (holder == "@s" || valid_score_holder(holder)) && valid_score_objective(id);
+            return (valid_score_holder(holder) || valid_player_selector(holder, false)) && valid_score_objective(id);
         };
         if (args.size() < 6 || !valid(args[2], args[3])) return {};
         ScoreCondition out{{args[2], args[3]}};
@@ -264,10 +264,7 @@ struct ScoreCondition {
 
     std::expected<bool, std::string> evaluate(const Scoreboard& board, const ScoreSource& sender) const {
         const auto read = [&](const ScoreKey& key) {
-            auto holder = key.holder();
-            if (holder == "@s") holder = sender.player;
-            else if (const auto* player = command_player_named(holder, sender.online)) holder = player->name;
-            return board.get({holder, key.objective()});
+            return board.get({resolve_score_holder(key.holder(), sender), key.objective()});
         };
         // Look up both objectives, even when the first has no score. A missing
         // record fails the predicate without materializing a zero.
@@ -289,10 +286,19 @@ struct ScoreCondition {
     }
 };
 
+struct EntityTest {
+    std::string token;
+};
+
+struct ExecutionPlayer {
+    std::string token;
+    bool at;
+};
+
 struct Condition {
     Position pos;
-    // A loaded-position check, block predicate, dimension or score test.
-    std::variant<std::monostate, evidence::StateSpec, DimensionId, ScoreCondition> target;
+    // A loaded-position check, block, dimension, score or online player test.
+    std::variant<std::monostate, evidence::StateSpec, DimensionId, ScoreCondition, EntityTest> target;
     bool unless{};
 };
 
@@ -302,8 +308,8 @@ struct ScoreLine {
 };
 
 struct Step {
-    std::vector<std::variant<Position, Condition>> modifiers;
-    // A terminal test, placement, function call, calendar command or score write.
+    std::vector<std::variant<Position, Condition, ExecutionPlayer>> modifiers;
+    // A terminal test, placement, function call, calendar command or score statement.
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine> action;
 };
 
@@ -315,6 +321,14 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         args = args.subspan(1);
         while (!args.empty() && args.front() != "run") {
             if (step.modifiers.size() == max_modifiers) return std::unexpected("too many execute modifiers");
+            if (args.front() == "as" || args.front() == "at") {
+                if (!bundle.rules || bundle.rules->id != portal_rules || args.size() < 2 ||
+                    !valid_execution_target(args[1], false))
+                    return std::unexpected("expected a single execution player under v15");
+                step.modifiers.emplace_back(ExecutionPlayer{std::string(args[1]), args.front() == "at"});
+                args = args.subspan(2);
+                continue;
+            }
             if (args.front() == "positioned") {
                 Position origin;
                 if (args.size() < 4 || !origin.parse(args.subspan(1, 3), bundle))
@@ -324,10 +338,15 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 continue;
             }
             if (args.size() < 3 || (args.front() != "if" && args.front() != "unless"))
-                return std::unexpected("expected positioned, if, unless or run");
+                return std::unexpected("expected as, at, positioned, if, unless or run");
             Condition condition;
             condition.unless = args.front() == "unless";
-            if (args[1] == "score") {
+            if (args[1] == "entity") {
+                if (!bundle.rules || bundle.rules->id != portal_rules || !valid_execution_target(args[2], true))
+                    return std::unexpected("expected a player test under v15");
+                condition.target = EntityTest{std::string(args[2])};
+                args = args.subspan(3);
+            } else if (args[1] == "score") {
                 if (!bundle.rules || bundle.rules->id != portal_rules)
                     return std::unexpected("score conditions require the current player rules");
                 auto predicate = ScoreCondition::parse(args);
@@ -378,13 +397,11 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         step.action = found->second;
     } else if (args.front() == "scoreboard") {
         if (!bundle.rules || bundle.rules->id != portal_rules)
-            return std::unexpected("score writes require the current player rules");
+            return std::unexpected("score statements require the current player rules");
         const auto tail = text.substr(static_cast<std::size_t>(args.front().data() - text.data()));
-        // Only check syntax here. Use a valid placeholder for @s and
-        // discard the result. Live names are resolved once at invocation.
-        const auto syntax = parse_score_command(tail, {true, "_"});
-        if (!syntax || !std::holds_alternative<ScoreMutation>(*syntax))
-            return std::unexpected("expected a valid scoreboard write");
+        // A compiled pack never captures the current roster.
+        if (!valid_score_statement(tail))
+            return std::unexpected("expected a valid scoreboard statement");
         step.action = ScoreLine{std::string(tail)};
     } else if (args.front() == "place") {
         const auto op = parse_template(args, bundle, models);
@@ -645,6 +662,9 @@ std::optional<bool> matches(const CommandSource& source, gameplay::BlockState ac
 struct Frame {
     BlockPos origin;
     unsigned uncertain{};
+    bool positioned{};
+    const CommandPlayer* actor{};
+    const CommandPlayer* at{};
 };
 
 // The plan owns all pending changes. It never edits the engine while
@@ -660,32 +680,70 @@ struct Plan {
     std::optional<bool> current{};
     bool checked_scores{};
     std::optional<Scoreboard> preview{};
-    std::size_t inspected{};
+    std::size_t inspected{}, score_writes{};
+
+    ScoreSource selection(const Frame& frame) const {
+        auto context = source.sender;
+        // Only the actor changes under 'as'. Neither form takes the
+        // selected player's authority. An integer frame alone is not an
+        // exact selector origin.
+        if (frame.actor) context.player = frame.actor->name;
+        if (frame.at) {
+            context.origin = frame.at->position;
+            context.allow_position = true;
+        } else if (frame.positioned || frame.uncertain) context.allow_position = false;
+        else if (frame.actor && !context.origin && context.allow_position) {
+            const auto caller = std::ranges::find(context.online, source.sender.player, &CommandPlayer::name);
+            if (caller == context.online.end() || !caller->positioned) context.allow_position = false;
+            else context.origin = caller->position;
+        }
+        return context;
+    }
+
+    std::expected<const CommandPlayer*, std::string_view> target(const Frame& frame, std::string_view token,
+                                                                 bool existence) const {
+        if (!source.sender.allowed || source.level != DimensionId::overworld)
+            return std::unexpected("An authorized overworld player is required.");
+        const auto context = selection(frame);
+        return execution_player(token, context.player, context.online, existence, context.allow_position, context.origin);
+    }
+
     using Reply = CommandReport::Reply;
+
+    std::expected<const Scoreboard*, std::string> read_board() {
+        if (!checked_scores) {
+            if (source.pending_scores || !queue.all_pending([](auto, const CommandBody& body, auto) {
+                    return !std::holds_alternative<ScoreMutation>(body);
+                }))
+                return std::unexpected("Score writes are pending. Retry after publication.");
+            checked_scores = true;
+        }
+        // Pure reads never copy the board. A guard following a write
+        // in this call observes the same arithmetic as the engine.
+        // Failed operations can create scores with the value zero.
+        if (report.last_score) {
+            if (!preview) preview.emplace(*source.scores);
+            while (inspected < changes.size()) {
+                if (const auto* change = std::get_if<ScoreMutation>(&changes[inspected]))
+                    (void)preview->apply(*change);
+                ++inspected;
+            }
+        }
+        return preview ? &*preview : source.scores;
+    }
 
     std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
         if (const auto* level = std::get_if<DimensionId>(&guard.target)) return (*level == source.level) != guard.unless;
+        if (const auto* player = std::get_if<EntityTest>(&guard.target)) {
+            const auto result = target(frame, player->token, true);
+            if (!result) return std::unexpected(std::string(result.error()));
+            return (*result != nullptr) != guard.unless;
+        }
         if (const auto* score = std::get_if<ScoreCondition>(&guard.target)) {
             if (!source.scores || !source.sender.allowed) return std::unexpected("Scoreboard access is disabled.");
-            if (!checked_scores) {
-                if (source.pending_scores || !queue.all_pending([](auto, const CommandBody& body, auto) {
-                        return !std::holds_alternative<ScoreMutation>(body);
-                    }))
-                    return std::unexpected("Score writes are pending. Retry after publication.");
-                checked_scores = true;
-            }
-            // Pure reads never copy the board. A guard following a write
-            // in this call observes the same arithmetic as the engine.
-            // Failed operations can create scores with the value zero.
-            if (report.last_score) {
-                if (!preview) preview.emplace(*source.scores);
-                while (inspected < changes.size()) {
-                    if (const auto* change = std::get_if<ScoreMutation>(&changes[inspected]))
-                        (void)preview->apply(*change);
-                    ++inspected;
-                }
-            }
-            const auto result = score->evaluate(preview ? *preview : *source.scores, source.sender);
+            const auto board = read_board();
+            if (!board) return std::unexpected(board.error());
+            const auto result = score->evaluate(**board, selection(frame));
             if (!result) return std::unexpected(result.error());
             return *result != guard.unless;
         }
@@ -746,7 +804,30 @@ struct Plan {
     std::expected<void, std::string> collect(const Step& step, Frame frame, bool top) {
         if (!top || !std::holds_alternative<std::size_t>(step.action)) ++report.steps;
         for (const auto& modifier : step.modifiers) {
+            if (const auto* player = std::get_if<ExecutionPlayer>(&modifier)) {
+                const auto result = target(frame, player->token, false);
+                if (!result) return std::unexpected(std::string(result.error()));
+                if (!*result) {
+                    ++report.skipped;
+                    if (top) report.reply = Reply::skipped;
+                    return {};
+                }
+                if (player->at) {
+                    const auto pos = (*result)->position;
+                    const auto& shape = source.bundle.shape(source.level);
+                    if (!(*result)->positioned || !within_border(pos) || pos.y < shape.min_y ||
+                        pos.y >= shape.min_y + shape.height)
+                        return std::unexpected("A settled target within the world is required.");
+                    frame.at = *result;
+                    frame.origin = block_of(pos);
+                    frame.uncertain = 0;
+                    frame.positioned = false;
+                } else frame.actor = *result;
+                continue;
+            }
             if (const auto* pos = std::get_if<Position>(&modifier)) {
+                frame.at = nullptr;
+                frame.positioned = true;
                 frame.uncertain &= pos->relative_axes();
                 if (!pos->resolve(frame.origin, source.bundle.shape(source.level)))
                     return std::unexpected("Invalid execution origin.");
@@ -784,15 +865,49 @@ struct Plan {
             return place(*op, frame);
         } else if (const auto* score = std::get_if<ScoreLine>(&step.action)) {
             if (!source.scores || !source.sender.allowed) return std::unexpected("Scoreboard access is disabled.");
-            if (!source.score_reply_available) return std::unexpected("Too many pending scoreboard requests.");
-            auto request = parse_score_command(score->text, source.sender);
-            if (!request || !std::holds_alternative<ScoreMutation>(*request))
-                return std::unexpected("Invalid score write for this source.");
-            if (!queue.next_admission() || queue.next_admission() >= INT64_MAX - report.admissions)
+            auto request = parse_score_batch(score->text, selection(frame));
+            if (!request) return std::unexpected("Invalid scoreboard statement for this source.");
+            if (!source.score_reply_available && (top || std::holds_alternative<ScoreWrites>(*request)))
+                return std::unexpected("Too many pending scoreboard requests.");
+            if (auto* query = std::get_if<ScoreQuery>(&*request)) {
+                if (top) {
+                    report.reply = Reply::score_read;
+                    report.query = std::move(*query);
+                } else {
+                    const auto board = read_board();
+                    if (!board) return std::unexpected(board.error());
+                    report.last_read = score_query_result(**board, *query);
+                    ++report.reads;
+                }
+                return {};
+            }
+            auto& group = std::get<ScoreWrites>(*request);
+            const auto count = group.entries.size();
+            if (count > max_score_targets - score_writes)
+                return std::unexpected("Score target limit exceeded.");
+            const auto first = queue.next_admission();
+            if (!first || first > INT64_MAX - report.admissions - count)
                 return std::unexpected("Command admission counter exhausted.");
-            if (top) report.reply = Reply::score;
-            report.last_score = queue.next_admission() + report.admissions++;
-            changes.emplace_back(std::move(std::get<ScoreMutation>(*request)));
+            auto pending = std::uint64_t{queue.size()};
+            if (source.pending_scores) {
+                if (!source.settled || *source.settled > first) pending = UINT64_MAX;
+                else pending = std::max(pending, first - *source.settled);
+            }
+            // The validated admission range also bounds every write in
+            // this invocation. Saturate when no earlier bound is available.
+            if (pending <= UINT64_MAX - score_writes) pending += score_writes;
+            else pending = UINT64_MAX;
+            if (!fits_score_group(*source.scores, group, pending))
+                return std::unexpected("Not enough reserved scoreboard capacity.");
+            if (top) {
+                report.reply = Reply::score;
+                report.score_receipts = count;
+                report.score_sources = group.sources;
+            }
+            score_writes += count;
+            report.admissions += count;
+            report.last_score = first + report.admissions - 1;
+            for (auto& write : group.entries) changes.emplace_back(std::move(write));
         } else if (const auto* calendar = std::get_if<Calendar>(&step.action)) {
             if (source.level != DimensionId::overworld) return std::unexpected("Calendar requires the overworld.");
             if (report.clocks.size() == 64) return std::unexpected("Calendar command limit exceeded.");
@@ -860,6 +975,8 @@ std::expected<CommandReport, std::string> Functions::execute(
         return std::unexpected(std::move(ok.error()));
     auto& report = plan.report;
     if (report.reply == CommandReport::Reply::function) report.function = words.back();
+    // Pure score lookups do not consume queue or replay sequence space.
+    if (!report.admissions && (report.query || report.reads)) return std::move(report);
     if (queue.next_admission() > INT64_MAX - report.admissions) return std::unexpected("Command admission counter exhausted.");
     if (!queue.can_admit(report.admissions)) return std::unexpected("Command does not fit the queue.");
     if (report.admissions > 1) {

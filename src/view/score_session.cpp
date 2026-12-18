@@ -77,7 +77,7 @@ void Sessions::score_command(Peer sender, std::string_view command, net::Outbox&
         return score_reply(sender, out, message(server::ScoreError::denied), true);
     const auto players = command_roster();
     const auto name = sender ? std::string_view(players_.at(*sender).profile.name) : std::string_view{};
-    auto request = server::parse_score_command(command, {true, name, players});
+    auto request = server::parse_score_batch(command, {true, name, players});
     if (!request) return score_reply(sender, out, message(request.error()), true);
     if (score_requests_.size() >= score_reply_limit)
         return score_reply(sender, out, "Too many pending scoreboard requests", true);
@@ -86,11 +86,23 @@ void Sessions::score_command(Peer sender, std::string_view command, net::Outbox&
         return read_hud(sender, std::move(*query), out);
     // Reserve reply ownership before admission. A connection ID includes its
     // generation so a queued report can never reach a later login.
-    score_requests_.push_back({commands_.next_admission(), sender, {}});
-    if (!commands_.admit(std::move(std::get<contracts::ScoreMutation>(*request)))) {
-        score_requests_.pop_back();
-        score_reply(sender, out, "Cannot admit scoreboard command", true);
-    }
+    auto& writes = std::get<server::ScoreWrites>(*request);
+    auto& group = writes.entries;
+    const auto first = commands_.next_admission();
+    if (!first || first > INT64_MAX - group.size() || !commands_.can_admit(group.size()))
+        return score_reply(sender, out, "Cannot admit scoreboard command", true);
+    // A deferred frozen group may already be outside the queue, so use
+    // the admission watermark until its score requests have been resolved.
+    const auto unsettled = score_requests_.empty() ? 0 : first - std::min(first, settled_admission_);
+    const auto pending = std::max<std::uint64_t>(unsettled, commands_.size());
+    if (!server::fits_score_group(scores_->board(), writes, pending))
+        return score_reply(sender, out, "Not enough reserved scoreboard capacity", true);
+
+    // The parser owns and validates each operand. Capacity and IDs for
+    // every target were checked before reserving this one reply.
+    score_requests_.push_back({first + group.size() - 1, sender, {}, false, group.size(), writes.sources});
+    for (auto& write : group)
+        if (!commands_.admit(std::move(write))) throw std::logic_error("score admission preflight changed");
 }
 
 // Both projections receive their own immutable outcomes. Merge by admission
@@ -121,12 +133,18 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
     auto score = score_requests_.begin();
     auto bar = bar_requests_.begin();
     std::uint64_t previous{};
+    std::size_t received{};
     ordered([&](const auto& update) {
         const auto id = update.admission;
         if (id <= previous || (score != score_requests_.end() && score->admission < id) ||
             (bar != bar_requests_.end() && bar->admission < id))
             throw std::logic_error("out-of-order HUD receipt");
         previous = id;
+        if (score != score_requests_.end() && score->receipts > 1 && score->admission - id < score->receipts) {
+            if (!std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::ScoreUpdate> ||
+                score->admission - id != score->receipts - ++received)
+                throw std::logic_error("noncontiguous scoreboard selection");
+        }
         if (bar != bar_requests_.end() && bar->admission == id) {
             if constexpr (std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::BossUpdate>) {
                 if (bar->expected != update.command) throw std::logic_error("wrong boss bar response");
@@ -136,20 +154,41 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
         while (score != score_requests_.end() && score->admission == id) {
             if (!score->query && !std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::ScoreUpdate>)
                 throw std::logic_error("wrong scoreboard admission");
+            received = 0;
             ++score;
         }
     });
+    if (received) throw std::logic_error("truncated scoreboard selection");
     if (advanced && (score != score_requests_.end() || bar != bar_requests_.end()))
         throw std::logic_error("missing HUD receipt");
 
+    std::uint32_t total{};
     const auto send = [&](const net::Bytes& packet) { broadcast(packet, out); };
     ordered([&](const auto& update) {
         constexpr bool board = std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::ScoreUpdate>;
         if constexpr (board)
             scores_->commit({update.admission, update.command, update.result, update.source}, send);
         else bar_commit(update, out);
+        if constexpr (board) {
+            if (!score_requests_.empty()) {
+                const auto& request = score_requests_.front();
+                const auto remaining = request.admission - update.admission;
+                if (request.receipts > 1 && remaining < request.receipts && remaining % request.sources == 0)
+                    total += static_cast<std::uint32_t>(update.result.value_or(0));
+            }
+        }
         while (!score_requests_.empty() && score_requests_.front().admission == update.admission) {
             const auto& request = score_requests_.front();
+            if (request.receipts > 1) {
+                if constexpr (board) {
+                    if (update.result) score_reply(request.sender, out, std::format("Scoreboard command result {}",
+                                                   static_cast<std::int32_t>(total)));
+                    else score_reply(request.sender, out, message(update.result.error()), true);
+                }
+                total = 0;
+                score_requests_.pop_front();
+                continue;
+            }
             if (request.silent) {
                 score_requests_.pop_front();
                 continue;

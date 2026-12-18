@@ -30,6 +30,11 @@ struct Distance {
 
 enum class Sort { arbitrary, nearest, furthest };
 
+bool valid_player_name(std::string_view name) {
+    constexpr auto letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
+    return !name.empty() && name.size() <= 16 && name.find_first_not_of(letters) == name.npos;
+}
+
 struct Selector {
     Sort sort{Sort::arbitrary};
     std::string_view name;
@@ -64,8 +69,7 @@ struct Selector {
             } else if (key == "name" && name.empty()) {
                 invert_name = value.starts_with('!');
                 if (invert_name) value.remove_prefix(1);
-                constexpr auto letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_";
-                if (value.empty() || value.size() > 16 || value.find_first_not_of(letters) != value.npos) return false;
+                if (!valid_player_name(value)) return false;
                 name = value;
             } else if (key == "gamemode" && !mode) {
                 invert_mode = value.starts_with('!');
@@ -84,22 +88,45 @@ struct Selector {
     }
 };
 
+std::optional<Selector> selector_for(std::string_view token, bool multiple) {
+    if (!token.starts_with('@') || token.size() > 1024) return {};
+    Selector selector;
+    if (token == "@s") selector.self = true;
+    else if (token == "@p") selector.sort = Sort::nearest;
+    else if (!(multiple && token == "@a") && !selector.parse(token, multiple)) return {};
+    return selector;
+}
+
+struct BestPlayer {
+    const CommandPlayer* match{};
+    double rank{};
+
+    void operator()(const CommandPlayer& player, double value) {
+        // Use stable UUIDs for arbitrary order and equal-distance ties.
+        if (!match || value < rank || (value == rank && player.key < match->key)) {
+            match = &player;
+            rank = value;
+        }
+    }
+};
+
 // Return false on an invalid distance even if an earlier match was usable.
 // A failed selection cannot be published to a partial audience.
 template<class Emit>
-bool each_candidate(const Selector& selector, const CommandPlayer& source,
-                    std::span<const CommandPlayer> players, Emit emit) {
+bool each_candidate(const Selector& selector, const CommandPlayer* source,
+                    std::span<const CommandPlayer> players, Emit&& emit, bool settled = false) {
     for (const auto& player : players) {
-        if (selector.self && player.key != source.key) continue;
+        if (selector.self && (!source || player.key != source->key)) continue;
         if (!selector.name.empty() && (player.name == selector.name) == selector.invert_name) continue;
         if (selector.mode && (player.game_mode == *selector.mode) == selector.invert_mode) continue;
-        const auto dx = source.position.x - player.position.x;
-        const auto dy = source.position.y - player.position.y;
-        const auto dz = source.position.z - player.position.z;
+        if (settled && !player.positioned && (selector.distance || selector.sort != Sort::arbitrary)) return false;
+        const auto dx = source ? source->position.x - player.position.x : 0.;
+        const auto dy = source ? source->position.y - player.position.y : 0.;
+        const auto dz = source ? source->position.z - player.position.z : 0.;
         const auto distance = std::sqrt(dx * dx + dy * dy + dz * dz);
         if (!std::isfinite(distance)) return false;
         if (selector.distance && (distance < selector.distance->low || distance > selector.distance->high)) continue;
-        emit(player.key, selector.sort == Sort::nearest ? distance : (selector.sort == Sort::furthest ? -distance : 0.));
+        emit(player, selector.sort == Sort::nearest ? distance : (selector.sort == Sort::furthest ? -distance : 0.));
     }
     return true;
 }
@@ -126,18 +153,9 @@ std::optional<contracts::PlayerKey> select_command_player(
     }
     Selector selector;
     if (!selector.parse(token)) return {};
-    std::optional<contracts::PlayerKey> best;
-    double score{};
-    const auto consider = [&](contracts::PlayerKey key, double rank) {
-        // Arbitrary order and equal-distance ties use stable player UUIDs.
-        // A connection slot or a reconnect must never decide the result.
-        if (!best || rank < score || (rank == score && key < *best)) {
-            best = key;
-            score = rank;
-        }
-    };
-    if (!each_candidate(selector, *source, players, consider)) return {};
-    return best;
+    BestPlayer best;
+    if (!each_candidate(selector, &*source, players, best) || !best.match) return {};
+    return best.match->key;
 }
 
 std::vector<contracts::PlayerKey> select_command_audience(
@@ -153,8 +171,72 @@ std::vector<contracts::PlayerKey> select_command_audience(
     if (source == players.end() || !contracts::finite(source->position)) return {};
     std::vector<contracts::PlayerKey> result;
     result.reserve(players.size());
-    if (!each_candidate(selector, *source, players, [&](auto key, double) { result.push_back(key); })) return {};
+    if (!each_candidate(selector, &*source, players, [&](const auto& p, double) { result.push_back(p.key); })) return {};
     return result;
+}
+
+bool valid_player_selector(std::string_view token, bool multiple) {
+    return selector_for(token, multiple).has_value();
+}
+
+std::vector<std::string_view> select_player_names(
+    std::string_view token, std::string_view sender, std::span<const CommandPlayer> players,
+    bool multiple, bool allow_position, std::optional<contracts::Vec3> origin) {
+    const auto selector = selector_for(token, multiple);
+    if (!selector) return {};
+    // The sender is already authenticated. A case-folded lookup here could
+    // silently retarget @s to an earlier login with a different identity.
+    std::optional<CommandPlayer> source;
+    if (!sender.empty()) {
+        const auto it = std::ranges::find(players, sender, &CommandPlayer::name);
+        if (it == players.end() || !contracts::finite(it->position)) return {};
+        source = *it;
+        if (origin) source->position = *origin;
+    }
+    if (selector->self && !source) return {};
+    if ((!source || !allow_position) && (selector->distance || selector->sort != Sort::arbitrary)) return {};
+    if (token == "@p" && !origin) return {sender};
+    const bool group = token.starts_with("@a") && !selector->limited;
+    std::vector<std::string_view> names;
+    BestPlayer best;
+    const auto consider = [&](const CommandPlayer& player, double value) {
+        if (group) names.push_back(player.name);
+        else best(player, value);
+    };
+    if (!each_candidate(*selector, source ? &*source : nullptr, players, consider, origin.has_value())) return {};
+    if (best.match) names.push_back(best.match->name);
+    return names;
+}
+
+bool valid_execution_target(std::string_view token, bool existence) {
+    if (token.starts_with('@')) return valid_player_selector(token, existence);
+    return valid_player_name(token);
+}
+
+std::expected<const CommandPlayer*, std::string_view> execution_player(
+    std::string_view token, std::string_view actor, std::span<const CommandPlayer> players,
+    bool existence, bool allow_position, std::optional<contracts::Vec3> origin) {
+    const auto current = std::ranges::find(players, actor, &CommandPlayer::name);
+    if (actor.empty() || current == players.end()) return std::unexpected("Execution requires an online player.");
+    if (!token.starts_with('@')) {
+        if (valid_player_name(token)) {
+            if (const auto* player = command_player_named(token, players)) return player;
+        }
+        return std::unexpected("Unknown execution player.");
+    }
+    const auto selector = selector_for(token, existence);
+    if (!selector) return std::unexpected("Invalid player selector.");
+    CommandPlayer source = *current;
+    if (origin) source.position = *origin;
+    if (!contracts::finite(source.position)) return std::unexpected("Invalid execution position.");
+    if ((selector->distance || selector->sort != Sort::arbitrary) &&
+        (!allow_position || (!origin && !current->positioned)))
+        return std::unexpected("Wait for a settled selector origin.");
+    if (token == "@p" && !origin) return &*current;
+    BestPlayer best;
+    if (!each_candidate(*selector, &source, players, best, true))
+        return std::unexpected("Wait for a settled target position.");
+    return best.match;
 }
 
 } // namespace circuit::server

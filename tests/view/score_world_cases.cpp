@@ -125,6 +125,23 @@ CIRCUIT_TEST("frozen console scores replay exactly once across open groups and a
                     require(host.replies.back() == (cut ? "Alice has 7 [A]" : "Alice has 3 [A]") &&
                                 next == running.commands().next_admission() && dir.files() == before,
                             "queries have no log effect");
+                    // Feed the same read through the authorized execute planner.
+                    // The reader intentionally still exposes the older board.
+                    // An explicit read must be handed to the HUD, never evaluated here.
+                    const auto bundle = config.bundle();
+                    const auto fingerprint = data.fingerprint();
+                    const auto published = server::Scoreboard::restore(running.read_engine().score_snapshot().image()).value();
+                    const std::map<std::string, std::int32_t> rules;
+                    const server::CommandSource source{{}, bundle, fingerprint, rules, running.read_engine(), 0, {},
+                                                        false, DimensionId::overworld, &published, {true, "Alice"}};
+                    const auto prior = running.pending_commands();
+                    const auto lookup = data.functions.execute("execute run scoreboard players get @s A", source,
+                                                                 running.commands());
+                    require(lookup && lookup->query && !lookup->last_read && !lookup->admissions &&
+                                lookup->query->kind == server::ScoreQuery::get && lookup->query->holder == "Alice" &&
+                                lookup->query->objective == "A" && prior == running.pending_commands() &&
+                                next == running.commands().next_admission() && dir.files() == before,
+                            "executed reads cannot change the frozen prefix, checkpoint or WAL");
                     if (cut >= 2) {
                         running.commands().admit(SetDayTime{78}).value();
                         host.issue("scoreboard players remove Alice A 2");

@@ -466,6 +466,8 @@ private:
         std::optional<net::ConnId> sender;
         std::optional<server::ScoreQuery> query;
         bool silent{}; // shared ordering point for a function's writes
+        std::size_t receipts{1}; // consecutive receipts ending at admission
+        std::size_t sources{1}; // final receipt of each target contributes to the sum
     };
     std::optional<server::ScoreProjection> scores_;
     std::deque<ScoreRequest> score_requests_;
