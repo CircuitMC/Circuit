@@ -31,6 +31,11 @@ struct CowMotion {
     bool operator==(const CowMotion&) const = default;
 };
 
+// An idle or interrupted pursuit still has momentum and gravity. Do
+// not ask the pathfinder for a destination in order to coast.
+[[nodiscard]] std::expected<CowMotion, NavigationError>
+coast_cow(const GroundView&, CowMotion);
+
 // One gravity-enabled approach step on ordinary stone. The caller supplies
 // the sensor result for this turn. No timer, courtship or world is changed.
 [[nodiscard]] std::expected<CowMotion, NavigationError>

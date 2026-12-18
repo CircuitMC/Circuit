@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cow_breeding.hpp"
 #include "cow_navigation.hpp"
+#include "cow_contact.hpp"
 #include "cow_group.hpp"
 #include "animal_internal.hpp"
 #include "internal.hpp"
@@ -201,6 +202,32 @@ commit_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, const C
     ++active.tick_count;
     return {};
 }
+
+CowSteering stored_steering(const Entity& e) {
+    const auto& a = e.animal().activity;
+    CowSteering result{e.uuid, a.target, e.last_tick, a.yaw};
+    if (a.waypoint_code) {
+        const auto p = contracts::block_of(e.position);
+        const int index = a.waypoint_code - 1;
+        result.waypoint = {p.x + index % 3 - 1, p.y, p.z + index / 3 - 1};
+    }
+    return result;
+}
+
+bool remember(CowActivity& brain, const CowMotion& motion) {
+    brain.yaw = motion.yaw;
+    brain.waypoint_code = 0;
+    if (!motion.waypoint) return true;
+    const auto p = contracts::block_of(motion.position);
+    const auto point = *motion.waypoint;
+    const auto dx = point.x - p.x, dz = point.z - p.z;
+    if (point.y != p.y || dx < -1 || dx > 1 || dz < -1 || dz > 1) return false;
+    brain.waypoint_code = static_cast<std::uint8_t>((dz + 1) * 3 + (dx + 1) + 1);
+    return brain.valid_steering(motion.position);
+}
+
+std::expected<void, CowError>
+advance_walking_adult(RuleContext&, Entity, std::uint64_t slot, contracts::Tick started);
 } // namespace
 
 std::expected<void, CowError>
@@ -208,6 +235,8 @@ advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contra
     const auto* previous = ctx.peek_entity(id);
     if (!previous || !eligible_record(*previous) || previous->last_tick >= ctx.now() || started >= ctx.now() ||
         !ctx.world().contains_position_y(previous->position.y)) return std::unexpected(CowError::invalid);
+    if (previous->animal().activity.origin == CowOrigin::mobile)
+        return advance_walking_adult(ctx, *previous, slot, started);
     auto self = *previous;
     const auto start = self.position;
     auto& brain = self.animal().activity;
@@ -224,6 +253,7 @@ advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contra
             if (candidate == id) continue;
             const auto* other = ctx.peek_entity(candidate);
             if (!other || other->kind != EntityKind::cow || other->returns ||
+                other->animal().activity.origin == CowOrigin::mobile ||
                 other->position.y != start.y || other->animal().timers.in_love <= 0) continue;
             if (count < local.size()) local[count++] = other;
             else {
@@ -242,8 +272,12 @@ advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contra
 
 
 bool matches_steering(const Entity& body, const CowSteering& steering, contracts::WorldShape shape) {
-    if (!eligible_record(body) || body.animal().activity.origin != CowOrigin::born ||
-        body.animal().timers.age || body.last_tick != steering.observed ||
+    if (!eligible_record(body)) return false;
+    const auto origin = body.animal().activity.origin;
+    if (origin == CowOrigin::mobile) {
+        if (steering != stored_steering(body)) return false;
+    } else if (origin != CowOrigin::born) return false;
+    if (body.animal().timers.age || body.last_tick != steering.observed ||
         body.uuid != steering.owner || body.animal().activity.target != steering.target ||
         !shape.contains_position_y(body.position.y) || !(steering.yaw >= 0 && steering.yaw <= 360))
         return false;
@@ -271,7 +305,50 @@ std::expected<void, CowError> support_at(const GroundView& terrain, contracts::V
     if (result == SiteStatus::clear) return {};
     return std::unexpected(result == SiteStatus::unavailable ? CowError::unavailable : CowError::unsupported);
 }
+
+std::expected<void, CowError>
+advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick started) {
+    if (!ctx.bundle().rules || ctx.bundle().rules->id != contracts::portal_rules ||
+        ctx.dimension() != contracts::DimensionId::overworld || !ctx.final_ids())
+        return std::unexpected(CowError::unsupported);
+    const auto& brain = self.animal().activity;
+    const auto v = self.velocity;
+    if (self.animal().timers.in_love || brain.target != entity::Uuid{}) {
+        if (std::max({std::abs(v.x), std::abs(v.y), std::abs(v.z)}) <= 1) {
+            const auto active = advance_mobile_cow(ctx, self.id, slot, started, stored_steering(self));
+            if (active) return {};
+            // Unsupported terrain or a lost mate ends the leg. Corrupt
+            // records and exhausted identities are never idle turns.
+            if (active.error() != CowError::unsupported && active.error() != CowError::unavailable)
+                return std::unexpected(active.error());
+        }
+    }
+
+    CowUpdate idle{self.animal(), self.own_random};
+    if (self.last_tick <= started) idle.after.activity.restart();
+    evaluate(idle.after.activity, slot);
+    idle.after.activity.cancel();
+    idle.after.timers = tick(idle.after.timers).value().timers;
+    // Outside the measured floor profile keep the previous body rather
+    // than crossing unseen terrain. There is no wandering destination.
+    const auto terrain = terrain_at(ctx);
+    const auto start = self.position;
+    if (support_at(terrain, start)) {
+        const auto move = coast_cow(terrain, {start, v, self.on_ground, brain.yaw});
+        if (move && move->position.y == start.y && support_at(terrain, move->position)) {
+            self.position = move->position;
+            self.velocity = move->velocity;
+            self.on_ground = move->grounded;
+            if (self.on_ground) self.fall_distance = 0;
+        }
+    }
+    return commit_turn(ctx, self, start, idle);
+}
 } // namespace
+
+bool can_place_mobile_cow(RuleContext& ctx, contracts::Vec3 position) {
+    return support_at(terrain_at(ctx), position).has_value();
+}
 
 std::expected<CowSteering, CowError>
 advance_mobile_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started, CowSteering steering) {
@@ -283,6 +360,7 @@ advance_mobile_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot,
         !matches_steering(*previous, steering, ctx.world())) return std::unexpected(CowError::invalid);
     auto self = *previous;
     auto& activity = self.animal().activity;
+    const bool persistent = activity.origin == CowOrigin::mobile;
     if (self.last_tick <= started) {
         activity.restart();
         steering.waypoint.reset();
@@ -301,14 +379,17 @@ advance_mobile_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot,
         if (other->id != key || !eligible_record(*other)) return std::unexpected(CowError::invalid);
         if (!ids.insert(key).second) return std::unexpected(CowError::duplicate);
         if (other->animal().timers.in_love <= 0) continue;
-        // Only the stationary target controls have a known order relative
-        // to this turn. Do not silently substitute a mobile peer.
-        if (other->animal().activity.origin != CowOrigin::stationary)
+        // Support stationary mates and an isolated pair of walking adults.
+        // Do not turn a zero-speed command or a calf into a mobile target.
+        if (other->animal().activity.origin != CowOrigin::stationary &&
+            !(persistent && other->animal().activity.origin == CowOrigin::mobile))
             return std::unexpected(CowError::unsupported);
         if (const auto ok = support_at(terrain, other->position); !ok) return std::unexpected(ok.error());
         peers.push_back(pose(*other));
         others.push_back(other);
     }
+    if (peers.size() > 1 && std::ranges::any_of(peers, [](const Cow& peer) { return !peer.timers.no_ai; }))
+        return std::unexpected(CowError::unsupported);
     CowUpdate next{self.animal(), self.own_random};
     std::optional<Courtship> prior;
     if (activity.target != entity::Uuid{}) prior = Courtship{activity.target, activity.elapsed};
@@ -330,13 +411,32 @@ advance_mobile_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot,
         if (!move->calf_velocity) return std::unexpected(CowError::invalid);
         next.birth->calf.velocity = *move->calf_velocity;
     }
+    if (persistent && !remember(next.after.activity, move->motion))
+        return std::unexpected(CowError::unsupported);
     const auto origin = self.position;
     self.position = move->motion.position;
     self.velocity = move->motion.velocity;
     self.on_ground = move->motion.grounded;
     if (self.on_ground) self.fall_distance = 0;
+    std::optional<contracts::EntityId> pushed;
+    contracts::Vec3 peer_velocity{};
+    if (persistent && !next.birth && others.size() == 1 &&
+        others.front()->animal().activity.origin == CowOrigin::mobile) {
+        const auto& peer = *others.front();
+        const auto response = mobile_contact({ContactCow{pose(self), self.velocity, false, self.on_ground},
+                                             ContactCow{pose(peer), peer.velocity, false, peer.on_ground}});
+        if (!response) return std::unexpected(CowError::unsupported);
+        self.velocity = response->at(0);
+        if (peer.velocity != response->at(1)) {
+            pushed = peer.id;
+            peer_velocity = response->at(1);
+        }
+    }
     auto commit = commit_turn(ctx, self, origin, next);
     if (!commit) return std::unexpected(commit.error());
+    // The peer keeps its exact opening slot, decision, timers and last
+    // tick. Only the velocity is visible to its later displacement.
+    if (pushed) ctx.entity(*pushed)->velocity = peer_velocity;
     return CowSteering{self.uuid, next.after.activity.target, ctx.now(), move->motion.yaw, move->motion.waypoint};
 }
 
