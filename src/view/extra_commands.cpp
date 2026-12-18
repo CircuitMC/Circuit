@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "title.hpp"
+#include "command_feedback.hpp"
 #include "../server/functions.hpp"
 #include "animal_summon.hpp"
 #include "item_summon.hpp"
@@ -55,6 +57,51 @@ bool preview(gameplay::LivingState& state, const PlayerEffect& e) {
     return living::give(state, e.id, {e.amplifier, e.duration, e.ambient, !e.hidden, !e.hidden});
 }
 } // namespace
+
+void Sessions::component_command(Player& sender, std::string_view text, net::Outbox& out) {
+    if (!config_.allow_local_commands || !avatars() || config_.chunk_projection != ChunkProjection::current) return;
+    using namespace command_feedback;
+    const bool modern = bundle_.protocol == 772;
+    const auto fail = [&](const CommandError& error) {
+        const auto response = diagnostic(text, error, modern);
+        out.send(sender.id, wire_.system_chat(response.message));
+        if (response.context) out.send(sender.id, wire_.system_chat(*response.context));
+    };
+    const auto start = text.find(' ');
+    if (start == text.npos) return fail({translated("command.unknown.command"), text.size()});
+    const auto end = text.find(' ', start + 1);
+    if (start + 1 == text.size() || end == start + 1)
+        return fail({translated("command.unknown.argument"), start + 1});
+    if (end == text.npos) return fail({translated("command.unknown.command"), text.size()});
+    if (end + 1 == text.size()) return fail({translated("command.unknown.argument"), end});
+    const auto payload = text.substr(end + 1);
+    const auto name = text.substr(start + 1, end - start - 1);
+    if (text.substr(0, start) == "tellraw") {
+        auto component = command_component(payload, end + 1, modern);
+        if (!component) return fail(component.error());
+        const auto* target = command_target(sender, name);
+        if (!target) return fail({translated("argument.entity.notfound.player")});
+        if (target->chat_visibility != 2) out.send(target->id, wire_.system_chat(*component));
+        return;
+    }
+    const auto packet = title_update(wire_, payload, end + 1);
+    if (!packet) return fail(packet.error());
+    const auto* target = command_target(sender, name);
+    if (!target) return fail({translated("argument.entity.notfound.player")});
+
+    const auto verb = payload.substr(0, payload.find(' '));
+    std::string key = "commands.title.";
+    if (verb == "clear") key += "cleared";
+    else if (verb == "reset" || verb == "times") key += verb;
+    else key.append("show.").append(verb);
+    key += ".single";
+    auto reply = nbt::Tag::compound(), with = nbt::Tag::list(nbt::TagType::compound);
+    with.push(display_name(*target, bundle_.protocol >= 772));
+    reply.set("with", std::move(with));
+    reply.set("translate", nbt::Tag::string(std::move(key)));
+    out.send(target->id, *packet);
+    out.send(sender.id, wire_.system_chat(reply));
+}
 
 bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, const runtime::Engine& engine) {
     if (!config_.allow_local_commands || args.empty()) return false;

@@ -196,6 +196,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
     const auto root = text.substr(0, text.find(' '));
+    if (root == "title" || root == "tellraw") return component_command(sender, text, out);
     if (root == "time" || root == "weather") {
         // Keep empty arguments, including the last one. Their exact position
         // determines whether to run the command or underline the separator.

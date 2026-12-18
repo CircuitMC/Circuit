@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_error.hpp"
+#include "command_feedback.hpp"
 #include "avatar.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/items.hpp>
@@ -265,9 +267,20 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         return !pending && !p.awaiting_position && gameplay::in_world(bundle_, pos) && reachable(p, pos) &&
                view_.columns().watching(id, {level, chunk_of(pos)});
     };
-    if (const auto* command = std::get_if<input::Command>(&intent); command && config_.allow_local_commands) {
-        local_command(p, command->text, out, engine);
-        return;
+    if (const auto* command = std::get_if<input::Command>(&intent)) {
+        if (config_.allow_local_commands) return local_command(p, command->text, out, engine);
+        // The disabled command isn't visible to the sender. Report an
+        // unknown root before resolving any target or reading a component.
+        const std::string_view text = command->text;
+        const auto root = text.substr(0, text.find(' '));
+        if (offline_roster(p) && (root == "title" || root == "tellraw")) {
+            using namespace command_feedback;
+            if (text.size() > 1024 || illegal_chat_text(text)) return;
+            const auto response = diagnostic(text, {translated("command.unknown.command"), 0}, bundle_.protocol == 772);
+            out.send(id, wire_.system_chat(response.message));
+            out.send(id, wire_.system_chat(response.context.value()));
+            return;
+        }
     }
     if (p.profile.game_mode == 3 && spectator_action(p, intent, engine, out)) return;
     if (avatars() && avatar_action(p, intent, out, engine)) return;

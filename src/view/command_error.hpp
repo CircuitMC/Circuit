@@ -6,6 +6,9 @@
 
 namespace circuit::view::command_feedback {
 
+// System suggestions must never echo text rejected by the chat layer.
+[[nodiscard]] bool illegal_chat_text(std::string_view text);
+
 // A syntax error points into the original command in UTF-8 bytes.
 // A failed execution has no cursor and sends only its translated reason.
 struct CommandError {
