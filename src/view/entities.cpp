@@ -241,7 +241,10 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     } else if (e.kind == EntityKind::item && (spawn || c.stack != e.item().stack)) {
         const auto& s = e.item().stack;
         const auto item = tables_.item_id(mapping_.item_name(s.item)).value();
-        out.send(to, wire_.item_metadata(c.number, {item, s.count, s.damage, s.components}));
+        // A new observer needs the persistent flag. Changes to the stack
+        // alone leave the existing client's gravity setting untouched.
+        out.send(to, wire_.item_metadata(c.number, {item, s.count, s.damage, s.components},
+                                         spawn && e.item().no_gravity));
         c.stack = s;
     } else if (e.kind == EntityKind::primed_tnt && (spawn || c.value != e.tnt().fuse)) {
         out.send(to, wire_.tnt_metadata(c.number, e.tnt().fuse));

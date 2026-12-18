@@ -5,6 +5,7 @@
 #include "../support/net_fakes.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/storage/checkpoint.hpp>
 
 namespace {
 using namespace circuit;
@@ -126,6 +127,62 @@ struct Client {
     }
 };
 } // namespace
+
+CIRCUIT_TEST("a restored floating item advertises gravity to each new observer and on distance reentry") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        WorldDump state;
+        state.entity_namespace = entity::Uuid{61, 2};
+        state.next_entity_id = 1;
+        auto engine = restore_engine(bundle, 41, state);
+        Admissions admit;
+        engine->advance(admit({AddTicket{1, {0, 0}, 0, TicketType::unknown, 33}}));
+        engine->advance(admit({SpawnItem{{8.5, -55, 8.5}, {}, {items::stone, 3}, 32767, 12, true}}));
+        storage::Checkpoint checkpoint{version, std::string(portal_rules), 41, engine->dump(), {}};
+        auto& entries = checkpoint.state.level(world).entities;
+        require(entries.size() == 1 && entries.front().item().command_summon, "one command item in the saved column");
+        entries.front().item().no_gravity = true;
+        auto restored = storage::decode_checkpoint(storage::encode_checkpoint(checkpoint)).value();
+        require(restored == checkpoint, "the checkpoint preserved the item payload and UUID");
+        // Reproduce a published snapshot independently of the simulation's
+        // policy on admitting a new command or activating a restored record.
+        Scene scene(bundle);
+        scene.entities = std::move(restored.state.level(world).entities);
+        const auto& e = scene.entities.front();
+        const EntityView::Target target{world, e.id};
+        require(e.item().no_gravity && e.uuid == entries.front().uuid, "the restored item retained its identity and flag");
+
+        Client c(bundle);
+        EntityView view(bundle, 128);
+        const auto here = [](double x) { return EntityView::Camera{world, {x, -60, 8.5}, 0, 3}; };
+        const auto metadata = [&](int id) {
+            return protocol::Writer().varint(bundle.protocol == 769 ? 0x5d : 0x5c).varint(id)
+                .u8(5).varint(8).boolean(true).u8(8).varint(7).varint(3).varint(1).varint(0).varint(0).u8(0xff).take();
+        };
+        require(view.join(c.connect(), here(8.5)), "first camera");
+        view.publish(scene, c.out);
+        const auto initial = c.take(a);
+        const auto id = view.network_id(a, target).value();
+        require(initial.size() == 6 && initial[3] == c.wire.chunk_batch_finished(1) &&
+                initial[5] == metadata(id), "the column precedes the item and its metadata");
+        c.spawn(initial[4], id, e, {e.uuid.high, e.uuid.low});
+        require(view.join(c.connect(), here(8.5)) && view.allocate(b) == id, "reserve a different number on the late connection");
+        view.publish(scene, c.out);
+        const auto late = c.take(b);
+        require(c.take(a).empty() && late.size() == 6 && view.network_id(b, target) == id + 1 &&
+                late.back() == metadata(id + 1), "late observer gets a full current snapshot");
+        c.spawn(late[4], id + 1, e, {e.uuid.high, e.uuid.low});
+
+        view.move(a, here(13.5));
+        view.publish(scene, c.out);
+        require(c.take(a) == std::vector<Bytes>{c.wire.remove_entities({id})} &&
+                !view.resolve(a, id) && c.take(b).empty(), "only Alice lost sight of the item");
+        view.move(a, here(8.5));
+        view.publish(scene, c.out);
+        require(c.take(a) == std::vector<Bytes>{initial[4], initial[5]} && c.take(b).empty(),
+                "the returning observer receives the same UUID, number, gravity flag and stack");
+    }
+}
 
 CIRCUIT_TEST("entity view keeps per-connection IDs across distance changes within a watched column") {
     for (auto v : {"java-1.21.4", "java-1.21.8"}) {

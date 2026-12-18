@@ -245,7 +245,7 @@ public:
     void sound(protocol::Writer& out, contracts::SoundEvent sound, contracts::BlockPos at, float pitch, std::int64_t seed) const;
     void spawn_entity(protocol::Writer& out, std::int32_t id, Uuid uuid, std::int32_t type, Vec3 pos, float pitch,
                       float yaw, float head_yaw, std::int32_t data, Vec3 velocity = {}) const;
-    void item_metadata(protocol::Writer& out, std::int32_t id, const WireStack& stack) const;
+    void item_metadata(protocol::Writer& out, std::int32_t id, const WireStack& stack, bool no_gravity = false) const;
     void tnt_metadata(protocol::Writer& out, std::int32_t id, std::int32_t fuse) const;
     void orb_metadata(protocol::Writer& out, std::int32_t id, std::int32_t value) const;
     void entity_position(protocol::Writer& out, std::int32_t id, Vec3 pos, float yaw, float pitch, bool on_ground) const;
@@ -386,7 +386,7 @@ public:
     Bytes spawn_entity(std::int32_t id, Uuid uuid, std::int32_t type, Vec3 pos, float pitch, float yaw, float head_yaw,
                        std::int32_t data, Vec3 velocity = {}) const;
     Bytes take_item_entity(std::int32_t collected, std::int32_t collector, std::int32_t count) const;
-    Bytes item_metadata(std::int32_t id, const WireStack& stack) const;
+    Bytes item_metadata(std::int32_t id, const WireStack& stack, bool no_gravity = false) const;
     Bytes tnt_metadata(std::int32_t id, std::int32_t fuse) const;
     // An experience orb appearing: on 1.21.4 its own packet, on 1.21.5 and
     // later an entity of `type` whose value follows in orb_metadata.
