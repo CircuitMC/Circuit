@@ -304,4 +304,69 @@ CIRCUIT_TEST("level filters use confirmed experience and inclusive nonnegative b
             "a player outside the candidate set does not block selection");
     require(choose("@a") == Keys{sender, near, far, equal}, "selectors that do not read levels stay available");
 }
+
+CIRCUIT_TEST("player target hints keep insertion ranges distinct from selector execution") {
+    using circuit::server::player_target_hints;
+    using circuit::server::player_selector_error;
+    using Words = std::vector<std::string_view>;
+    const Words heads{"@a", "@e", "@n", "@p", "@r", "@s"};
+    const auto all = player_target_hints("");
+    require(all.names && all.options == heads && all.start == 0, "both names and syntax");
+    for (auto token : {"@", "@A", "@b"}) {
+        const auto options = player_target_hints(token);
+        require(!options.names && options.options == heads && options.start == 0, token);
+    }
+    for (auto token : heads) {
+        const auto open = player_target_hints(token);
+        require(open.start == 2 && open.options == Words{"["}, "append a bracket");
+    }
+    const auto options = player_target_hints("@a[");
+    require(options.start == 3 && options.options.size() == 20 && std::ranges::is_sorted(options.options) &&
+            std::ranges::find(options.options, "type=") == options.options.end(), "player arguments");
+    const auto partial = player_target_hints("@a[n");
+    require(partial.start == 3 && partial.options == Words{"name=", "nbt="}, "replace an unfinished option");
+    for (auto token : {"@a[name=", "@a[name=!", "@a[name=b"}) {
+        const auto tail = player_target_hints(token);
+        require(tail.start == std::string_view(token).size() && tail.options == Words{",", "]"}, token);
+    }
+    const auto more = player_target_hints("@a[limit=2,");
+    require(more.start == 11 && more.options.size() == 19 &&
+            std::ranges::find(more.options, "limit=") == more.options.end(), "no second limit");
+    const auto map = player_target_hints("@a[scores={one=1,two=2},n");
+    require(map.start == 24 && map.options == partial.options, "a score map is one field");
+    require(player_target_hints("Bob").names && !player_target_hints("Bad Name").names &&
+            player_target_hints("@a[name=a]").options.empty() &&
+            player_target_hints(std::string(1025, 'x')).options.empty(), "bounded token");
+    constexpr std::string_view invalid = "@a[name=Alice,limit=-2]";
+    const auto why = player_selector_error(invalid);
+    require(why && why->offset == invalid.find('-') && why->reason == "argument.entity.options.limit.toosmall" &&
+            !player_selector_error("@a[limit=2]") && !player_selector_error("@a[name=limit=0]") &&
+            !player_selector_error("@a[bad=1,limit=0]"), "cursor after a validated prefix only");
+    require(!circuit::server::valid_player_selector("@r", true) &&
+            !circuit::server::valid_player_selector("@a[advancements={}]", true),
+            "suggesting syntax never enables an unsupported selector");
+}
+
+CIRCUIT_TEST("a persistent audience distinguishes an empty score or location result from an unresolved one") {
+    using circuit::server::match_player_selector;
+    using circuit::server::SelectorReadiness;
+    auto players = roster;
+    const auto settle = [&](std::string_view token) {
+        return match_player_selector(token, sender, players, true, true, {}, nullptr, SelectorReadiness::settled);
+    };
+    require(settle("@a[distance=100..]").value().empty() && settle("@a[name=nobody]").value().empty(),
+            "stable, valid empty groups");
+    require(!settle("@a[scores={Count=1}]"), "scores unavailable");
+    players.back().positioned = false;
+    require(!settle("@a[sort=nearest]") && !settle("@a[sort=furthest,limit=1]") &&
+            !settle("@a[distance=100..]"), "a pending peer cannot be dropped from a ranked or spatial group");
+    require(settle("@a[name=Bob,distance=..10]").value().size() == 1 && settle("@a").value().size() == roster.size(),
+            "unrelated movement does not block a known audience");
+    require(match_player_selector("@a[distance=100..]", sender, players, true).value().empty(),
+            "existing commands retain the current-position policy");
+    players[0].positioned = false;
+    require(!settle("@a[name=Bob,distance=..10]") && settle("@a[name=Bob]").value().size() == 1,
+            "a relative distance needs a ready source even when it is not itself in the audience");
+}
+
 } // namespace

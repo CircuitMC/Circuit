@@ -91,7 +91,7 @@ bool detail::visible(contracts::TraceKind kind) {
     case inventory_changed: case player_slot_changed: case container_opened:
     case entity_spawned: case entity_loaded: case entity_spawn_position: case entity_spawn_velocity:
     case entity_changed_chunk: case entity_removed: case entity_stack_changed:
-    case animal_love_started:
+    case animal_love_started: case animal_bred: case animal_void_hurt:
     case chunk_loaded: case chunk_unloaded: case chunk_level_changed:
     case explosion: case player_experience_changed: case level_event:
     case recipe_used: case recipe_ghost: case sound_played: case beacon_effects: case player_level_reached:

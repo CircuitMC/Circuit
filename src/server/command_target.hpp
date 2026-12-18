@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/ids.hpp>
+#include <cstddef>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -34,6 +35,27 @@ struct CommandPlayer {
     std::optional<std::int32_t> xp_level{}; // last published level, absent while unresolved
 };
 
+// Client hints cover syntax only. Spelling strings have static lifetime.
+// Offsets are relative to the beginning of the token, in UTF-8 bytes.
+struct PlayerTargetHints {
+    std::size_t start{};
+    bool names{};
+    std::vector<std::string_view> options;
+};
+[[nodiscard]] PlayerTargetHints player_target_hints(std::string_view token);
+
+// A recognized parsing failure has a translated key and a precise cursor.
+// Other failures retain their command's generic diagnostic.
+struct PlayerTargetError {
+    std::size_t offset{};
+    std::string_view reason;
+};
+[[nodiscard]] std::optional<PlayerTargetError> player_selector_error(std::string_view token);
+
+// A persistent membership change can require settled coordinates. Legacy
+// callers keep their existing selection rules for pending movement.
+enum class SelectorReadiness { current, settled };
+
 // Match a selector against one admission-ordered roster. Pointers borrow
 // that roster. A successful empty set is distinct from invalid input.
 // The actor is the authenticated key, or absent for the console.
@@ -43,7 +65,7 @@ struct CommandPlayer {
 [[nodiscard]] std::expected<std::vector<const CommandPlayer*>, std::string_view> match_player_selector(
     std::string_view token, std::optional<contracts::PlayerKey> actor, std::span<const CommandPlayer> players,
     bool multiple, bool allow_position = true, std::optional<contracts::Vec3> origin = {},
-    const gameplay::Scoreboard* scores = nullptr);
+    const gameplay::Scoreboard* scores = nullptr, SelectorReadiness readiness = SelectorReadiness::current);
 
 // Direct names match ASCII letters without regard to case. The first
 // connected player wins a tie. The returned pointer borrows the input.
