@@ -123,19 +123,22 @@ bool valid_tree(const contracts::VersionBundle& bundle, const std::vector<BlockS
 
 // Version 6 fixes both the selection algorithm and the set of providers.
 // Its repeated seed is checked against the sealed world header.
-static_assert(gameplay::FlatGrove::algorithm == 1);
+static_assert(gameplay::FlatGrove::algorithm == 1 && gameplay::FlatGrove::square_algorithm == 2);
 constexpr std::array log_names{"minecraft:oak_log", "minecraft:birch_log"};
 constexpr std::array leaf_names{"minecraft:oak_leaves", "minecraft:birch_leaves"};
 
 std::expected<gameplay::FlatTree, std::string> read_tree(protocol::Reader& r, std::uint64_t seed) {
-    if (r.u8() != gameplay::FlatGrove::algorithm || r.i64() != std::bit_cast<std::int64_t>(seed))
+    const auto algorithm = r.u8();
+    if ((algorithm != gameplay::FlatGrove::algorithm && algorithm != gameplay::FlatGrove::square_algorithm) ||
+        r.i64() != std::bit_cast<std::int64_t>(seed))
         return std::unexpected("unsupported grove algorithm or seed mismatch");
     const auto log = r.u8(), leaves = r.u8();
     const auto height = r.u8(), radius = r.u8(), crown = r.u8(), a = r.u8(), b = r.u8();
     if (!log || *log >= log_names.size() || !leaves || *leaves >= leaf_names.size() ||
         !height || !radius || !crown || !a || !b)
         return std::unexpected("invalid grove descriptor");
-    return gameplay::FlatTree{log_names[*log], leaf_names[*leaves], *height, *radius, *crown, *a, *b};
+    return gameplay::FlatTree{log_names[*log], leaf_names[*leaves], *height, *radius, *crown, *a, *b,
+                              algorithm == gameplay::FlatGrove::square_algorithm};
 }
 
 std::size_t cell_count(const std::vector<BlockState>& rows) {
@@ -171,9 +174,8 @@ bool FlatRows::Platform::visit(contracts::ChunkPos chunk, Visit emit) const {
 }
 
 Status FlatRows::compile_grove(const contracts::VersionBundle& bundle, const gameplay::FlatTree& tree, std::uint64_t seed) {
-    if (tree.in_square) return std::unexpected("scattered grove columns are not available");
     if (!tree.varies() || rows_.empty() || resource(rows_.back()) != "minecraft:dirt")
-        return std::unexpected("variable trees require flat dirt and a height range");
+        return std::unexpected("seeded trees require flat dirt and variable height or placement");
     const auto log = std::ranges::find(log_names, tree.log);
     const auto leaves = std::ranges::find(leaf_names, tree.leaves);
     if (log == log_names.end() || leaves == leaf_names.end()) return std::unexpected("unsupported grove providers");
@@ -183,17 +185,29 @@ Status FlatRows::compile_grove(const contracts::VersionBundle& bundle, const gam
     const gameplay::FlatLayers base{{"minecraft:dirt", static_cast<std::int32_t>(rows_.size())}};
     auto compiled = gameplay::FlatGrove::compile(bundle, base, tree, seed);
     if (!compiled) return std::unexpected(compiled.error());
-    // In algorithm 1 only the local trunk length can change the count.
-    // Neighbouring crowns move vertically but retain their footprints.
-    const auto extra = tree.height + tree.height_rand_a + tree.height_rand_b - compiled->height({});
-    const auto bound = compiled->column({}).size() + static_cast<std::size_t>(extra);
-    if (bound > max_tree_cells) return std::unexpected("grove cell limit exceeded");
+    const auto height = tree.height + tree.height_rand_a + tree.height_rand_b;
+    std::size_t bound;
+    if (tree.in_square) {
+        // One trunk is local. The widest crown reaches at most r cells
+        // from its anchor. Along each axis the three candidate columns
+        // contribute at most r, 2r + 1 and r cells per crown layer.
+        const auto span = 4 * tree.radius + 1;
+        bound = static_cast<std::size_t>(height + span * span * (tree.crown_height + 1));
+        if (bound > 16 + 13 * 13 * 16) return std::unexpected("scattered grove cell limit exceeded");
+    } else {
+        // In algorithm 1 only the local trunk length can change the count.
+        // Neighbouring crowns move vertically but retain their footprints.
+        const auto extra = height - compiled->height({});
+        bound = compiled->column({}).size() + static_cast<std::size_t>(extra);
+        if (bound > max_tree_cells) return std::unexpected("grove cell limit exceeded");
+    }
+    const auto algorithm = tree.in_square ? gameplay::FlatGrove::square_algorithm : gameplay::FlatGrove::algorithm;
     const std::array fields{static_cast<std::uint8_t>(log - log_names.begin()),
                             static_cast<std::uint8_t>(leaves - leaf_names.begin()),
                             static_cast<std::uint8_t>(tree.height), static_cast<std::uint8_t>(tree.radius),
                             static_cast<std::uint8_t>(tree.crown_height), static_cast<std::uint8_t>(tree.height_rand_a),
                             static_cast<std::uint8_t>(tree.height_rand_b)};
-    grove_.emplace(Grove{seed, fields, bound, std::move(*compiled)});
+    grove_.emplace(Grove{seed, algorithm, fields, bound, std::move(*compiled)});
     return {};
 }
 
@@ -304,7 +318,7 @@ void FlatRows::write(protocol::Writer& w) const {
     w.u16(static_cast<std::uint16_t>(rows_.size()));
     for (const auto row : rows_) w.i32(static_cast<std::int32_t>(row.raw()));
     if (grove_) {
-        w.u8(gameplay::FlatGrove::algorithm).i64(std::bit_cast<std::int64_t>(grove_->seed));
+        w.u8(grove_->algorithm).i64(std::bit_cast<std::int64_t>(grove_->seed));
         for (const auto field : grove_->fields) w.u8(field);
     } else if (!tree_.empty()) {
         w.u16(static_cast<std::uint16_t>(tree_.size()));
