@@ -151,7 +151,8 @@ Section* ColumnStore::Sections::find_or_create(std::int32_t y, bool create) {
     return &it->section;
 }
 
-void ColumnStore::set_flat_terrain(std::span<const std::pair<std::int32_t, gameplay::BlockState>> rows) {
+void ColumnStore::set_flat_terrain(std::span<const std::pair<std::int32_t, gameplay::BlockState>> rows,
+                                   std::span<const std::pair<contracts::BlockPos, gameplay::BlockState>> decorations) {
     if (!flat_.entries.empty()) throw std::logic_error("flat terrain already installed");
     Sections terrain;
     std::optional<std::int32_t> previous;
@@ -162,6 +163,14 @@ void ColumnStore::set_flat_terrain(std::span<const std::pair<std::int32_t, gamep
         const auto first = contracts::section_local_index({0, y, 0});
         for (std::uint32_t i = first; i < first + 256; ++i) section->restore_cell(i, state);
         previous = y;
+    }
+    std::optional<contracts::BlockPos> last;
+    for (const auto& [p, state] : decorations) {
+        if (!previous || p.y <= *previous || !shape_.contains_y(p.y) || contracts::chunk_of(p) != ChunkPos{} ||
+            (last && *last >= p) || state.is_air() || state.is_unloaded())
+            throw std::invalid_argument("invalid flat decoration");
+        terrain.find_or_create(p.y >> 4, true)->restore_cell(contracts::section_local_index(p), state);
+        last = p;
     }
     flat_ = std::move(terrain);
     if (flat_.entries.empty()) return;

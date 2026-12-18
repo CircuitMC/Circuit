@@ -28,13 +28,11 @@ public:
         : bundle_(bundle),
           oracle_(state ? std::make_unique<Oracle>(bundle, seed, *state, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
-                                                  options.flat_layers)
+                                                  options.flat_layers, options.void_start_platform, options.flat_tree)
                         : std::make_unique<Oracle>(bundle, seed, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
-                                                  options.flat_layers)),
-          after_(oracle_->dump()), before_(after_) {
-        if (options.void_start_platform || options.flat_tree) throw std::invalid_argument("flat features are not active");
-    }
+                                                  options.flat_layers, options.void_start_platform, options.flat_tree)),
+          after_(oracle_->dump()), before_(after_) {}
 
     runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {
         return oracle_->apply_command_prefix(commands);

@@ -137,7 +137,8 @@ public:
 
     // Install once during construction, before borrowing any section
     // views. Restored data is shared only after checking every cell.
-    void set_flat_terrain(std::span<const std::pair<std::int32_t, gameplay::BlockState>> rows);
+    void set_flat_terrain(std::span<const std::pair<std::int32_t, gameplay::BlockState>> rows,
+                          std::span<const std::pair<contracts::BlockPos, gameplay::BlockState>> decorations = {});
 
     // Called by the chunk phase with the levels computed from the tickets.
     // The caller handles unload notifications before changing access.

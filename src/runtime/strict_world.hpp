@@ -173,6 +173,8 @@ private:
     std::uint32_t& random_tick_state() override { return active().random_tick; }
 
     const bool live_columns;
+    std::optional<gameplay::FlatGrove> grove;
+    const bool void_start_platform;
     const std::uint64_t seed;
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;
