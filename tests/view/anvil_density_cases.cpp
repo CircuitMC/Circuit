@@ -97,4 +97,86 @@ CIRCUIT_TEST("Anvil density conversion pins the selected pack and never writes a
         require(!export_pack_world(state, bundle, bad, preset, out) && !fs::exists(bad), "reject two generators");
     }
 }
+
+CIRCUIT_TEST("Anvil biome sources preserve mixed air sections and reject a column from another biome field") {
+    using namespace server::anvil;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_simulation(id);
+        DensityPack pack, temp;
+        const auto select = [&] {
+            pack.save();
+            const data::PackOptions options{{}, {pack.root}};
+            const auto active = data::DataPacks::load(bundle, options, {}).value();
+            return WorldgenSource::select(bundle, options, active, "lab:hollow").value();
+        };
+        const auto plains = select();
+        constexpr auto fixed = R"({"type":"minecraft:fixed","biome":"minecraft:plains"})";
+        constexpr auto grid = R"({"type":"minecraft:checkerboard","scale":30,"biomes":[
+            "minecraft:plains","minecraft:desert","minecraft:forest"]})";
+        pack.replace(pack.preset, fixed, grid);
+        for (auto name : {"forest", "desert"})
+            pack.files[std::string("data/minecraft/worldgen/biome/") + name + ".json"] = pack.files[pack.plains];
+        const auto checker = select();
+        const auto source = checker.biomes(bundle, 138).value();
+        const auto cells = source->column({-1, 0});
+        require(cells[0] == 2 && cells[1] == 0 && cells[2] == 1, "first section spans multiple squares");
+        gameplay::WorldDump state{};
+        state.next_entity_id = 1;
+        auto& level = state.level(contracts::DimensionId::overworld);
+        level.chunks.push_back({{-1, 0}, 1, gameplay::ChunkLevel::border, 33, 34, 0, 0});
+        level.blocks.emplace_back(contracts::BlockPos{-1, 48, 2}, gameplay::blocks::glass().raw());
+        ExportOptions out;
+        out.seed = 138;
+        out.spawn = {0, 47, 0};
+        const auto target = temp.root / "save", uniform = temp.root / "uniform";
+        require(export_pack_world(state, bundle, target, checker, out).has_value(), "export checkerboard");
+        const auto actual = import_pack_world(target, bundle, checker);
+        require(actual && actual->report.seed == 138 && actual->state.overworld().blocks == level.blocks,
+                "read mixed palette and verify the edit");
+        require(export_pack_world(state, bundle, uniform, plains, out).has_value(), "export the same column with one biome");
+        const auto name = "region/r.-1.0.mca";
+        fs::copy_file(uniform / name, target / name, fs::copy_options::overwrite_existing);
+        ImportOptions permissive;
+        permissive.unsupported = Unsupported::substitute;
+        require(!import_pack_world(target, bundle, checker) && !import_pack_world(target, bundle, checker, permissive),
+                "a substituted or edited biome cannot disappear silently");
+    }
+}
+
+CIRCUIT_TEST("Anvil climate parameters carry scalar and interval values and their original biome order") {
+    using namespace server::anvil;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_simulation(id);
+        DensityPack pack, temp;
+        pack.replace(pack.preset, R"({"type":"minecraft:fixed","biome":"minecraft:plains"})",
+                     R"({"type":"minecraft:multi_noise","biomes":[
+              {"biome":"minecraft:forest","parameters":{"temperature":0,"humidity":0,"continentalness":0,
+                   "erosion":0,"depth":[-1,-0.05],"weirdness":0,"offset":0.125}},
+              {"biome":"minecraft:plains","parameters":{"temperature":0,"humidity":0,"continentalness":0,
+                   "erosion":0,"depth":1,"weirdness":0,"offset":0}}]})");
+        pack.replace(pack.settings, R"("depth":0)", R"("depth":"lab:y")");
+        pack.files["data/minecraft/worldgen/biome/forest.json"] = pack.files[pack.plains];
+        pack.save();
+        const data::PackOptions options{{}, {pack.root}};
+        const auto active = data::DataPacks::load(bundle, options, {}).value();
+        const auto selected = WorldgenSource::select(bundle, options, active, "lab:hollow").value();
+        const auto gen = selected.generator(91);
+        const auto* def = gen.find("dimensions")->find("minecraft:overworld")->find("generator")->find("biome_source");
+        const auto& regions = def->find("biomes")->items();
+        require(regions.size() == 2 && regions.front().find("biome")->text() == "minecraft:forest" &&
+                regions.front().find("parameters")->find("depth")->items().size() == 2 &&
+                regions.front().find("parameters")->find("offset")->real() == .125 &&
+                regions.back().find("parameters")->find("depth")->real() == 1, "data-driven climate source");
+        gameplay::WorldDump state{};
+        state.next_entity_id = 1;
+        auto& level = state.level(contracts::DimensionId::overworld);
+        level.chunks.push_back({{0, 0}, 1, gameplay::ChunkLevel::border, 33, 34, 0, 0});
+        ExportOptions out;
+        out.seed = 91;
+        out.spawn = {0, 47, 0};
+        const auto target = temp.root / "save";
+        require(export_pack_world(state, bundle, target, selected, out).has_value(), "export climate intervals");
+        require(import_pack_world(target, bundle, selected).has_value(), "reconstruct the same vertical transition");
+    }
+}
 } // namespace

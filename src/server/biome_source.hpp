@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <array>
+#include <circuit/auth/json.hpp>
+#include <circuit/data/packs.hpp>
+#include <circuit/gameplay/biomes.hpp>
+#include <compare>
+#include <expected>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace circuit::server {
+
+// Each occurrence in a checkerboard or climate table has its own slot.
+// Several occurrences can select the same palette entry.
+struct BiomeSource {
+    struct Interval {
+        float lo, hi;
+        auto operator<=>(const Interval&) const = default;
+    };
+    struct Parameters {
+        std::array<Interval, 6> axes;
+        float offset;
+        auto operator<=>(const Parameters&) const = default;
+    };
+    enum class Kind { fixed, checkerboard, climate };
+    Kind kind{Kind::fixed};
+    int scale{2};
+    std::vector<std::string> names;
+    std::vector<std::uint8_t> slots;
+    std::vector<Parameters> parameters;
+
+    static constexpr std::array<std::string_view, 6> axes{
+        "temperature", "humidity", "continentalness", "erosion", "depth", "weirdness"};
+
+    [[nodiscard]] static std::expected<BiomeSource, std::string> parse(
+        const contracts::VersionBundle& bundle, const auth::Json& source);
+    auto operator<=>(const BiomeSource&) const = default;
+};
+
+// The caller checks each biome definition and the rest of the noise settings.
+[[nodiscard]] std::expected<gameplay::BiomeField::Handle, std::string> compile_biomes(
+    const contracts::VersionBundle& bundle, const data::DataPacks& packs, const auth::Json& source,
+    const auth::Json& router, std::uint64_t seed, int cell_width, int cell_height);
+
+} // namespace circuit::server

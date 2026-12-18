@@ -8,6 +8,7 @@
 #include <memory>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace circuit::gameplay {
@@ -26,6 +27,7 @@ public:
         const contracts::VersionBundle& bundle, std::uint64_t seed, std::span<const std::string> names, Sample sample);
     [[nodiscard]] bool matches(const contracts::VersionBundle& bundle, std::uint64_t seed) const noexcept;
     [[nodiscard]] std::span<const std::string> palette() const noexcept { return names_; }
+    [[nodiscard]] std::string_view release() const noexcept { return version_; }
     [[nodiscard]] Cells column(contracts::ChunkPos pos) const;
 
 private:

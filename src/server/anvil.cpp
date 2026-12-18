@@ -604,10 +604,70 @@ std::expected<void, std::string> read_flat_layers(const Tag& gen, const contract
     return {};
 }
 
-// A fixed non-plains generator can only represent saved columns whose
-// biome data agrees throughout. Check air sections and palette-only
-// sections before the block reader skips sections without block states.
-std::expected<void, std::string> check_flat_biomes(const Tag* sections, const contracts::WorldShape& shape, std::string_view biome) {
+// Match every stored quart cell with its generator, including sections
+// without blocks. Anvil always uses a local palette, even above 8 entries.
+bool same_biomes(const Tag& data, const Tag& palette, const gameplay::BiomeField& source,
+                 std::span<const std::uint8_t, 64> expected) {
+    const auto count = palette.items().size();
+    if (!count || count > 64 || palette.element() != TagType::string) return false;
+    std::array<std::uint8_t, 64> local{};
+    std::bitset<256> seen;
+    const auto names = source.palette();
+    for (std::size_t i = 0; i < count; ++i) {
+        const auto found = std::ranges::find(names, palette.items()[i].text());
+        if (found == names.end()) return false;
+        const auto slot = static_cast<std::uint8_t>(found - names.begin());
+        if (seen.test(slot)) return false;
+        seen.set(slot);
+        local[i] = slot;
+    }
+    if (count == 1) {
+        return data.keys().size() == 1 &&
+               std::ranges::all_of(expected, [&](auto slot) { return slot == local[0]; });
+    }
+    const auto* values = child(data, "data", TagType::long_array);
+    const auto bits = std::bit_width(count - 1);
+    const auto stride = std::size_t{64} / bits;
+    const auto mask = (std::uint64_t{1} << bits) - 1;
+    if (!values || data.keys().size() != 2 || values->array().size() != (63 + stride) / stride) return false;
+    std::size_t position = 0;
+    for (const auto word : values->array()) {
+        auto remaining = static_cast<std::uint64_t>(word);
+        for (std::size_t i = 0; i < stride && position < expected.size(); ++i) {
+            const auto index = remaining & mask;
+            if (index >= count || local[index] != expected[position++]) return false;
+            remaining >>= bits;
+        }
+        if (remaining) return false;
+    }
+    return position == expected.size();
+}
+
+Tag biome_section(const gameplay::BiomeField& source, std::span<const std::uint8_t, 64> cells) {
+    auto data = Tag::compound();
+    auto palette = Tag::list(TagType::string);
+    std::array<std::uint8_t, 256> slots{};
+    std::array<std::uint32_t, 64> indices{};
+    std::uint8_t count{};
+    for (std::size_t i = 0; i < cells.size(); ++i) {
+        auto& slot = slots[cells[i]];
+        if (!slot) {
+            palette.push(Tag::string(source.palette()[cells[i]]));
+            slot = ++count;
+        }
+        indices[i] = slot - 1;
+    }
+    data.set("palette", std::move(palette));
+    if (count > 1) data.set("data", Tag::long_array(server::pack_entries(indices, std::bit_width(count - 1u))));
+    return data;
+}
+
+// Check air sections and palette-only sections before the block reader
+// skips sections without block states. Reject any unrepresentable edit.
+std::expected<void, std::string> check_biomes(const Tag* sections, const contracts::WorldShape& shape,
+                                              std::string_view biome, const gameplay::BiomeField::Handle& source,
+                                              ChunkPos pos) {
+    const auto cells = source ? source->column(pos) : gameplay::BiomeField::Cells{};
     const auto count = static_cast<std::size_t>(shape.sections());
     if (!sections || sections->element() != TagType::compound || sections->items().size() < count ||
         sections->items().size() > count + 2)
@@ -633,6 +693,12 @@ std::expected<void, std::string> check_flat_biomes(const Tag* sections, const co
         }
         const auto* data = child(section, "biomes", TagType::compound);
         const auto* palette = data ? child(*data, "palette", TagType::list) : nullptr;
+        if (source) {
+            const auto expected = std::span(cells).subspan((index - 1) * 64).first<64>();
+            if (!palette || !same_biomes(*data, *palette, *source, expected))
+                return std::unexpected(std::format("section {} disagrees with the biome source", y->integer()));
+            continue;
+        }
         if (!palette || data->keys().size() != 1 || palette->element() != TagType::string ||
             palette->items().size() != 1 || palette->items().front().text() != biome)
             return std::unexpected(std::format("section {} does not have fixed biome {}", y->integer(), biome));
@@ -1149,6 +1215,9 @@ private:
                 !child(*level, "SpawnZ", TagType::int_))
                 return std::unexpected("level.dat: missing external world spawn");
             if (auto valid = external_->check_pack(bundle_, file.parent_path()); !valid) return valid;
+            auto source = external_->biomes(bundle_, report().seed);
+            if (!source) return std::unexpected(source.error());
+            biomes_ = std::move(*source);
             report().flat_layers = external_->layers();
             note("preserved custom generator with " + entry);
         } else if (gen) {
@@ -1259,7 +1328,7 @@ private:
         }
         const auto* sections = child(root, "sections", TagType::list);
         if (external_ || report().flat_biome != plains) {
-            if (auto ok = check_flat_biomes(sections, bundle_.world, report().flat_biome); !ok)
+            if (auto ok = check_biomes(sections, bundle_.world, report().flat_biome, biomes_, c.pos); !ok)
                 return std::unexpected(where + ": " + ok.error());
         }
         ++report().chunks;
@@ -1841,6 +1910,7 @@ private:
     ImportOptions options_;
     Content content_;
     const WorldgenSource* external_;
+    gameplay::BiomeField::Handle biomes_;
     ImportResult result_;
     std::uint64_t time_{};
     std::set<ChunkPos> imported_;
@@ -1964,6 +2034,9 @@ private:
 
     std::expected<void, std::string> write_all(const fs::path& dir) {
         if (external_) {
+            auto source = external_->biomes(bundle_, options_.seed);
+            if (!source) return std::unexpected(source.error());
+            biomes_ = std::move(*source);
             if (auto ok = external_->write_pack(dir); !ok) return ok;
             if (auto ok = external_->check_pack(bundle_, dir); !ok) return ok;
             report_.notes.push_back("included custom generator with " + external_->entry());
@@ -2025,7 +2098,8 @@ private:
             if (auto ok = write_region(dir / "entities" / std::format("r.{}.{}.mca", rc.first, rc.second), chunks); !ok) return ok;
         report_.regions = regions.size();
         report_.notes.push_back("lighting is left for the game to compute");
-        report_.notes.push_back("biomes are written as " + options_.flat_biome);
+        if (biomes_) report_.notes.push_back("biomes follow the selected custom generator");
+        else report_.notes.push_back("biomes are written as " + options_.flat_biome);
         if (auto ok = write_file(dir / "data" / "random_sequences.dat", gzip(named_nbt(sequences_tag()))); !ok) return ok;
         if (!options_.forced_chunks.empty())
             if (auto ok = write_file(dir / "data" / "chunks.dat", gzip(named_nbt(forced_chunks_tag()))); !ok) return ok;
@@ -2164,6 +2238,7 @@ private:
             maps.add(b->first, bundle_.world.min_y, infos_[static_cast<std::size_t>(id)]);
         }
         root.set("Heightmaps", maps.encode(static_cast<unsigned>(bundle_.world.height)));
+        const auto cells = biomes_ ? biomes_->column(pos) : gameplay::BiomeField::Cells{};
         auto list = Tag::list(TagType::compound);
         for (std::int32_t y = min_section; y < min_section + bundle_.world.sections(); ++y) {
             auto section = Tag::compound();
@@ -2171,11 +2246,16 @@ private:
             std::array<std::int32_t, 4096> ids{};
             if (const auto it = sections.find(y); it != sections.end()) ids = it->second;
             section.set("block_states", block_states(ids));
-            auto biomes = Tag::compound();
-            auto biome_palette = Tag::list(TagType::string);
-            biome_palette.push(Tag::string(options_.flat_biome));
-            biomes.set("palette", std::move(biome_palette));
-            section.set("biomes", std::move(biomes));
+            if (biomes_) {
+                const auto slice = std::span(cells).subspan(static_cast<std::size_t>(y - min_section) * 64).first<64>();
+                section.set("biomes", biome_section(*biomes_, slice));
+            } else {
+                auto biomes = Tag::compound();
+                auto biome_palette = Tag::list(TagType::string);
+                biome_palette.push(Tag::string(options_.flat_biome));
+                biomes.set("palette", std::move(biome_palette));
+                section.set("biomes", std::move(biomes));
+            }
             list.push(std::move(section));
         }
         root.set("sections", std::move(list));
@@ -2619,6 +2699,7 @@ private:
     ExportOptions options_;
     Content content_;
     const WorldgenSource* external_;
+    gameplay::BiomeField::Handle biomes_;
     std::map<BlockPos, BlockState> blocks_;
     std::vector<PaletteEntry> infos_;
     std::unordered_map<std::string, std::int32_t> ids_;

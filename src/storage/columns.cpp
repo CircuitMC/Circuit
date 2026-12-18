@@ -30,7 +30,8 @@ bool shared_generation(std::uint8_t version) {
     case FlatRows::Kind::platform:
     case FlatRows::Kind::tree:
     case FlatRows::Kind::grove:
-    case FlatRows::Kind::spatial: return true;
+    case FlatRows::Kind::spatial:
+    case FlatRows::Kind::biomes: return true;
     }
     return false;
 }

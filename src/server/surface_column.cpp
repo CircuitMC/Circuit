@@ -101,8 +101,9 @@ struct Rules {
 class Compiler {
 public:
     Compiler(const contracts::VersionBundle& bundle, Rules& out,
-             std::int64_t seed = 0, const SpatialSurface::Definitions* noises = nullptr)
-        : bundle_(bundle), out_(out), seed_(seed), definitions_(noises) {}
+             std::int64_t seed = 0, const SpatialSurface::Definitions* noises = nullptr,
+             std::span<const std::string> biomes = {})
+        : bundle_(bundle), out_(out), seed_(seed), definitions_(noises), biomes_(biomes) {}
 
     void compile(const Json& root, std::string_view fill) {
         out_.shape = bundle_.world;
@@ -119,6 +120,7 @@ private:
     Rules& out_;
     std::int64_t seed_;
     const SpatialSurface::Definitions* definitions_;
+    std::span<const std::string> biomes_;
     std::map<std::string, int> named_;
     std::size_t budget_ = 1024;
 
@@ -167,13 +169,17 @@ private:
             const auto* registries = synced_registries(bundle_.schema.registries);
             const auto& list = field(test, "biome_is");
             if (!registries || list.kind() != Kind::array || list.items().size() > 256) unsupported("biome list");
-            bool plains = false;
             for (const auto& entry : list.items()) {
                 if (entry.kind() != Kind::string || !registry_index(*registries, "minecraft:worldgen/biome", entry.as_string()))
                     unsupported("biome");
-                if (entry.as_string() == "minecraft:plains") plains = true;
             }
-            return {Test::always, 0, !plains};
+            const auto selected = [&](std::string_view id) {
+                return std::ranges::any_of(list.items(), [&](const auto& entry) { return entry.as_string() == id; });
+            };
+            const auto match = biomes_.empty() ? selected("minecraft:plains") : selected(biomes_.front());
+            if (std::ranges::any_of(biomes_, [&](const auto& id) { return selected(id) != match; }))
+                unsupported("surface rule requires per-block biome selection");
+            return {Test::always, 0, !match};
         }
         if (name == "minecraft:stone_depth") {
             fields(test, 5);
@@ -264,10 +270,10 @@ struct SpatialSurface::Plan : Rules {};
 
 std::expected<SpatialSurface, std::string> SpatialSurface::compile(
     const contracts::VersionBundle& bundle, const auth::Json& rule, std::string_view fill,
-    std::int64_t seed, const Definitions& noises) {
+    std::int64_t seed, const Definitions& noises, std::span<const std::string> biomes) {
     try {
         auto plan = std::make_shared<Plan>();
-        Compiler(bundle, *plan, seed, &noises).compile(rule, fill);
+        Compiler(bundle, *plan, seed, &noises, biomes).compile(rule, fill);
         return SpatialSurface{std::move(plan)};
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());

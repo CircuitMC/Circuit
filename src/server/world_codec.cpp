@@ -59,8 +59,14 @@ std::vector<std::int64_t> pack_entries(std::span<const std::uint32_t> values, un
     return out;
 }
 
-void encode_section(protocol::Writer& w, const std::array<std::int32_t, 4096>& states, std::int32_t biome_id,
-                    std::int32_t state_bits_direct, bool length_prefixed, std::int32_t non_air_blocks) {
+void encode_block_states(protocol::Writer& w, const std::array<std::int32_t, 4096>* section,
+                         std::int32_t state_bits_direct, bool length_prefixed, std::int32_t non_air_blocks) {
+    if (!section) {
+        w.i16(0).u8(0).varint(0);
+        if (length_prefixed) w.varint(0);
+        return;
+    }
+    const auto& states = *section;
     std::int16_t non_air = 0;
     std::vector<std::int32_t> palette;
     std::unordered_map<std::int32_t, std::uint32_t> index;
@@ -92,6 +98,50 @@ void encode_section(protocol::Writer& w, const std::array<std::int32_t, 4096>& s
         if (length_prefixed) w.varint(static_cast<std::int32_t>(longs.size()));
         for (const auto v : longs) w.i64(v);
     }
+}
+
+// Each palette entry is an index into this connection's biome registry.
+// A section with more than eight distinct biomes uses that registry directly.
+void encode_biomes(protocol::Writer& w, std::span<const std::int32_t, 64> ids,
+                   std::int32_t registry_size, bool length_prefixed) {
+    std::array<std::int32_t, 8> palette{};
+    std::array<std::uint32_t, 64> values{};
+    unsigned count = 0;
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        const auto id = ids[i];
+        if (id < 0 || id >= registry_size) throw std::invalid_argument("invalid biome registry index");
+        if (count > palette.size()) continue;
+        unsigned slot = 0;
+        while (slot < count && palette[slot] != id) ++slot;
+        if (slot == count) {
+            if (slot < palette.size()) palette[slot] = id;
+            ++count;
+        }
+        values[i] = slot;
+    }
+    if (count == 1) {
+        w.u8(0).varint(palette.front());
+        if (length_prefixed) w.varint(0);
+        return;
+    }
+    unsigned bits;
+    if (count <= palette.size()) {
+        bits = std::bit_width(count - 1);
+        w.u8(static_cast<std::uint8_t>(bits)).varint(static_cast<std::int32_t>(count));
+        for (unsigned i = 0; i < count; ++i) w.varint(palette[i]);
+    } else {
+        bits = std::bit_width(static_cast<unsigned>(registry_size - 1));
+        w.u8(static_cast<std::uint8_t>(bits));
+        std::ranges::copy(ids, values.begin());
+    }
+    const auto words = pack_entries(values, bits);
+    if (length_prefixed) w.varint(static_cast<std::int32_t>(words.size()));
+    for (auto word : words) w.i64(word);
+}
+
+void encode_section(protocol::Writer& w, const std::array<std::int32_t, 4096>& states, std::int32_t biome_id,
+                    std::int32_t state_bits_direct, bool length_prefixed, std::int32_t non_air_blocks) {
+    encode_block_states(w, &states, state_bits_direct, length_prefixed, non_air_blocks);
     w.u8(0).varint(biome_id); // one biome per section
     if (length_prefixed) w.varint(0);
 }

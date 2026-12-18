@@ -9,6 +9,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <set>
 
 namespace {
@@ -595,5 +596,91 @@ CIRCUIT_TEST("flat biomes reject a minimal player before admission and preserve 
         reject();
         require(sessions.size() == 1 && sessions.find(id) && !network.delivered(id).kicked &&
                 sessions.next_ticket() == 1002 && spawns == 1, "an incompatible duplicate cannot evict the original player");
+    }
+}
+
+CIRCUIT_TEST("biome section palettes use local and direct widths in both air and solid sections") {
+    constexpr std::array sizes{9, 1, 2, 3, 4, 5, 8, 9, 3, 2, 1, 9};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        auto tables = *server::synced_registries(bundle.schema.registries);
+        auto& entries = std::ranges::find(tables, "minecraft:worldgen/biome", &server::RegistryEntries::registry)->entries;
+        require(entries.size() == 65, "known standard biome registry");
+        std::vector<std::string> names;
+        for (int i = 0; i < 9; ++i) names.emplace_back(entries[i]);
+        std::ranges::reverse(entries);
+        const auto source_field = gameplay::BiomeField::create(bundle, 41, names, [sizes](ChunkPos p) {
+            require(p == source.pos, "use the position of the requested chunk");
+            gameplay::BiomeField::Cells cells(1536);
+            for (std::size_t i = 0; i < cells.size(); ++i)
+                cells[i] = static_cast<std::uint8_t>((i % 64) % sizes[i / 64 % sizes.size()]);
+            return cells;
+        }).value();
+        view::ChunkView chunks(bundle, &tables, view::default_flat_biome, false, source_field);
+        require(!chunks.supports(net::RegistryLayout::minimal), "the minimal layout cannot drop a biome field");
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -61;
+        auto engine = make_engine(bundle, 41, options);
+        Admissions admit;
+        engine->advance(admit({ticket(1, source.pos, 0)}));
+        const auto frame = chunks.chunk(*engine, source).value().bytes;
+        Reader packet(frame);
+        header(packet, bundle, source.pos);
+        const auto payload = packet.prefixed_bytes(65536).value();
+        Reader data(payload);
+        const bool legacy = bundle.protocol == 769;
+        for (int s = 0; s < 24; ++s) {
+            if (s == 0) {
+                require(data.i16() == 256 && data.u8() == 4 && data.varint() == 2 &&
+                        data.varint() == 0 && data.varint() == 1 && (!legacy || data.varint() == 256), "floor");
+                data.raw(2048).value();
+            } else {
+                require(data.i16() == 0 && data.u8() == 0 && data.varint() == 0 &&
+                        (!legacy || data.varint() == 0), "empty block palette");
+            }
+            const auto n = sizes[s % sizes.size()];
+            const auto bits = data.u8().value();
+            if (n == 1) {
+                require(bits == 0 && data.varint() == 64 && (!legacy || data.varint() == 0), "single biome");
+                continue;
+            }
+            const auto width = n > 8 ? 7u : std::bit_width(static_cast<unsigned>(n - 1));
+            require(bits == width, "use the transmitted registry size for direct indices");
+            if (n <= 8) {
+                require(data.varint() == n, "local palette size");
+                for (int i = 0; i < n; ++i) require(data.varint() == 64 - i, "remap every local slot");
+            }
+            const int per = 64 / bits;
+            require(!legacy || data.varint() == (63 + per) / per, "legacy packed long count");
+            for (int i = 0; i < 64; i += per) {
+                auto word = static_cast<std::uint64_t>(data.i64().value());
+                for (int j = i; j < std::min(i + per, 64); ++j) {
+                    const auto want = n > 8 ? 64 - j % n : j % n;
+                    require((word & ((1u << bits) - 1)) == static_cast<unsigned>(want), "X-fastest biome index");
+                    word >>= bits;
+                }
+                require(word == 0, "word padding is zero");
+            }
+        }
+        require(!data.remaining() && packet.varint() == 0, "exact payload and empty block entity list");
+        entries.pop_back();
+        require(invalid_biome([&] { view::ChunkView bad(bundle, &tables, view::default_flat_biome, false, source_field); }),
+                "reject a registry that omits a sampled biome");
+        require(invalid_biome([&] { view::ChunkView bad(bundle, nullptr, "minecraft:desert", false, source_field); }),
+                "do not override a flat preset");
+        const auto& other = **BundleRegistry::select_for_simulation(bundle.protocol == 769 ? "java-1.21.8" : "java-1.21.4");
+        require(invalid_biome([&] { view::ChunkView bad(other, nullptr, view::default_flat_biome, false, source_field); }),
+                "cross-version fields are invalid even if their names are known");
+    }
+}
+
+CIRCUIT_TEST("direct biome encoding checks every cell before writing the palette") {
+    std::array<std::int32_t, 64> ids{};
+    for (int i = 0; i < 16; ++i) ids[i] = i;
+    for (auto bad : {-1, 65, INT32_MAX}) {
+        ids.back() = bad;
+        protocol::Writer w;
+        require(invalid_biome([&] { server::encode_biomes(w, ids, 65, false); }) && w.bytes().empty(),
+                "an invalid cell beyond the switch to direct indices cannot be truncated");
     }
 }

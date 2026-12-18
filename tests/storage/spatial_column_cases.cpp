@@ -15,7 +15,8 @@ constexpr auto primary = DimensionId::overworld;
 constexpr circuit::entity::Uuid space_id{45, 922};
 const Path root = "/spatial";
 
-Terrain::Handle field(const char* release, std::uint64_t seed = 49, int shift = 0) {
+Terrain::Handle field(const char* release, std::uint64_t seed = 49, int shift = 0,
+                      circuit::gameplay::BiomeField::Handle biomes = {}) {
     const auto& bundle = **BundleRegistry::select_for_replay(release, player_rules);
     const std::array materials{std::string("minecraft:stone"), std::string("minecraft:glass")};
     return Terrain::create(bundle, seed, materials, [shift](ChunkPos p) {
@@ -26,7 +27,7 @@ Terrain::Handle field(const char* release, std::uint64_t seed = 49, int shift = 
                 cells[y * 256 + z * 16 + x] = 1 + ((x + 2 * z) % 5 == 0);
             }
         return cells;
-    }).value();
+    }, std::move(biomes)).value();
 }
 
 Checkpoint sample(const char* release) {
@@ -158,6 +159,57 @@ CIRCUIT_TEST("spatial generation rejects digest swaps and unsupported algorithms
         ColumnIndex refs;
         require(!load_columns(disk, root, 1, bytes, saving_format(c).value().base, refs, unsupported, damaged,
                               [&](const auto&) { return policy.terrain; }) && unsupported, "reject this spatial index");
+    }
+}
+
+CIRCUIT_TEST("spatial biome generations bind names, every quart sample and the generator kind") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        using Biomes = circuit::gameplay::BiomeField;
+        const auto terrain = [&](int variant) {
+            const std::array names{std::string("minecraft:plains"),
+                                   std::string(variant == 1 ? "minecraft:forest" : "minecraft:desert")};
+            auto source = Biomes::create(bundle, 49, names, [variant](ChunkPos pos) {
+                Biomes::Cells cells(1536);
+                cells.front() = pos.x < 0;
+                cells.back() = variant == 2;
+                if (variant == 3) cells[88] = 2;
+                return cells;
+            }).value();
+            return field(id, 49, 0, source);
+        };
+        const auto c = sample(id);
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        FlatColumns policy;
+        policy.terrain = terrain(0);
+        const auto saved = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+        require(saved.bytes[7] == std::byte{9} && saved.columns.empty(), "no physical columns");
+        const auto at = saved.bytes.size() - (3 + 2 * 65 + 1);
+        require(saved.bytes[at] == std::byte{2}, "separate biome-aware digest");
+        const auto read = [&](const auto& bytes, Terrain::Handle generator, bool success) {
+            bool unsupported{};
+            ColumnIndex refs;
+            auto recovered = load_columns(disk, root, 1, bytes, saving_format(c).value().base, refs, unsupported, damaged,
+                                          [&](const auto&) { return generator; });
+            require(unsupported != success && static_cast<bool>(recovered) == success, "only exact biome reconstruction");
+            if (success) require(*recovered == c && refs.empty(), "all original cells and lifecycle records");
+        };
+        read(saved.bytes, terrain(0), true);
+        read(saved.bytes, terrain(1), false);
+        read(saved.bytes, terrain(2), false);
+        read(saved.bytes, terrain(3), false);
+        read(saved.bytes, field(id), false);
+        auto forged = saved.bytes;
+        forged[at] = std::byte{1};
+        read(forged, terrain(0), false);
+        forged[7] = std::byte{7};
+        read(forged, terrain(0), false);
+        read(forged, field(id), false);
+        policy.terrain = terrain(3);
+        const auto physical = stage_columns(disk, root, 2, c, {}, nullptr, damaged, policy).value();
+        require(physical.columns.size() == 2 && physical.bytes[7] == std::byte{1},
+                "an invalid sample is never proof that terrain can be omitted");
     }
 }
 } // namespace

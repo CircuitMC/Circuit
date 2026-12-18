@@ -65,6 +65,7 @@ public:
         std::string flat_biome{default_flat_biome};
         // Set from the persisted generator. The same biome can have a floor.
         bool void_preset{};
+        gameplay::BiomeField::Handle biomes{};
         // Opaque value shared by login and every respawn in the same world.
         std::int64_t hashed_seed{};
         // Exempt connections from the floating check without granting flight.

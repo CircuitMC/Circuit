@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "entities.hpp"
+#include <utility>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -127,8 +128,8 @@ protocol::Bytes walk_update(const server::Wire& wire, std::int32_t id, const Ent
 
 EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, std::size_t soft_limit,
                        const std::vector<server::RegistryEntries>* standard, ChunkProjection projection,
-                       std::string_view flat_biome, bool void_preset)
-    : chunks_(bundle, soft_limit, standard, projection, flat_biome, void_preset), wire_(bundle.protocol),
+                       std::string_view flat_biome, bool void_preset, gameplay::BiomeField::Handle biomes)
+    : chunks_(bundle, soft_limit, standard, projection, flat_biome, void_preset, std::move(biomes)), wire_(bundle.protocol),
       tables_(*protocol::ContentTables::for_protocol(bundle.protocol)),
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
       first_(static_cast<std::uint32_t>(first_entity)),

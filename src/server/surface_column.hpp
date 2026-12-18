@@ -23,7 +23,7 @@ public:
     using Definitions = std::map<std::string, std::string>;
     [[nodiscard]] static std::expected<SpatialSurface, std::string> compile(
         const contracts::VersionBundle& bundle, const auth::Json& rule, std::string_view fill,
-        std::int64_t seed, const Definitions& noises);
+        std::int64_t seed, const Definitions& noises, std::span<const std::string> biomes = {});
     [[nodiscard]] std::span<const std::string> materials() const noexcept;
     [[nodiscard]] bool uses_noise() const noexcept;
     [[nodiscard]] gameplay::Terrain::Cells paint(contracts::ChunkPos pos, std::span<const double> samples) const;

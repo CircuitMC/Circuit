@@ -19,16 +19,23 @@ using gameplay::LevelDump;
 constexpr std::size_t max_records = std::size_t{1} << 18;
 constexpr std::size_t max_cells = std::size_t{1} << 25;
 
-constexpr std::uint8_t spatial_algorithm = 1;
+constexpr std::uint8_t spatial_algorithm = 1, biome_algorithm = 2;
 
 // Bind absolute position, every raw palette entry and every cell, including
 // air. Reordered materials cannot reinterpret old indices on recovery.
 std::string spatial_digest(const gameplay::Terrain& terrain, const gameplay::Terrain::Cells& cells,
                            contracts::ChunkPos pos) {
     protocol::Writer w;
-    w.u8(spatial_algorithm).i32(pos.x).i32(pos.z).u16(static_cast<std::uint16_t>(terrain.palette().size()));
+    const auto& field = terrain.biomes();
+    w.u8(field ? biome_algorithm : spatial_algorithm).i32(pos.x).i32(pos.z).u16(static_cast<std::uint16_t>(terrain.palette().size()));
     for (const auto block : terrain.palette()) w.i32(std::bit_cast<std::int32_t>(block.raw()));
     w.raw(std::as_bytes(std::span(cells)));
+    if (field) {
+        w.u16(static_cast<std::uint16_t>(field->palette().size()));
+        for (const auto& name : field->palette()) w.string(name, 64);
+        const auto biomes = field->column(pos);
+        w.raw(std::as_bytes(std::span(biomes)));
+    }
     return sha256_hex(w.bytes());
 }
 
@@ -390,16 +397,18 @@ std::expected<FlatRows, std::string> FlatRows::read(protocol::Reader& r, const C
                                                    const TerrainLoader& terrain) {
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
     if (!bundle) return std::unexpected("unknown flat terrain bundle");
-    if (kind == Kind::spatial) {
+    if (kind == Kind::spatial || kind == Kind::biomes) {
+        const auto expected = kind == Kind::biomes ? biome_algorithm : spatial_algorithm;
         const auto algorithm = r.u8();
         const auto count = r.u16();
-        if (algorithm != spatial_algorithm || !count || !*count || *count != c.state.overworld().chunks.size() ||
+        if (algorithm != expected || !count || !*count || *count != c.state.overworld().chunks.size() ||
             *count > max_cells / (256 * (*bundle)->world.height) || r.remaining() / 65 < *count)
             return std::unexpected("invalid spatial generator header");
         if (!terrain) return std::unexpected("spatial terrain requires the original generator");
         auto source = terrain(c);
         if (!source) return std::unexpected(source.error());
-        if (!*source) return std::unexpected("missing spatial terrain");
+        if (!*source || (kind == Kind::biomes) != static_cast<bool>((*source)->biomes()))
+            return std::unexpected("spatial generator and biome profile disagree");
         FlatColumns policy;
         policy.terrain = std::move(*source);
         auto result = resolve(c, policy);
@@ -467,7 +476,7 @@ void FlatRows::write(protocol::Writer& w, std::span<const std::string> digests) 
     if (terrain_) {
         if (digests.empty() || digests.size() > UINT16_MAX || !fits(digests.size()))
             throw std::logic_error("missing spatial digests");
-        w.u8(spatial_algorithm).u16(static_cast<std::uint16_t>(digests.size()));
+        w.u8(terrain_->biomes() ? biome_algorithm : spatial_algorithm).u16(static_cast<std::uint16_t>(digests.size()));
         for (const auto& digest : digests) w.string(digest, 64);
         return;
     }

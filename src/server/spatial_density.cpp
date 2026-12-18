@@ -180,6 +180,7 @@ struct SpatialDensity::Plan {
         throw std::logic_error("unknown density operation");
     }
 
+    template<int stride>
     std::vector<double> evaluate(contracts::ChunkPos pos) const {
         constexpr auto limit = contracts::world_border / 16;
         if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
@@ -203,9 +204,10 @@ struct SpatialDensity::Plan {
                 }
             }
         }
-        std::vector<double> out(256 * shape.height);
-        for (int z = 0; z < 16; ++z) for (int x = 0; x < 16; ++x) {
-            for (int y = 0; y < shape.height; ++y) {
+        constexpr int side = 16 / stride;
+        std::vector<double> out(side * side * (shape.height / stride));
+        for (int z = 0; z < 16; z += stride) for (int x = 0; x < 16; x += stride) {
+            for (int y = 0; y < shape.height; y += stride) {
                 const Position at{origin.x + x, origin.y + y, origin.z + z};
                 for (int i : blocks) {
                     const auto& step = steps[i];
@@ -213,7 +215,7 @@ struct SpatialDensity::Plan {
                     registers[i] = step.op == Op::grid ? samples[step.resource].at(x, y, z)
                                                        : value(step, at, registers);
                 }
-                out[(y * 16 + z) * 16 + x] = registers[root];
+                out[(y / stride * side + z / stride) * side + x / stride] = registers[root];
             }
         }
         return out;
@@ -460,7 +462,11 @@ bool SpatialDensity::uses_noise() const noexcept {
 }
 
 std::vector<double> SpatialDensity::column(contracts::ChunkPos pos) const {
-    return plan_->evaluate(pos);
+    return plan_->evaluate<1>(pos);
+}
+
+std::vector<double> SpatialDensity::quart_column(contracts::ChunkPos pos) const {
+    return plan_->evaluate<4>(pos);
 }
 
 } // namespace circuit::server

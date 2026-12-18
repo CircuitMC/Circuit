@@ -54,6 +54,13 @@ const SectionLight& uncomputed_light();
 // a column's light (not computed), every section has full sky light.
 void write_light(protocol::Writer& w, const ColumnLight* light, WorldShape shape, std::span<const std::int32_t> sections);
 
+// Encode a block container followed by a 4x4x4 biome container. A null
+// block section is empty and can still have any combination of biomes.
+void encode_block_states(protocol::Writer& w, const std::array<std::int32_t, 4096>* states,
+                         std::int32_t state_bits_direct, bool length_prefixed, std::int32_t non_air_blocks);
+void encode_biomes(protocol::Writer& w, std::span<const std::int32_t, 64> ids,
+                   std::int32_t registry_size, bool length_prefixed);
+
 // Section data of one 16x16x16 section as sent in chunk packets (block count,
 // block states, biomes), exposed for tests. The block count excludes every
 // kind of air; without `non_air_blocks` it counts the states other than 0.

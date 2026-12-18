@@ -71,6 +71,7 @@ void serve(const Config& config, bool read_console) {
         .hide_online_players = config.hide_online_players,
         .flat_biome = world.flat_biome(),
         .void_preset = world.void_preset(),
+        .biomes = world.biomes(),
         .hashed_seed = world.hashed_seed(),
         .allow_flight = config.allow_flight,
         .local_seed = config.allow_local_commands ? std::optional{world.seed()} : std::nullopt,
