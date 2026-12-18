@@ -282,6 +282,9 @@ bool each_candidate(const Selector& selector, const CommandPlayer* source,
     }
     for (const auto& player : players) {
         if (selector.self && (!source || player.key != source->key)) continue;
+        // Explicit coordinates, boxes and distance restrict the search
+        // to the execution world. A plain name or @a stays global.
+        if (source && (selector.shifted() || selector.distance) && player.dimension != source->dimension) continue;
         if (!selector.name.empty() && player.name != selector.name) continue;
         if (selector.mode && player.game_mode != *selector.mode) continue;
         if (std::ranges::find(selector.excluded_names, player.name) != selector.excluded_names.end() ||
@@ -391,7 +394,7 @@ PlayerTargetHints player_target_hints(std::string_view token) {
 std::expected<std::vector<const CommandPlayer*>, std::string_view> match_player_selector(
     std::string_view token, std::optional<contracts::PlayerKey> actor, std::span<const CommandPlayer> players,
     bool multiple, bool allow_position, std::optional<contracts::Vec3> origin,
-    const gameplay::Scoreboard* scores, SelectorReadiness readiness) {
+    const gameplay::Scoreboard* scores, SelectorReadiness readiness, std::optional<contracts::DimensionId> dimension) {
     const auto selector = selector_for(token, multiple);
     if (!selector) return std::unexpected("Invalid player selector.");
     std::optional<CommandPlayer> source;
@@ -402,6 +405,7 @@ std::expected<std::vector<const CommandPlayer*>, std::string_view> match_player_
         if (token == "@p" && !origin && allow_position) return std::vector{&*it};
         source = *it;
         if (origin) source->position = *origin;
+        if (dimension) source->dimension = *dimension;
     }
     if (selector->self && !source) return std::unexpected("Missing selector actor.");
     const bool settled = origin.has_value() || readiness == SelectorReadiness::settled;
@@ -489,7 +493,7 @@ bool valid_player_selector(std::string_view token, bool multiple) {
 std::vector<std::string_view> select_player_names(
     std::string_view token, std::string_view sender, std::span<const CommandPlayer> players,
     bool multiple, bool allow_position, std::optional<contracts::Vec3> origin,
-    const gameplay::Scoreboard* scores) {
+    const gameplay::Scoreboard* scores, std::optional<contracts::DimensionId> dimension) {
     // Preserve the authenticated spelling even when another player
     // connected earlier under a different capitalization.
     std::optional<contracts::PlayerKey> actor;
@@ -498,7 +502,8 @@ std::vector<std::string_view> select_player_names(
         if (it == players.end()) return {};
         actor = it->key;
     }
-    const auto matches = match_player_selector(token, actor, players, multiple, allow_position, origin, scores);
+    const auto matches = match_player_selector(token, actor, players, multiple, allow_position, origin, scores,
+                                               SelectorReadiness::current, dimension);
     if (!matches) return {};
     std::vector<std::string_view> names;
     names.reserve(matches->size());
@@ -514,7 +519,7 @@ bool valid_execution_target(std::string_view token, bool existence) {
 std::expected<const CommandPlayer*, std::string_view> execution_player(
     std::string_view token, std::string_view actor, std::span<const CommandPlayer> players,
     bool existence, bool allow_position, std::optional<contracts::Vec3> origin,
-    const gameplay::Scoreboard* scores) {
+    const gameplay::Scoreboard* scores, std::optional<contracts::DimensionId> dimension) {
     const auto current = std::ranges::find(players, actor, &CommandPlayer::name);
     if (actor.empty() || current == players.end()) return std::unexpected("Execution requires an online player.");
     if (!token.starts_with('@')) {
@@ -528,6 +533,7 @@ std::expected<const CommandPlayer*, std::string_view> execution_player(
     if (!selector->scores.empty() && !scores) return std::unexpected("A settled scoreboard is required.");
     CommandPlayer source = *current;
     if (origin) source.position = *origin;
+    if (dimension) source.dimension = *dimension;
     if (!contracts::finite(source.position)) return std::unexpected("Invalid execution position.");
     if (selector->spatial() && (!allow_position || (!origin && !current->positioned)))
         return std::unexpected("Wait for a settled selector origin.");

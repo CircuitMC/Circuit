@@ -24,6 +24,9 @@ struct SpawnAnimal {
     // Controlled white sheep (74) and chickens (75) use distinct tags.
     // Both are zero-speed, persistent adults with gravity disabled.
     bool controlled_livestock{};
+    // Tags 76 and 77 create adult sheep and chickens with their normal
+    // movement attribute. A zero-speed override is a different input.
+    bool mobile_livestock{};
     bool operator==(const SpawnAnimal&) const = default;
 };
 

@@ -149,6 +149,7 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
+    if (c.mobile_livestock) return std::unexpected(ErrorCode::invalid_argument);
     if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
         return std::unexpected(ErrorCode::out_of_bounds);
     if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());
@@ -425,7 +426,7 @@ Plan feed_animal(RuleContext& ctx, contracts::PlayerKey player, const AnimalCont
         // A born adult gets its first route only through successful
         // feeding. Aging, reading a save, and growth feeds keep origin 2.
         if (target.kind == EntityKind::cow && next.activity.origin == animal::CowOrigin::born &&
-            animal::can_place_mobile_cow(ctx, start))
+            !next.injury.active() && animal::can_place_mobile_cow(ctx, start))
             next.activity.origin = animal::CowOrigin::walking_born;
     }
     const bool consume = contact.inventory.avatar->game_mode == 0;

@@ -269,6 +269,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
     const auto root = text.substr(0, text.find(' '));
+    if (config_.command_help && (root == "list" || root == "help")) return directory_command(sender, text, out);
     if (scores_ && root == "scoreboard") return score_command(sender.id, text, out);
     if (scores_ && root == "bossbar") return bar_command(sender, text, out);
     if (root == "title" || root == "tellraw") return component_command(sender, text, out);

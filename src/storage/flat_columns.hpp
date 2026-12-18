@@ -6,13 +6,15 @@
 
 namespace circuit::storage::detail {
 
-// Version 8 supplements a v5 or v6 tree with the exact observed canopy
+// Versions 8 and 10 supplement a v5 or v6 tree with the observed canopy
 // and pending block updates. Absent leaves are explicit air, never inferred.
 struct LeafOverlay {
     static constexpr std::size_t limit = std::size_t{1} << 18;
     decltype(gameplay::LevelDump::blocks) blocks;
     decltype(gameplay::LevelDump::ticks) ticks;
     std::vector<contracts::BlockPos> missing;
+    // At least one change is in a column with no scheduled jobs.
+    bool settled{};
 };
 
 // Generations 3 through 6 are self-contained. Version 7 additionally

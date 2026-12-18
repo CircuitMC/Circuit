@@ -29,8 +29,11 @@ constexpr std::int32_t boss_order_format = 70;
 constexpr std::int32_t sheep_activity_format = 71;
 constexpr std::int32_t chicken_activity_format = 72;
 constexpr std::int32_t nether_items_format = 73;
+constexpr std::int32_t animal_injuries_format = 74;
 constexpr std::int32_t column_biomes_format = 75;
+constexpr std::int32_t walking_injuries_format = 76;
 constexpr std::int32_t avatar_travel_format = 77;
+constexpr std::int32_t walking_flock_format = 78;
 
 // Version gates use the base beneath the optional markers.
 // Migration proofs must match the outermost version.
@@ -54,16 +57,22 @@ struct CheckpointFormat {
     bool sheep_activity{};
     bool chicken_activity{};
     bool nether_items{};
+    bool animal_injuries{};
     bool column_biomes{};
+    bool walking_injuries{};
     bool avatar_travel{};
+    bool walking_flock{};
     [[nodiscard]] bool extended() const {
         return rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding
             || item_portals || cow_activity || item_no_gravity || item_return || tick_targets || scoreboard || bossbars || mobile_cows
-            || boss_order || sheep_activity || chicken_activity || nether_items || column_biomes || avatar_travel;
+            || boss_order || sheep_activity || chicken_activity || nether_items || animal_injuries || column_biomes || walking_injuries || avatar_travel || walking_flock;
     }
     [[nodiscard]] std::int32_t wire() const {
+        if (walking_flock) return walking_flock_format;
         if (avatar_travel) return avatar_travel_format;
+        if (walking_injuries) return walking_injuries_format;
         if (column_biomes) return column_biomes_format;
+        if (animal_injuries) return animal_injuries_format;
         if (nether_items) return nether_items_format;
         if (chicken_activity) return chicken_activity_format;
         if (sheep_activity) return sheep_activity_format;
@@ -84,6 +93,9 @@ struct CheckpointFormat {
         return rotations ? rotation_format : base;
     }
     [[nodiscard]] bool valid() const {
+        if (animal_injuries && !cow_activity && !sheep_activity && !chicken_activity) return false;
+        if (walking_flock && !sheep_activity && !chicken_activity) return false;
+        if (walking_injuries && !mobile_cows) return false;
         if (mobile_cows && !cow_activity) return false;
         if ((item_return || nether_items) && !item_portals) return false;
         if ((feeding || cow_activity || sheep_activity || chicken_activity) && !animals) return false;

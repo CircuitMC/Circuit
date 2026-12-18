@@ -22,6 +22,7 @@ namespace circuit::server { struct ServerData; }
 namespace circuit::view {
 
 struct AvatarView;
+struct CommandHelp;
 namespace ignition { struct Groups; }
 enum class HudCommands { disabled, basic, with_completions, with_queries };
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
@@ -29,7 +30,7 @@ enum class HudCommands { disabled, basic, with_completions, with_queries };
                                             bool include_targets = false, bool include_scores = false,
                                             HudCommands hud = HudCommands::disabled, bool include_experience_and_kill = false);
 
-// Overworld play sessions owned by the simulation thread. The caller owns
+// Play sessions owned by the simulation thread. The caller owns
 // the command queue, chooses when to advance, and flushes the outbox.
 class Sessions {
 public:
@@ -80,6 +81,7 @@ public:
         float spawn_angle{};
         // Only a host with a trusted, attached console supplies a reply sink.
         std::function<void(std::string_view)> console_reply{};
+        std::shared_ptr<const CommandHelp> command_help{};
     };
 
     struct Ticking {
@@ -167,9 +169,14 @@ public:
     bool pickup(net::ConnId id, const gameplay::Entity& entity);
 
 private:
+    friend struct SessionViewProbe;
     std::uint64_t consume(net::Inbox&, net::Outbox&, const Dispatch&, Clock::time_point, const runtime::Engine*);
     void join(net::ConnId id, net::JoinRequest request, net::Outbox& out, const runtime::Engine* engine);
     [[nodiscard]] bool avatars() const { return contracts::has_player_rules(bundle_.rules->id); }
+    [[nodiscard]] bool projects(contracts::DimensionId dimension) const {
+        return dimension == contracts::DimensionId::overworld ||
+               (bundle_.rules->id == contracts::portal_rules && config_.chunk_projection == ChunkProjection::current);
+    }
     [[nodiscard]] bool offline_roster(const Player& player) const {
         return avatars() && config_.chunk_projection == ChunkProjection::current &&
                !player.verified && player.profile.properties.empty();
@@ -187,6 +194,9 @@ private:
     bool grounded_departure(const runtime::Engine&, const AvatarView&) const;
     static bool flight_expired(AvatarView&, const gameplay::PlayerAvatar&);
     bool relocate_camera(Player& player, contracts::Vec3 accepted);
+    // A cross-world notification follows an accepted engine transition.
+    // The caller owns the ticket change and the client's respawn packet.
+    bool relocate_camera(Player& player, contracts::Vec3 accepted, contracts::DimensionId destination);
     void leave(net::ConnId id, net::Outbox& out);
     bool chat(Player&, const server::Intent&, net::Outbox&);
     static protocol::nbt::Tag display_name(const Player&, bool modern);
@@ -194,6 +204,7 @@ private:
     void difficulty_command(const Player&, std::string_view input, net::Outbox&);
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
+    void directory_command(const Player&, std::string_view text, net::Outbox&) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
     struct BarCompletion {
         std::int32_t transaction, start;
@@ -242,6 +253,7 @@ private:
 
     struct Window {
         std::int32_t id{}, state{};
+        contracts::DimensionId dimension;
         contracts::BlockPos pos;
         std::int32_t menu{};
         std::vector<contracts::BlockPos> parts;
@@ -317,6 +329,7 @@ private:
         std::optional<contracts::Tick> levelup{};
         std::map<net::ConnId, std::int32_t> others{};
         struct Dig {
+            contracts::DimensionId dimension;
             contracts::BlockPos at;
             contracts::Tick start;
             bool delayed{};
@@ -430,7 +443,7 @@ private:
         std::uint64_t root;
         bool first;
     };
-    using InteractionUpdates = std::map<contracts::BlockPos, InteractionUpdate>;
+    using InteractionUpdates = std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, InteractionUpdate>;
     [[nodiscard]] InteractionUpdates interaction_updates(const runtime::Engine& engine, const ignition::Groups& groups) const;
     void predictions(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
                      InteractionUpdates& interactions, ignition::Groups& groups);
@@ -447,9 +460,10 @@ private:
     void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                  std::span<const PistonAction> pistons);
     void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
-                std::vector<PistonAction>& pistons, const InteractionUpdates& interactions, const ignition::Groups& groups);
-    void relocate(net::ConnId id, contracts::Vec3 previous, std::optional<contracts::Vec3> next);
-    [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance) const;
+                std::vector<PistonAction>& pistons);
+    void relocate(const Player&, std::optional<contracts::ChunkKey> next);
+    [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance,
+        contracts::DimensionId dimension = contracts::DimensionId::overworld) const;
     [[nodiscard]] server::WireStack stack(const contracts::ItemStack& item) const;
     [[nodiscard]] const server::BlockPalette& palette();
 
@@ -481,7 +495,9 @@ private:
     std::map<net::ConnId, Client> clients_;
     std::set<net::ConnId> moved_;
     std::map<net::ConnId, std::set<net::ConnId>> followers_;
-    std::map<contracts::ChunkPos, std::set<net::ConnId>> cameras_;
+    std::map<contracts::ChunkKey, std::set<net::ConnId>> cameras_;
+    std::map<net::ConnId, std::vector<std::int32_t>> departed_;
+    std::set<net::ConnId> changed_world_;
     std::map<std::uint64_t, Action> actions_;
     std::vector<MotionReport> reports_;
     // One receipt per consecutive admission range. Only the initiating
@@ -501,7 +517,7 @@ private:
     void mode_result(const PlayerNotice&, net::Outbox&);
     std::deque<PlayerNotice> player_notices_;
     bool defer_modes_{};
-    using BlockKey = std::tuple<contracts::BlockPos, std::uint64_t, std::uint64_t>;
+    using BlockKey = std::tuple<contracts::DimensionId, contracts::BlockPos, std::uint64_t, std::uint64_t>;
     std::map<BlockKey, std::deque<std::uint8_t>> queued_;
     // A frozen tick may leave a score write pending across many turns.
     static constexpr std::size_t score_reply_limit = 4096;

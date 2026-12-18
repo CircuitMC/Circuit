@@ -40,7 +40,7 @@ std::optional<Direction> movement(std::span<const TraceRecord> root) {
     const bool pull = event.b == gameplay::piston_event::retract;
     if (!pull && event.b != gameplay::piston_event::extend) return {};
     for (const auto& write : root) {
-        if (write.kind != TraceKind::block_changed || write.pos != event.pos || write.dimension != level) continue;
+        if (write.kind != TraceKind::block_changed || write.pos != event.pos || write.dimension != event.dimension) continue;
         const auto before = gameplay::BlockState::decode(static_cast<std::uint32_t>(write.a));
         if (!before) continue;
         const auto facing = before->facing();
@@ -95,10 +95,10 @@ void order_slots(std::span<const runtime::ChangeFeed::Block*> cells) {
 // inside it. A collapse follows its support and first destruction writes.
 void order_section(std::span<const runtime::ChangeFeed::Block*> cells, const ignition::Groups& groups) {
     using Cell = const runtime::ChangeFeed::Block*;
-    if (std::ranges::all_of(cells, [&](Cell cell) { return groups.writes.at(cell->pos).opening; }))
+    if (std::ranges::all_of(cells, [&](Cell cell) { return groups.writes.at({cell->level, cell->pos}).opening; }))
         std::ranges::sort(cells, {}, [](Cell cell) { return std::tuple{cell->pos.z, cell->pos.y, cell->pos.x}; });
     else
-        std::ranges::sort(cells, {}, [&](Cell cell) { return groups.writes.at(cell->pos).first; });
+        std::ranges::sort(cells, {}, [&](Cell cell) { return groups.writes.at({cell->level, cell->pos}).first; });
 
     order_slots(cells);
 }
@@ -120,7 +120,10 @@ const server::BlockPalette& Sessions::palette() {
 }
 
 void Sessions::correct(const runtime::Engine& engine, net::Outbox& out, ConnId to, BlockPos at) {
-    if (!gameplay::in_world(bundle_, at) || !view_.columns().watching(to, {level, chunk_of(at)})) return;
+    const auto* player = find(to);
+    if (!player || !gameplay::in_world(bundle_.shape(player->dimension), at)) return;
+    const auto level = player->dimension;
+    if (!view_.columns().watching(to, {level, chunk_of(at)})) return;
     if (const auto state = engine.block(level, at)) out.send(to, wire_.block_update(wire_pos(at), palette().wire(*state)));
 }
 
@@ -132,21 +135,22 @@ void Sessions::short_pulses(const runtime::Engine& engine, std::span<PistonActio
         std::optional<std::size_t> vacated;
     };
     const std::span events{engine.events()};
-    std::map<BlockPos, Load> loads;
+    std::map<ignition::Position, Load> loads;
     std::size_t last{};
     for (const auto& action : actions) {
         if (action.code != gameplay::piston_event::retract) continue;
         last = action.event;
-        loads.try_emplace(events[last].pos.relative(action.facing, 2));
+        loads.try_emplace({events[last].dimension, events[last].pos.relative(action.facing, 2)});
     }
     // A previously saved column can be loaded again before block events.
     // Check present access, but take motion from the start of the tick.
     for (auto it = loads.begin(); it != loads.end();) {
-        if (!engine.block(level, it->first)) {
+        const auto& [level, pos] = it->first;
+        if (!engine.block(level, pos)) {
             it = loads.erase(it);
             continue;
         }
-        const auto motion = engine.piston_motion_at_start(level, it->first);
+        const auto motion = engine.piston_motion_at_start(level, pos);
         if (motion && motion->extending && !motion->source) it->second.facing = motion->facing;
         ++it;
     }
@@ -157,13 +161,14 @@ void Sessions::short_pulses(const runtime::Engine& engine, std::span<PistonActio
         // write restores the same block state.
         while (next < action.event) {
             const auto& w = events[next++];
-            if (w.kind != TraceKind::block_changed || w.dimension != level) continue;
-            if (auto it = loads.find(w.pos); it != loads.end()) it->second.facing.reset();
+            if (w.kind != TraceKind::block_changed) continue;
+            if (auto it = loads.find({w.dimension, w.pos}); it != loads.end()) it->second.facing.reset();
         }
         const auto& event = events[next];
+        const auto level = event.dimension;
         const auto facing = action.facing;
         if (action.code == gameplay::piston_event::retract) {
-            const auto it = loads.find(event.pos.relative(facing, 2));
+            const auto it = loads.find({level, event.pos.relative(facing, 2)});
             if (it != loads.end() && it->second.facing == facing) action.code = 2;
             if (next == last) break;
             continue;
@@ -175,7 +180,7 @@ void Sessions::short_pulses(const runtime::Engine& engine, std::span<PistonActio
         const bool sticky = event.a == static_cast<std::uint64_t>(gameplay::BlockType::sticky_piston);
         for (const auto& w : root) {
             if (w.kind != TraceKind::block_changed || w.dimension != level) continue;
-            const auto it = loads.find(w.pos.relative(facing));
+            const auto it = loads.find({level, w.pos.relative(facing)});
             if (it == loads.end()) continue;
             const auto before = gameplay::BlockState::decode(static_cast<std::uint32_t>(w.a));
             if (!before || before->is_air() || before->is(gameplay::BlockType::moving_piston)) continue;
@@ -184,7 +189,7 @@ void Sessions::short_pulses(const runtime::Engine& engine, std::span<PistonActio
         }
         for (const auto& w : root) {
             if (w.kind != TraceKind::block_changed || w.dimension != level) continue;
-            const auto it = loads.find(w.pos);
+            const auto it = loads.find({level, w.pos});
             if (it == loads.end()) continue;
             it->second.facing.reset();
             if (w.pos != head && it->second.vacated == next && w.b == gameplay::blocks::moving_piston(facing, false).raw())
@@ -195,7 +200,10 @@ void Sessions::short_pulses(const runtime::Engine& engine, std::span<PistonActio
 }
 
 void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch,
-                      std::vector<PistonAction>& pistons, const InteractionUpdates& interactions, const ignition::Groups& groups) {
+                      std::vector<PistonAction>& pistons) {
+    ignition::Groups groups;
+    InteractionUpdates interactions;
+    predictions(engine, out, batch, interactions, groups);
     const auto beacon = [&](BlockPos pos, int levels) {
         auto tag = protocol::nbt::Tag::compound();
         tag.set("Levels", protocol::nbt::Tag::int_(levels));
@@ -209,8 +217,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     if (published_ == engine.time()) return;
     // Newly introduced columns already contain the final blocks and have
     // just received any separately encoded beacon data.
-    const auto old = [&](BlockPos at) {
-        const ChunkKey column{level, chunk_of(at)};
+    const auto old = [&](ChunkKey column) {
         auto ids = view_.columns().watchers(column);
         if (auto sent = batch.delivered.find(column); sent != batch.delivered.end())
             std::erase_if(ids, [&](auto id) { return sent->second.contains(id); });
@@ -218,15 +225,15 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     };
     // Keep only the last writer of each affected cell. The ordered event
     // stream survives even when the initial and final blocks are identical.
-    std::map<BlockPos, PistonWrite> writes;
+    std::map<ignition::Position, PistonWrite> writes;
     if (avatars()) {
         const std::span events{engine.events()};
         const auto begin = std::ranges::lower_bound(events, std::pair{std::uint8_t{0}, Phase::block_events}, {},
             [](const auto& e) { return std::pair{e.key.level, e.key.phase}; });
         for (std::size_t i = begin - events.begin(); i < events.size();) {
             const auto& e = events[i];
-            if (e.key.level != static_cast<std::uint8_t>(level)) break;
-            if (e.dimension != level) { ++i; continue; }
+            const auto level = e.dimension;
+            if (e.key.level != static_cast<std::uint8_t>(level) || !projects(level)) { ++i; continue; }
             if (e.kind == TraceKind::block_event_executed && e.key.phase == Phase::block_events) {
                 const auto root = event_root(events.subspan(i));
                 if (const auto facing = movement(root)) {
@@ -241,16 +248,16 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                     }
                     for (const auto& w : root) {
                         if (w.kind != TraceKind::block_changed || w.dimension != level) continue;
-                        if (affected.contains(w.pos)) writes[w.pos] = {action, w.b};
-                        else writes.erase(w.pos);
+                        if (affected.contains(w.pos)) writes[{level, w.pos}] = {action, w.b};
+                        else writes.erase({level, w.pos});
                     }
                     i += root.size();
                     continue;
                 }
             }
             if (e.kind == TraceKind::block_changed) {
-                if (e.key.phase == Phase::block_entities && moving(e.a) && !moving(e.b)) writes[e.pos] = {{}, e.b};
-                else writes.erase(e.pos);
+                if (e.key.phase == Phase::block_entities && moving(e.a) && !moving(e.b)) writes[{level, e.pos}] = {{}, e.b};
+                else writes.erase({level, e.pos});
             }
             ++i;
         }
@@ -264,15 +271,16 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     // One fill can exceed the per-peer frame limit even though all its
     // changes fit in a few section packets. Keep the ordered single-block
     // stream for small ticks. G12 gives each position's final state once.
-    using Section = std::tuple<std::optional<std::size_t>, std::optional<std::size_t>, std::optional<std::uint64_t>, ChunkPos, std::int32_t>;
+    using Section = std::tuple<std::optional<std::size_t>, std::optional<std::size_t>, std::optional<std::uint64_t>, ChunkKey, std::int32_t>;
     std::map<Section, std::vector<const runtime::ChangeFeed::Block*>> sections;
     const auto& blocks = engine.changes().blocks;
     constexpr auto section_volume = 16 * 16 * 16;
     for (const auto& change : blocks) {
-        if (change.level != level) continue;
-        if (!interactions.empty() && interactions.contains(change.pos)) continue;
+        if (!projects(change.level)) continue;
+        const ignition::Position at{change.level, change.pos};
+        if (!interactions.empty() && interactions.contains(at)) continue;
         std::optional<std::size_t> action;
-        const auto it = writes.find(change.pos);
+        const auto it = writes.find(at);
         const bool affected = it != writes.end() && it->second.state == change.state.raw();
         if (affected) {
             action = it->second.action;
@@ -280,14 +288,14 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         }
         std::optional<std::size_t> flame;
         if (!affected && !groups.writes.empty()) {
-            const auto hit = groups.writes.find(change.pos);
+            const auto hit = groups.writes.find(at);
             if (hit != groups.writes.end() && hit->second.state == change.state.raw()) flame = hit->second.root;
         }
         if (blocks.size() >= section_volume || (affected && !action) || flame) {
-            sections[{action, flame, {}, chunk_of(change.pos), change.pos.y >> 4}].push_back(&change);
+            sections[{action, flame, {}, {change.level, chunk_of(change.pos)}, change.pos.y >> 4}].push_back(&change);
             continue;
         }
-        auto ids = old(change.pos);
+        auto ids = old({change.level, chunk_of(change.pos)});
         if (ids.empty()) continue;
         protocol::Writer packet;
         wire_.block_update(packet, wire_pos(change.pos), palette().wire(change.state));
@@ -297,22 +305,25 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     // same command. Such cells are absent from the net change feed. The
     // destruction record and both writes must still belong to this root.
     std::vector<runtime::ChangeFeed::Block> recreated;
-    for (const auto& [pos, write] : groups.writes) {
-        if (!write.reopened || std::ranges::binary_search(blocks, std::pair{level, pos}, {},
+    for (const auto& [at, write] : groups.writes) {
+        const auto& [level, pos] = at;
+        if (!write.reopened || std::ranges::binary_search(blocks, at, {},
                 [](const auto& b) { return std::pair{b.level, b.pos}; })) continue;
         const auto state = engine.block(level, pos);
         if (state && state->raw() == write.state) recreated.push_back({level, pos, *state});
     }
     for (const auto& cell : recreated) {
-        const auto root = groups.writes.at(cell.pos).root;
-        sections[{{}, root, {}, chunk_of(cell.pos), cell.pos.y >> 4}].push_back(&cell);
+        const auto root = groups.writes.at({cell.level, cell.pos}).root;
+        sections[{{}, root, {}, {cell.level, chunk_of(cell.pos)}, cell.pos.y >> 4}].push_back(&cell);
     }
-    for (const auto& [pos, update] : interactions) {
-        sections[{std::nullopt, {}, update.root, chunk_of(pos), pos.y >> 4}].push_back(&update.block);
+    for (const auto& [at, update] : interactions) {
+        const auto& [level, pos] = at;
+        sections[{std::nullopt, {}, update.root, {level, chunk_of(pos)}, pos.y >> 4}].push_back(&update.block);
     }
     for (auto& [section, changes] : sections) {
-        const auto& [action, flame, interaction, column, y] = section;
-        auto ids = old(chunk_origin(column, y * 16));
+        const auto& [action, flame, interaction, key, y] = section;
+        const auto column = key.pos;
+        auto ids = old(key);
         if (ids.empty()) continue;
         // Two or more arrivals in the same section share an update.
         if ((interaction || blocks.size() < section_volume) && changes.size() == 1) {
@@ -322,7 +333,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         }
         if (flame) order_section(changes, groups);
         if (interaction && changes.size() == 2) {
-            if (!interactions.at(changes.front()->pos).first) std::swap(changes.front(), changes.back());
+            if (!interactions.at({key.dimension, changes.front()->pos}).first) std::swap(changes.front(), changes.back());
             order_slots(changes);
         }
         // Signed section coordinates use 22, 22 and 20 bits in XZY order.
@@ -342,17 +353,17 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     if (avatars()) {
         if (engine.changes().block_entities.empty()) return;
         for (const auto& change : engine.changes().blocks) {
-            if (change.level != level || !change.state.is(gameplay::BlockType::beacon)) continue;
-            const auto ids = old(change.pos);
+            if (!projects(change.level) || !change.state.is(gameplay::BlockType::beacon)) continue;
+            const auto ids = old({change.level, chunk_of(change.pos)});
             if (ids.empty()) continue;
-            const auto entity = engine.block_entity(level, change.pos);
+            const auto entity = engine.block_entity(change.level, change.pos);
             if (entity && *entity) out.send(ids, beacon(change.pos, (*entity)->levels));
         }
         return;
     }
     for (const auto& [dimension, pos] : engine.changes().block_entities) {
         if (dimension != level) continue;
-        const auto ids = old(pos);
+        const auto ids = old({dimension, chunk_of(pos)});
         if (ids.empty()) continue;
         const auto entity = engine.block_entity(level, pos);
         if (entity && *entity && (*entity)->kind == gameplay::BlockType::beacon)
@@ -361,21 +372,26 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
 }
 
 void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& out) {
+    for (const auto& [id, removed] : departed_) out.send(id, wire_.remove_entities(removed));
+    departed_.clear();
+    for (auto id : changed_world_) retire_waypoints(players_.at(id), true, out);
+    changed_world_.clear();
     // Revisit only a changed camera's columns and the old and new
     // recipients of a moved player. No all-player pair scan.
     std::map<ConnId, std::set<ConnId>> pending;
-    const auto introduce = [&](ConnId viewer, ChunkPos at) {
+    const auto introduce = [&](ConnId viewer, ChunkKey at) {
         if (auto it = cameras_.find(at); it != cameras_.end())
             pending[viewer].insert(it->second.begin(), it->second.end());
     };
     for (const auto& [column, ids] : batch.delivered)
-        for (auto id : ids) introduce(id, column.pos);
+        for (auto id : ids) introduce(id, column);
     for (auto subject : moved_) {
-        const auto at = chunk_of(block_of(players_.at(subject).position));
-        for (auto id : view_.columns().watchers({level, at})) pending[id].insert(subject);
-        const int radius = players_.at(subject).view_distance + 1;
+        const auto& player = players_.at(subject);
+        const auto at = chunk_of(block_of(player.position));
+        for (auto id : view_.columns().watchers({player.dimension, at})) pending[id].insert(subject);
+        const int radius = player.view_distance + 1;
         for (int x = -radius; x <= radius; ++x)
-            for (int z = -radius; z <= radius; ++z) introduce(subject, {at.x + x, at.z + z});
+            for (int z = -radius; z <= radius; ++z) introduce(subject, {player.dimension, {at.x + x, at.z + z}});
     }
     for (auto id : moved_) {
         if (auto it = followers_.find(id); it != followers_.end())
@@ -406,9 +422,10 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
         const auto outside = [&](const Player& p, const Client& peer) {
             const auto dx = p.position.x - viewer.position.x, dz = p.position.z - viewer.position.z;
             const double limit = config_.tracking_distance;
-            return (peer.avatar && peer.avatar->dead_ticks == 20) || (client.avatar && client.avatar->dead_ticks == 20) ||
+            return p.dimension != viewer.dimension || (peer.avatar && peer.avatar->dead_ticks == 20) ||
+                   (client.avatar && client.avatar->dead_ticks == 20) ||
                    (p.profile.game_mode == 3 && viewer.profile.game_mode != 3) ||
-                   dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {level, chunk_of(block_of(p.position))});
+                   dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {p.dimension, chunk_of(block_of(p.position))});
         };
         // A reused connection slot can reverse body and roster order. Send
         // only a prefix of this viewer's changes, leaving all body packets
@@ -611,10 +628,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     PickupRemovals after_slots;
     std::vector<PistonAction> pistons;
     view_.publish(engine, out, [&](const auto& batch) {
-        ignition::Groups groups;
-        InteractionUpdates interactions;
-        predictions(engine, out, batch, interactions, groups);
-        blocks(engine, out, batch, pistons, interactions, groups);
+        blocks(engine, out, batch, pistons);
         participants(batch, out);
     }, [&] {
         if (!advanced) {

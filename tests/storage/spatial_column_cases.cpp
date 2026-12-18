@@ -291,4 +291,50 @@ CIRCUIT_TEST("per-column biome palettes reject the wrong dimension, truncated in
         require(threw, "a volume carries its dimension");
     }
 }
+
+CIRCUIT_TEST("spatial forests omit original terrain, retain a single seam edit and authenticate the canopy on restart") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto make = [&](std::string leaves = "minecraft:oak_leaves") {
+            return Terrain::with_trees(b, field(id), {"minecraft:birch_log", std::move(leaves), 5, 2, 3}).value();
+        };
+        const auto wooded = make();
+        FlatColumns policy;
+        policy.terrain = wooded;
+        auto c = sample(id);
+        c.rules_id = portal_rules;
+        auto& level = c.state.level(primary);
+        level.blocks.clear();
+        for (const auto& chunk : level.chunks) {
+            const auto cells = wooded->column(chunk.pos);
+            const auto origin = chunk_origin(chunk.pos, -64);
+            for (int i = 0; i < 384 * 256; ++i) {
+                if (!cells[i]) continue;
+                const BlockPos p{origin.x + i % 16, origin.y + i / 256, origin.z + i / 16 % 16};
+                level.blocks.emplace_back(p, wooded->palette()[cells[i]].raw());
+            }
+        }
+        canonicalize(c.state);
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        const auto initial = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+        require(initial.columns.empty() && initial.bytes.at(7) == std::byte{7}, "all original terrain regenerates");
+        constexpr BlockPos edit{-1, 8, 0};
+        require(!state_at(c.state, edit).is_air(), "a crown from the other side of zero");
+        for (auto& [p, raw] : level.blocks)
+            if (p == edit) raw = blocks::glass().raw();
+        const auto mixed = stage_columns(disk, root, 2, c, {}, nullptr, damaged, policy).value();
+        require(mixed.columns.size() == 1 && mixed.columns.contains({primary, {-1, 0}}), "one edited column");
+        const auto restore = [&](Terrain::Handle current) {
+            bool unsupported{};
+            ColumnIndex index;
+            return load_columns(disk, root, 2, mixed.bytes, saving_format(c).value().base, index, unsupported,
+                                damaged, [&](const auto&) { return current; });
+        };
+        require(!restore(field(id)) && !restore(make("minecraft:birch_leaves")), "wrong vegetation cannot reopen compact terrain");
+        const auto restored = restore(make()).value();
+        require(restored == c && state_at(restored.state, edit) == blocks::glass() && damaged.empty(),
+                "independent generation and storage agree on the seam");
+    }
+}
 } // namespace

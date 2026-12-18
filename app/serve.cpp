@@ -5,6 +5,7 @@
 #include "world.hpp"
 #include "../src/net/server.hpp"
 #include "../src/view/sessions.hpp"
+#include "../src/view/command_help.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cmath>
@@ -48,6 +49,8 @@ void serve(const Config& config, bool read_console) {
     auto out = server.outbox();
     world.start();
     auto& engine = world.engine();
+    const auto menu = config.allow_local_commands
+        ? view::operator_menu(bundle, config.difficulty, config.player_rules) : view::OperatorMenu{};
     Sessions::Config options{
         .max_players = config.players,
         .view_distance = config.view,
@@ -63,10 +66,7 @@ void serve(const Config& config, bool read_console) {
         .entity_occupied = [&](protocol::Uuid uuid) { return world.entity_occupied(uuid); },
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
-        .local_command_tree = config.allow_local_commands
-                                  ? out->share(view::local_command_tree(bundle, config.difficulty, true, config.player_rules,
-                                                                          true, view::HudCommands::with_queries, config.player_rules))
-                                  : net::Frame{},
+        .local_command_tree = config.allow_local_commands ? out->share(menu.packet) : net::Frame{},
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,
         .flat_biome = world.flat_biome(),
@@ -78,6 +78,7 @@ void serve(const Config& config, bool read_console) {
         .local_seed = config.allow_local_commands ? std::optional{world.seed()} : std::nullopt,
         .motd = config.motd,
         .spawn_angle = world.spawn_angle(),
+        .command_help = menu.help,
     };
     if (read_console) options.console_reply = [](std::string_view text) { std::cout << text << std::endl; };
     Sessions sessions(bundle, std::move(options), world.commands());

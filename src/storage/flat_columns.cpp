@@ -109,7 +109,7 @@ bool leaf_ticks(const LevelDump& column, int base) {
 // A sparse checkpoint in the generation header is only an overlay.
 // Its ticks cannot target a file-backed column or an ungenerated cell.
 Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafOverlay& overlay) {
-    if (overlay.ticks.empty() || overlay.ticks.size() > max_leaf_entries ||
+    if ((!overlay.settled && overlay.ticks.empty()) || overlay.ticks.size() > max_leaf_entries ||
         overlay.blocks.size() > max_leaf_entries || overlay.missing.size() > max_leaf_entries)
         return std::unexpected("invalid leaf overlay size");
     struct Change {
@@ -124,15 +124,22 @@ Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafO
         if (!pending.emplace(pos, Change{&job}).second) return std::unexpected("duplicate leaf update");
         owners.insert(contracts::chunk_of(pos));
     }
+    // The version identifies whether any change lies outside the set
+    // of columns that own a tick. Validate all positions against the
+    // reconstructed cells below, including those with no tick owner.
+    bool settled = false;
     for (const auto& [pos, raw] : overlay.blocks) {
-        if (!raw || !owners.contains(contracts::chunk_of(pos)) || pending[pos].raw)
+        settled |= !owners.contains(contracts::chunk_of(pos));
+        if (!raw || pending[pos].raw)
             return std::unexpected("invalid leaf distance entry");
         pending[pos].raw = raw;
     }
     for (const auto& pos : overlay.missing) {
-        if (!owners.contains(contracts::chunk_of(pos)) || !pending.emplace(pos, Change{nullptr, 0, true}).second)
+        settled |= !owners.contains(contracts::chunk_of(pos));
+        if (!pending.emplace(pos, Change{nullptr, 0, true}).second)
             return std::unexpected("invalid or conflicting leaf removal");
     }
+    if (settled != overlay.settled) return std::unexpected("leaf overlay disagrees with scheduled columns");
     for (std::size_t i = first; i < level.blocks.size() && !pending.empty(); ++i) {
         auto& [pos, raw] = level.blocks[i];
         if (pos.y < base) continue;
@@ -559,7 +566,7 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
     const auto local_tree = grove_ ? grove_->generator.column(column.chunks.front().pos) : gameplay::FlatDecorations{};
     if (grove_ && local_tree.size() > grove_->bound) return false;
     const auto total = cells_ + local_tree.size();
-    if (column.blocks.size() > total || (!pending && column.blocks.size() != total)) return false;
+    if (column.blocks.size() > total || (!leaves && column.blocks.size() != total)) return false;
     const auto& pattern = grove_ ? local_tree : tree_;
     // Only an explicitly recorded leaf removal may compensate for a
     // missing cell. Holes in a row or trunk always require a full column.
@@ -571,7 +578,7 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
     const auto origin = contracts::chunk_origin(chunk);
     const auto gap = [&] {
         const auto& [local, state] = *decoration;
-        if (!pending || !same_leaf(state, state.raw())) return false;
+        if (!leaves || !same_leaf(state, state.raw())) return false;
         missing.push_back({origin.x + local.x, local.y, origin.z + local.z});
         ++decoration;
         return true;
@@ -588,7 +595,7 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
                 if (!gap()) return false;
             if (decoration == pattern.end() || decoration->first != local) return false;
             if (decoration->second.raw() != raw) {
-                if (!pending || !same_leaf(decoration->second, raw)) return false;
+                if (!leaves || !same_leaf(decoration->second, raw)) return false;
                 changed.emplace_back(pos, raw);
             }
             ++decoration;
@@ -599,10 +606,11 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
         if (!gap()) return false;
     if (missing.size() != total - column.blocks.size()) return false;
     // Only commit the overlay after the entire column has matched.
-    if (pending) {
-        if (leaves->blocks.size() > max_leaf_entries || changed.size() > max_leaf_entries - leaves->blocks.size() ||
+    if (pending || !changed.empty() || !missing.empty()) {
+        if (!leaves || leaves->blocks.size() > max_leaf_entries || changed.size() > max_leaf_entries - leaves->blocks.size() ||
             leaves->missing.size() > max_leaf_entries || missing.size() > max_leaf_entries - leaves->missing.size() ||
             !leaf_ticks(column, min_y_ + static_cast<int>(rows_.size()))) return false;
+        leaves->settled |= !pending;
         leaves->missing.insert(leaves->missing.end(), missing.begin(), missing.end());
         leaves->blocks.insert(leaves->blocks.end(), changed.begin(), changed.end());
         leaves->ticks.insert(leaves->ticks.end(), column.ticks.begin(), column.ticks.end());

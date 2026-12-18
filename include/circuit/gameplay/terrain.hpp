@@ -13,6 +13,7 @@
 #include <vector>
 
 namespace circuit::gameplay {
+struct FlatTree;
 
 // Initial overworld terrain. Resolve the release and material palette once.
 // The sampler must be a pure function of the column coordinates and its
@@ -29,6 +30,11 @@ public:
         const contracts::VersionBundle& bundle, std::uint64_t seed,
         std::span<const std::string> materials, Sample sample, BiomeField::Handle biomes = {});
 
+    // Place one supported tree feature per candidate column on the
+    // original, unmodified surface. The new sampler owns its source.
+    [[nodiscard]] static std::expected<Handle, std::string> with_trees(
+        const contracts::VersionBundle& bundle, Handle ground, const FlatTree& tree);
+
     [[nodiscard]] bool matches(const contracts::VersionBundle& bundle, std::uint64_t seed) const noexcept;
     [[nodiscard]] std::span<const BlockState> palette() const noexcept { return palette_; }
     [[nodiscard]] const BiomeField::Handle& biomes() const noexcept { return biomes_; }
@@ -36,6 +42,7 @@ public:
 
 private:
     Terrain() = default;
+    bool trees_{};
     std::string version_;
     std::uint64_t seed_{};
     contracts::WorldShape shape_{};

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar.hpp"
 #include "sessions.hpp"
+#include "player_level.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -168,16 +169,17 @@ void effects_changed(EffectUpdates& updates, const std::vector<effects::Effect>&
 
 // Choose only a loaded, supported, dry destination. The command carries
 // the selected position, so replay never repeats a presentation-side draw.
-std::optional<Vec3> chorus_destination(const VersionBundle& bundle, const runtime::Engine& engine, Vec3 from,
-                                       std::uint64_t draw) {
+std::optional<Vec3> chorus_destination(const VersionBundle& bundle, const runtime::Engine& engine,
+                                        DimensionId level, Vec3 from, std::uint64_t draw) {
     LevelRandom random(static_cast<std::int64_t>(draw));
-    const int bottom = bundle.world.min_y;
-    const auto lookup = [&](BlockPos pos) { return engine.block(DimensionId::overworld, pos); };
+    const auto& shape = bundle.shape(level);
+    const int bottom = shape.min_y;
+    const auto lookup = [&](BlockPos pos) { return engine.block(level, pos); };
     for (int i = 0; i < 16; ++i) {
         const double x = from.x + (random.next_float() - 0.5) * 16.0;
         const double z = from.z + (random.next_float() - 0.5) * 16.0;
         const auto y = std::clamp(static_cast<int>(std::floor(from.y)) + random.next_int(16) - 8,
-                                  bottom, bottom + bundle.world.height - 2);
+                                  bottom, bottom + shape.height - 2);
         BlockPos cell = block_of({x, static_cast<double>(y), z});
         while (cell.y > bottom) {
             const auto below = lookup(cell.relative(Direction::down));
@@ -296,7 +298,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             for (const auto id : it->second) send(id, clients_.at(id).others.at(p.id));
     };
     const auto sound = [&](Sound s, bool own = true, float volume = 1, Wire::SoundCategory group = Wire::SoundCategory::player) {
-        auto audience = nearby(p.position, 16);
+        auto audience = nearby(p.position, 16, p.dimension);
         if (!own) std::erase(audience, p.id);
         if (!audience.empty()) out.send(audience, out.share(wire_.player_sound(s, p.position, volume, 1, static_cast<std::int64_t>(sound_seed_++), group)));
     };
@@ -327,8 +329,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         client.motion.reset();
         p.yaw = p.pitch = 0;
         out.send(p.id, wire_.player_abilities(avatar.game_mode == 1 ? 0x0d : avatar.game_mode == 3 ? 7 : 0, 0.05f, 0.1f));
-        out.send(p.id, wire_.respawn({p.number, config_.max_players, config_.view_distance, config_.simulation_distance,
-                                      dimension_type_, avatar.game_mode, config_.hashed_seed}));
+        out.send(p.id, wire_.respawn(player_level(bundle_, config_, dimension_type_, p, &avatar)));
     }
     a.fresh = fresh;
     a.new_body = respawn;
@@ -410,7 +411,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
                     }
                 }
                 if (c->special == food::Special::teleport) {
-                    const auto destination = chorus_destination(bundle_, engine, avatar.position,
+                    const auto destination = chorus_destination(bundle_, engine, p.dimension, avatar.position,
                                                                *use.admission ^ engine.time() ^ p.key().lo);
                     if (destination) {
                         admit(PlayerPresence{p.key(), *destination, false, true, p.held}, {p.id});
@@ -472,7 +473,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     }
     if (died && !tick.lethal) avatar_death(p, Harm::kill, false, nullptr, out);
     if (previous.fire_ticks > 1 && life.fire_ticks <= 0 && !life.dead && avatar.game_mode == 0) {
-        auto audience = nearby(avatar.position, 16);
+        auto audience = nearby(avatar.position, 16, p.dimension);
         if (bundle_.protocol < 772) std::erase(audience, p.id);
         out.send(audience, out.share(wire_.player_sound(Sound::extinguish_fire, avatar.position, 0.7f, 1.6f,
                                                         static_cast<std::int64_t>(sound_seed_++))));
@@ -510,7 +511,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         // entity update. A shift input can change the pose immediately.
         if (a.forced_pose) data.pose = a.forced_pose;
         a.forced_pose = player::forced_pose(avatar.position, [&](BlockPos cell) -> std::span<const registry::Box> {
-            const auto state = engine.block(DimensionId::overworld, cell);
+            const auto state = engine.block(p.dimension, cell);
             if (!state) return {};
             return physics::collision_boxes(*state, bundle_.schema.content_release);
         });

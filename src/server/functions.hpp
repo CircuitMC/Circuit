@@ -20,7 +20,8 @@ namespace circuit::server {
 
 std::vector<std::string_view> command_words(std::string_view text);
 bool enqueue_placement(std::span<const std::string_view> args, contracts::BlockPos origin,
-                       const contracts::VersionBundle& bundle, contracts::CommandQueue& queue);
+                       const contracts::VersionBundle& bundle, contracts::CommandQueue& queue,
+                       contracts::DimensionId level = contracts::DimensionId::overworld);
 
 struct CommandSource {
     contracts::BlockPos origin;

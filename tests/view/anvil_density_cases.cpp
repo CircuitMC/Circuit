@@ -179,4 +179,32 @@ CIRCUIT_TEST("Anvil climate parameters carry scalar and interval values and thei
         require(import_pack_world(target, bundle, selected).has_value(), "reconstruct the same vertical transition");
     }
 }
+
+CIRCUIT_TEST("wooded density exports keep both the height field and its named vegetation providers") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        DensityPack pack, dest;
+        pack.spatial();
+        pack.forest();
+        pack.save();
+        const data::PackOptions options{{}, {pack.root}};
+        const auto select = [&] {
+            return WorldgenSource::select(b, options, data::DataPacks::load(b, options, {}).value(), "lab:hollow");
+        };
+        auto source = select().value();
+        const auto gen = source.generator(41);
+        const auto* over = gen.find("dimensions")->find("minecraft:overworld")->find("generator");
+        require(over->find("type")->text() == "minecraft:noise" && over->find("settings")->text() == "lab:hollow",
+                "trees are part of the noise preset, not a flat world");
+        source.write_pack(dest.root).value();
+        const auto root = dest.root / "datapacks" / pack.root.filename();
+        require(source.check_pack(b, dest.root).has_value() && fs::is_regular_file(root / pack.placement) &&
+                fs::is_regular_file(root / pack.tree) && fs::is_regular_file(root / pack.shape), "complete round trip");
+        std::ofstream(root / pack.placement) << "{}";
+        require(!source.check_pack(b, dest.root), "changed tree placement");
+        pack.files["data/lab/worldgen/placed_feature/unrelated.json"] = pack.files.at(pack.placement);
+        pack.save();
+        require(!select(), "no unrelated or untracked feature files");
+    }
+}
 } // namespace

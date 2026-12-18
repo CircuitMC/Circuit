@@ -50,14 +50,28 @@ public:
     std::int32_t allocate(net::ConnId id);
     // Call before joining the first persistent player, then once per join.
     std::int32_t allocate_shared();
+    // Birth bundles precede the initial movement and repeated metadata.
+    struct BirthUpdate {
+        Target target;
+        net::ConnId viewer;
+        std::int32_t number;
+        bool grounded;
+        protocol::Bytes metadata;
+    };
+    void finish_births(const std::vector<BirthUpdate>& updates, net::Outbox& out) const;
     // A load or a returning viewer receives a complete current snapshot.
-    void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out, bool born = true);
+    void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out,
+                  bool born = true, std::vector<BirthUpdate>* family = nullptr, const gameplay::Entity* reward = nullptr);
     // Drop all references now. Return the collector's old network ID
     // for later publication only if the item was still visible.
     using Removal = std::pair<net::ConnId, std::int32_t>;
     [[nodiscard]] std::optional<Removal> retire(Target target, net::Outbox& out, std::optional<net::ConnId> deferred);
     void stack(Target target, std::uint64_t packed, net::Outbox& out);
-    void love_started(Target target, net::Outbox& out, std::size_t& staged) const;
+    void animal_event(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status,
+                      std::optional<std::int32_t> damage_type = {}) const;
+    void love_started(Target target, net::Outbox& out, std::size_t& staged) const {
+        animal_event(target, out, staged, 18);
+    }
 
     // Look up only currently visible non-player entities. A subsequent
     // interaction still needs the game's reach and permission checks.
@@ -80,6 +94,7 @@ private:
         std::int32_t value{};
         bool grounded{};
         AnimalState animal{};
+        std::uint8_t animal_damage{};
         std::unique_ptr<Walk> walk{};
     };
     struct Observer {
@@ -97,8 +112,10 @@ private:
     [[nodiscard]] bool in_range(const Camera& camera, const gameplay::Entity& entity) const;
     void unsubscribe(net::ConnId id, Target target);
     void clear(Observer& observer);
+    std::int32_t number_for(Observer& observer, Target target);
     void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
-                 net::Outbox& out, bool born = false, const contracts::Vec3* mate = nullptr);
+                 net::Outbox& out, bool born = false, const contracts::Vec3* mate = nullptr,
+                 std::vector<BirthUpdate>* family = nullptr);
 
     struct InitialSpeed {
         net::ConnId viewer;

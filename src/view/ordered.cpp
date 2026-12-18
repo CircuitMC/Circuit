@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "../server/server_data.hpp"
 #include "command_feedback.hpp"
 #include "ignition.hpp"
 #include "avatar.hpp"
@@ -69,13 +70,22 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
     return ids;
 }
 
-void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born) {
+void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born,
+                          std::vector<BirthUpdate>* family, const Entity* reward) {
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
         auto& observer = observers_.at(slot(id));
         if (!in_range(observer.camera, entity)) continue;
         auto [it, added] = observer.candidates.try_emplace(entity.id);
         if (added) subscribers_[{dimension, entity.id}].insert(id);
-        display(observer, it->second, entity, out, born);
+        if (reward) {
+            // Reserve identities in simulation order, then deliver the
+            // orb's bundle immediately before the newborn's bundle.
+            if (!it->second.number) it->second.number = number_for(observer, {dimension, entity.id});
+            auto [orb, fresh] = observer.candidates.try_emplace(reward->id);
+            if (fresh) subscribers_[{dimension, reward->id}].insert(id);
+            display(observer, orb->second, *reward, out, true, nullptr, family);
+        }
+        display(observer, it->second, entity, out, born, nullptr, family);
     }
 }
 
@@ -98,23 +108,29 @@ std::optional<EntityView::Removal> EntityView::retire(Target target, net::Outbox
     return later;
 }
 
-void EntityView::love_started(Target target, net::Outbox& out, std::size_t& staged) const {
+void EntityView::animal_event(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status,
+                              std::optional<std::int32_t> damage_type) const {
     const auto audience = subscribers_.find(target);
     if (audience == subscribers_.end()) return;
-    net::Frame frame;
+    net::Frame damage, effect;
     std::int32_t previous{};
     for (auto id : audience->second) {
         const auto number = network_id(id, target);
         if (!number || observers_.at(slot(id)).candidates.at(target.second).animal == AnimalState::none) continue;
-        if (!frame || previous != *number) {
-            frame = out.share(wire_.entity_event(*number, 18));
+        if (previous != *number) {
+            if (damage_type) damage = out.share(wire_.damage_event(*number, *damage_type));
+            if (status) effect = out.share(wire_.entity_event(*number, status));
             previous = *number;
         }
-        out.send(id, frame);
-        if (++staged == 4096) {
-            out.flush();
-            staged = 0;
-        }
+        const auto send = [&](const net::Frame& frame) {
+            out.send(id, frame);
+            if (++staged == 4096) {
+                out.flush();
+                staged = 0;
+            }
+        };
+        if (damage) send(damage);
+        if (effect) send(effect);
     }
 }
 
@@ -137,8 +153,11 @@ void Sessions::restore(const gameplay::WorldDump& state) {
     else if (!state.scores.empty()) throw std::invalid_argument("inactive session scoreboard");
     if ((!scores_ && !state.bossbars.empty()) || !bars_.restore(state.bossbars.image()))
         throw std::invalid_argument("inactive or malformed session boss bars");
-    for (const auto& event : state.overworld().block_events)
-        queued_[{event.pos, static_cast<std::uint64_t>(event.block), event.event}].push_back(event.param);
+    for (auto world : level_order) {
+        if (!projects(world)) continue;
+        for (const auto& event : state.level(world).block_events)
+            queued_[{world, event.pos, static_cast<std::uint64_t>(event.block), event.event}].push_back(event.param);
+    }
     for (const auto& t : state.tickets) {
         next_ticket_ = std::max(next_ticket_, std::uint64_t{t.id} + 1);
         // A restored column can have multiple permanent tickets. Remove its
@@ -159,7 +178,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (!ids.empty()) out.send(ids, out.share(bytes));
     };
     std::optional<ConnId> clicking, closing;
-    std::optional<BlockPos> powering;
+    std::optional<std::pair<DimensionId, BlockPos>> powering;
     struct HandAction {
         ConnId id;
         std::uint8_t slot;
@@ -173,6 +192,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     };
     ItemPickup pickup{};
     std::size_t animal_frames{};
+    std::vector<EntityView::BirthUpdate> family;
+    std::size_t newborn = events.size(), reward = events.size();
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
         if (observe) observe(e);
@@ -182,7 +203,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             closing.reset();
             pickup = {};
         }
-        if (e.dimension != level) continue;
+        const auto level = e.dimension;
+        if (!projects(level)) continue;
         const auto pos = e.pos;
         const Vec3 center{pos.x + 0.5, pos.y + 0.5, pos.z + 0.5};
         using enum TraceKind;
@@ -211,7 +233,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     out.send(a.id, wire_.system_chat(command_feedback::red_line(
                         command_feedback::translated("commands.summon.failed"))));
             } else if (e.kind == command_rejected) {
-                if (!a.use_on)
+                if (!a.use_on && players_.at(a.id).dimension == level)
                     for (auto at : a.correct) correct(engine, out, a.id, at);
                 if (a.click && a.click->window && client.window) client.window->resync = true;
                 else if (a.correct.empty() && !a.collected && !a.hand) client.resync = true;
@@ -267,11 +289,49 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (i + 2 >= events.size() || events[i + 1].kind != entity_spawn_position ||
                 events[i + 2].kind != entity_spawn_velocity || events[i + 1].dimension != level || events[i + 2].dimension != level)
                 throw std::logic_error("incomplete entity spawn");
-            if (const auto entity = appearance(engine, e, unpack(events[i + 1]), unpack(events[i + 2])))
+            if (i == reward) break; // Already delivered, but observe() still visits every record.
+            const auto entity = appearance(engine, e, unpack(events[i + 1]), unpack(events[i + 2]));
+            if (!entity) break;
+            if (i != newborn) {
                 view_.announce(level, *entity, out, e.kind == entity_spawned);
+                break;
+            }
+            // Only a sibling spawn in this exact birth root can be the reward.
+            std::optional<Entity> orb;
+            if (i + 5 < events.size()) {
+                const auto& add = events[i + 3];
+                if (add.kind == entity_spawned && add.c == static_cast<std::uint64_t>(EntityKind::experience_orb) &&
+                    add.dimension == level && add.key.tick == e.key.tick && add.key.phase == e.key.phase &&
+                    add.key.root == e.key.root && add.key.level == e.key.level && add.a == e.a + 1 &&
+                    events[i + 4].kind == entity_spawn_position && events[i + 5].kind == entity_spawn_velocity &&
+                    events[i + 4].dimension == level && events[i + 5].dimension == level &&
+                    unpack(events[i + 4]) == entity->position) {
+                    // The engine snapshots the orb when assigning its identity.
+                    // Its birth trace follows launch and has the outgoing velocity.
+                    const auto launch = unpack(events[i + 5]);
+                    orb = appearance(engine, add, entity->position, launch);
+                    if (orb) {
+                        orb->velocity = launch;
+                        reward = i + 3;
+                    }
+                }
+            }
+            view_.announce(level, *entity, out, true, &family, orb ? &*orb : nullptr);
+            break;
+        }
+        case animal_void_hurt: {
+            if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
+            if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || e.c > 10 || e.c <= e.b ||
+                e.b != (e.c > 4 ? e.c - 4 : 0)) throw std::logic_error("invalid animal injury");
+            const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
+            const auto type = server::registry_index(registry, "minecraft:damage_type", "minecraft:out_of_world");
+            view_.animal_event({level, {e.a}}, out, animal_frames, e.b == 0 ? 3 : 0, type);
             break;
         }
         case entity_removed: {
+            if (e.b == static_cast<std::uint64_t>(gameplay::RemovalReason::fell_out_of_world) &&
+                bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+                view_.animal_event({level, {e.a}}, out, animal_frames, 60);
             // Hoppers and orbs use the same removal reason. Only a full
             // item pickup with an owner slot change delays a packet.
             std::optional<ConnId> deferred;
@@ -281,6 +341,22 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 pickup = {};
             }
             if (auto later = view_.retire({level, {e.a}}, out, deferred)) after_slots.push_back(*later);
+            break;
+        }
+        case animal_bred: {
+            if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
+            // Only the parent performing the committed turn gets a status.
+            // A load or an ordinary young animal spawn has no such event.
+            if (e.key.phase != Phase::entities || e.key.root != e.a || i + 1 >= events.size())
+                throw std::logic_error("misplaced birth");
+            const auto& child = events[i + 1];
+            auto next = e.key;
+            ++next.seq;
+            if (child.kind != entity_spawned || child.key != next || child.dimension != level ||
+                child.a != e.b || child.pos != e.pos || !e.a || !e.b || !e.c || e.a == e.c || e.a == e.b || e.c == e.b)
+                throw std::logic_error("unlinked birth");
+            newborn = i + 1;
+            view_.love_started({level, {e.a}}, out, animal_frames);
             break;
         }
         case animal_love_started:
@@ -297,15 +373,15 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const bool destroyed = e.a == 2001;
             if (ignition::level_effect(e) && avatars() && config_.chunk_projection == ChunkProjection::current) break;
             const auto data = destroyed ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
-            send(nearby(center, 64), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), data));
+            send(nearby(center, 64, level), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), data));
             break;
         }
         case explosion:
-            send(nearby(unpack(e), 64), wire_.explosion(unpack(e)));
+            send(nearby(unpack(e), 64, level), wire_.explosion(unpack(e)));
             break;
         case sound_played: {
             if (avatars() && config_.chunk_projection == ChunkProjection::current && ignition::sound(e)) break;
-            auto ids = nearby(center, 16);
+            auto ids = nearby(center, 16, level);
             if (auto except = online_.find({e.b, e.c}); except != online_.end()) std::erase(ids, except->second);
             const auto bits = static_cast<std::uint32_t>(e.a >> 32);
             const auto sound = static_cast<SoundEvent>(e.a & 255);
@@ -313,16 +389,16 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                                             static_cast<std::int64_t>(sound_seed_++));
             // The cycle's powers are inputs of the next simulation tick.
             // Their packets precede the ambient sound of that cycle.
-            if (powering == pos && (sound == SoundEvent::beacon_ambient || sound == SoundEvent::beacon_activate)) {
+            if (powering == std::pair{level, pos} && (sound == SoundEvent::beacon_ambient || sound == SoundEvent::beacon_activate)) {
                 for (const auto id : ids) AvatarView::of(clients_.at(id).avatar).beacon_sounds.push_back(packet);
             } else send(ids, packet);
             break;
         }
         case block_event_queued:
-            queued_[{pos, e.a, e.b}].push_back(static_cast<std::uint8_t>(e.c));
+            queued_[{level, pos, e.a, e.b}].push_back(static_cast<std::uint8_t>(e.c));
             break;
         case block_event_executed: {
-            const auto it = queued_.find({pos, e.a, e.b});
+            const auto it = queued_.find({level, pos, e.a, e.b});
             std::optional<std::uint8_t> param;
             if (it != queued_.end()) {
                 param = it->second.front();
@@ -333,7 +409,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 const auto& action = pistons.front();
                 // The open radius starts at the integer cell, independent of
                 // column delivery. The block deltas still use their watchers.
-                const auto ids = nearby({double(pos.x), double(pos.y), double(pos.z)}, 64);
+                const auto ids = nearby({double(pos.x), double(pos.y), double(pos.z)}, 64, level);
                 const bool sticky = e.a == static_cast<std::uint64_t>(gameplay::BlockType::sticky_piston);
                 const auto block = tables_.block_id(sticky ? "minecraft:sticky_piston" : "minecraft:piston").value();
                 const auto facing = param.value_or(static_cast<std::uint8_t>(action.facing));
@@ -352,7 +428,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 const auto& names = gameplay::blocks::shulker_box_names;
                 name = names.at(state->variant() % names.size());
             } else break;
-            auto ids = nearby(center, 64);
+            auto ids = nearby(center, 64, level);
             std::erase_if(ids, [&](auto id) { return !view_.columns().watching(id, {level, chunk_of(pos)}); });
             send(ids, wire_.block_event(wire_pos(pos), static_cast<std::uint8_t>(e.b), *param, tables_.block_id("minecraft:" + name).value()));
             break;
@@ -370,6 +446,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 const auto actor = online_.find({e.a, e.b});
                 if (actor == online_.end()) break;
                 const auto id = actor->second;
+                if (players_.at(id).dimension != level) break;
                 auto& a = AvatarView::of(clients_.at(id).avatar);
                 const auto pending = a.swings.extract(e.c);
                 if (pending.empty()) break;
@@ -405,18 +482,20 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                         ++client.grid_resends;
                 }
             } else if (e.kind == player_experience_changed) client.experience = true;
-            else if (!client.levelup || engine.time() - *client.levelup > 100) {
+            else if (players_.at(owner->second).dimension == level &&
+                       (!client.levelup || engine.time() - *client.levelup > 100)) {
                 client.levelup = engine.time();
                 const auto volume = static_cast<float>(std::min<std::uint64_t>(e.c, 30)) / 30.0f * 0.75f;
                 const auto at = players_.at(owner->second).position;
-                send(nearby(at, 16), wire_.player_sound(server::Wire::PlayerSound::levelup, at, volume, 1,
+                send(nearby(at, 16, level), wire_.player_sound(server::Wire::PlayerSound::levelup, at, volume, 1,
                                                        static_cast<std::int64_t>(sound_seed_++)));
             }
             break;
         }
         case container_opened: {
             const auto owner = online_.find({e.a, e.b});
-            if (owner != online_.end()) open_window(players_.at(owner->second), pos, engine, out);
+            if (owner != online_.end() && players_.at(owner->second).dimension == level)
+                open_window(players_.at(owner->second), pos, engine, out);
             break;
         }
         case recipe_used: case recipe_ghost:
@@ -426,16 +505,17 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (!e.b) break;
             const auto range = 10.0 * e.a + 10;
             for (const auto& [id, p] : players_) {
+                if (p.dimension != level) continue;
                 const auto at = p.position;
                 if (at.x + 0.3 <= pos.x - range || at.x - 0.3 >= pos.x + 1 + range ||
                     at.z + 0.3 <= pos.z - range || at.z - 0.3 >= pos.z + 1 + range ||
-                    at.y + 1.8 <= pos.y - range || at.y >= pos.y + 1.0 + range + bundle_.world.height) continue;
+                    at.y + 1.8 <= pos.y - range || at.y >= pos.y + 1.0 + range + bundle_.shape(level).height) continue;
                 const auto duration = static_cast<int>((9 + e.a * 2) * 20);
                 const auto apply = [&](std::uint64_t effect, int amplifier) {
                     if (avatars()) {
                         auto& a = AvatarView::of(clients_.at(id).avatar);
                         if (p.profile.game_mode == 3 || !a.previous || a.previous->living.dead) return;
-                        powering = pos;
+                        powering = {level, pos};
                         admit(PlayerEffect{p.key(), static_cast<std::uint8_t>(effect - 1), amplifier, duration, false, true}, {id});
                     } else out.send(id, wire_.update_mob_effect(p.number, static_cast<int>(effect - 1), amplifier, duration, 7));
                 };
@@ -447,6 +527,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         default: break; // Final state and caller-owned systems consume the remaining records.
         }
     }
+    view_.finish_births(family, out);
 }
 
 } // namespace circuit::view

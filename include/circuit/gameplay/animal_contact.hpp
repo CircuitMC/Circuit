@@ -11,6 +11,7 @@ namespace circuit::gameplay {
                                              contracts::DimensionId level) noexcept {
     if (e.returns || !e.matches_kind() || !animal_species(e.kind)) return false;
     const auto& p = e.animal();
+    if (p.injury.death_time) return false;
     if (!e.has_breeding_activity()) return p.no_gravity && p.timers.no_ai;
     if (rules != contracts::portal_rules || level != contracts::DimensionId::overworld || p.timers.no_ai)
         return false;

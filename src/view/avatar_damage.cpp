@@ -149,7 +149,7 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, net:
     const bool killed = flags & hurt_event::killed;
     if (flags & (hurt_event::fresh | hurt_event::sound_only)) {
         const auto sound = [&](Sound kind) {
-            auto audience = nearby(position, 16);
+            auto audience = nearby(position, 16, p.dimension);
             std::erase(audience, p.id);
             if (!audience.empty()) out.send(audience, out.share(wire_.player_sound(kind, position, 1, 1, static_cast<std::int64_t>(sound_seed_++))));
         };
@@ -176,7 +176,7 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, net:
     }
     if (killed) avatar_death(p, harm, flags & hurt_event::long_fall, nullptr, out);
     if (harm == Harm::lava) {
-        const auto ids = nearby(position, 16);
+        const auto ids = nearby(position, 16, p.dimension);
         out.send(ids, out.share(wire_.player_sound(Sound::generic_burn, position, 0.4f, 2.2f, static_cast<std::int64_t>(sound_seed_++))));
         if (killed && bundle_.protocol >= 772)
             out.send(ids, out.share(wire_.player_sound(Sound::extinguish_fire, position, 0.7f, 1.6f, static_cast<std::int64_t>(sound_seed_++))));

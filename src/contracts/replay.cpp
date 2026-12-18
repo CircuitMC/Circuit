@@ -186,6 +186,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerAttack>(body)) return 55;
     if (const auto* key = std::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
     if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
+        if (animal->mobile_livestock) return animal->species == AnimalSpecies::sheep ? 76 : 77;
         if (animal->controlled_livestock) return animal->species == AnimalSpecies::sheep ? 74 : 75;
         return animal->mobile_cow ? 73 : animal->controlled_cow ? 69 : 59;
     }
@@ -788,17 +789,18 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         else c.body = PlayerUseAnimal{player, target, hand, tag == 68};
         return valid_player_extension(c.body, c.dimension);
     }
-    case 59: case 69: case 73: case 74: case 75: {
+    case 59: case 69: case 73: case 74: case 75: case 76: case 77: {
         SpawnAnimal body;
         body.controlled_cow = tag == 69;
         body.mobile_cow = tag == 73;
         body.controlled_livestock = tag == 74 || tag == 75;
+        body.mobile_livestock = tag == 76 || tag == 77;
         std::uint8_t species{}, timer{};
         if (!r.get(species) || !r.vec(body.position) || !within_border(body.position) ||
             !r.get(body.age) || !r.get(body.in_love) || !r.get(timer) || timer > 1) return false;
         body.species = static_cast<AnimalSpecies>(species);
-        if ((tag == 74 && body.species != AnimalSpecies::sheep) ||
-            (tag == 75 && body.species != AnimalSpecies::chicken) ||
+        if (((tag == 74 || tag == 76) && body.species != AnimalSpecies::sheep) ||
+            ((tag == 75 || tag == 77) && body.species != AnimalSpecies::chicken) ||
             !valid_animal(body.species, timer != 0)) return false;
         if (timer && !r.get(body.egg_lay_time.emplace())) return false;
         c.body = body;
@@ -1281,7 +1283,7 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
             const auto tag = tag_of(c.body);
             if (tag >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
             if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
-            if (tag >= 69 && tag <= 75 && log.rules_id != portal_rules)
+            if (tag >= 69 && tag <= 77 && log.rules_id != portal_rules)
                 return std::unexpected(ErrorCode::rules_mismatch);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;

@@ -74,6 +74,8 @@ CIRCUIT_TEST("cow births honor the full opening order and enroll newborns on the
         for (int t = 1; t < limit; ++t) {
             state = herd.step();
             require(state.next_entity_id == 10, "no early spawn");
+            for (const auto& e : herd.strict->events())
+                require(e.kind != TraceKind::animal_bred, "no announcement during courtship");
             if (t == 28) herd.open(state);
         }
         state = herd.step();
@@ -86,6 +88,20 @@ CIRCUIT_TEST("cow births honor the full opening order and enroll newborns on the
                     now[i].animal().activity.target == Uuid{}, "both owners updated in turn order");
         }
         const auto& newborn = now[2];
+        const auto& events = herd.strict->events();
+        unsigned births = 0;
+        for (std::size_t i = 0; i < events.size(); ++i) {
+            const auto& e = events[i];
+            if (e.kind != TraceKind::animal_bred) continue;
+            ++births;
+            require(e.key.phase == Phase::entities && e.key.root == e.a && e.dimension == primary &&
+                        e.a == now[both ? 1 : 0].id.value && e.b == newborn.id.value && e.c == now[both ? 0 : 1].id.value &&
+                        e.pos == block_of(newborn.position), "one event on the acting parent's turn");
+            require(i + 1 < events.size() && events[i + 1].kind == TraceKind::entity_spawned &&
+                        events[i + 1].a == e.b && events[i + 1].key.seq == e.key.seq + 1,
+                    "the newborn is announced next");
+        }
+        require(births == 1, "one birth with or without loot");
         require(newborn.uuid != Uuid{} && newborn.uuid != now[0].uuid && newborn.uuid != now[1].uuid &&
                 newborn.id.value == 10 && newborn.kind == EntityKind::cow && newborn.tick_count == 0 &&
                 newborn.animal().activity.origin == CowOrigin::born && !newborn.animal().timers.no_ai &&
@@ -99,6 +115,8 @@ CIRCUIT_TEST("cow births honor the full opening order and enroll newborns on the
         }
         herd.open(state);
         const auto next = herd.step();
+        for (const auto& e : herd.strict->events())
+            require(e.kind != TraceKind::animal_bred, "a restored family has no new birth");
         const auto& calf = next.level(primary).entities[2];
         require(calf.tick_count == 1 && calf.animal().timers.age == -23999 && calf.uuid == newborn.uuid,
                 "first independent turn after a checkpoint");
@@ -495,6 +513,264 @@ CIRCUIT_TEST("a newborn crosses the lower build limit without losing its owner, 
                 if (n == 12 || n == 35) herd.open(state);
             }
         }
+    }
+}
+
+WorldDump descending(Pasture& herd, EntityKind kind, double y) {
+    auto state = herd.ready(false, false);
+    auto& bodies = state.level(primary).entities;
+    bodies.resize(1);
+    auto& baby = bodies.front();
+    baby.set_kind(kind);
+    baby.animal() = {};
+    baby.animal().activity.origin = CowOrigin::born;
+    baby.animal().timers.age = -24000;
+    if (kind == EntityKind::chicken) baby.animal().timers.egg_lay_time = 6800;
+    baby.position.y = y;
+    herd.open(state);
+    return state;
+}
+
+CIRCUIT_TEST("falling young take void damage before displacement and persist for nineteen dying turns") {
+    struct Trial {
+        EntityKind kind;
+        double start;
+        int first, fatal, health;
+    };
+    constexpr Trial cases[]{
+        {EntityKind::chicken, -128.03125, 1, 1, 4},
+        {EntityKind::sheep, -128.03125, 1, 11, 8},
+        {EntityKind::cow, -128.03125, 1, 21, 10},
+        {EntityKind::chicken, -128, 3, 3, 4},
+        {EntityKind::chicken, -127, 13, 13, 4},
+        {EntityKind::sheep, -64, 48, 58, 8},
+        {EntityKind::cow, -64, 48, 68, 10},
+    };
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const auto& c : cases) {
+        Pasture herd(game);
+        auto state = descending(herd, c.kind, c.start);
+        const auto baby = state.level(primary).entities.front();
+        double y = c.start, vy = 0;
+        for (int n = 1; n < c.fatal + 19; ++n) {
+            const auto feet = block_of(state.level(primary).entities.at(0).position);
+            state = herd.step();
+            const auto& actor = state.level(primary).entities.at(0);
+            y += vy;
+            vy = (vy - 0.08) * 0.98F;
+            if (c.kind == EntityKind::chicken) vy *= 0.6;
+            const auto dead = std::max(0, n - c.fatal + 1);
+            const auto hits = n < c.first ? 0 : 1 + (std::min(n, c.fatal) - c.first) / 10;
+            const auto remaining = hits ? std::max(0, c.first + 10 * hits - n - 1) : 0;
+            const auto& injury = actor.animal().injury;
+            const bool hit = n >= c.first && n <= c.fatal && (n - c.first) % 10 == 0;
+            const auto events = of_kind(herd.strict->events(), TraceKind::animal_void_hurt);
+            require(events.size() == static_cast<unsigned>(hit), "only the actual damage turn");
+            if (hit) {
+                const auto& e = events.front();
+                require(e.key.phase == Phase::entities && e.key.root == actor.id.value && e.pos == feet &&
+                            e.a == actor.id.value && e.b == static_cast<unsigned>(c.health - injury.damage) &&
+                            e.c == static_cast<unsigned>(c.health - 4 * (hits - 1)), "identity, old feet and both health values");
+            }
+            require(injury.damage == std::min(c.health, 4 * hits) && injury.hurt_time == remaining &&
+                    injury.death_time == dead, "exact accumulated injury and transient times");
+            require(actor.position.y == y && actor.velocity.y == vy && actor.uuid == baby.uuid &&
+                    actor.animal().timers.age == -24000 + n - dead &&
+                    actor.animal().timers.egg_lay_time == baby.animal().timers.egg_lay_time &&
+                    can_contact_animal(actor, portal_rules, primary) == !dead,
+                    "only living animals grow and accept interactions while the body keeps falling");
+            if (n == c.first || n == c.fatal + 4 || n == c.fatal + 18) herd.open(state);
+        }
+        state = herd.step();
+        const auto gone = of_kind(herd.strict->trace(), TraceKind::entity_removed);
+        require(state.level(primary).entities.empty() && gone.size() == 1 && gone[0].a == baby.id.value &&
+                gone[0].b == static_cast<std::uint64_t>(RemovalReason::fell_out_of_world),
+                "one final removal after restoring the last saved body");
+        herd.open(state);
+        require(herd.step().level(primary).entities.empty(), "no resurrection on the next turn");
+    }
+}
+
+CIRCUIT_TEST("leaving the void preserves health loss and spends the remaining hurt delay") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (int leave : {3, 12}) {
+        Pasture herd(game);
+        auto state = descending(herd, EntityKind::sheep, -129);
+        const int lethal = leave == 3 ? 11 : 18;
+        for (int n = 1; n <= lethal; ++n) {
+            if (n == 6 || n == 6 + leave) {
+                auto& baby = state.level(primary).entities.front();
+                baby.position.y = n == 6 ? 64 : -129;
+                baby.velocity = {};
+                baby.on_ground = false;
+                herd.open(state);
+            }
+            state = herd.step();
+            const auto& hurt = state.level(primary).entities.at(0).animal().injury;
+            require(hurt.damage == (n == lethal ? 8 : 4) && hurt.death_time == (n == lethal) &&
+                    hurt.hurt_time == (n == lethal ? 9 : std::max(10 - n, 0)),
+                    "interrupted exposure does not reset hit points or grant extra immunity");
+        }
+    }
+}
+
+WorldDump falling_group(Pasture& herd, EntityKind kind, int age, bool loot, unsigned n = 1) {
+    auto seed = herd.ready(false, loot);
+    auto& actors = seed.level(primary).entities;
+    actors.clear();
+    for (unsigned i = 0; i < n; ++i) {
+        auto& animal = actors.emplace_back(kind);
+        animal.assign_spawn_id({i + 1});
+        animal.uuid = {7, i + 1};
+        animal.position = {1.5 + 1.5 * i, -129, 0.5};
+        animal.animal().activity.origin = CowOrigin::born;
+        animal.animal().timers.age = age;
+        if (kind == EntityKind::chicken) animal.animal().timers.egg_lay_time = 6800;
+    }
+    herd.open(seed);
+    return seed;
+}
+
+CIRCUIT_TEST("natural adult void deaths use the observed ordered loot and independent named streams") {
+    // Nine adults per species, seed 41. The observed orders are those
+    // of the drops, not the order of commands across multiple columns.
+    struct Death {
+        EntityKind kind;
+        int fatal;
+        std::uint16_t first, second;
+        std::uint8_t counts[9][2];
+        const char* sequence;
+        RandomSequence final;
+    };
+    constexpr Death cases[]{
+        {EntityKind::chicken, 1, items::feather, items::chicken,
+         {{1,1},{1,1},{2,1},{1,1},{2,1},{1,1},{1,1},{1,1},{0,1}},
+         "minecraft:entities/chicken", {0x99bced10b1ac78d2ULL, 0x8597288be751f31bULL}},
+        {EntityKind::sheep, 11, items::mutton, items::white_wool,
+         {{2,1},{1,1},{2,1},{2,1},{1,1},{2,1},{1,1},{2,1},{1,1}},
+         "minecraft:entities/sheep", {0x887ca1f164da4328ULL, 0x675160224529f2ffULL}},
+        {EntityKind::cow, 21, items::leather, items::beef,
+         {{1,2},{2,3},{0,3},{2,1},{1,3},{1,2},{0,3},{0,3},{1,1}},
+         "minecraft:entities/cow", {0xdfe018af5e24a477ULL, 0x3b3fe60fd4a0cca1ULL}},
+    };
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const auto& c : cases) {
+        Pasture herd(game);
+        auto before = falling_group(herd, c.kind, 0, true, 9);
+        for (int i = 1; i < c.fatal; ++i) before = herd.step();
+        require(before.level(primary).sequences.empty(), "no rolls before death");
+        herd.open(before);
+        const auto state = herd.step();
+        const auto& level = state.level(primary);
+        const auto& all = level.entities;
+        require(level.sequences.size() == 1 && level.sequences[0].first == c.sequence &&
+                level.sequences[0].second == c.final, "observed low and high words after the entire cohort");
+        std::size_t out = 9;
+        for (unsigned i = 0; i < 9; ++i) {
+            const auto start = before.level(primary).entities[i].position;
+            for (unsigned j = 0; j < 2; ++j) {
+                auto count = c.counts[i][j];
+                if (!count) continue;
+                const auto& e = all.at(out++);
+                require(e.id.value == out && e.uuid != Uuid{} && e.position == start && !e.tick_count &&
+                        e.kind == EntityKind::item && e.item().stack == ItemStack{j ? c.second : c.first, count},
+                        "eligible parent and actual nonempty roll reserve a fresh body at the opening feet");
+                require(e.item().pickup_delay == 10 && e.item().age == 0 && e.item().health == 5 &&
+                        e.item().fire == (herd.bundle.protocol == 769 ? -1 : 0) && !e.command_summoned_item() &&
+                        e.item().rotation.pitch == 0 && e.item().rotation.yaw >= 0 && e.item().rotation.yaw < 360 &&
+                        e.velocity.y == 0.2 && std::abs(e.velocity.x) <= 0.1 && std::abs(e.velocity.z) <= 0.1,
+                        "natural launch payload, vertical velocity and measured horizontal bounds");
+            }
+        }
+        require(all.size() == out && state.next_entity_id == out + 1, "no bonus drops or extra reservations");
+        herd.open(before);
+        require(herd.step() == state, "pre-death restore reproduces timers, streams, UUIDs and launch vectors");
+        herd.open(state);
+        const auto after = herd.step();
+        require(after.level(primary).entities.size() == 9 && after.level(primary).sequences == level.sequences &&
+                after.next_entity_id == state.next_entity_id, "loaded drops below the floor expire once without rerolling");
+    }
+}
+
+CIRCUIT_TEST("void loot skips young and disabled cohorts and reserves only positive rolls") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        for (int age : {0, -24000}) {
+            falling_group(herd, EntityKind::chicken, age, age < 0);
+            const auto result = herd.step();
+            require(result.level(primary).entities.size() == 1 && result.level(primary).sequences.empty() &&
+                    result.next_entity_id == 10, "no rolls for a juvenile or for a disabled loot rule");
+        }
+        auto state = falling_group(herd, EntityKind::chicken, 0, true);
+        state.next_entity_id = UINT64_MAX - 1;
+        herd.open(state);
+        for (auto* engine : {herd.strict.get(), herd.oracle.get()}) {
+            bool exhausted = false;
+            try { engine->advance({}); } catch (const std::overflow_error&) { exhausted = true; }
+            require(exhausted, "one remaining identity cannot cover the first two-stack roll");
+        }
+        // An existing stream whose next optional feather count is zero.
+        state.level(primary).sequences.emplace_back("minecraft:entities/chicken", RandomSequence{1, 1});
+        herd.open(state);
+        const auto single = herd.step();
+        require(single.next_entity_id == UINT64_MAX && single.level(primary).entities.size() == 2 &&
+                single.level(primary).entities.back().item().stack == ItemStack{items::chicken, 1},
+                "only the mandatory stack reserves the last identity");
+    }
+}
+
+CIRCUIT_TEST("removing a walking adult's last support allows a complete flight, void exposure and disposal") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto origin : {CowOrigin::mobile, CowOrigin::walking_born}) {
+        Pasture herd(game);
+        herd.step({ticket(2, {}, 1), SetGameRule{"doMobLoot", 1}});
+        const BlockPos support{8, -64, 5};
+        herd.step({place(support, blocks::stone())});
+        auto source = walking_cow(8.5);
+        source.position.y = -63;
+        auto state = herd.step({source});
+        auto& spawned = state.level(primary).entities.at(0);
+        require(spawned.animal().activity.origin == CowOrigin::mobile, "supported admission");
+        if (origin == CowOrigin::walking_born) {
+            spawned.animal().activity.origin = origin;
+            herd.open(state);
+        }
+        auto y = spawned.position.y;
+        auto vy = spawned.velocity.y;
+        const auto uuid = spawned.uuid;
+        const auto initial = spawned.animal().timers.in_love;
+        int first = 0;
+        for (int n = 1; n <= 100; ++n) {
+            if (!first && y < -128) first = n;
+            const bool exposed = first && n >= first;
+            const auto fatal = first + 20;
+            const auto before = state;
+            state = n == 1 ? herd.step({place(support, blocks::air())}) : herd.step();
+            const auto& bodies = state.level(primary).entities;
+            if (exposed && n == fatal + 19) {
+                require(bodies.empty() && state.next_entity_id == 4 &&
+                        of_kind(herd.strict->trace(), TraceKind::entity_removed).size() == 1,
+                        "the dead cow leaves exactly once");
+                break;
+            }
+            const auto& cow = bodies.at(0);
+            const auto& life = cow.animal();
+            const int damage = !exposed ? 0 : std::min(10, 4 + 4 * ((n - first) / 10));
+            const int dead = exposed ? std::max(0, n - fatal + 1) : 0;
+            y += vy;
+            vy = (vy - 0.08) * 0.98F;
+            require(cow.uuid == uuid && life.activity.origin == origin && !life.activity.waypoint_code &&
+                    life.activity.target == Uuid{} && cow.position.y == y && cow.velocity.y == vy && !cow.on_ground,
+                    "a lost floor cancels steering but does not stop gravity or change provenance");
+            require(life.injury.damage == damage && life.injury.death_time == dead &&
+                    life.timers.in_love == initial - n + dead && bodies.size() == (dead == 1 ? 3U : 1U),
+                    "the opening position determines injury, biological timers and one set of drops");
+            if (dead == 1) {
+                require(bodies[1].position == before.level(primary).entities[0].position &&
+                        bodies[1].item().stack == ItemStack{items::leather, 1} &&
+                        bodies[2].item().stack == ItemStack{items::beef, 2}, "ordinary death order");
+                herd.open(before);
+                require(herd.step() == state, "replay across the fatal hit retains the sequence and both UUIDs");
+            }
+            if (n == 10 || (exposed && (n == first + 3 || dead == 1 || dead == 19))) herd.open(state);
+        }
+        require(first && state.level(primary).entities.empty(), "the complete descent is bounded");
     }
 }
 } // namespace

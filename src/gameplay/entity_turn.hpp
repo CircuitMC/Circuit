@@ -15,6 +15,7 @@ struct EntityTurn {
 [[nodiscard]] inline bool active_in_level(const Entity& e, std::string_view rules,
                                           contracts::DimensionId level) noexcept {
     if (!e.has_breeding_activity()) return e.has_active_kind(rules);
+    if (e.animal().activity.flock_walking()) return false;
     return rules == contracts::portal_rules && level == contracts::DimensionId::overworld;
 }
 

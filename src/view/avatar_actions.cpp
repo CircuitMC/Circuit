@@ -59,11 +59,12 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         for (const auto& [id, number] : client.others) {
             if (number != attack->entity) continue;
             const auto& target = players_.at(id);
+            if (target.dimension != p.dimension) break;
             const auto slot = raised_shield(target, AvatarView::of(clients_.at(id).avatar));
             // An attack does not predict an inventory change. Its rejection
             // needs no full menu resync.
             const PlayerAttack hit{p.key(), target.key(), a.charge, slot, client.sprinting};
-            const auto admission = commands_.admit(hit, DimensionId::overworld);
+            const auto admission = commands_.admit(hit, p.dimension);
             if (!admission) throw std::overflow_error("attack admission failed");
             a.attack_admission = *admission;
             if (!a.effects_before_attack) a.effects_before_attack = a.effect_commands.size();
@@ -102,7 +103,7 @@ void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
     auto& client = clients_.at(p.id);
     auto& a = AvatarView::of(client.avatar);
     if (a.needs_sneak(p.sneaking, p.profile.game_mode == 3) &&
-        !commands_.admit(PlayerSneak{p.key()}, DimensionId::overworld))
+        !commands_.admit(PlayerSneak{p.key()}, p.dimension))
         throw std::overflow_error("sneak admission failed");
     a.sneak_submitted = false;
     if ((!a.previous || !a.previous->living.dead) && a.charge < INT32_MAX) ++a.charge;
@@ -126,7 +127,7 @@ void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
     const auto special = gameplay::food::of(stack.item)->special;
     use.with_components = game && game->item_effects_of && (special == stew || special == potion || special == ominous);
     const auto result = commands_.admit(ConsumeItem{p.key(), use.slot, stack, p.profile.game_mode == 1, eye, use.with_components},
-                                        DimensionId::overworld);
+                                        p.dimension);
     if (!result) throw std::overflow_error("item use admission failed");
     use.admission = *result;
 }

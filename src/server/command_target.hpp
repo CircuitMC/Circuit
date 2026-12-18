@@ -33,6 +33,7 @@ struct CommandPlayer {
     float yaw{}, pitch{};
     std::optional<std::int32_t> pose{0}; // absent when the body is not yet available
     std::optional<std::int32_t> xp_level{}; // last published level, absent while unresolved
+    contracts::DimensionId dimension{contracts::DimensionId::overworld};
 };
 
 // Client hints cover syntax only. Spelling strings have static lifetime.
@@ -65,7 +66,8 @@ enum class SelectorReadiness { current, settled };
 [[nodiscard]] std::expected<std::vector<const CommandPlayer*>, std::string_view> match_player_selector(
     std::string_view token, std::optional<contracts::PlayerKey> actor, std::span<const CommandPlayer> players,
     bool multiple, bool allow_position = true, std::optional<contracts::Vec3> origin = {},
-    const gameplay::Scoreboard* scores = nullptr, SelectorReadiness readiness = SelectorReadiness::current);
+    const gameplay::Scoreboard* scores = nullptr, SelectorReadiness readiness = SelectorReadiness::current,
+    std::optional<contracts::DimensionId> dimension = {});
 
 // Direct names match ASCII letters without regard to case. The first
 // connected player wins a tie. The returned pointer borrows the input.
@@ -90,7 +92,7 @@ enum class SelectorReadiness { current, settled };
 [[nodiscard]] std::vector<std::string_view> select_player_names(
     std::string_view token, std::string_view sender, std::span<const CommandPlayer> players,
     bool multiple, bool allow_position = true, std::optional<contracts::Vec3> origin = {},
-    const gameplay::Scoreboard* scores = nullptr);
+    const gameplay::Scoreboard* scores = nullptr, std::optional<contracts::DimensionId> dimension = {});
 
 // A successful null pointer is an empty selector. A missing literal name
 // or an unavailable spatial reference is an error, even under 'unless'.
@@ -100,6 +102,6 @@ enum class SelectorReadiness { current, settled };
 [[nodiscard]] std::expected<const CommandPlayer*, std::string_view> execution_player(
     std::string_view token, std::string_view actor, std::span<const CommandPlayer> players,
     bool existence, bool allow_position, std::optional<contracts::Vec3> origin,
-    const gameplay::Scoreboard* scores = nullptr);
+    const gameplay::Scoreboard* scores = nullptr, std::optional<contracts::DimensionId> dimension = {});
 
 } // namespace circuit::server

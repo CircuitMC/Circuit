@@ -701,10 +701,10 @@ struct Command {
     if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
         if (!level || !valid_animal(animal->species, animal->egg_lay_time.has_value()) ||
             !within_border(animal->position)) return false;
-        const auto modes = animal->controlled_cow + animal->mobile_cow + animal->controlled_livestock;
+        const auto modes = animal->controlled_cow + animal->mobile_cow + animal->controlled_livestock + animal->mobile_livestock;
         if (modes == 0) return true;
         const bool flock = animal->species == AnimalSpecies::sheep || animal->species == AnimalSpecies::chicken;
-        return modes == 1 && flock == animal->controlled_livestock && dimension == DimensionId::overworld &&
+        return modes == 1 && flock == (animal->controlled_livestock || animal->mobile_livestock) && dimension == DimensionId::overworld &&
                animal->age >= 0 && animal->in_love >= 0 && (!animal->age || !animal->in_love);
     }
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) {
@@ -726,6 +726,7 @@ struct Command {
     if (std::holds_alternative<BossMutation>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
     if (const auto* animal = std::get_if<SpawnAnimal>(&command.body)) {
+        if (animal->mobile_livestock) return false;
         if ((animal->mobile_cow || animal->controlled_cow || animal->controlled_livestock) && rules != portal_rules)
             return false;
     }

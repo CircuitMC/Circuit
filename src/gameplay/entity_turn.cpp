@@ -11,7 +11,7 @@ void run_breeding_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn
     const auto result = animal::advance_breeding(ctx, id, turn.slot, turn.started);
     if (result) return;
     switch (result.error()) {
-    case animal::CowError::exhausted: throw std::overflow_error("cannot reserve linked birth identities");
+    case animal::CowError::exhausted: throw std::overflow_error("cannot reserve linked animal or drop identities");
     case animal::CowError::unavailable: throw std::invalid_argument("animal movement outside the loaded terrain");
     case animal::CowError::unsupported: throw std::invalid_argument("unsupported breeding encounter");
     case animal::CowError::duplicate: throw std::invalid_argument("duplicate breeding identity");

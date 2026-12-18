@@ -17,7 +17,6 @@ using namespace contracts;
 using net::ConnId;
 namespace input = server::intent;
 namespace {
-constexpr auto level = DimensionId::overworld;
 
 BlockPos block(protocol::WirePosition p) { return {p.x, p.y, p.z}; }
 Vec3 eye(const Sessions::Player& p) { return {p.position.x, p.position.y + (p.sneaking ? 1.27 : 1.62), p.position.z}; }
@@ -44,22 +43,23 @@ Direction horizontal(float yaw) {
 }
 } // namespace
 
-void Sessions::relocate(ConnId id, Vec3 previous, std::optional<Vec3> next) {
-    const auto old = chunk_of(block_of(previous));
-    if (next && chunk_of(block_of(*next)) == old) return;
-    auto it = cameras_.find(old);
-    it->second.erase(id);
+void Sessions::relocate(const Player& p, std::optional<ChunkKey> next) {
+    const ChunkKey old{p.dimension, chunk_of(block_of(p.position))};
+    if (next == old) return;
+    const auto it = cameras_.find(old);
+    it->second.erase(p.id);
     if (it->second.empty()) cameras_.erase(it);
-    if (next) cameras_[chunk_of(block_of(*next))].insert(id);
+    if (next) cameras_[*next].insert(p.id);
 }
 
-std::vector<ConnId> Sessions::nearby(Vec3 center, double distance) const {
+std::vector<ConnId> Sessions::nearby(Vec3 center, double distance, DimensionId dimension) const {
     std::vector<ConnId> result;
     const auto origin = chunk_of(block_of({center.x, 0, center.z}));
     const int radius = static_cast<int>(std::ceil(distance / 16.0));
     for (int x = origin.x - radius; x <= origin.x + radius; ++x) {
-        auto it = cameras_.lower_bound({x, origin.z - radius});
-        for (; it != cameras_.end() && it->first.x == x && it->first.z <= origin.z + radius; ++it) {
+        auto it = cameras_.lower_bound({dimension, {x, origin.z - radius}});
+        const ChunkKey limit{dimension, {x, origin.z + radius}};
+        for (; it != cameras_.end() && it->first <= limit; ++it) {
             for (auto id : it->second) {
                 const auto pos = players_.at(id).position;
                 const double dx = pos.x - center.x, dy = pos.y - center.y, dz = pos.z - center.z;
@@ -161,6 +161,10 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
     std::uint8_t worn{};
     if (block_use) worn = using_item->slot;
     else if (digging && digging->survival && !digging->spared) worn = digging->slot;
+    // Death and the return from the End always target the Overworld.
+    // Difficulty is a server setting, independent of the sender's world.
+    const bool global = std::holds_alternative<PlayerRespawn>(body) || std::holds_alternative<SetDifficulty>(body);
+    const auto level = global ? DimensionId::overworld : players_.at(action.id).dimension;
     const auto admission = commands_.admit(std::move(body), level);
     if (!admission) throw std::overflow_error("play command admission failed");
     if (menu) {
@@ -236,8 +240,8 @@ float Sessions::dig_progress(const Player& p, gameplay::BlockState state, const 
         auto point = eye(p);
         point.y -= 1.0 / 9.0;
         const auto cell = block_of(point);
-        const auto height = gameplay::fluid_height(engine.block(level, cell).value_or(gameplay::blocks::air()),
-            engine.block(level, cell.relative(Direction::up)).value_or(gameplay::blocks::air()));
+        const auto height = gameplay::fluid_height(engine.block(p.dimension, cell).value_or(gameplay::blocks::air()),
+            engine.block(p.dimension, cell.relative(Direction::up)).value_or(gameplay::blocks::air()));
         submerged = height > 0 && cell.y + static_cast<double>(height) > point.y;
     }
     return gameplay::destroy_progress(state, tool, ground, submerged, data, effects);
@@ -263,8 +267,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     // the player's origin, leave the prediction to the correction path until
     // the rules have committed a position.
     const bool pending = client.correction || client.moving || (avatars() && p.awaiting_position);
+    const auto level = p.dimension;
     const auto allowed = [&](BlockPos pos) {
-        return !pending && !p.awaiting_position && gameplay::in_world(bundle_, pos) && reachable(p, pos) &&
+        return !pending && !p.awaiting_position && gameplay::in_world(bundle_.shape(level), pos) && reachable(p, pos) &&
                view_.columns().watching(id, {level, chunk_of(pos)});
     };
     if (const auto* command = std::get_if<input::Command>(&intent)) {
@@ -390,9 +395,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             mined = engine.block(level, at).value_or(gameplay::blocks::air());
             const auto progress = dig_progress(p, *mined, engine);
             if (dig->status == 0) {
-                client.digging = Client::Dig{at, engine.time()};
+                client.digging = Client::Dig{level, at, engine.time()};
                 if (progress < 1) return;
-            } else if (!client.digging || client.digging->at != at) {
+            } else if (!client.digging || client.digging->dimension != level || client.digging->at != at) {
                 correct(engine, out, id, at);
                 return;
             } else if (progress * static_cast<float>(engine.time() - client.digging->start + 1) < 0.7f) {
@@ -415,7 +420,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
         const auto free = [&](BlockPos b) {
-            for (auto other : nearby({b.x + 0.5, b.y + 0.5, b.z + 0.5}, 3.0)) {
+            for (auto other : nearby({b.x + 0.5, b.y + 0.5, b.z + 0.5}, 3.0, p.dimension)) {
                 if (players_.at(other).profile.game_mode == 3) continue;
                 const auto pos = players_.at(other).position;
                 if (b.x + 1 > pos.x - 0.3 && b.x < pos.x + 0.3 && b.z + 1 > pos.z - 0.3 && b.z < pos.z + 0.3 &&
@@ -473,7 +478,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
 
 bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
     const auto* p = find(id);
-    if (!p || p->awaiting_position || !view_.network_id(id, {level, entity.id})) return false;
+    if (!p || p->awaiting_position || !view_.network_id(id, {p->dimension, entity.id})) return false;
     const auto& c = clients_.at(id);
     if (c.correction || c.moving) return false;
     const bool orb = entity.kind == gameplay::EntityKind::experience_orb;
@@ -490,7 +495,7 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
 }
 
 void Sessions::prepare_tick(const runtime::Engine& engine) {
-    std::set<EntityId> taken;
+    std::set<EntityView::Target> taken;
     for (auto& [id, p] : players_) {
         if (avatars()) {
             avatar_prepare(p, engine);
@@ -499,7 +504,9 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
         }
         // Early finish requests wait for the full break duration. A
         // cancellation or another start replaces this pending request.
+        const auto level = p.dimension;
         auto& request = clients_.at(id).digging;
+        if (request && request->dimension != level) request.reset();
         if (request && request->delayed) {
             const auto at = request->at;
             const auto state = engine.block(level, at);
@@ -513,8 +520,8 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
             }
         }
         for (auto entity : view_.visible(id)) {
-            if (taken.contains(entity)) continue;
-            if (auto value = engine.entity(level, entity); value && pickup(id, *value)) taken.insert(entity);
+            if (taken.contains({level, entity})) continue;
+            if (auto value = engine.entity(level, entity); value && pickup(id, *value)) taken.emplace(level, entity);
         }
     }
     prepare_tick();

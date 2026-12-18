@@ -4,8 +4,10 @@
 #include <circuit/contracts/trace.hpp>
 #include <map>
 #include <stdexcept>
+#include <utility>
 
 namespace circuit::view::ignition {
+using Position = std::pair<contracts::DimensionId, contracts::BlockPos>;
 struct Groups {
     struct Write {
         std::size_t root;
@@ -14,7 +16,7 @@ struct Groups {
         bool opening;
         bool reopened{};
     };
-    std::map<contracts::BlockPos, Write> writes;
+    std::map<Position, Write> writes;
 };
 
 inline bool level_effect(const contracts::TraceRecord& e) {

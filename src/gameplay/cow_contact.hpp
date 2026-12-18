@@ -28,6 +28,12 @@ stationary_contact(const std::array<ContactCow, 2>& pair, StationaryDrag drag) n
 [[nodiscard]] std::expected<std::array<contracts::Vec3, 2>, ContactError>
 mobile_contact(const std::array<ContactCow, 2>& pair) noexcept;
 
+// One turn of an isolated adult pair with one NoAI partner. The caller
+// always puts the current actor first. Damping applies on the stationary
+// turn before the reciprocal impulse, even after separation.
+[[nodiscard]] std::expected<std::array<contracts::Vec3, 2>, ContactError>
+mixed_contact(const std::array<ContactCow, 2>& pair, StationaryDrag drag) noexcept;
+
 // The calf is created at the initiator's feet before its final movement.
 // Only the parent's push runs this turn. The newborn takes its own turn
 // with the next census. Each velocity is the result after contact.
@@ -37,5 +43,6 @@ struct BirthContact {
 };
 
 [[nodiscard]] std::expected<BirthContact, ContactError>
-birth_contact(contracts::Vec3 before, contracts::Vec3 after, contracts::Vec3 velocity) noexcept;
+birth_contact(contracts::Vec3 before, contracts::Vec3 after, contracts::Vec3 velocity,
+              contracts::AnimalSpecies species = contracts::AnimalSpecies::cow) noexcept;
 } // namespace circuit::gameplay::animal

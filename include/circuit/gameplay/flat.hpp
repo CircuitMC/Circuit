@@ -74,6 +74,9 @@ public:
     [[nodiscard]] FlatDecorations column(contracts::ChunkPos pos) const;
 
 private:
+    // Spatial trees use the same independent draws and crown shapes,
+    // but determine each tree's base from the surrounding surface.
+    friend class TerrainTrees;
     FlatGrove() = default;
     std::uint64_t seed_{}, x_weight_{}, z_weight_{};
     std::uint32_t bound_a_{}, bound_b_{};

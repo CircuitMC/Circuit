@@ -129,6 +129,26 @@ struct DensityPack {
                 {"location":0.6,"value":0.54,"derivative":1.1}]}}}}})";
     }
 
+    static constexpr auto tree = "data/lab/worldgen/configured_feature/straight.json";
+    static constexpr auto placement = "data/lab/worldgen/placed_feature/canopy.json";
+    void forest() {
+        replace(plains, "[[],[],[],[],[],[],[],[],[],[],[]]",
+                R"([[],[],[],[],[],[],[],[],[],["lab:canopy"],[]])");
+        files[placement] = R"({"feature":"lab:straight","placement":[{"type":"minecraft:in_square"},
+            {"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})";
+        files[tree] = R"({"type":"minecraft:tree","config":{
+            "force_dirt":true,"ignore_vines":true,"decorators":[],
+            "dirt_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}},
+            "trunk_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:birch_log",
+                "Properties":{"axis":"y"}}},
+            "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves",
+                "Properties":{"distance":"7","persistent":"false","waterlogged":"false"}}},
+            "foliage_placer":{"type":"minecraft:fancy_foliage_placer","radius":2,"offset":0,"height":3},
+            "minimum_size":{"type":"minecraft:two_layers_feature_size","lower_size":0,"limit":1,"upper_size":1},
+            "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":5,"height_rand_b":2,"height_rand_a":3}
+        }})";
+    }
+
     void save() const {
         for (const auto& [file, content] : files) {
             std::filesystem::create_directories((root / file).parent_path());

@@ -27,6 +27,8 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
+// 74: void damage on naturally born livestock, requires activity;
+// 73: item contact with Nether portals, requires 62 and v15;
 // 65: return from the End, requires 62 and v15;
 // 64: item gravity, requires v15;
 // 63: per-cow activity and courtship, requires 58;
@@ -225,10 +227,16 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool walking_flock = base == detail::walking_flock_format;
+    if (walking_flock) base = r.i32().value_or(0);
     const bool avatar_travel = base == detail::avatar_travel_format;
     if (avatar_travel) base = r.i32().value_or(0);
+    const bool walking_injuries = base == detail::walking_injuries_format;
+    if (walking_injuries) base = r.i32().value_or(0);
     const bool column_biomes = base == detail::column_biomes_format;
     if (column_biomes) base = r.i32().value_or(0);
+    const bool animal_injuries = base == detail::animal_injuries_format;
+    if (animal_injuries) base = r.i32().value_or(0);
     const bool nether_items = base == detail::nether_items_format;
     if (nether_items) base = r.i32().value_or(0);
     const bool chicken_activity = base == detail::chicken_activity_format;
@@ -267,7 +275,7 @@ detail::CheckpointFormat read_format(Reader& r) {
     if (rotations) base = r.i32().value_or(0);
     return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding,
             item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard, bossbars,
-            mobile_cows, boss_order, sheep_activity, chicken_activity, nether_items, column_biomes, avatar_travel};
+            mobile_cows, boss_order, sheep_activity, chicken_activity, nether_items, animal_injuries, column_biomes, walking_injuries, avatar_travel, walking_flock};
 }
 
 bool stores_activity(const auto& format, gameplay::EntityKind kind) {
@@ -277,8 +285,11 @@ bool stores_activity(const auto& format, gameplay::EntityKind kind) {
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.walking_flock) w.i32(detail::walking_flock_format);
     if (format.avatar_travel) w.i32(detail::avatar_travel_format);
+    if (format.walking_injuries) w.i32(detail::walking_injuries_format);
     if (format.column_biomes) w.i32(detail::column_biomes_format);
+    if (format.animal_injuries) w.i32(detail::animal_injuries_format);
     if (format.nether_items) w.i32(detail::nether_items_format);
     if (format.chicken_activity) w.i32(detail::chicken_activity_format);
     if (format.sheep_activity) w.i32(detail::sheep_activity_format);
@@ -323,12 +334,20 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
         format.nether_items |= e.item().portal.needs_nether(level);
     } else if (gameplay::animal_species(e.kind)) {
         format.animals = true;
+        const auto& activity = e.animal().activity;
+        if (activity.flock_walking()) {
+            format.walking_flock = true;
+        } else if (activity.walking()) {
+            format.mobile_cows = true;
+            format.walking_injuries |= e.animal().injury.active() || e.position.y < gameplay::legacy_walking_min_y;
+        } else {
+            format.animal_injuries |= e.animal().injury.active();
+        }
         format.feeding |= e.animal().has_feeding_data();
         if (e.has_breeding_activity()) {
             format.sheep_activity |= e.kind == gameplay::EntityKind::sheep;
             format.chicken_activity |= e.kind == gameplay::EntityKind::chicken;
             format.cow_activity |= e.kind == gameplay::EntityKind::cow;
-            format.mobile_cows |= e.animal().activity.walking();
         }
     }
 }
@@ -407,9 +426,13 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.walking_flock != expected.walking_flock)
+        return std::unexpected("inconsistent walking sheep or chicken marker");
     if (actual.avatar_travel != expected.avatar_travel)
         return std::unexpected("inconsistent player travel marker");
+    if (actual.walking_injuries != expected.walking_injuries) return std::unexpected("inconsistent walking injury marker");
     if (actual.column_biomes != expected.column_biomes) return std::unexpected("inconsistent saved biome marker");
+    if (actual.animal_injuries != expected.animal_injuries) return std::unexpected("inconsistent animal injury marker");
     if (actual.nether_items != expected.nether_items) return std::unexpected("inconsistent Nether item marker");
     if (actual.chicken_activity != expected.chicken_activity) return std::unexpected("inconsistent chicken activity marker");
     if (actual.sheep_activity != expected.sheep_activity) return std::unexpected("inconsistent sheep activity marker");
@@ -480,6 +503,8 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (e.has_breeding_activity() &&
                 (c.rules_id != contracts::portal_rules || level.dimension != contracts::DimensionId::overworld))
                 return std::unexpected("breeding animal outside supported history");
+            if (e.has_breeding_activity() && e.animal().activity.walking() && shape.min_y != gameplay::legacy_walking_min_y)
+                return std::unexpected("unsupported walking cow floor");
             if (e.has_item_portal_state() && e.item().portal.needs_nether(level.dimension) && c.rules_id != contracts::portal_rules)
                 return std::unexpected("Nether item requires a matching rule set");
             if (e.has_item_portal_state() && e.item().portal.returning && c.rules_id != contracts::portal_rules)
@@ -578,9 +603,16 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
                     w.u8(static_cast<std::uint8_t>(a.next)).boolean(a.target != entity::Uuid{});
                     if (a.target != entity::Uuid{}) w.uuid({a.target.high, a.target.low}).u8(a.elapsed);
                     if (a.walking()) {
-                        if (!format.mobile_cows) throw std::invalid_argument("unmarked mobile cow steering");
+                        if (!(a.flock_walking() ? format.walking_flock : format.mobile_cows))
+                            throw std::invalid_argument("unmarked walking animal");
                         w.f32(a.yaw).u8(a.waypoint_code);
                     }
+                    const auto& injury = fields.animal->injury;
+                    if ((a.walking() && (a.flock_walking() || format.walking_injuries)) ||
+                        (a.origin == gameplay::animal::BreedOrigin::born && format.animal_injuries))
+                        w.u8(injury.damage).u8(injury.hurt_time).u8(injury.death_time);
+                    else if (injury.active() || (a.walking() && e.position.y < gameplay::legacy_walking_min_y))
+                        throw std::invalid_argument("unmarked walking or injured animal");
                 }
             } else if (e.has_breeding_activity()) {
                 throw std::invalid_argument("unmarked breeding activity");
@@ -739,6 +771,9 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
         throw std::invalid_argument("invalid saved biome format");
     if (format.avatar_travel && (!format.valid() || c.rules_id != contracts::portal_rules))
         throw std::invalid_argument("player travel requires v15");
+    if ((format.animal_injuries || format.walking_injuries || format.walking_flock) &&
+        (!format.valid() || c.rules_id != contracts::portal_rules))
+        throw std::invalid_argument("invalid animal injury format");
     if (format.nether_items && (!format.valid() || c.rules_id != contracts::portal_rules))
         throw std::invalid_argument("invalid Nether item format");
     if (format.item_return && (!format.valid() || c.rules_id != contracts::portal_rules))
@@ -849,8 +884,11 @@ struct BodyReader {
     bool sheep_activity{};
     bool chicken_activity{};
     bool nether_items{};
+    bool animal_injuries{};
     bool column_biomes{};
+    bool walking_injuries{};
     bool avatar_travel{};
+    bool walking_flock{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -1260,9 +1298,16 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
                         a.target = {target.high, target.low};
                         if (a.target == entity::Uuid{}) return false;
                     }
-                    if (a.walking() &&
-                        (!b.mobile_cows || !b.get(b.r.f32(), a.yaw) || !b.get(b.r.u8(), a.waypoint_code)))
-                        return false;
+                    if (a.walking()) {
+                        if (!(a.flock_walking() ? b.walking_flock : b.mobile_cows)) return false;
+                        if (!b.get(b.r.f32(), a.yaw) || !b.get(b.r.u8(), a.waypoint_code)) return false;
+                    }
+                    if ((a.walking() && (a.flock_walking() || b.walking_injuries)) ||
+                        (a.origin == gameplay::animal::BreedOrigin::born && b.animal_injuries)) {
+                        auto& injury = payload.injury;
+                        if (!b.get(b.r.u8(), injury.damage) || !b.get(b.r.u8(), injury.hurt_time) ||
+                            !b.get(b.r.u8(), injury.death_time) || !injury.valid(tag)) return false;
+                    }
                 }
             }
         }
@@ -1839,6 +1884,9 @@ std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, 
     if (auto ok = observe_timers(layout, column); !ok) throw std::invalid_argument(ok.error());
     if (layout.pending_hoppers && !column.pending_hoppers_have_blocks()) throw std::invalid_argument("missing hopper block");
     for (const auto& e : column.entities) observe(layout, e, column.dimension);
+    if ((layout.mobile_cows || layout.walking_flock) &&
+        (column.dimension != contracts::DimensionId::overworld || !layout.valid()))
+        throw std::invalid_argument("invalid walking animal column");
     record.raw(protocol::as_bytes(column_magic));
     write_format(record, layout);
     record.u8(static_cast<std::uint8_t>(column.dimension));
@@ -1871,7 +1919,7 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
     const auto count = r.length(column_fields.size());
     if (!magic_bytes || !std::ranges::equal(*magic_bytes, protocol::as_bytes(column_magic)) || !layout.valid() ||
         layout.avatar_travel || layout.sparse_sequences || layout.scoreboard || layout.bossbars || layout.boss_order || layout.base != format ||
-        (layout.mobile_cows && key.dimension != contracts::DimensionId::overworld) ||
+        ((layout.mobile_cows || layout.walking_flock) && key.dimension != contracts::DimensionId::overworld) ||
         dimension != static_cast<std::uint8_t>(key.dimension) || count != column_fields.size())
         return std::unexpected("invalid column header");
     gameplay::LevelDump column;
@@ -1889,7 +1937,7 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
         BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers,
                      layout.feeding, layout.item_portals, layout.cow_activity, layout.item_no_gravity, layout.item_return, layout.tick_targets,
                      false, false, layout.mobile_cows, false, layout.sheep_activity, layout.chicken_activity, layout.nether_items,
-                     layout.column_biomes};
+                     layout.animal_injuries, layout.column_biomes, layout.walking_injuries, false, layout.walking_flock};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
@@ -2013,8 +2061,9 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
                         actual.bossbars != format.bossbars || actual.mobile_cows != format.mobile_cows ||
                         actual.boss_order != format.boss_order || actual.sheep_activity != format.sheep_activity ||
                         actual.chicken_activity != format.chicken_activity || actual.nether_items != format.nether_items ||
-                        actual.column_biomes != format.column_biomes ||
-                        actual.avatar_travel != format.avatar_travel))
+                        actual.animal_injuries != format.animal_injuries || actual.column_biomes != format.column_biomes ||
+                        actual.walking_injuries != format.walking_injuries || actual.avatar_travel != format.avatar_travel ||
+                        actual.walking_flock != format.walking_flock))
         *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
     if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity)
@@ -2110,8 +2159,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     // from an older generation that cannot represent the new state.
     if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.item_return || format.tick_targets || format.scoreboard ||
                         format.bossbars || format.mobile_cows || format.boss_order ||
-                        format.sheep_activity || format.chicken_activity || format.nether_items ||
-                        format.column_biomes || format.avatar_travel))
+                        format.sheep_activity || format.chicken_activity || format.nether_items || format.animal_injuries ||
+                        format.column_biomes || format.walking_injuries || format.avatar_travel || format.walking_flock))
         *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
@@ -2145,6 +2194,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
         return std::unexpected("saved biomes require matching rules");
     if (format.avatar_travel && c.rules_id != contracts::portal_rules)
         return std::unexpected("player travel requires v15");
+    if ((format.animal_injuries || format.walking_injuries || format.walking_flock) && c.rules_id != contracts::portal_rules)
+        return std::unexpected("animal injury requires a matching rule set");
     if (format.nether_items && c.rules_id != contracts::portal_rules)
         return std::unexpected("Nether item requires a matching rule set");
     if (format.item_return && c.rules_id != contracts::portal_rules)
@@ -2158,7 +2209,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers,
                  format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity, format.item_return, format.tick_targets, format.scoreboard,
                  format.bossbars, format.mobile_cows, format.boss_order, format.sheep_activity, format.chicken_activity, format.nether_items,
-                 format.column_biomes, format.avatar_travel};
+                 format.animal_injuries, format.column_biomes, format.walking_injuries, format.avatar_travel, format.walking_flock};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
@@ -2173,8 +2224,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     }
     if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.tick_targets || format.scoreboard ||
                         format.bossbars || format.mobile_cows || format.boss_order ||
-                        format.sheep_activity || format.chicken_activity || format.nether_items ||
-                        format.column_biomes || format.avatar_travel)) *unsupported = false;
+                        format.sheep_activity || format.chicken_activity || format.nether_items || format.animal_injuries ||
+                        format.column_biomes || format.walking_injuries || format.avatar_travel || format.walking_flock)) *unsupported = false;
     return c;
 }
 

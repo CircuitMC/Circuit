@@ -103,7 +103,8 @@ bool Sessions::waypoint(const Player& viewer, Locator& receiver, const Player& s
     const auto pos = target->position;
     const auto center = chunk_of(receiver.position);
     const auto column = chunk_of(pos);
-    if (receiver.absent || target->absent || target->concealed || subject.sneaking ||
+    if (viewer.dimension != subject.dimension || receiver.absent || target->absent || target->concealed ||
+        subject.sneaking ||
         (target->spectator && !receiver.spectator) ||
         (!receiver.distant && chebyshev_distance(center, column) > viewer.view_distance)) {
         if (!before_motion && receiver.visible.erase(subject.id)) out.send(viewer.id, wire_.untrack_player(uuid));
