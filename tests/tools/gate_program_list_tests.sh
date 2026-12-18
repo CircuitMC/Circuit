@@ -10,6 +10,28 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 failures=0
 
+# A compiler cache hit may record only the source and depfiles_format.
+# One stale object among valid ones is enough to invalidate this mode.
+dependency_tree="$work/dependency check"
+mkdir -p "$dependency_tree/build/.deps/test/linux/x86_64/"{debug,ubsan}
+dependencies="$dependency_tree/build/.deps/test/linux/x86_64"
+printf '%s\n' '    depfiles = "a.o: a.cpp model.hpp\' '",' >"$dependencies/ubsan/a.cpp.o.d"
+printf '%s\n' '    depfiles_format = "gcc",' '    depfiles = "",' >"$dependencies/debug/a.cpp.o.d"
+if ! gate_header_dependencies "$dependency_tree" ubsan || gate_header_dependencies "$dependency_tree" debug; then
+    echo 'FAIL header dependencies must be checked separately for each build mode'
+    failures=$((failures + 1))
+fi
+printf '%s\n' '    files = { "b.cpp" },' '    depfiles_format = "gcc",' >"$dependencies/ubsan/b.cpp.o.d"
+if gate_header_dependencies "$dependency_tree" ubsan; then
+    echo 'FAIL a second object without header dependencies requires a rebuild'
+    failures=$((failures + 1))
+fi
+printf '%s\n' '    depfiles = "b.o: b.cpp model.hpp",' >>"$dependencies/ubsan/b.cpp.o.d"
+if ! gate_header_dependencies "$dependency_tree" ubsan; then
+    echo 'FAIL repaired dependency records permit incremental builds'
+    failures=$((failures + 1))
+fi
+
 expect() {
     local want=$1 label=$2 tree=$3 detail=${4:-} mode=${5:-} rc
     gate_steps=()

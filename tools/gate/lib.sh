@@ -80,6 +80,19 @@ gate_require_jars() {
     gate_record PASS "${1}jars" 0 "both official jars are readable"
 }
 
+# An xmake compiler cache hit can leave a source-only .o.d with a
+# depfiles_format but no depfiles. Such an object can outlive a change
+# to a class layout in a header. Rebuild the mode if any record is
+# incomplete. Keep the other modes and the input tree intact.
+gate_header_dependencies() {
+    local tree=$1 mode=$2 missing
+    [[ ! -d $tree/build ]] && return 0
+    [[ -d $tree/build/.deps ]] || return 1
+    missing=$(find "$tree/build/.deps" -type f -path "*/$mode/*" -name '*.o.d' \
+        -exec grep -L -E '^[[:space:]]*depfiles[[:space:]]*=[[:space:]]*"[^":]+:[[:space:]]+[^"[:space:]]' {} +) || return 1
+    [[ -z $missing ]]
+}
+
 # gate_build <prefix> <tree> <mode> <jobs> <log directory> <clean: 0|1> <zero warnings: 0|1>
 # Configures and builds every target. A clean build removes the build directory and turns the
 # compiler cache off, so every translation unit is compiled and can warn. An incremental build
@@ -87,10 +100,10 @@ gate_require_jars() {
 gate_build() {
     local prefix=$1 tree=$2 mode=$3 jobs=$4 logs=$5 clean=$6 zero_warnings=$7
     local log=$logs/build-$mode.log start rc compiled warnings crashes=0 note=
-    local configure=(-m "$mode" -y) build=(-y -j "$jobs" --all)
-    if ((clean)); then
-        configure+=(--policies=build.ccache:n)
+    local configure=(-m "$mode" -y --policies=build.ccache:n) build=(-y -j "$jobs" --all)
+    if ((clean)) || ! gate_header_dependencies "$tree" "$mode"; then
         build+=(-r)
+        if ((!clean)); then echo "== $mode: rebuilding after incomplete header dependencies"; fi
     fi
     start=$(gate_now)
     (

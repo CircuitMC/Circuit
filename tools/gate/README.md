@@ -52,6 +52,8 @@ Scenario settings come from the environment. A worktree made by `tools/worktree.
 
 ## T2: `t2.sh`
 
+T1 and T2 disable xmake's compiler cache so each new object records its header dependencies. Before reusing an incremental tree, the gate checks the selected mode's object records. If a record lacks compiler dependency data, the gate rebuilds the mode. This prevents mixing callers and callees built with different versions of a shared header.
+
 Exports one commit of a checkout (default `HEAD`; `--working-files` takes the files as they are), makes one copy per tree kind under the work directory, and in each copy builds every target and runs every test program:
 
 | Tree | Build | Extra |
