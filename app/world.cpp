@@ -102,7 +102,7 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
                               std::string_view biome, std::string_view experiment,
                               std::optional<gameplay::VoidPreset> empty,
                               const std::optional<gameplay::FlatTree>& trees = {}, float angle = 0.f,
-                              std::string_view preset = {}) {
+                              std::string_view preset = {}, bool spatial = false) {
     if (admission > INT64_MAX || ticket > INT32_MAX) throw std::overflow_error("world counters exhausted");
     protocol::Writer w;
     if (trees && (!typed || layers.empty() || empty || fingerprint == "none" || !experiment.empty()))
@@ -114,13 +114,13 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
             throw std::logic_error("inconsistent empty world settings");
     } else if (biome != "minecraft:plains" && layers.empty())
         throw std::logic_error("missing flat layers for saved biome");
-    // Version 14 binds one compiled column to its named preset. Store
-    // both so neither a new pack nor an algorithm change can shift a seam.
-    if (!preset.empty()) {
-        if (!server::density_preset_name(preset) || version != 5 || !typed || fingerprint == "none" ||
+    // Version 14 stores a vertical profile with its layers. Version 15
+    // identifies a spatial graph and has no single shared layer list.
+    if (spatial || !preset.empty()) {
+        if (!server::density_preset_name(preset) || version != (spatial ? 4 : 5) || !typed || fingerprint == "none" ||
             spawn != BlockPos{0, floor, 0} || std::bit_cast<std::uint32_t>(angle))
             throw std::logic_error("inconsistent density preset");
-        w.varint(14).string(preset, 256);
+        w.varint(spatial ? 15 : 14).string(preset, 256);
     }
     // Version 13 prefixes a present heading to one ordinary live-world
     // record. Positive zero keeps the historical byte representation.
@@ -208,6 +208,48 @@ static std::int32_t tree_top(const Config& config, const gameplay::FlatTree& tre
     return top;
 }
 
+static std::int32_t spatial_top(const VersionBundle& bundle, const gameplay::Terrain& terrain) {
+    const auto cells = terrain.column({});
+    for (int y = bundle.world.height - 1; y >= 0; --y) {
+        if (cells[256 * y] == 0) continue;
+        if (y + 2 >= bundle.world.height) break;
+        return bundle.world.min_y + y;
+    }
+    throw std::invalid_argument("spatial terrain needs a solid surface and two free spawn cells");
+}
+
+// A compact spatial index must materialize its columns before ordinary
+// checkpoint validation and journal replay. Resolve its source from the
+// header, even if launch options no longer request compact saves.
+std::expected<gameplay::Terrain::Handle, std::string> World::recover_terrain(const storage::Checkpoint& header) {
+    const auto it = header.extras.find(metadata);
+    if (it == header.extras.end() || header.bundle_id != bundle_.id || header.rules_id != bundle_.rules->id ||
+        config_.flat_type || config_.explicit_floor || config_.packs.packs.empty() || !config_.builtin_pack.empty())
+        return std::unexpected("spatial recovery needs the original world settings and data packs");
+    protocol::Reader r(it->second);
+    if (r.varint() != 15) return std::unexpected("missing spatial world settings");
+    const auto name = r.string(256);
+    if (!name || !server::density_preset_name(*name) ||
+        (!config_.density_preset.empty() && config_.density_preset != *name) || r.varint() != 4)
+        return std::unexpected("inconsistent spatial preset");
+    // These are validated as part of the complete server record in restore().
+    if (!r.i32() || !r.i32() || !r.i32() || !r.i32() || !r.i64() || !r.i32())
+        return std::unexpected("truncated spatial world settings");
+    const auto fingerprint = r.string(64);
+    if (!fingerprint || *fingerprint == "none" || r.boolean() != true || r.remaining())
+        return std::unexpected("invalid spatial world settings");
+    if (!data_) {
+        loaded_ = load_world_data(config_);
+        data_ = loaded_.get();
+    }
+    check_selection(config_, bundle_, *data_);
+    if (!data_->packs || *fingerprint != data_->fingerprint())
+        return std::unexpected("spatial terrain requires its original data packs");
+    auto resolved = server::read_spatial_preset(bundle_, *data_->packs, *name, header.seed);
+    if (resolved) terrain_ = *resolved;
+    return resolved;
+}
+
 void World::select_data() {
     if (!data_) {
         loaded_ = load_world_data(config_);
@@ -217,12 +259,23 @@ void World::select_data() {
     if (!density_preset_.empty()) {
         if (!data_->packs || config_.packs.packs.empty() || !config_.builtin_pack.empty())
             throw std::invalid_argument("a density preset requires its external pack");
+        if (terrain_) {
+            if (!terrain_->matches(bundle_, config_.seed) || !config_.flat_layers.empty())
+                throw std::runtime_error("invalid recovered terrain source");
+            return;
+        }
         auto layers = server::read_density_preset(bundle_, *data_->packs, density_preset_);
-        if (!layers) throw std::invalid_argument(layers.error());
-        if (!config_.flat_layers.empty() && *layers != config_.flat_layers)
-            throw std::runtime_error("density preset disagrees with saved terrain");
-        config_.flat_type = true;
-        config_.flat_layers = std::move(*layers);
+        if (layers) {
+            if (!config_.flat_layers.empty() && *layers != config_.flat_layers)
+                throw std::runtime_error("density preset disagrees with saved terrain");
+            config_.flat_type = true;
+            config_.flat_layers = std::move(*layers);
+        } else {
+            if (!config_.flat_layers.empty()) throw std::invalid_argument(layers.error());
+            auto terrain = server::read_spatial_preset(bundle_, *data_->packs, density_preset_, config_.seed);
+            if (!terrain) throw std::invalid_argument(layers.error() + " / " + terrain.error());
+            terrain_ = std::move(*terrain);
+        }
     }
     if (config_.flat_features) {
         if (!data_->packs || config_.packs.packs.empty() || !config_.builtin_pack.empty())
@@ -244,7 +297,8 @@ runtime::EngineOptions World::options() const {
         result.overworld_spawn_angle = spawn_angle_;
     }
     result.chunk_lifecycle = lifecycle_;
-    if (!config_.flat_layers.empty()) result.flat_layers = config_.flat_layers;
+    if (terrain_) result.terrain = terrain_;
+    else if (!config_.flat_layers.empty()) result.flat_layers = config_.flat_layers;
     else if (config_.void_preset) result.void_start_platform = config_.void_preset->start_platform;
     else result.overworld_floor_y = config_.floor_y;
     return result;
@@ -256,7 +310,7 @@ std::optional<storage::FlatColumns> World::column_template() const {
     // layers restored from disk when the operator omitted the preset.
     auto generator = options();
     return storage::FlatColumns{generator.overworld_floor_y, std::move(generator.flat_layers),
-                                generator.void_start_platform, std::move(generator.flat_tree)};
+                                generator.void_start_platform, std::move(generator.flat_tree), std::move(generator.terrain)};
 }
 
 World::World(const Config& config, Open mode) : World(config, mode, nullptr) {}
@@ -276,7 +330,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
                                                                                      : storage::WalMode::ordinary);
     }
     if (saved) {
-        auto recovered = directory_->recover();
+        auto recovered = directory_->recover([this](const auto& header) { return recover_terrain(header); });
         if (!recovered) throw std::runtime_error(recovered.error());
         if (!*recovered) throw std::runtime_error("saved world disappeared during startup");
         restore(**recovered);
@@ -284,7 +338,10 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
         creating_ = directory_ != nullptr;
         density_preset_.swap(config_.density_preset);
         select_data();
-        if (config_.void_preset) {
+        if (terrain_) {
+            config_.floor_y = spatial_top(bundle_, *terrain_);
+            spawn_.y = config_.floor_y;
+        } else if (config_.void_preset) {
             config_.floor_y = bundle_.world.min_y + (config_.void_preset->start_platform ? 3 : -1);
             const auto origin = config_.void_preset->start_platform ? 0 : 8;
             spawn_ = {origin, config_.floor_y, origin};
@@ -326,7 +383,7 @@ void World::restore(storage::Recovery& recovery) {
     std::uint64_t admission = 1;
     std::string fingerprint = "none";
     std::string experiment;
-    bool trees = false, varied = false, scattered = false;
+    bool trees = false, varied = false, scattered = false, spatial = false;
     std::string biome = "minecraft:plains";
     gameplay::FlatLayers layers;
     std::optional<gameplay::VoidPreset> empty;
@@ -334,10 +391,11 @@ void World::restore(storage::Recovery& recovery) {
     if (const auto it = extras_.find(metadata); it != extras_.end()) {
         protocol::Reader r(it->second);
         auto v = r.varint();
-        if (v && *v == 14) {
+        if (v && (*v == 14 || *v == 15)) {
+            spatial = *v == 15;
             auto preset = r.string(256);
             v = r.varint();
-            if (!preset || !server::density_preset_name(*preset) || !v || *v != 5)
+            if (!preset || !server::density_preset_name(*preset) || !v || *v != (spatial ? 4 : 5))
                 throw std::runtime_error("invalid saved density preset");
             density_preset_ = std::move(*preset);
         } else if (v && *v == 13) {
@@ -421,7 +479,7 @@ void World::restore(storage::Recovery& recovery) {
         (!density_preset_.empty() && config_.flat_type) ||
         (config_.flat_type && (config_.flat_layers != layers || config_.flat_biome != biome || config_.void_preset != empty ||
                                config_.flat_features != trees)) ||
-        (config_.explicit_floor && (empty || !layers.empty())))
+        (config_.explicit_floor && (spatial || empty || !layers.empty())))
         throw std::invalid_argument("configured generator conflicts with the saved world");
     config_.density_preset.clear();
     config_.flat_biome = std::move(biome);
@@ -433,6 +491,8 @@ void World::restore(storage::Recovery& recovery) {
         throw std::invalid_argument("built-in pack conflicts with the saved world");
     config_.builtin_pack = std::move(experiment);
     select_data();
+    if (spatial != static_cast<bool>(terrain_) || (terrain_ && config_.floor_y != spatial_top(bundle_, *terrain_)))
+        throw std::runtime_error("saved spatial terrain disagrees with its generator");
     if (!density_preset_.empty() && (!typed_ || fingerprint == "none" || fingerprint != data_->fingerprint() ||
                                      spawn_ != BlockPos{0, config_.floor_y, 0}))
         throw std::runtime_error("density world requires its original preset, spawn and data packs");
@@ -531,7 +591,7 @@ void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
 void World::update_metadata(std::uint64_t next_ticket) {
     extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
                                data_->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack,
-                               config_.void_preset, flat_tree_, spawn_angle_, density_preset_);
+                               config_.void_preset, flat_tree_, spawn_angle_, density_preset_, static_cast<bool>(terrain_));
 }
 
 void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_chunks) {

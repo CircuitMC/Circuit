@@ -28,7 +28,8 @@ bool shared_generation(std::uint8_t version) {
     case FlatRows::Kind::rows:
     case FlatRows::Kind::platform:
     case FlatRows::Kind::tree:
-    case FlatRows::Kind::grove: return true;
+    case FlatRows::Kind::grove:
+    case FlatRows::Kind::spatial: return true;
     }
     return false;
 }
@@ -177,6 +178,7 @@ struct Payloads {
     CheckpointFormat format;
     std::uint8_t version{original};
     std::optional<FlatRows> rows;
+    std::vector<std::string> digests;
 };
 
 std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& root, Checkpoint& c,
@@ -213,7 +215,9 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
                     next_check = now + std::chrono::seconds(1);
                 }
             }
-            if (result.rows && result.rows->matches(column, level.chunks.size() + 1)) {
+            std::string digest;
+            if (result.rows && result.rows->matches(column, level.chunks.size() + 1, &digest)) {
+                if (!digest.empty()) result.digests.push_back(std::move(digest));
                 // split() already checked ownership against the entire set.
                 // Keep the lifecycle record in the header and no file hash.
                 result.version = static_cast<std::uint8_t>(result.rows->kind());
@@ -251,7 +255,7 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
     w.raw(protocol::as_bytes(generation_magic)).u8(files->version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
-    if (shared_generation(files->version)) files->rows->write(w);
+    if (shared_generation(files->version)) files->rows->write(w, files->digests);
     w.varint(static_cast<std::int32_t>(files->columns.size()));
     for (const auto& [key, hash] : files->columns)
         w.u8(static_cast<std::uint8_t>(key.dimension)).i32(key.pos.x).i32(key.pos.z).string(hash, 64);
@@ -261,7 +265,7 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,
                                                    std::span<const std::byte> bytes, std::int32_t format, ColumnIndex& columns,
                                                    bool& unsupported, std::set<std::string>& damaged,
-                                                   const TerrainLoader&) {
+                                                   const TerrainLoader& terrain) {
     protocol::Reader r(bytes);
     const auto magic = r.raw(generation_magic.size());
     const auto version = r.u8();
@@ -292,7 +296,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     std::optional<FlatRows> rows;
     std::vector<LevelDump::Chunk> compact;
     if (shared) {
-        auto profile = FlatRows::read(r, *result, static_cast<FlatRows::Kind>(*version));
+        auto profile = FlatRows::read(r, *result, static_cast<FlatRows::Kind>(*version), terrain);
         if (!profile) return std::unexpected(profile.error());
         rows.emplace(std::move(*profile));
         compact.swap(state.level(contracts::DimensionId::overworld).chunks);

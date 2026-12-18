@@ -64,6 +64,17 @@ struct DensityPack {
         require(at != s.npos, "pack field to replace");
         s.replace(at, from.size(), to);
     }
+    static constexpr auto ridge = "data/lab/worldgen/noise/ridge.json";
+
+    void spatial() {
+        files[ridge] = R"({"firstOctave":-3,"amplitudes":[1]})";
+        files[gradient] = R"({"type":"minecraft:y_clamped_gradient","from_y":-64,"to_y":319,"from_value":1.5,"to_value":-1.5})";
+        files[shape] = R"({"type":"minecraft:squeeze","argument":{"type":"minecraft:add",
+            "argument1":{"type":"minecraft:noise","noise":"lab:ridge","xz_scale":1,"y_scale":0},
+            "argument2":"lab:y"}})";
+        replace(settings, R"("size_vertical":2)", R"("size_vertical":1)");
+    }
+
     void save() const {
         for (const auto& [file, content] : files) {
             std::filesystem::create_directories((root / file).parent_path());

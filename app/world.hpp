@@ -72,6 +72,7 @@ private:
     World(const Config& config, Open mode, const server::ServerData* data);
     AppliedCommands apply_staged(std::uint64_t next_ticket, bool frozen);
     void select_data();
+    std::expected<gameplay::Terrain::Handle, std::string> recover_terrain(const storage::Checkpoint& header);
     void update_metadata(std::uint64_t next_ticket);
     void restore(storage::Recovery& recovery);
     runtime::EngineOptions options() const;
@@ -91,6 +92,7 @@ private:
     contracts::BlockPos spawn_;
     float spawn_angle_{};
     std::string density_preset_;
+    gameplay::Terrain::Handle terrain_;
     std::uint32_t ticket_{1000};
     std::int32_t spawn_chunk_radius_{}; // rebuilt from the recovered rules at startup
     bool typed_{true}, stopped_{}, changed_columns_{};

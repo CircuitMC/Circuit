@@ -1845,6 +1845,153 @@ CIRCUIT_TEST("density metadata rejects corrupt names, incompatible prefixes and 
     }
 }
 
+CIRCUIT_TEST("spatial worlds apply seeded noise before a seam is first reached through the journal") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.spatial();
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=835017\ngame-rule.spawnChunkRadius=0\n"
+                                   "log-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "world";
+        c.version = game;
+        const auto check = [](World& w, int x, int z, int top) {
+            for (int y = -64; y < 320; ++y)
+                require(w.engine().block(level, {x, y, z}) == (y < top ? blocks::stone() : blocks::air()),
+                        "exact observed transition between stone and air");
+        };
+        WorldDump expected;
+        constexpr BlockPos edit{4095, 107, 0};
+        {
+            World w(c, World::Open::play);
+            require(w.spawn() == Vec3{.5, 131., .5}, "surface above the origin");
+            w.commands().admit(AddTicket{1000, {255, 0}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            check(w, 4095, 0, 108);
+            w.commands().admit(place(edit, blocks::air())).value();
+            w.advance();
+            w.save(1100);
+            w.commands().admit(AddTicket{1101, {256, 0}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            check(w, 4096, 0, 133);
+            expected = w.engine().dump();
+        }
+        c.seed = 5;
+        c.density_preset.clear();
+        {
+            World w(c, World::Open::existing);
+            require(w.seed() == 835017 && w.engine().dump() == expected, "checkpoint seed precedes journal generation");
+            check(w, 4095, 0, 107);
+            check(w, 4096, 0, 133);
+            require(refuses_start([&] { (void)w.export_to(tmp.path / "export"); }), "cannot export as flat");
+        }
+        storage::PosixFilesystem fs;
+        const auto manifest = fs.read_file(c.world / "manifest").value();
+        auto bad = c;
+        bad.explicit_floor = true;
+        require(refuses_start([&] { World w(bad, World::Open::play); }), "reject a conflicting floor");
+        bad = c;
+        bad.packs.packs.clear();
+        require(refuses_start([&] { World w(bad, World::Open::play); }), "a spatial generator needs its original pack");
+        pack.files[pack.ridge] += ' ';
+        pack.save();
+        require(refuses_start([&] { World w(c, World::Open::play); }) &&
+                fs.read_file(c.world / "manifest").value() == manifest, "a changed pack cannot overwrite the save");
+    }
+}
+
+CIRCUIT_TEST("spatial worlds select the highest surface above caves and reject unsupported settings at startup") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        DensityPack pack;
+        pack.spatial();
+        pack.files.erase(pack.ridge);
+        pack.files["data/lab/worldgen/noise/border.json"] = R"({"firstOctave":-4,"amplitudes":[0,1,0.25,0,0]})";
+        pack.files[pack.shape] = R"({"type":"minecraft:squeeze","argument":{"type":"minecraft:interpolated",
+            "argument":{"type":"minecraft:add","argument1":{"type":"minecraft:noise","noise":"lab:border",
+                "xz_scale":0.625,"y_scale":0.75},"argument2":"lab:y"}}})";
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=-1840961412\ngame-rule.spawnChunkRadius=0\n"
+                                   "data-pack=" + pack.root.string() + "\n");
+        c.version = game;
+        {
+            World w(c, World::Open::play);
+            require(w.spawn() == Vec3{.5, 149., .5}, "spawn above the highest island");
+            w.commands().admit(AddTicket{1000, {}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            for (int y = -64; y < 320; ++y) {
+                const bool solid = y < 113 || (120 <= y && y < 136) || (144 <= y && y < 149);
+                require(w.engine().block(level, {0, y, 0}) == (solid ? blocks::stone() : blocks::air()),
+                        "signed seed and trilinear interpolation retain two air cavities");
+            }
+        }
+        const auto original = pack.files;
+        for (const auto& [key, pattern, replacement] : {
+                 std::tuple{pack.settings, "minecraft:stone", "minecraft:water"},
+                 std::tuple{pack.settings, R"("sequence":[])", R"("sequence":[{}])"},
+                 std::tuple{pack.settings, R"("size_horizontal":1)", R"("size_horizontal":3)"},
+                 std::tuple{pack.shape, "lab:border", "lab:absent"},
+                 std::tuple{pack.gradient, R"("from_value":1.5)", R"("from_value":-9)"},
+                 std::tuple{pack.gradient, R"("to_value":-1.5)", R"("to_value":9)"}}) {
+            pack.files = original;
+            pack.replace(key, pattern, replacement);
+            pack.save();
+            require(refuses_start([&] { World w(c, World::Open::play); }), "unsupported or unsafe spatial materialization");
+        }
+    }
+}
+
+CIRCUIT_TEST("spatial worlds restore pristine columns from the original pack while edits and later journal loads survive") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.spatial();
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=835017\ngame-rule.spawnChunkRadius=0\n"
+                                   "omit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "world";
+        c.version = game;
+        WorldDump expected;
+        constexpr BlockPos east{4096, 132, 0}, west{4095, 107, 0}, remote{-8234, 169, 7315};
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(AddTicket{1000, chunk_of(east), 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1001, chunk_of(west), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(w.engine().block(level, east) == blocks::stone() && w.engine().block(level, west) == blocks::stone(),
+                    "two adjacent surfaces exist");
+            w.save(1100);
+            require(terrain_files(c) == 0, "no unmodified spatial column files");
+            w.commands().admit(place(east, blocks::air())).value();
+            w.advance();
+            w.save(1101);
+            require(terrain_files(c) == 1, "a single hole owns one file");
+            w.commands().admit(AddTicket{1102, chunk_of(remote), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            expected = w.engine().dump();
+        }
+        c.density_preset.clear();
+        c.omit_pristine_columns = false;
+        c.seed = 55;
+        storage::PosixFilesystem fs;
+        const auto before = fs.read_file(c.world / "manifest").value();
+        auto bad = c;
+        bad.packs.packs.clear();
+        require(refuses_start([&] { World w(bad, World::Open::play); }), "missing pack blocks compact recovery");
+        pack.files[pack.ridge].push_back(' ');
+        pack.save();
+        require(refuses_start([&] { World w(c, World::Open::play); }) &&
+                fs.read_file(c.world / "manifest").value() == before, "pack mismatch leaves both checkpoints intact");
+        pack.files[pack.ridge].pop_back();
+        pack.save();
+        {
+            World w(c, World::Open::existing);
+            require(w.seed() == 835017 && w.engine().dump() == expected, "same state after disabling omission");
+            require(w.engine().block(level, east) == blocks::air() && w.engine().block(level, west) == blocks::stone() &&
+                    w.engine().block(level, remote) == blocks::stone(), "edited, pristine and journal-only surfaces");
+        }
+    }
+}
+
 CIRCUIT_TEST("omitting pristine columns requires explicit selection and changes no generation settings") {
     require(!app::Config{}.omit_pristine_columns, "retain the previous format by default");
     const auto c = app::parse_config("omit-pristine-columns=true\nfloor-y=-19\n");

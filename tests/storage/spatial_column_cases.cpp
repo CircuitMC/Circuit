@@ -70,4 +70,94 @@ CIRCUIT_TEST("spatial policies reject mismatched seeds and conflicting terrain a
         require(result && *result && (**result).checkpoint == c && !used, "full files require no terrain loader");
     }
 }
+
+CIRCUIT_TEST("spatial columns omit exact matches while a change or scheduled tick owns a file") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        FlatColumns policy;
+        policy.terrain = field(id);
+        const auto check = [&](auto change, std::size_t files) {
+            auto c = sample(id);
+            change(c.state.level(primary));
+            MemoryFilesystem disk;
+            std::set<std::string> damaged;
+            const auto saved = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+            require(saved.bytes.at(7) == std::byte{7} && saved.columns.size() == files, "compact spatial generation");
+            require(std::ranges::count_if(disk.list(root).value(), [](const auto& f) { return f.starts_with("col-"); }) ==
+                        static_cast<std::ptrdiff_t>(files), "only modified columns have files");
+            bool unsupported{};
+            ColumnIndex refs;
+            const auto restored = load_columns(disk, root, 1, saved.bytes, saving_format(c).value().base,
+                                               refs, unsupported, damaged, [&](const auto&) { return field(id); });
+            require(restored && !unsupported && damaged.empty() && refs == saved.columns && *restored == c &&
+                    encode_checkpoint(*restored) == encode_checkpoint(c), "same world, clocks and exact cell order");
+        };
+        check([](auto&) {}, 0);
+        check([](auto& level) { level.blocks.erase(level.blocks.begin()); }, 1);
+        check([](auto& level) { level.blocks.front().second = blocks::stone().raw(); }, 1);
+        check([](auto& level) { level.blocks.emplace_back(BlockPos{15, 5, 1}, blocks::stone().raw()); }, 1);
+        check([](auto& level) {
+            level.ticks.push_back({TickList::block, {{-1, 1, 1}, BlockType::stone, 77, 0, level.next_suborder++}});
+        }, 1);
+    }
+}
+
+CIRCUIT_TEST("spatial recovery refuses a missing or changed generator even with an older complete checkpoint") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        MemoryFilesystem disk;
+        const auto c = sample(id);
+        FlatColumns policy;
+        policy.terrain = field(id);
+        {
+            WorldDirectory dir(disk, root, id, c.rules_id, space_id);
+            require(!dir.recover().value(), "first owner");
+            dir.checkpoint_columns(c).value();
+            dir.checkpoint_columns(c, nullptr, policy).value();
+        }
+        const auto manifest = disk.read_file(root / "manifest").value();
+        const auto refuses = [&](TerrainLoader loader) {
+            WorldDirectory dir(disk, root, id, c.rules_id, space_id);
+            require(!dir.recover(loader) && !dir.checkpoint_columns(c) &&
+                    disk.read_file(root / "manifest").value() == manifest, "never demote a compact generation");
+        };
+        refuses({});
+        refuses([&](const auto&) { return Terrain::Handle{}; });
+        refuses([&](const auto&) { return field(id, 50); });
+        refuses([&](const auto&) { return field(id, 49, 1); });
+        refuses([&](const auto&) { return field(std::string_view(id) == "java-1.21.4" ? "java-1.21.8" : "java-1.21.4"); });
+        WorldDirectory dir(disk, root, id, c.rules_id, space_id);
+        const auto recovered = dir.recover([&](const auto& header) {
+            require(header.seed == c.seed && header.bundle_id == c.bundle_id, "resolve from the saved identity");
+            return policy.terrain;
+        });
+        require(recovered && *recovered && (**recovered).checkpoint == c, "exact pack allows recovery");
+        dir.checkpoint_columns(c).value();
+        require(dir.recover().value()->checkpoint == c, "a subsequent full save no longer requires a loader");
+    }
+}
+
+CIRCUIT_TEST("spatial generation rejects digest swaps and unsupported algorithms without accepting a partial column") {
+    auto c = sample("java-1.21.4");
+    FlatColumns policy;
+    policy.terrain = field("java-1.21.4");
+    std::set<std::string> damaged;
+    MemoryFilesystem disk;
+    const auto saved = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+    // The two length-prefixed SHA-256 strings precede the zero file count.
+    const auto start = saved.bytes.size() - (3 + 2 * 65 + 1);
+    for (int variant = 0; variant < 6; ++variant) {
+        auto bytes = saved.bytes;
+        switch (variant) {
+        case 0: bytes[start] = std::byte{2}; break;
+        case 1: bytes[start + 2] = std::byte{1}; break;
+        case 2: bytes[start + 4] = std::byte{'Z'}; break;
+        case 3: bytes.resize(start + 72); break;
+        case 4: bytes[start + 3] = std::byte{63}; break;
+        case 5: std::swap_ranges(bytes.begin() + start + 3, bytes.begin() + start + 68, bytes.begin() + start + 68); break;
+        }
+        bool unsupported{};
+        ColumnIndex refs;
+        require(!load_columns(disk, root, 1, bytes, saving_format(c).value().base, refs, unsupported, damaged,
+                              [&](const auto&) { return policy.terrain; }) && unsupported, "reject this spatial index");
+    }
+}
 } // namespace
