@@ -244,7 +244,7 @@ void write_format(Writer& w, detail::CheckpointFormat format) {
 
 bool extension_rules(const Checkpoint& c, std::int32_t base) {
     if (!contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id)) return false;
-    if (base == detail::player_format) return c.rules_id == contracts::player_rules;
+    if (base == detail::player_format) return contracts::has_player_rules(c.rules_id);
     if (base == detail::identity_format) return c.rules_id == contracts::identity_rules;
     return base == detail::legacy_format && !contracts::persistent_rules(c.rules_id);
 }
@@ -297,7 +297,7 @@ bool valid_portal_item(const gameplay::Entity& e, contracts::DimensionId level) 
 using SnapshotSections = std::span<const std::vector<ColumnSections>>;
 Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
-    if (!bundle || c.rules_id != contracts::player_rules || !c.state.entity_namespace)
+    if (!bundle || !contracts::has_player_rules(c.rules_id) || !c.state.entity_namespace)
         return std::unexpected("hosted entities require player rules and persistent identities");
     if (auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
     for (std::size_t k = 0; k < c.state.levels.size(); ++k) {
@@ -467,7 +467,7 @@ void encode_avatar(Writer& w, const gameplay::PlayerAvatar& a) {
 // and extras. `blocks(level, i)` gives the sections of column i of a level.
 template <class Blocks>
 void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format, Blocks blocks) {
-    const bool players = c.rules_id == contracts::player_rules;
+    const bool players = contracts::has_player_rules(c.rules_id);
     if (!gameplay::valid_avatars(c.state, players)) throw std::invalid_argument("invalid checkpoint players");
     if (players && !c.state.entity_namespace) throw std::invalid_argument("player rules require persistent identities");
     const auto& s = c.state;
@@ -1017,7 +1017,7 @@ bool decode_avatar(BodyReader& b, gameplay::PlayerAvatar& a) {
 }
 
 bool decode_body(BodyReader& b, Checkpoint& c) {
-    if ((b.version == detail::player_format) != (c.rules_id == contracts::player_rules)) return false;
+    if ((b.version == detail::player_format) != (contracts::has_player_rules(c.rules_id))) return false;
     auto& s = c.state;
     if (b.version >= 7) {
         std::size_t levels = 0;
@@ -1449,7 +1449,7 @@ detail::CheckpointFormat detail::checkpoint_format(std::span<const std::byte> by
 
 namespace detail {
 static std::expected<CheckpointFormat, std::string> select_format(const Checkpoint& c, SnapshotSections sections) {
-    const auto base = c.rules_id == contracts::player_rules ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
+    const auto base = contracts::has_player_rules(c.rules_id) ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
     CheckpointFormat format{base};
     for (const auto& level : c.state.levels) {
         if (auto ok = observe_timers(format, level); !ok) return std::unexpected(ok.error());

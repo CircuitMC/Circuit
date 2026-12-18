@@ -189,7 +189,11 @@ struct VersionBundle {
 inline constexpr std::string_view identity_rules = "circuit-reference-rules-v13";
 
 inline constexpr std::string_view player_rules = "circuit-reference-rules-v14";
-constexpr bool persistent_rules(std::string_view id) noexcept { return id == identity_rules || id == player_rules; }
+// The first portal contact can follow a checkpoint without any portal
+// state. Bind its semantics before admitting commands to that history.
+inline constexpr std::string_view portal_rules = "circuit-reference-rules-v15";
+constexpr bool has_player_rules(std::string_view id) noexcept { return id == player_rules || id == portal_rules; }
+constexpr bool persistent_rules(std::string_view id) noexcept { return id == identity_rules || has_player_rules(id); }
 
 class BundleRegistry {
 public:

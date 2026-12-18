@@ -69,7 +69,7 @@ std::optional<Frame> frame(RuleContext& ctx, BlockPos at, Direction along, bool 
 } // namespace
 
 bool can_light_portal(RuleContext& ctx, BlockPos pos, Direction face) {
-    if (ctx.bundle().rules->id != contracts::player_rules || ctx.dimension() == contracts::DimensionId::the_end) return false;
+    if (!contracts::has_player_rules(ctx.bundle().rules->id) || ctx.dimension() == contracts::DimensionId::the_end) return false;
     if (face == Direction::down)
         return frame(ctx, pos, Direction::east, false) || frame(ctx, pos, Direction::south, false);
     if (!contracts::is_horizontal(face)) return false;
@@ -78,7 +78,7 @@ bool can_light_portal(RuleContext& ctx, BlockPos pos, Direction face) {
 }
 
 bool ignite_portal(RuleContext& ctx, BlockPos pos) {
-    if (ctx.bundle().rules->id != contracts::player_rules || ctx.dimension() == contracts::DimensionId::the_end)
+    if (!contracts::has_player_rules(ctx.bundle().rules->id) || ctx.dimension() == contracts::DimensionId::the_end)
         return false;
     for (auto along : {Direction::east, Direction::south}) {
         const auto opening = frame(ctx, pos, along, false);
@@ -103,7 +103,7 @@ bool ignite_portal(RuleContext& ctx, BlockPos pos) {
 }
 
 void portal_shape_update(RuleContext& ctx, BlockPos pos, BlockState current, Direction from) {
-    if (ctx.bundle().rules->id != contracts::player_rules) return;
+    if (!contracts::has_player_rules(ctx.bundle().rules->id)) return;
     const auto along = current == portal(Direction::east) ? Direction::east : Direction::south;
     if (current != portal(along)) return;
     if (contracts::is_horizontal(from) && from != along && from != contracts::opposite(along)) return;

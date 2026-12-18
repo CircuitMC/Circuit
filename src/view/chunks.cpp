@@ -194,7 +194,7 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
     out.prefixed_bytes(data.bytes());
     // Persistent player sessions include existing beacons with the
     // column. Only a newly placed beacon needs a later block entity packet.
-    if (bundle_.rules && bundle_.rules->id == contracts::player_rules && !column.block_entities.empty()) {
+    if (bundle_.rules && contracts::has_player_rules(bundle_.rules->id) && !column.block_entities.empty()) {
         const auto count = std::ranges::count_if(column.block_entities, [](const auto& entry) {
             return entry.second.kind == gameplay::BlockType::beacon;
         });
@@ -238,7 +238,7 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
     ChunkPacket packet{key, column->generation, std::move(bytes)};
     packet.entities.reserve(column->entities.size());
     for (const auto& entity : column->entities) packet.entities.push_back(entity.id);
-    if (!bundle_.rules || bundle_.rules->id != contracts::player_rules)
+    if (!bundle_.rules || !contracts::has_player_rules(bundle_.rules->id))
         for (const auto& [pos, block] : column->block_entities)
             if (block.kind == gameplay::BlockType::beacon) packet.beacons.emplace_back(pos, block.levels);
     return packet;

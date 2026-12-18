@@ -276,7 +276,7 @@ std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount)
 
 static void record_hurt(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm,
                         bool fresh, bool lethal, double distance = 0, float amount = 0, bool sound_only = false) {
-    if ((!fresh && !lethal && !sound_only) || ctx.bundle().rules->id != contracts::player_rules) return;
+    if ((!fresh && !lethal && !sound_only) || !contracts::has_player_rules(ctx.bundle().rules->id)) return;
     auto flags = static_cast<std::uint64_t>(harm);
     if (fresh) flags |= contracts::hurt_event::fresh;
     if (lethal) flags |= contracts::hurt_event::killed;

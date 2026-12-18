@@ -126,7 +126,7 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
     const auto* mapping = evidence::ContentMapping::for_game_version(bundle.schema.content_release);
     const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
     if (!mapping || !tables) return {};
-    const bool placement = bundle.rules && bundle.rules->id == player_rules;
+    const bool placement = bundle.rules && has_player_rules(bundle.rules->id);
     auto name = std::string(args.back());
     if (!name.contains(':')) name.insert(0, "minecraft:");
     auto block = mapping->block(name);
@@ -289,7 +289,7 @@ bool enqueue_placement(std::span<const std::string_view> args, BlockPos origin, 
     const auto op = parse_placement(args, bundle);
     if (!op) return false;
     const auto box = op->resolve(origin, bundle.world);
-    return box && box->enqueue(queue, bundle.rules && bundle.rules->id == player_rules, DimensionId::overworld);
+    return box && box->enqueue(queue, bundle.rules && has_player_rules(bundle.rules->id), DimensionId::overworld);
 }
 
 struct Functions::Index {
@@ -568,7 +568,7 @@ struct Plan {
     bool admit(CommandQueue& target) const {
         for (const auto& change : changes) {
             if (const auto* box = std::get_if<Box>(&change)) {
-                if (!box->enqueue(target, source.bundle.rules->id == player_rules, source.level)) return false;
+                if (!box->enqueue(target, has_player_rules(source.bundle.rules->id), source.level)) return false;
             } else if (const auto* time = std::get_if<SetDayTime>(&change)) {
                 if (!target.admit(*time)) return false;
             } else if (!target.admit(std::get<SetWeather>(change))) return false;

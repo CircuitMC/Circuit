@@ -1351,7 +1351,7 @@ private:
             const auto timer = integer(be, "TransferCooldown");
             // Keep the historical clamp for older rules and explicit substitution.
             out.cooldown = static_cast<std::int16_t>(std::clamp<std::int64_t>(timer.value_or(0), 0, 8));
-            if (bundle_.rules && bundle_.rules->id == contracts::player_rules && be.find("TransferCooldown")) {
+            if (bundle_.rules && contracts::has_player_rules(bundle_.rules->id) && be.find("TransferCooldown")) {
                 if (!timer || *timer < -1 || *timer > 255) unsupported("hopper TransferCooldown");
                 else out.cooldown = static_cast<std::int16_t>(*timer);
             }
@@ -1761,7 +1761,7 @@ public:
                 return std::unexpected("invalid item rotation");
         }
         for (const auto& [pos, be] : state_.block_entities)
-            if (!be.valid_cooldown(bundle_.rules && bundle_.rules->id == contracts::player_rules) ||
+            if (!be.valid_cooldown(bundle_.rules && contracts::has_player_rules(bundle_.rules->id)) ||
                 (be.cooldown < 0 && !at(pos).is(BlockType::hopper)))
                 return std::unexpected("invalid block entity cooldown");
         if (!state_.block_events.empty())

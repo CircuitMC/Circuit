@@ -77,7 +77,7 @@ EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, s
       tables_(*protocol::ContentTables::for_protocol(bundle.protocol)),
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
       first_(static_cast<std::uint32_t>(first_entity)),
-      item_tracking_limits_(bundle.rules && bundle.rules->id == player_rules && projection == ChunkProjection::current) {
+      item_tracking_limits_(bundle.rules && has_player_rules(bundle.rules->id) && projection == ChunkProjection::current) {
     if (first_entity < 2) throw std::invalid_argument("reserve a network ID for the player");
 }
 

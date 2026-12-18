@@ -154,7 +154,7 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!e.has_active_kind(bundle().rules->id)) invalid("invalid or inactive entity kind");
             if (e.has_item_portal_state()) invalid("item portal state is not active");
         }
-    if (!gameplay::valid_avatars(state, bundle().rules->id == contracts::player_rules)) invalid("player avatar");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id))) invalid("player avatar");
     if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);
         header.entity_namespace = identities->world_namespace();
@@ -196,7 +196,7 @@ void StrictWorld::restore(const WorldDump& state) {
         if (!l.pending_hoppers_have_blocks()) invalid("missing hopper block");
         for (const auto& [pos, be] : l.block_entities) {
             if (!positions.insert(pos).second) invalid("duplicate block entity");
-            if (!be.valid_cooldown(bundle().rules->id == contracts::player_rules)) invalid("block entity cooldown");
+            if (!be.valid_cooldown(contracts::has_player_rules(bundle().rules->id))) invalid("block entity cooldown");
         }
         for (const auto& entry : l.turn_offs)
             if (entry.second > state.time) invalid("torch turn-off");

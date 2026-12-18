@@ -286,7 +286,7 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
     appearances.clear();
     records.clear();
     auto& poses = pending.emplace(gameplay::weather_stream(seed, header.time)).poses;
-    if (bundle().rules->id == contracts::player_rules) {
+    if (contracts::has_player_rules(bundle().rules->id)) {
         for (auto id : contracts::level_order) {
             if (level(id).players.empty()) continue;
             enter(id);
@@ -326,7 +326,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         random_ticks();
         block_events();
         if (gameplay::level_awake(busy, header.time, lv.last_active, header.started)) {
-            if (bundle().rules->id == contracts::player_rules && !lv.players.empty()) {
+            if (contracts::has_player_rules(bundle().rules->id) && !lv.players.empty()) {
                 root(Phase::entities, 0);
                 if (gameplay::tick_avatars(*this, lv.players, pending->poses, header.weather.rain_visible())) lv.random_order.reset();
             }

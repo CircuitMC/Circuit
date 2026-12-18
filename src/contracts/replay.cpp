@@ -1039,9 +1039,9 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
         if (t.commands.size() > limits.max_commands_per_tick) return std::unexpected(ErrorCode::record_too_large);
         for (const auto& c : t.commands) {
             if (!valid_dimension(static_cast<std::uint8_t>(c.dimension))) return std::unexpected(ErrorCode::malformed_record);
-            if (const auto* p = std::get_if<PlayerPresence>(&c.body); p && log.rules_id != player_rules &&
+            if (const auto* p = std::get_if<PlayerPresence>(&c.body); p && !has_player_rules(log.rules_id) &&
                 (p->held > 8 || !finite(p->position))) return std::unexpected(ErrorCode::malformed_record);
-            if (tag_of(c.body) >= 49 && log.rules_id != player_rules) return std::unexpected(ErrorCode::rules_mismatch);
+            if (tag_of(c.body) >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
             if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;
@@ -1055,7 +1055,7 @@ Result<std::vector<std::byte>> encode_replay(const ReplayLog& log, const ReplayL
     if (auto ok = check_structure(log, limits); !ok) return std::unexpected(ok.error());
     Writer w;
     for (auto b : magic) w.put(b);
-    w.put(log.rules_id == player_rules ? format_version : std::uint16_t{24});
+    w.put(has_player_rules(log.rules_id) ? format_version : std::uint16_t{24});
     for (const auto* id : {&log.bundle_id, &log.rules_id, &log.block_registry_id}) {
         w.put(static_cast<std::uint16_t>(id->size()));
         for (char ch : *id) w.put(static_cast<std::uint8_t>(ch));
@@ -1090,7 +1090,7 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
         if (!r.get(id_length) || id_length == 0 || id_length > limits.max_bundle_id || !r.bytes(id_length, *id))
             return std::unexpected(ErrorCode::malformed_record);
     }
-    if ((version == 25) != (log.rules_id == player_rules)) return std::unexpected(ErrorCode::rules_mismatch);
+    if ((version == 25) != (has_player_rules(log.rules_id))) return std::unexpected(ErrorCode::rules_mismatch);
     std::uint32_t tick_count{};
     if (!r.get(log.seed) || !r.get(tick_count)) return std::unexpected(ErrorCode::malformed_record);
     if (tick_count > limits.max_ticks) return std::unexpected(ErrorCode::record_too_large);
@@ -1102,7 +1102,7 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
         if (count > limits.max_commands_per_tick) return std::unexpected(ErrorCode::record_too_large);
         t.commands.resize(count);
         for (auto& c : t.commands)
-            if (!decode_command(r, c, version >= 25 && log.rules_id == player_rules)) return std::unexpected(ErrorCode::malformed_record);
+            if (!decode_command(r, c, version >= 25 && has_player_rules(log.rules_id))) return std::unexpected(ErrorCode::malformed_record);
         log.ticks.push_back(std::move(t));
     }
     if (!r.finished()) return std::unexpected(ErrorCode::malformed_record);

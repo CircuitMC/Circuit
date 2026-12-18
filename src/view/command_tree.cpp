@@ -55,7 +55,7 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
 
     // Keep the original order of the supported branches and their children.
     // The version schema already lists rules in declaration order.
-    const bool placement = bundle.rules && bundle.rules->id == contracts::player_rules;
+    const bool placement = bundle.rules && contracts::has_player_rules(bundle.rules->id);
     const auto settings = difficulty ? add(0, "difficulty", true) : 0;
     const auto fill = placement ? add(0, "fill") : 0;
     const auto force = add(0, "forceload");

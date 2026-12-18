@@ -207,7 +207,7 @@ bool take_entity(RuleContext& ctx, const Inventory& self, EntityId id) {
         ctx.record(TraceKind::entity_stack_changed, where, id.value, pack_stack(before), pack_stack(e->item().stack));
     }
     self.changed(ctx);
-    return whole || ctx.bundle().rules->id != contracts::player_rules;
+    return whole || !contracts::has_player_rules(ctx.bundle().rules->id);
 }
 
 // The space a hopper collects items from: the cell above it and its bowl,

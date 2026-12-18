@@ -22,7 +22,7 @@ std::uint8_t rear_input(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (is_container(b.type())) return container_signal(ctx, behind);
     if (b.is(BlockType::lectern)) return lectern_signal(ctx, behind);
     if (b.is(BlockType::composter)) return b.level();
-    if (ctx.bundle().rules->id == contracts::player_rules && has_portal_eye(b)) return 15;
+    if (contracts::has_player_rules(ctx.bundle().rules->id) && has_portal_eye(b)) return 15;
     // A detector rail is read too: 0, as no minecart has contents.
     if (is_detector_rail(b)) return 0;
     auto power = diode_input(ctx, pos, s);
@@ -32,7 +32,7 @@ std::uint8_t rear_input(RuleContext& ctx, BlockPos pos, BlockState s) {
         else if (is_container(ctx.block(further).type())) power = container_signal(ctx, further);
         else if (ctx.block(further).is(BlockType::lectern)) power = lectern_signal(ctx, further);
         else if (ctx.block(further).is(BlockType::composter)) power = ctx.block(further).level();
-        else if (ctx.bundle().rules->id == contracts::player_rules && has_portal_eye(ctx.block(further))) power = 15;
+        else if (contracts::has_player_rules(ctx.bundle().rules->id) && has_portal_eye(ctx.block(further))) power = 15;
         else if (is_detector_rail(ctx.block(further))) power = 0;
     }
     return power;

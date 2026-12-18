@@ -217,7 +217,7 @@ void apply_ignitions(RuleContext& ctx, const Ignitions& ignitions) {
 
 Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack& attack,
                                             std::uint64_t admission, Ignitions& ignitions, const AttackHands& hands) {
-    if (ctx.bundle().rules->id != player_rules) return std::unexpected(ErrorCode::unknown_command);
+    if (!has_player_rules(ctx.bundle().rules->id)) return std::unexpected(ErrorCode::unknown_command);
     if (attack.charge_ticks < 0 || attack.player == attack.target ||
         (attack.shield_slot != 255 && (attack.shield_slot < hotbar_first || attack.shield_slot > offhand_slot)))
         return std::unexpected(ErrorCode::invalid_argument);

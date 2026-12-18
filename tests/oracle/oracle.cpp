@@ -287,7 +287,7 @@ void Oracle::restore(const WorldDump& state) {
             if (!e.has_active_kind(bundle_.rules->id)) bad("invalid or inactive entity kind");
             if (e.has_item_portal_state()) bad("item portal state is not active");
         }
-    if (!gameplay::valid_avatars(state, bundle_.rules->id == contracts::player_rules)) bad("player avatar");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle_.rules->id))) bad("player avatar");
     if (contracts::persistent_rules(bundle_.rules->id)) identities_.emplace(state);
     else if (state.has_entity_identity()) bad("persistent entity identities require newer rules");
     time_ = state.time;
@@ -353,7 +353,7 @@ void Oracle::restore(const WorldDump& state) {
         if (!l.pending_hoppers_have_blocks()) bad("missing hopper block");
         for (const auto& [pos, be] : l.block_entities) {
             column(pos);
-            if (!be.valid_cooldown(bundle_.rules->id == contracts::player_rules)) bad("block entity cooldown");
+            if (!be.valid_cooldown(contracts::has_player_rules(bundle_.rules->id))) bad("block entity cooldown");
             if (!lv.block_entities.emplace(pos, be).second) bad("duplicate block entity");
         }
         // Entities may be above or below the world height (falling out of it),
@@ -506,7 +506,7 @@ void Oracle::start() {
         auto& lv = at(level);
         // Client/drown: a ceiling placed this tick still meets standing
         // eyes once. The following tick begins in the smaller space.
-        if (bundle_.rules->id == contracts::player_rules && !lv.presences.empty()) {
+        if (contracts::has_player_rules(bundle_.rules->id) && !lv.presences.empty()) {
             ctx_->use_level(level);
             for (const auto& [key, p] : lv.presences)
                 poses.sample(*ctx_, key, p.position, p.spectator);
@@ -622,7 +622,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         const bool awake = level_awake(active, time_, at(level).last_active, started_);
         run_random_ticks(level);
         run_block_events(level);
-        if (awake && bundle_.rules->id == contracts::player_rules && !at(level).presences.empty()) {
+        if (awake && contracts::has_player_rules(bundle_.rules->id) && !at(level).presences.empty()) {
             ctx_->begin_root(Phase::entities, 0);
             gameplay::tick_avatars(*ctx_, at(level).presences, batch_->poses, weather_.rain_visible());
         }

@@ -40,24 +40,24 @@ void check_bytes(CommandBody body, const Bytes& bytes) {
                 !decode_tick_input(bytes, {}, true, true, false), "older tick encodings cannot carry reserved inputs");
 
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
-        for (auto rules : {player_rules, identity_rules, (*BundleRegistry::select_for_simulation(id))->rules->id}) {
+        for (auto rules : {portal_rules, player_rules, identity_rules, (*BundleRegistry::select_for_simulation(id))->rules->id}) {
             const auto& bundle = **BundleRegistry::select_for_replay(id, rules);
             ReplayLog log{id, std::string(rules), 17, {one}, std::string(bundle.rules->block_registry)};
             const auto encoded = encode_replay(log);
-            if (rules != player_rules && extension) {
+            if (!has_player_rules(rules) && extension) {
                 require(encoded == std::unexpected(ErrorCode::rules_mismatch), "no historical downgrade");
                 require(check_replay_rules(log, bundle) == std::unexpected(ErrorCode::unsupported),
                         "a hand-built log cannot bypass the rule gate");
                 continue;
             }
-            require(encoded && encoded->at(4) == static_cast<std::byte>(rules == player_rules ? 25 : 24) &&
+            require(encoded && encoded->at(4) == static_cast<std::byte>(has_player_rules(rules) ? 25 : 24) &&
                     std::ranges::equal(std::span(*encoded).last(bytes.size()), bytes) && decode_replay(*encoded) == log,
                     "replay and tick encodings agree");
             require(check_replay_rules(log, bundle).has_value(), "the selected history authorizes these tags");
             if (extension) {
                 auto legacy = *encoded;
                 legacy[4] = std::byte{24};
-                require(!decode_replay(legacy), "v14 requires format 25");
+                require(!decode_replay(legacy), "player input requires format 25");
             }
         }
     }
@@ -372,5 +372,54 @@ CIRCUIT_TEST("sneak release uses a distinct player tag with the original UUID pa
     CommandQueue queue;
     require(!queue.admit(PlayerSneak{player, false}, static_cast<DimensionId>(255)) && queue.next_admission() == 1,
             "invalid dimension cannot consume an admission");
+}
+
+CIRCUIT_TEST("a portal history is distinct before it records a single entity or interaction") {
+    static_assert(!has_player_rules(identity_rules));
+    static_assert(has_player_rules(player_rules) && has_player_rules(portal_rules));
+    static_assert(persistent_rules(portal_rules) && player_rules != portal_rules);
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& legacy = **BundleRegistry::select_for_simulation(id);
+        const auto& players = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto& travel = **BundleRegistry::select_for_replay(id, portal_rules);
+        require(travel.rules->id == portal_rules && players.rules->id == player_rules &&
+                !persistent_rules(legacy.rules->id), "selecting one history cannot mutate the other variants");
+        require(travel.protocol == legacy.protocol && travel.data_version == legacy.data_version &&
+                travel.rules->block_registry == players.rules->block_registry, "retain the same content revision");
+        const auto history = [&](const VersionBundle& b) {
+            return ReplayLog{id, std::string(b.rules->id), 41, {{1, {}}}, std::string(b.rules->block_registry)};
+        };
+        const auto a = history(players), b = history(travel);
+        const auto first = encode_replay(a).value(), second = encode_replay(b).value();
+        require(first != second && first.at(4) == std::byte{25} && second.at(4) == std::byte{25},
+                "identical contents use the same wire layout with distinct identities");
+        require(decode_replay(first) == a && decode_replay(second) == b && check_replay_rules(b, travel).has_value(),
+                "retain both distinct replay headers");
+        require(check_replay_rules(a, travel) == std::unexpected(ErrorCode::rules_mismatch) &&
+                check_replay_rules(b, players) == std::unexpected(ErrorCode::rules_mismatch),
+                "do not reinterpret an ordinary tick under the other rule set");
+        require(!BundleRegistry::select_for_replay(id, "circuit-reference-rules-v15-extra"),
+                "only the complete id selects the new rules");
+    }
+}
+
+CIRCUIT_TEST("admission preflight checks the whole batch before a session changes state") {
+    CommandQueue queue(2);
+    const auto& view = queue;
+    require(view.can_admit(2) && !view.can_admit(3) && !view.can_admit(SIZE_MAX) &&
+            view.size() == 0 && view.next_admission() == 1, "checking a batch must not reserve slots or IDs");
+    require(queue.admit(SetDayTime{18}) == 1 && !view.can_admit(2) && view.can_admit(1) &&
+            queue.admit(SetDayTime{23}) == 2 && !view.can_admit(1) && view.can_admit(0),
+            "a pending command counts against subsequent checks");
+    require(queue.cancel(1) && view.can_admit(1) && !view.can_admit(2) && view.next_admission() == 3,
+            "cancellation frees one slot without returning a used ID");
+    require(queue.drain().size() == 1 && view.can_admit(2), "draining restores capacity");
+
+    CommandQueue edge(4, UINT64_MAX - 1);
+    require(edge.can_admit(1) && !edge.can_admit(2) && edge.admit(SetDayTime{9}) == UINT64_MAX - 1 &&
+            edge.cancel(UINT64_MAX - 1) && !edge.can_admit(1) && edge.can_admit(0) &&
+            edge.admit(SetDayTime{10}) == std::unexpected(ErrorCode::counter_overflow),
+            "unused capacity cannot extend an exhausted ID sequence");
+    require(!CommandQueue(0).can_admit(1), "an empty queue may have no capacity");
 }
 } // namespace
