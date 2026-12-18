@@ -58,6 +58,24 @@ CIRCUIT_TEST("authorized HUD declarations preserve both original graphs and omit
         {"0c859a688f9a7c211ade5e8e3b8127643f8379d810d03388d1ac2e2820de4096",
          "f4137061ee09d864a268285a9e240722887f7b9c150b8c3c27decca528abcf83"},
     };
+    constexpr std::string_view with_queries[][2] = {
+        {"16a3bb76595daf5381aec488efd319a3092ea8da32d2dcdb27f97735f5f25c84",
+         "94cc9938f09829d38bb1f534a2145a9e35cf0fe5be7750080f271ea1ea70b0eb"},
+        {"8c4a253d7ae550e2d14285df3ef6512edb39260f96dc969c48650fa4a46856ce",
+         "cb7170286c525685b4d2547a6ad4fb7c9250e48ff1e3f3de52e4ea734fa55b4e"},
+        {"90436c9592dba5416df19e16bbd624c7828b985991facc74efb56af4c8b38a74",
+         "e2d61b91f034d9756942f96fa9bb9dbc08b003219b29e6f5fea247bb402b0e76"},
+        {"c7af3cae0399b62204712ab73250e9d1e064a4a90ae80735f0b4c07e1e3a4c7c",
+         "d6b6edd58cebba35e927d676d55a7c98fd7501c1bc3fa3dccf8220e37b20a8e4"},
+        {"4e66de22bda1b76a2e86702520c7d8d5f150fb16a1c60bded612903029cc550c",
+         "0e0bc3f04581016721466fd10d3d4a2261b625a2d8441cd68420e9f84af689b8"},
+        {"b8fab6e60a64b3df64e3bf5166d55b3ed328f16d194298036af272ef8f2e1e46",
+         "cbe97b1b5c3cf217e60f6be52b5074b336224807b61ce3f8e8ca0ef0df9998c4"},
+        {"8861b041ea820c6acf287b773c9dc3e330fafc81c88150260c00e64b92d87655",
+         "7f5b212384c9eae73fb03348c0fe5adcfb49078824baa3bda6a189646711a800"},
+        {"27c3edecce67fbf86bc9bf060c319ec02605e946a549a2aea1e461a73e5be243",
+         "5dfc973a4035bb58ef3ab6f81f74c28ba53f8d5d8c424fa000a1084e1bdc1751"},
+    };
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         for (auto rules : {identity_rules, player_rules, portal_rules}) {
             const auto& bundle = **BundleRegistry::select_for_replay(game, rules);
@@ -79,6 +97,12 @@ CIRCUIT_TEST("authorized HUD declarations preserve both original graphs and omit
                     require(storage::sha256_hex(live) == with_completions[flags & 7][bundle.protocol == 772],
                             "server suggestion providers on existing ids and all supported bar arguments");
                 else require(live == tree, "no dynamic boss arguments on old configurations");
+                const auto queries = view::local_command_tree(bundle, difficulty, seed, targets, scores,
+                                                              view::HudCommands::with_queries);
+                if (rules == portal_rules && scores)
+                    require(storage::sha256_hex(queries) == with_queries[flags & 7][bundle.protocol == 772],
+                            "complete list and get branches with the original shared literals");
+                else require(queries == live, "older rules and configurations keep their declarations");
             }
         }
     }

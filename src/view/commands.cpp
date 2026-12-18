@@ -446,14 +446,43 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     }
 }
 
-std::vector<server::CommandPlayer> Sessions::command_roster() const {
+const gameplay::Scoreboard* Sessions::selector_scores(std::string_view text) const {
+    if (!scores_ || !text.contains("scores={")) return nullptr;
+    // A command prefix can leave earlier writes outside the queue, still
+    // awaiting publication. Neither those nor queued mutations are visible.
+    if (std::ranges::any_of(score_requests_, [](const auto& request) { return !request.query; }) ||
+        !commands_.all_pending([](auto, const auto& body, auto) { return !std::holds_alternative<ScoreMutation>(body); }))
+        return nullptr;
+    return &scores_->board();
+}
+
+std::vector<server::CommandPlayer> Sessions::command_roster(std::string_view expression) const {
+    // Read only published levels. Some inventory commands spend or grant
+    // experience without an explicit ChangeExperience admission. A frozen
+    // prefix may already have left the queue ahead of its final publication.
+    // A function can contain selectors that aren't in its caller's text.
+    const bool levels = (expression.empty() || expression.contains("level=")) && !prefix_ &&
+        commands_.all_pending([](auto, const CommandBody& body, auto) {
+            return !std::holds_alternative<ChangeExperience>(body) && !std::holds_alternative<LoseExperience>(body) &&
+                   !std::holds_alternative<PickUp>(body) && !std::holds_alternative<ContainerClick>(body) &&
+                   !std::holds_alternative<ContainerButton>(body) && !std::holds_alternative<PlayerDeath>(body) &&
+                   !std::holds_alternative<PlayerRespawn>(body);
+        });
+
     std::vector<server::CommandPlayer> players;
     players.reserve(listing_order_.size());
     for (const auto id : listing_order_) {
         const auto& player = players_.at(id);
         const auto& client = clients_.at(id);
+        std::optional<std::int32_t> pose;
+        if (const auto& view = client.avatar; view && view->previous && !view->previous->living.dead &&
+            !view->respawning && !view->pending_death) {
+            const bool sneak = player.sneaking && player.profile.game_mode != 3 && !view->flying;
+            pose = gameplay::player::Pose{view->forced_pose, sneak}.id();
+        }
         players.push_back({player.key(), player.profile.name, player.position, player.profile.game_mode,
-                           !player.awaiting_position && !client.correction && !client.moving && !client.awaiting_resume});
+                           !player.awaiting_position && !client.correction && !client.moving && !client.awaiting_resume,
+                           player.yaw, player.pitch, pose, levels ? client.published_level : std::nullopt});
     }
     return players;
 }
@@ -462,8 +491,8 @@ Sessions::Player* Sessions::command_target(Player& sender, std::string_view name
     if (!config_.allow_local_commands || name.empty() || name.size() > 1024) return nullptr;
     if (name == "@s" || name == "@p") return &sender;
     if (avatars() && config_.chunk_projection == ChunkProjection::current) {
-        const auto online = command_roster();
-        const auto key = server::select_command_player(name, sender.key(), online);
+        const auto online = command_roster(name);
+        const auto key = server::select_command_player(name, sender.key(), online, selector_scores(name));
         if (!key) return nullptr;
         const auto it = online_.find({key->hi, key->lo});
         return it == online_.end() ? nullptr : &players_.at(it->second);

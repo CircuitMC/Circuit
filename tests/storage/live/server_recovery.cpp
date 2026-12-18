@@ -2035,6 +2035,79 @@ CIRCUIT_TEST("spatial surface materials survive compact recovery and one edited 
     }
 }
 
+CIRCUIT_TEST("spatial biome worlds retain the original field across edits, compact saves, Anvil and new exploration") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.replace(pack.preset, R"({"type":"minecraft:fixed","biome":"minecraft:plains"})",
+                     R"({"type":"minecraft:checkerboard","scale":0,"biomes":["minecraft:plains","minecraft:desert"]})");
+        constexpr auto other = "data/minecraft/worldgen/biome/desert.json";
+        pack.files[other] = pack.files[pack.plains];
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=41\ngame-rule.spawnChunkRadius=0\n"
+                                   "omit-pristine-columns=true\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "native";
+        c.version = game;
+        constexpr BlockPos west{-1, 47, 0}, east{0, 47, 0}, remote{4096, 47, -1};
+        const auto west_chunk = chunk_of(west), east_chunk = chunk_of(east);
+        {
+            World w(c, World::Open::play);
+            require(w.biomes() && w.biomes()->column(west_chunk).front() == 1 &&
+                    w.biomes()->column(east_chunk).back() == 0, "different sides of the origin");
+            w.commands().admit(AddTicket{1000, east_chunk, 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1001, west_chunk, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            w.save(1100);
+            require(terrain_files(c) == 0, "different biome columns still share unedited terrain");
+            w.commands().admit(place(west, blocks::glass())).value();
+            w.advance();
+            w.save(1101);
+            require(terrain_files(c) == 1, "only the edited column needs a payload");
+        }
+        auto implicit = c;
+        implicit.density_preset.clear();
+        implicit.seed = 55;
+        const auto output = tmp.path / "java";
+        {
+            World w(implicit, World::Open::existing);
+            require(w.seed() == 41 && w.biomes() && w.biomes()->palette()[1] == "minecraft:desert" &&
+                    w.engine().block(level, west) == blocks::glass() && w.engine().block(level, east) == blocks::stone(),
+                    "reopen without the original launch options");
+            require(w.export_to(output).chunks == 2, "export both sides");
+        }
+        storage::PosixFilesystem fs;
+        const auto manifest = fs.read_file(c.world / "manifest").value();
+        pack.files[other].push_back(' ');
+        pack.save();
+        require(refuses_start([&] { World w(implicit, World::Open::play); }) &&
+                fs.read_file(c.world / "manifest").value() == manifest, "refuse a changed biome definition");
+        pack.files[other].pop_back();
+        pack.save();
+        c.world = tmp.path / "returned";
+        c.seed = 319;
+        const auto data = app::load_world_data(c);
+        require(app::import_from(c, *data, output, false).chunks == 2 && terrain_files(c) == 1,
+                "Anvil import retains the same sparse representation");
+        implicit.world = c.world;
+        {
+            World w(implicit, World::Open::play);
+            w.commands().admit(AddTicket{1102, chunk_of(remote), 0, TicketType::unknown, 33}).value();
+            w.commands().admit(AddTicket{1103, west_chunk, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(w.seed() == 41 && w.biomes()->column(chunk_of(remote)).front() == 1 &&
+                    w.engine().block(level, remote) == blocks::stone() && w.engine().block(level, west) == blocks::glass(),
+                    "the restored profile reaches an unexplored region");
+            w.save(1104);
+        }
+        implicit.omit_pristine_columns = false;
+        {
+            World w(implicit, World::Open::existing);
+            require(w.biomes() && w.biomes()->column(west_chunk).back() == 1 &&
+                    w.engine().block(level, remote) == blocks::stone(), "read a shared generation with omission off");
+        }
+    }
+}
+
 CIRCUIT_TEST("Anvil density worlds keep their generator after edits and generate an adjacent region after reimport") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Temp tmp;

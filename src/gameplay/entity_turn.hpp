@@ -14,16 +14,16 @@ struct EntityTurn {
 
 [[nodiscard]] inline bool active_in_level(const Entity& e, std::string_view rules,
                                           contracts::DimensionId level) noexcept {
-    if (!e.has_cow_activity()) return e.has_active_kind(rules);
+    if (!e.has_breeding_activity()) return e.has_active_kind(rules);
     return rules == contracts::portal_rules && level == contracts::DimensionId::overworld;
 }
 
-void run_cow_turn(RuleContext&, contracts::EntityId, EntityTurn);
+void run_breeding_turn(RuleContext&, contracts::EntityId, EntityTurn);
 
 inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
     if (ctx.bundle().rules->id == contracts::portal_rules) {
-        if (const auto* e = ctx.peek_entity(id); e && e->has_cow_activity()) {
-            if (e->last_tick != ctx.now()) run_cow_turn(ctx, id, turn);
+        if (const auto* e = ctx.peek_entity(id); e && e->has_breeding_activity()) {
+            if (e->last_tick != ctx.now()) run_breeding_turn(ctx, id, turn);
             return;
         }
     }

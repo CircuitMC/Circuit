@@ -70,7 +70,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       config_(std::move(config)), commands_(commands),
       wire_(config_.data ? server::Wire(bundle.protocol, config_.data->components) : server::Wire(bundle.protocol)),
       view_(bundle, first_legacy_entity, config_.soft_limit, config_.data ? &config_.data->registries : nullptr,
-            config_.chunk_projection, config_.flat_biome, config_.void_preset),
+            config_.chunk_projection, config_.flat_biome, config_.void_preset, config_.biomes),
       dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
@@ -499,6 +499,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
+        c.published_level = inventory->xp_level;
         // Input processing uses the requested slot and mode immediately.
         // An earlier command in this batch may already have killed this
         // player. Restore the accepted values even while awaiting respawn.

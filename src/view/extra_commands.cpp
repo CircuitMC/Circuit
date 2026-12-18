@@ -97,8 +97,8 @@ void Sessions::component_command(Player& sender, std::string_view text, net::Out
     const auto player = [&](PlayerKey key) -> const Player& {
         return players_.at(online_.at({key.hi, key.lo}));
     };
-    if (name.starts_with("@a")) {
-        audience = server::select_command_audience(name, sender.key(), command_roster());
+    if (name.starts_with('@')) {
+        audience = server::select_command_audience(name, sender.key(), command_roster(name), selector_scores(name));
         if (audience.size() == 1) single = &player(audience.front());
     } else single = command_target(sender, name);
     if (single) {
@@ -195,7 +195,7 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
                 }
                 return true;
             }
-            if ((animal->controlled_cow || animal->mobile_cow) &&
+            if ((animal->controlled_cow || animal->mobile_cow || animal->controlled_livestock) &&
                 (!current || !supports_extension({0, *animal, level}, bundle_.rules->id))) return false;
             if (!engine.block(level, block_of(animal->position))) return reject("commands.summon.failed");
             const auto admission = commands_.admit(*animal, level);
@@ -217,13 +217,26 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
     if (action == "xp" || action == "experience") {
         if ((count != 4 && count != 5) || (args[1] != "add" && args[1] != "set")) return false;
         const bool set = args[1] == "set";
-        auto* chosen = target(args[2]);
         std::int32_t amount;
-        if (!chosen || !integer(args[3], amount) || (set && amount < 0)) return false;
+        if (!integer(args[3], amount) || (set && amount < 0)) return false;
         if (count == 5 && args[4] != "levels" && args[4] != "points") return false;
-        Action change{chosen->id};
-        change.experience_command = true;
-        admit(ChangeExperience{chosen->key(), amount, count == 5 && args[4] == "levels", set}, std::move(change));
+        const bool levels = count == 5 && args[4] == "levels";
+        const auto change = [&](const Player& chosen) {
+            admit(ChangeExperience{chosen.key(), amount, levels, set}, {.id = chosen.id, .experience_command = true});
+        };
+        if (!avatars() || config_.chunk_projection != ChunkProjection::current) {
+            auto* chosen = target(args[2]);
+            if (!chosen) return false;
+            change(*chosen);
+            return true;
+        }
+
+        const auto selected = server::select_command_audience(args[2], p.key(), command_roster(args[2]),
+                                                               selector_scores(args[2]));
+        // Reserve room for the entire audience before changing anyone. The
+        // points limit still depends on each player's level at execution.
+        if (selected.empty() || !commands_.can_admit(selected.size())) return false;
+        for (auto key : selected) change(players_.at(online_.at({key.hi, key.lo})));
         return true;
     }
     if (action == "kill" && count == 2 && args[1] == "@e[type=item]") {

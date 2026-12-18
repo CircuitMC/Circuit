@@ -10,7 +10,9 @@ namespace circuit::gameplay {
 
 std::expected<Terrain::Handle, std::string> Terrain::create(
     const contracts::VersionBundle& bundle, std::uint64_t seed,
-    std::span<const std::string> materials, Sample sample) {
+    std::span<const std::string> materials, Sample sample, BiomeField::Handle biomes) {
+    if (biomes && !biomes->matches(bundle, seed))
+        return std::unexpected("biome source differs from the terrain seed or release");
     if (!sample || materials.empty() || materials.size() > 255 ||
         bundle.world.height <= 0 || bundle.world.height > 384 ||
         bundle.world.height % 16 || bundle.world.min_y % 16)
@@ -31,6 +33,7 @@ std::expected<Terrain::Handle, std::string> Terrain::create(
         result->palette_.push_back(state->front());
     }
     result->sample_ = std::move(sample);
+    result->biomes_ = std::move(biomes);
     return result;
 }
 

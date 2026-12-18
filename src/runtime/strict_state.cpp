@@ -176,7 +176,7 @@ void StrictWorld::restore(const WorldDump& state) {
     for (const auto& level : state.levels)
         for (const auto& e : level.entities) {
             if (!gameplay::detail::active_in_level(e, bundle().rules->id, level.dimension)) invalid("invalid or inactive entity kind");
-            if (e.has_cow_activity() && state.started > state.time) invalid("future cow startup");
+            if (e.has_breeding_activity() && state.started > state.time) invalid("future breeding startup");
             if (e.has_item_portal_state()) {
                 if (bundle().rules->id != contracts::portal_rules) invalid("item portal state is not active");
                 if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) invalid("invalid item portal state");

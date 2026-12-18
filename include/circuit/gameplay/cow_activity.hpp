@@ -10,7 +10,9 @@ namespace circuit::gameplay::animal {
 
 // A controlled adult has a zero speed override, NoGravity and persistence.
 // Births get none of those overrides, including after maturity.
-enum class CowOrigin : std::uint8_t { stationary, controlled, born, mobile };
+// A fed adult that was born in the world keeps a distinct origin even
+// while following the same route and steering rules as a summoned adult.
+enum class CowOrigin : std::uint8_t { stationary, controlled, born, mobile, walking_born = 4 };
 enum class CowDecision : std::uint8_t { opening, skip, evaluate };
 
 struct CowActivity {
@@ -18,10 +20,13 @@ struct CowActivity {
     CowOrigin origin{};
     CowDecision next{};
     std::uint8_t elapsed{};
-    // Mobile only. Zero means no waypoint. Codes 1..9 are row-major
+    // Walking adults only. Zero means no waypoint. Codes 1..9 are row-major
     // within the level 3x3 square centered on the actor's current cell.
     std::uint8_t waypoint_code{};
     float yaw{};
+    [[nodiscard]] constexpr bool walking() const noexcept {
+        return origin == CowOrigin::mobile || origin == CowOrigin::walking_born;
+    }
     [[nodiscard]] constexpr std::uint32_t yaw_bits() const noexcept {
         return std::bit_cast<std::uint32_t>(yaw);
     }
@@ -31,7 +36,7 @@ struct CowActivity {
     }
 
     [[nodiscard]] bool valid_steering(contracts::Vec3 position) const noexcept {
-        if (origin != CowOrigin::mobile) return !waypoint_code && !yaw_bits();
+        if (!walking()) return !waypoint_code && !yaw_bits();
         if (!(yaw >= 0 && yaw <= 360)) return false;
         if (!waypoint_code) return true;
         if (target == entity::Uuid{} || waypoint_code > 9 || !contracts::within_border(position) ||
@@ -54,5 +59,11 @@ struct CowActivity {
         cancel();
     }
 };
+
+// A breed record keeps its species in the owning entity kind. The
+// original names and layout remain available to cattle navigation.
+using BreedActivity = CowActivity;
+using BreedOrigin = CowOrigin;
+using BreedDecision = CowDecision;
 
 } // namespace circuit::gameplay::animal

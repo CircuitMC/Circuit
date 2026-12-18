@@ -276,7 +276,7 @@ struct AnimalPayload {
     std::int32_t forced_age{};
     // An explicitly stored all-zero UUID is distinct from an absent cause.
     std::optional<contracts::PlayerKey> love_cause{};
-    animal::CowActivity activity{};
+    animal::BreedActivity activity{};
     [[nodiscard]] bool has_feeding_data() const noexcept { return forced_age != 0 || love_cause.has_value(); }
     bool operator==(const AnimalPayload&) const = default;
 };
@@ -362,11 +362,14 @@ struct Entity : EntityHeader {
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
         if (gravity_free_item()) return rules == contracts::portal_rules;
-        return matches_kind() && !has_cow_activity() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
+        return matches_kind() && !has_breeding_activity() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
                                   (contracts::has_player_rules(rules) && animal_species(kind)));
     }
+    [[nodiscard]] bool has_breeding_activity() const noexcept {
+        return animal_species(kind) && matches_kind() && animal().activity != circuit::gameplay::animal::BreedActivity{};
+    }
     [[nodiscard]] bool has_cow_activity() const noexcept {
-        return kind == EntityKind::cow && matches_kind() && animal().activity != circuit::gameplay::animal::CowActivity{};
+        return kind == EntityKind::cow && has_breeding_activity();
     }
     [[nodiscard]] bool has_item_portal_state() const noexcept {
         return kind == EntityKind::item && matches_kind() && item().portal.active();

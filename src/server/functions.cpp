@@ -218,26 +218,7 @@ struct ScoreCondition {
     ScoreKey target;
     enum Test { matches, equal, less, greater, at_most, at_least } test{matches};
     std::optional<ScoreKey> other{};
-    std::int32_t min{INT32_MIN}, max{INT32_MAX};
-
-    static bool number(std::string_view word, std::int32_t& value) {
-        if (word.empty()) return false;
-        const auto end = word.data() + word.size();
-        const auto [next, error] = std::from_chars(word.data(), end, value);
-        return error == std::errc{} && next == end;
-    }
-
-    bool range(std::string_view word) {
-        const auto split = word.find("..");
-        if (split == word.npos) {
-            if (!number(word, min)) return false;
-            max = min;
-            return true;
-        }
-        const auto left = word.substr(0, split), right = word.substr(split + 2);
-        return (!left.empty() || !right.empty()) && (left.empty() || number(left, min)) &&
-               (right.empty() || number(right, max)) && min <= max;
-    }
+    IntegerRange range{};
 
     static std::optional<ScoreCondition> parse(std::span<const std::string_view>& args) {
         const auto valid = [](std::string_view holder, std::string_view id) {
@@ -246,7 +227,9 @@ struct ScoreCondition {
         if (args.size() < 6 || !valid(args[2], args[3])) return {};
         ScoreCondition out{{args[2], args[3]}};
         if (args[4] == "matches") {
-            if (!out.range(args[5])) return {};
+            const auto range = IntegerRange::parse(args[5]);
+            if (!range) return {};
+            out.range = *range;
             args = args.subspan(6);
         } else {
             if (args.size() < 7 || !valid(args[5], args[6])) return {};
@@ -275,7 +258,7 @@ struct ScoreCondition {
             return std::unexpected("Unknown score holder or objective.");
         if (!left || !right) return false;
         switch (test) {
-        case matches: return min <= *left && *left <= max;
+        case matches: return range.contains(*left);
         case equal: return *left == *right;
         case less: return *left < *right;
         case greater: return *left > *right;
@@ -682,8 +665,13 @@ struct Plan {
     std::optional<Scoreboard> preview{};
     std::size_t inspected{}, score_writes{};
 
-    ScoreSource selection(const Frame& frame) const {
+    ScoreSource selection(const Frame& frame, std::string_view text = {}) {
         auto context = source.sender;
+        context.scores = nullptr;
+        if (source.scores && text.contains("scores={")) {
+            const auto board = read_board();
+            if (board) context.scores = *board;
+        }
         // Only the actor changes under 'as'. Neither form takes the
         // selected player's authority. An integer frame alone is not an
         // exact selector origin.
@@ -701,11 +689,12 @@ struct Plan {
     }
 
     std::expected<const CommandPlayer*, std::string_view> target(const Frame& frame, std::string_view token,
-                                                                 bool existence) const {
+                                                                 bool existence) {
         if (!source.sender.allowed || source.level != DimensionId::overworld)
             return std::unexpected("An authorized overworld player is required.");
-        const auto context = selection(frame);
-        return execution_player(token, context.player, context.online, existence, context.allow_position, context.origin);
+        const auto context = selection(frame, token);
+        return execution_player(token, context.player, context.online, existence, context.allow_position,
+                                context.origin, context.scores);
     }
 
     using Reply = CommandReport::Reply;
@@ -743,7 +732,9 @@ struct Plan {
             if (!source.scores || !source.sender.allowed) return std::unexpected("Scoreboard access is disabled.");
             const auto board = read_board();
             if (!board) return std::unexpected(board.error());
-            const auto result = score->evaluate(**board, selection(frame));
+            auto sender = selection(frame);
+            sender.scores = *board;
+            const auto result = score->evaluate(**board, sender);
             if (!result) return std::unexpected(result.error());
             return *result != guard.unless;
         }
@@ -865,7 +856,7 @@ struct Plan {
             return place(*op, frame);
         } else if (const auto* score = std::get_if<ScoreLine>(&step.action)) {
             if (!source.scores || !source.sender.allowed) return std::unexpected("Scoreboard access is disabled.");
-            auto request = parse_score_batch(score->text, selection(frame));
+            auto request = parse_score_batch(score->text, selection(frame, score->text));
             if (!request) return std::unexpected("Invalid scoreboard statement for this source.");
             if (!source.score_reply_available && (top || std::holds_alternative<ScoreWrites>(*request)))
                 return std::unexpected("Too many pending scoreboard requests.");

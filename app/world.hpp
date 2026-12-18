@@ -34,6 +34,7 @@ public:
     [[nodiscard]] std::uint32_t next_ticket() const { return ticket_; }
     [[nodiscard]] const std::string& flat_biome() const { return config_.flat_biome; }
     [[nodiscard]] bool void_preset() const { return config_.void_preset.has_value(); }
+    [[nodiscard]] gameplay::BiomeField::Handle biomes() const { return terrain_ ? terrain_->biomes() : nullptr; }
     [[nodiscard]] std::int64_t seed() const { return static_cast<std::int64_t>(config_.seed); }
     [[nodiscard]] std::int64_t hashed_seed() const;
     [[nodiscard]] float spawn_angle() const { return spawn_angle_; }

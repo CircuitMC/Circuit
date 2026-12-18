@@ -816,8 +816,7 @@ Vec3 mature_position(RuleContext& ctx, Vec3 feet, contracts::AnimalSpecies speci
 
 } // namespace detail
 
-namespace {
-void lay_egg(RuleContext& ctx, Vec3 position, std::uint64_t seed) {
+void detail::lay_egg(RuleContext& ctx, Vec3 position, std::uint64_t seed) {
     // Circuit derives a separate launch stream from the renewal. The
     // observed range does not identify the servers' random draw order.
     LevelRandom launch(static_cast<std::int64_t>(seed));
@@ -832,6 +831,7 @@ void lay_egg(RuleContext& ctx, Vec3 position, std::uint64_t seed) {
     detail::record_spawn(ctx, ctx.spawn_entity(drop), drop);
 }
 
+namespace {
 void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
     const auto species = *animal_species(e.kind);
     const auto& timers = e.animal().timers;
@@ -840,7 +840,7 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
     const auto feet = timers.age == -1 ? detail::mature_position(ctx, start, species) : start;
     // Both target releases laid eggs under all four combinations of
     // doMobLoot and doEntityDrops. Commit the timer only after spawning.
-    if (next.laid_egg) lay_egg(ctx, feet, next.after.random_state);
+    if (next.laid_egg) detail::lay_egg(ctx, feet, next.after.random_state);
     if (feet != start) ctx.relocate_entity(id, feet);
     auto& current = *ctx.entity(id);
     current.animal().timers = next.after.timers;
@@ -851,7 +851,8 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
 
 constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view name) {
     const auto adult = *animal::dimensions(*animal_species(kind), 0);
-    return {kind, name, 4, adult.width, adult.height, run_animal,
+    const std::uint8_t version = kind == EntityKind::cow ? 4 : 5;
+    return {kind, name, version, adult.width, adult.height, run_animal,
             [](const Entity& a, const Entity& b) { return a.animal() == b.animal(); }};
 }
 } // namespace

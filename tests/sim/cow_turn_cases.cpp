@@ -3,6 +3,7 @@
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/animal_contact.hpp>
+#include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
 
 namespace {
@@ -321,4 +322,128 @@ CIRCUIT_TEST("a walking cow crosses a dirt and grass seam after reload and calve
     }
 }
 
+CIRCUIT_TEST("a born cow starts walking on adult feeding and keeps its identity across the next birth") {
+    constexpr PlayerKey who{13, 22};
+    constexpr PlayerUseAnimal use{who, {1}, 0, true};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        herd.step({ticket(2, {}, 1), SetGameRule{"doMobLoot", 0}});
+        auto calf = herd.step({place({15, 63, 5}, blocks::stone()), place({16, 63, 5}, blocks::stone()),
+                              place({17, 63, 5}, blocks::stone()), place({18, 63, 5}, blocks::stone()),
+                              PlayerPresence{who, {15.5, 64, 7.5}}, PlayerMode{who, 0}});
+        auto& body = calf.level(primary).entities.emplace_back(EntityKind::cow);
+        body.assign_spawn_id({1});
+        body.uuid = {40, 1};
+        body.position = {15.5, 64, 5.5};
+        body.animal().no_gravity = false;
+        body.animal().timers = {.age = -1};
+        body.animal().activity.origin = CowOrigin::born;
+        calf.next_entity_id = 2;
+        herd.open(calf);
+        const auto grown = herd.step();
+        const auto& adult = grown.level(primary).entities.front();
+        require(!adult.animal().timers.age && adult.animal().activity.origin == CowOrigin::born &&
+                adult.uuid == body.uuid, "maturity alone preserves origin");
+        herd.open(grown);
+        const auto idle = herd.step({use});
+        require(idle.level(primary).entities.front().animal().activity.origin == CowOrigin::born &&
+                !idle.level(primary).entities.front().animal().timers.in_love, "an empty hand starts no route");
+        const std::vector<CommandBody> feed{SetPlayerSlot{who, 36, {items::wheat, 2}}, use, use, walking_cow(17.5)};
+        auto started = herd.step(feed);
+        const auto& pair = started.level(primary).entities;
+        require(pair.size() == 2 && pair[0].uuid == body.uuid && pair[0].id == body.id &&
+                pair[0].own_random == body.own_random && pair[0].animal().activity.origin == CowOrigin::walking_born &&
+                pair[0].animal().love_cause == who && pair[0].animal().timers.in_love == 599 &&
+                pair[1].animal().activity.origin == CowOrigin::mobile &&
+                herd.strict->player(who)->slots[36] == ItemStack{items::wheat, 1}, "one meal and no replacement");
+        herd.open(idle);
+        require(herd.step(feed) == started, "the same admitted feeding recovers the same two actors");
+        for (int i = 1; i < 16; ++i) started = herd.step();
+        require(started.level(primary).entities.front().position.x > body.position.x, "following the other adult");
+        herd.open(started);
+        auto result = started;
+        for (int i = 16; i < 64 && result.next_entity_id == 3; ++i) result = herd.step();
+        const auto& next = result.level(primary).entities;
+        require(next.size() == 3 && next[0].uuid == body.uuid &&
+                next[0].animal().activity.origin == CowOrigin::walking_born &&
+                next[1].animal().activity.origin == CowOrigin::mobile &&
+                next[2].animal().activity.origin == CowOrigin::born && next[2].animal().timers.age == -24000 &&
+                next[2].uuid != body.uuid && next[2].uuid != next[1].uuid, "one new generation without movement overrides");
+    }
+}
+
+CIRCUIT_TEST("growth feeds and unsupported terrain cannot assign walking state to a born cow") {
+    constexpr PlayerKey who{13, 22};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        herd.step({ticket(2, {}, 1)});
+        auto saved = herd.step({place({15, 63, 5}, blocks::obsidian()), PlayerPresence{who, {15.5, 64, 7.5}},
+                                PlayerMode{who, 0}, SetPlayerSlot{who, 36, {items::wheat, 2}}});
+        auto& cow = saved.level(primary).entities.emplace_back(EntityKind::cow);
+        cow.assign_spawn_id({1});
+        cow.uuid = {23, 1};
+        cow.position = {15.5, 64, 5.5};
+        cow.animal().no_gravity = false;
+        cow.animal().activity.origin = CowOrigin::born;
+        saved.next_entity_id = 2;
+        for (int age : {-400, 0}) {
+            cow.animal().timers = {.age = age};
+            herd.open(saved);
+            const auto state = herd.step({PlayerFeedAnimal{who, {1}}});
+            const auto& animal = state.level(primary).entities.front().animal();
+            require(animal.activity.origin == CowOrigin::born && !animal.activity.walking() &&
+                    animal.timers.age == (age ? -359 : 0) && animal.timers.in_love == (age ? 0 : 599),
+                    "the ordinary timing effect is preserved without a route");
+        }
+    }
+}
+
+
+CIRCUIT_TEST("controlled flocks follow the loaded opening order across a chunk seam and resume atomically") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::sheep, EntityKind::chicken}) {
+        const bool bird = kind == EntityKind::chicken;
+        for (bool both : {false, true}) {
+            Pasture herd(game);
+            auto state = herd.ready(both, true);
+            for (auto& e : state.level(primary).entities) {
+                const auto prior = e.animal();
+                e.set_kind(kind);
+                e.animal() = prior;
+                if (bird) e.animal().timers.egg_lay_time = 6800;
+            }
+            herd.open(state);
+            const int when = both ? 58 : 59;
+            for (int i = 1; i < when; ++i) {
+                state = herd.step();
+                require(state.next_entity_id == 10, "no premature birth");
+                if (i == 30) herd.open(state);
+            }
+            const auto family = herd.step();
+            const auto& actors = family.level(primary).entities;
+            require(actors.size() == 4 && family.next_entity_id == 12 && actors[2].kind == kind &&
+                    actors[3].kind == EntityKind::experience_orb, "one newborn and one orb");
+            require(actors[0].animal().timers.age == (both ? 6000 : 5999) && actors[1].animal().timers.age == 5999 &&
+                    actors[2].position == actors[both ? 1 : 0].position && !actors[2].tick_count &&
+                    actors[2].animal().timers.age == -24000, "location and counters on birth");
+            const auto initial = actors[2].animal().timers.egg_lay_time;
+            require(initial.has_value() == bird, "egg timer belongs to chickens");
+            if (bird) {
+                require(*initial >= 6000 && *initial < 12000 && actors[0].animal().timers.egg_lay_time == 6800 - when &&
+                        actors[1].animal().timers.egg_lay_time == 6800 - when, "each adult advances once");
+            }
+            herd.open(state);
+            require(herd.step() == family, "restoring the last tick replays the same birth, random state and identities");
+            herd.open(family);
+            for (int n = 1; n <= 2; ++n) {
+                const auto next = herd.step();
+                const auto& baby = next.level(primary).entities.at(2);
+                constexpr auto fall = -0.0784000015258789;
+                require(baby.uuid == actors[2].uuid && baby.animal().timers.age == -24000 + n &&
+                        baby.animal().timers.egg_lay_time == initial && baby.position == actors[2].position &&
+                        baby.velocity.y == (bird && n == 1 ? fall * 0.6 : fall) && baby.on_ground == (n == 2),
+                        "observed first turn, landing and frozen chick timer");
+            }
+        }
+    }
+}
 } // namespace

@@ -191,4 +191,44 @@ CIRCUIT_TEST("controlled cows reject malformed late peers before producing a bir
     require(actor.animal().activity.elapsed == 57 && actor.animal().timers.in_love == 600 &&
             mate.animal().timers.in_love == 600, "failed selection is side-effect free");
 }
+
+CIRCUIT_TEST("controlled pairs count down exactly one parent and preserve species-specific egg data") {
+    for (auto kind : {EntityKind::chicken, EntityKind::sheep}) for (bool loot : {false, true}) {
+        auto source = cow(1, -.5, true);
+        auto partner = cow(2, 1.5, false);
+        const bool bird = kind == EntityKind::chicken;
+        for (auto* e : {&source, &partner}) {
+            e->set_kind(kind);
+            auto& owner = e->animal();
+            owner.no_gravity = true;
+            owner.timers.in_love = 541;
+            if (bird) owner.timers.egg_lay_time = e == &partner ? 181 : 1;
+        }
+        partner.animal().timers.no_ai = true;
+        source.animal().activity = {partner.uuid, BreedOrigin::controlled, BreedDecision::evaluate, 57};
+        const std::array<const Entity*, 1> peers{&partner};
+        const auto result = plan_breed_turn(source, peers, 0, loot).value();
+        require(result.birth && result.birth->orb.has_value() == loot &&
+                result.after.timers.age == 5999 && result.birth->partner_after.timers.age == 6000,
+                "one parent turn, optional experience");
+        const auto& born = result.birth->calf;
+        require(born.kind == kind && born.position == source.position && born.animal().timers.age == -24000 &&
+                born.animal().activity.origin == BreedOrigin::born && !born.animal().no_gravity &&
+                !born.animal().timers.no_ai, "unmodified child of the same species");
+        require(result.laid_egg == bird && born.animal().timers.egg_lay_time.has_value() == bird,
+                "only chickens lay eggs");
+        if (bird) {
+            const auto delay = *result.after.timers.egg_lay_time;
+            const auto initial = *born.animal().timers.egg_lay_time;
+            require(6000 <= delay && delay < 12000 && 6000 <= initial && initial < 12000 &&
+                    result.birth->partner_after.timers.egg_lay_time == 181, "renew the acting parent only");
+        }
+        const auto after = plan_breed_turn(source, peers, 0, loot).value();
+        require(result.own_random == after.own_random && result.after == after.after &&
+                born.animal() == after.birth->calf.animal(), "proposal is repeatable without mutation");
+        partner = cow(2, 1.5, false);
+        require(!plan_breed_turn(source, peers, 0, loot) && !plan_cow_turn(source, peers, 0, loot),
+                "no substitute animal with a recycled identity");
+    }
+}
 } // namespace

@@ -5,19 +5,19 @@
 
 namespace circuit::gameplay::detail {
 
-void run_cow_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
+void run_breeding_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
     if (ctx.dimension() != contracts::DimensionId::overworld || !ctx.final_ids())
-        throw std::invalid_argument("cow activity requires the primary level and final identities");
-    const auto result = animal::advance_cow(ctx, id, turn.slot, turn.started);
+        throw std::invalid_argument("breeding activity requires the primary level and final identities");
+    const auto result = animal::advance_breeding(ctx, id, turn.slot, turn.started);
     if (result) return;
     switch (result.error()) {
-    case animal::CowError::exhausted: throw std::overflow_error("cannot reserve the calf and experience identities");
-    case animal::CowError::unavailable: throw std::invalid_argument("cow movement outside the loaded terrain");
-    case animal::CowError::unsupported: throw std::invalid_argument("unsupported cow encounter");
-    case animal::CowError::duplicate: throw std::invalid_argument("duplicate cow identity");
-    case animal::CowError::invalid: throw std::invalid_argument("invalid cow turn");
+    case animal::CowError::exhausted: throw std::overflow_error("cannot reserve linked birth identities");
+    case animal::CowError::unavailable: throw std::invalid_argument("animal movement outside the loaded terrain");
+    case animal::CowError::unsupported: throw std::invalid_argument("unsupported breeding encounter");
+    case animal::CowError::duplicate: throw std::invalid_argument("duplicate breeding identity");
+    case animal::CowError::invalid: throw std::invalid_argument("invalid breeding turn");
     }
-    throw std::logic_error("unknown cow transition");
+    throw std::logic_error("unknown breeding transition");
 }
 
 } // namespace circuit::gameplay::detail

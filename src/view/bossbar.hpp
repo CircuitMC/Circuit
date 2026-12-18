@@ -4,6 +4,7 @@
 #include "../server/wire.hpp"
 #include "command_error.hpp"
 #include <circuit/gameplay/bossbar.hpp>
+#include <circuit/gameplay/bossbar_order.hpp>
 #include <span>
 
 namespace circuit::view {
@@ -13,6 +14,23 @@ namespace circuit::view {
 [[nodiscard]] std::expected<contracts::BossMutation, command_feedback::CommandError>
 boss_write(bool permitted, int protocol, std::string_view text, contracts::PlayerKey sender,
            std::span<const server::CommandPlayer> players);
+
+struct BossRead {
+    enum class Field { list, value, maximum, visible, players };
+    Field field{};
+    std::string id;
+    bool operator==(const BossRead&) const = default;
+};
+
+[[nodiscard]] std::expected<BossRead, command_feedback::CommandError>
+boss_read(bool permitted, int protocol, std::string_view text);
+
+// An online roster is only needed for the players field. The caller resolves
+// the active subset at the point of the read, in display order.
+[[nodiscard]] protocol::nbt::Tag boss_query(const BossRead&, const gameplay::BossBars&,
+                                             const gameplay::BossOrder&, bool modern,
+                                             std::span<const protocol::nbt::Tag> online = {});
+[[nodiscard]] protocol::nbt::Tag boss_failure(gameplay::BossError, const contracts::BossMutation&, bool modern);
 
 struct BossDelivery {
     std::vector<contracts::PlayerKey> recipients;

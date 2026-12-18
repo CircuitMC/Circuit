@@ -41,7 +41,7 @@ CIRCUIT_TEST("score selectors distinguish syntax, missing targets and disallowed
                       "scoreboard players operation @a S /= #v S", "scoreboard players operation @a S %= @s S",
                       "scoreboard players operation Alice S /= @a N", "scoreboard players operation Alice S %= @a N",
                       "scoreboard players operation Alice S = @e N", "scoreboard players operation @a S = * N",
-                      "scoreboard players reset @a[sort=random]", "scoreboard players add @a[limit=3] S 2",
+                      "scoreboard players reset @a[sort=random]", "scoreboard players add @a[limit=-1] S 2",
                       "scoreboard players get @a S", "scoreboard players list @a[name=Alice]"}) {
         require(!parse_score_batch(text, src) && !valid_score_write(text), text);
     }
@@ -141,5 +141,79 @@ CIRCUIT_TEST("expanded score operands reserve space for a shared source without 
     require(fits_score_group(board, group("scoreboard players reset @a"), UINT64_MAX) &&
             fits_score_group(board, group("scoreboard players operation @a[limit=1] S /= #v S"), UINT64_MAX),
             "resets and single-operand errors retain their original execution path");
+}
+
+CIRCUIT_TEST("score writes expand ranked groups in selector order after validating both sides") {
+    const std::array online{CommandPlayer{{1, 4}, "Alice", {1, 0, 2}, 0},
+                            CommandPlayer{{1, 2}, "Bob", {2, 0, 2}, 1},
+                            CommandPlayer{{1, 3}, "Carol", {3, 0, 2}, 1}};
+    const ScoreSource source{true, "Alice", online};
+    const auto group = [&](auto text) { return std::get<ScoreWrites>(parse_score_batch(text, source).value()); };
+    const auto add = group("scoreboard players add @a[limit=3] S 2");
+    require(add.entries.size() == 3 && std::get<M::Add>(add.entries.front().write).key.holder() == "Bob",
+            "a limit of three is valid on a group");
+    const auto pairs = group("scoreboard players operation @p[limit=2] S += @e[type=player,sort=furthest,limit=2] T");
+    require(pairs.sources == 2 && pairs.entries.size() == 4, "ordered pair count");
+    std::size_t i{};
+    for (auto target : {"Alice", "Bob"}) {
+        for (auto source_name : {"Carol", "Bob"}) {
+            const auto& pair = std::get<M::Operate>(pairs.entries.at(i++).write);
+            require(pair.target.holder() == target && pair.source.holder() == source_name, "target-major write order");
+        }
+    }
+    const auto denied = parse_score_batch("scoreboard players reset @n[type=player]", {false, "Alice", online});
+    require(!denied && denied.error() == ScoreError::denied &&
+            !parse_score_batch("scoreboard players get @p[limit=2] S", source) &&
+            !parse_score_batch("scoreboard players operation @p[limit=2] S /= @s T", source) &&
+            !parse_score_batch("scoreboard players reset @a[x=1]", {true, {}, online}),
+            "group syntax does not elevate access, positional authority or arithmetic scope");
+}
+
+CIRCUIT_TEST("score filters intersect ranges with online identity and require real score records") {
+    const std::array online{CommandPlayer{{1, 4}, "Alice", {0, 0, 0}, 0},
+                            CommandPlayer{{1, 2}, "alice", {1, 0, 0}, 1},
+                            CommandPlayer{{1, 3}, "Bob", {3, 0, 0}, 1}};
+    Scoreboard board;
+    require(board.create("wins") && board.create("loss") && board.set({"Alice","wins"}, 0) &&
+            board.set({"alice","wins"}, 2) && board.set({"alice","loss"}, -1) &&
+            board.set({"Bob","wins"}, 3) && board.set({"Bob","loss"}, 0), "fixture");
+    const auto before = board.image();
+    const ScoreSource caller{true, "Alice", online, true, {}, &board};
+    const auto group = [&](auto text) { return std::get<ScoreWrites>(parse_score_batch(text, caller).value()); };
+    const auto names = [&](auto token) { return select_player_names(token, caller.player, online, true, true, {}, &board); };
+    using Names = std::vector<std::string_view>;
+    require(names("@a[scores={wins=0}]") == Names{"Alice"} && names("@a[scores={loss=0}]") == Names{"Bob"} &&
+            names("@a[scores={wins=..2,loss=-1..}]") == Names{"alice"} &&
+            names("@p[name=!Alice,scores={wins=2..3,loss=..0},limit=2,sort=furthest]") == Names{"Bob", "alice"} &&
+            names("@s[scores={wins=0}]") == Names{"Alice"}, "inclusive tests precede ranking and preserve case");
+    require(names("@a[scores={unknown=0}]").empty() && names("@s[scores={loss=..0}]").empty() &&
+            !execution_player("@a[scores={wins=0}]", "Alice", online, true, true, {}) &&
+            execution_player("@a[scores={unknown=0}]", "Alice", online, true, true, {}, &board).value() == nullptr,
+            "a missing record is a non-match, an unavailable board is an error");
+    const auto pairs = group("scoreboard players operation @a[scores={loss=..0}] wins += @a[scores={wins=..2}] loss");
+    require(pairs.sources == 2 && pairs.entries.size() == 4 &&
+            std::get<M::Operate>(pairs.entries[0].write).target.holder() == "alice" &&
+            std::get<M::Operate>(pairs.entries[3].write).source.holder() == "alice", "two filtered operands");
+    require(resolve_score_holder("@n[type=player,scores={wins=2}]", caller) == "alice" &&
+            resolve_score_holder("@a[scores={wins=2}]", caller).empty(), "single-target cardinality is syntactic");
+    require(board.image() == before, "no implicit score materialization");
+}
+
+CIRCUIT_TEST("invalid score maps fail before a selector or score group can choose a fallback") {
+    const std::array online{CommandPlayer{{1, 7}, "Alice", {}, 0}};
+    Scoreboard board;
+    const ScoreSource src{true, "Alice", online, true, {}, &board};
+    for (auto token : {"@a[scores={}]", "@a[scores={S=1},scores={T=1}]", "@a[scores={S=1,S=2}]",
+                       "@p[scores={S=1,T}]", "@p[scores={S=1,,T=2}]", "@a[scores={S=1,}]", "@a[scores={=2}]",
+                       "@s[scores=S=1]", "@a[scores={{S=1}}]", "@a[scores={S=1]", "@a[scores={S=..}]",
+                       "@a[scores={S=1}z]", "@a[scores={S=1..0}]", "@p[scores={S=2147483648}]",
+                       "@p[scores={S=-2147483649..}]", "@p[scores={S=0,T=1.0}]", "@p[scores={#=2}]"}) {
+        const auto command = std::string("scoreboard players reset ") + token;
+        require(!valid_player_selector(token, true) && !valid_score_write(command) &&
+                !parse_score_batch(command, src), token);
+    }
+    require(!parse_score_batch("scoreboard players reset @a[scores={S=0}]", {true, "Alice", online}) &&
+            parse_score_batch("scoreboard players reset @a[scores={S=0}]", {false, "Alice", online, true, {}, &board})
+                    .error() == ScoreError::denied, "no lookup permission or fallback");
 }
 } // namespace

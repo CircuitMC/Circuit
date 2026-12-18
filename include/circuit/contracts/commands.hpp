@@ -701,10 +701,11 @@ struct Command {
     if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
         if (!level || !valid_animal(animal->species, animal->egg_lay_time.has_value()) ||
             !within_border(animal->position)) return false;
-        if (animal->controlled_cow && animal->mobile_cow) return false;
-        return (!animal->controlled_cow && !animal->mobile_cow) ||
-               (dimension == DimensionId::overworld && animal->species == AnimalSpecies::cow &&
-                animal->age >= 0 && animal->in_love >= 0 && (!animal->age || !animal->in_love));
+        const auto modes = animal->controlled_cow + animal->mobile_cow + animal->controlled_livestock;
+        if (modes == 0) return true;
+        const bool flock = animal->species == AnimalSpecies::sheep || animal->species == AnimalSpecies::chicken;
+        return modes == 1 && flock == animal->controlled_livestock && dimension == DimensionId::overworld &&
+               animal->age >= 0 && animal->in_love >= 0 && (!animal->age || !animal->in_love);
     }
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) {
         const auto inside = [](float v) { return v >= 0.0f && v <= 1.0f; };
@@ -724,9 +725,10 @@ struct Command {
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
     if (std::holds_alternative<BossMutation>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
-    if (const auto* cow = std::get_if<SpawnAnimal>(&command.body);
-        cow && (cow->mobile_cow || cow->controlled_cow) && rules != portal_rules)
-        return false;
+    if (const auto* animal = std::get_if<SpawnAnimal>(&command.body)) {
+        if ((animal->mobile_cow || animal->controlled_cow || animal->controlled_livestock) && rules != portal_rules)
+            return false;
+    }
     if (const auto* item = std::get_if<SpawnItem>(&command.body); item && item->no_gravity && rules != portal_rules)
         return false;
     return !player_extension(command.body) ||

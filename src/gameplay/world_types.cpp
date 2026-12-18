@@ -264,10 +264,10 @@ std::string text(const Entity& e) {
         const auto& t = fields.animal->timers;
         result += std::format(" animal_age={} in_love={} egg_lay_time={} no_ai={} no_gravity={}", t.age, t.in_love,
                               t.egg_lay_time ? std::to_string(*t.egg_lay_time) : "none", t.no_ai, fields.animal->no_gravity);
-        if (const auto& a = fields.animal->activity; a != animal::CowActivity{})
+        if (const auto& a = fields.animal->activity; a != animal::BreedActivity{})
             result += std::format(" origin={} decision={} target={}.{} elapsed={}", static_cast<unsigned>(a.origin),
                                   static_cast<unsigned>(a.next), a.target.high, a.target.low, a.elapsed);
-        if (const auto& a = fields.animal->activity; a.origin == animal::CowOrigin::mobile)
+        if (const auto& a = fields.animal->activity; a.walking())
             result += std::format(" yaw_bits={} waypoint_code={}", a.yaw_bits(), a.waypoint_code);
         if (fields.animal->forced_age) result += std::format(" forced_age={}", fields.animal->forced_age);
         if (const auto& cause = fields.animal->love_cause)
@@ -540,7 +540,7 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(static_cast<std::uint32_t>(t.egg_lay_time.value_or(0)));
                 h.add(t.no_ai);
                 h.add(fields.animal->no_gravity);
-                if (const auto& brain = fields.animal->activity; brain != animal::CowActivity{}) {
+                if (const auto& brain = fields.animal->activity; brain != animal::BreedActivity{}) {
                     // A feeding sentinel is followed by a 32-bit value.
                     // Two full words also distinguish this from the next ID.
                     h.add(UINT64_MAX);
@@ -550,7 +550,7 @@ std::uint64_t digest(const WorldDump& d) {
                     h.add(brain.target.high);
                     h.add(brain.target.low);
                     h.add(brain.elapsed);
-                    if (brain.origin == animal::CowOrigin::mobile) {
+                    if (brain.walking()) {
                         h.add(brain.yaw_bits());
                         h.add(brain.waypoint_code);
                     }
@@ -731,9 +731,9 @@ auto& animal_payload(EntityKind kind, auto& payload) {
 }
 
 bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& payload) {
-    if (payload.activity != animal::CowActivity{}) {
+    if (payload.activity != animal::BreedActivity{}) {
         e.kind = kind; // During decode the header still has the old variant.
-        return animal::valid_cow_activity(e, payload);
+        return animal::valid_breeding_activity(e, payload);
     }
     const auto species = *animal_species(kind);
     return payload.no_gravity && e.seeded && e.velocity == Vec3{} && !e.piston_tick && e.piston_push == Vec3{} &&

@@ -96,13 +96,16 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const auto time = add(0, "time");
     const auto title = hud ? add(0, "title") : 0;
     const auto weather = add(0, "weather");
-    const bool dynamic = boss && menu == HudCommands::with_completions;
+    const bool reads = boss && menu == HudCommands::with_queries;
+    const bool dynamic = reads || (boss && menu == HudCommands::with_completions);
     const auto create = boss ? add(boss, "add") : 0;
     const auto erase = dynamic ? add(boss, "remove") : 0;
-    // In 769 the objectives list leaf was already declared outside this projection.
+    // In 769 the objectives and boss bar list edges share one terminal.
     const auto shared_list = static_cast<std::int32_t>(nodes.size());
-    if (scores && !modern) nodes.push_back({"list", 5});
+    if (reads) add(boss, "list", true);
+    else if (scores && !modern) nodes.push_back({"list", 5});
     const auto update = dynamic ? add(boss, "set") : 0;
+    const auto inspect = reads ? add(boss, "get") : 0;
     if (difficulty)
         for (auto name : difficulty_names) add(settings, name, true);
     const auto first = placement ? add(fill, "from", false, Parser::position) : 0;
@@ -137,6 +140,10 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const auto rain = add(weather, "rain", true);
     const auto thunder = add(weather, "thunder", true);
 
+    // The 769 players literal also belongs to an earlier branch outside
+    // this projection. Preserve the index even without that branch.
+    const auto shared_players = static_cast<std::int32_t>(nodes.size());
+    if (reads && !modern) nodes.push_back({"players", 5});
     const auto id = boss ? add(create, "id", false, Parser::resource) : 0;
     const auto existing = [&](std::int32_t parent, bool terminal) {
         const auto node = add(parent, "id", terminal, Parser::resource);
@@ -145,6 +152,7 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     };
     if (dynamic) existing(erase, true);
     const auto target_bar = dynamic ? existing(update, false) : 0;
+    const auto source_bar = reads ? existing(inspect, false) : 0;
     const auto last = placement ? add(first, "to", false, Parser::position) : 0;
     const auto from = add(load, "from", true, Parser::column);
     const auto clear_from = add(remove, "from", true, Parser::column);
@@ -213,6 +221,11 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
         maximum = add(target_bar, "max");
         visible = add(target_bar, "visible");
         audience = add(target_bar, "players", true);
+    }
+    if (reads) {
+        for (auto field : {"value", "max", "visible"}) add(source_bar, field, true);
+        if (modern) add(source_bar, "players", true);
+        else nodes[source_bar].children.push_back(shared_players);
     }
     if (placement) add(last, "block", true, Parser::block);
     add(from, "to", true, Parser::column);

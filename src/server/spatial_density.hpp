@@ -27,6 +27,8 @@ public:
 
     // Y-major, bottom first. The horizontal index is z * 16 + x.
     [[nodiscard]] std::vector<double> column(contracts::ChunkPos pos) const;
+    // The lower corner of each 4 by 4 by 4 biome cell, in the same order.
+    [[nodiscard]] std::vector<double> quart_column(contracts::ChunkPos pos) const;
 
 private:
     struct Plan;

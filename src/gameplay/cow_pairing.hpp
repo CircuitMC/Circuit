@@ -10,11 +10,13 @@
 
 namespace circuit::gameplay::animal {
 
-struct Cow {
+struct BreedCandidate {
     entity::Uuid uuid;
     contracts::Vec3 position;
     Timers timers;
+    contracts::AnimalSpecies species{contracts::AnimalSpecies::cow};
 };
+using Cow = BreedCandidate;
 
 struct Courtship {
     entity::Uuid target;

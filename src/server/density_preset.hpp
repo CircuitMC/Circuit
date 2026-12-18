@@ -19,7 +19,9 @@ namespace circuit::server {
 
 // Named, seeded spatial fields are evaluated once per new column. A
 // height-only graph must still satisfy the original layer constraints.
+// Enable biome sampling only when the caller can preserve the field.
 [[nodiscard]] std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
-    const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset, std::uint64_t seed);
+    const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset, std::uint64_t seed,
+    bool allow_biomes = false);
 
 } // namespace circuit::server

@@ -217,6 +217,10 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool chicken_activity = base == detail::chicken_activity_format;
+    if (chicken_activity) base = r.i32().value_or(0);
+    const bool sheep_activity = base == detail::sheep_activity_format;
+    if (sheep_activity) base = r.i32().value_or(0);
     const bool boss_order = base == detail::boss_order_format;
     if (boss_order) base = r.i32().value_or(0);
     const bool mobile_cows = base == detail::mobile_cows_format;
@@ -248,10 +252,19 @@ detail::CheckpointFormat read_format(Reader& r) {
     const bool rotations = base == detail::rotation_format;
     if (rotations) base = r.i32().value_or(0);
     return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding,
-            item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard, bossbars, mobile_cows, boss_order};
+            item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard, bossbars,
+            mobile_cows, boss_order, sheep_activity, chicken_activity};
+}
+
+bool stores_activity(const auto& format, gameplay::EntityKind kind) {
+    return (kind == gameplay::EntityKind::cow && format.cow_activity) ||
+           (kind == gameplay::EntityKind::sheep && format.sheep_activity) ||
+           (kind == gameplay::EntityKind::chicken && format.chicken_activity);
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.chicken_activity) w.i32(detail::chicken_activity_format);
+    if (format.sheep_activity) w.i32(detail::sheep_activity_format);
     if (format.boss_order) w.i32(detail::boss_order_format);
     if (format.mobile_cows) w.i32(detail::mobile_cows_format);
     if (format.bossbars) w.i32(detail::bossbars_format);
@@ -293,8 +306,12 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
     } else if (gameplay::animal_species(e.kind)) {
         format.animals = true;
         format.feeding |= e.animal().has_feeding_data();
-        format.cow_activity |= e.has_cow_activity();
-        format.mobile_cows |= e.animal().activity.origin == gameplay::animal::CowOrigin::mobile;
+        if (e.has_breeding_activity()) {
+            format.sheep_activity |= e.kind == gameplay::EntityKind::sheep;
+            format.chicken_activity |= e.kind == gameplay::EntityKind::chicken;
+            format.cow_activity |= e.kind == gameplay::EntityKind::cow;
+            format.mobile_cows |= e.animal().activity.walking();
+        }
     }
 }
 
@@ -365,6 +382,8 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.chicken_activity != expected.chicken_activity) return std::unexpected("inconsistent chicken activity marker");
+    if (actual.sheep_activity != expected.sheep_activity) return std::unexpected("inconsistent sheep activity marker");
     if (actual.boss_order != expected.boss_order) return std::unexpected("inconsistent boss bar order marker");
     if (actual.mobile_cows != expected.mobile_cows) return std::unexpected("inconsistent mobile cow marker");
     if (actual.bossbars != expected.bossbars) return std::unexpected("inconsistent boss bar marker");
@@ -429,9 +448,9 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (!hosted && !e.gravity_free_item()) continue;
             if (e.gravity_free_item() && !gameplay::valid_velocity(e.velocity))
                 return std::unexpected("invalid item gravity state");
-            if (e.has_cow_activity() &&
+            if (e.has_breeding_activity() &&
                 (c.rules_id != contracts::portal_rules || level.dimension != contracts::DimensionId::overworld))
-                return std::unexpected("active cow outside supported history");
+                return std::unexpected("breeding animal outside supported history");
             if (e.has_item_portal_state() && e.item().portal.returning && c.rules_id != contracts::portal_rules)
                 return std::unexpected("item return requires a matching rule set");
             if (e.has_item_portal_state() && !valid_portal_item(e, level.dimension))
@@ -514,19 +533,19 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
             } else if (fields.animal->has_feeding_data()) {
                 throw std::invalid_argument("unmarked animal feeding state");
             }
-            if (format.cow_activity && e.kind == gameplay::EntityKind::cow) {
+            if (stores_activity(format, e.kind)) {
                 const auto& a = fields.animal->activity;
                 w.u8(static_cast<std::uint8_t>(a.origin));
-                if (a.origin != gameplay::animal::CowOrigin::stationary) {
+                if (a.origin != gameplay::animal::BreedOrigin::stationary) {
                     w.u8(static_cast<std::uint8_t>(a.next)).boolean(a.target != entity::Uuid{});
                     if (a.target != entity::Uuid{}) w.uuid({a.target.high, a.target.low}).u8(a.elapsed);
-                    if (a.origin == gameplay::animal::CowOrigin::mobile) {
+                    if (a.walking()) {
                         if (!format.mobile_cows) throw std::invalid_argument("unmarked mobile cow steering");
                         w.f32(a.yaw).u8(a.waypoint_code);
                     }
                 }
-            } else if (e.has_cow_activity()) {
-                throw std::invalid_argument("unmarked cow activity");
+            } else if (e.has_breeding_activity()) {
+                throw std::invalid_argument("unmarked breeding activity");
             }
         }
     }
@@ -768,6 +787,8 @@ struct BodyReader {
     bool bossbars{};
     bool mobile_cows{};
     bool boss_order{};
+    bool sheep_activity{};
+    bool chicken_activity{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -1133,23 +1154,23 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
                     payload.love_cause = contracts::PlayerKey{cause.high, cause.low};
                 }
             }
-            if (b.cow_activity && tag == gameplay::EntityKind::cow) {
+            if (stores_activity(b, tag)) {
                 auto& a = payload.activity;
                 std::uint8_t origin{}, decision{};
                 if (!b.get(b.r.u8(), origin)) return false;
-                a.origin = static_cast<gameplay::animal::CowOrigin>(origin);
+                a.origin = static_cast<gameplay::animal::BreedOrigin>(origin);
                 if (origin) {
                     bool has_target{};
                     if (s.dimension != contracts::DimensionId::overworld || !b.get(b.r.u8(), decision) ||
                         !b.get(b.r.boolean(), has_target)) return false;
-                    a.next = static_cast<gameplay::animal::CowDecision>(decision);
+                    a.next = static_cast<gameplay::animal::BreedDecision>(decision);
                     if (has_target) {
                         protocol::Uuid target;
                         if (!b.get(b.r.uuid(), target) || !b.get(b.r.u8(), a.elapsed)) return false;
                         a.target = {target.high, target.low};
                         if (a.target == entity::Uuid{}) return false;
                     }
-                    if (a.origin == gameplay::animal::CowOrigin::mobile &&
+                    if (a.walking() &&
                         (!b.mobile_cows || !b.get(b.r.f32(), a.yaw) || !b.get(b.r.u8(), a.waypoint_code)))
                         return false;
                 }
@@ -1761,7 +1782,7 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
         if (!payload) return std::unexpected("truncated column field");
         BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers,
                      layout.feeding, layout.item_portals, layout.cow_activity, layout.item_no_gravity, layout.item_return, layout.tick_targets,
-                     false, false, layout.mobile_cows, false};
+                     false, false, layout.mobile_cows, false, layout.sheep_activity, layout.chicken_activity};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
@@ -1879,7 +1900,8 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
                         actual.item_no_gravity != format.item_no_gravity || actual.item_return != format.item_return ||
                         actual.tick_targets != format.tick_targets || actual.scoreboard != format.scoreboard ||
                         actual.bossbars != format.bossbars || actual.mobile_cows != format.mobile_cows ||
-                        actual.boss_order != format.boss_order))
+                        actual.boss_order != format.boss_order || actual.sheep_activity != format.sheep_activity ||
+                        actual.chicken_activity != format.chicken_activity))
         *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
     if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity)
@@ -1974,7 +1996,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     // A sealed extension with unknown semantics must not authorize recovery
     // from an older generation that cannot represent the new state.
     if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.item_return || format.tick_targets || format.scoreboard ||
-                        format.bossbars || format.mobile_cows || format.boss_order))
+                        format.bossbars || format.mobile_cows || format.boss_order ||
+                        format.sheep_activity || format.chicken_activity))
         *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
@@ -2008,13 +2031,13 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
         return std::unexpected("item return requires a matching rule set");
     if (format.item_no_gravity && c.rules_id != contracts::portal_rules)
         return std::unexpected("item gravity requires a matching rule set");
-    if (format.cow_activity && c.rules_id != contracts::portal_rules)
-        return std::unexpected("cow activity requires a matching rule set");
+    if ((format.cow_activity || format.sheep_activity || format.chicken_activity) && c.rules_id != contracts::portal_rules)
+        return std::unexpected("breeding activity requires a matching rule set");
     if (format.extended() && !extension_rules(c, format.base))
         return std::unexpected("extended checkpoint format does not match the world rules");
     BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers,
                  format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity, format.item_return, format.tick_targets, format.scoreboard,
-                 format.bossbars, format.mobile_cows, format.boss_order};
+                 format.bossbars, format.mobile_cows, format.boss_order, format.sheep_activity, format.chicken_activity};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
@@ -2028,7 +2051,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
         if (const auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
     }
     if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.tick_targets || format.scoreboard ||
-                        format.bossbars || format.mobile_cows || format.boss_order)) *unsupported = false;
+                        format.bossbars || format.mobile_cows || format.boss_order ||
+                        format.sheep_activity || format.chicken_activity)) *unsupported = false;
     return c;
 }
 

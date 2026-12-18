@@ -18,15 +18,15 @@ namespace circuit::gameplay::animal {
 namespace {
 constexpr auto cow_species = contracts::AnimalSpecies::cow;
 
-Cow pose(const Entity& e) {
-    return {e.uuid, e.position, e.animal().timers};
+BreedCandidate pose(const Entity& e) {
+    return {e.uuid, e.position, e.animal().timers, *animal_species(e.kind)};
 }
 
-bool eligible_record(const Entity& e) {
-    if (e.kind != EntityKind::cow || !e.matches_kind() || e.returns || !e.id.value ||
+bool eligible_record(const Entity& e, EntityKind kind = EntityKind::cow) {
+    if (e.kind != kind || !animal_species(kind) || !e.matches_kind() || e.returns || !e.id.value ||
         e.uuid == entity::Uuid{} || !contracts::within_border(e.position)) return false;
     return e.animal().activity.origin == CowOrigin::stationary ? !entity_payload_fault(e) :
-           valid_cow_activity(e, e.animal());
+           valid_breeding_activity(e, e.animal());
 }
 
 bool evaluate(CowActivity& brain, std::uint64_t slot) {
@@ -50,9 +50,14 @@ void calve(CowUpdate& result, const Entity& other, const Calving& event) {
     birth.partner_after = other.animal();
     reset_parents(result.after, event.cooldown);
     reset_parents(birth.partner_after, event.cooldown);
+    birth.calf.set_kind(other.kind);
     birth.calf.position = event.position;
     birth.calf.animal().timers = event.calf;
-    birth.calf.animal().activity.origin = CowOrigin::born;
+    birth.calf.animal().activity.origin = BreedOrigin::born;
+    // Use a fresh timer, never a parent's remaining countdown. The draw
+    // order relative to the orb and a due egg is Circuit's replay policy.
+    if (other.kind == EntityKind::chicken)
+        birth.calf.animal().timers.egg_lay_time = renew_egg_timer(result.own_random);
     if (!event.drop_experience) return;
 
     // One orb per observed isolated birth. Its value was 1..7. Choosing
@@ -78,54 +83,71 @@ finish_turn(CowUpdate& result, std::span<const Entity* const> others, const Pair
     }
     // Only the initiator's timer runs here. The peer may have had its
     // turn already, or may count down from 6000 later in the same tick.
-    result.after.timers = tick(result.after.timers).value().timers;
+    auto timers = tick(result.after.timers);
+    if (!timers && timers.error() == TimerError::egg_delay_required)
+        timers = tick(result.after.timers, renew_egg_timer(result.own_random));
+    if (!timers) return std::unexpected(CowError::invalid);
+    result.after.timers = timers->timers;
+    result.laid_egg = timers->laid_egg;
     return {};
 }
 } // namespace
 
-bool valid_cow_activity(const EntityHeader& e, const AnimalPayload& p) noexcept {
+bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p) noexcept {
     const auto& brain = p.activity;
-    if (e.kind != EntityKind::cow || !e.seeded || e.own_random > LevelRandom::mask ||
-        p.timers.egg_lay_time || p.timers.no_ai || p.timers.in_love < 0 ||
+    const auto species = animal_species(e.kind);
+    if (!species || !contracts::valid_animal(*species, p.timers.egg_lay_time.has_value()) ||
+        !e.seeded || e.own_random > LevelRandom::mask || p.timers.no_ai || p.timers.in_love < 0 ||
         (p.timers.age && p.timers.in_love) || !valid_velocity(e.velocity) ||
         !std::isfinite(e.fall_distance) || e.fall_distance < 0 || e.piston_tick || e.piston_push != contracts::Vec3{})
         return false;
     if (!brain.valid_steering(e.position)) return false;
     switch (brain.origin) {
-    case CowOrigin::controlled:
+    case BreedOrigin::controlled:
         if (!p.no_gravity || e.velocity != contracts::Vec3{} || e.fall_distance || p.timers.age < 0) return false;
         break;
-    case CowOrigin::mobile:
-        if (p.no_gravity || p.timers.age < 0) return false;
+    case BreedOrigin::mobile:
+    case BreedOrigin::walking_born:
+        if (e.kind != EntityKind::cow || p.no_gravity || p.timers.age < 0) return false;
         break;
-    case CowOrigin::born:
+    case BreedOrigin::born:
         if (p.no_gravity) return false;
         break;
     default: return false;
     }
-    if (brain.next > CowDecision::evaluate) return false;
+    if (brain.next > BreedDecision::evaluate) return false;
     if (brain.target == entity::Uuid{}) return !brain.elapsed;
-    return brain.target != e.uuid && brain.next != CowDecision::opening && !p.timers.age && brain.elapsed <= 57;
+    return brain.target != e.uuid && brain.next != BreedDecision::opening && !p.timers.age && brain.elapsed <= 57;
+}
+
+bool valid_cow_activity(const EntityHeader& e, const AnimalPayload& p) noexcept {
+    return e.kind == EntityKind::cow && valid_breeding_activity(e, p);
 }
 
 std::expected<CowUpdate, CowError>
 plan_cow_turn(const Entity& self, std::span<const Entity* const> others, std::uint64_t slot, bool do_mob_loot) {
-    if (!eligible_record(self) || self.animal().activity.origin == CowOrigin::stationary ||
-        self.animal().activity.origin == CowOrigin::mobile)
+    if (self.kind != EntityKind::cow) return std::unexpected(CowError::invalid);
+    return plan_breed_turn(self, others, slot, do_mob_loot);
+}
+
+std::expected<CowUpdate, CowError>
+plan_breed_turn(const Entity& self, std::span<const Entity* const> others, std::uint64_t slot, bool do_mob_loot) {
+    if (!eligible_record(self, self.kind) || self.animal().activity.origin == BreedOrigin::stationary ||
+        self.animal().activity.walking())
         return std::unexpected(CowError::invalid);
     CowUpdate result{self.animal(), self.own_random};
     auto& brain = result.after.activity;
     const bool decide = evaluate(brain, slot);
     std::optional<Courtship> prior;
     if (brain.target != entity::Uuid{}) prior = Courtship{brain.target, brain.elapsed};
-    std::array<Cow, 2> local{};
-    std::vector<Cow> herd;
+    std::array<BreedCandidate, 2> local{};
+    std::vector<BreedCandidate> herd;
     std::set<contracts::EntityId> ids;
     if (others.size() > local.size()) herd.resize(others.size());
     auto peers = herd.empty() ? std::span(local).first(others.size()) : std::span(herd);
     for (std::size_t i = 0; i < others.size(); ++i) {
         const auto* other = others[i];
-        if (!other || !eligible_record(*other)) return std::unexpected(CowError::invalid);
+        if (!other || !eligible_record(*other, self.kind)) return std::unexpected(CowError::invalid);
         const bool duplicate = herd.empty() ? (i && other->id == others.front()->id) : !ids.insert(other->id).second;
         if (other->id == self.id || duplicate)
             return std::unexpected(CowError::duplicate);
@@ -152,7 +174,7 @@ bool move_calf(RuleContext& ctx, Entity& body) {
     trim(body.velocity.x);
     trim(body.velocity.y);
     trim(body.velocity.z);
-    const auto size = *dimensions(cow_species, body.animal().timers.age);
+    const auto size = *dimensions(*animal_species(body.kind), body.animal().timers.age);
     contracts::Vec3 moved;
     body.on_ground = detail::move_entity(ctx, body.position, body.velocity, size.width, size.height, nullptr, &moved);
     if (body.on_ground) body.fall_distance = 0;
@@ -164,6 +186,7 @@ bool move_calf(RuleContext& ctx, Entity& body) {
     body.velocity.x *= drag;
     body.velocity.z *= drag;
     body.velocity.y = (body.velocity.y - 0.08) * 0.98F;
+    if (body.kind == EntityKind::chicken && !body.on_ground && body.velocity.y < 0) body.velocity.y *= 0.6;
     return valid_velocity(body.velocity) && contracts::within_border(body.position) &&
            ctx.world().contains_position_y(body.position.y) &&
            ctx.chunk_generation(contracts::chunk_of(contracts::block_of(body.position))).has_value();
@@ -183,15 +206,17 @@ void spawn_family(RuleContext& ctx, const Birth& birth) {
 std::expected<void, CowError>
 commit_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, const CowUpdate& next) {
     const auto id = self.id;
+    const unsigned family = next.birth ? (next.birth->orb ? 2U : 1U) : 0U;
+    const unsigned count = family + static_cast<unsigned>(next.laid_egg);
+    if (count && (!ctx.final_ids() || !ctx.can_spawn_linked(count))) return std::unexpected(CowError::exhausted);
     if (next.birth) {
         const auto& birth = *next.birth;
-        if (!ctx.final_ids() || !ctx.can_spawn_linked(birth.orb ? 2U : 1U))
-            return std::unexpected(CowError::exhausted);
         // The serial root admits no other spawns between preflight and
         // these assignments. Refetch both parents after publishing births.
         spawn_family(ctx, birth);
         ctx.entity(birth.partner)->animal() = birth.partner_after;
     }
+    if (next.laid_egg) detail::lay_egg(ctx, self.position, next.own_random);
     if (self.position != start) ctx.relocate_entity(id, self.position);
     auto& active = *ctx.entity(id);
     active.animal() = next.after;
@@ -235,11 +260,11 @@ advance_walking_adult(RuleContext&, Entity, std::uint64_t slot, contracts::Tick 
 } // namespace
 
 std::expected<void, CowError>
-advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started) {
+advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started) {
     const auto* previous = ctx.peek_entity(id);
-    if (!previous || !eligible_record(*previous) || previous->last_tick >= ctx.now() || started >= ctx.now() ||
+    if (!previous || !eligible_record(*previous, previous->kind) || previous->last_tick >= ctx.now() || started >= ctx.now() ||
         !ctx.world().contains_position_y(previous->position.y)) return std::unexpected(CowError::invalid);
-    if (previous->animal().activity.origin == CowOrigin::mobile)
+    if (previous->animal().activity.walking())
         return advance_walking_adult(ctx, *previous, slot, started);
     auto self = *previous;
     const auto start = self.position;
@@ -256,8 +281,8 @@ advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contra
         for (auto candidate : ctx.entities_in_cells({p.x - 8, p.y, p.z - 8}, {p.x + 8, p.y, p.z + 8})) {
             if (candidate == id) continue;
             const auto* other = ctx.peek_entity(candidate);
-            if (!other || other->kind != EntityKind::cow || other->returns ||
-                other->animal().activity.origin == CowOrigin::mobile ||
+            if (!other || other->kind != self.kind || other->returns ||
+                other->animal().activity.walking() ||
                 other->position.y != start.y || other->animal().timers.in_love <= 0) continue;
             if (count < local.size()) local[count++] = other;
             else {
@@ -267,20 +292,20 @@ advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contra
         }
     }
     const auto peers = herd.empty() ? std::span(local).first(count) : std::span(herd);
-    const auto next = plan_cow_turn(self, peers, slot, ctx.game_rule("doMobLoot") != 0);
+    const auto next = plan_breed_turn(self, peers, slot, ctx.game_rule("doMobLoot") != 0);
     if (!next) return std::unexpected(next.error());
     if (!move_calf(ctx, self)) return std::unexpected(CowError::unavailable);
-    if (self.animal().timers.age == -1) self.position = detail::mature_position(ctx, self.position, cow_species);
+    if (self.animal().timers.age == -1) self.position = detail::mature_position(ctx, self.position, *animal_species(self.kind));
     return commit_turn(ctx, self, start, *next);
 }
 
 
 bool matches_steering(const Entity& body, const CowSteering& steering, contracts::WorldShape shape) {
     if (!eligible_record(body)) return false;
-    const auto origin = body.animal().activity.origin;
-    if (origin == CowOrigin::mobile) {
+    const auto& activity = body.animal().activity;
+    if (activity.walking()) {
         if (steering != stored_steering(body)) return false;
-    } else if (origin != CowOrigin::born) return false;
+    } else if (activity.origin != CowOrigin::born) return false;
     if (body.animal().timers.age || body.last_tick != steering.observed ||
         body.uuid != steering.owner || body.animal().activity.target != steering.target ||
         !shape.contains_position_y(body.position.y) || !(steering.yaw >= 0 && steering.yaw <= 360))
@@ -381,7 +406,7 @@ advance_mobile_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot,
         !matches_steering(*previous, steering, ctx.world())) return std::unexpected(CowError::invalid);
     auto self = *previous;
     auto& activity = self.animal().activity;
-    const bool persistent = activity.origin == CowOrigin::mobile;
+    const bool persistent = activity.walking();
     if (self.last_tick <= started) {
         activity.restart();
         steering.waypoint.reset();
@@ -403,7 +428,7 @@ advance_mobile_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot,
         // Support stationary mates and an isolated pair of walking adults.
         // Do not turn a zero-speed command or a calf into a mobile target.
         if (other->animal().activity.origin != CowOrigin::stationary &&
-            !(persistent && other->animal().activity.origin == CowOrigin::mobile))
+            !(persistent && other->animal().activity.walking()))
             return std::unexpected(CowError::unsupported);
         if (!persistent && other->position.y != self.position.y) return std::unexpected(CowError::unsupported);
         if (const auto ok = support_at(terrain, other->position); !ok) return std::unexpected(ok.error());
@@ -442,7 +467,7 @@ advance_mobile_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot,
     std::optional<contracts::EntityId> pushed;
     contracts::Vec3 peer_velocity{};
     if (persistent && !next.birth && others.size() == 1 &&
-        others.front()->animal().activity.origin == CowOrigin::mobile) {
+        others.front()->animal().activity.walking()) {
         const auto& peer = *others.front();
         const auto response = mobile_contact({ContactCow{pose(self), self.velocity, false, self.on_ground},
                                              ContactCow{pose(peer), peer.velocity, false, peer.on_ground}});

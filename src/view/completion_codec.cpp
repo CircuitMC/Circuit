@@ -17,7 +17,10 @@ protocol::Decoded<Wire::Completion> Wire::read_completion(protocol::Reader& fiel
 }
 
 Bytes Wire::suggestions(std::int32_t transaction, std::int32_t start, std::int32_t length,
-                        std::span<const std::string_view> matches) const {
+                        std::span<const std::string_view> matches,
+                        std::span<const protocol::nbt::Tag* const> tooltips) const {
+    if (!tooltips.empty() && tooltips.size() != matches.size())
+        throw std::invalid_argument("completion tooltip count differs from the match count");
     constexpr auto units = static_cast<std::int32_t>(protocol::max_string_units);
     if (start < 0 || length < 0 || start > units || length > units - start)
         throw std::invalid_argument("invalid completion replacement range");
@@ -27,8 +30,10 @@ Bytes Wire::suggestions(std::int32_t transaction, std::int32_t start, std::int32
     if (matches.size() > budget / 2) throw std::length_error("too many command suggestions");
     protocol::Writer fields;
     fields.varint(transaction).varint(start).varint(length).varint(static_cast<std::int32_t>(matches.size()));
-    for (const auto match : matches) {
-        fields.string(match).boolean(false);
+    for (std::size_t i = 0; i < matches.size(); ++i) {
+        const auto* tip = tooltips.empty() ? nullptr : tooltips[i];
+        fields.string(matches[i]).boolean(tip != nullptr);
+        if (tip) protocol::nbt::write_network(fields, *tip);
         if (fields.size() > budget) throw std::length_error("command suggestions exceed the frame size");
     }
     return packet(id_->command_suggestions, fields);

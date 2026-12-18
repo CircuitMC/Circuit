@@ -3,6 +3,7 @@
 #include "density_json.hpp"
 #include "density_preset.hpp"
 #include "flat_tree.hpp"
+#include <algorithm>
 #include <bit>
 #include <circuit/protocol/codec.hpp>
 #include <fstream>
@@ -59,7 +60,7 @@ data::DataPacks standalone(const contracts::VersionBundle& bundle, const fs::pat
     return std::move(*packs);
 }
 
-Files snapshot(const data::DataPacks& pack, bool trees) {
+Files snapshot(const data::DataPacks& pack, bool trees, const BiomeSource& source) {
     Files result;
     for (std::string_view group : {"biome", "density_function", "noise", "noise_settings", "world_preset",
                                    "configured_feature", "placed_feature"}) {
@@ -71,8 +72,10 @@ Files snapshot(const data::DataPacks& pack, bool trees) {
         for (const auto& [name, content] : *entries) {
             const auto colon = name.find(':');
             const auto ns = name.substr(0, colon);
-            if (colon == name.npos || ns == "." || ns == ".." ||
-                !(kind == "worldgen/biome" ? name == "minecraft:plains" : density_preset_name(name)))
+            const bool valid = kind == "worldgen/biome"
+                ? (trees ? name == "minecraft:plains" : std::ranges::find(source.names, name) != source.names.end())
+                : density_preset_name(name);
+            if (colon == name.npos || ns == "." || ns == ".." || !valid)
                 unsupported("invalid worldgen resource name");
             const auto path = "data/" + ns + "/" + kind + "/" + name.substr(colon + 1) + ".json";
             if (!Json::parse(content) || !result.emplace(path, content).second) unsupported("invalid worldgen JSON");
@@ -83,7 +86,7 @@ Files snapshot(const data::DataPacks& pack, bool trees) {
     return result;
 }
 
-std::string settings_id(const data::DataPacks& packs, std::string_view preset) {
+Json selected_generator(const data::DataPacks& packs, std::string_view preset) {
     const auto* entries = packs.resources("worldgen/world_preset");
     if (!entries) unsupported("world preset");
     const auto found = entries->find(std::string(preset));
@@ -91,7 +94,46 @@ std::string settings_id(const data::DataPacks& packs, std::string_view preset) {
     const auto root = Json::parse(found->second);
     if (!root) unsupported("world preset JSON");
     const auto& world = field(field(*root, "dimensions"), "minecraft:overworld");
-    return text(field(world, "generator"), "settings");
+    return field(world, "generator");
+}
+
+Tag biome_source(const BiomeSource& def) {
+    auto src = Tag::compound();
+    if (def.kind == BiomeSource::Kind::fixed) {
+        src.set("type", Tag::string("minecraft:fixed"));
+        src.set("biome", Tag::string(def.names.front()));
+        return src;
+    }
+    const bool grid = def.kind == BiomeSource::Kind::checkerboard;
+    src.set("type", Tag::string(grid ? "minecraft:checkerboard" : "minecraft:multi_noise"));
+    if (grid && def.scale != 2) src.set("scale", Tag::int_(def.scale));
+    auto list = Tag::list(grid ? TagType::string : TagType::compound);
+    for (std::size_t i = 0; i < def.slots.size(); ++i) {
+        auto name = Tag::string(def.names[def.slots[i]]);
+        if (grid) {
+            list.push(std::move(name));
+            continue;
+        }
+        const auto& region = def.parameters[i];
+        auto parameters = Tag::compound();
+        for (std::size_t axis = 0; axis < region.axes.size(); ++axis) {
+            const auto [lo, hi] = region.axes[axis];
+            auto value = Tag::float_(lo);
+            if (hi != lo) {
+                value = Tag::list(TagType::float_);
+                value.push(Tag::float_(lo));
+                value.push(Tag::float_(hi));
+            }
+            parameters.set(std::string(BiomeSource::axes[axis]), std::move(value));
+        }
+        parameters.set("offset", Tag::float_(region.offset));
+        auto point = Tag::compound();
+        point.set("biome", std::move(name));
+        point.set("parameters", std::move(parameters));
+        list.push(std::move(point));
+    }
+    src.set("biomes", std::move(list));
+    return src;
 }
 } // namespace
 
@@ -106,7 +148,7 @@ std::expected<WorldgenSource, std::string> WorldgenSource::select(
             unsupported("select exactly one external worldgen pack");
         const auto& info = active.packs().back();
         check_name(info.name);
-        const auto pack = standalone(bundle, options.packs.front());
+        auto pack = standalone(bundle, options.packs.front());
         const auto& supplied = pack.packs().front();
         if (info.name != supplied.name || info.sha256 != supplied.sha256)
             unsupported("selected pack changed after startup");
@@ -128,11 +170,20 @@ std::expected<WorldgenSource, std::string> WorldgenSource::select(
             result.tree_ = std::move(*tree);
             result.layers_ = trees;
         } else {
-            if (!read_density_preset(bundle, pack, preset) && !read_spatial_preset(bundle, pack, preset, 0))
+            if (!read_density_preset(bundle, pack, preset) && !read_spatial_preset(bundle, pack, preset, 0, true))
                 unsupported("worldgen preset has external dependencies or unsupported rules");
-            result.settings_ = settings_id(pack, preset);
+            const auto gen = selected_generator(pack, preset);
+            result.settings_ = text(gen, "settings");
+            auto source = BiomeSource::parse(bundle, field(gen, "biome_source"));
+            if (!source) return std::unexpected(source.error());
+            result.source_ = std::move(*source);
         }
-        result.files_ = snapshot(pack, result.tree_.has_value());
+        result.files_ = snapshot(pack, result.tree_.has_value(), result.source_);
+        if (!result.tree_ && (result.source_.kind != BiomeSource::Kind::fixed ||
+                              result.source_.names.front() != "minecraft:plains")) {
+            result.preset_ = preset;
+            result.climate_ = std::make_shared<const data::DataPacks>(std::move(pack));
+        }
         result.files_.emplace("pack.mcmeta", std::format(
             R"({{"pack":{{"pack_format":{},"description":"Circuit world generation"}}}})", bundle.schema.data_pack_format));
         return result;
@@ -196,6 +247,15 @@ Tag flat_generator(std::int32_t min_y, const ExportOptions& options, bool trees)
     return gen;
 }
 
+std::expected<gameplay::BiomeField::Handle, std::string> WorldgenSource::biomes(
+    const contracts::VersionBundle& bundle, std::uint64_t seed) const {
+    if (!matches(bundle)) return std::unexpected("different generator version");
+    if (!climate_) return gameplay::BiomeField::Handle{};
+    auto terrain = read_spatial_preset(bundle, *climate_, preset_, seed, true);
+    if (!terrain || !(*terrain)->biomes()) return std::unexpected("invalid custom biome source");
+    return (*terrain)->biomes();
+}
+
 Tag WorldgenSource::generator(std::uint64_t seed) const {
     if (tree_) {
         ExportOptions options;
@@ -203,9 +263,7 @@ Tag WorldgenSource::generator(std::uint64_t seed) const {
         options.flat_layers = layers_;
         return flat_generator(min_y_, options, true);
     }
-    auto source = Tag::compound();
-    source.set("type", Tag::string("minecraft:fixed"));
-    source.set("biome", Tag::string("minecraft:plains"));
+    auto source = biome_source(source_);
     auto generator = Tag::compound();
     generator.set("type", Tag::string("minecraft:noise"));
     generator.set("settings", Tag::string(settings_));
@@ -229,7 +287,7 @@ std::expected<void, std::string> WorldgenSource::check_pack(
         if (bundle.id != release_ || fs::is_symlink(world / "datapacks"))
             unsupported("incompatible worldgen pack location or release");
         const auto disk = standalone(bundle, world / "datapacks" / name_);
-        const auto contents = snapshot(disk, tree_.has_value());
+        const auto contents = snapshot(disk, tree_.has_value(), source_);
         if (contents.size() + 1 != files_.size()) unsupported("different worldgen resource count");
         for (const auto& [key, value] : contents) {
             const auto saved = files_.find(key);

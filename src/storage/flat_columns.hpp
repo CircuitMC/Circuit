@@ -17,15 +17,16 @@ struct LeafOverlay {
 
 // Generations 3 through 6 are self-contained. Version 7 additionally
 // requires the original pack, and authenticates each reconstructed field
-// against the column digest stored in the index.
+// against the column digest stored in the index. Version 9 also binds
+// the biome palette and all 64 quart samples in each section.
 class FlatRows {
 public:
     static std::expected<FlatRows, std::string> resolve(const Checkpoint&, const FlatColumns&);
-    enum class Kind : std::uint8_t { rows = 3, platform = 4, tree = 5, grove = 6, spatial = 7 };
+    enum class Kind : std::uint8_t { rows = 3, platform = 4, tree = 5, grove = 6, spatial = 7, biomes = 9 };
     static std::expected<FlatRows, std::string> read(protocol::Reader&, const Checkpoint&, Kind kind = Kind::rows,
                                                      const TerrainLoader& terrain = {});
     [[nodiscard]] Kind kind() const noexcept {
-        if (terrain_) return Kind::spatial;
+        if (terrain_) return terrain_->biomes() ? Kind::biomes : Kind::spatial;
         if (platform_) return Kind::platform;
         if (grove_) return Kind::grove;
         return tree_.empty() ? Kind::rows : Kind::tree;

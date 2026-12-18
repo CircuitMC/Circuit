@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
-#include <circuit/data/packs.hpp>
+#include "biome_source.hpp"
 #include <circuit/server/anvil.hpp>
 
 namespace circuit::server::anvil {
@@ -20,6 +20,8 @@ public:
     [[nodiscard]] const std::optional<gameplay::FlatTree>& tree() const { return tree_; }
     [[nodiscard]] std::string entry() const { return "file/" + name_; }
     [[nodiscard]] protocol::nbt::Tag generator(std::uint64_t seed) const;
+    [[nodiscard]] std::expected<gameplay::BiomeField::Handle, std::string> biomes(
+        const contracts::VersionBundle& bundle, std::uint64_t seed) const;
     [[nodiscard]] std::expected<void, std::string> check_pack(
         const contracts::VersionBundle& bundle, const std::filesystem::path& world) const;
     [[nodiscard]] std::expected<void, std::string> write_pack(const std::filesystem::path& world) const;
@@ -30,6 +32,9 @@ private:
     gameplay::FlatLayers layers_;
     std::optional<gameplay::FlatTree> tree_;
     std::string release_, name_, settings_;
+    std::string preset_;
+    BiomeSource source_;
+    std::shared_ptr<const data::DataPacks> climate_;
     std::map<std::string, std::string> files_;
 };
 

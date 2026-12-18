@@ -2,6 +2,7 @@
 #pragma once
 #include "../server/wire.hpp"
 #include "../server/world_codec.hpp"
+#include <circuit/gameplay/biomes.hpp>
 #include <circuit/net/link.hpp>
 #include <circuit/runtime/engine.hpp>
 #include <array>
@@ -35,11 +36,12 @@ class ChunkView {
 public:
     explicit ChunkView(const contracts::VersionBundle& bundle,
                        const std::vector<server::RegistryEntries>* standard = nullptr,
-                       std::string_view flat_biome = default_flat_biome, bool void_preset = false);
+                       std::string_view flat_biome = default_flat_biome, bool void_preset = false,
+                       gameplay::BiomeField::Handle biomes = {});
 
     // A connection's layout must allow a later return to the overworld.
     [[nodiscard]] bool supports(net::RegistryLayout layout) const {
-        return valid_registry_layout(layout) && (layout == net::RegistryLayout::standard || !overworld_);
+        return valid_registry_layout(layout) && (layout == net::RegistryLayout::standard || (!overworld_ && !biomes_));
     }
     [[nodiscard]] std::optional<ChunkPacket> chunk(
         const runtime::Engine& engine, contracts::ChunkKey key, net::RegistryLayout layout = net::RegistryLayout::standard);
@@ -74,6 +76,9 @@ private:
     std::int32_t direct_bits_;
     std::array<Encoding, 2> encodings_;
     std::optional<Encoding> overworld_; // non-default biome, standard layout only
+    gameplay::BiomeField::Handle biomes_;
+    std::vector<std::int32_t> biome_ids_;
+    std::int32_t biome_count_{};
     std::optional<VoidLighting> void_lighting_;
     std::unordered_map<contracts::ChunkKey, SentLight> sent_;
 };

@@ -16,21 +16,6 @@ using Write = contracts::BossMutation;
 // corresponding command receipt. A frozen backlog must remain bounded.
 constexpr std::size_t max_requests = 4096;
 constexpr std::size_t max_waiting_names = 8192;
-
-Tag failure(gameplay::BossError error, const Write& input, bool modern) {
-    using enum gameplay::BossError;
-    switch (error) {
-    case duplicate: return protocol::nbt::colored_text("Boss bar already exists", "red");
-    case missing: return protocol::nbt::colored_text("Unknown boss bar", "red");
-    case unchanged:
-        if (std::holds_alternative<Write::Value>(input.write))
-            return diagnostic({}, {translated("commands.bossbar.set.value.unchanged")}, modern).message;
-        return protocol::nbt::colored_text("Boss bar is unchanged", "red");
-    case capacity: return protocol::nbt::colored_text("Boss bar capacity exceeded", "red");
-    case invalid_image: case invalid_command: break;
-    }
-    throw std::logic_error("invalid boss bar outcome");
-}
 } // namespace
 
 protocol::Uuid Sessions::bar_display(const std::string& key) {
@@ -62,17 +47,31 @@ void Sessions::complete_command(net::ConnId sender, const server::Wire::Completi
 
     std::string_view token = input.text;
     if (token.starts_with('/')) token.remove_prefix(1);
-    if (token.starts_with("bossbar set ")) token.remove_prefix(sizeof("bossbar set ") - 1);
+    using enum BarCompletion::Domain;
+    auto domain = ids;
+    const bool setting = token.starts_with("bossbar set ");
+    const bool getting = token.starts_with("bossbar get ");
+    if (setting) token.remove_prefix(sizeof("bossbar set ") - 1);
+    else if (getting) token.remove_prefix(sizeof("bossbar get ") - 1);
     else if (token.starts_with("bossbar remove ")) token.remove_prefix(sizeof("bossbar remove ") - 1);
     else return empty();
 
-    // Only the id arguments ask the server for matches. Never retain an
-    // arbitrary client string across a long freeze or expose a pending write.
+    // An explicit server request can ask for the next literal, even
+    // after an empty or unknown resource id. These fields depend on the verb.
+    // Keep the transaction ordered with pending reads.
+    if (const auto n = token.find(' '); n != token.npos && (setting || getting)) {
+        if (n > contracts::max_boss_id_bytes ||
+            token.substr(0, n).find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_.-:/") != token.npos)
+            return empty();
+        token.remove_prefix(n + 1);
+        domain = setting ? set_fields : get_fields;
+    }
+    // Never retain an arbitrary client string across a long freeze.
     if (token.size() > contracts::max_boss_id_bytes ||
         token.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-:/") != token.npos)
         return empty();
     const auto start = static_cast<std::int32_t>(input.text.size() - token.size());
-    read_hud(sender, BarCompletion{input.transaction, start, std::string(token)}, out);
+    read_hud(sender, BarCompletion{input.transaction, start, std::string(token), domain}, out);
 }
 
 void Sessions::bar_matches(net::ConnId sender, const BarCompletion& query, net::Outbox& out) const {
@@ -83,6 +82,21 @@ void Sessions::bar_matches(net::ConnId sender, const BarCompletion& query, net::
         return static_cast<char>(c >= 'A' && c <= 'Z' ? c + ('a' - 'A') : c);
     });
     const std::string_view prefix(lower.data(), query.prefix.size());
+    using enum BarCompletion::Domain;
+    if (query.domain != ids) {
+        static constexpr std::array<std::string_view, 7> fields{
+            "color", "max", "name", "players", "style", "value", "visible"};
+        std::array<std::string_view, fields.size()> options;
+        std::size_t count{};
+        for (auto field : fields) {
+            if (query.domain == get_fields && (field == "name" || field == "style" || field == "color")) continue;
+            if (field != query.prefix && field.starts_with(prefix)) options[count++] = field;
+        }
+        const auto length = static_cast<std::int32_t>(prefix.size());
+        out.send(sender, wire_.suggestions(query.transaction, count ? query.start : 0, count ? length : 0,
+                                           std::span{options}.first(count)));
+        return;
+    }
     const auto matches = [prefix](std::string_view text) {
         while (!text.starts_with(prefix)) {
             const auto pos = text.find_first_of("_./");
@@ -114,14 +128,21 @@ void Sessions::bar_matches(net::ConnId sender, const BarCompletion& query, net::
 void Sessions::bar_command(const Player& sender, std::string_view text, net::Outbox& out) {
     if (!scores_ || !config_.allow_local_commands || illegal_chat_text(text)) return;
     const bool modern = bundle_.protocol == 772;
-    const auto roster = command_roster();
-    auto parsed = boss_write(true, bundle_.protocol, text, sender.key(), roster);
-    if (!parsed) {
-        const auto response = diagnostic(text, parsed.error(), modern);
+    const auto reject = [&](const CommandError& error) {
+        const auto response = diagnostic(text, error, modern);
         out.send(sender.id, wire_.system_chat(response.message));
         if (response.context) out.send(sender.id, wire_.system_chat(*response.context));
-        return;
+    };
+    if (text == "bossbar list" || text.starts_with("bossbar get ")) {
+        auto read = boss_read(true, bundle_.protocol, text);
+        if (!read) return reject(read.error());
+        if (score_requests_.size() >= score_reply_limit)
+            return score_reply(sender.id, out, "Too many pending boss bar requests", true);
+        return read_hud(sender.id, std::move(*read), out);
     }
+    const auto roster = command_roster();
+    auto parsed = boss_write(true, bundle_.protocol, text, sender.key(), roster);
+    if (!parsed) return reject(parsed.error());
     const auto* audience = std::get_if<Write::Players>(&parsed->write);
     const auto count = audience ? audience->members.size() : 0;
     if (bar_requests_.size() >= max_requests || count > max_waiting_names - pending_bar_names_)
@@ -143,6 +164,24 @@ void Sessions::bar_command(const Player& sender, std::string_view text, net::Out
         return score_reply(sender.id, out, "Cannot admit boss bar command", true);
     }
     pending_bar_names_ += count;
+}
+
+void Sessions::bar_read(net::ConnId sender, const BossRead& query, net::Outbox& out) const {
+    const bool modern = bundle_.protocol == 772;
+    std::vector<Tag> names;
+    if (query.field == BossRead::Field::players) {
+        // Membership persists while hidden or offline. Report only members
+        // online at this read, without filtering by HUD visibility.
+        if (const auto* bar = bars_.find(query.id)) {
+            names.reserve(std::min(listing_order_.size(), bar->players.size()));
+            for (const auto id : listing_order_) {
+                const auto& player = players_.at(id);
+                if (std::ranges::binary_search(bar->players, player.key()))
+                    names.push_back(display_name(player, modern));
+            }
+        }
+    }
+    out.send(sender, wire_.system_chat(boss_query(query, bars_, bars_.order(), modern, names)));
 }
 
 void Sessions::bar_commit(const runtime::BossUpdate& update, net::Outbox& out) {
@@ -173,7 +212,7 @@ void Sessions::bar_commit(const runtime::BossUpdate& update, net::Outbox& out) {
         const bool modern = bundle_.protocol == 772;
         const auto reply = update.result ? boss_success(update.command, current ? *current : prior.value(), modern,
                                                         request.audience)
-            : failure(update.result.error(), update.command, modern);
+            : boss_failure(update.result.error(), update.command, modern);
         out.send(request.sender, wire_.system_chat(reply));
     }
     pending_bar_names_ -= request.audience.size();

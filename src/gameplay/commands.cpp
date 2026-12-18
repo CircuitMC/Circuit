@@ -155,7 +155,7 @@ Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
     const auto kind = animal_kind(c.species);
     if (!kind || !contracts::valid_animal(c.species, c.egg_lay_time.has_value()))
         return std::unexpected(ErrorCode::invalid_argument);
-    if (c.controlled_cow || c.mobile_cow) {
+    if (c.controlled_cow || c.mobile_cow || c.controlled_livestock) {
         if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.final_ids() ||
             !contracts::valid_player_extension(c, ctx.dimension()))
             return std::unexpected(ErrorCode::invalid_argument);
@@ -167,10 +167,11 @@ Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
         Entity e{kind};
         e.position = c.position;
         auto& payload = e.animal();
-        payload.timers = {c.age, c.in_love, c.egg_lay_time, !c.controlled_cow && !c.mobile_cow};
+        const auto controlled = c.controlled_cow || c.controlled_livestock;
+        payload.timers = {c.age, c.in_love, c.egg_lay_time, !controlled && !c.mobile_cow};
         payload.no_gravity = !c.mobile_cow;
         if (c.mobile_cow) payload.activity.origin = animal::CowOrigin::mobile;
-        if (c.controlled_cow) payload.activity.origin = animal::CowOrigin::controlled;
+        if (controlled) payload.activity.origin = animal::BreedOrigin::controlled;
         detail::record_spawn(ctx, ctx.spawn_entity(e), e);
     };
 }
@@ -421,6 +422,11 @@ Plan feed_animal(RuleContext& ctx, contracts::PlayerKey player, const AnimalCont
     } else {
         next.timers.in_love = 600;
         next.love_cause = player;
+        // A born adult gets its first route only through successful
+        // feeding. Aging, reading a save, and growth feeds keep origin 2.
+        if (target.kind == EntityKind::cow && next.activity.origin == animal::CowOrigin::born &&
+            animal::can_place_mobile_cow(ctx, start))
+            next.activity.origin = animal::CowOrigin::walking_born;
     }
     const bool consume = contact.inventory.avatar->game_mode == 0;
     return [&ctx, player, id = target.id, slot = contact.slot, next, start, feet, consume, adult = age == 0] {

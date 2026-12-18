@@ -734,6 +734,69 @@ CIRCUIT_TEST("walking cows deliver velocity, landing, movement and head turns to
     }
 }
 
+CIRCUIT_TEST("walking adults born in the world regain the same visible heading and speed on re-entry") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
+        const auto observe = [&](animal::CowOrigin origin) {
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(animal_packets(bundle)[1].animal(0));
+            e.animal().activity.origin = origin;
+            e.animal().no_gravity = false;
+            e.animal().timers.no_ai = false;
+            e.animal().activity.yaw = 270;
+            e.velocity = {0.02, -0.0784, 0};
+            s.view.announce(world, e, s.c.out, false);
+            auto first_seen = s.c.take(b);
+            require(first_seen.size() == 5 && first_seen == s.c.take(a), "restored walker shown to both observers");
+            s.view.move(b, camera(8.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            s.c.take(b);
+            e.position.x += 0.1;
+            e.animal().activity.yaw = 180;
+            s.scene.changed({first});
+            e.last_tick = s.scene.tick;
+            s.view.publish(s.scene, s.c.out);
+            auto delta = s.c.take(a);
+            require(!delta.empty() && s.c.take(b).empty(), "one visible turn");
+            s.view.move(b, camera(2.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            auto returned = s.c.take(b);
+            require(returned.size() == 5 && returned != first_seen && s.c.take(a).empty(), "fresh heading on re-entry");
+            return std::array{first_seen, delta, returned};
+        };
+        require(observe(animal::CowOrigin::walking_born) == observe(animal::CowOrigin::mobile),
+                "the movement wire format is independent of the birthplace");
+    }
+}
+
+CIRCUIT_TEST("a visible born cow starts walking without being retired or respawned") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
+        const bool later = bundle.protocol == 772;
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(animal_packets(bundle)[1].animal(0));
+        e.animal().activity.origin = animal::CowOrigin::born;
+        e.animal().no_gravity = false;
+        e.animal().timers.no_ai = false;
+        s.view.announce(world, e, s.c.out, false);
+        require(s.c.take(a).size() == 5 && s.c.take(b).size() == 5, "original visible number");
+        e.animal().activity.origin = animal::CowOrigin::walking_born;
+        e.velocity = {0.02, -0.0784, 0};
+        e.position.x += .125;
+        e.animal().activity.yaw = 270;
+        s.scene.changed({first});
+        e.last_tick = s.scene.tick;
+        s.view.publish(s.scene, s.c.out);
+        const auto turn = protocol::Writer().varint(later ? 0x2f : 0x30).varint(3)
+            .i16(512).i16(0).i16(0).i8(-64).i8(0).boolean(false).take();
+        s.both({s.c.wire.entity_motion(3, e.velocity), turn});
+        require(s.view.network_id(a, {world, first}) == 3 && s.view.network_id(b, {world, first}) == 3,
+                "both clients still address the original id");
+        s.view.publish(s.scene, s.c.out);
+        s.both({});
+    }
+}
+
 CIRCUIT_TEST("walking cow deltas handle turns, accumulated velocity and large steps without probing hidden peers") {
     for (auto v : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
@@ -948,6 +1011,39 @@ CIRCUIT_TEST("a controlled cow delivers its zero speed inside the spawn bundle a
         s.scene.changed({first});
         s.view.publish(s.scene, s.c.out);
         s.both({});
+    }
+}
+
+CIRCUIT_TEST("controlled sheep and chickens keep the zero override when a viewer returns") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (const auto& species : animal_packets(bundle)) {
+            if (species.kind == EntityKind::cow) continue;
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(species.animal(0));
+            e.animal().timers.no_ai = false;
+            e.animal().activity.origin = animal::BreedOrigin::controlled;
+            auto zero = species;
+            zero.speed = 0;
+            const auto speed_packet = zero.attributes(3);
+            const auto meta = protocol::Writer().varint(species.later ? 0x5c : 0x5d).varint(3)
+                .u8(5).u8(8).u8(1).u8(9).u8(3).f32(species.health).u8(255).take();
+            const auto spawn = species.appearance(e, 3, false).at(1);
+            const Bytes delimiter{std::byte{0}};
+            s.view.announce(world, e, s.c.out);
+            s.both({delimiter, spawn, meta, speed_packet, delimiter, species.movement(3, 0), meta, speed_packet});
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+            s.view.move(b, camera(14.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})} &&
+                    !s.view.resolve(b, 3), "one viewer leaves");
+            s.view.move(b, camera(2.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{delimiter, spawn, meta, speed_packet, delimiter},
+                    "no stationary AI flag or default movement speed");
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "bossbar.hpp"
 #include "entities.hpp"
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
@@ -22,7 +23,7 @@ namespace circuit::view {
 
 struct AvatarView;
 namespace ignition { struct Groups; }
-enum class HudCommands { disabled, basic, with_completions };
+enum class HudCommands { disabled, basic, with_completions, with_queries };
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
                                             std::optional<std::uint8_t> difficulty = {}, bool include_seed = false,
                                             bool include_targets = false, bool include_scores = false,
@@ -65,6 +66,7 @@ public:
         std::string flat_biome{default_flat_biome};
         // Set from the persisted generator. The same biome can have a floor.
         bool void_preset{};
+        gameplay::BiomeField::Handle biomes{};
         // Opaque value shared by login and every respawn in the same world.
         std::int64_t hashed_seed{};
         // Exempt connections from the floating check without granting flight.
@@ -193,8 +195,9 @@ private:
     struct BarCompletion {
         std::int32_t transaction, start;
         std::string prefix;
+        enum class Domain { ids, get_fields, set_fields } domain{Domain::ids};
     };
-    using HudQuery = std::variant<server::ScoreQuery, BarCompletion>;
+    using HudQuery = std::variant<server::ScoreQuery, BarCompletion, BossRead>;
     void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&);
     void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&);
     void complete_command(net::ConnId, const server::Wire::Completion&, net::Outbox&);
@@ -203,13 +206,15 @@ private:
     [[nodiscard]] protocol::Uuid bar_display(const std::string& key);
     void bar_join(const Player&, net::Outbox&);
     void bar_command(const Player&, std::string_view, net::Outbox&);
+    void bar_read(net::ConnId, const BossRead&, net::Outbox&) const;
     void bar_commit(const runtime::BossUpdate&, net::Outbox&);
     void publish_hud(const runtime::Engine&, net::Outbox&, bool advanced);
     void score_reply(std::optional<net::ConnId>, net::Outbox&, std::string text, bool error = false) const;
     void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&) const;
     bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     void component_command(Player&, std::string_view, net::Outbox&);
-    [[nodiscard]] std::vector<server::CommandPlayer> command_roster() const;
+    [[nodiscard]] const gameplay::Scoreboard* selector_scores(std::string_view text) const;
+    [[nodiscard]] std::vector<server::CommandPlayer> command_roster(std::string_view expression = {}) const;
     [[nodiscard]] Player* command_target(Player& sender, std::string_view name);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
     void avatar_prepare(Player&, const runtime::Engine&);
@@ -247,12 +252,16 @@ private:
             contracts::BlockPos position;
             std::uint8_t distance;
             bool spectator, absent, hidden;
+            double x, z;
             bool operator==(const State&) const = default;
         };
         contracts::BlockPos position{};
         bool spectator{}, absent{}, concealed{}, relocated{};
         std::optional<State> previous;
-        std::map<net::ConnId, contracts::BlockPos> visible;
+        bool distant{};
+        contracts::Vec3 feet{};
+        using Marker = std::variant<contracts::BlockPos, contracts::ChunkPos, float>;
+        std::map<net::ConnId, Marker> visible;
         void sample(const gameplay::PlayerInventory&, bool teleport);
         [[nodiscard]] State state(const Player&) const;
         [[nodiscard]] bool camera_changed(const State&) const;
@@ -287,6 +296,7 @@ private:
         std::int32_t next_window{1};
         std::optional<Window> window{};
         std::optional<net::ConnId> camera{};
+        std::optional<std::int32_t> published_level{};
         bool resync{}, experience{}, initialized{};
         bool first_vitals{}, health_after_slots{}, collected_orb{};
         std::size_t advancements{};

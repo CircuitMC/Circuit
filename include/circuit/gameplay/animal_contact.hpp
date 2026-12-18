@@ -11,11 +11,11 @@ namespace circuit::gameplay {
                                              contracts::DimensionId level) noexcept {
     if (e.returns || !e.matches_kind() || !animal_species(e.kind)) return false;
     const auto& p = e.animal();
-    if (!e.has_cow_activity()) return p.no_gravity && p.timers.no_ai;
+    if (!e.has_breeding_activity()) return p.no_gravity && p.timers.no_ai;
     if (rules != contracts::portal_rules || level != contracts::DimensionId::overworld || p.timers.no_ai)
         return false;
-    if (p.no_gravity) return p.activity.origin == animal::CowOrigin::controlled;
-    return p.activity.origin == animal::CowOrigin::born || p.activity.origin == animal::CowOrigin::mobile;
+    if (p.no_gravity) return p.activity.origin == animal::BreedOrigin::controlled;
+    return p.activity.origin == animal::BreedOrigin::born || p.activity.walking();
 }
 
 } // namespace circuit::gameplay
