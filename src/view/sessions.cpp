@@ -2,6 +2,7 @@
 #include "sessions.hpp"
 #include "avatar.hpp"
 #include "../server/server_data.hpp"
+#include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
@@ -432,8 +433,7 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
     const auto target = view_.resolve(p.id, use.entity);
     if (!target || target->first != level) return;
     const auto animal = engine.entity(level, target->second);
-    if (!animal || animal->returns || !gameplay::animal_species(animal->kind) ||
-        !animal->animal().no_gravity || !animal->animal().timers.no_ai) return;
+    if (!animal || !gameplay::can_contact_animal(*animal, bundle_.rules->id, level)) return;
     // A point interaction can influence the next pose but carries no use action.
     // No input in this prefix changes the eye height for its own action.
     client.reported_sneak = use.sneaking;
