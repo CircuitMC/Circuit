@@ -169,5 +169,93 @@ CIRCUIT_TEST("queued suggestions share the existing HUD read limit and release e
                 "no write pending, answer immediately");
     }
 }
+
+CIRCUIT_TEST("boss player suggestions show translated selectors and the current roster only to authorized senders") {
+    using protocol::nbt::Tag;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 0, true);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{8, 9}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        h.command(R"(bossbar add lane:clock "Meter")");
+        h.tick();
+        const std::vector channels{h.packet("command_suggestions")};
+        std::size_t offset{};
+        h.selected({});
+        h.selected(peer->id(), offset, {});
+        const auto next = h.queue.next_admission();
+        const auto query = "/bossbar set lane:clock players ";
+        ask(h, 761, query);
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        constexpr std::array<std::string_view, 8> matches{"@a", "@e", "@n", "@p", "@r", "@s", "Alice", "bob"};
+        constexpr std::array keys{"allPlayers", "allEntities", "nearestEntity", "nearestPlayer", "randomPlayer", "self"};
+        std::array<Tag, keys.size()> tags;
+        std::array<const Tag*, matches.size()> pointers{};
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            tags[i] = Tag::compound();
+            tags[i].set("translate", Tag::string(std::string("argument.entity.selector.") + keys[i]));
+            pointers[i] = &tags[i];
+        }
+        require(h.selected(channels) == std::vector<Bytes>{h.wire.suggestions(761, 32, 0, matches, pointers)} &&
+                h.selected(peer->id(), offset, channels).empty() && h.queue.next_admission() == next,
+                "one private response with help only on the six selector heads");
+
+        h.network.leave(peer->id());
+        h.tick();
+        h.selected({});
+        ask(h, 762, query);
+        h.tick();
+        const auto expected = h.wire.suggestions(762, 32, 0, std::span{matches}.first(7), std::span{pointers}.first(7));
+        require(h.selected(channels) == std::vector<Bytes>{expected}, "no disconnected player in the result");
+
+        Host denied(version, portal_rules);
+        denied.join();
+        denied.tick();
+        ask(denied, 763, query);
+        denied.tick();
+        require(denied.selected(channels) == std::vector<Bytes>{denied.wire.suggestions(763, 0, 0, {})},
+                "no selector help or player name without authority");
+    }
+}
+
+CIRCUIT_TEST("pending boss player suggestions share the reply boundary and only replace the unfinished field") {
+    using protocol::nbt::Tag;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 0, true);
+        h.join();
+        h.tick();
+        h.selected({});
+        h.command(R"(bossbar add lane:clock "Time")");
+        ask(h, 41, "/bossbar set lane:clock players ALICE");
+        ask(h, 42, "bossbar set lane:clock players @a");
+        ask(h, 43, "/bossbar set lane:clock players @a[n");
+        ask(h, 44, "/bossbar set lane:clock players @a[name=b");
+        ask(h, 45, "/bossbar set lane:clock players @a[name=Bob]");
+        ask(h, 46, "/bossbar set lane:clock players Alice");
+        ask(h, 47, "/bossbar set lane:clock players  ");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const std::vector channel{h.packet("command_suggestions")};
+        require(h.selected(channel).empty(), "the pending write holds all seven reads");
+        h.tick();
+
+        constexpr std::array<std::string_view, 1> alice{"Alice"}, bracket{"["};
+        constexpr std::array<std::string_view, 2> choices{"name=", "nbt="}, separators{",", "]"};
+        auto name = Tag::compound(), nbt = Tag::compound();
+        name.set("translate", Tag::string("argument.entity.options.name.description"));
+        nbt.set("translate", Tag::string("argument.entity.options.nbt.description"));
+        const std::array<const Tag*, 2> tips{&name, &nbt};
+        const std::vector<Bytes> expected{
+            h.wire.suggestions(41, 32, 5, alice), h.wire.suggestions(42, 33, 0, bracket),
+            h.wire.suggestions(43, 35, 1, choices, tips), h.wire.suggestions(44, 41, 0, separators),
+            h.wire.suggestions(45, 0, 0, {}), h.wire.suggestions(46, 0, 0, {}), h.wire.suggestions(47, 0, 0, {})};
+        require(h.selected(channel) == expected, "private syntax, names, punctuation and empty ranges");
+        h.tick();
+        require(h.selected(channel).empty(), "no delayed or repeated completion");
+    }
+}
+
 } // namespace
 } // namespace circuit::test::avatar

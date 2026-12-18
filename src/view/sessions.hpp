@@ -195,7 +195,7 @@ private:
     struct BarCompletion {
         std::int32_t transaction, start;
         std::string prefix;
-        enum class Domain { ids, get_fields, set_fields } domain{Domain::ids};
+        enum class Domain { ids, get_fields, set_fields, recipients } domain{Domain::ids};
     };
     using HudQuery = std::variant<server::ScoreQuery, BarCompletion, BossRead>;
     void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&);

@@ -11,9 +11,11 @@ namespace circuit::view {
 
 // The caller supplies one authorized command source and a snapshot of eligible
 // accounts. A successful parse has no effect before authoritative admission.
+// Optional recipient_order contains only the transient feedback order.
 [[nodiscard]] std::expected<contracts::BossMutation, command_feedback::CommandError>
 boss_write(bool permitted, int protocol, std::string_view text, contracts::PlayerKey sender,
-           std::span<const server::CommandPlayer> players);
+           std::span<const server::CommandPlayer> players, const gameplay::Scoreboard* scores = nullptr,
+           std::vector<contracts::PlayerKey>* recipient_order = nullptr);
 
 struct BossRead {
     enum class Field { list, value, maximum, visible, players };

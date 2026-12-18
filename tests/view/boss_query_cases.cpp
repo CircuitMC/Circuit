@@ -135,6 +135,63 @@ CIRCUIT_TEST("boss players reads use online membership while hidden and remain p
     }
 }
 
+CIRCUIT_TEST("boss selectors change only matched viewers and distinguish unknown scores from an empty audience") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 0, true);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        const auto bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{1, 6}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob, h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        h.network.receive(bob, h.play("move_player_pos_rot").f64(1.5).f64(0).f64(0.5).f32(90).f32(0).u8(1).take());
+        h.command(R"(bossbar add lane:clock "Meter")");
+        h.tick();
+        h.tick();
+        std::size_t offset{};
+        h.selected({});
+        h.selected(bob, offset, {});
+        const std::vector channel{h.packet("boss_event"), h.packet("system_chat")};
+        const auto bar = [&] { return h.engine->boss_snapshot().image().entries.front().second; };
+        const auto names = [](const Bytes& response) {
+            const auto message = feedback(response);
+            const auto& list = message.find("with")->items().at(2).find("extra")->items();
+            return std::pair{list.at(0).find("text")->text(), list.at(2).find("text")->text()};
+        };
+        h.command("bossbar set lane:clock players @a[sort=furthest,limit=2]");
+        h.command("bossbar get lane:clock players");
+        h.tick();
+        const auto first = h.selected(channel);
+        const auto second = h.selected(bob, offset, channel);
+        require(first.size() == 3 && second.size() == 1 && first.front() == second.front(),
+                "both targets see the same bar, only the issuer reads the confirmation and query");
+        const auto set = names(first[1]), get = names(first[2]);
+        require(set.first == "bob" && set.second == "Alice" && get.first == "Alice" && get.second == "bob",
+                "the selector controls the write confirmation and the roster controls the subsequent read");
+        const auto old = bar();
+        const auto next = h.queue.next_admission();
+        h.command("bossbar set lane:clock players @a[limit=0]");
+        h.tick();
+        const auto rejected = h.selected(channel);
+        require(rejected.size() == 2 && h.selected(bob, offset, channel).empty() && bar() == old &&
+                h.queue.next_admission() == next, "invalid selector sends the error and cursor but admits no write");
+        h.command("scoreboard objectives add Count dummy");
+        h.command("scoreboard players set bob Count 1");
+        h.command("bossbar set lane:clock players @a[scores={Count=1}]");
+        h.tick();
+        require(bar() == old && h.selected(bob, offset, channel).empty() && h.selected(channel).size() == 3,
+                "an earlier unconfirmed score cannot clear or partially replace persistent membership");
+        h.command("bossbar set lane:clock players @a[scores={Count=1}]");
+        h.tick();
+        require(h.selected(channel).size() == 2 && h.selected(bob, offset, channel).empty() &&
+                bar().players == std::vector<PlayerKey>{{1, 6}}, "published scores leave just Bob without resending his bar");
+        h.command("bossbar set lane:clock players @a[name=Bob]");
+        h.tick();
+        require(h.selected(channel).size() == 1 && h.selected(bob, offset, channel).size() == 1 && bar().players.empty(),
+                "no exact name match clears the audience, with no extra frame for Alice");
+    }
+}
+
 CIRCUIT_TEST("querying a restored list uses the retained bucket order and exposes no ids to ineligible sessions") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Host h(id, portal_rules, nullptr, 0, true);
