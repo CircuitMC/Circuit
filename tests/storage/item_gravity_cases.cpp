@@ -292,8 +292,8 @@ CIRCUIT_TEST("gravity-free items cannot fall through older entity and checkpoint
         l.entities.pop_back();
         auto& e = l.entities.front();
         e.item().no_gravity = true;
-        require(!e.has_active_kind() && !e.has_active_kind(player_rules) && !e.has_active_kind(portal_rules),
-                "unavailable motion and unversioned export must not consume this state");
+        require(!e.has_active_kind() && !e.has_active_kind(player_rules) && e.has_active_kind(portal_rules),
+                "only matching histories can move this record or consume its gravity state");
         c.rules_id = player_rules;
         require(!saving_format(c), "older player histories cannot save the flag");
         bool refused{};

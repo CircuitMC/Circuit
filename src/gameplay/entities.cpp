@@ -466,13 +466,13 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
         if (water.depth > 0.1) {
             constexpr double drag = 0.99f, rise = 0.0005f;
             v = {v.x * drag, v.y + (v.y < 0.06 ? rise : 0.0), v.z * drag};
-        } else {
+        } else if (!e.item().no_gravity) {
             v.y -= gravity;
         }
     } else if (lava && lava_depth > 0.1) {
         constexpr double drag = 0.95f, rise = 0.0005f;
         v = {v.x * drag, v.y + (v.y < static_cast<double>(0.06f) ? rise : 0.0), v.z * drag};
-    } else {
+    } else if (!e.item().no_gravity) {
         v.y -= gravity;
     }
     // Inside a block it moves out of it, through blocks, keeping whether it

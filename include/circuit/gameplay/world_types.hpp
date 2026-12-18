@@ -346,7 +346,7 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool matches_kind() const noexcept { return payload_.index() + 1 == static_cast<unsigned>(kind); }
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
-        if (gravity_free_item()) return false;
+        if (gravity_free_item()) return rules == contracts::portal_rules;
         return matches_kind() && !has_cow_activity() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
                                   (contracts::has_player_rules(rules) && animal_species(kind)));
     }
