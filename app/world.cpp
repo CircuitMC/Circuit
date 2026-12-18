@@ -237,6 +237,12 @@ runtime::EngineOptions World::options() const {
     runtime::EngineOptions result;
     result.data = data_->game;
     result.flat_tree = flat_tree_;
+    // Older histories never use the saved spawn for item transfers.
+    // They may still need a read-only export of an unplayable world.
+    if (bundle_.rules->id == contracts::portal_rules) {
+        result.overworld_spawn = spawn_;
+        result.overworld_spawn_angle = spawn_angle_;
+    }
     result.chunk_lifecycle = lifecycle_;
     if (!config_.flat_layers.empty()) result.flat_layers = config_.flat_layers;
     else if (config_.void_preset) result.void_start_platform = config_.void_preset->start_platform;
@@ -558,6 +564,23 @@ void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_ch
                     throw std::logic_error("duplicate ticket ID at shutdown");
                 replaced = true;
             }
+        }
+    }
+    if (point == SavePoint::shutdown && bundle_.rules->id == contracts::portal_rules) {
+        // Vanilla retains the cooldown but not an accepted crossing
+        // between the two entity turns on a clean restart. A checkpoint
+        // during play must still be able to complete that turn after a crash.
+        std::vector<ChunkKey> projected;
+        for (auto& level : state.levels) {
+            for (auto& e : level.entities) {
+                if (e.kind != gameplay::EntityKind::item || !e.item().portal.waiting()) continue;
+                e.item().portal = {};
+                projected.push_back({level.dimension, chunk_of(block_of(e.position))});
+            }
+        }
+        if (!projected.empty()) {
+            directory_->mark_projected(projected);
+            replaced = true;
         }
     }
     // Keep the fallback generation consistent with a successful clean stop.

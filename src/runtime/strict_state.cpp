@@ -79,9 +79,10 @@ void canonicalize_snapshot(WorldDump& state) {
 
 } // namespace
 
-StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
-    : store(shape, state), events(state.block_events.begin(), state.block_events.end()), queued(events.begin(), events.end()),
+StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state)
+    : store(bundle.shape(state.dimension), state), events(state.block_events.begin(), state.block_events.end()), queued(events.begin(), events.end()),
       next_tick(state.next_suborder), next_block_entity(state.next_block_entity_order), last_active(state.last_active) {
+    const auto& shape = bundle.shape(state.dimension);
     std::set<std::uint64_t> suborders;
     for (const auto& c : state.chunks) {
         if (c.level != gameplay::ChunkLevel::unloaded) {
@@ -96,7 +97,9 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
     for (const auto& pending : state.ticks) {
         const auto& t = pending.tick;
         if (t.suborder >= next_tick || !suborders.insert(t.suborder).second) invalid("scheduled tick order");
-        if (!scheduled.emplace(pending.list, t.pos, t.block).second) invalid("scheduled tick");
+        if (!gameplay::valid_tick_target(bundle, pending.list, t)) invalid("scheduled tick target");
+        if (this->pending(pending.list, t.pos, t.block, t.registry_target)) invalid("duplicate or ambiguous scheduled tick");
+        scheduled.emplace(pending.list, t.pos, t.block, t.registry_target);
     }
     for (const auto& [pos, entries] : store.awaiting_first_load())
         for (const auto& e : entries) {
@@ -116,9 +119,12 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
                          const EngineOptions& options, const WorldDump* initial)
     : RuleContext(bundle, options.data.get()),
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), void_start_platform(options.void_start_platform),
+      overworld_spawn(options.overworld_spawn), overworld_spawn_angle(options.overworld_spawn_angle),
       seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
+    if (!std::isfinite(overworld_spawn_angle)) invalid("non-finite overworld spawn angle");
+    if (!contracts::within_border(overworld_spawn)) invalid("overworld spawn outside the border");
     if (void_start_platform && (options.overworld_floor_y || !options.flat_layers.empty()))
         invalid("conflicting overworld generators");
     std::vector<std::pair<std::int32_t, BlockState>> terrain;
@@ -143,7 +149,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
         if (slot) continue;
         LevelDump empty;
         empty.dimension = id;
-        slot = std::make_unique<StrictLevel>(bundle.shape(id), empty);
+        slot = std::make_unique<StrictLevel>(bundle, empty);
         slot->random = gameplay::initial_level_random(seed, id, options.level_random_seed);
         slot->random_tick = gameplay::initial_random_tick(seed, id, options.level_random_seed);
     }
@@ -169,8 +175,7 @@ void StrictWorld::restore(const WorldDump& state) {
             if (e.has_cow_activity() && state.started > state.time) invalid("future cow startup");
             if (e.has_item_portal_state()) {
                 if (bundle().rules->id != contracts::portal_rules) invalid("item portal state is not active");
-                if (e.last_tick > state.time || (level.dimension != DimensionId::overworld &&
-                    (level.dimension != DimensionId::the_end || e.item().portal.pending))) invalid("invalid item portal state");
+                if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) invalid("invalid item portal state");
             }
         }
     if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id))) invalid("player avatar");
@@ -220,7 +225,7 @@ void StrictWorld::restore(const WorldDump& state) {
         for (const auto& entry : l.turn_offs)
             if (entry.second > state.time) invalid("torch turn-off");
         try {
-            auto entry = std::make_unique<StrictLevel>(shape, l);
+            auto entry = std::make_unique<StrictLevel>(bundle(), l);
             entry->random = gameplay::LevelRandom::from_state(l.random);
             entry->random_tick = l.random_tick;
             levels[static_cast<std::size_t>(id)] = std::move(entry);

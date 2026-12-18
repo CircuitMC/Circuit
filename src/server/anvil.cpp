@@ -1652,6 +1652,15 @@ private:
                     continue;
                 }
                 out.item().stack = std::move(*stack);
+                if (const auto* flag = e.find("NoGravity")) {
+                    if (flag->type() != TagType::byte_ || (flag->integer() != 0 && flag->integer() != 1))
+                        unsupported("item entity with invalid NoGravity");
+                    else if (flag->integer()) {
+                        if (!options_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules)
+                            unsupported("item NoGravity requires persistent identities and v15");
+                        else out.item().no_gravity = true;
+                    }
+                }
                 if (const auto* rotation = e.find("Rotation")) {
                     if (const auto angles = item_rotation(*rotation)) out.item().rotation = *angles;
                     else unsupported("item entity with invalid Rotation");
@@ -1797,9 +1806,15 @@ public:
         for (const auto& chunk : state_.chunks)
             if (!inside_world(chunk.pos)) return std::unexpected("cannot export a chunk outside the world");
         for (const auto& entity : state_.entities) {
-            if (!entity.has_active_kind()) return std::unexpected("cannot export an invalid or inactive entity kind");
+            // Only the dropped-item writer handles a versioned extension.
+            const auto rules = entity.kind == gameplay::EntityKind::item && bundle_.rules
+                ? bundle_.rules->id : std::string_view{};
+            if (!entity.has_active_kind(rules)) return std::unexpected("cannot export an invalid or inactive entity kind");
             if (entity.has_item_portal_state()) return std::unexpected("Anvil cannot preserve item portal state");
             if (entity.command_summoned_item()) return std::unexpected("Anvil cannot preserve a command item origin");
+            if (entity.gravity_free_item() && (!world_.entity_namespace || !entity.supports_item_origin(bundle_) ||
+                                               !gameplay::valid_velocity(entity.velocity) || gameplay::entity_payload_fault(entity)))
+                return std::unexpected("cannot export an invalid item gravity state");
             if (!contracts::within_border(entity.position)) return std::unexpected("cannot export an entity outside the world");
             if (entity.kind == gameplay::EntityKind::item && (!entity.matches_kind() || !entity.item().rotation.finite()))
                 return std::unexpected("invalid item rotation");
@@ -2440,6 +2455,7 @@ private:
                 ++report_.entities;
                 continue;
             }
+            if (e->item().no_gravity) t.set("NoGravity", Tag::boolean(true));
             t.set("Age", Tag::short_(static_cast<std::int16_t>(std::min(e->item().age, gameplay::item_despawn_age))));
             t.set("Health", Tag::short_(static_cast<std::int16_t>(e->item().health)));
             t.set("PickupDelay", Tag::short_(static_cast<std::int16_t>(e->item().pickup_delay)));

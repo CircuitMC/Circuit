@@ -118,7 +118,7 @@ void StrictWorld::scheduled(TickList list) {
     // Drain all roots before running the first. Only waiting block roots
     // with rules remain visible. A new pending tick has its own lifetime.
     for (const auto& t : due) {
-        lv.scheduled.erase({list, t.pos, t.block});
+        lv.scheduled.erase({list, t.pos, t.block, t.registry_target});
         if (list == TickList::block && t.block != BlockType::other) lv.drained.emplace(t.pos, t.block);
     }
     std::uint64_t index = 0;
@@ -129,17 +129,21 @@ void StrictWorld::scheduled(TickList list) {
     }
 }
 
-void StrictWorld::update_levels() {
+void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool arriving) {
     auto& lv = active();
-    auto affected = affected_levels(dimension(), previous.tickets, tickets.list(),
-                                    std::exchange(lv.reconcile, false) ? &lv.loaded : nullptr);
+    const bool reconcile = !arriving && std::exchange(lv.reconcile, false);
+    auto affected = affected_levels(dimension(), before, tickets.list(), reconcile ? &lv.loaded : nullptr);
     // A temporary border had no surviving load ticket. A new ticket, if
     // any, already contributed its footprint above. Restore reconciles
     // every loaded column, including borders without a ticket.
-    for (auto pos : lv.temporary_borders) affected.try_emplace(pos);
-    lv.temporary_borders.clear();
+    // A return can only add or extend a ticket. Keep every temporary
+    // hold until the next regular chunk phase.
+    if (!arriving) {
+        for (auto pos : lv.temporary_borders) affected.try_emplace(pos);
+        lv.temporary_borders.clear();
+    }
     gameplay::ColumnAccess access;
-    if (live_columns && !affected.empty()) {
+    if (live_columns && !arriving && !affected.empty()) {
         for (const auto& e : std::as_const(previous).level(dimension()).entities) access.entity(e, previous.time);
         for (auto pos : lv.command_writes) access.write(pos);
     }
@@ -203,8 +207,13 @@ void StrictWorld::chunks() {
     root(Phase::chunks, 0);
     auto& lv = active();
     if (!tickets.expire(header.time, dimension()).empty()) lv.tickets_changed = true;
-    if (std::exchange(lv.tickets_changed, false)) update_levels();
+    if (std::exchange(lv.tickets_changed, false)) update_levels(previous.tickets);
     lv.command_writes.clear();
+    return_entities();
+}
+
+void StrictWorld::return_entities() {
+    auto& lv = active();
     lv.store.return_entities(header.time, header.next_entity_id, [&](EntityId prior, const Entity& e) {
         auto node = lv.by_id.extract(prior);
         node.key() = e.id;
@@ -272,13 +281,15 @@ void StrictWorld::tick_entities() {
             if (!e->returns) order.push_back(e->id);
     }
     std::ranges::sort(order);
+    bool return_ready = false;
     for (std::size_t slot = 0; slot < order.size(); ++slot) {
         const auto id = order[slot];
         root(Phase::entities, id.value);
-        if (bundle().rules->id == contracts::portal_rules && dimension() == DimensionId::overworld) {
+        if (bundle().rules->id == contracts::portal_rules && dimension() != DimensionId::the_nether) {
             const auto* e = lv.find(id);
-            if (e && gameplay::detail::leaving_for_end(*this, *e)) {
-                if (end_arrivals.empty()) {
+            if (e && gameplay::detail::transferring_item(*this, *e)) {
+                const bool to_end = dimension() == DimensionId::overworld;
+                if (to_end && end_arrivals.empty()) {
                     gameplay::detail::request_end_platform(tickets, header.time, bundle().limits);
                     level(DimensionId::the_end).tickets_changed = true;
                 }
@@ -289,10 +300,28 @@ void StrictWorld::tick_entities() {
                 if (it == items.end()) throw std::logic_error("strict: missing traveller");
                 record(TraceKind::entity_removed, cell, id.value,
                        static_cast<std::uint64_t>(gameplay::RemovalReason::changed_dimension), 0);
-                end_arrivals.push_back(std::move(*it));
+                auto traveller = std::move(*it);
                 items.erase(it);
                 lv.by_id.erase(id);
                 lv.update_activity(from);
+                if (to_end) {
+                    end_arrivals.push_back(std::move(traveller));
+                } else {
+                    // The overworld has already completed its own entity
+                    // phase. Only activate the landing and publish the item.
+                    enter(DimensionId::overworld);
+                    if (!return_ready) {
+                        const auto old = tickets.list();
+                        gameplay::detail::request_return_column(tickets, header.time, bundle().limits, overworld_spawn);
+                        update_levels(old, true);
+                        return_entities();
+                        active().last_active = header.time;
+                        return_ready = true;
+                    }
+                    gameplay::detail::return_arrival(*this, *traveller, overworld_spawn, overworld_spawn_angle);
+                    publish_traveller(std::move(traveller));
+                    enter(DimensionId::the_end);
+                }
                 continue;
             }
         }
@@ -300,21 +329,25 @@ void StrictWorld::tick_entities() {
     }
 }
 
+void StrictWorld::publish_traveller(std::unique_ptr<Entity> item) {
+    auto& lv = active();
+    auto& e = *item;
+    const auto target = chunk_of(block_of(e.position));
+    if (!lv.store.generation(target)) throw std::logic_error("strict: missing portal landing");
+    if (!lv.by_id.emplace(e.id, &e).second) throw std::logic_error("strict: duplicate traveller");
+    lv.store.entities(target).push_back(std::move(item));
+    lv.update_activity(target);
+    appearances.emplace(std::pair{dimension(), e.id}, e);
+    gameplay::detail::record_arrival(*this, e);
+}
+
 void StrictWorld::accept_end_arrivals() {
     root(Phase::chunks, 1);
-    auto& lv = active();
-    lv.last_active = header.time;
+    active().last_active = header.time;
     gameplay::detail::place_end_platform(*this);
-    for (auto& entry : end_arrivals) {
-        auto& e = *entry;
-        gameplay::detail::end_arrival(e);
-        const auto target = chunk_of(block_of(e.position));
-        if (!lv.store.generation(target)) throw std::logic_error("strict: missing End landing");
-        if (!lv.by_id.emplace(e.id, &e).second) throw std::logic_error("strict: duplicate traveller");
-        lv.store.entities(target).push_back(std::move(entry));
-        lv.update_activity(target);
-        appearances.emplace(std::pair{dimension(), e.id}, e);
-        gameplay::detail::record_arrival(*this, e);
+    for (auto& item : end_arrivals) {
+        gameplay::detail::end_arrival(*item);
+        publish_traveller(std::move(item));
     }
     end_arrivals.clear();
 }

@@ -36,4 +36,19 @@ struct CowMotion {
 [[nodiscard]] std::expected<CowMotion, NavigationError>
 walk_toward_cow(const GroundView&, CowMotion, const CowHeading&, WalkingInput);
 
+// A proposal for one mobile adult and its ordered peers on level terrain.
+// Commit movement, timer changes and any birth together after checking the
+// destination and reserving identities. An empty path leaves base movement
+// to the caller. A copied turn can be retried without changing the world.
+struct CowApproach {
+    CowMotion motion;
+    Pairing pairing;
+    std::optional<PathEnd> path;
+    std::optional<contracts::Vec3> calf_velocity{};
+};
+
+[[nodiscard]] std::expected<CowApproach, NavigationError>
+plan_cow_approach(const GroundView&, const Cow& self, std::span<const Cow> peers, CowMotion,
+                  std::optional<Courtship>, CowTurn, WalkingInput);
+
 } // namespace circuit::gameplay::animal

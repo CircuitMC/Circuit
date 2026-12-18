@@ -132,4 +132,28 @@ CIRCUIT_TEST("stationary cow contact rejects unsupported pairs before applying a
     require(refused([](auto&, auto& b) { b.velocity.z = -std::nextafter(64., 65.); }), "invalid input speed");
     require(!stationary_contact(adults(.5), static_cast<StationaryDrag>(255)), "unknown drag");
 }
+
+CIRCUIT_TEST("a newborn receives one reciprocal impulse at the parent's measured pre-step feet") {
+    const Vec3 start{-30.868400533167858, -56, -32.5}, end{-30.854346260262133, -56, -32.5};
+    const auto pushed = birth_contact(start, end, {0.007673633897837839, -0.0784000015258789, 0});
+    require(pushed && pushed->calf == Vec3{-0.005927536023630402, 0, 0} &&
+                pushed->parent == Vec3{0.013601169921468242, -0.0784000015258789, 0}, "one impulse, no calf drag");
+    const auto back = birth_contact(end, start, {});
+    require(back && back->calf.x == -pushed->calf.x && back->parent.x == pushed->calf.x, "opposite direction");
+    const auto tiny = birth_contact(start, {start.x - .007830238, -56, -32.5}, pushed->parent);
+    require(tiny && tiny->calf == Vec3{} && tiny->parent == pushed->parent, "short displacement has no impulse");
+    const auto diagonal = birth_contact({.02, 0, .01}, {}, {});
+    require(diagonal && diagonal->calf.x == 2 * diagonal->calf.z &&
+                diagonal->parent.z == -diagonal->calf.z && diagonal->parent.x == -diagonal->calf.x,
+            "diagonal transfer preserves the horizontal sum");
+}
+
+CIRCUIT_TEST("birth contact rejects unrelated bodies, malformed vectors and excessive post-contact speed") {
+    require(!birth_contact({}, {0, .01, 0}, {}), "different heights");
+    require(!birth_contact({}, {0, 0, .8}, {}), "calf does not overlap parent");
+    require(!birth_contact({}, {}, {0, std::numeric_limits<double>::quiet_NaN(), 0}), "nonfinite velocity");
+    require(!birth_contact({std::numeric_limits<double>::infinity(), 0, 0}, {}, {}), "nonfinite origin");
+    const auto overflow = birth_contact({}, {.1, 0, 0}, {64, 0, 0});
+    require(!overflow && overflow.error() == ContactError::capacity, "do not silently clamp the parent");
+}
 } // namespace

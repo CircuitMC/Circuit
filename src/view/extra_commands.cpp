@@ -126,8 +126,10 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
         }
         if (const auto species = summon_species(args[1])) {
             if (!avatars()) return false;
-            auto animal = stationary_summon(bundle_, *species, std::span(args).subspan(2));
+            auto animal = animal_summon(bundle_, *species, std::span(args).subspan(2));
             if (!animal || !engine.block(level, block_of(animal->position))) return false;
+            if (animal->controlled_cow && (config_.chunk_projection != ChunkProjection::current ||
+                !supports_extension({0, *animal, level}, bundle_.rules->id))) return false;
             return commands_.admit(*animal, level).has_value();
         }
         std::string text(action);

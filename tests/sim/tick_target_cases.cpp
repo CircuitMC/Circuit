@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/runtime/strict.hpp>
+#include <array>
+
+namespace {
+using namespace circuit::test;
+constexpr auto surface = DimensionId::overworld;
+constexpr BlockPos at{15, 3, 4};
+constexpr BlockPos adjacent{16, 3, 4};
+constexpr auto versions = {"java-1.21.4", "java-1.21.8"};
+
+struct Targets {
+    const VersionBundle& bundle;
+    std::unique_ptr<circuit::runtime::Engine> strict, oracle;
+    Admissions admit;
+
+    explicit Targets(std::string_view version, std::string_view rules = portal_rules)
+        : bundle(**BundleRegistry::select_for_replay(version, rules)) {
+        WorldDump initial;
+        initial.entity_namespace = circuit::entity::Uuid{23, 15};
+        initial.next_entity_id = 1;
+        open(initial);
+    }
+    void open(const WorldDump& state) {
+        strict = circuit::runtime::strict_engine_factory()(bundle, 23, {}, &state);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, 23, {}, &state);
+        require(strict->dump() == oracle->dump(), "same restored targets");
+    }
+    WorldDump step(std::vector<CommandBody> bodies = {}) {
+        const auto inputs = admit(std::move(bodies));
+        strict->advance(inputs);
+        oracle->advance(inputs);
+        auto state = strict->dump();
+        const auto reference = oracle->dump();
+        require(state == reference && digest(state) == digest(reference), "same tick state and digest");
+        require(strict->trace() == oracle->trace() && strict->events() == oracle->events(), "same root order and matches");
+        require(strict->changes() == oracle->changes() && strict->persistence() == oracle->persistence(), "same column deltas");
+        return state;
+    }
+    WorldDump start() { return step({ticket(1, {0, 0}, 1), SetGameRule{"randomTickSpeed", 0}}); }
+};
+
+void queue(WorldDump& state, BlockPos pos, std::uint32_t target, Tick delay = 1) {
+    auto& lv = state.level(surface);
+    lv.ticks.push_back({TickList::block, {pos, BlockType::other, state.time + delay, 0, lv.next_suborder++, target}});
+}
+
+CIRCUIT_TEST("scheduled registry targets survive replacement and match properties independently") {
+    const auto birch = registry_block("birch_leaves", {{"distance", "7"}, {"persistent", "true"}});
+    const auto target = registry_tick_target(registry_block("birch_leaves"));
+    for (auto version : versions) {
+        Targets sim(version);
+        auto state = sim.start();
+        state.level(surface).blocks = {{at, birch.raw()}, {adjacent, registry_block("oak_log").raw()}};
+        queue(state, at, registry_tick_target(registry_block("oak_leaves")));
+        queue(state, at, target, 2);
+        sim.open(state);
+        const auto first = sim.step();
+        auto trace = of_kind(sim.strict->trace(), TraceKind::tick_executed);
+        require(trace.size() == 1 && trace[0].b == 0, "the old species cannot run against the replacement");
+        require(first.overworld().blocks.front().second == birch.raw(), "the replacement remains untouched");
+        require(first.overworld().ticks.size() == 1 && first.overworld().ticks.front().tick.registry_target == target,
+                "the later root survives the earlier drain");
+        sim.open(first);
+        const auto next = sim.step();
+        trace = of_kind(sim.strict->trace(), TraceKind::tick_executed);
+        require(trace.size() == 1 && trace[0].b == 1, "the same species matches through a state change and restart");
+        const auto near = registry_block("birch_leaves", {{"distance", "1"}, {"persistent", "true"}});
+        require(next.overworld().blocks.front().second == near.raw(), "the log across the seam shortens distance");
+    }
+}
+
+CIRCUIT_TEST("scheduled registry targets admit different species and suppress repeated shape updates") {
+    const auto leaf = registry_block("oak_leaves", {{"distance", "7"}, {"persistent", "true"}});
+    const auto oak = registry_tick_target(leaf);
+    const auto birch = registry_tick_target(registry_block("birch_leaves"));
+    for (auto version : versions) {
+        for (const auto old : {0u, birch, oak}) {
+            Targets sim(version);
+            auto state = sim.start();
+            state.level(surface).blocks = {{at, leaf.raw()}};
+            queue(state, at, old, 7);
+            sim.open(state);
+            const auto next = sim.step({place(adjacent, blocks::stone()), place(adjacent, blocks::air()),
+                                        place(adjacent, registry_block("oak_log"))});
+            const auto added = of_kind(sim.strict->trace(), TraceKind::tick_scheduled);
+            require(added.size() == (old == birch ? 1 : 0), "only another species may enter beside the first");
+            const auto roots = of_kind(sim.strict->trace(), TraceKind::tick_executed);
+            require(roots.size() == added.size(), "the admitted one-tick appointment runs once");
+            require(next.overworld().ticks.size() == 1 && next.overworld().ticks.front().tick.registry_target == old,
+                    "an existing appointment keeps its captured target and time");
+            require(next.overworld().next_suborder == 1 + added.size(), "no extra suborders for duplicate updates");
+        }
+    }
+}
+
+CIRCUIT_TEST("scheduled registry targets are captured at admission and kept by both executors") {
+    for (auto version : versions) for (auto rules : {player_rules, portal_rules}) {
+        Targets sim(version, rules);
+        sim.start();
+        const auto sand = registry_block("sand");
+        const auto state = sim.step({place(at, sand)});
+        const auto& ticks = state.overworld().ticks;
+        require(ticks.size() == 1 && ticks.front().tick.pos == at, "falling sand schedules once");
+        require(ticks[0].tick.registry_target == (rules == portal_rules ? registry_tick_target(sand) : 0),
+                "historical rules keep their coarse record");
+        sim.open(state);
+        const auto next = sim.step({place(at, registry_block("gravel"))});
+        const auto trace = of_kind(sim.strict->trace(), TraceKind::tick_executed);
+        require(trace.size() == 1 && trace[0].b == (rules == player_rules), "only the old rules run sand against gravel");
+        if (rules == portal_rules) {
+            require(next.overworld().ticks.size() == 1 &&
+                    next.overworld().ticks.front().tick.registry_target == registry_tick_target(registry_block("gravel")),
+                    "gravel keeps its own delay");
+            sim.open(next);
+            sim.step();
+            const auto gravel = of_kind(sim.strict->trace(), TraceKind::tick_executed);
+            require(gravel.size() == 1 && gravel[0].b == 1, "gravel runs on its own turn");
+        }
+    }
+}
+
+CIRCUIT_TEST("scheduled registry targets reject malformed history before either executor advances") {
+    const auto target = registry_tick_target(registry_block("oak_leaves"));
+    for (auto version : versions) {
+        Targets sim(version);
+        const auto empty = sim.start();
+        for (int bad = 0; bad < 7; ++bad) {
+            auto state = empty;
+            queue(state, at, bad == 2 ? 0 : target);
+            if (bad <= 2) queue(state, at, bad == 1 ? 0 : target, 9);
+            auto& pending = state.level(surface).ticks.front();
+            if (bad == 3) pending.list = TickList::fluid;
+            if (bad == 4) pending.tick.block = BlockType::observer;
+            if (bad == 5) pending.tick.registry_target = UINT32_MAX;
+            const auto& rules = bad == 6 ? **BundleRegistry::select_for_replay(version, player_rules) : sim.bundle;
+            for (auto factory : {circuit::runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+                bool refused = false;
+                try { (void)factory(rules, 23, {}, &state); }
+                catch (const std::invalid_argument&) { refused = true; }
+                require(refused, "exact duplicates, ambiguous keys, mistyped targets and old rules are invalid");
+            }
+        }
+    }
+}
+} // namespace

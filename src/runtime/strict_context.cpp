@@ -35,6 +35,7 @@ BlockEntity* StrictLevel::find(BlockPos pos) {
 
 void StrictWorld::root(Phase next, std::uint64_t index) {
     phase = next;
+    phase_level = dimension();
     root_index = index;
     sequence = 0;
     updater().reset();
@@ -49,7 +50,9 @@ std::uint32_t StrictWorld::record(contracts::TraceKind kind, BlockPos pos, std::
     // Hidden records still consume their sequence numbers, including
     // those used by later rule operations in the same root.
     if (!full_trace && !visible(kind)) return sequence++;
-    const auto rank = phase == Phase::commands ? std::uint8_t{} : static_cast<std::uint8_t>(dimension());
+    // An entity can transfer into an earlier level during this root.
+    // Rank the work by the source phase and address its actual receiver.
+    const auto rank = phase == Phase::commands ? std::uint8_t{} : static_cast<std::uint8_t>(phase_level);
     records.push_back({{header.time, phase, root_index, sequence, rank}, kind, pos, a, b, c, dimension()});
     return sequence++;
 }
@@ -108,16 +111,33 @@ std::optional<contracts::Generation> StrictWorld::chunk_generation(ChunkPos chun
     return active().store.generation(chunk);
 }
 
+bool StrictLevel::pending(TickList list, BlockPos pos, BlockType type, std::uint32_t target) const {
+    if (list != TickList::block || type != BlockType::other) return scheduled.contains({list, pos, type, 0});
+    // A historical key has no recorded species. It occupies this position
+    // until drained. Never infer its original block from the current state.
+    const auto first = scheduled.lower_bound({list, pos, type, 0});
+    if (first == scheduled.end()) return false;
+    const auto& [kind, at, block, id] = *first;
+    if (kind != list || at != pos || block != type) return false;
+    return !target || !id || id == target || (id < target && scheduled.contains({list, pos, type, target}));
+}
+
+std::uint32_t StrictWorld::tick_target(TickList list, BlockPos pos, BlockType type) {
+    if (list != TickList::block || type != BlockType::other || bundle().rules->id != contracts::portal_rules) return 0;
+    return gameplay::registry_tick_target(block(pos));
+}
+
 bool StrictWorld::has_tick(TickList list, BlockPos pos, BlockType type) {
-    return active().scheduled.contains({list, pos, type}) ||
+    return active().pending(list, pos, type, tick_target(list, pos, type)) ||
            (list == TickList::block && active().drained.contains({pos, type}));
 }
 
 void StrictWorld::add_tick(TickList list, BlockPos pos, BlockType type, Tick due, std::int8_t priority, std::uint32_t) {
     auto& lv = active();
     if (lv.next_tick == UINT64_MAX) throw std::overflow_error("strict: sub-order exhausted");
-    lv.store.schedule(list, {pos, type, due, priority, lv.next_tick++});
-    lv.scheduled.emplace(list, pos, type);
+    const auto target = tick_target(list, pos, type);
+    lv.store.schedule(list, {pos, type, due, priority, lv.next_tick++, target});
+    lv.scheduled.emplace(list, pos, type, target);
 }
 
 std::size_t StrictWorld::torch_turn_offs(BlockPos pos, Tick since, bool add) {

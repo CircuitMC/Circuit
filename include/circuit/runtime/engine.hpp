@@ -4,6 +4,7 @@
 #include <circuit/contracts/errors.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/gameplay/bossbar.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/scoreboard.hpp>
@@ -53,6 +54,10 @@ struct EngineOptions {
     bool void_start_platform{};
     // One fully resolved, periodic feature over a flat dirt surface.
     std::optional<gameplay::FlatTree> flat_tree{};
+    // Saved overworld spawn. Returning drops resolve its landing surface
+    // against the destination after this tick's overworld updates.
+    contracts::BlockPos overworld_spawn{};
+    float overworld_spawn_angle{};
 };
 
 // Small, owned projection of the last completed tick for client updates.
@@ -143,12 +148,21 @@ struct ScoreUpdate {
     bool operator==(const ScoreUpdate&) const = default;
 };
 
+// Outcomes use the same admission order as scores, including failed writes.
+struct BossUpdate {
+    std::uint64_t admission;
+    contracts::BossMutation command;
+    gameplay::BossResult result;
+    bool operator==(const BossUpdate&) const = default;
+};
+
 struct CommandPrefix {
     contracts::Tick target;
     std::uint64_t first_root;
     std::vector<contracts::TraceRecord> events;
     std::vector<CommandSlot> slots; // unique, ordered by player and slot
     std::vector<ScoreUpdate> scores{};
+    std::vector<BossUpdate> bossbars{};
     bool operator==(const CommandPrefix&) const = default;
 };
 
@@ -196,6 +210,8 @@ public:
     // next prefix, advance or engine destruction.
     [[nodiscard]] virtual gameplay::ScoreSnapshot score_snapshot() const { return {}; }
     [[nodiscard]] virtual std::span<const ScoreUpdate> score_updates() const { return {}; }
+    [[nodiscard]] virtual gameplay::BossSnapshot boss_snapshot() const { return {}; }
+    [[nodiscard]] virtual std::span<const BossUpdate> boss_updates() const { return {}; }
     // A missing map returns nullptr. The pointer is valid until the next
     // advance or the destruction of this engine.
     [[nodiscard]] virtual const gameplay::MapData* map(std::int32_t id) const = 0;

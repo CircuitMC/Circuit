@@ -71,6 +71,50 @@ CIRCUIT_TEST("dropped items carry the nondefault gravity bit before the stack on
     }
 }
 
+CIRCUIT_TEST("gravity-free items restored by the active engine keep their identity for late and returning observers") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        WorldDump state;
+        state.entity_namespace = entity::Uuid{61, 2};
+        state.next_entity_id = 1;
+        auto engine = restore_engine(bundle, 41, state);
+        Admissions admit;
+        engine->advance(admit({AddTicket{1, {0, 0}, 0, TicketType::unknown, 33}}));
+        engine->advance(admit({SpawnItem{{8.5, -55, 8.5}, {}, {items::stone, 3}, 32767, 12, true}}));
+        auto saved = engine->dump();
+        auto& entries = saved.level(ow).entities;
+        require(entries.size() == 1 && entries[0].item().command_summon, "one command item in the saved column");
+        entries[0].item().no_gravity = true;
+        engine = restore_engine(bundle, 41, saved);
+        const EntityView::Target target{ow, entries[0].id};
+        const auto e = engine->entity(ow, target.second).value();
+        require(e.item().no_gravity && e.uuid == entries[0].uuid, "the restored item retained its identity and flag");
+
+        Observers p(bundle);
+        const auto alice = p.join(8.5);
+        p.view.publish(*engine, p.out);
+        const auto first = p.take(alice);
+        const auto id = p.view.network_id(alice, target).value();
+        require(first.size() == 6 && protocol::open_packet(first[4])->id == 1 &&
+                first[5] == metadata(bundle.protocol, id, 3, true), "the column precedes the item and its metadata");
+        const auto bob = p.join(8.5);
+        require(p.view.allocate(bob) == id, "reserve a different number on the late connection");
+        p.view.publish(*engine, p.out);
+        const auto late = p.take(bob);
+        require(p.take(alice).empty() && late.size() == 6 && p.view.network_id(bob, target) == id + 1 &&
+                late.back() == metadata(bundle.protocol, id + 1, 3, true), "late observer gets a full current snapshot");
+
+        p.view.move(alice, Observers::camera(13.5));
+        p.view.publish(*engine, p.out);
+        require(p.take(alice) == std::vector<Bytes>{server::Wire(bundle.protocol).remove_entities({id})} &&
+                !p.view.resolve(alice, id) && p.take(bob).empty(), "only Alice lost sight of the item");
+        p.view.move(alice, Observers::camera(8.5));
+        p.view.publish(*engine, p.out);
+        require(p.take(alice) == std::vector<Bytes>{first[4], first[5]} && p.take(bob).empty(),
+                "the returning observer receives the same UUID, number, gravity flag and stack");
+    }
+}
+
 CIRCUIT_TEST("item stack changes keep the gravity flag implicit after the first appearance") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);

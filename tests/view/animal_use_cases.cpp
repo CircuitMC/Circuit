@@ -55,5 +55,45 @@ CIRCUIT_TEST("stationary chicken interaction respects the chosen hand even when 
                 actor.animal().timers.age == -339, "two ordinary uses and one active tick");
     }
 }
+
+CIRCUIT_TEST("controlled cow use resolves the current network identity and ignores a retired number") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        const SpawnAnimal source{AnimalSpecies::cow, {0.5, 0., 2.5}, 0, 0, {}, true};
+        h.tick({source, SetPlayerSlot{player, 36, {items::bucket, 1}}, SetPlayerSlot{player, 37, {items::wheat, 2}}});
+        const auto spawned = h.selected({h.packet("add_entity")});
+        require(spawned.size() == 1, "one controlled parent");
+        const int n = protocol::open_packet(spawned.front()).value().fields.varint().value();
+        const auto first = h.queue.next_admission();
+        h.input(h.play("interact").varint(n).varint(2).f32(0).f32(0.5f).f32(0).varint(0).boolean(false).take());
+        h.input(h.play("interact").varint(n).varint(0).varint(0).boolean(false).take());
+        h.input(h.play("set_carried_item").i16(1).take());
+        h.input(h.play("interact").varint(n).varint(0).varint(0).boolean(false).take());
+        h.sessions.process(h.network, h.out, *h.engine);
+        const auto commands = h.queue.drain();
+        const PlayerUseAnimal use{player, {1}, 0, true};
+        require(commands == std::vector<Command>{{first, use}, {first + 1, PlayerResume{player, 1}}, {first + 2, use}},
+                "point-only use does not apply twice or reorder selection");
+        h.sessions.prepare_tick(*h.engine);
+        require(!h.queue.size(), "no extra deferred use");
+        h.engine->advance(commands);
+        h.sessions.publish(*h.engine, h.out);
+        h.out.flush();
+        const auto inventory = h.engine->player(player).value();
+        const auto cow = h.engine->entity(level, {1}).value();
+        require(inventory.slots[36] == ItemStack{items::milk_bucket, 1} && inventory.slots[37] == ItemStack{items::wheat, 1} &&
+                cow.animal().love_cause == player && !cow.animal().timers.no_ai, "apply each use to its real hand");
+        require(h.selected({h.packet("block_changed_ack")}).empty(), "no block receipt");
+        h.tick({RemoveEntity{{1}}, source});
+        const auto again = h.selected({h.packet("add_entity")});
+        require(again.size() == 1 && protocol::open_packet(again.front()).value().fields.varint().value() != n,
+                "new identity at the old position");
+        h.input(h.play("interact").varint(n).varint(0).varint(0).boolean(false).take());
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(!h.queue.size(), "a stale cow number cannot be used after retirement");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

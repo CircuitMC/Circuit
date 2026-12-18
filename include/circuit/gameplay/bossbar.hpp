@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/bossbar.hpp>
+#include <circuit/gameplay/shared_snapshot.hpp>
 #include <expected>
 #include <map>
 #include <utility>
@@ -50,5 +51,7 @@ private:
     std::map<std::string, BossBar, std::less<>> entries_;
     std::size_t memberships_{};
 };
+
+using BossSnapshot = SharedSnapshot<BossBars::Image>;
 
 } // namespace circuit::gameplay

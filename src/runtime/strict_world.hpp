@@ -38,7 +38,7 @@ using gameplay::WorldDump;
 // The column owns the data. Only indices, FIFO order and counters span
 // columns. No iteration over a hash table determines a rule's turn.
 struct StrictLevel {
-    StrictLevel(contracts::WorldShape shape, const LevelDump& state);
+    StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state);
     ColumnStore store;
     ColumnLevels loaded;
     bool reconcile{true};
@@ -52,7 +52,8 @@ struct StrictLevel {
     std::map<PlayerKey, Presence> players;
     std::deque<BlockEvent> events;
     std::set<BlockEvent> queued;
-    std::set<std::tuple<TickList, BlockPos, BlockType>> scheduled;
+    std::set<std::tuple<TickList, BlockPos, BlockType, std::uint32_t>> scheduled;
+    [[nodiscard]] bool pending(TickList list, BlockPos pos, BlockType type, std::uint32_t target) const;
     std::set<std::pair<BlockPos, BlockType>> drained;
     std::uint64_t next_tick{}, next_block_entity{};
     Tick last_active{};
@@ -120,7 +121,8 @@ private:
     void begin_tick(const ChangeFeed& changes);
     void commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes);
     void scheduled(TickList list);
-    void update_levels();
+    void update_levels(std::span<const gameplay::Ticket> before, bool arriving = false);
+    void return_entities();
     void chunks();
     void random_ticks();
     void block_events();
@@ -129,6 +131,7 @@ private:
     std::vector<std::unique_ptr<Entity>> end_arrivals;
     void tick_entities();
     void accept_end_arrivals();
+    void publish_traveller(std::unique_ptr<Entity> item);
     void tick_block_entities();
 
     Tick now() const override;
@@ -146,6 +149,7 @@ private:
     std::uint8_t difficulty() override { return header.difficulty; }
     Sky sky() override { return {header.day_time, darken}; }
     std::optional<contracts::Generation> chunk_generation(ChunkPos chunk) override;
+    [[nodiscard]] std::uint32_t tick_target(TickList list, BlockPos pos, BlockType type);
     bool has_tick(TickList list, BlockPos pos, BlockType block) override;
     void add_tick(TickList list, BlockPos pos, BlockType block, Tick due, std::int8_t priority, std::uint32_t) override;
     bool has_block_event(const BlockEvent& e) override { return active().queued.contains(e); }
@@ -182,6 +186,8 @@ private:
     const bool live_columns;
     std::optional<gameplay::FlatGrove> grove;
     const bool void_start_platform;
+    const BlockPos overworld_spawn;
+    const float overworld_spawn_angle;
     const std::uint64_t seed;
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;
@@ -194,6 +200,7 @@ private:
     std::map<PlayerKey, PlayerInventory> inventories;
     std::map<std::int32_t, MapData> maps;
     Phase phase{};
+    DimensionId phase_level{};
     std::uint64_t root_index{};
     std::uint32_t sequence{};
     std::optional<CommandState> pending;

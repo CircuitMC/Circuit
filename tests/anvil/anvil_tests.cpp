@@ -1332,6 +1332,141 @@ int main() {
         }
     });
 
+    suite.run("Anvil item NoGravity is independent of command and portal state at either side of a first load", [&] {
+        const anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
+        const anvil::ExportOptions output{.expected_entity_namespace = options.entity_namespace};
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) for (bool waiting : {false, true}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, portal_rules);
+            const auto& previous = **BundleRegistry::select_for_replay(version, player_rules);
+            const ChunkPos pos{waiting ? 1 : 0, 0};
+            const auto input = rotation_world(selected, waiting);
+            for (int value : {-1, 0, 1}) {
+                auto drop = stone_drop(waiting ? 16.125 : 15.875);
+                if (value >= 0) drop.set("NoGravity", Tag::byte(static_cast<std::int8_t>(value)));
+                write_drop(input / "entities/r.0.0.mca", selected, drop, pos, pos);
+                const auto expected = value == 1;
+                const auto check = [&](const fs::path& source) {
+                    auto result = anvil::import_world(source, selected, options);
+                    require(result && result->report.entities == 1 && result->report.chunks == 1, "one item and one terrain column");
+                    const auto& e = result->state.overworld().entities.at(0);
+                    require(e.uuid == circuit::entity::Uuid{0, 7} && e.gravity_free_item() == expected &&
+                            !e.command_summoned_item() && !e.has_item_portal_state() && e.velocity == Vec3{0.2, 0, 0},
+                            "independent gravity, velocity and provenance");
+                    return std::move(result->state);
+                };
+                auto state = check(input);
+                const auto target = root / std::format("item-gravity-{}-{}-{}", version, waiting, value);
+                require(anvil::export_world(state, selected, target, output).has_value(), "write drop");
+                check(target);
+
+                // This fixture has one small entity chunk in the first payload sector.
+                const auto region = read(target / "entities/r.0.0.mca");
+                require(region.size() >= 12288 && region[8196] == std::byte{2}, "zlib entity chunk");
+                std::vector<std::byte> raw(16384);
+                uLongf length = raw.size();
+                require(uncompress(reinterpret_cast<Bytef*>(raw.data()), &length,
+                                   reinterpret_cast<const Bytef*>(region.data() + 8197), region.size() - 8197) == Z_OK,
+                        "decompress entity chunk");
+                raw.resize(length);
+                circuit::protocol::Reader reader(raw);
+                std::string name;
+                const auto tag = nbt::read_named(reader, name);
+                const auto* list = tag ? tag->find("Entities") : nullptr;
+                require(list && list->items().size() == 1, "single entity in native file");
+                const auto* flag = list->items()[0].find("NoGravity");
+                require(expected ? flag && *flag == Tag::byte(1) : !flag, "only encode true and only as a byte");
+
+                require(anvil::import_world(input, previous, options).has_value() == !expected &&
+                        anvil::import_world(input, selected).has_value() == !expected, "legacy rules and anonymous imports");
+                if (!expected) continue;
+                auto relaxed = options;
+                relaxed.unsupported = anvil::Unsupported::substitute;
+                const auto replaced = anvil::import_world(input, previous, relaxed);
+                require(replaced && replaced->report.unsupported.size() == 1 &&
+                        !replaced->state.overworld().entities.at(0).gravity_free_item(), "v14 explicitly substitutes gravity");
+                const auto bad = root / "cannot-export-item-gravity";
+                const auto reject = [&](const VersionBundle& bundle) {
+                    require(!anvil::export_world(state, bundle, bad, output) &&
+                            !fs::exists(bad) && !fs::exists(bad.string() + ".partial"), "cannot erase item fields");
+                };
+                reject(previous);
+                auto& item = state.level(DimensionId::overworld).entities.at(0).item();
+                item.portal = {true, 0};
+                reject(selected);
+                item.portal = {false, 299};
+                reject(selected);
+                item.portal = {false, 0, true};
+                reject(selected);
+                item.portal = {};
+                item.command_summon = true;
+                reject(selected);
+                item.command_summon = false;
+                state.level(DimensionId::overworld).entities.front().velocity.y = std::numeric_limits<double>::infinity();
+                reject(selected);
+            }
+        }
+    });
+
+    suite.run("Anvil gravity does not imply item travel and never erases a pending End return", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) for (bool waiting : {false, true}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, portal_rules);
+            const ChunkPos pos{waiting ? 1 : 0, 0};
+            const auto input = rotation_world(selected, waiting);
+            auto drop = stone_drop(waiting ? 16.125 : 15.875);
+            drop.set("NoGravity", Tag::byte(1));
+            drop.set("PortalCooldown", Tag::int_(299));
+            write_drop(input / "entities/r.0.0.mca", selected, drop, pos, pos);
+            anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
+            const auto rejected = anvil::import_world(input, selected, options);
+            require(!rejected && rejected.error().contains("item entity with PortalCooldown (1)"),
+                    "a true gravity flag does not hide a cooldown");
+            options.unsupported = anvil::Unsupported::substitute;
+            auto read = anvil::import_world(input, selected, options);
+            require(read && read->report.unsupported.size() == 1 &&
+                    read->report.unsupported.at("item entity with PortalCooldown") == 1 &&
+                    read->report.entities == 1, "only the requested cooldown replacement is reported");
+            auto& state = read->state;
+            auto& surface = state.level(DimensionId::overworld);
+            auto& entity = surface.entities.front();
+            require(entity.gravity_free_item() && !entity.has_item_portal_state() &&
+                    entity.uuid == circuit::entity::Uuid{0, 7}, "retain the flag and identity without inventing a transfer");
+            if (waiting) continue;
+
+            // An actual return originates in a generated End column.
+            entity.item().portal = {false, 0, true};
+            auto moved = surface;
+            moved.dimension = DimensionId::the_end;
+            surface.entities.clear();
+            state.level(DimensionId::the_end) = std::move(moved);
+            const auto bad = root / "cannot-export-pending-return";
+            const auto saved = anvil::export_world(state, selected, bad, {.expected_entity_namespace = options.entity_namespace});
+            require(!saved && saved.error().contains("overworld only") && !fs::exists(bad) &&
+                    !fs::exists(bad.string() + ".partial"), "a returning drop cannot be lost during dimension filtering");
+        }
+    });
+
+    suite.run("Anvil rejects malformed item NoGravity without an explicit substitution", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) for (bool waiting : {false, true}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, portal_rules);
+            const ChunkPos pos{waiting ? 1 : 0, 0};
+            const auto input = rotation_world(selected, waiting);
+            for (const auto& flag : {Tag::byte(2), Tag::byte(-1), Tag::int_(1), Tag::short_(0), Tag::string("true")}) {
+                auto drop = stone_drop(waiting ? 16.125 : 15.875);
+                drop.set("NoGravity", flag);
+                write_drop(input / "entities/r.0.0.mca", selected, drop, pos, pos);
+                anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
+                const auto rejected = anvil::import_world(input, selected, options);
+                require(!rejected && rejected.error().contains("item entity with invalid NoGravity (1)"), "malformed flag");
+                options.unsupported = anvil::Unsupported::substitute;
+                const auto replaced = anvil::import_world(input, selected, options);
+                require(replaced && replaced->report.unsupported.size() == 1 &&
+                        replaced->report.unsupported.at("item entity with invalid NoGravity") == 1 &&
+                        replaced->report.entities == 1 && !replaced->state.overworld().entities.at(0).gravity_free_item(),
+                        "one reported default and no lost entity");
+            }
+        }
+    });
+
     suite.run("Anvil item rotation follows drops across a column edge and through first load", [&] {
         for (const auto version : {"java-1.21.4", "java-1.21.8"}) for (bool waiting : {false, true}) {
             const auto& selected = **BundleRegistry::select_for_replay(version, identity_rules);

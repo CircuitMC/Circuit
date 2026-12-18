@@ -22,21 +22,51 @@ std::string_view trim(std::string_view field) {
     return field;
 }
 
-// Only the flat scalar fields of a stationary animal can be represented.
-// Reject repeated names even when the two values happen to agree.
-bool attributes(SpawnAnimal& spawn, bool modern, std::string_view data) {
+// An AI cow must carry a single zero movement-speed base. Accept either
+// field order, and reject extra entries, modifiers and conflicting values.
+bool zero_speed(std::string_view value) {
+    if (!value.starts_with('[') || !value.ends_with(']')) return false;
+    value = trim(value.substr(1, value.size() - 2));
+    if (!value.starts_with('{') || !value.ends_with('}')) return false;
+    value = value.substr(1, value.size() - 2);
+    bool id{}, base{};
+    for (;;) {
+        const auto comma = value.find(',');
+        const auto field = value.substr(0, comma);
+        const auto colon = field.find(':');
+        if (colon == field.npos) return false;
+        const auto key = trim(field.substr(0, colon));
+        const auto arg = trim(field.substr(colon + 1));
+        if (key == "id" && !id && arg == "\"minecraft:movement_speed\"") id = true;
+        else if (key == "base" && !base && (arg == "0d" || arg == "0.0d")) base = true;
+        else return false;
+        if (comma == value.npos) break;
+        value.remove_prefix(comma + 1);
+    }
+    return id && base;
+}
+
+// Only the exact zero-speed cow override can contain nested data.
+// Unknown fields and repeated names are rejected, even for equal values.
+bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_view data) {
     if (!data.starts_with('{') || !data.ends_with('}')) return false;
     data = data.substr(1, data.size() - 2);
     const bool sheep = spawn.species == AnimalSpecies::sheep;
-    bool no_ai{}, no_gravity{}, persistent{}, age{}, love{}, color{}, sheared{}, variant{};
+    std::optional<bool> no_ai;
+    bool no_gravity{}, persistent{}, age{}, love{}, color{}, sheared{}, variant{};
     for (;;) {
-        const auto comma = data.find(',');
-        const auto field = data.substr(0, comma);
-        const auto colon = field.find(':');
-        if (colon == std::string_view::npos) return false;
-        const auto name = trim(field.substr(0, colon));
-        const auto value = trim(field.substr(colon + 1));
-        if (name == "NoAI" && !no_ai && value == "1b") no_ai = true;
+        const auto colon = data.find(':');
+        if (colon == data.npos) return false;
+        const auto name = trim(data.substr(0, colon));
+        data.remove_prefix(colon + 1);
+        const bool speed = name == "attributes";
+        const auto end = speed ? data.find(']') : 0;
+        if (end == data.npos) return false;
+        const auto comma = data.find(',', end);
+        const auto value = trim(data.substr(0, comma));
+        if (name == "NoAI" && !no_ai && (value == "1b" || value == "0b")) no_ai = value == "1b";
+        else if (speed && !spawn.controlled_cow && spawn.species == AnimalSpecies::cow &&
+                 bundle.rules && bundle.rules->id == portal_rules && zero_speed(value)) spawn.controlled_cow = true;
         else if (name == "NoGravity" && !no_gravity && value == "1b") no_gravity = true;
         else if (name == "PersistenceRequired" && !persistent && value == "1b") persistent = true;
         else if (name == "Age" && !age && timer(value, spawn.age)) age = true;
@@ -47,21 +77,24 @@ bool attributes(SpawnAnimal& spawn, bool modern, std::string_view data) {
             spawn.egg_lay_time = time;
         } else if (sheep && name == "Color" && !color && value == "0b") color = true;
         else if (sheep && name == "Sheared" && !sheared && value == "0b") sheared = true;
-        else if (modern && !sheep && name == "variant" && !variant && value == "\"minecraft:temperate\"") variant = true;
+        else if (bundle.protocol == 772 && !sheep && name == "variant" && !variant &&
+                 value == "\"minecraft:temperate\"") variant = true;
         else return false;
         if (comma == std::string_view::npos) break;
         data.remove_prefix(comma + 1);
     }
-    return no_ai && no_gravity && persistent && valid_animal(spawn.species, spawn.egg_lay_time.has_value());
+    if (!no_gravity || !persistent || !valid_animal(spawn.species, spawn.egg_lay_time.has_value())) return false;
+    if (!spawn.controlled_cow) return no_ai.value_or(false);
+    return !no_ai.value_or(false) && spawn.age >= 0 && spawn.in_love >= 0 && (!spawn.age || !spawn.in_love);
 }
 } // namespace
 
-std::optional<SpawnAnimal> stationary_summon(const VersionBundle& bundle, AnimalSpecies species,
-                                             std::span<const std::string_view> arguments) {
+std::optional<SpawnAnimal> animal_summon(const VersionBundle& bundle, AnimalSpecies species,
+                                         std::span<const std::string_view> arguments) {
     const auto input = summon_arguments::parse(bundle, arguments);
     if (!input) return {};
     SpawnAnimal spawn{.species = species, .position = input->position};
-    if (!attributes(spawn, bundle.protocol == 772, input->data)) return {};
+    if (!attributes(spawn, bundle, input->data)) return {};
     return spawn;
 }
 

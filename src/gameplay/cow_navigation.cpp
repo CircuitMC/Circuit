@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cow_navigation.hpp"
+#include "cow_contact.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <numbers>
+#include <set>
 #include <utility>
+#include <vector>
 
 namespace circuit::gameplay::animal {
 namespace {
@@ -63,49 +65,100 @@ std::expected<Vec3, NavigationError> displacement(const GroundView& terrain, Vec
     }
     return physics::collide_with(velocity, body, solids);
 }
+
+struct Choice {
+    Pairing pairing{};
+    CowHeading heading{};
+};
+
+std::expected<Choice, NavigationError>
+choose(const GroundView& terrain, const Cow& self, std::span<const Cow> candidates,
+       std::optional<Courtship> prior, CowTurn turn, bool preview) {
+    if (!valid(terrain, self) || (prior && (prior->target == self.uuid || prior->target == entity::Uuid{})))
+        return std::unexpected(NavigationError::invalid);
+    if (!terrain.available(contracts::chunk_of(contracts::block_of(self.position))))
+        return std::unexpected(NavigationError::unavailable);
+    std::vector<Cow> nearby;
+    std::set<entity::Uuid> seen;
+    for (const auto& cow : candidates) {
+        if (!valid(terrain, cow) || cow.uuid == self.uuid || !seen.insert(cow.uuid).second)
+            return std::unexpected(NavigationError::invalid);
+        const auto a = self.position, b = cow.position;
+        if (cow.timers.in_love <= 0 || std::abs(a.x - b.x) > 8 || std::abs(a.z - b.z) > 8 ||
+            std::abs(a.y - b.y) > 5 || !terrain.available(contracts::chunk_of(contracts::block_of(b))))
+            continue;
+        nearby.push_back(cow);
+    }
+    Choice result;
+    if (preview && nearby.size() == 1 && nearby.front().position.y != self.position.y) {
+        // A route to a different height can be inspected independently of
+        // the level-ground pairing rule. Do not issue a birth in this case.
+        if (self.timers.no_ai || self.timers.age ||
+            (self.timers.in_love <= 0 && (!prior || prior->target != nearby.front().uuid)))
+            return result;
+        result.pairing = Courtship{nearby.front().uuid};
+    } else {
+        const auto pairing = pair_herd(self, nearby, prior, turn);
+        if (!pairing) return std::unexpected(pairing.error() == PairingError::unsupported_group ?
+                                              NavigationError::unsupported : NavigationError::invalid);
+        result.pairing = *pairing;
+    }
+    if (const auto* current = std::get_if<Courtship>(&result.pairing))
+        result.heading.target = current->target;
+    else if (const auto* birth = std::get_if<Calving>(&result.pairing))
+        result.heading.target = birth->target;
+    else return result;
+    const auto target = std::ranges::find(nearby, result.heading.target, &Cow::uuid);
+    if (target == nearby.end()) return std::unexpected(NavigationError::invalid);
+    const auto start = floor_at(terrain, self.position);
+    const auto end = floor_at(terrain, target->position);
+    if (!start || !end) return std::unexpected(NavigationError::unavailable);
+    auto& route = result.heading.route;
+    route = ground_path(terrain, walking, *start, *end);
+    if (route.nodes.empty())
+        return std::unexpected(route.end == PathEnd::incomplete ? NavigationError::unavailable : NavigationError::unsupported);
+    return result;
+}
+
+bool valid_motion(const GroundView& terrain, const CowMotion& body, WalkingInput input) {
+    const auto v = body.velocity;
+    return inside(terrain, body.position) && contracts::finite(v) &&
+           std::max({std::abs(v.x), std::abs(v.y), std::abs(v.z)}) <= 1 &&
+           body.yaw >= 0 && body.yaw <= 360 && input >= WalkingInput::damped && input <= WalkingInput::direct &&
+           (!body.waypoint || (contracts::within_border(*body.waypoint) && terrain.world.contains_y(body.waypoint->y)));
+}
 } // namespace
 
 std::expected<CowHeading, NavigationError>
 courtship_route(const GroundView& terrain, const Cow& self, std::span<const Cow> candidates, entity::Uuid retained) {
-    if (!valid(terrain, self) || retained == self.uuid) return std::unexpected(NavigationError::invalid);
-    if (candidates.size() > 2) return std::unexpected(NavigationError::unsupported);
-    if (self.timers.no_ai || self.timers.age) return CowHeading{};
-    auto start = floor_at(terrain, self.position);
-    if (!start) return std::unexpected(NavigationError::unavailable);
-    std::array<Cow, 2> nearby{};
-    std::size_t count{};
-    if (candidates.size() == 2 && candidates.front().uuid == candidates.back().uuid)
+    std::optional<Courtship> prior;
+    if (retained != entity::Uuid{}) prior = Courtship{retained};
+    auto choice = choose(terrain, self, candidates, prior, {true, false}, true);
+    if (!choice) return std::unexpected(choice.error());
+    return std::move(choice->heading);
+}
+
+std::expected<CowApproach, NavigationError>
+plan_cow_approach(const GroundView& terrain, const Cow& self, std::span<const Cow> peers, CowMotion body,
+                  std::optional<Courtship> prior, CowTurn turn, WalkingInput input) {
+    if (!valid_motion(terrain, body, input) || self.position != body.position || (body.waypoint && !prior))
         return std::unexpected(NavigationError::invalid);
-    for (const auto& cow : candidates) {
-        if (!valid(terrain, cow) || cow.uuid == self.uuid)
-            return std::unexpected(NavigationError::invalid);
-        if (cow.timers.in_love <= 0 || !terrain.available(contracts::chunk_of(contracts::block_of(cow.position)))) continue;
-        const auto a = self.position, b = cow.position;
-        if (std::abs(a.x - b.x) > 8 || std::abs(a.z - b.z) > 8 || std::abs(a.y - b.y) > 5) continue;
-        nearby[count++] = cow;
+    auto choice = choose(terrain, self, peers, prior, turn, false);
+    if (!choice) return std::unexpected(choice.error());
+    const auto& direction = choice->heading;
+    if (!prior || direction.target != prior->target) body.waypoint.reset();
+    if (direction.target == entity::Uuid{}) return CowApproach{body, {}, {}};
+    auto next = walk_toward_cow(terrain, body, direction, input);
+    if (!next) return std::unexpected(next.error());
+    CowApproach result{*next, choice->pairing, direction.route.end};
+    if (const auto* birth = std::get_if<Calving>(&result.pairing)) {
+        const auto pushed = birth_contact(birth->position, result.motion.position, result.motion.velocity);
+        if (!pushed) return std::unexpected(NavigationError::unsupported);
+        result.motion.waypoint.reset();
+        result.motion.velocity = pushed->parent;
+        result.calf_velocity = pushed->calf;
     }
-    if (!count) return CowHeading{};
-    const Cow* target{};
-    if (count == 1) {
-        if (self.timers.in_love <= 0 && retained != nearby[0].uuid) return CowHeading{};
-        target = &nearby[0];
-    } else {
-        // The paired selection rule owns encounter-order ties. This query
-        // cannot advance its actual elapsed counter or issue a birth.
-        std::optional<Courtship> existing;
-        if (retained != entity::Uuid{}) existing = Courtship{retained, 0};
-        const auto choice = pair_cow(self, nearby, existing, {true, false});
-        if (!choice) return std::unexpected(NavigationError::unsupported);
-        const auto* goal = std::get_if<Courtship>(&*choice);
-        if (!goal) return CowHeading{};
-        target = &nearby[nearby[0].uuid == goal->target ? 0 : 1];
-    }
-    const auto end = floor_at(terrain, target->position);
-    if (!end) return std::unexpected(NavigationError::unavailable);
-    auto route = ground_path(terrain, walking, *start, *end);
-    if (route.nodes.empty())
-        return std::unexpected(route.end == PathEnd::incomplete ? NavigationError::unavailable : NavigationError::unsupported);
-    return CowHeading{target->uuid, std::move(route)};
+    return result;
 }
 
 std::expected<CowMotion, NavigationError>
@@ -113,11 +166,8 @@ walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& hea
     const auto& path = heading.route;
     const auto feet = body.position;
     const auto v = body.velocity;
-    if (!inside(terrain, feet) || !contracts::finite(v) || std::max({std::abs(v.x), std::abs(v.y), std::abs(v.z)}) > 1 ||
-        !(body.yaw >= 0 && body.yaw <= 360) ||
-        input < WalkingInput::damped || input > WalkingInput::direct || heading.target == entity::Uuid{} ||
-        path.nodes.empty() || path.end < PathEnd::reached || path.end >= PathEnd::invalid ||
-        (body.waypoint && (!contracts::within_border(*body.waypoint) || !terrain.world.contains_y(body.waypoint->y))))
+    if (!valid_motion(terrain, body, input) || heading.target == entity::Uuid{} || path.nodes.empty() ||
+        path.end < PathEnd::reached || path.end >= PathEnd::invalid)
         return std::unexpected(NavigationError::invalid);
     const auto start = floor_at(terrain, feet);
     if (!start || *start != path.nodes.front()) return std::unexpected(NavigationError::unavailable);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/view/animal_summon.hpp"
 #include <circuit/contracts/replay.hpp>
 
 namespace circuit::test::avatar {
@@ -96,6 +97,106 @@ CIRCUIT_TEST("stationary animal summon requires the enabled player command path 
             Host reopened(version, rules, &saved, 1, enabled);
             require(reopened.engine->dump().overworld().entities == animals, "restore the saved animal");
         }
+    }
+}
+
+constexpr std::string_view controlled =
+    R"(NoAI:0b,NoGravity:1b,PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0.0d}])";
+
+CIRCUIT_TEST("zero-speed cows use a distinct portal history without changing stationary summons") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto parse = [&](const VersionBundle& chosen, std::string_view text) {
+            const std::array<std::string_view, 4> args{"4.5", "-60", "9.5", text};
+            return view::animal_summon(chosen, AnimalSpecies::cow, args);
+        };
+        const std::string data = "{" + std::string(controlled) + ",Age:0,InLove:0}";
+        const SpawnAnimal adult{AnimalSpecies::cow, {4.5, -60, 9.5}, 0, 0, {}, true};
+        require(parse(bundle, data) == adult, "explicit AI and zero base");
+        auto aged = adult;
+        aged.age = 120;
+        require(parse(bundle, R"({attributes: [ {base:0d, id:"minecraft:movement_speed"} ], Age:120, PersistenceRequired:1b, NoGravity:1b})") == aged,
+                "either order, omitted NoAI, extra whitespace");
+        auto willing = adult;
+        willing.in_love = 240;
+        require(parse(bundle, "{" + std::string(controlled) + ",InLove:240}") == willing, "nonnegative love");
+        const auto temperate = parse(bundle, "{" + std::string(controlled) + R"(,variant:"minecraft:temperate"})");
+        require(bundle.protocol == 772 ? temperate == adult : !temperate, "edition-specific variant");
+        auto missing = bundle;
+        missing.rules.reset();
+        require(!parse(missing, data), "an unselected rule set cannot opt in");
+        for (auto rules : {player_rules, identity_rules})
+            require(!parse(**BundleRegistry::select_for_replay(version, rules), data), "older parser");
+        const auto legacy = parse(bundle, "{" + std::string(stationary) + ",Age:-100}");
+        require(legacy && !legacy->controlled_cow && legacy->age == -100, "unchanged stationary path");
+    }
+}
+
+CIRCUIT_TEST("only an authorized live player queues the controlled cow on v15") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const std::string command = "summon minecraft:cow 4 0 4 {" + std::string(controlled) + ",InLove:240}";
+        const auto submit = [&](std::string_view rules, bool allow, view::ChunkProjection layout) {
+            Host h(version, rules, nullptr, 1, allow, {}, false, 2, false, runtime::server_engine_factory(),
+                   std::numeric_limits<std::size_t>::max(), layout);
+            h.join();
+            h.tick();
+            const auto next = h.queue.next_admission();
+            h.command(command);
+            h.sessions.process(h.network, h.out, *h.engine);
+            const TickInput input{2, h.queue.drain()};
+            if (!allow || rules != portal_rules || layout != view::ChunkProjection::current) {
+                require(input.commands.empty() && h.queue.next_admission() == next, "no admission or identity");
+                return;
+            }
+            const SpawnAnimal adult{AnimalSpecies::cow, {4.5, 0, 4.5}, 0, 240, {}, true};
+            require(input.commands == std::vector<Command>{{next, adult, level}} &&
+                    h.queue.next_admission() == next + 1, "one controlled cow");
+            const ReplayLog replay{version, std::string(portal_rules), 7, {input}, std::string(h.bundle.rules->block_registry)};
+            require(check_replay_rules(replay, h.bundle) && decode_replay(encode_replay(replay).value()) == replay,
+                    "authorized controlled history");
+        };
+        submit(portal_rules, true, view::ChunkProjection::current);
+        submit(portal_rules, true, view::ChunkProjection::first_generation);
+        submit(player_rules, true, view::ChunkProjection::current);
+        submit(portal_rules, false, view::ChunkProjection::current);
+    }
+}
+
+CIRCUIT_TEST("ambiguous and unrepresentable cow attributes cannot consume admissions") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        const auto next = h.queue.next_admission();
+        const auto reject = [&](std::string_view text) {
+            h.command(text);
+            h.sessions.process(h.network, h.out, *h.engine);
+            require(h.queue.next_admission() == next && !h.queue.size(), text);
+        };
+        for (auto suffix : {",Age:-1", ",InLove:-1", ",Age:1,InLove:1", ",EggLayTime:20", ",NoAI:1b",
+                            ",NoAI:0b", ",PersistenceRequired:1b", ",NoGravity:1b", R"(,variant:"minecraft:cold")",
+                            R"(,attributes:[{id:"minecraft:movement_speed",base:0d}])", ",Age:0,Age:0", ",", "}x"}) {
+            reject("summon cow 4 0 4 {" + std::string(controlled) + suffix + "}");
+        }
+        for (auto fields : {R"(Attributes:[{id:"minecraft:movement_speed",base:0d}])", "attributes:[]",
+                            R"(attributes:[{id:"minecraft:movement_speed",base:0.25d}])",
+                            R"(attributes:[{id:"minecraft:movement_speed",base:0.0f}])",
+                            R"(attributes:[{id:"minecraft:movement_speed",base:0d,base:0d}])",
+                            R"(attributes:[{id:"minecraft:movement_speed",base:0d,id:"minecraft:movement_speed"}])",
+                            R"(attributes:[{id:"minecraft:movement_speed",base:0d,modifiers:[]}])",
+                            R"(attributes:[{id:"minecraft:movement_speed",base:0d},{}])",
+                            R"(attributes:[{id:"minecraft:movement_speed",base:0d})",
+                            R"(attributes:[{id:"minecraft:movement_speed",base:0d}]extra)",
+                            R"(attributes:[{id:"minecraft:movement_speed"}])",
+                            R"(attributes:[{id:"minecraft:scale",base:0d}])",
+                            R"(NoAI:1b,attributes:[{id:"minecraft:movement_speed",base:0d}])"}) {
+            reject(std::string("summon cow 4 0 4 {NoGravity:1b,PersistenceRequired:1b,") + fields + "}");
+        }
+        for (auto start : {"chicken 4 0 4", "sheep 4 0 4", "cow 4096 0 4", "cow 4 -65 4"})
+            reject(std::string("summon ") + start + " {" + std::string(controlled) + "}");
+        reject("summon cow 4 0 4 {NoGravity:1b,PersistenceRequired:1b,NoAI:0b}");
+        reject(R"(summon cow 4 0 4 {NoAI:0b,NoGravity:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]})");
+        reject(R"(summon cow 4 0 4 {NoAI:0b,PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]})");
     }
 }
 } // namespace
