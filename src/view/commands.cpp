@@ -214,7 +214,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         const server::CommandSource source{
             block_of(sender.position), bundle_, fingerprint, game_rules_, engine, day_time_.value_or(sky.day_time),
             !prefix_ && published_ == engine.time() ? std::optional{settled_admission_} : std::nullopt,
-            peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position};
+            peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position, DimensionId::overworld};
         const auto result = functions.execute(text, source, commands_);
         if (!result) return message(result.error());
         // Record effects only once every operation has passed admission.

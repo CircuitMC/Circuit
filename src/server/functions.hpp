@@ -32,6 +32,7 @@ struct CommandSource {
     // publishing a prefix or before the initial snapshot is available.
     std::optional<std::uint64_t> settled;
     bool moving{};
+    contracts::DimensionId level{contracts::DimensionId::overworld};
 };
 
 struct CommandReport {
@@ -49,6 +50,7 @@ class Functions {
 public:
     static Functions compile(const contracts::VersionBundle& bundle, const data::DataPacks& packs);
     [[nodiscard]] std::size_t size() const noexcept;
+    [[nodiscard]] std::size_t tag_count() const noexcept;
     [[nodiscard]] std::span<const std::string> notes() const noexcept;
 
     // Only for an authorized local command. Validate and enqueue the entire

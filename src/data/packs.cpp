@@ -16,9 +16,9 @@ namespace fs = std::filesystem;
 using auth::Json;
 
 namespace {
-constexpr std::array<std::string_view, 13> known_tag_registries{
+constexpr std::array<std::string_view, 14> known_tag_registries{
     "block", "item", "entity_type", "fluid", "game_event", "damage_type", "enchantment", "banner_pattern",
-    "instrument", "painting_variant", "point_of_interest_type", "cat_variant", "dialog",
+    "instrument", "painting_variant", "point_of_interest_type", "cat_variant", "dialog", "function",
 };
 
 std::string hex_digest(std::span<const std::byte> bytes, const EVP_MD* md) {
@@ -225,9 +225,15 @@ bool function_file(std::string_view key) {
     return slash != std::string_view::npos && key.substr(slash).starts_with("/function/");
 }
 
-// Bound all external function sources together, including files hidden by
-// later packs. Charge each selected overlay path once per pack.
-struct FunctionBudget {
+bool function_tag_file(std::string_view key) {
+    if (!key.starts_with("data/") || !key.ends_with(".json")) return false;
+    const auto slash = key.find('/', 5);
+    return slash != std::string_view::npos && key.substr(slash).starts_with("/tags/function/");
+}
+
+// Bound function sources and their tag lists independently, including
+// files hidden by later packs. Charge each selected overlay path once.
+struct SourceBudget {
     std::size_t files{4096}, bytes{8 << 20};
 
     bool charge(std::size_t size) {
@@ -236,6 +242,10 @@ struct FunctionBudget {
         bytes -= size;
         return true;
     }
+};
+
+struct FunctionBudget {
+    SourceBudget programs, tags;
 };
 
 std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const contracts::VersionBundle& bundle,
@@ -267,8 +277,10 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
             auto key = e->name.substr(layer.empty() ? 0 : layer.size() + 1);
             const bool function = function_file(key);
             if ((!function && !key.ends_with(".json")) || out.files.contains(key)) continue;
-            if (function && !budget.charge(e->size)) return std::unexpected("function source budget exceeded");
-            auto content = zip->read(*e, function ? 1u << 20 : 16u << 20);
+            const bool tag = function_tag_file(key);
+            if (function && !budget.programs.charge(e->size)) return std::unexpected("function source budget exceeded");
+            if (tag && !budget.tags.charge(e->size)) return std::unexpected("function tag source budget exceeded");
+            auto content = zip->read(*e, function || tag ? 1u << 20 : 16u << 20);
             if (!content) return std::unexpected(content.error());
             out.files.emplace(std::move(key), text_of(*content));
         }
@@ -297,14 +309,16 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
                 if (!entry.is_regular_file()) continue;
                 const bool function = entry.path().extension() == ".mcfunction";
                 if (!function && entry.path().extension() != ".json") continue;
-                auto key = function ? entry.path().lexically_relative(folder).generic_string()
-                                    : fs::relative(entry.path(), folder).generic_string();
+                auto key = entry.path().lexically_relative(folder).generic_string();
+                if (!function && !function_tag_file(key)) key = fs::relative(entry.path(), folder).generic_string();
                 if (function_file(key) != function || out.files.contains(key)) continue;
-                if (function && (entry.is_symlink() || fs::is_symlink(data)))
+                const bool tag = function_tag_file(key);
+                if ((function || tag) && (entry.is_symlink() || fs::is_symlink(data)))
                     return std::unexpected("symlink in function source");
-                auto content = read_file(entry.path(), function ? 1u << 20 : 16u << 20);
+                auto content = read_file(entry.path(), function || tag ? 1u << 20 : 16u << 20);
                 if (!content) return std::unexpected(content.error());
-                if (function && !budget.charge(content->size())) return std::unexpected("function source budget exceeded");
+                if (function && !budget.programs.charge(content->size())) return std::unexpected("function source budget exceeded");
+                if (tag && !budget.tags.charge(content->size())) return std::unexpected("function tag source budget exceeded");
                 out.files.emplace(std::move(key), text_of(*content));
             }
         }
@@ -388,27 +402,56 @@ std::optional<Located> locate(std::string_view path) {
     return out;
 }
 
+// Reject malformed optional references too. Only a well-formed name
+// for an absent function or tag can be omitted.
+bool function_id(std::string_view id) {
+    constexpr std::string_view alphabet = "abcdefghijklmnopqrstuvwxyz0123456789._-";
+    const auto colon = id.find(':');
+    if (colon == 0 || (colon != id.npos && id.substr(0, colon).find_first_not_of(alphabet) != id.npos)) return false;
+    if (id.size() + (colon == id.npos ? std::string_view{"minecraft:"}.size() : 0) > 256) return false;
+    if (colon != id.npos) id.remove_prefix(colon + 1);
+    while (!id.empty()) {
+        const auto slash = id.find('/');
+        const auto part = id.substr(0, slash);
+        if (part.empty() || part == "." || part == ".." || part.find_first_not_of(alphabet) != id.npos) return false;
+        if (slash == id.npos) return true;
+        id.remove_prefix(slash + 1);
+    }
+    return false;
+}
+
 // A tag file's values, before flattening: entries and "#tag" references,
 // each required or not.
 struct TagValue {
     std::string id;
     bool required{true};
 };
-std::expected<std::pair<bool, std::vector<TagValue>>, std::string> parse_tag(const std::string& text, const std::string& where) {
+std::expected<std::pair<bool, std::vector<TagValue>>, std::string> parse_tag(
+    const std::string& text, const std::string& where, bool function) {
     const auto json = Json::parse(text);
     if (!json || json->kind() != Json::Kind::object) return std::unexpected(std::format("{}: invalid JSON", where));
     const auto* values = json->find("values");
     if (!values || values->kind() != Json::Kind::array) return std::unexpected(std::format("{}: no values", where));
     const auto* replace = json->find("replace");
+    if (function && replace && replace->kind() != Json::Kind::boolean)
+        return std::unexpected(std::format("{}: replace must be boolean", where));
     std::vector<TagValue> out;
     for (const auto& v : values->items()) {
         if (v.kind() == Json::Kind::string) {
             out.push_back({v.as_string(), true});
         } else if (v.kind() == Json::Kind::object && v.string("id")) {
             const auto* required = v.find("required");
+            if (function && required && required->kind() != Json::Kind::boolean)
+                return std::unexpected(std::format("{}: required must be boolean", where));
             out.push_back({*v.string("id"), !required || required->as_bool()});
         } else {
             return std::unexpected(std::format("{}: invalid tag value", where));
+        }
+        if (function) {
+            std::string_view id = out.back().id;
+            if (id.starts_with('#')) id.remove_prefix(1);
+            if (!function_id(id))
+                return std::unexpected(std::format("{}: invalid function tag member", where));
         }
     }
     return std::pair{replace && replace->kind() == Json::Kind::boolean && replace->as_bool(), std::move(out)};
@@ -443,6 +486,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     // Precedence: later packs replace earlier files; tag files merge.
     std::map<std::pair<std::string, std::string>, std::vector<TagValue>> raw_tags;
     std::set<std::string> skipped;
+    std::size_t function_links = 65536;
     for (auto& pack : packs) {
         for (auto& [path, text] : pack.files) {
             const auto at = locate(path);
@@ -451,12 +495,21 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 out.resources_[at->kind][at->id] = std::move(text);
                 continue;
             }
-            if (!registries || !registries(at->kind, "")) {
+            // Function tags refer to final pack resources, not to numbered
+            // client registries. Resolve them after overlays and filters.
+            const bool function = at->kind == "function";
+            if (!function && (!registries || !registries(at->kind, ""))) {
                 skipped.insert(at->kind);
                 continue;
             }
-            auto parsed = parse_tag(text, std::format("{} ({})", path, pack.info.name));
+            auto parsed = parse_tag(text, std::format("{} ({})", path, pack.info.name), function);
             if (!parsed) return std::unexpected(parsed.error());
+            if (function) {
+                if (!function_id(at->id)) return std::unexpected(std::format("{}: invalid function tag path", path));
+                if (parsed->second.size() > function_links)
+                    return std::unexpected(std::format("{}: function tag limit exceeded", path));
+                function_links -= parsed->second.size();
+            }
             auto& values = raw_tags[{at->kind, at->id}];
             if (parsed->first) values.clear();
             values.insert(values.end(), parsed->second.begin(), parsed->second.end());
@@ -475,12 +528,22 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     std::map<std::pair<std::string, std::string>, std::vector<std::string>> in_order;
     std::set<std::pair<std::string, std::string>> resolving;
     const auto* dialogs = out.resources("dialog");
+    const auto* functions = out.resources("function");
+    // Check both active recursion and the depth of already resolved inputs.
+    // Charge duplicate nested traversals too, even when the result is tiny.
+    constexpr std::size_t max_function_depth = 32;
+    std::map<std::string, std::size_t> function_depth;
+    std::size_t function_visits = 1u << 20, function_members = 65536;
     std::function<std::expected<const std::vector<std::string>*, std::string>(const std::pair<std::string, std::string>&)> resolve;
     resolve = [&](const std::pair<std::string, std::string>& key) -> std::expected<const std::vector<std::string>*, std::string> {
         if (const auto it = resolved.find(key); it != resolved.end()) return &it->second;
         const auto raw = raw_tags.find(key);
         if (raw == raw_tags.end()) return std::unexpected(std::format("tag #{} of {} does not exist", key.second, key.first));
         if (!resolving.insert(key).second) return std::unexpected(std::format("tag #{} of {} refers to itself", key.second, key.first));
+        const bool function = key.first == "function";
+        std::size_t depth = 1;
+        if (function && resolving.size() > max_function_depth)
+            return std::unexpected(std::format("function tag #{} exceeds nesting depth", key.second));
         std::set<std::string> entries;
         std::vector<std::string> ordered;
         const auto add = [&](const std::string& id) {
@@ -491,13 +554,22 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 const auto sub_key = std::pair{key.first, with_namespace(v.id.substr(1))};
                 const auto sub = resolve(sub_key);
                 if (!sub) {
-                    if (v.required) return std::unexpected(sub.error());
+                    // Optional references may omit a missing tag. They must
+                    // not conceal a cycle, malformed target or budget error.
+                    if (v.required || (function && raw_tags.contains(sub_key))) return std::unexpected(sub.error());
                     continue;
                 }
-                for (const auto& id : in_order[sub_key]) add(id);
+                const auto& nested = in_order.at(sub_key);
+                if (function) {
+                    depth = std::max(depth, 1 + function_depth.at(sub_key.second));
+                    if (depth > max_function_depth || nested.size() > function_visits)
+                        return std::unexpected(std::format("function tag #{} exceeds nesting budget", key.second));
+                    function_visits -= nested.size();
+                }
+                for (const auto& id : nested) add(id);
             } else {
                 const auto id = with_namespace(v.id);
-                const auto known = registries(key.first, id);
+                const auto known = function ? std::optional{functions && functions->contains(id)} : registries(key.first, id);
                 // A known dialog can still have been removed by a pack
                 // filter. Resolve against the final stack while the tag
                 // still distinguishes optional from required members.
@@ -506,6 +578,12 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 else if (v.required)
                     return std::unexpected(std::format("tag #{} of {} lists {}, which the registry does not have", key.second, key.first, id));
             }
+        }
+        if (function) {
+            if (ordered.size() > function_members)
+                return std::unexpected(std::format("function tag #{} exceeds member budget", key.second));
+            function_members -= ordered.size();
+            function_depth.emplace(key.second, depth);
         }
         resolving.erase(key);
         in_order[key] = std::move(ordered);

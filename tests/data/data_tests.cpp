@@ -156,6 +156,94 @@ int main() {
         require(data::DataPacks::load(bundle(), {}, lookup)->fingerprint() == "none", "no packs");
     });
 
+    suite.run("function tags merge final stack entries in order without an external registry", [] {
+        TempDir dir;
+        const auto low = dir.path / "low", top = dir.path / "top", archive = dir.path / "top.zip";
+        constexpr auto manifest = R"({"pack":{"pack_format":61,"supported_formats":[61,81]}})";
+        write(low / "pack.mcmeta", manifest);
+        write(low / "data/probe/function/early.mcfunction", "# first");
+        write(low / "data/probe/function/hidden.mcfunction", "# filtered");
+        write(low / "data/minecraft/function/late.mcfunction", "# last");
+        write(low / "data/probe/tags/function/inner.json", R"({"values":["probe:missing"]})");
+        write(low / "data/probe/tags/function/all.json", R"({"values":["probe:early","#probe:inner",
+            {"id":"probe:hidden","required":false},{"id":"#missing","required":false}]})");
+        const std::vector<std::pair<std::string, std::string>> files{
+            {"pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81]},
+                "filter":{"block":[{"namespace":"probe","path":"function/hidden\\.mcfunction"}]}})"},
+            {"data/probe/function/added.mcfunction", "# middle"},
+            {"data/probe/tags/function/inner.json", R"({"replace":true,"values":["probe:added","probe:early"]})"},
+            {"data/probe/tags/function/all.json", R"({"values":["late","#probe:inner","late"]})"}};
+        for (const auto& [name, text] : files) write(top / name, text);
+        const auto zip = make_zip(files, true);
+        std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(zip.data()),
+                                                        static_cast<std::streamsize>(zip.size()));
+        for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **circuit::contracts::BundleRegistry::select_for_simulation(version);
+            for (const auto& high : {top, archive}) {
+                const auto packs = data::DataPacks::load(b, {{}, {low, high}}, {}).value();
+                const auto* members = packs.ordered_tag("function", "probe:all");
+                require(members && *members == std::vector<std::string>{"probe:early", "probe:added", "minecraft:late"},
+                        "merge, replace, optional and repeated nested entries retain only their first occurrences");
+                require(*packs.tag("function", "probe:all") ==
+                            std::vector<std::string>{"minecraft:late", "probe:added", "probe:early"},
+                        "the sorted accessor remains independent of invocation order");
+            }
+        }
+        write(low / "data/probe/tags/function/all.json", R"({"values":["probe:hidden"]})");
+        const auto missing = data::DataPacks::load(bundle(), {{}, {low, top}}, lookup);
+        require(!missing && missing.error().contains("probe:hidden"), "a filtered required function is absent");
+    });
+
+    suite.run("function tags reject missing dependencies, cycles and malformed declarations", [] {
+        TempDir dir;
+        const auto root = dir.path / "pack", path = root / "data/probe/tags/function/demo.json";
+        write(root / "pack.mcmeta", meta(81));
+        const auto load = [&] { return data::DataPacks::load(bundle(), {{}, {root}}, lookup); };
+        write(path, R"({"values":[{"id":"#probe:later","required":false}]})");
+        const auto ok = load().value();
+        const auto* empty = ok.tag("function", "probe:demo");
+        require(empty && empty->empty(), "an optional absent tag does not require source files");
+        for (const auto* bad : {R"({"values":["#probe:later"]})", R"({"values":["probe:demo"]})",
+                               R"({"values":[{"id":"#probe:demo","required":false}]})",
+                               R"({"values":[{"id":"##probe:bogus","required":false}]})",
+                               R"({"values":[{"id":"probe:../bad","required":false}]})",
+                               R"({"values":[{"id":"probe:demo","required":"false"}]})",
+                               R"({"values":[],"replace":0})"}) {
+            write(path, bad);
+            require(!load(), bad);
+        }
+        write(path, R"({"values":["#probe:other"]})");
+        write(path.parent_path() / "other.json", R"({"values":["#probe:demo"]})");
+        const auto cycle = load();
+        require(!cycle && cycle.error().contains("itself"), "two tags cannot reference each other");
+    });
+
+    suite.run("function tags bound both forward and already resolved nesting and cumulative source references", [] {
+        for (bool reverse : {false, true}) {
+            TempDir dir;
+            const auto root = dir.path / "pack", tags = root / "data/probe/tags/function";
+            write(root / "pack.mcmeta", meta(81));
+            const auto load = [&] { return data::DataPacks::load(bundle(), {{}, {root}}, lookup); };
+            const auto name = [&](int i) { return std::format("t{:02}", reverse ? i : 32 - i); };
+            write(tags / (name(0) + ".json"), R"({"values":[]})");
+            for (int i = 1; i <= 32; ++i) {
+                write(tags / (name(i) + ".json"), std::format(R"({{"values":["#probe:{}"]}})", name(i - 1)));
+                if (i == 31) require(load().has_value(), "32 levels fit");
+            }
+            const auto deep = load();
+            require(!deep && deep.error().contains("nesting"), "33 levels refused in either order");
+        }
+        TempDir dir;
+        const auto root = dir.path / "pack";
+        write(root / "pack.mcmeta", meta(81));
+        write(root / "data/minecraft/function/x.mcfunction", "# valid");
+        std::string body = R"({"values":["x")";
+        for (int i = 0; i < 65536; ++i) body += R"(,"x")";
+        write(root / "data/probe/tags/function/demo.json", body + "]}");
+        const auto large = data::DataPacks::load(bundle(), {{}, {root}}, lookup);
+        require(!large && large.error().contains("function tag limit"), "duplicates count before deduplication");
+    });
+
     suite.run("external function files select one text through overlays, filters and pack order", [] {
         TempDir dir;
         const auto low = dir.path / "low", pack = dir.path / "middle", top = dir.path / "top";

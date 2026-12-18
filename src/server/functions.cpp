@@ -24,6 +24,9 @@ using Words = std::vector<std::string_view>;
 // Additional resource limits for operator-supplied command programs.
 constexpr std::size_t max_depth = 32, max_steps = 4096, max_source_steps = 65536;
 constexpr std::size_t max_writes = 32768;
+// A command remains one instruction. Bound its straight-line work and
+// storage separately, retaining the original two-modifier source budget.
+constexpr std::size_t max_modifiers = 16, max_source_modifiers = max_source_steps * 2;
 
 struct Axis {
     std::int32_t value{};
@@ -58,8 +61,8 @@ struct Position {
         return (x.relative ? 1u : 0u) | (y.relative ? 2u : 0u) | (z.relative ? 4u : 0u);
     }
 
-    bool resolve(BlockPos& at, const VersionBundle& bundle) const {
-        return x.resolve(at.x) && y.resolve(at.y) && z.resolve(at.z) && within_border(at) && bundle.world.contains_y(at.y);
+    bool resolve(BlockPos& at, const WorldShape& shape) const {
+        return x.resolve(at.x) && y.resolve(at.y) && z.resolve(at.z) && within_border(at) && shape.contains_y(at.y);
     }
 };
 
@@ -68,12 +71,12 @@ struct Box {
     std::uint32_t state;
     std::size_t volume;
 
-    bool enqueue(CommandQueue& queue, bool placement) const {
+    bool enqueue(CommandQueue& queue, bool placement, DimensionId level) const {
         const auto first = queue.next_admission();
         for (auto y = low.y; y <= high.y; ++y) {
             for (auto z = low.z; z <= high.z; ++z) {
                 for (auto x = low.x; x <= high.x; ++x) {
-                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement})) {
+                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement}, level)) {
                         for (auto id = first; id < queue.next_admission(); ++id) queue.cancel(id);
                         return false;
                     }
@@ -89,9 +92,9 @@ struct Placement {
     std::uint32_t state{};
     bool fill{};
 
-    std::optional<Box> resolve(BlockPos origin, const VersionBundle& bundle) const {
+    std::optional<Box> resolve(BlockPos origin, const WorldShape& shape) const {
         auto a = origin, b = origin;
-        if (!from.resolve(a, bundle) || !to.resolve(b, bundle)) return {};
+        if (!from.resolve(a, shape) || !to.resolve(b, shape)) return {};
         const BlockPos low{std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)};
         const BlockPos high{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
         const auto volume = std::int64_t{high.x - low.x + 1} * (high.z - low.z + 1) * (high.y - low.y + 1);
@@ -164,14 +167,14 @@ std::optional<std::string> function_name(std::string_view id) {
 
 struct Condition {
     Position pos;
-    evidence::StateSpec block;
+    // A loaded-position check, block predicate or dimension name.
+    std::variant<std::monostate, evidence::StateSpec, DimensionId> target;
     bool unless{};
 };
 
 using Ids = std::map<std::string, std::size_t>;
 struct Step {
-    std::optional<Position> positioned;
-    std::optional<Condition> condition;
+    std::vector<std::variant<Position, Condition>> modifiers;
     // A terminal test, a placement, a function index or a calendar command.
     std::variant<std::monostate, Placement, std::size_t, Calendar> action;
 };
@@ -182,36 +185,60 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
     if (args.empty()) return std::unexpected("empty command");
     if (args.front() == "execute") {
         args = args.subspan(1);
-        if (!args.empty() && args.front() == "positioned") {
-            if (args.size() < 4 || !step.positioned.emplace().parse(args.subspan(1, 3), bundle))
-                return std::unexpected("invalid positioned coordinates");
-            args = args.subspan(4);
-        }
-        if (!args.empty() && (args.front() == "if" || args.front() == "unless")) {
-            auto& condition = step.condition.emplace();
+        while (!args.empty() && args.front() != "run") {
+            if (step.modifiers.size() == max_modifiers) return std::unexpected("too many execute modifiers");
+            if (args.front() == "positioned") {
+                Position origin;
+                if (args.size() < 4 || !origin.parse(args.subspan(1, 3), bundle))
+                    return std::unexpected("invalid positioned coordinates");
+                step.modifiers.emplace_back(origin);
+                args = args.subspan(4);
+                continue;
+            }
+            if (args.size() < 3 || (args.front() != "if" && args.front() != "unless"))
+                return std::unexpected("expected positioned, if, unless or run");
+            Condition condition;
             condition.unless = args.front() == "unless";
-            if (args.size() < 6 || args[1] != "block" || !condition.pos.parse(args.subspan(2, 3), bundle))
-                return std::unexpected("invalid block condition");
-            auto name = std::string(args[5]);
-            if (!name.contains(':')) name.insert(0, "minecraft:");
-            auto spec = evidence::parse_state(name);
-            const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
-            if (!spec || !tables || !tables->state_id(spec->id, spec->properties))
-                return std::unexpected("unknown block or invalid predicate properties");
-            // The palette validates the input. An unspecified property must
-            // match every value, including states unlike the default.
-            condition.block = std::move(*spec);
-            args = args.subspan(6);
+            if (args[1] == "dimension") {
+                auto name = std::string(args[2]);
+                if (!name.contains(':')) name.insert(0, "minecraft:");
+                const auto level = dimension_by_name(name);
+                if (!level) return std::unexpected("unknown dimension");
+                condition.target = *level;
+                args = args.subspan(3);
+            } else {
+                const bool block = args[1] == "block";
+                if ((!block && args[1] != "loaded") || args.size() < (block ? 6u : 5u) ||
+                    !condition.pos.parse(args.subspan(2, 3), bundle))
+                    return std::unexpected("invalid block or loaded condition");
+                if (block) {
+                    auto name = std::string(args[5]);
+                    if (!name.contains(':')) name.insert(0, "minecraft:");
+                    auto spec = evidence::parse_state(name);
+                    const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+                    if (!spec || !tables || !tables->state_id(spec->id, spec->properties))
+                        return std::unexpected("unknown block or invalid predicate properties");
+                    // The palette validates the input. Omitted properties
+                    // must match every value, including non-default states.
+                    condition.target = std::move(*spec);
+                }
+                args = args.subspan(block ? 6 : 5);
+            }
+            step.modifiers.emplace_back(std::move(condition));
             if (args.empty()) return step;
         }
-        if (args.size() < 2 || args.front() != "run") return std::unexpected("expected run and one command");
+        if (args.size() < 2) return std::unexpected("expected run and one command");
         args = args.subspan(1);
     }
     // Always parse the leaf, even when the guard will be false. Nothing
     // below this point can dispatch a new root or mutate session state.
     if (args.front() == "function") {
         if (args.size() != 2) return std::unexpected("expected one function name");
-        const auto name = function_name(args[1]);
+        auto id = args[1];
+        const bool tag = id.starts_with('#');
+        if (tag) id.remove_prefix(1);
+        auto name = function_name(id);
+        if (tag && name) name->insert(0, "#");
         const auto found = name ? ids.find(*name) : ids.end();
         if (found == ids.end()) return std::unexpected("references an unknown function");
         step.action = found->second;
@@ -236,9 +263,10 @@ struct Program {
     std::vector<Step> steps;
     std::size_t work{}, depth{1};
     std::string error;
+    bool tag{};
 
     void reject(std::size_t line, std::string_view reason) {
-        if (error.empty()) error = std::format("line {} {}", line, reason);
+        if (error.empty()) error = std::format("{} {} {}", tag ? "member" : "line", line, reason);
     }
 };
 } // namespace
@@ -260,8 +288,8 @@ Words command_words(std::string_view text) {
 bool enqueue_placement(std::span<const std::string_view> args, BlockPos origin, const VersionBundle& bundle, CommandQueue& queue) {
     const auto op = parse_placement(args, bundle);
     if (!op) return false;
-    const auto box = op->resolve(origin, bundle);
-    return box && box->enqueue(queue, bundle.rules && bundle.rules->id == player_rules);
+    const auto box = op->resolve(origin, bundle.world);
+    return box && box->enqueue(queue, bundle.rules && bundle.rules->id == player_rules, DimensionId::overworld);
 }
 
 struct Functions::Index {
@@ -270,22 +298,29 @@ struct Functions::Index {
     Ids ids;
     std::vector<Program> programs;
     std::vector<std::string> notes;
-    std::size_t available{};
+    std::size_t available{}, tags{};
 };
 
 Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks& packs) {
     const auto* sources = packs.resources("function");
-    if (!sources) return {};
+    const auto tags = packs.tags().find("function");
+    if (!sources && tags == packs.tags().end()) return {};
     auto index = std::make_shared<Index>();
     index->protocol = bundle.protocol;
     index->rules = bundle.rules ? bundle.rules->id : std::string_view{};
     index->fingerprint = packs.fingerprint();
-    for (const auto& [name, source] : *sources) {
-        if (!function_name(name)) {
-            index->notes.emplace_back("ignored invalid function resource path");
-            continue;
+    if (sources) {
+        for (const auto& [name, source] : *sources) {
+            if (!function_name(name)) {
+                index->notes.emplace_back("ignored invalid function resource path");
+                continue;
+            }
+            index->ids.emplace(name, index->ids.size());
         }
-        index->ids.emplace(name, index->ids.size());
+    }
+    if (tags != packs.tags().end()) {
+        for (const auto& [name, members] : tags->second)
+            index->ids.emplace("#" + name, index->ids.size());
     }
     index->programs.resize(index->ids.size());
     struct Dependency {
@@ -293,9 +328,39 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
         std::vector<std::pair<std::size_t, std::size_t>> callers;
     };
     std::vector<Dependency> dependencies(index->ids.size());
-    auto budget = max_source_steps;
+    auto budget = max_source_steps, modifiers = max_source_modifiers;
     for (const auto& [name, i] : index->ids) {
         auto& program = index->programs[i];
+        const auto append = [&](Step step, std::size_t line) {
+            if (const auto* child = std::get_if<std::size_t>(&step.action)) {
+                ++dependencies[i].pending;
+                dependencies[*child].callers.emplace_back(i, line);
+            }
+            program.steps.push_back(std::move(step));
+        };
+        // Each tag is one program of calls in first-occurrence order.
+        // Members share the caller's cycle, work and atomic admission checks.
+        if (name.starts_with('#')) {
+            program.tag = true;
+            const auto* members = packs.ordered_tag("function", std::string_view(name).substr(1));
+            if (!members || members->size() > max_steps) {
+                program.error = "missing or oversized function tag";
+                continue;
+            }
+            for (const auto& member : *members) {
+                const auto child = index->ids.find(member);
+                const auto line = program.steps.size() + 1;
+                if (child == index->ids.end()) {
+                    program.reject(line, "references an unknown function");
+                    break;
+                }
+                Step step;
+                step.action = child->second;
+                append(std::move(step), line);
+            }
+            program.work = program.steps.size();
+            continue;
+        }
         const auto& source = sources->at(name);
         if (source.contains('\0') || !protocol::utf16_units(source)) {
             program.error = "invalid UTF-8 or embedded NUL";
@@ -322,11 +387,12 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 program.reject(line, step.error());
                 break;
             }
-            if (const auto* child = std::get_if<std::size_t>(&step->action)) {
-                ++dependencies[i].pending;
-                dependencies[*child].callers.emplace_back(i, line);
+            if (step->modifiers.size() > modifiers) {
+                program.reject(line, "exceeds the source modifier limit");
+                break;
             }
-            program.steps.push_back(std::move(*step));
+            modifiers -= step->modifiers.size();
+            append(std::move(*step), line);
         }
         program.work = program.steps.size();
     }
@@ -356,8 +422,9 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
     for (const auto& [name, i] : index->ids) {
         auto& program = index->programs[i];
         if (dependencies[i].pending && program.error.empty()) program.error = "recursive function chain";
-        if (program.error.empty()) ++index->available;
-        else index->notes.push_back(std::format("function {} disabled ({})", name, program.error));
+        if (!program.error.empty()) index->notes.push_back(std::format("function {} disabled ({})", name, program.error));
+        else if (program.tag) ++index->tags;
+        else ++index->available;
     }
     Functions result;
     result.index_ = std::move(index);
@@ -365,6 +432,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
 }
 
 std::size_t Functions::size() const noexcept { return index_ ? index_->available : 0; }
+std::size_t Functions::tag_count() const noexcept { return index_ ? index_->tags : 0; }
 
 std::span<const std::string> Functions::notes() const noexcept {
     if (!index_) return {};
@@ -390,16 +458,14 @@ bool readable(const CommandSource& source, const CommandQueue& queue) {
     return true;
 }
 
-std::optional<bool> matches(const CommandSource& source, BlockPos at, const Condition& test) {
-    const auto actual = source.engine.block(DimensionId::overworld, at);
+std::optional<bool> matches(const CommandSource& source, gameplay::BlockState actual, const evidence::StateSpec& block) {
     const auto* mapping = evidence::ContentMapping::for_game_version(source.bundle.schema.content_release);
-    if (!actual || !mapping || *actual == gameplay::BlockState::unloaded_sentinel()) return {};
-    const auto state = evidence::parse_state(mapping->notation(*actual));
+    if (!mapping) return {};
+    const auto state = evidence::parse_state(mapping->notation(actual));
     if (!state) return {};
-    const bool same = state->id == test.block.id && std::ranges::all_of(test.block.properties, [&](const auto& pair) {
+    return state->id == block.id && std::ranges::all_of(block.properties, [&](const auto& pair) {
         return std::ranges::find(state->properties, pair) != state->properties.end();
     });
-    return same != test.unless;
 }
 
 struct Frame {
@@ -420,23 +486,42 @@ struct Plan {
     std::optional<bool> current{};
     using Reply = CommandReport::Reply;
 
+    std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
+        if (const auto* level = std::get_if<DimensionId>(&guard.target)) return (*level == source.level) != guard.unless;
+        if (!current) current = readable(source, queue);
+        if (!*current || report.writes)
+            return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+        if (frame.uncertain & guard.pos.relative_axes()) return std::unexpected("Wait for the player's accepted position.");
+        auto at = frame.origin;
+        if (!guard.pos.resolve(at, source.bundle.shape(source.level))) return std::unexpected("Invalid block test position.");
+        const auto actual = source.engine.block(source.level, at);
+        // 'loaded' asks whether this published column can be read. No
+        // other failure is evidence for 'unless loaded'.
+        if (std::holds_alternative<std::monostate>(guard.target)) {
+            if (!actual && actual.error() == ErrorCode::unloaded_chunk) return guard.unless;
+            if (!actual || *actual == gameplay::BlockState::unloaded_sentinel())
+                return std::unexpected("Cannot determine whether this position is loaded.");
+            return !guard.unless;
+        }
+        if (!actual || *actual == gameplay::BlockState::unloaded_sentinel())
+            return std::unexpected("Block test requires a loaded position.");
+        const auto hit = matches(source, *actual, std::get<evidence::StateSpec>(guard.target));
+        if (!hit) return std::unexpected("Block test requires a known state.");
+        return *hit != guard.unless;
+    }
+
     std::expected<void, std::string> collect(const Step& step, Frame frame, bool top) {
         if (!top || !std::holds_alternative<std::size_t>(step.action)) ++report.steps;
-        if (step.positioned) {
-            frame.uncertain &= step.positioned->relative_axes();
-            if (!step.positioned->resolve(frame.origin, source.bundle)) return std::unexpected("Invalid execution origin.");
-        }
-        if (step.condition) {
-            if (!current) current = readable(source, queue);
-            if (!*current || report.writes)
-                return std::unexpected("Block changes may be pending. Retry after a complete tick.");
-            const auto& test = *step.condition;
-            if (frame.uncertain & test.pos.relative_axes()) return std::unexpected("Wait for the player's accepted position.");
-            auto at = frame.origin;
-            if (!test.pos.resolve(at, source.bundle)) return std::unexpected("Invalid block test position.");
-            const auto hit = matches(source, at, test);
-            if (!hit) return std::unexpected("Block test requires a loaded position.");
-            if (std::holds_alternative<std::monostate>(step.action)) {
+        for (const auto& modifier : step.modifiers) {
+            if (const auto* pos = std::get_if<Position>(&modifier)) {
+                frame.uncertain &= pos->relative_axes();
+                if (!pos->resolve(frame.origin, source.bundle.shape(source.level)))
+                    return std::unexpected("Invalid execution origin.");
+                continue;
+            }
+            const auto hit = test(std::get<Condition>(modifier), frame);
+            if (!hit) return std::unexpected(hit.error());
+            if (&modifier == &step.modifiers.back() && std::holds_alternative<std::monostate>(step.action)) {
                 if (top) report.reply = *hit ? Reply::passed : Reply::failed;
                 return {};
             }
@@ -453,7 +538,7 @@ struct Plan {
         } else if (const auto* placement = std::get_if<Placement>(&step.action)) {
             if (frame.uncertain & (placement->from.relative_axes() | placement->to.relative_axes()))
                 return std::unexpected("Wait for the player's accepted position.");
-            const auto box = placement->resolve(frame.origin, source.bundle);
+            const auto box = placement->resolve(frame.origin, source.bundle.shape(source.level));
             if (!box || box->volume > max_writes - report.writes ||
                 (placement->fill && std::cmp_greater(box->volume, fill_limit)))
                 return std::unexpected("Invalid position or block limit exceeded.");
@@ -462,6 +547,7 @@ struct Plan {
             report.writes += box->volume;
             report.admissions += box->volume;
         } else if (const auto* calendar = std::get_if<Calendar>(&step.action)) {
+            if (source.level != DimensionId::overworld) return std::unexpected("Calendar requires the overworld.");
             if (report.clocks.size() == 64) return std::unexpected("Calendar command limit exceeded.");
             const auto result = calendar->resolve(source.engine.time(), day_time);
             if (!result) return std::unexpected("Time would exceed the storage limit.");
@@ -482,7 +568,7 @@ struct Plan {
     bool admit(CommandQueue& target) const {
         for (const auto& change : changes) {
             if (const auto* box = std::get_if<Box>(&change)) {
-                if (!box->enqueue(target, source.bundle.rules->id == player_rules)) return false;
+                if (!box->enqueue(target, source.bundle.rules->id == player_rules, source.level)) return false;
             } else if (const auto* time = std::get_if<SetDayTime>(&change)) {
                 if (!target.admit(*time)) return false;
             } else if (!target.admit(std::get<SetWeather>(change))) return false;
@@ -498,6 +584,7 @@ std::expected<CommandReport, std::string> Functions::execute(
     const auto words = command_words(command);
     if (words.empty() || (words.front() != "function" && words.front() != "execute"))
         return std::unexpected("Expected function or execute.");
+    if (!valid_dimension(static_cast<std::uint8_t>(source.level))) return std::unexpected("Unknown execution dimension.");
     const auto& bundle = source.bundle;
     if (!bundle.rules || (index_ && (index_->rules != bundle.rules->id || index_->protocol != bundle.protocol ||
                                      index_->fingerprint != source.fingerprint)))
