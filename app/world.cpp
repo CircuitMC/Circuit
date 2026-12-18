@@ -2,6 +2,7 @@
 #include "world.hpp"
 #include "../src/server/anvil_experiment.hpp"
 #include "../src/server/flat_tree.hpp"
+#include "../src/server/density_preset.hpp"
 #include "../src/server/wire.hpp"
 #include <circuit/runtime/strict.hpp>
 #include <openssl/evp.h>
@@ -100,7 +101,8 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
                               const std::string& fingerprint, bool typed, const gameplay::FlatLayers& layers,
                               std::string_view biome, std::string_view experiment,
                               std::optional<gameplay::VoidPreset> empty,
-                              const std::optional<gameplay::FlatTree>& trees = {}, float angle = 0.f) {
+                              const std::optional<gameplay::FlatTree>& trees = {}, float angle = 0.f,
+                              std::string_view preset = {}) {
     if (admission > INT64_MAX || ticket > INT32_MAX) throw std::overflow_error("world counters exhausted");
     protocol::Writer w;
     if (trees && (!typed || layers.empty() || empty || fingerprint == "none" || !experiment.empty()))
@@ -112,6 +114,14 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
             throw std::logic_error("inconsistent empty world settings");
     } else if (biome != "minecraft:plains" && layers.empty())
         throw std::logic_error("missing flat layers for saved biome");
+    // Version 14 binds one compiled column to its named preset. Store
+    // both so neither a new pack nor an algorithm change can shift a seam.
+    if (!preset.empty()) {
+        if (!server::density_preset_name(preset) || version != 5 || !typed || fingerprint == "none" ||
+            spawn != BlockPos{0, floor, 0} || std::bit_cast<std::uint32_t>(angle))
+            throw std::logic_error("inconsistent density preset");
+        w.varint(14).string(preset, 256);
+    }
     // Version 13 prefixes a present heading to one ordinary live-world
     // record. Positive zero keeps the historical byte representation.
     if (!std::isfinite(angle) || (empty && angle != 0.f)) throw std::logic_error("invalid spawn angle");
@@ -204,6 +214,16 @@ void World::select_data() {
         data_ = loaded_.get();
     }
     check_selection(config_, bundle_, *data_);
+    if (!density_preset_.empty()) {
+        if (!data_->packs || config_.packs.packs.empty() || !config_.builtin_pack.empty())
+            throw std::invalid_argument("a density preset requires its external pack");
+        auto layers = server::read_density_preset(bundle_, *data_->packs, density_preset_);
+        if (!layers) throw std::invalid_argument(layers.error());
+        if (!config_.flat_layers.empty() && *layers != config_.flat_layers)
+            throw std::runtime_error("density preset disagrees with saved terrain");
+        config_.flat_type = true;
+        config_.flat_layers = std::move(*layers);
+    }
     if (config_.flat_features) {
         if (!data_->packs || config_.packs.packs.empty() || !config_.builtin_pack.empty())
             throw std::invalid_argument("flat trees require the selected data pack");
@@ -256,6 +276,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
         restore(**recovered);
     } else {
         creating_ = directory_ != nullptr;
+        density_preset_.swap(config_.density_preset);
         select_data();
         if (config_.void_preset) {
             config_.floor_y = bundle_.world.min_y + (config_.void_preset->start_platform ? 3 : -1);
@@ -307,7 +328,13 @@ void World::restore(storage::Recovery& recovery) {
     if (const auto it = extras_.find(metadata); it != extras_.end()) {
         protocol::Reader r(it->second);
         auto v = r.varint();
-        if (v && *v == 13) {
+        if (v && *v == 14) {
+            auto preset = r.string(256);
+            v = r.varint();
+            if (!preset || !server::density_preset_name(*preset) || !v || *v != 5)
+                throw std::runtime_error("invalid saved density preset");
+            density_preset_ = std::move(*preset);
+        } else if (v && *v == 13) {
             const auto angle = r.f32();
             v = r.varint();
             if (!angle || !std::isfinite(*angle) || !std::bit_cast<std::uint32_t>(*angle) ||
@@ -384,10 +411,13 @@ void World::restore(storage::Recovery& recovery) {
     }
     // Select the generator before replay, including when the first access
     // to a new column exists only in the write-ahead log.
-    if ((config_.flat_type && (config_.flat_layers != layers || config_.flat_biome != biome || config_.void_preset != empty ||
+    if ((!config_.density_preset.empty() && config_.density_preset != density_preset_) ||
+        (!density_preset_.empty() && config_.flat_type) ||
+        (config_.flat_type && (config_.flat_layers != layers || config_.flat_biome != biome || config_.void_preset != empty ||
                                config_.flat_features != trees)) ||
         (config_.explicit_floor && (empty || !layers.empty())))
         throw std::invalid_argument("configured generator conflicts with the saved world");
+    config_.density_preset.clear();
     config_.flat_biome = std::move(biome);
     config_.void_preset = empty;
     config_.flat_features = trees;
@@ -397,6 +427,9 @@ void World::restore(storage::Recovery& recovery) {
         throw std::invalid_argument("built-in pack conflicts with the saved world");
     config_.builtin_pack = std::move(experiment);
     select_data();
+    if (!density_preset_.empty() && (!typed_ || fingerprint == "none" || fingerprint != data_->fingerprint() ||
+                                     spawn_ != BlockPos{0, config_.floor_y, 0}))
+        throw std::runtime_error("density world requires its original preset, spawn and data packs");
     if (trees && (fingerprint == "none" || fingerprint != data_->fingerprint()))
         throw std::runtime_error("flat tree generation requires the original data packs");
     if (trees && (flat_tree_->in_square != scattered || flat_tree_->varies() != varied || spawn_.x || spawn_.z ||
@@ -492,7 +525,7 @@ void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
 void World::update_metadata(std::uint64_t next_ticket) {
     extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
                                data_->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack,
-                               config_.void_preset, flat_tree_, spawn_angle_);
+                               config_.void_preset, flat_tree_, spawn_angle_, density_preset_);
 }
 
 void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_chunks) {
@@ -655,6 +688,8 @@ void check_export_paths(const fs::path& world, const fs::path& target) {
 }
 
 server::anvil::ExportReport World::export_to(const std::filesystem::path& target) const {
+    if (!density_preset_.empty())
+        throw std::invalid_argument("Anvil export cannot yet include a density preset");
     if (config_.flat_features)
         throw std::invalid_argument("Anvil export cannot yet include a flat tree data pack");
     if (has_open_tick()) throw std::logic_error("cannot export an open command phase");
@@ -689,6 +724,8 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
 
 server::anvil::ImportReport import_from(const Config& config, const server::ServerData& data,
                                         const std::filesystem::path& source, bool substitute) {
+    if (!config.density_preset.empty())
+        throw std::invalid_argument("Anvil import cannot yet verify a density preset");
     if (config.flat_features)
         throw std::invalid_argument("Anvil import cannot yet verify a flat tree data pack");
     if (config.world.empty()) throw std::invalid_argument("import requires --world");

@@ -45,6 +45,8 @@ struct Config {
     ClientPack client_pack{};
     bool omit_pristine_columns{};
 
+    std::string density_preset{};
+
     void set(std::string_view key, const std::string& value);
     [[nodiscard]] const contracts::VersionBundle& bundle() const;
 };

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../../app/world.hpp"
 #include "../../support/check.hpp"
+#include "../../support/density_pack.hpp"
 #include "../../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -1665,6 +1666,183 @@ std::size_t terrain_files(const app::Config& c) {
         if (path.filename().string().starts_with("col-") && path.extension() == ".bin") ++count;
     }
     return count;
+}
+
+CIRCUIT_TEST("density worlds pin the pack and reconstruct untouched columns across a region seam and a restart") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.save();
+        auto c = app::parse_config(
+            "level-type=lab:hollow\ngenerate-structures=false\nlog-sync-ticks=1\nlevel-seed=7314\n"
+            "omit-pristine-columns=true\ngame-rule.spawnChunkRadius=0\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "world";
+        c.version = game;
+        constexpr BlockPos seam{511, 47, -1}, east{512, 47, -1};
+        const auto column = [](World& w, BlockPos p) {
+            for (int y = -64; y <= 319; ++y) {
+                p.y = y;
+                const bool solid = y < 48 && !(y >= -23 && y < -7) && !(y >= 12 && y <= 20);
+                require(w.engine().block(level, p) == (solid ? blocks::stone() : blocks::air()), "exact signed layer");
+            }
+        };
+        WorldDump expected;
+        {
+            World w(c, World::Open::play);
+            require(w.spawn() == Vec3{.5, 48., .5}, "the first nonpositive surface cell is free");
+            w.commands().admit(ticket(1000, chunk_of(seam), 0)).value();
+            w.advance();
+            w.save(1100);
+            column(w, seam);
+            column(w, east);
+            require(terrain_files(c) == 0, "no unmodified column needs a body");
+            w.commands().admit(place(seam, blocks::air())).value();
+            w.advance();
+            w.save(1100);
+            require(terrain_files(c) == 1, "removing one surface block persists exactly one column");
+            w.commands().admit(ticket(1101, {-32, 1}, 0)).value();
+            w.advance();
+            expected = w.engine().dump();
+        }
+        auto implicit = c;
+        implicit.density_preset.clear();
+        {
+            World w(implicit, World::Open::existing);
+            require(w.engine().dump() == expected, "the replay of a new column uses the saved preset");
+            require(w.engine().block(level, seam) == blocks::air(), "an edited surface stays edited");
+            column(w, east);
+            column(w, {-512, 0, 16});
+            require(refuses_start([&] { (void)w.export_to(tmp.path / "export"); }) &&
+                    !std::filesystem::exists(tmp.path / "export"), "cannot export a compiled column as a flat generator");
+        }
+        storage::PosixFilesystem fs;
+        const auto before = fs.read_file(c.world / "manifest").value();
+        auto bad = c;
+        bad.density_preset = "lab:other";
+        require(refuses_start([&] { World w(bad, World::Open::play); }), "cannot swap presets on restart");
+        bad = implicit;
+        bad.packs.packs.clear();
+        require(refuses_start([&] { World w(bad, World::Open::play); }), "cannot reopen without the original pack");
+        pack.replace(pack.shape, R"("argument":48)", R"("argument":47)");
+        pack.save();
+        require(refuses_start([&] { World w(c, World::Open::play); }), "do not apply changed terrain before replay");
+        pack.replace(pack.shape, R"("argument":47)", R"("argument":48)");
+        pack.files[pack.shape] += " ";
+        pack.save();
+        require(refuses_start([&] { World w(implicit, World::Open::play); }) &&
+                fs.read_file(c.world / "manifest").value() == before, "even a byte-only pack change cannot republish");
+        pack.files[pack.shape].pop_back();
+        pack.save();
+        World w(c, World::Open::existing);
+        require(w.engine().dump() == expected, "original data restores the untouched history");
+    }
+}
+
+CIRCUIT_TEST("density world selection refuses conflicts and unsupported spatial graphs before any checkpoint") {
+    for (auto extra : {"floor-y=-64", "level-type=lab:other", "level-type=minecraft:flat", "generate-structures=true",
+                       "generator-settings={}", "builtin-pack=trade_rebalance"}) {
+        require(refuses_start([&] {
+            (void)app::parse_config(std::string("level-type=lab:hollow\ndata-pack=sample\n") + extra + "\n").bundle();
+        }), extra);
+    }
+    for (auto id : {"lab:hollow", ":hollow", "minecraft:overworld", "hollow", "test:../escape"})
+        require(refuses_start([&] { (void)app::parse_config(std::string("level-type=") + id + "\n").bundle(); }),
+                "valid custom preset name and pack required");
+    Temp tmp;
+    DensityPack pack;
+    auto c = app::parse_config("data-pack=" + pack.root.string() + "\nlevel-type=lab:hollow\n");
+    c.world = tmp.path / "world";
+    pack.replace(pack.gradient, "minecraft:y_clamped_gradient", "minecraft:noise");
+    pack.save();
+    require(refuses_start([&] { World w(c, World::Open::play); }) && !std::filesystem::exists(c.world / "manifest"),
+            "no fallback to a flat world on an unsupported function");
+}
+
+CIRCUIT_TEST("density worlds recover multiple original surface materials without overwriting a modified column") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.replace(pack.settings, R"({"type":"minecraft:sequence","sequence":[]})",
+                     R"({"type":"minecraft:condition",
+                         "if_true":{"type":"minecraft:stone_depth","surface_type":"floor","offset":0,
+                                    "add_surface_depth":false,"secondary_depth_range":0},
+                         "then_run":{"type":"minecraft:block","result_state":{"Name":"minecraft:granite"}}})");
+        pack.save();
+        auto c = app::parse_config(
+            "level-type=lab:hollow\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\nlevel-seed=-423189\n"
+            "omit-pristine-columns=true\ndata-pack=" + pack.root.string() + "\n");
+        c.version = game;
+        c.world = tmp.path / "terrain";
+        constexpr BlockPos edge{-513, 47, -1};
+        const auto observe = [&](World& w, int x, bool broken) {
+            for (int y : {-64, -25, -24, -23, -7, 10, 11, 12, 21, 46, 47, 48}) {
+                const bool top = y == -24 || y == 11 || y == 47;
+                const bool air = y == -23 || y == 12 || y == 48 || (y == 47 && broken);
+                const auto expected = air ? blocks::air() : top ? registry_block("granite") : blocks::stone();
+                require(w.engine().block(level, {x, y, -1}) == expected, "same ceiling, cavity and floor boundaries");
+            }
+        };
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(ticket(1000, chunk_of(edge), 0)).value();
+            w.advance();
+            observe(w, edge.x, false);
+            observe(w, edge.x + 1, false);
+            w.save(1100);
+            require(terrain_files(c) == 0, "original surface stays shared");
+            w.commands().admit(place(edge, blocks::air())).value();
+            w.advance();
+            w.save(1101);
+            require(terrain_files(c) == 1, "only the missing surface cell needs an individual column");
+        }
+        c.density_preset.clear();
+        World again(c, World::Open::existing);
+        observe(again, edge.x, true);
+        observe(again, edge.x + 1, false);
+    }
+}
+
+CIRCUIT_TEST("density metadata rejects corrupt names, incompatible prefixes and a different spawn without publication") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        DensityPack pack;
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\ngame-rule.spawnChunkRadius=0\ndata-pack=" +
+                                   pack.root.string() + "\n");
+        c.version = game;
+        storage::PosixFilesystem fs;
+        for (int variant = 0; variant != 8; ++variant) {
+            Temp tmp;
+            c.world = tmp.path;
+            { World initial(c, World::Open::play); }
+            {
+                storage::WorldDirectory dir(fs, c.world, c.version, std::string(c.bundle().rules->id));
+                auto saved = dir.recover().value().value().checkpoint;
+                auto& bytes = saved.extras.at("circuit:server");
+                protocol::Writer prefix;
+                prefix.varint(14).string("lab:hollow", 256);
+                const auto header = prefix.take();
+                const auto offset = header.size();
+                require(bytes.size() >= offset + 17 && std::ranges::equal(header, std::span(bytes).first(offset)) &&
+                        bytes[offset] == std::byte{5}, "the original saved preset wraps a version 5 column");
+                switch (variant) {
+                case 0: bytes.resize(1); break;
+                case 1: bytes.resize(offset); break;
+                case 2: bytes[2] = std::byte{'/'}; break;
+                case 3: bytes[2] = std::byte{'x'}; break;
+                case 4: bytes[offset] = std::byte{13}; break;
+                case 5: bytes[offset] = std::byte{14}; break;
+                case 6: bytes[offset + 8] = std::byte{1}; break;
+                case 7: bytes.push_back(std::byte{}); break;
+                }
+                dir.checkpoint_columns(std::move(saved)).value();
+            }
+            const auto manifest = fs.read_file(c.world / "manifest").value();
+            auto implicit = c;
+            implicit.density_preset.clear();
+            require(refuses_start([&] { World invalid(implicit, World::Open::play); }) &&
+                    fs.read_file(c.world / "manifest").value() == manifest, "a malformed preset cannot publish a new save");
+        }
+    }
 }
 
 CIRCUIT_TEST("omitting pristine columns requires explicit selection and changes no generation settings") {
