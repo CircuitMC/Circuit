@@ -208,7 +208,7 @@ struct ItemPayload {
     ItemStack stack;
     std::int32_t age{}, health{item_health}, fire{};
     std::uint16_t pickup_delay{};
-    bool command_summon{};
+    bool command_summon{}, no_gravity{};
     ItemRotation rotation{};
     ItemPortalState portal{};
 
@@ -306,6 +306,7 @@ struct EntityFields {
     std::optional<AnimalPayload> animal{};
     bool command_summon{};
     ItemPortalState item_portal{};
+    bool item_no_gravity{};
     bool operator==(const EntityFields&) const = default;
 };
 
@@ -345,6 +346,7 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool matches_kind() const noexcept { return payload_.index() + 1 == static_cast<unsigned>(kind); }
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
+        if (gravity_free_item()) return false;
         return matches_kind() && !has_cow_activity() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
                                   (contracts::has_player_rules(rules) && animal_species(kind)));
     }
@@ -354,10 +356,16 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool has_item_portal_state() const noexcept {
         return kind == EntityKind::item && matches_kind() && item().portal.active();
     }
+    [[nodiscard]] bool gravity_free_item() const noexcept {
+        return kind == EntityKind::item && matches_kind() && item().no_gravity;
+    }
     [[nodiscard]] bool command_summoned_item() const noexcept {
         return kind == EntityKind::item && matches_kind() && item().command_summon;
     }
     [[nodiscard]] bool supports_item_origin(const contracts::VersionBundle& bundle) const noexcept {
+        if (gravity_free_item())
+            return (bundle.protocol == 769 || bundle.protocol == 772) &&
+                   bundle.rules && bundle.rules->id == contracts::portal_rules;
         return !command_summoned_item() || ((bundle.protocol == 769 || bundle.protocol == 772) &&
                                            bundle.rules && contracts::has_player_rules(bundle.rules->id));
     }
@@ -413,7 +421,8 @@ inline constexpr std::array<std::string_view, 10> boat_types{"minecraft:oak_boat
 
 // `unloaded`: saved with its chunk, which may load it again (entity_loaded).
 enum class RemovalReason : std::uint8_t {
-    despawned = 1, fell_out_of_world = 2, picked_up = 3, command = 4, merged = 5, unloaded = 6, exploded = 7, hurt = 8 // out of health (cacti)
+    despawned = 1, fell_out_of_world = 2, picked_up = 3, command = 4, merged = 5, unloaded = 6, exploded = 7, hurt = 8,
+    changed_dimension = 9
 };
 
 // A player's inventory in the simulation: the slots of the player's own window

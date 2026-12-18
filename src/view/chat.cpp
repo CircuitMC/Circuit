@@ -1,16 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
-#include <algorithm>
+#include "command_error.hpp"
 #include <chrono>
 
 namespace circuit::view {
-namespace {
-bool illegal_chat_text(std::string_view text) {
-    // The wire reader already checked UTF-8 and the UTF-16 length.
-    return text.contains("\xc2\xa7") ||
-           std::ranges::any_of(text, [](unsigned char c) { return c < 32 || c == 127; });
-}
-} // namespace
 
 bool Sessions::chat(Player& sender, const server::Intent& intent, net::Outbox& out) {
     using protocol::nbt::Tag;
@@ -27,7 +20,7 @@ bool Sessions::chat(Player& sender, const server::Intent& intent, net::Outbox& o
     // Commands retain the existing permission and dispatch path.
     if (!message) return false;
     const auto id = sender.id;
-    if (illegal_chat_text(message->text)) {
+    if (command_feedback::illegal_chat_text(message->text)) {
         out.kick(id, "translate:multiplayer.disconnect.illegal_characters");
         leave(id, out);
         return true;

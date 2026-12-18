@@ -591,6 +591,7 @@ std::string removal_reason(std::uint64_t reason) {
     case gameplay::RemovalReason::merged:
     case gameplay::RemovalReason::exploded:
     case gameplay::RemovalReason::hurt: return "discarded";
+    case gameplay::RemovalReason::changed_dimension: return "changed_dimension";
     case gameplay::RemovalReason::command: return "killed";
     case gameplay::RemovalReason::unloaded: return "unloaded_to_chunk";
     }

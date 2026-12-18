@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "functions.hpp"
+#include "structure_template.hpp"
 #include <circuit/data/packs.hpp>
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/trace_format.hpp>
@@ -24,6 +25,9 @@ using Words = std::vector<std::string_view>;
 // Additional resource limits for operator-supplied command programs.
 constexpr std::size_t max_depth = 32, max_steps = 4096, max_source_steps = 65536;
 constexpr std::size_t max_writes = 32768;
+// Parse each external file at most once, including malformed resources.
+// Bound the decoded index independently of the compressed pack limit.
+constexpr std::size_t max_templates = 64, max_template_cells = 4 * max_writes;
 // A command remains one instruction. Bound its straight-line work and
 // storage separately, retaining the original two-modifier source budget.
 constexpr std::size_t max_modifiers = 16, max_source_modifiers = max_source_steps * 2;
@@ -165,6 +169,51 @@ std::optional<std::string> function_name(std::string_view id) {
     return result;
 }
 
+using Templates = std::map<std::string, PreparedTemplate>;
+
+struct TemplatePlacement {
+    // The immutable index owns both the program and the referenced map node.
+    const PreparedTemplate* model;
+    Position origin{{0, true}, {0, true}, {0, true}};
+    TemplateRotation turn{};
+    TemplateMirror mirror{};
+};
+
+std::expected<TemplatePlacement, std::string_view> parse_template(
+    std::span<const std::string_view> args, const VersionBundle& bundle, const Templates& models) {
+    if ((args.size() != 3 && (args.size() < 6 || args.size() > 10)) || args[1] != "template")
+        return std::unexpected("expected template, name and optional placement arguments");
+    const auto name = function_name(args[2]);
+    const auto model = name ? models.find(*name) : models.end();
+    if (model == models.end()) return std::unexpected("unknown or unsupported external template");
+    TemplatePlacement op{&model->second};
+    if (args.size() >= 6 && !op.origin.parse(args.subspan(3, 3), bundle))
+        return std::unexpected("invalid template coordinates");
+    if (args.size() >= 7) {
+        if (args[6] == "clockwise_90") op.turn = TemplateRotation::clockwise_90;
+        else if (args[6] == "180") op.turn = TemplateRotation::clockwise_180;
+        else if (args[6] == "counterclockwise_90") op.turn = TemplateRotation::counterclockwise_90;
+        else if (args[6] != "none") return std::unexpected("invalid template rotation");
+    }
+    if (args.size() >= 8) {
+        if (args[7] == "front_back") op.mirror = TemplateMirror::front_back;
+        else if (args[7] == "left_right") op.mirror = TemplateMirror::left_right;
+        else if (args[7] != "none") return std::unexpected("invalid template mirror");
+    }
+    // Full integrity uses no random decisions. Check the spelling exactly so
+    // a rounded input below one cannot turn into an unconditional placement.
+    if (args.size() >= 9 && args[8] != "1" &&
+        (!args[8].starts_with("1.") || args[8].find_first_not_of('0', 2) != std::string_view::npos))
+        return std::unexpected("only full template integrity is supported");
+    if (args.size() == 10) {
+        std::int64_t seed;
+        const auto end = args[9].data() + args[9].size();
+        const auto parsed = std::from_chars(args[9].data(), end, seed);
+        if (parsed.ec != std::errc{} || parsed.ptr != end) return std::unexpected("invalid template seed");
+    }
+    return op;
+}
+
 struct Condition {
     Position pos;
     // A loaded-position check, block predicate or dimension name.
@@ -176,11 +225,11 @@ using Ids = std::map<std::string, std::size_t>;
 struct Step {
     std::vector<std::variant<Position, Condition>> modifiers;
     // A terminal test, a placement, a function index or a calendar command.
-    std::variant<std::monostate, Placement, std::size_t, Calendar> action;
+    std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement> action;
 };
 
 std::expected<Step, std::string_view> parse_step(std::string_view text, std::span<const std::string_view> args,
-                                                const VersionBundle& bundle, const Ids& ids) {
+                                                const VersionBundle& bundle, const Ids& ids, const Templates& models) {
     Step step;
     if (args.empty()) return std::unexpected("empty command");
     if (args.front() == "execute") {
@@ -242,6 +291,10 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         const auto found = name ? ids.find(*name) : ids.end();
         if (found == ids.end()) return std::unexpected("references an unknown function");
         step.action = found->second;
+    } else if (args.front() == "place") {
+        const auto op = parse_template(args, bundle, models);
+        if (!op) return std::unexpected(op.error());
+        step.action = *op;
     } else if (args.front() == "time" || args.front() == "weather") {
         // Keep empty arguments so malformed separators are never hidden by
         // the tokenization of outer modifiers.
@@ -296,6 +349,7 @@ struct Functions::Index {
     std::int32_t protocol{};
     std::string rules, fingerprint;
     Ids ids;
+    Templates models;
     std::vector<Program> programs;
     std::vector<std::string> notes;
     std::size_t available{}, tags{};
@@ -303,12 +357,37 @@ struct Functions::Index {
 
 Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks& packs) {
     const auto* sources = packs.resources("function");
+    const auto* templates = packs.resources("structure");
     const auto tags = packs.tags().find("function");
-    if (!sources && tags == packs.tags().end()) return {};
+    if (!sources && !templates && tags == packs.tags().end()) return {};
     auto index = std::make_shared<Index>();
     index->protocol = bundle.protocol;
     index->rules = bundle.rules ? bundle.rules->id : std::string_view{};
     index->fingerprint = packs.fingerprint();
+    if (templates) {
+        std::size_t attempts{}, cells{};
+        for (const auto& [name, bytes] : *templates) {
+            if (++attempts > max_templates) {
+                index->notes.emplace_back("external template count limit exceeded");
+                break;
+            }
+            if (!function_name(name)) {
+                index->notes.emplace_back("ignored invalid template resource path");
+                continue;
+            }
+            auto model = prepare_template(bundle, bytes);
+            if (!model) {
+                index->notes.push_back(std::format("template {} disabled ({})", name, model.error()));
+                continue;
+            }
+            if (model->cell_count() > max_template_cells - cells) {
+                index->notes.push_back(std::format("template {} exceeds the decoded cell limit", name));
+                continue;
+            }
+            cells += model->cell_count();
+            index->models.emplace(name, std::move(*model));
+        }
+    }
     if (sources) {
         for (const auto& [name, source] : *sources) {
             if (!function_name(name)) {
@@ -382,7 +461,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 break;
             }
             --budget;
-            auto step = parse_step(text, words, bundle, index->ids);
+            auto step = parse_step(text, words, bundle, index->ids, index->models);
             if (!step) {
                 program.reject(line, step.error());
                 break;
@@ -482,7 +561,7 @@ struct Plan {
     std::int32_t fill_limit;
     std::int64_t day_time;
     CommandReport report{};
-    std::vector<std::variant<Box, SetDayTime, SetWeather>> changes{};
+    std::vector<std::variant<Box, SetDayTime, SetWeather, std::vector<SetBlock>>> changes{};
     std::optional<bool> current{};
     using Reply = CommandReport::Reply;
 
@@ -508,6 +587,38 @@ struct Plan {
         const auto hit = matches(source, *actual, std::get<evidence::StateSpec>(guard.target));
         if (!hit) return std::unexpected("Block test requires a known state.");
         return *hit != guard.unless;
+    }
+
+    std::expected<void, std::string> place(const TemplatePlacement& op, Frame frame) {
+        const auto count = op.model->cell_count();
+        if (count > max_writes - report.writes || std::cmp_greater(count, fill_limit))
+            return std::unexpected("Template block limit exceeded.");
+        if (frame.uncertain & op.origin.relative_axes()) return std::unexpected("Wait for the player's accepted position.");
+        const auto level = source.level;
+        auto at = frame.origin;
+        if (!op.origin.resolve(at, source.bundle.shape(level))) return std::unexpected("Invalid template origin.");
+        const auto far = op.model->far_corner(source.bundle, level, at, op.turn, op.mirror);
+        if (!far) return std::unexpected("Template crosses the world boundary.");
+        if (!current) current = readable(source, queue);
+        if (!*current) return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+        // Earlier writes in this plan cannot change column availability.
+        // Check the whole transformed extent, even a sparse or void edge.
+        const auto first = chunk_of(at), last = chunk_of(*far);
+        for (auto z = std::min(first.z, last.z); z <= std::max(first.z, last.z); ++z) {
+            for (auto x = std::min(first.x, last.x); x <= std::max(first.x, last.x); ++x) {
+                const BlockPos sample{std::max(x * 16, std::min(at.x, far->x)), at.y,
+                                      std::max(z * 16, std::min(at.z, far->z))};
+                const auto block = source.engine.block(level, sample);
+                if (!block || *block == gameplay::BlockState::unloaded_sentinel())
+                    return std::unexpected("Template requires all covered columns to be loaded.");
+            }
+        }
+        auto writes = op.model->place(source.bundle, level, at, op.turn, op.mirror);
+        if (!writes) return std::unexpected(writes.error());
+        changes.emplace_back(std::move(*writes));
+        report.writes += count;
+        report.admissions += count;
+        return {};
     }
 
     std::expected<void, std::string> collect(const Step& step, Frame frame, bool top) {
@@ -546,6 +657,9 @@ struct Plan {
             changes.emplace_back(*box);
             report.writes += box->volume;
             report.admissions += box->volume;
+        } else if (const auto* op = std::get_if<TemplatePlacement>(&step.action)) {
+            if (top) report.reply = Reply::placement;
+            return place(*op, frame);
         } else if (const auto* calendar = std::get_if<Calendar>(&step.action)) {
             if (source.level != DimensionId::overworld) return std::unexpected("Calendar requires the overworld.");
             if (report.clocks.size() == 64) return std::unexpected("Calendar command limit exceeded.");
@@ -569,6 +683,9 @@ struct Plan {
         for (const auto& change : changes) {
             if (const auto* box = std::get_if<Box>(&change)) {
                 if (!box->enqueue(target, has_player_rules(source.bundle.rules->id), source.level)) return false;
+            } else if (const auto* writes = std::get_if<std::vector<SetBlock>>(&change)) {
+                for (const auto& write : *writes)
+                    if (!target.admit(write, source.level)) return false;
             } else if (const auto* time = std::get_if<SetDayTime>(&change)) {
                 if (!target.admit(*time)) return false;
             } else if (!target.admit(std::get<SetWeather>(change))) return false;
@@ -582,8 +699,8 @@ std::expected<CommandReport, std::string> Functions::execute(
     std::string_view command, const CommandSource& source, CommandQueue& queue) const {
     if (command.size() > 1024) return std::unexpected("Command too long.");
     const auto words = command_words(command);
-    if (words.empty() || (words.front() != "function" && words.front() != "execute"))
-        return std::unexpected("Expected function or execute.");
+    if (words.empty() || (words.front() != "function" && words.front() != "execute" && words.front() != "place"))
+        return std::unexpected("Expected function, execute or place template.");
     if (!valid_dimension(static_cast<std::uint8_t>(source.level))) return std::unexpected("Unknown execution dimension.");
     const auto& bundle = source.bundle;
     if (!bundle.rules || (index_ && (index_->rules != bundle.rules->id || index_->protocol != bundle.protocol ||
@@ -591,7 +708,7 @@ std::expected<CommandReport, std::string> Functions::execute(
         return std::unexpected("Function data does not match the active world.");
     const Index empty;
     const auto& index = index_ ? *index_ : empty;
-    const auto root = parse_step(command, words, bundle, index.ids);
+    const auto root = parse_step(command, words, bundle, index.ids, index.models);
     if (!root) return std::unexpected(std::format("Invalid command ({}).", root.error()));
     std::size_t work = 1;
     if (const auto* call = std::get_if<std::size_t>(&root->action)) {

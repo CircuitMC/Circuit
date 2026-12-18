@@ -174,6 +174,7 @@ private:
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
     bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
+    void component_command(Player&, std::string_view, net::Outbox&);
     [[nodiscard]] Player* command_target(Player& sender, std::string_view name);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
     void avatar_prepare(Player&, const runtime::Engine&);

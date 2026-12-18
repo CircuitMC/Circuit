@@ -255,6 +255,92 @@ CIRCUIT_TEST("operator item summons distinguish zero counters and explicit count
     reject([](auto& v) { v.age = -32769; });
 }
 
+CIRCUIT_TEST("gravity-free item records share the command layout without changing historical drops") {
+    for (bool timers : {false, true}) {
+        SpawnItem item{{}, {1., -1., 0.125}, {1, 1}, 0, 0, true};
+        if (timers) {
+            item.pickup_delay = 32767;
+            item.age = -32768;
+        }
+        auto bytes = record(63, {});
+        bytes.resize(85);
+        bytes[52] = bytes[60] = std::byte{0xf0};
+        bytes[53] = bytes[69] = std::byte{0x3f};
+        bytes[61] = std::byte{0xbf};
+        bytes[68] = std::byte{0xc0};
+        bytes[70] = bytes[72] = std::byte{1};
+        if (timers) {
+            bytes[79] = bytes[83] = bytes[84] = std::byte{0xff};
+            bytes[80] = std::byte{0x7f};
+            bytes[82] = std::byte{0x80};
+        }
+        check_bytes(item, bytes);
+        const TickInput old{1, {{1, item}}};
+        item.no_gravity = true;
+        const TickInput input{1, {{1, item}}};
+        bytes.at(20) = std::byte{70};
+        require(encode_tick_input(input) == bytes && decode_tick_input(bytes) == input, "only the tag changes");
+        require(encode_tick_input(input, {.max_bytes = 85}) == bytes &&
+                encode_tick_input(input, {.max_bytes = 84}) == std::unexpected(ErrorCode::record_too_large),
+                "both counters remain mandatory");
+        for (std::size_t n = 0; n < bytes.size(); ++n)
+            require(!decode_tick_input(std::span(bytes).first(n)), "truncated command");
+        require(!decode_tick_input(bytes, {}, true, true, true, false) && !decode_tick_input(bytes, {}, false) &&
+                !decode_tick_input(bytes, {}, true, false) && !decode_tick_input(bytes, {}, true, true, false),
+                "earlier tick formats reject tag 70");
+        const TickInput mixed{1, {{1, old.commands[0].body}, {2, item, DimensionId::the_end}, {3, old.commands[0].body}}};
+        require(decode_tick_input(encode_tick_input(mixed)) == mixed, "neither direction shifts the next record");
+        for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+            for (auto rules : {portal_rules, player_rules, identity_rules, (*BundleRegistry::select_for_simulation(id))->rules->id}) {
+                const auto& bundle = **BundleRegistry::select_for_replay(id, rules);
+                ReplayLog log{id, std::string(rules), 17, {input}, std::string(bundle.rules->block_registry)};
+                if (rules != portal_rules) {
+                    require(encode_replay(log) == std::unexpected(ErrorCode::rules_mismatch) &&
+                            check_replay_rules(log, bundle) == std::unexpected(ErrorCode::unsupported) &&
+                            !supports_extensions(mixed.commands, rules), "no older history can carry this command");
+                    if (rules != player_rules) continue;
+                }
+                log.ticks = {old};
+                auto expected = encode_replay(log).value();
+                require(expected.at(4) == std::byte{25} && expected.at(expected.size() - bytes.size() + 20) == std::byte{63},
+                        "both player histories retain the ordinary summon");
+                expected[expected.size() - bytes.size() + 20] = std::byte{70};
+                log.ticks = {input};
+                if (rules == portal_rules) {
+                    require(encode_replay(log) == expected && decode_replay(expected) == log, "v15 retains tag 70");
+                } else {
+                    require(decode_replay(expected) == std::unexpected(ErrorCode::rules_mismatch),
+                            "changing only the tag cannot smuggle a new input into an older history");
+                }
+            }
+        }
+        bytes[72] = std::byte{65};
+        require(!decode_tick_input(bytes), "stack size validation is shared with tag 63");
+        bytes[72] = std::byte{1};
+        bytes[46] = std::byte{1};
+        require(!decode_tick_input(bytes), "out-of-range launch is still invalid");
+        bytes[46] = std::byte{};
+        bytes[80] = std::byte{0x80};
+        require(!decode_tick_input(bytes), "out-of-range pickup delay");
+        bytes[80] = std::byte{};
+        bytes.push_back(std::byte{1});
+        require(!decode_tick_input(bytes), "there is no extra gravity byte");
+        item.command_summon = false;
+        malformed(item);
+    }
+}
+
+CIRCUIT_TEST("gravity-free summons are recordable before gameplay activation but cannot run") {
+    const SpawnItem item{{}, {}, {1, 1}, 0, 0, true, true};
+    const TickInput input{1, {{1, item}}};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const ReplayLog log{id, std::string(portal_rules), 17, {input}, std::string(bundle.rules->block_registry)};
+        require(decode_replay(encode_replay(log).value()) == log && !supports_extensions(input.commands, portal_rules) &&
+                check_replay_rules(log, bundle) == std::unexpected(ErrorCode::unsupported), "inactive execution guard");
+    }
+}
+
 CIRCUIT_TEST("reserved command placement reuses direct set bytes and the optional generation") {
     const std::array<std::optional<Generation>, 4> generations{
         std::nullopt, Generation{0}, Generation{0x08070605}, Generation{UINT32_MAX}};

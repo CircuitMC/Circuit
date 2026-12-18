@@ -19,6 +19,18 @@ struct ScoreReply {
     std::vector<std::pair<std::string, std::int32_t>> scores{};
 };
 
+struct ScoreQuery {
+    enum Kind { objectives, holders, holder_scores, get } kind{};
+    std::string holder{}, objective{};
+};
+
+using ScoreRequest = std::variant<contracts::ScoreMutation, ScoreQuery>;
+
+// Admission resolves borrowed names once and owns both operands.
+// Query results are sampled from the corresponding committed prefix.
+[[nodiscard]] std::expected<ScoreRequest, ScoreError> parse_score_command(std::string_view command, ScoreSource source);
+[[nodiscard]] std::expected<ScoreReply, ScoreError> score_query(const Scoreboard& board, const ScoreQuery& request);
+
 // Complete command text without a leading slash. Only a single literal holder
 // or an explicit player source via @s is accepted. No wildcard expansion.
 [[nodiscard]] std::expected<ScoreReply, ScoreError> run_score_command(

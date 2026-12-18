@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cow_pairing.hpp"
+#include <set>
 
 namespace circuit::gameplay::animal {
 namespace {
@@ -23,13 +24,11 @@ double distance_squared(const Cow& a, const Cow& b) {
     const auto dz = a.position.z - b.position.z;
     return dx * dx + dz * dz;
 }
-} // namespace
 
 std::expected<Pairing, PairingError>
-pair_cow(const Cow& cow, std::span<const Cow> others, std::optional<Courtship> prior, CowTurn turn) noexcept {
+select_partner(const Cow& cow, std::span<const Cow> others, std::optional<Courtship> prior, CowTurn turn) noexcept {
     if (!valid_cow(cow)) return std::unexpected(PairingError::invalid_cow);
     if (conflicting(cow)) return std::unexpected(PairingError::conflicting_counters);
-    if (others.size() > 2) return std::unexpected(PairingError::unsupported_group);
     if (others.size() == 2 && others.front().uuid == others.back().uuid)
         return std::unexpected(PairingError::duplicate_identity);
     if (prior && (prior->target == entity::Uuid{} || prior->target == cow.uuid || prior->elapsed > minimum_elapsed))
@@ -59,5 +58,23 @@ pair_cow(const Cow& cow, std::span<const Cow> others, std::optional<Courtship> p
         distance_squared(cow, *partner) >= birth_distance * birth_distance)
         return *prior;
     return Calving{cow.uuid, partner->uuid, cow.position, Timers{.age = -24000}, 6000, turn.do_mob_loot};
+}
+} // namespace
+
+std::expected<Pairing, PairingError>
+pair_cow(const Cow& cow, std::span<const Cow> others, std::optional<Courtship> prior, CowTurn turn) noexcept {
+    if (others.size() > 2) return std::unexpected(PairingError::unsupported_group);
+    return select_partner(cow, others, prior, turn);
+}
+
+std::expected<Pairing, PairingError>
+pair_herd(const Cow& cow, std::span<const Cow> others, std::optional<Courtship> prior, CowTurn turn) {
+    if (others.size() > 2) {
+        std::set<entity::Uuid> identities;
+        for (const auto& other : others) {
+            if (!identities.insert(other.uuid).second) return std::unexpected(PairingError::duplicate_identity);
+        }
+    }
+    return select_partner(cow, others, prior, turn);
 }
 } // namespace circuit::gameplay::animal

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/avatars.hpp>
+#include "../../src/gameplay/entity_turn.hpp"
 #include "oracle.hpp"
+#include "../../src/gameplay/item_travel.hpp"
 #ifdef CIRCUIT_BENCH_RESOURCES
 #include "../../tools/bench/resources.hpp"
 #endif
@@ -302,8 +304,13 @@ void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
     for (const auto& level : state.levels)
         for (const auto& e : level.entities) {
-            if (!e.has_active_kind(bundle_.rules->id)) bad("invalid or inactive entity kind");
-            if (e.has_item_portal_state()) bad("item portal state is not active");
+            if (!gameplay::detail::active_in_level(e, bundle_.rules->id, level.dimension)) bad("invalid or inactive entity kind");
+            if (e.has_cow_activity() && state.started > state.time) bad("future cow startup");
+            if (e.has_item_portal_state()) {
+                if (bundle_.rules->id != contracts::portal_rules) bad("item portal state is not active");
+                if (e.last_tick > state.time || (level.dimension != DimensionId::overworld &&
+                    (level.dimension != DimensionId::the_end || e.item().portal.pending))) bad("invalid item portal state");
+            }
         }
     if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle_.rules->id))) bad("player avatar");
     if (contracts::persistent_rules(bundle_.rules->id)) identities_.emplace(state);
@@ -404,7 +411,7 @@ void Oracle::restore(const WorldDump& state) {
                 bool adjacent = false;
                 for (auto d : contracts::horizontal_directions)
                     adjacent |= lv.chunks.contains(contracts::chunk_of(cell.relative(d)));
-                if (!adjacent || e.tick_count || e.returns) bad("entity in an unknown column");
+                if (!adjacent || e.tick_count || e.returns || e.has_item_portal_state()) bad("entity in an unknown column");
             }
             if (!entity_ids.insert(e.id).second) bad("duplicate entity id");
             // Only a reloaded column can have an entity waiting to return.
@@ -633,6 +640,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ctx_->begin_root(Phase::chunks, 0);
         tickets_.expire(time_, level);
         apply_levels(level);
+        if (level == DimensionId::the_end && !end_arrivals_.empty()) accept_end_arrivals();
         if (!loaded(level)) continue;
         // Idle: no players and no forced chunks for too long.
         const bool active = !at(level).presences.empty() || tickets_.keeps_active(level);
@@ -854,10 +862,38 @@ void Oracle::run_entities(DimensionId level) {
         const auto chunk = contracts::chunk_of(contracts::block_of(e.position));
         if (e.returns == 0 && entity_ticking(lv.simulation(chunk)) && lv.resumed(chunk, time_)) ids.push_back(id);
     }
+    std::uint64_t slot{};
     for (const auto id : ids) {
+        const gameplay::detail::EntityTurn turn{slot++, started_};
         ctx_->begin_root(Phase::entities, id.value);
-        run_entity(*ctx_, id);
+        if (const auto it = lv.entities.find(id);
+            it != lv.entities.end() && gameplay::detail::leaving_for_end(*ctx_, it->second)) {
+            if (end_arrivals_.empty()) gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
+            ctx_->record(TraceKind::entity_removed, contracts::block_of(it->second.position), id.value,
+                         static_cast<std::uint64_t>(RemovalReason::changed_dimension), 0);
+            end_arrivals_.push_back(std::move(it->second));
+            lv.entities.erase(it);
+        } else {
+            gameplay::detail::run_entity_turn(*ctx_, id, turn);
+        }
     }
+}
+
+void Oracle::accept_end_arrivals() {
+    constexpr auto target = DimensionId::the_end;
+    auto& world = at(target);
+    world.last_active = time_;
+    ctx_->begin_root(Phase::chunks, 1);
+    gameplay::detail::place_end_platform(*ctx_);
+    for (auto& traveller : end_arrivals_) {
+        gameplay::detail::end_arrival(traveller);
+        const auto id = traveller.id;
+        const auto [it, inserted] = world.entities.emplace(id, std::move(traveller));
+        if (!inserted) throw std::logic_error("oracle: duplicate traveller");
+        appearances_.emplace(std::pair{target, id}, it->second);
+        gameplay::detail::record_arrival(*ctx_, it->second);
+    }
+    end_arrivals_.clear();
 }
 
 void Oracle::run_block_entities(DimensionId level) {

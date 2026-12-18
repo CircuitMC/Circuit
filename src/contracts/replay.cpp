@@ -170,7 +170,8 @@ private:
 // Tags from 49 onward require player histories. Reserved tags 59, 60 and 61
 // encode an animal, a use with a wear stream and a break with a wear stream.
 // Reserved tag 62 is command placement with the same payload as direct set (0).
-// Tag 63 is a command-summoned item. It includes both counters even if zero.
+// Tags 63 and 70 are command-summoned items with both counters even if zero.
+// Tag 70 alone disables gravity. The payload is identical to tag 63.
 // Tags 64 and 65 identify the player, the current simulation ID and the hand.
 // They distinguish bucket use from feeding even when the held item changes.
 std::uint8_t tag_of(const CommandBody& body) {
@@ -187,7 +188,8 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerFeedAnimal>(body)) return 65;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
     if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream) return 61;
-    if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon) return 63;
+    if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon)
+        return item->no_gravity ? 70 : 63;
     if (const auto* set = std::get_if<SetBlock>(&body); set && set->command_placement) return 62;
     if (const auto* wear = std::get_if<WearArmor>(&body); wear && wear->spared != std::array<std::int32_t, 4>{}) return 48;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->spared) return 47;
@@ -995,9 +997,10 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = b;
         return true;
     }
-    case 22: case 63: {
+    case 22: case 63: case 70: {
         SpawnItem b;
-        b.command_summon = tag == 63;
+        b.command_summon = tag != 22;
+        b.no_gravity = tag == 70;
         if (!r.vec(b.position) || !r.vec(b.velocity) || !r.stack(b.stack) || !r.get(b.pickup_delay) || !r.get(b.age)) return false;
         if (tag == 22 && b.pickup_delay == 0 && b.age == 0) return false; // written as tag 3
         c.body = b;
@@ -1042,9 +1045,10 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
             if (!valid_dimension(static_cast<std::uint8_t>(c.dimension))) return std::unexpected(ErrorCode::malformed_record);
             if (const auto* p = std::get_if<PlayerPresence>(&c.body); p && !has_player_rules(log.rules_id) &&
                 (p->held > 8 || !finite(p->position))) return std::unexpected(ErrorCode::malformed_record);
-            if (tag_of(c.body) >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
+            const auto tag = tag_of(c.body);
+            if (tag >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
             if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
-            if (tag_of(c.body) == 69 && log.rules_id != portal_rules) return std::unexpected(ErrorCode::rules_mismatch);
+            if ((tag == 69 || tag == 70) && log.rules_id != portal_rules) return std::unexpected(ErrorCode::rules_mismatch);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;
         }

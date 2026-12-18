@@ -143,4 +143,52 @@ CIRCUIT_TEST("controlled turns refuse contradictory states and cannot silently r
     require(!plan_cow_turn(malformed, peers, 0, false), "the controlled profile cannot discard momentum");
     require(self.animal().activity.target == other.uuid && self.animal().timers.in_love == 599, "all proposals leave inputs intact");
 }
+
+CIRCUIT_TEST("controlled cows commit a single birth with the locked peer anywhere in the herd") {
+    auto actor = cow(1, 0, true);
+    auto far = cow(2, -6, true);
+    auto next = cow(3, 4, false);
+    auto mate = cow(4, 2, false);
+    auto late = cow(5, -3, true);
+    std::array<const Entity*, 4> peers{&far, &next, &mate, &late};
+    auto plan = plan_cow_turn(actor, peers, 1, true).value();
+    require(!plan.birth && plan.after.activity.target == mate.uuid && plan.after.timers.in_love == 599,
+            "nearest mate after two other peers");
+    actor.animal() = plan.after;
+    actor.animal().activity.elapsed = 56;
+    actor.animal().activity.next = CowDecision::evaluate;
+    mate.id = {81};
+    late.position.x = -1;
+    const auto birth = plan_cow_turn(actor, peers, 1, true).value();
+    require(birth.birth && birth.birth->orb && birth.birth->partner == mate.id &&
+            birth.birth->partner_after.timers.age == 6000 && birth.after.timers.age == 5999,
+            "late closer arrival leaves one birth with the rekeyed mate");
+    require(actor.animal().timers.in_love == 599 && mate.animal().timers.in_love == 600 &&
+            late.animal().timers.in_love == 600 && !late.animal().timers.age,
+            "planning changes neither parents nor bypassed peers");
+}
+
+CIRCUIT_TEST("controlled cows reject malformed late peers before producing a birth") {
+    auto actor = cow(1, 0, true);
+    auto mate = cow(2, 1, true);
+    auto another = cow(3, 2, false);
+    auto last = cow(4, -4, false);
+    actor.animal().activity.target = mate.uuid;
+    actor.animal().activity.elapsed = 57;
+    actor.animal().activity.next = CowDecision::evaluate;
+    std::array<const Entity*, 3> peers{&mate, &another, &last};
+    auto check = [&](CowError expected) {
+        auto answer = plan_cow_turn(actor, peers, 0, true);
+        require(!answer && answer.error() == expected, "late invalid candidate rejected");
+    };
+    last.id = another.id;
+    check(CowError::duplicate);
+    last.id = {4};
+    last.uuid = another.uuid;
+    check(CowError::duplicate);
+    peers.back() = nullptr;
+    check(CowError::invalid);
+    require(actor.animal().activity.elapsed == 57 && actor.animal().timers.in_love == 600 &&
+            mate.animal().timers.in_love == 600, "failed selection is side-effect free");
+}
 } // namespace

@@ -53,6 +53,12 @@ Tag suggestion(std::string_view input, std::size_t cursor, bool modern) {
 }
 } // namespace
 
+bool illegal_chat_text(std::string_view text) {
+    // The wire reader already checked UTF-8 and the UTF-16 length.
+    return text.contains("\xc2\xa7") ||
+           std::ranges::any_of(text, [](unsigned char c) { return c < 32 || c == 127; });
+}
+
 Diagnostic diagnostic(std::string_view command, const CommandError& error, bool modern) {
     auto reason = Tag::compound();
     if (const auto* args = error.reason.find("with")) reason.set("with", *args);

@@ -1,0 +1,201 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/gameplay/animal_contact.hpp>
+#include <circuit/runtime/strict.hpp>
+
+namespace {
+using namespace circuit::test;
+namespace rt = circuit::runtime;
+constexpr auto primary = DimensionId::overworld;
+using animal::CowOrigin;
+using animal::CowDecision;
+using circuit::entity::Uuid;
+
+struct Pasture {
+    const VersionBundle& bundle;
+    std::unique_ptr<rt::Engine> strict, oracle;
+    Admissions admit;
+
+    explicit Pasture(std::string_view game) : bundle(*BundleRegistry::select_for_replay(game, portal_rules).value()) {
+        WorldDump seed;
+        seed.entity_namespace = Uuid{11, 79};
+        seed.next_entity_id = 1;
+        open(seed);
+    }
+    void open(const WorldDump& state) {
+        strict = rt::strict_engine_factory()(bundle, 41, {}, &state);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, {}, &state);
+        require(strict->dump() == oracle->dump(), "identical restored cows and tickets");
+    }
+    WorldDump step(std::vector<CommandBody> commands = {}) {
+        const auto list = admit(std::move(commands));
+        strict->advance(list);
+        oracle->advance(list);
+        auto now = strict->dump();
+        const auto other = oracle->dump();
+        require(now == other && digest(now) == digest(other), "matching turns and identities");
+        require(strict->trace() == oracle->trace() && strict->events() == oracle->events(), "matching birth effects");
+        require(strict->changes() == oracle->changes() && strict->persistence() == oracle->persistence(),
+                "matching dirty columns and visible records");
+        return now;
+    }
+    WorldDump ready(bool both, bool loot, bool leading = false) {
+        step({ticket(2, {}, 1), SetGameRule{"doMobLoot", loot ? 1 : 0}});
+        auto state = step({place({15, 63, 0}, blocks::stone()), place({16, 63, 0}, blocks::stone())});
+        auto& level = state.level(primary);
+        const auto add = [&](std::uint64_t id, double x, bool enabled, bool willing) {
+            auto& e = level.entities.emplace_back(EntityKind::cow);
+            e.assign_spawn_id({id});
+            e.uuid = {7, id};
+            e.position = {x, 64, 0.5};
+            e.animal().no_gravity = true;
+            e.animal().timers.no_ai = !enabled;
+            if (willing) e.animal().timers.in_love = 600;
+            if (enabled) e.animal().activity.origin = CowOrigin::controlled;
+        };
+        if (leading) add(2, 6.5, false, false);
+        add(4, 15.5, true, true);
+        add(9, 16.5, both, true);
+        state.next_entity_id = 10;
+        open(state);
+        return state;
+    }
+};
+
+CIRCUIT_TEST("cow births honor the full opening order and enroll newborns on the next turn") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool both : {false, true}) for (bool loot : {false, true}) {
+        Pasture herd(game);
+        auto state = herd.ready(both, loot);
+        const auto before = state;
+        const auto limit = both ? 58 : 59;
+        for (int t = 1; t < limit; ++t) {
+            state = herd.step();
+            require(state.next_entity_id == 10, "no early spawn");
+            if (t == 28) herd.open(state);
+        }
+        state = herd.step();
+        const auto& now = state.level(primary).entities;
+        require(now.size() == (loot ? 4U : 3U) && state.next_entity_id == (loot ? 12U : 11U),
+                "one calf and an optional orb");
+        for (unsigned i : {0U, 1U}) {
+            require(now[i].uuid == before.level(primary).entities[i].uuid && !now[i].animal().timers.in_love &&
+                    now[i].animal().timers.age == (both && i == 0 ? 6000 : 5999) &&
+                    now[i].animal().activity.target == Uuid{}, "both owners updated in turn order");
+        }
+        const auto& newborn = now[2];
+        require(newborn.uuid != Uuid{} && newborn.uuid != now[0].uuid && newborn.uuid != now[1].uuid &&
+                newborn.id.value == 10 && newborn.kind == EntityKind::cow && newborn.tick_count == 0 &&
+                newborn.animal().activity.origin == CowOrigin::born && !newborn.animal().timers.no_ai &&
+                !newborn.animal().no_gravity && newborn.animal().timers.age == -24000 &&
+                newborn.position == now[both ? 1 : 0].position, "birth in the initiating column");
+        if (loot) {
+            const auto& orb = now[3];
+            require(orb.kind == EntityKind::experience_orb && orb.id.value == 11 && !orb.tick_count &&
+                    orb.uuid != newborn.uuid && orb.orb().experience >= 1 && orb.orb().experience <= 7,
+                    "an independent drop identity and value");
+        }
+        herd.open(state);
+        const auto next = herd.step();
+        const auto& calf = next.level(primary).entities[2];
+        require(calf.tick_count == 1 && calf.animal().timers.age == -23999 && calf.uuid == newborn.uuid,
+                "first independent turn after a checkpoint");
+    }
+}
+
+CIRCUIT_TEST("logical startup resets courtship but a checkpoint preserves the decision phase") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        herd.ready(false, false, true);
+        auto state = herd.step();
+        const auto mind = state.level(primary).entities[1].animal().activity;
+        require(mind.next == CowDecision::evaluate && mind.target == Uuid{7, 9}, "preceding actor shifts parity");
+        for (int i = 1; i < 32; ++i) state = herd.step();
+        const auto saved = state;
+        for (int i = 32; i < 58; ++i) state = herd.step();
+        require(state.next_entity_id == 11, "the extra opening slot advances calving by one turn");
+        herd.open(saved);
+        for (int i = 32; i < 58; ++i) state = herd.step();
+        require(state.next_entity_id == 11, "mid-courtship checkpoint retained the countdown");
+        herd.open(saved);
+        state = herd.step({LevelsStarted{}});
+        require(state.started == saved.time && state.level(primary).entities[1].animal().activity == mind,
+                "a fresh opening resets just the decision state");
+        for (int i = 1; i < 57; ++i) state = herd.step();
+        require(state.next_entity_id == 10 && herd.step().next_entity_id == 11, "startup begins a full interval");
+    }
+}
+
+CIRCUIT_TEST("pending cow returns preserve identities and do not enter the opening order early") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        herd.ready(true, true);
+        for (int i = 0; i < 5; ++i) herd.step();
+        const auto stopped = herd.step({RemoveTicket{2}});
+        const auto loaded = herd.step({ticket(3, {}, 1)});
+        const auto& original = stopped.level(primary).entities.front();
+        const auto due = loaded.level(primary).entities.front().returns;
+        require(due > loaded.time, "real return queue");
+        herd.open(loaded);
+        auto state = loaded;
+        while (state.time + 1 < due) state = herd.step();
+        require(state.level(primary).entities.front().animal() == original.animal(), "inactive brain stays byte stable");
+        state = herd.step();
+        const auto& active = state.level(primary).entities.front();
+        require(active.uuid == original.uuid && active.id != original.id && !active.returns,
+                "return allocates a new runtime id only");
+        require(active.animal().activity.next != CowDecision::opening, "courtship survives a column reload");
+    }
+}
+
+CIRCUIT_TEST("controlled cows reject the wrong history, corrupt state and missing owners at restore") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        const auto state = herd.ready(true, true);
+        auto reject = [&](WorldDump invalid, std::string_view rules = portal_rules) {
+            const auto& bundle = **BundleRegistry::select_for_replay(game, rules);
+            for (auto make : {rt::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+                bool refused = false;
+                try { (void)make(bundle, 41, {}, &invalid); }
+                catch (const std::invalid_argument&) { refused = true; }
+                require(refused, "unsupported state rejected before the first turn");
+            }
+        };
+        reject(state, player_rules);
+        auto broken = state;
+        broken.started = broken.time + 1;
+        reject(broken);
+        broken = state;
+        broken.level(primary).entities.front().animal().timers.no_ai = true;
+        reject(broken);
+        broken = state;
+        broken.level(primary).entities.front().position.x = 5000;
+        reject(broken);
+        broken = state;
+        broken.level(primary).entities.front().uuid = broken.level(primary).entities.back().uuid;
+        reject(broken);
+    }
+}
+
+CIRCUIT_TEST("animal contact follows the stored origin and rejects pending or inactive targets") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        auto state = herd.ready(false, false);
+        auto& adults = state.level(primary).entities;
+        require(can_contact_animal(adults[0], portal_rules, primary) &&
+                !can_contact_animal(adults[0], player_rules, primary) &&
+                !can_contact_animal(adults[0], portal_rules, DimensionId::the_end), "primary active profile only");
+        require(can_contact_animal(adults[1], player_rules, primary) &&
+                can_contact_animal(adults[1], portal_rules, primary), "stationary animals keep both histories");
+        auto calf = adults[0];
+        calf.animal().timers = {.age = -24000};
+        calf.animal().activity.origin = CowOrigin::born;
+        require(!can_contact_animal(calf, portal_rules, primary), "a calf cannot claim a gravity override");
+        calf.animal().no_gravity = false;
+        require(can_contact_animal(calf, portal_rules, primary), "normal gravity calf");
+        calf.returns = 8;
+        require(!can_contact_animal(calf, portal_rules, primary), "a retired runtime ID is never a target");
+    }
+}
+} // namespace

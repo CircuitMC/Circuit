@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "animal_internal.hpp"
+#include "item_travel.hpp"
 #include <limits>
 #include <stdexcept>
 #include <tuple>
@@ -534,6 +535,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     const bool changed_block = contracts::block_of(start) != contracts::block_of(p);
     if ((ticks % 40 == 0 || (changed_block && ticks % 2 == 0)) && !merge_with_neighbours(ctx, id)) return;
     auto* self = ctx.entity(id);
+    if (ctx.bundle().rules->id == contracts::portal_rules) detail::item_portal_turn(ctx, *self, start);
     if (self->item().age != item_age_never) ++self->item().age;
     if (self->item().age >= item_despawn_age) {
         ctx.record(TraceKind::entity_removed, contracts::block_of(self->position), id.value, static_cast<std::uint64_t>(RemovalReason::despawned));
@@ -857,8 +859,9 @@ constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view n
 const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
     // Item schema 2 added saved angles (format 56). Schema 3 also
     // records command summons (format 59), independently of the angles.
+    // Schemas 4 and 5 add portal state (62) and disabled gravity (64).
     static constexpr EntityDescriptor descriptors[] = {
-        {EntityKind::item, "minecraft:item", 4, item_size, item_size, run_item,
+        {EntityKind::item, "minecraft:item", 5, item_size, item_size, run_item,
          [](const Entity& a, const Entity& b) { return a.item() == b.item(); }},
         {EntityKind::falling_block, "minecraft:falling_block", 1, 0.98f, 0.98f, detail::run_falling_block,
          [](const Entity& a, const Entity& b) { return a.falling() == b.falling(); }},

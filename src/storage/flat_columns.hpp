@@ -37,6 +37,7 @@ private:
     };
     struct Grove {
         std::uint64_t seed;
+        std::uint8_t algorithm;
         std::array<std::uint8_t, 7> fields;
         std::size_t bound;
         gameplay::FlatGrove generator;

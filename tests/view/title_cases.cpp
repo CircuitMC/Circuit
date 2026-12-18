@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/wire.hpp"
 #include "../../src/view/title.hpp"
-#include "../support/check.hpp"
+#include "avatar_fixture.hpp"
 #include <cstddef>
 #include <cstdint>
 #include <stdexcept>
@@ -71,6 +71,79 @@ CIRCUIT_TEST("title durations are three fixed width integers and only reset disc
                 "the endpoint does not wrap");
     }
 }
+} // namespace
+} // namespace circuit::test
+
+namespace circuit::test::avatar {
+namespace {
+std::vector<int> title_channels(Host& h) {
+    return {h.packet("set_title_text"), h.packet("set_subtitle_text"), h.packet("set_action_bar_text"),
+            h.packet("clear_titles"), h.packet("set_titles_animation"), h.packet("system_chat")};
+}
+
+void title_feedback(Host& h, const Bytes& bytes, std::string_view key, std::string_view name) {
+    protocol::Reader in(bytes);
+    require(in.varint() == h.packet("system_chat"), "sender receives a separate command response");
+    const auto tag = protocol::nbt::read_network(in).value();
+    require(tag.find("translate") && tag.find("translate")->text() == key &&
+            tag.find("with") && tag.find("with")->items().size() == 1, "one target and the matching translation");
+    const auto& player_name = tag.find("with")->items().front();
+    require(player_name.find("text") && player_name.find("text")->text() == name &&
+            player_name.find(h.bundle.protocol == 769 ? "hoverEvent" : "hover_event") &&
+            player_name.find(h.bundle.protocol == 769 ? "clickEvent" : "click_event") &&
+            in.boolean() == false && !in.remaining(), "interactive target and no overlay");
+}
+
+CIRCUIT_TEST("titles delivered to one player preserve order and send the issuer separate feedback") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, player_rules, nullptr, 0, true, {}, false, 3);
+        h.join();
+        const auto guest = [&](std::string name, std::uint64_t lo) {
+            auto peer = h.network.connect(h.bundle.protocol);
+            h.network.admit({peer, {protocol::Uuid{8, lo}.text(), std::move(name), false, {}}, "en_us", 2, 127, 1});
+            h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+            return peer;
+        };
+        const auto bob = guest("Bob", 9);
+        const auto witness = guest("Cory", 10);
+        h.tick();
+        const auto channels = title_channels(h);
+        std::size_t bob_read{}, witness_read{};
+        h.selected({});
+        h.selected(bob->id(), bob_read, {});
+        h.selected(witness->id(), witness_read, {});
+        const auto before = h.queue.next_admission();
+        h.command("title Bob times 1t 2s 3d");
+        h.command(R"(title Bob title "Two   words")");
+        h.command(R"(title Bob subtitle "say \"yes\"")");
+        h.command(R"(title Bob actionbar "你好")");
+        h.command("title Bob clear");
+        h.command("title Bob reset");
+        h.command(R"(title @s title "self")");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        using Part = server::Wire::TitlePart;
+        using protocol::nbt::Tag;
+        require(h.selected(bob->id(), bob_read, channels) == std::vector<Bytes>{
+                    h.wire.title_times(1, 40, 72000),
+                    h.wire.title_text(Part::title, Tag::string("Two   words")),
+                    h.wire.title_text(Part::subtitle, Tag::string("say \"yes\"")),
+                    h.wire.title_text(Part::actionbar, Tag::string("你好")),
+                    h.wire.clear_titles(false), h.wire.clear_titles(true)}, "only Bob receives Bob's title packets");
+        require(h.selected(witness->id(), witness_read, channels).empty(), "third player sees neither text nor feedback");
+        const auto self = h.selected(channels);
+        require(self.size() == 8 && self[6] == h.wire.title_text(Part::title, Tag::string("self")),
+                "self title precedes success and never leaks a second message");
+        std::size_t i{};
+        for (auto key : {"times", "show.title", "show.subtitle", "show.actionbar", "cleared", "reset"})
+            title_feedback(h, self[i++], std::string("commands.title.") + key + ".single", "Bob");
+        title_feedback(h, self.back(), "commands.title.show.title.single", "Alice");
+        require(!h.queue.size() && before == h.queue.next_admission(), "no world action or admission");
+        h.tick();
+        require(h.selected(channels).empty() && h.selected(bob->id(), bob_read, channels).empty() &&
+                h.selected(witness->id(), witness_read, channels).empty(), "no repeated effect when the tick closes");
+    }
+}
 
 CIRCUIT_TEST("title durations share the decimal tick and unit conversion with calendar commands") {
     for (int version : {769, 772}) {
@@ -121,5 +194,33 @@ CIRCUIT_TEST("title literals validate versions, style, siblings and bounded malf
                 "bounded command and component depth");
     }
 }
+
+CIRCUIT_TEST("unauthorized, unknown, malformed and historical titles never change the world or HUD") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (int kind : {0, 1, 2}) {
+            Host h(game, player_rules, nullptr, 0, kind != 0, {}, false, 2, false, runtime::server_engine_factory(),
+                   std::numeric_limits<std::size_t>::max(),
+                   kind == 2 ? view::ChunkProjection::first_generation : view::ChunkProjection::current);
+            h.join();
+            h.tick();
+            h.selected({});
+            const auto before = h.queue.next_admission();
+            if (kind != 1) h.command("title @s clear");
+            for (auto bad : {"title", "title @s", "title @s reset 1", "title Missing clear", "title @s times 2 3 -2",
+                             "title @s title {", "title @s title 42", R"(title @s subtitle "ok" trailing)"})
+                h.command(bad);
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+            const auto frames = h.selected(title_channels(h));
+            require(!h.queue.size() && before == h.queue.next_admission(), "invalid command has no effect on the world");
+            // An unauthorized command always fails at offset zero, even
+            // with an invalid target. The historical camera stays silent.
+            const auto expected = kind == 0 ? 18u : kind == 1 ? 15u : 0u;
+            require(frames.size() == expected, "only current commands receive diagnostics");
+            for (const auto& frame : frames)
+                require(protocol::open_packet(frame)->id == h.packet("system_chat"), "no invalid title reaches the HUD");
+        }
+    }
+}
 } // namespace
-} // namespace circuit::test
+} // namespace circuit::test::avatar

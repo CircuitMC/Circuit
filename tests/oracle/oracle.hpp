@@ -128,7 +128,9 @@ private:
     void run_tick_list(contracts::DimensionId level, contracts::TickList list);
     void run_random_ticks(contracts::DimensionId level);
     void run_block_events(contracts::DimensionId level);
+    std::vector<gameplay::Entity> end_arrivals_;
     void run_entities(contracts::DimensionId level);
+    void accept_end_arrivals();
     void run_block_entities(contracts::DimensionId level);
     Level& at(contracts::DimensionId level) { return levels_[static_cast<std::size_t>(level)]; }
 

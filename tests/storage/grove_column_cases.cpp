@@ -146,7 +146,9 @@ CIRCUIT_TEST("the grove descriptor binds all seed bits, separate providers, heig
         for (std::size_t i = 1; i <= 8; ++i) mutate(start + i, bytes.at(start + i) ^ std::byte{0x80});
         mutate(7, std::byte{5});
         mutate(7, std::byte{7});
-        mutate(start, std::byte{2});
+        mutate(start, std::byte{0});
+        mutate(start, std::byte{3});
+        mutate(start, std::byte{255});
         mutate(start + 9, std::byte{2});
         mutate(start + 10, std::byte{2});
         mutate(start + 11, std::byte{17});
@@ -202,6 +204,141 @@ CIRCUIT_TEST("grove preparation never replaces a later cold edit or a queued loc
         save(policy, false);
         save(policy, false);
         require(count() == 2, "older files retired after two generations");
+    }
+}
+
+CIRCUIT_TEST("offset trees round trip through the same seeded layout even with both height draws fixed") {
+    constexpr auto edge = circuit::contracts::world_border / 16;
+    for (auto id : releases) {
+        for (const int extra : {0, 11}) {
+            MemoryFilesystem disk;
+            auto policy = landscape;
+            policy.tree->in_square = true;
+            policy.tree->height_rand_a = extra;
+            std::vector<ChunkPos> order{{-edge, edge - 1}, {-2, -1}, {-1, -1}, {-1, 0}, {edge - 1, -edge}};
+            constexpr auto seed = UINT64_MAX - 9;
+            auto c = sample(id, policy, seed, order);
+            const auto bytes = check(disk, c, policy, 6, 0).bytes;
+            std::ranges::reverse(order);
+            require(check(disk, sample(id, policy, seed, order), policy, 6, 0).bytes == bytes,
+                    "negative and border columns do not depend on arrival order");
+
+            protocol::Reader r(bytes);
+            (void)r.raw(16).value();
+            (void)r.prefixed_bytes(bytes.size()).value();
+            require(r.u16() == 4, "four saved rows");
+            (void)r.raw(16).value();
+            const auto start = r.position_in_input();
+            require(r.u8() == 2 && r.i64() == -10, "offset algorithm and all seed bits");
+            for (int field : {0, 1, 4, 2, 3, extra, 0}) require(r.u8() == field, "offset descriptor field");
+            require(!r.varint().value() && !r.remaining(), "no physical owners");
+
+            const auto reject = [&](std::size_t offset, std::byte value) {
+                auto bad = bytes;
+                bad.at(start + offset) = value;
+                ColumnIndex index;
+                bool unsupported{};
+                std::set<std::string> damaged;
+                require(!load_columns(disk, root, 1, bad, 55, index, unsupported, damaged) &&
+                        unsupported && damaged.empty(), "corrupt offset geometry cannot fall back");
+            };
+            for (int code : {0, 3, 255}) reject(0, std::byte(code));
+            if (!extra) reject(0, std::byte{1});
+            reject(8, std::byte{0});
+            reject(12, std::byte{4});
+            reject(13, std::byte{4});
+            reject(15, std::byte{13});
+
+            auto& cells = c.state.level(ow).blocks;
+            const auto tree = std::ranges::find_if(cells, [](const auto& cell) {
+                return chunk_of(cell.first) == ChunkPos{-1, -1} && cell.first.y >= -60;
+            });
+            require(tree != cells.end(), "a tree cell belongs to the receiving column");
+            cells.erase(tree);
+            require(check(disk, c, policy, 6, 1).columns.contains({ow, {-1, -1}}),
+                    "a missing tree cell stays in a physical file");
+        }
+    }
+}
+
+CIRCUIT_TEST("offset trees reserve a geometric expansion bound before visiting unknown columns") {
+    constexpr auto edge = circuit::contracts::world_border / 16;
+    for (auto id : releases) {
+        for (const auto& tree : {FlatTree{"minecraft:birch_log", "minecraft:oak_leaves", 16, 3, 15, 0, 0, true},
+                                 FlatTree{"minecraft:oak_log", "minecraft:birch_leaves", 4, 2, 3, 8, 4, true}}) {
+            auto policy = landscape;
+            policy.tree = tree;
+            const auto c = sample(id, policy, 41, {{-1, -1}});
+            const auto profile = FlatRows::resolve(c, policy).value();
+            const auto cells = tree.radius == 3 ? 2720u : 340u;
+            const auto limit = (1u << 25) / (3 * 256 + cells);
+            require(profile.matches(c.state.overworld(), limit) && !profile.matches(c.state.overworld(), limit + 1),
+                    "charge the maximum local trunk and all possible crown fragments");
+            MemoryFilesystem disk;
+            check(disk, c, policy, 6, 0);
+            for (auto pos : {ChunkPos{-edge - 1, 0}, ChunkPos{0, edge}, ChunkPos{INT32_MAX, INT32_MIN}}) {
+                auto record = c.state.overworld().chunks.front();
+                record.pos = pos;
+                ColumnIndex owners;
+                LevelDump target{};
+                target.dimension = ow;
+                require(!profile.restore(target, {record}, owners) && target.blocks.empty() && owners.empty(),
+                        "out-of-world origins are rejected before multiplying or sampling neighbours");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("pending leaf ticks alone keep a matching offset tree physical until its queue drains") {
+    for (auto id : releases) {
+        MemoryFilesystem disk;
+        auto policy = landscape;
+        policy.tree->in_square = true;
+        auto c = sample(id, policy, 41, {{-1, -1}, {0, -1}});
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto leaf = registry::find_block(bundle.schema.content_release, policy.tree->leaves).value();
+        const std::array dirty{ChunkKey{ow, {-1, -1}}};
+        auto& level = c.state.level(ow);
+        std::vector<BlockPos> leaves;
+        for (const auto& [p, raw] : level.blocks) {
+            if (chunk_of(p) != dirty.front().pos) continue;
+            const auto state = BlockState::decode(raw).value();
+            if (state.is(BlockType::other) && registry::block_of(state.registry_state()) == leaf) leaves.push_back(p);
+        }
+        require(leaves.size() >= 2, "two real leaf positions in the same cold column");
+        const auto terrain = level.blocks;
+        // Schedule in reverse spatial order with a gap in the original
+        // counter. Neither sorting by position nor renumbering is valid.
+        constexpr auto first = (std::uint64_t{1} << 34) + 11;
+        level.next_suborder = first;
+        WorldDirectory writer(disk, root, id, c.rules_id, ns);
+        const auto count = [&] {
+            return std::ranges::count_if(disk.list(root).value(), [](const auto& name) { return name.starts_with("col-"); });
+        };
+        writer.checkpoint_columns(c, nullptr, policy).value();
+        require(!count(), "both columns start shared");
+        const auto saved = [&](bool changed) {
+            writer.append({++c.state.time, {}}, true).value();
+            writer.mark_dirty(c.state.time, changed ? std::span<const ChunkKey>(dirty) : std::span<const ChunkKey>{});
+            writer.checkpoint_columns(c, nullptr, policy).value();
+            auto copy = disk.crashed();
+            const auto recovered = WorldDirectory(copy, root, id, c.rules_id, ns).recover().value().value();
+            same(recovered.checkpoint, c);
+            const auto& after = recovered.checkpoint.state.overworld();
+            require(after.blocks == terrain && after.ticks == level.ticks && after.next_suborder == first + 6,
+                    "identical terrain, precise pending order and level counter");
+        };
+        writer.prepare_columns(c, policy).value();
+        level.ticks.push_back({TickList::block, {leaves.back(), BlockType::other, 19, 0, first}});
+        level.ticks.push_back({TickList::block, {leaves.front(), BlockType::other, 19, 0, first + 5}});
+        level.next_suborder = first + 6;
+        saved(true);
+        require(count() == 1, "only the pending owner has a file");
+        level.ticks.clear();
+        saved(true);
+        require(count() == 1, "the previous generation still owns the queue");
+        saved(false);
+        require(!count(), "both generations share the terrain once the queue has drained");
     }
 }
 } // namespace
