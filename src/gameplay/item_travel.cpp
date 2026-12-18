@@ -2,6 +2,7 @@
 #include "item_travel.hpp"
 #include "portal_item.hpp"
 #include "internal.hpp"
+#include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <cmath>
@@ -55,23 +56,26 @@ bool contact(RuleContext& ctx, Vec3 a, Vec3 b) {
 }
 } // namespace
 
-bool leaving_for_end(const RuleContext& ctx, const Entity& e) {
-    return ctx.bundle().rules->id == contracts::portal_rules && ctx.dimension() == DimensionId::overworld &&
-           e.kind == EntityKind::item && e.item().portal.pending && e.last_tick != ctx.now();
+bool transferring_item(const RuleContext& ctx, const Entity& e) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || e.kind != EntityKind::item || e.last_tick == ctx.now())
+        return false;
+    const auto& visit = e.item().portal;
+    return visit.waiting() && visit.accepts(ctx.dimension());
 }
 
 void item_portal_turn(RuleContext& ctx, Entity& item, Vec3 start) {
     auto& state = item.item().portal;
     if (state.cooldown) --state.cooldown;
-    if (ctx.dimension() != DimensionId::overworld || !contact(ctx, start, item.position)) return;
+    if (ctx.dimension() != DimensionId::overworld && ctx.dimension() != DimensionId::the_end) return;
+    if (!contact(ctx, start, item.position)) return;
     if (state.cooldown) state.cooldown = cooldown;
+    else if (ctx.dimension() == DimensionId::the_end) state.returning = true;
     else state.pending = true;
 }
 
-void request_end_platform(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits) {
-    // Reserve the destination before the End's chunk phase. Use one
-    // expiring ticket for the platform independent of the item count.
-    constexpr auto target = contracts::chunk_of(platform);
+namespace {
+void reserve_destination(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
+                         DimensionId destination, contracts::ChunkPos target) {
     constexpr auto type = contracts::TicketType::portal;
     constexpr std::uint8_t level = 30;
     // The server reserves 1 for spawn and starts its session ids at 1000.
@@ -81,14 +85,23 @@ void request_end_platform(TicketSet& tickets, Tick now, const contracts::RuleLim
             if (id == UINT32_MAX) throw std::overflow_error("portal ticket id exhausted");
             ++id;
         }
-        if (t.dimension != DimensionId::the_end || t.type != type || t.center != target || t.radius || t.level != level)
+        if (t.dimension != destination || t.type != type || t.center != target || t.radius || t.level != level)
             continue;
         if (!t.expires || (t.expires > now && t.expires - now >= cooldown)) return;
         id = t.id;
         tickets.remove(id).value();
         break;
     }
-    tickets.add({id, target, 0, type, level, cooldown}, DimensionId::the_end, now, limits).value();
+    tickets.add({id, target, 0, type, level, cooldown}, destination, now, limits).value();
+}
+} // namespace
+
+void request_end_platform(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits) {
+    reserve_destination(tickets, now, limits, DimensionId::the_end, contracts::chunk_of(platform));
+}
+
+void request_return_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, BlockPos spawn) {
+    reserve_destination(tickets, now, limits, DimensionId::overworld, contracts::chunk_of(spawn));
 }
 
 void place_end_platform(RuleContext& ctx) {
@@ -123,6 +136,29 @@ void end_arrival(Entity& item) {
     item.on_ground = false;
     data.rotation.yaw = 90.f;
     data.portal = {false, cooldown};
+}
+
+void return_arrival(RuleContext& ctx, Entity& item, BlockPos spawn, float heading) {
+    const auto surface = ctx.column_top(spawn.x, spawn.z);
+    if (!surface) throw std::logic_error("missing return column");
+    // The newer release adds the saved heading to the incoming yaw and
+    // rotates the horizontal velocity about the vertical axis.
+    if (ctx.bundle().protocol == 772 && heading != 0.f) {
+        const auto turn = std::fmod(heading, 360.f);
+        const auto angle = static_cast<float>(-turn * std::numbers::pi / 180.0);
+        const double c = table_cos(angle), s = table_sin(angle);
+        const auto v = item.velocity;
+        item.velocity = {v.x * c + v.z * s, v.y, v.z * c - v.x * s};
+        item.item().rotation.yaw += turn; // The resulting yaw need not be in a single revolution.
+    }
+    // Resolve the motion-blocking height without leaves. An empty
+    // column lands at the dimension minimum, independent of saved Y.
+    int y = *surface;
+    while (y >= ctx.world().min_y && !motion_blocking_no_leaves(ctx.block({spawn.x, y, spawn.z}))) --y;
+    item.position = {spawn.x + 0.5, y + 1., spawn.z + 0.5};
+    item.fall_distance = 0.;
+    item.on_ground = false;
+    item.item().portal = {false, cooldown};
 }
 
 void record_arrival(RuleContext& ctx, const Entity& item) { record_spawn(ctx, item.id, item); }

@@ -35,6 +35,7 @@ BlockEntity* StrictLevel::find(BlockPos pos) {
 
 void StrictWorld::root(Phase next, std::uint64_t index) {
     phase = next;
+    phase_level = dimension();
     root_index = index;
     sequence = 0;
     updater().reset();
@@ -49,7 +50,9 @@ std::uint32_t StrictWorld::record(contracts::TraceKind kind, BlockPos pos, std::
     // Hidden records still consume their sequence numbers, including
     // those used by later rule operations in the same root.
     if (!full_trace && !visible(kind)) return sequence++;
-    const auto rank = phase == Phase::commands ? std::uint8_t{} : static_cast<std::uint8_t>(dimension());
+    // An entity can transfer into an earlier level during this root.
+    // Rank the work by the source phase and address its actual receiver.
+    const auto rank = phase == Phase::commands ? std::uint8_t{} : static_cast<std::uint8_t>(phase_level);
     records.push_back({{header.time, phase, root_index, sequence, rank}, kind, pos, a, b, c, dimension()});
     return sequence++;
 }

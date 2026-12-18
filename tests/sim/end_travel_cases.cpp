@@ -19,6 +19,7 @@ struct Transit {
     const VersionBundle& bundle;
     std::unique_ptr<rt::Engine> strict, oracle;
     Admissions admit;
+    rt::EngineOptions config{};
 
     explicit Transit(std::string_view game, std::string_view rules = portal_rules)
         : bundle(**BundleRegistry::select_for_replay(game, rules)) {
@@ -28,8 +29,8 @@ struct Transit {
         open(start);
     }
     void open(const WorldDump& state) {
-        strict = rt::strict_engine_factory()(bundle, 41, {}, &state);
-        oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, {}, &state);
+        strict = rt::strict_engine_factory()(bundle, 41, config, &state);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, config, &state);
         require(strict->dump() == oracle->dump(), "same initial owners");
     }
     WorldDump advance(const std::vector<Command>& input) {
@@ -167,4 +168,173 @@ CIRCUIT_TEST("End arrivals round the angle after converting a dropped item's hea
         require(item.item().rotation == ItemRotation{90.f, 14.f}, "retain pitch and reset yaw");
     }
 }
+
+CIRCUIT_TEST("End returns activate a cold spawn only once and do not advance the item in the overworld twice") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Transit trial(game);
+        const auto to_end = [](auto) { return destination; };
+        const auto start = trial.strict->dump();
+        trial.config.overworld_floor_y = -61;
+        trial.config.overworld_spawn = {9, 91, 8};
+        trial.open(start);
+        trial.advance(trial.admit({ticket(2, {}, 1)}, to_end));
+        const SpawnItem item{{0.5, 64.5, 0.5}, {0.25, 0.03125, -0.125}, {items::coal, 2}, 17, 84, true, true};
+        auto pending = trial.advance(trial.admit({place(gate, registry_block("end_portal")), item}, to_end));
+        (void)only(pending, destination);
+        auto& before = pending.level(destination).entities.front();
+        require(before.item().portal == ItemPortalState{false, 0, true} && pending.overworld().chunks.empty(),
+                "a return waits for the next eligible item turn without touching the destination");
+        before.item().rotation = {-70.25f, -16.f};
+        trial.open(pending);
+        const auto remove = trial.admit({place(gate, blocks::air())}, to_end);
+        const auto landed = trial.advance(remove);
+        const auto& after = only(landed, surface);
+        require(landed.level(destination).entities.empty() && after.id == before.id && after.uuid == before.uuid &&
+                after.position == Vec3{9.5, -60., 8.5} && after.velocity == before.velocity &&
+                after.item().rotation == before.item().rotation && after.item().age == 85 &&
+                after.item().pickup_delay == 16 && after.item().portal == ItemPortalState{false, 300} &&
+                after.tick_count == before.tick_count, "the earlier level cannot tick an arrival in this turn");
+        require(std::ranges::is_sorted(trial.strict->trace(), {}, &TraceRecord::key),
+                "a transfer belongs to the originating entity turn even when it activates other columns");
+        trial.open(pending);
+        require(trial.advance(remove) == landed, "return and ticket identity survive recovery after portal removal");
+        trial.open(landed);
+        const auto next = trial.advance({});
+        const auto& moved = only(next, surface);
+        require(moved.item().portal == ItemPortalState{false, 299} && moved.item().age == 86 &&
+                moved.item().pickup_delay == 15 && moved.position == Vec3{9.745000004768372, -59.969375, 8.377499997615814},
+                "movement resumes on the following turn without an entry rotation");
+    }
+}
+
+CIRCUIT_TEST("End returns use the updated spawn surface and share one destination ticket for a batch") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Transit trial(game);
+        const auto to_end = [](auto) { return destination; };
+        auto tickets = trial.admit({ticket(2, {}, 1)});
+        auto source = trial.admit({ticket(3, {}, 1)}, to_end);
+        tickets.insert(tickets.end(), source.begin(), source.end());
+        trial.advance(tickets);
+        const auto pending = trial.advance(trial.admit({place(gate, registry_block("end_portal")),
+            SpawnItem{{0.5, 64.5, 0.5}, {}, {items::coal, 2}, 17, 84},
+            SpawnItem{{0.5, 64.5, 0.5}, {}, {items::iron_ingot, 1}, 17, 84}}, to_end));
+        require(pending.level(destination).entities.size() == 2, "separate stacks touch the same portal");
+        const auto landed = trial.advance(trial.admit({place({0, 33, 0}, blocks::glass())}));
+        require(landed.level(destination).entities.empty() && landed.overworld().entities.size() == 2 &&
+                std::ranges::count_if(landed.tickets, [](const Ticket& t) {
+                    return t.dimension == surface && t.type == TicketType::portal;
+                }) == 1, "exactly one new ticket is needed for simultaneous returns");
+        for (std::size_t i = 0; i < 2; ++i) {
+            const auto& a = pending.level(destination).entities[i];
+            const auto& b = landed.overworld().entities[i];
+            require(b.uuid == a.uuid && b.id == a.id && b.item().stack == a.item().stack &&
+                    b.position == Vec3{0.5, 34., 0.5} && b.velocity == a.velocity &&
+                    b.item().portal == ItemPortalState{false, 300}, "activation sees the change already made this tick");
+        }
+    }
+}
+
+CIRCUIT_TEST("End returns keep the old contact direction distinct and refresh cooldown under repeated contact") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Transit trial(game);
+        const auto to_end = [](auto) { return destination; };
+        trial.advance(trial.admit({ticket(2, {}, 1)}, to_end));
+        auto state = trial.advance(trial.admit({place(gate, registry_block("end_portal")),
+            SpawnItem{{0.5, 64.5, 0.5}, {}, {items::coal, 2}, 17, 84, true, true}}, to_end));
+        (void)only(state, destination);
+        auto& item = state.level(destination).entities.front();
+        item.item().portal = {false, 2};
+        trial.open(state);
+        for (int n = 0; n < 3; ++n) {
+            const auto held = trial.advance({});
+            require(only(held, destination).item().portal == ItemPortalState{false, 300},
+                    "an overlapping item in cooldown cannot return");
+        }
+        item.item().portal = {true, 0};
+        for (const auto& make : {rt::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+            bool refused = false;
+            try { (void)make(trial.bundle, 41, {}, &state); }
+            catch (const std::invalid_argument&) { refused = true; }
+            require(refused, "cannot reinterpret the original entry flag as a return");
+        }
+    }
+}
+
+CIRCUIT_TEST("End returns apply the saved spawn angle to velocity only on the newer release") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool glass : {false, true}) {
+            Transit trial(game);
+            const bool modern = trial.bundle.protocol == 772;
+            const auto to_end = [](auto) { return destination; };
+            trial.config.overworld_floor_y = -61;
+            trial.config.overworld_spawn = glass ? BlockPos{18, -56, 9} : BlockPos{9, 91, 8};
+            trial.config.overworld_spawn_angle = glass ? -90.f : 45.f;
+            trial.open(trial.strict->dump());
+            trial.advance(trial.admit({ticket(2, {}, 1)}, to_end));
+            if (glass) {
+                trial.advance(trial.admit({ticket(3, {1, 0}, 1)}));
+                trial.advance(trial.admit({place({18, 33, 9}, blocks::glass())}));
+            }
+            const auto from = glass ? Vec3{0.25, 0., 0.125} : Vec3{0.125, 0.125, 0.25};
+            const auto rot = glass ? ItemRotation{55.f, 14.f} : ItemRotation{25.f, 33.f};
+            const SpawnItem item{{0.5, 64.5, 0.5}, from, {items::coal, 2}, 17, 84, true, true};
+            auto pending = trial.advance(trial.admit({place(gate, registry_block("end_portal")), item}, to_end));
+            const auto& before = only(pending, destination);
+            pending.level(destination).entities.front().item().rotation = rot;
+            trial.open(pending);
+            const auto landed = trial.advance({});
+            const auto& after = only(landed, surface);
+            const auto v = glass ? Vec3{0.12250000238418582, 0., -0.24500000476837155}
+                                 : Vec3{-0.08662058089877789, 0.1225, 0.25986174269633366};
+            const auto yaw = glass ? -35.f : 70.f;
+            require(after.position == (glass ? Vec3{18.5, 34., 9.5} : Vec3{9.5, -60., 8.5}) &&
+                    after.velocity == (modern ? v : before.velocity) && after.item().rotation.pitch == rot.pitch &&
+                    after.item().rotation.yaw == (modern ? yaw : rot.yaw), "return trajectory and pitch");
+        }
+    }
+}
+
+CIRCUIT_TEST("End returns ignore torches and leaves but land on water and preserve unwrapped yaw") {
+    struct Landing {
+        float yaw, heading;
+        BlockState top;
+        double y, vx, vz;
+    };
+    const auto leaf = registry_block("oak_leaves", {{"distance", "7"}, {"persistent", "true"}, {"waterlogged", "false"}});
+    const Landing examples[] = {
+        {295.f, 170.125f, registry_block("torch"), -23., -0.2623811491236374, -0.07865992833285773},
+        {-270.f, -170.125f, registry_block("blue_carpet"), -23., -0.22035663214046863, -0.1627089622991953},
+        {-64.f, -136.25f, leaf, -60., -0.09225508496905022, -0.2579151954780343},
+        {129.f, 61.875f, blocks::water_source(), -22., 0.007462386187118142, 0.2738057390991422},
+        {-3.25f, 11.9375f, blocks::air(), -64., 0.2143608153981189, 0.17052209031168708}
+    };
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (const auto& example : examples) {
+            Transit trial(game);
+            const auto to_end = [](auto) { return destination; };
+            trial.config.overworld_spawn = {3, 23, 7};
+            trial.config.overworld_spawn_angle = example.heading;
+            if (!example.top.is_air()) trial.config.overworld_floor_y = -61;
+            trial.open(trial.strict->dump());
+            trial.advance(trial.admit({ticket(2, {}, 1)}, to_end));
+            trial.advance(trial.admit({ticket(3, {}, 1)}));
+            const SpawnItem item{{0.5, 64.5, 0.5}, {0.25, 0., 0.125}, {items::coal, 2}, 17, 84, true, true};
+            auto pending = trial.advance(trial.admit({place(gate, registry_block("end_portal")), item}, to_end));
+            const auto& before = only(pending, destination);
+            pending.level(destination).entities.front().item().rotation = {example.yaw, -14.f};
+            trial.open(pending);
+            const bool solid = example.top != leaf && !example.top.is_air();
+            const auto landed = trial.advance(trial.admit({place({3, -24, 7}, solid ? blocks::stone() : blocks::air()),
+                                                         place({3, -23, 7}, example.top)}));
+            const auto& after = only(landed, surface);
+            const bool modern = trial.bundle.protocol == 772;
+            require(after.position == Vec3{3.5, example.y, 7.5}, "destination uses the highest motion blocker except foliage");
+            require(after.item().rotation == ItemRotation{example.yaw + (modern ? example.heading : 0.f), -14.f},
+                    "no modulo reduction after adding the world heading");
+            require(after.velocity == (modern ? Vec3{example.vx, 0., example.vz} : before.velocity),
+                    "preserve sampled trigonometric table entries at fractional headings");
+        }
+    }
+}
+
 } // namespace

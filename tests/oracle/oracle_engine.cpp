@@ -28,10 +28,10 @@ public:
         : bundle_(bundle),
           oracle_(state ? std::make_unique<Oracle>(bundle, seed, *state, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
-                                                  options.flat_layers, options.void_start_platform, options.flat_tree)
+                                                  options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle)
                         : std::make_unique<Oracle>(bundle, seed, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
-                                                  options.flat_layers, options.void_start_platform, options.flat_tree)),
+                                                  options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle)),
           after_(oracle_->dump()), before_(after_) {}
 
     runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {

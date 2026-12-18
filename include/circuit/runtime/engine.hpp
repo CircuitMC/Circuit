@@ -53,6 +53,10 @@ struct EngineOptions {
     bool void_start_platform{};
     // One fully resolved, periodic feature over a flat dirt surface.
     std::optional<gameplay::FlatTree> flat_tree{};
+    // Saved overworld spawn. Returning drops resolve its landing surface
+    // against the destination after this tick's overworld updates.
+    contracts::BlockPos overworld_spawn{};
+    float overworld_spawn_angle{};
 };
 
 // Small, owned projection of the last completed tick for client updates.

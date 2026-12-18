@@ -120,7 +120,8 @@ private:
     void begin_tick(const ChangeFeed& changes);
     void commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes);
     void scheduled(TickList list);
-    void update_levels();
+    void update_levels(std::span<const gameplay::Ticket> before, bool arriving = false);
+    void return_entities();
     void chunks();
     void random_ticks();
     void block_events();
@@ -129,6 +130,7 @@ private:
     std::vector<std::unique_ptr<Entity>> end_arrivals;
     void tick_entities();
     void accept_end_arrivals();
+    void publish_traveller(std::unique_ptr<Entity> item);
     void tick_block_entities();
 
     Tick now() const override;
@@ -182,6 +184,8 @@ private:
     const bool live_columns;
     std::optional<gameplay::FlatGrove> grove;
     const bool void_start_platform;
+    const BlockPos overworld_spawn;
+    const float overworld_spawn_angle;
     const std::uint64_t seed;
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;
@@ -194,6 +198,7 @@ private:
     std::map<PlayerKey, PlayerInventory> inventories;
     std::map<std::int32_t, MapData> maps;
     Phase phase{};
+    DimensionId phase_level{};
     std::uint64_t root_index{};
     std::uint32_t sequence{};
     std::optional<CommandState> pending;

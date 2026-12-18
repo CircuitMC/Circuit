@@ -116,9 +116,12 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
                          const EngineOptions& options, const WorldDump* initial)
     : RuleContext(bundle, options.data.get()),
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), void_start_platform(options.void_start_platform),
+      overworld_spawn(options.overworld_spawn), overworld_spawn_angle(options.overworld_spawn_angle),
       seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
+    if (!std::isfinite(overworld_spawn_angle)) invalid("non-finite overworld spawn angle");
+    if (!contracts::within_border(overworld_spawn)) invalid("overworld spawn outside the border");
     if (void_start_platform && (options.overworld_floor_y || !options.flat_layers.empty()))
         invalid("conflicting overworld generators");
     std::vector<std::pair<std::int32_t, BlockState>> terrain;
@@ -169,8 +172,7 @@ void StrictWorld::restore(const WorldDump& state) {
             if (e.has_cow_activity() && state.started > state.time) invalid("future cow startup");
             if (e.has_item_portal_state()) {
                 if (bundle().rules->id != contracts::portal_rules) invalid("item portal state is not active");
-                if (e.last_tick > state.time || (level.dimension != DimensionId::overworld &&
-                    (level.dimension != DimensionId::the_end || e.item().portal.pending))) invalid("invalid item portal state");
+                if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) invalid("invalid item portal state");
             }
         }
     if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id))) invalid("player avatar");

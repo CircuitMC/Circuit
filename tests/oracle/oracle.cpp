@@ -32,6 +32,7 @@ public:
 
     void begin_root(Phase phase, std::uint64_t root) {
         phase_ = phase;
+        phase_level_ = dimension();
         root_ = root;
         seq_ = 0;
         updater().reset();
@@ -213,7 +214,7 @@ public:
     std::uint32_t record(TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) override {
         const auto seq = seq_++;
         // The command phase precedes every level's phases (OrderKey).
-        const auto level = phase_ == Phase::commands ? std::uint8_t{0} : static_cast<std::uint8_t>(dimension());
+        const auto level = phase_ == Phase::commands ? std::uint8_t{0} : static_cast<std::uint8_t>(phase_level_);
         o_.trace_.push_back({{o_.time_, phase_, root_, seq, level}, kind, pos, a, b, c, dimension()});
         return seq;
     }
@@ -245,6 +246,7 @@ private:
 
     Oracle& o_;
     Phase phase_{};
+    DimensionId phase_level_{};
     std::uint64_t root_{};
     std::uint32_t seq_{};
 };
@@ -252,19 +254,21 @@ private:
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data,
                std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
                bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
-               const std::optional<FlatTree>& tree)
-    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree) {}
+               const std::optional<FlatTree>& tree, BlockPos spawn, float heading)
+    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading) {}
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump* state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
                bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
-               const std::optional<FlatTree>& tree)
+               const std::optional<FlatTree>& tree, BlockPos spawn, float heading)
     : terrain_base_(floor_y.value_or(bundle.world.min_y)), live_columns_(live_columns), void_platform_(void_platform),
-      bundle_(bundle), seed_(seed),
+      overworld_spawn_(spawn), overworld_spawn_angle_(heading), bundle_(bundle), seed_(seed),
       sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
       ctx_(std::make_unique<Context>(*this)) {
     if (!bundle.rules) throw std::invalid_argument("oracle: bundle has no executable rules");
+    if (!std::isfinite(heading)) throw std::invalid_argument("oracle: invalid overworld heading");
+    if (!contracts::within_border(spawn)) throw std::invalid_argument("oracle: invalid overworld spawn");
     if (tree && tree->varies()) {
         auto plan = FlatGrove::compile(bundle, layers, *tree, seed);
         if (!plan) throw std::invalid_argument(plan.error());
@@ -297,8 +301,8 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
                bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
-               const std::optional<FlatTree>& tree)
-    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree) {}
+               const std::optional<FlatTree>& tree, BlockPos spawn, float heading)
+    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading) {}
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
@@ -308,8 +312,7 @@ void Oracle::restore(const WorldDump& state) {
             if (e.has_cow_activity() && state.started > state.time) bad("future cow startup");
             if (e.has_item_portal_state()) {
                 if (bundle_.rules->id != contracts::portal_rules) bad("item portal state is not active");
-                if (e.last_tick > state.time || (level.dimension != DimensionId::overworld &&
-                    (level.dimension != DimensionId::the_end || e.item().portal.pending))) bad("invalid item portal state");
+                if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) bad("invalid item portal state");
             }
         }
     if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle_.rules->id))) bad("player avatar");
@@ -863,19 +866,41 @@ void Oracle::run_entities(DimensionId level) {
         if (e.returns == 0 && entity_ticking(lv.simulation(chunk)) && lv.resumed(chunk, time_)) ids.push_back(id);
     }
     std::uint64_t slot{};
+    bool return_ready = false;
     for (const auto id : ids) {
         const gameplay::detail::EntityTurn turn{slot++, started_};
         ctx_->begin_root(Phase::entities, id.value);
-        if (const auto it = lv.entities.find(id);
-            it != lv.entities.end() && gameplay::detail::leaving_for_end(*ctx_, it->second)) {
-            if (end_arrivals_.empty()) gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
-            ctx_->record(TraceKind::entity_removed, contracts::block_of(it->second.position), id.value,
-                         static_cast<std::uint64_t>(RemovalReason::changed_dimension), 0);
-            end_arrivals_.push_back(std::move(it->second));
-            lv.entities.erase(it);
-        } else {
+        auto it = lv.entities.find(id);
+        if (it == lv.entities.end() || !gameplay::detail::transferring_item(*ctx_, it->second)) {
             gameplay::detail::run_entity_turn(*ctx_, id, turn);
+            continue;
         }
+        const auto origin = contracts::block_of(it->second.position);
+        if (level == DimensionId::overworld && end_arrivals_.empty())
+            gameplay::detail::request_end_platform(tickets_, time_, bundle_.limits);
+        ctx_->record(TraceKind::entity_removed, origin, id.value,
+                     static_cast<std::uint64_t>(RemovalReason::changed_dimension), 0);
+        auto node = lv.entities.extract(it);
+        if (level == DimensionId::overworld) {
+            end_arrivals_.push_back(std::move(node.mapped()));
+            continue;
+        }
+        constexpr auto target = DimensionId::overworld;
+        auto& landing = at(target);
+        ctx_->use_level(target);
+        if (!return_ready) {
+            gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, overworld_spawn_);
+            apply_levels(target);
+            landing.last_active = time_;
+            return_ready = true;
+        }
+        gameplay::detail::return_arrival(*ctx_, node.mapped(), overworld_spawn_, overworld_spawn_angle_);
+        const auto arrival = landing.entities.insert(std::move(node));
+        if (!arrival.inserted) throw std::logic_error("oracle: duplicate return");
+        const auto& entity = arrival.position->second;
+        appearances_.emplace(std::pair{target, id}, entity);
+        gameplay::detail::record_arrival(*ctx_, entity);
+        ctx_->use_level(level);
     }
 }
 
