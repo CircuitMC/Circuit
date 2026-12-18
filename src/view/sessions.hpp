@@ -187,6 +187,7 @@ private:
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
+    void read_hud(std::optional<net::ConnId>, server::ScoreQuery, net::Outbox&);
     void score_command(std::optional<net::ConnId>, std::string_view, net::Outbox&);
     [[nodiscard]] protocol::Uuid bar_display(const std::string& key);
     void bar_join(const Player&, net::Outbox&);
