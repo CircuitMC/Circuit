@@ -17,6 +17,7 @@ constexpr std::int32_t animal_format = 58;
 constexpr std::int32_t summoned_items_format = 59;
 constexpr std::int32_t pending_hoppers_format = 60;
 constexpr std::int32_t feeding_format = 61;
+constexpr std::int32_t item_portals_format = 62;
 
 // Version gates use the base beneath the optional markers.
 // Migration proofs must match the outermost version.
@@ -28,8 +29,12 @@ struct CheckpointFormat {
     bool summoned_items{};
     bool pending_hoppers{};
     bool feeding{};
-    [[nodiscard]] bool extended() const { return rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding; }
+    bool item_portals{};
+    [[nodiscard]] bool extended() const {
+        return rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding || item_portals;
+    }
     [[nodiscard]] std::int32_t wire() const {
+        if (item_portals) return item_portals_format;
         if (feeding) return feeding_format;
         if (pending_hoppers) return pending_hoppers_format;
         if (summoned_items) return summoned_items_format;
@@ -39,7 +44,7 @@ struct CheckpointFormat {
     }
     [[nodiscard]] bool valid() const {
         if (feeding && !animals) return false;
-        if (animals || summoned_items || pending_hoppers) return base == player_format;
+        if (animals || summoned_items || pending_hoppers || item_portals) return base == player_format;
         return base >= (extended() ? legacy_format : 1) && base <= player_format;
     }
 };

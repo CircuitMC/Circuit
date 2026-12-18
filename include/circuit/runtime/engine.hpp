@@ -47,6 +47,11 @@ struct EngineOptions {
     ChunkLifecycle chunk_lifecycle{ChunkLifecycle::legacy};
     // Exclusive with overworld_floor_y. Empty keeps the existing generator.
     gameplay::FlatLayers flat_layers{};
+    // A coordinate-based feature for a zero-layer overworld. Exclusive
+    // with both a legacy floor and positive flat layers.
+    bool void_start_platform{};
+    // One fully resolved, periodic feature over a flat dirt surface.
+    std::optional<gameplay::FlatTree> flat_tree{};
 };
 
 // Small, owned projection of the last completed tick for client updates.

@@ -56,6 +56,28 @@ CIRCUIT_TEST("command-summoned items remain item-specific across field projectio
     require(entity_payload_fault(restored).has_value(), "invalid velocity");
 }
 
+CIRCUIT_TEST("portal state belongs to item records and invalid projections are atomic") {
+    auto item = of(EntityKind::item);
+    item.item() = {{items::stone, 1}, 6, 5, -1, 19, {2.5f, -0.0f}, true};
+    require(!item.has_item_portal_state(), "the seven-argument constructor retains the old default");
+    Entity restored;
+    for (const auto state : {ItemPortalState{true, 0}, {false, 1}, {false, 299}, {false, 300}, {false, INT32_MAX}}) {
+        item.item().portal = state;
+        require(item.has_item_portal_state() && !entity_payload_fault(item), "valid portal item");
+        require(restored.restore_fields(EntityKind::item, item.fields()) && restored.item() == item.item() &&
+                restored.item().rotation.bits() == item.item().rotation.bits(), "other item fields survive projection");
+    }
+    const auto before = restored;
+    for (const auto state : {ItemPortalState{true, 1}, {false, -1}, {true, INT32_MIN}}) {
+        item.item().portal = state;
+        require(entity_payload_fault(item) && !restored.restore_fields(EntityKind::item, item.fields()) &&
+                restored == before, "invalid pair cannot replace the old payload");
+    }
+    auto foreign = of(EntityKind::arrow).fields();
+    foreign.item_portal.pending = true;
+    require(!restored.restore_fields(EntityKind::arrow, foreign) && restored == before, "no foreign action");
+}
+
 void expect(const Entity& e, std::optional<std::string_view> fault, std::string_view label) {
     const auto got = entity_payload_fault(e);
     require(got == fault, std::format("{}: {} instead of {}", label, got.value_or("none"), fault.value_or("none")));
@@ -108,7 +130,7 @@ CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat che
         const auto k = static_cast<EntityKind>(i);
         const auto& d = *entity_descriptor(k);
         auto e = of(k);
-        require(d.kind == k && d.payload_version == (k == EntityKind::item ? 3 : animal_species(k) ? 2 : 1) && d.tick && d.width > 0 && d.height > 0 &&
+        require(d.kind == k && d.payload_version == (k == EntityKind::item ? 4 : animal_species(k) ? 2 : 1) && d.tick && d.width > 0 && d.height > 0 &&
                 !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
         Entity copy;
         copy.id = e.id;

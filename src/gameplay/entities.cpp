@@ -858,7 +858,7 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
     // Item schema 2 added saved angles (format 56). Schema 3 also
     // records command summons (format 59), independently of the angles.
     static constexpr EntityDescriptor descriptors[] = {
-        {EntityKind::item, "minecraft:item", 3, item_size, item_size, run_item,
+        {EntityKind::item, "minecraft:item", 4, item_size, item_size, run_item,
          [](const Entity& a, const Entity& b) { return a.item() == b.item(); }},
         {EntityKind::falling_block, "minecraft:falling_block", 1, 0.98f, 0.98f, detail::run_falling_block,
          [](const Entity& a, const Entity& b) { return a.falling() == b.falling(); }},

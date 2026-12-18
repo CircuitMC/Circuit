@@ -1,63 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
-#include "command_feedback.hpp"
+#include "calendar_feedback.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
-#include <charconv>
 #include <cmath>
-#include <expected>
 #include <limits>
 
 namespace circuit::view {
 using namespace contracts;
-namespace {
-using namespace command_feedback;
-
-// Numeric translation arguments changed from an int array to a list of
-// int tags between these two releases, even for a single query result.
-Tag numbered(std::string key, std::initializer_list<std::int32_t> values, bool modern) {
-    auto args = Tag::list(TagType::int_);
-    if (modern) {
-        for (const auto value : values) args.push(Tag::int_(value));
-    } else args = Tag::int_array(std::vector<std::int32_t>(values));
-    auto message = translated(std::move(key));
-    message.set("with", std::move(args));
-    return message;
-}
-
-std::expected<int, Tag> duration(std::string_view text, int minimum, std::size_t& cursor, bool modern) {
-    const auto number = text.substr(0, text.find_first_not_of("0123456789.-"));
-    if (number.empty()) return std::unexpected(translated("parsing.float.expected"));
-    float value{};
-    const auto [end, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
-    if (end != number.data() + number.size() || (ec != std::errc{} && ec != std::errc::result_out_of_range))
-        return std::unexpected(translated("parsing.float.invalid", strings({number})));
-    if (ec == std::errc::result_out_of_range) {
-        // The validated decimal has no exponent. An out-of-range value
-        // with zero integer part underflows. All others saturate below.
-        const auto whole = number.substr(0, number.find('.'));
-        if (whole.find_first_not_of("-0") != std::string_view::npos)
-            value = number.front() == '-' ? -std::numeric_limits<float>::max() : std::numeric_limits<float>::max();
-    }
-    text.remove_prefix(number.size());
-    const auto unit = text.substr(0, text.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.+"));
-    cursor += number.size() + unit.size();
-    int scale = 1; // Both commands default to ticks.
-    if (unit == "d") scale = 24000;
-    else if (unit == "s") scale = 20;
-    else if (!unit.empty() && unit != "t") return std::unexpected(translated("argument.time.invalid_unit"));
-
-    // Round the single-precision product with ties toward positive infinity.
-    const float product = value * static_cast<float>(scale);
-    const auto rounded = std::floor(static_cast<double>(product) + 0.5);
-    const auto ticks = static_cast<int>(std::clamp<double>(rounded, INT32_MIN, INT32_MAX));
-    if (ticks < minimum)
-        return std::unexpected(numbered("argument.time.tick_count_too_low", {minimum, ticks}, modern));
-    if (unit.size() != text.size()) return std::unexpected(translated("command.expected.separator"));
-    return ticks;
-}
-} // namespace
-
 void Sessions::broadcast(const net::Bytes& packet, net::Outbox& out) const {
     if (players_.empty()) return;
     const auto frame = out.share(packet);
@@ -66,70 +16,22 @@ void Sessions::broadcast(const net::Bytes& packet, net::Outbox& out) const {
 
 void Sessions::calendar_command(const Player& p, const std::vector<std::string_view>& args, net::Outbox& out,
                                 const runtime::Engine& engine) {
+    using namespace command_feedback;
     const bool modern = bundle_.protocol == 772;
-    const bool weather = args[0] == "weather";
     const auto send = [&](const Tag& message) { out.send(p.id, wire_.system_chat(message)); };
-    auto cursor = args[0].size();
-    const auto fail = [&](Tag error) {
-        send(red_line(std::move(error)));
+    const auto parsed = server::parse_calendar(args);
+    if (!parsed) {
+        send(red_line(calendar_error(parsed.error(), modern)));
         std::string input(args.front());
         for (std::size_t i = 1; i < args.size(); ++i) {
             input += ' ';
             input += args[i];
         }
-        send(context(input, cursor, modern, ""));
-    };
-    // Consume exactly one separator, except for a lone trailing space.
-    const auto next = [&](std::size_t index) {
-        if (index == args.size()) fail(translated("command.unknown.command"));
-        else if (index + 1 == args.size() && args[index].empty()) fail(translated("command.unknown.argument"));
-        else {
-            ++cursor;
-            return true;
-        }
-        return false;
-    };
-    if (!next(1)) return;
-    const auto action = args[1];
-    WeatherKind kind{};
-    if (weather) {
-        if (action == "clear") kind = WeatherKind::clear;
-        else if (action == "rain") kind = WeatherKind::rain;
-        else if (action == "thunder") kind = WeatherKind::thunder;
-        else return fail(translated("command.unknown.argument"));
-    } else if (action != "set" && action != "add" && action != "query") {
-        return fail(translated("command.unknown.argument"));
+        return send(context(input, parsed.error().cursor, modern, ""));
     }
-    cursor += action.size();
-
     const auto sky = engine.globals();
-    const auto current = day_time_.value_or(sky.day_time);
-    int value{}; // An omitted weather duration asks the engine to draw one.
-    if (!weather || args.size() != 2) {
-        if (!next(2)) return;
-        const auto arg = args[2];
-        if (action == "query") {
-            if (arg == "gametime") value = static_cast<int>(engine.time() % INT32_MAX);
-            else if (arg == "daytime") value = static_cast<int>(current % 24000);
-            else if (arg == "day") value = static_cast<int>(current / 24000 % INT32_MAX);
-            else return fail(translated("command.unknown.argument"));
-        } else if (action == "set" && arg == "day") value = 1000;
-        else if (action == "set" && arg == "noon") value = 6000;
-        else if (action == "set" && arg == "night") value = 13000;
-        else if (action == "set" && arg == "midnight") value = 18000;
-        else {
-            auto ticks = duration(arg, weather ? 1 : 0, cursor, modern);
-            if (!ticks) return fail(std::move(ticks.error()));
-            value = *ticks;
-        }
-        if (args.size() > 3) {
-            // A parsed number already advanced the cursor through its unit.
-            cursor = args[0].size() + action.size() + arg.size() + 2;
-            if (args.size() > 4 || !args[3].empty()) ++cursor;
-            return fail(translated("command.unknown.argument"));
-        }
-    }
-    if (action == "query") return send(numbered("commands.time.query", {value}, modern));
+    const auto result = parsed->resolve(engine.time(), day_time_.value_or(sky.day_time));
+    if (!result) return;
     const auto enqueue = [&](CommandBody body) {
         const auto admission = commands_.admit(std::move(body), DimensionId::overworld);
         if (!admission) {
@@ -139,15 +41,14 @@ void Sessions::calendar_command(const Player& p, const std::vector<std::string_v
         actions_.emplace(*admission, Action{p.id});
         return true;
     };
-    if (weather) {
-        if (enqueue(SetWeather{kind, value})) send(translated("commands.weather.set." + std::string(action)));
-        return;
+    if (const auto* weather = std::get_if<SetWeather>(&result->change)) {
+        if (!enqueue(*weather)) return;
+    } else if (const auto* time = std::get_if<SetDayTime>(&result->change)) {
+        if (!enqueue(*time)) return;
+        day_time_ = time->time;
+        broadcast(wire_.set_time(engine.time(), *day_time_, daylight_.value_or(sky.daylight_cycle)), out);
     }
-    const auto start = action == "add" ? current : 0;
-    if (start >= INT64_MAX - value || !enqueue(SetDayTime{start + value})) return;
-    day_time_ = start + value;
-    broadcast(wire_.set_time(engine.time(), *day_time_, daylight_.value_or(sky.daylight_cycle)), out);
-    send(numbered("commands.time.set", {action == "add" ? static_cast<int>(*day_time_ % 24000) : value}, modern));
+    send(calendar_reply(*result, modern));
 }
 
 void Sessions::clock_sync(const runtime::Engine& engine, net::Outbox& out) {

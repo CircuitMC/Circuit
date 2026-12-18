@@ -18,6 +18,7 @@ namespace circuit::server { struct ServerData; }
 namespace circuit::view {
 
 struct AvatarView;
+namespace ignition { struct Groups; }
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
                                             std::optional<std::uint8_t> difficulty = {}, bool include_seed = false);
 
@@ -302,7 +303,8 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, closing{}, orb{}, experience_command{}, teleport{}, use_on{};
+        bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{};
+        enum class Closing : std::uint8_t { none, track_returns, empty_cursor } closing{};
         std::uint64_t previous_wear{};
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
@@ -353,6 +355,7 @@ private:
     void weather(const runtime::Engine&, net::Outbox&);
     void maps(const runtime::Engine&, net::Outbox&);
     std::optional<contracts::Tick> last_clock_;
+    std::uint64_t settled_admission_{};
     std::optional<std::int64_t> day_time_;
     std::optional<bool> daylight_;
     gameplay::Weather weather_{};
@@ -372,9 +375,9 @@ private:
         bool first;
     };
     using InteractionUpdates = std::map<contracts::BlockPos, InteractionUpdate>;
-    [[nodiscard]] InteractionUpdates interaction_updates(const runtime::Engine& engine) const;
+    [[nodiscard]] InteractionUpdates interaction_updates(const runtime::Engine& engine, const ignition::Groups& groups) const;
     void predictions(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
-                     InteractionUpdates& interactions);
+                     InteractionUpdates& interactions, ignition::Groups& groups);
     void participants(const ChunkWatchers::Changes& changes, net::Outbox& out);
     void inventories(const runtime::Engine& engine, net::Outbox& out);
     using PickupRemovals = std::vector<EntityView::Removal>;
@@ -388,7 +391,7 @@ private:
     void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                  std::span<const PistonAction> pistons);
     void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
-                std::vector<PistonAction>& pistons, const InteractionUpdates& interactions);
+                std::vector<PistonAction>& pistons, const InteractionUpdates& interactions, const ignition::Groups& groups);
     void relocate(net::ConnId id, contracts::Vec3 previous, std::optional<contracts::Vec3> next);
     [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance) const;
     [[nodiscard]] server::WireStack stack(const contracts::ItemStack& item) const;
@@ -437,6 +440,9 @@ private:
         contracts::TraceRecord last{};
         bool pending{};
         std::map<SlotKey, contracts::ItemStack> slots;
+        // Transient effects belong to the next publication only. Store
+        // simulation identities and resolve each live audience at delivery.
+        std::vector<contracts::EntityId> love_started;
     };
     std::optional<CommittedPrefix> prefix_;
     [[nodiscard]] std::optional<gameplay::PlayerInventory> inventory_at(const runtime::Engine& engine,

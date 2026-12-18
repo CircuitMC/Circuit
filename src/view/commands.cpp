@@ -2,6 +2,7 @@
 #include "sessions.hpp"
 #include "difficulty.hpp"
 #include "avatar.hpp"
+#include "calendar_feedback.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
@@ -201,18 +202,46 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return calendar_command(sender, fields, out, engine);
     }
     const auto args = server::command_words(text);
-    if (!args.empty() && args.front() == "function") {
-        const auto fail = [&](std::string_view reason) {
-            out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(std::string(reason), "red")));
+    if (!args.empty() && (args.front() == "function" || args.front() == "execute")) {
+        const auto message = [&](std::string text, std::string_view color = "red") {
+            out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(std::move(text), color)));
         };
-        if (args.size() != 2) return fail("Expected one function name.");
-        if (!config_.data) return fail("No function data is loaded.");
-        const auto& data = *config_.data;
-        const auto count = data.functions.enqueue(args[1], block_of(sender.position), bundle_, data.fingerprint(),
-                                                  game_rules_, commands_);
-        if (!count) return fail(count.error());
-        out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(
-            std::format("Queued {} block writes for function {}.", *count, args[1]), "gray")));
+        const server::Functions empty;
+        const auto& functions = config_.data ? config_.data->functions : empty;
+        const std::string_view fingerprint = config_.data ? std::string_view(config_.data->fingerprint()) : std::string_view{};
+        const auto sky = engine.globals();
+        const auto& peer = clients_.at(sender.id);
+        const server::CommandSource source{
+            block_of(sender.position), bundle_, fingerprint, game_rules_, engine, day_time_.value_or(sky.day_time),
+            !prefix_ && published_ == engine.time() ? std::optional{settled_admission_} : std::nullopt,
+            peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position, DimensionId::overworld};
+        const auto result = functions.execute(text, source, commands_);
+        if (!result) return message(result.error());
+        // Record effects only once every operation has passed admission.
+        // Calendar changes keep their ordinary action IDs and clock order.
+        for (const auto& clock : result->clocks) {
+            if (clock.admission) actions_.emplace(clock.admission, Action{sender.id});
+            if (const auto* change = std::get_if<SetDayTime>(&clock.result.change)) {
+                day_time_ = change->time;
+                broadcast(wire_.set_time(engine.time(), *day_time_, daylight_.value_or(sky.daylight_cycle)), out);
+            }
+        }
+        using Reply = server::CommandReport::Reply;
+        switch (result->reply) {
+        case Reply::passed: return message("Test passed", "gray");
+        case Reply::failed: return message("Test failed");
+        case Reply::skipped: return message("Condition did not match.", "gray");
+        case Reply::placement: return message(std::format("Queued {} block writes.", result->writes), "gray");
+        case Reply::calendar:
+            out.send(sender.id, wire_.system_chat(command_feedback::calendar_reply(result->clocks.front().result,
+                                                                                  bundle_.protocol == 772)));
+            return;
+        case Reply::function:
+            if (result->clocks.empty() && !result->skipped)
+                return message(std::format("Queued {} block writes for function {}.", result->writes, result->function), "gray");
+            return message(std::format("Function {} queued {} changes and skipped {} conditions.",
+                                       result->function, result->admissions, result->skipped), "gray");
+        }
         return;
     }
     if (extra_command(sender, args, out, engine)) return;

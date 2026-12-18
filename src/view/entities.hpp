@@ -55,6 +55,7 @@ public:
     using Removal = std::pair<net::ConnId, std::int32_t>;
     [[nodiscard]] std::optional<Removal> retire(Target target, net::Outbox& out, std::optional<net::ConnId> deferred);
     void stack(Target target, std::uint64_t packed, net::Outbox& out);
+    void love_started(Target target, net::Outbox& out, std::size_t& staged) const;
 
     // Look up only currently visible non-player entities. A subsequent
     // interaction still needs the game's reach and permission checks.

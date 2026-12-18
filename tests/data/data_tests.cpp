@@ -156,6 +156,241 @@ int main() {
         require(data::DataPacks::load(bundle(), {}, lookup)->fingerprint() == "none", "no packs");
     });
 
+    suite.run("function tags merge final stack entries in order without an external registry", [] {
+        TempDir dir;
+        const auto low = dir.path / "low", top = dir.path / "top", archive = dir.path / "top.zip";
+        constexpr auto manifest = R"({"pack":{"pack_format":61,"supported_formats":[61,81]}})";
+        write(low / "pack.mcmeta", manifest);
+        write(low / "data/probe/function/early.mcfunction", "# first");
+        write(low / "data/probe/function/hidden.mcfunction", "# filtered");
+        write(low / "data/minecraft/function/late.mcfunction", "# last");
+        write(low / "data/probe/tags/function/inner.json", R"({"values":["probe:missing"]})");
+        write(low / "data/probe/tags/function/all.json", R"({"values":["probe:early","#probe:inner",
+            {"id":"probe:hidden","required":false},{"id":"#missing","required":false}]})");
+        const std::vector<std::pair<std::string, std::string>> files{
+            {"pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81]},
+                "filter":{"block":[{"namespace":"probe","path":"function/hidden\\.mcfunction"}]}})"},
+            {"data/probe/function/added.mcfunction", "# middle"},
+            {"data/probe/tags/function/inner.json", R"({"replace":true,"values":["probe:added","probe:early"]})"},
+            {"data/probe/tags/function/all.json", R"({"values":["late","#probe:inner","late"]})"}};
+        for (const auto& [name, text] : files) write(top / name, text);
+        const auto zip = make_zip(files, true);
+        std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(zip.data()),
+                                                        static_cast<std::streamsize>(zip.size()));
+        for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& b = **circuit::contracts::BundleRegistry::select_for_simulation(version);
+            for (const auto& high : {top, archive}) {
+                const auto packs = data::DataPacks::load(b, {{}, {low, high}}, {}).value();
+                const auto* members = packs.ordered_tag("function", "probe:all");
+                require(members && *members == std::vector<std::string>{"probe:early", "probe:added", "minecraft:late"},
+                        "merge, replace, optional and repeated nested entries retain only their first occurrences");
+                require(*packs.tag("function", "probe:all") ==
+                            std::vector<std::string>{"minecraft:late", "probe:added", "probe:early"},
+                        "the sorted accessor remains independent of invocation order");
+            }
+        }
+        write(low / "data/probe/tags/function/all.json", R"({"values":["probe:hidden"]})");
+        const auto missing = data::DataPacks::load(bundle(), {{}, {low, top}}, lookup);
+        require(!missing && missing.error().contains("probe:hidden"), "a filtered required function is absent");
+    });
+
+    suite.run("function tags reject missing dependencies, cycles and malformed declarations", [] {
+        TempDir dir;
+        const auto root = dir.path / "pack", path = root / "data/probe/tags/function/demo.json";
+        write(root / "pack.mcmeta", meta(81));
+        const auto load = [&] { return data::DataPacks::load(bundle(), {{}, {root}}, lookup); };
+        write(path, R"({"values":[{"id":"#probe:later","required":false}]})");
+        const auto ok = load().value();
+        const auto* empty = ok.tag("function", "probe:demo");
+        require(empty && empty->empty(), "an optional absent tag does not require source files");
+        for (const auto* bad : {R"({"values":["#probe:later"]})", R"({"values":["probe:demo"]})",
+                               R"({"values":[{"id":"#probe:demo","required":false}]})",
+                               R"({"values":[{"id":"##probe:bogus","required":false}]})",
+                               R"({"values":[{"id":"probe:../bad","required":false}]})",
+                               R"({"values":[{"id":"probe:demo","required":"false"}]})",
+                               R"({"values":[],"replace":0})"}) {
+            write(path, bad);
+            require(!load(), bad);
+        }
+        write(path, R"({"values":["#probe:other"]})");
+        write(path.parent_path() / "other.json", R"({"values":["#probe:demo"]})");
+        const auto cycle = load();
+        require(!cycle && cycle.error().contains("itself"), "two tags cannot reference each other");
+    });
+
+    suite.run("function tags bound both forward and already resolved nesting and cumulative source references", [] {
+        for (bool reverse : {false, true}) {
+            TempDir dir;
+            const auto root = dir.path / "pack", tags = root / "data/probe/tags/function";
+            write(root / "pack.mcmeta", meta(81));
+            const auto load = [&] { return data::DataPacks::load(bundle(), {{}, {root}}, lookup); };
+            const auto name = [&](int i) { return std::format("t{:02}", reverse ? i : 32 - i); };
+            write(tags / (name(0) + ".json"), R"({"values":[]})");
+            for (int i = 1; i <= 32; ++i) {
+                write(tags / (name(i) + ".json"), std::format(R"({{"values":["#probe:{}"]}})", name(i - 1)));
+                if (i == 31) require(load().has_value(), "32 levels fit");
+            }
+            const auto deep = load();
+            require(!deep && deep.error().contains("nesting"), "33 levels refused in either order");
+        }
+        TempDir dir;
+        const auto root = dir.path / "pack";
+        write(root / "pack.mcmeta", meta(81));
+        write(root / "data/minecraft/function/x.mcfunction", "# valid");
+        std::string body = R"({"values":["x")";
+        for (int i = 0; i < 65536; ++i) body += R"(,"x")";
+        write(root / "data/probe/tags/function/demo.json", body + "]}");
+        const auto large = data::DataPacks::load(bundle(), {{}, {root}}, lookup);
+        require(!large && large.error().contains("function tag limit"), "duplicates count before deduplication");
+    });
+
+    suite.run("external structures preserve binary bytes through overlays, filters and replacements", [] {
+        TempDir dir;
+        const auto low = dir.path / "low", middle = dir.path / "middle", top = dir.path / "top";
+        const auto archive = dir.path / "middle.zip";
+        const auto manifest = R"({"pack":{"pack_format":61,"supported_formats":[61,81]},
+            "overlays":{"entries":[{"directory":"eight","formats":81}]}})";
+        write(low / "pack.mcmeta", manifest);
+        write(low / "data/probe/structure/demo.nbt", "replaced");
+        write(low / "data/probe/structure/hide.nbt", "filtered");
+        write(low / "data/probe/structures/old.nbt", "ignored");
+        write(low / "data/probe/worldgen/structure/demo.json", "{}");
+        write(top / "pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81]},
+            "filter":{"block":[{"namespace":"probe","path":"structure/hide\\.nbt"}]}})");
+        write(top / "data/probe/structure/demo.json", "decoy");
+        write(top / "data/other/structure/hide.nbt", "kept");
+        // Hand-written NBT compounds with one byte field. The pack loader is
+        // responsible only for transporting the original binary content.
+        const std::string first("\x0a\0\0\x01\0\x01x\xff\0", 9), second("\x0a\0\0\x01\0\x01x\x80\0", 9);
+        const std::vector<std::pair<std::string, std::string>> files{
+            {"pack.mcmeta", manifest},
+            {"data/probe/structure/demo.nbt", first},
+            {"data/probe/structure/path/child.nbt", second},
+            {"eight/data/probe/structure/path/child.nbt", first},
+            {"data/probe/recipe/other.nbt", "ignored"}};
+        for (const auto& [name, value] : files) write(middle / name, value);
+        for (bool compressed : {false, true}) {
+            const auto bytes = make_zip(files, compressed);
+            std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()),
+                                                            static_cast<std::streamsize>(bytes.size()));
+            for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+                const auto& b = **circuit::contracts::BundleRegistry::select_for_simulation(version);
+                for (const auto& src : {middle, archive}) {
+                    const auto result = data::DataPacks::load(b, {{}, {low, src, top}}, lookup).value();
+                    const auto* found = result.resources("structure");
+                    require(found && found->size() == 3 && found->at("probe:demo") == first &&
+                            found->at("probe:path/child") == (b.protocol == 772 ? first : second) &&
+                            found->at("other:hide") == "kept", "filters, namespace, path and binary body");
+                    const auto* json = result.resources("worldgen/structure");
+                    require(json && json->at("probe:demo") == "{}" && !result.resources("structures") &&
+                            result.packs().at(1).files == 2, "independent worldgen registry and singular directory");
+                }
+            }
+        }
+    });
+
+    suite.run("legacy directory digests stay stable without structure templates", [] {
+        TempDir dir;
+        write(dir.path / "pack.mcmeta", meta(81));
+        write(dir.path / "data/probe/recipe/kept.json", "{}");
+        const auto load = [&] { return data::DataPacks::load(bundle(), {{}, {dir.path}}, lookup).value(); };
+        const auto plain = load();
+        require(!plain.resources("structure") &&
+                plain.packs().front().sha256 == "9f453e99ceac4bb77508d8c9d3d51ab8e00b0299a11f4d61f757c18ec1dcbb8b",
+                "unchanged JSON-only identity");
+        write(dir.path / "data/probe/function/read.mcfunction", "# legacy\n");
+        require(load().packs().front().sha256 == "4587dc73ce37d5c477d7091e174a5c419e9a82d1c92bd16da6507483e8cfa81e",
+                "unchanged function identity");
+    });
+
+    suite.run("external structures have framed directory fingerprints", [] {
+        TempDir dir;
+        write(dir.path / "pack.mcmeta", meta(81));
+        write(dir.path / "data/probe/recipe/kept.json", "{}");
+        const auto load = [&] { return data::DataPacks::load(bundle(), {{}, {dir.path}}, lookup).value(); };
+        const auto file = dir.path / "data/probe/structure/a.nbt";
+        const std::string body("A\0\xff", 3), other = "data/probe/structure/b.nbt";
+        write(file, body);
+        const auto first = load();
+        require(first.packs().front().sha256 == "de441ecdf42d848caccdfa702352c81f930a9925e42f919017f3b375b17d4a04",
+                "path and complete length-prefixed payload");
+        write(file, body + '\0' + other + '\0' + "B");
+        const auto joined = load().fingerprint();
+        write(file, body);
+        write(dir.path / other, "B");
+        require(first.fingerprint() != joined && joined != load().fingerprint(), "embedded NUL cannot imitate another file");
+    });
+
+    suite.run("external structures reject ambiguous names and directory links", [] {
+        TempDir dir;
+        const auto archive = dir.path / "names.zip";
+        const auto reject = [&](const std::string& name) {
+            const auto bytes = make_zip({{"pack.mcmeta", meta(81)}, {"data/probe/structure/a.nbt", "a"}, {name, "b"}}, false);
+            std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()),
+                                                            static_cast<std::streamsize>(bytes.size()));
+            const auto loaded = data::DataPacks::load(bundle(), {{}, {archive}}, lookup);
+            require(!loaded && loaded.error().contains("structure path"), name);
+        };
+        for (auto name : {"data/probe/structure/a.nbt", "data/probe/structure/.nbt", "data/probe/structure/./a.nbt",
+                          "data/probe/structure/../a.nbt", "data/probe/structure/a//b.nbt", "data/probe/structure/A.nbt",
+                          "data/probe/structure/a:b.nbt", "data//structure/a.nbt", "data/../structure/a.nbt"})
+            reject(name);
+        reject("data/probe/structure/" + std::string(251, 'a') + ".nbt");
+        const auto root = dir.path / "source", link = root / "data/probe/structure/link.nbt";
+        write(root / "pack.mcmeta", meta(81));
+        write(dir.path / "outside", "hidden");
+        fs::create_directories(link.parent_path());
+        fs::create_symlink(dir.path / "outside", link);
+        const auto result = data::DataPacks::load(bundle(), {{}, {root}}, lookup);
+        require(!result && result.error().contains("symlink"), "reject template symlinks");
+    });
+
+    suite.run("external structures bound individual files and totals across pack replacements", [] {
+        TempDir dir;
+        const auto archive = dir.path / "large.zip", root = dir.path / "root";
+        const std::string full(2u << 20, 'x'), key = "data/probe/structure/0.nbt";
+        const auto store = [&](const std::vector<std::pair<std::string, std::string>>& files) {
+            const auto bytes = make_zip(files, true);
+            std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()),
+                                                            static_cast<std::streamsize>(bytes.size()));
+        };
+        write(root / "pack.mcmeta", meta(81));
+        write(root / key, full + 'x');
+        store({{"pack.mcmeta", meta(81)}, {key, full + 'x'}});
+        for (const auto& source : {root, archive}) {
+            const auto result = data::DataPacks::load(bundle(), {{}, {source}}, lookup);
+            require(!result && result.error().contains("2097152"), "2 MiB per file after ZIP decompression");
+        }
+        write(root / key, full);
+        std::vector<std::pair<std::string, std::string>> files{{"pack.mcmeta", meta(81)}};
+        for (int i = 0; i < 7; ++i) files.emplace_back(std::format("data/probe/structure/{}.nbt", i), full);
+        store(files);
+        const auto stack = [&] { return data::DataPacks::load(bundle(), {{}, {archive, root}}, lookup); };
+        const auto result = stack().value();
+        const auto* entries = result.resources("structure");
+        require(entries && entries->size() == 7 && entries->at("probe:0") == full, "16 MiB including the replaced entry");
+        write(root / "data/probe/structure/extra.nbt", "x");
+        const auto over = stack();
+        require(!over && over.error().contains("structure source budget"), "aggregate stack limit");
+    });
+
+    suite.run("external structures count small files across the entire stack", [] {
+        TempDir dir;
+        const auto archive = dir.path / "many.zip", root = dir.path / "root";
+        std::vector<std::pair<std::string, std::string>> files{{"pack.mcmeta", meta(81)}};
+        for (int i = 0; i < 4096; ++i) files.emplace_back(std::format("data/p/structure/{}.nbt", i), "x");
+        const auto bytes = make_zip(files, false);
+        std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()),
+                                                        static_cast<std::streamsize>(bytes.size()));
+        const auto loaded = data::DataPacks::load(bundle(), {{}, {archive}}, lookup).value();
+        const auto* found = loaded.resources("structure");
+        require(found && found->size() == 4096, "full file count accepted");
+        write(root / "pack.mcmeta", meta(81));
+        write(root / "data/p/structure/0.nbt", "x");
+        const auto over = data::DataPacks::load(bundle(), {{}, {archive, root}}, lookup);
+        require(!over && over.error().contains("structure source budget"), "file count cannot reset at a pack boundary");
+    });
+
     suite.run("external function files select one text through overlays, filters and pack order", [] {
         TempDir dir;
         const auto low = dir.path / "low", pack = dir.path / "middle", top = dir.path / "top";

@@ -56,7 +56,9 @@ public:
     [[nodiscard]] const std::vector<std::string>* tag(std::string_view registry, std::string_view name) const;
     // The same entries in the order the tag files list them (each at its first place).
     [[nodiscard]] const std::vector<std::string>* ordered_tag(std::string_view registry, std::string_view name) const;
-    // Other resources by kind ("loot_table", "recipe", "enchantment"): id -> JSON text.
+    // Owned by this stack, keyed by namespaced ID. Most kinds contain JSON.
+    // "function" holds source text. "structure" holds external .nbt file
+    // bytes, including embedded NULs, without interpreting the template.
     [[nodiscard]] const std::map<std::string, std::string>* resources(std::string_view kind) const;
     [[nodiscard]] const std::vector<std::string>& notes() const noexcept { return notes_; }
     // The official jar's English translations (assets/minecraft/lang/en_us.json):

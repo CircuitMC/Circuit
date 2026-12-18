@@ -714,7 +714,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             if (auto ok = append_core_registries(*packs, out.registries); !ok) return std::unexpected(ok.error());
         }
         for (const auto& [registry, tags] : packs->tags()) {
-            if (!lists_tags(registry, bundle.protocol, out.registries)) continue;
+            if (registry == "function" || !lists_tags(registry, bundle.protocol, out.registries)) continue;
             NumberedTags numbered{"minecraft:" + registry, {}};
             for (const auto& [name, entries] : tags) {
                 // Order the keys deterministically but preserve the first
@@ -1243,8 +1243,10 @@ std::string describe(const ServerData& data) {
     for (const auto& p : data.packs->packs()) out += std::format("pack {}: {} files from {} (SHA-256 {})\n", p.name, p.files, p.origin, p.sha256);
     out += std::format("fingerprint {}\n", data.fingerprint());
     for (const auto& [registry, tags] : data.packs->tags()) out += std::format("tags {}: {}\n", registry, tags.size());
-    if (data.packs->resources("function")) {
+    const bool tags = data.packs->tags().contains("function");
+    if (tags || data.packs->resources("function")) {
         out += std::format("functions available: {}\n", data.functions.size());
+        if (tags) out += std::format("function tags available: {}\n", data.functions.tag_count());
         for (const auto& note : data.functions.notes()) out += std::format("note: {}\n", note);
     }
     for (const auto* kind : {"enchantment", "loot_table", "recipe"})

@@ -123,6 +123,7 @@ game-rule.spawnChunkRadius=1
 | `game-rule.<name>` | Bundle defaults | Initial boolean or integer rule value for a new world |
 | `world-directory` | Unset | Save directory, equivalent to `--world` |
 | `autosave-ticks`, `log-sync-ticks` | 6000, 20 | Checkpoint and input-log synchronization intervals |
+| `omit-pristine-columns` | false | Share reproducible flat terrain in native column saves |
 | `entity-namespace` | Unset | Persistent identity UUID, equivalent to `--entity-namespace` |
 | `player-rules` | `false` | Save player state and validate movement. Requires `entity-namespace` |
 | `resource-pack` | Empty | Client resource pack URL offered at login |
@@ -192,6 +193,10 @@ generator-settings={"biome":"minecraft:the_void","lakes":false,"features":false,
 There is no platform under the spawn position. The [Anvil conversion API](VOID_PRESET.md) preserves this generator. The optional `"structure_overrides":[]` is preserved when supplied. A positive layer list in the same biome continues to generate blocks. Leave out `floor-y` and use the standard client registry layout as for other non-plains worlds. Existing columns retain their edits. Reopening without generator settings restores the saved choice. Supplying a different layer list or changing the presence of the structure list conflicts with that choice.
 
 ## Saves and entity IDs
+
+Set `omit-pristine-columns=true` to skip individual terrain files for overworld columns that match the world's flat generator exactly and have no additional column data to save. The server keeps the information needed to reconstruct each column, including its position and load state, and stores one copy of the flat rows. A changed column, even one with a single removed block, retains its own file. If a column later matches the generator again and has no other state, it can share the terrain again. This works with the stone floor, layered and empty presets. It does not change Anvil export.
+
+**Back up your stopped world before enabling this option.** A compact generation uses a [new index version](PERSISTENCE.md#column-generations) that older servers cannot read. You can reopen it with the current server regardless of the setting. Turning the option off writes full columns at the next checkpoint. The server retains the previous generation for recovery, so a change in disk use can take more than one save to appear.
 
 When columns change, the server can write immutable files before an automatic save. It starts up to 400 ticks early, or halfway through a shorter interval. The simulation stays on one thread. A preparation warning leaves the scheduled save in place. That save checks the current contents and can still fail if the directory cannot be written. The manifest and input log determine the recovery point. An individual column file outside the manifest does not establish a save.
 

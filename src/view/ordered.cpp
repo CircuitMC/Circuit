@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "ignition.hpp"
 #include "avatar.hpp"
 #include <algorithm>
 #include <bit>
@@ -96,6 +97,26 @@ std::optional<EntityView::Removal> EntityView::retire(Target target, net::Outbox
     return later;
 }
 
+void EntityView::love_started(Target target, net::Outbox& out, std::size_t& staged) const {
+    const auto audience = subscribers_.find(target);
+    if (audience == subscribers_.end()) return;
+    net::Frame frame;
+    std::int32_t previous{};
+    for (auto id : audience->second) {
+        const auto number = network_id(id, target);
+        if (!number || observers_.at(slot(id)).candidates.at(target.second).animal == AnimalState::none) continue;
+        if (!frame || previous != *number) {
+            frame = out.share(wire_.entity_event(*number, 18));
+            previous = *number;
+        }
+        out.send(id, frame);
+        if (++staged == 4096) {
+            out.flush();
+            staged = 0;
+        }
+    }
+}
+
 void EntityView::stack(Target target, std::uint64_t packed, net::Outbox& out) {
     const auto audience = subscribers_.find(target);
     if (audience == subscribers_.end()) return;
@@ -146,6 +167,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         bool changed_slot{};
     };
     ItemPickup pickup{};
+    std::size_t animal_frames{};
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
         if (observe) observe(e);
@@ -182,8 +204,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     for (auto at : a.correct) correct(engine, out, a.id, at);
                 if (a.click && a.click->window && client.window) client.window->resync = true;
                 else if (a.correct.empty() && !a.collected && !a.hand) client.resync = true;
-            } else if (a.closing) {
+            } else if (a.closing != Action::Closing::none) {
                 closing = a.id;
+                // A client closing an external window already shows an empty
+                // cursor in its own menu. A later click in this tick can
+                // replace this prediction and still needs reconciliation.
+                if (a.closing == Action::Closing::empty_cursor &&
+                    (!client.cursor.empty() || client.dirty.contains(player_slots) || client.predictions.contains(player_slots)))
+                    client.predictions[player_slots] = server::WireStack{};
             } else if (a.hand) {
                 hand = HandAction{a.id, *a.hand, a.dropped};
             } else if (a.collected) {
@@ -244,16 +272,28 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (auto later = view_.retire({level, {e.a}}, out, deferred)) after_slots.push_back(*later);
             break;
         }
+        case animal_love_started:
+            // Subscribers joining after a frozen group must not inherit
+            // its transient status when the complete trace is delivered.
+            if (avatars() && config_.chunk_projection == ChunkProjection::current &&
+                (!prefix_ || i >= prefix_->records))
+                view_.love_started({level, {e.a}}, out, animal_frames);
+            break;
         case entity_stack_changed:
             view_.stack({level, {e.a}}, e.c, out);
             break;
-        case level_event:
-            send(nearby(center, 64), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), static_cast<int>(e.b)));
+        case level_event: {
+            const bool destroyed = e.a == 2001;
+            if (destroyed && avatars() && config_.chunk_projection == ChunkProjection::current) break;
+            const auto data = destroyed ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
+            send(nearby(center, 64), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), data));
             break;
+        }
         case explosion:
             send(nearby(unpack(e), 64), wire_.explosion(unpack(e)));
             break;
         case sound_played: {
+            if (avatars() && config_.chunk_projection == ChunkProjection::current && ignition::sound(e)) break;
             auto ids = nearby(center, 16);
             if (auto except = online_.find({e.b, e.c}); except != online_.end()) std::erase(ids, except->second);
             const auto bits = static_cast<std::uint32_t>(e.a >> 32);

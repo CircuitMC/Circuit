@@ -38,7 +38,7 @@ ChunkPos owner(const std::pair<contracts::BlockPos, T>& entry) { return chunk_of
 bool awaiting_first_load(const Checkpoint& c, contracts::DimensionId dimension, const gameplay::Entity& e,
                          const ColumnIndex& columns) {
     const auto pos = owner(e);
-    if (gameplay::animal_species(e.kind) || e.command_summoned_item()) return false;
+    if (gameplay::animal_species(e.kind) || e.command_summoned_item() || e.has_item_portal_state()) return false;
     if (!pos || columns.contains({dimension, *pos}) || e.tick_count || e.returns) return false;
     const auto cell = contracts::block_of({e.position.x, 0, e.position.z});
     if (!std::ranges::any_of(contracts::horizontal_directions, [&](auto direction) {
@@ -273,8 +273,9 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         unsupported = true;
         return std::unexpected("generation belongs to another checkpoint format");
     }
-    auto result = decode_header(*header, {});
+    auto result = decode_header(*header, {}, false, &unsupported);
     if (!result) return std::unexpected(result.error());
+    unsupported = version == with_flat_rows || layout.item_portals;
     auto& state = result->state;
     std::optional<FlatRows> rows;
     std::vector<LevelDump::Chunk> compact;

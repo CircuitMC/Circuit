@@ -1115,6 +1115,25 @@ int main() {
         }
     });
 
+    suite.run("Anvil rejects dormant item portal state before publishing any files", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            auto state = anvil::import_world(drop_world(selected.data_version, 5, 0), selected).value().state;
+            auto& item = state.level(DimensionId::overworld).entities.front().item();
+            const auto target = root / std::format("portal-item-{}", version);
+            for (bool pending : {false, true}) {
+                item.portal = {pending, pending ? 0 : 300};
+                const auto failed = anvil::export_world(state, selected, target);
+                require(!failed && failed.error().contains("item portal state") &&
+                        !fs::exists(target) && !fs::exists(target.string() + ".partial"), "no lossy portal export");
+            }
+            item.portal = {};
+            anvil::export_world(state, selected, target).value();
+            const auto saved = anvil::import_world(target, selected).value();
+            require(!saved.state.overworld().entities.front().has_item_portal_state(), "no inferred contact");
+        }
+    });
+
     suite.run("Anvil preserves signed item health and fire counters on both releases", [&] {
         for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
             const auto& selected = **BundleRegistry::select_for_simulation(version);
@@ -2012,6 +2031,117 @@ int main() {
                     "report both dimensions");
             const auto drop = anvil::import_world(source, selected, {.unsupported = anvil::Unsupported::substitute});
             require(drop && drop->report.unsupported.size() == 2 && drop->report.forced_chunks.empty(), "no overworld tickets");
+        }
+    });
+
+    suite.run("Anvil counts extra dimensions with entity regions even when there is no terrain", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dv = selected.data_version;
+            const auto source = hand_made_world(root / "other-entities" / version, {}, level_dat(dv));
+            const auto end = source / "DIM1";
+            const auto nether = source / "DIM-1";
+            for (const auto& dir : {end, nether}) {
+                write(dir / "region" / "r.0.0.mca", {});
+                write(dir / "entities" / "r.0.0.mca", {});
+                write(dir / "entities" / "r.0.0.mca.bak", region({}));
+            }
+            require(anvil::import_world(source, selected).has_value(), "empty placeholders and backups have no effect");
+            const auto check = [&](bool both) {
+                const auto rejected = anvil::import_world(source, selected);
+                require(!rejected && rejected.error().contains("minecraft:the_end") &&
+                        rejected.error().contains("minecraft:the_nether") == both, "identify each dimension");
+                const auto drop = anvil::import_world(source, selected, {.unsupported = anvil::Unsupported::substitute});
+                require(drop && !drop->report.chunks && !drop->report.entities && drop->report.forced_chunks.empty(),
+                        "substitution does not add overworld data");
+                const auto& lost = drop->report.unsupported;
+                require(lost.size() == (both ? 2u : 1u) && lost.at("dimension minecraft:the_end") == 1 &&
+                        (!both || lost.at("dimension minecraft:the_nether") == 1), "one report per omitted dimension");
+            };
+            write_drop(end / "entities" / "r.0.0.mca", selected, stone_drop(1.5), {}, {});
+            check(false);
+            write_drop(nether / "entities" / "r.0.0.mca", selected, stone_drop(1.5), {}, {});
+            check(true);
+            for (const auto& dir : {end, nether}) {
+                write(dir / "region" / "r.0.0.mca", region({}));
+                write(dir / "data" / "chunks.dat", gzip_bytes(named(saved_forced_chunks(dv))));
+            }
+            check(true);
+        }
+    });
+
+    suite.run("Anvil reports an extra point-of-interest region once per dimension without requiring terrain", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dv = selected.data_version;
+            const auto source = hand_made_world(root / "other-poi" / version, {}, level_dat(dv));
+            const auto end = source / "DIM1";
+            const auto nether = source / "DIM-1";
+            auto section = Tag::compound();
+            section.set("DataVersion", Tag::int_(dv));
+            section.set("Sections", Tag::compound());
+            const auto one = region({{{}, section}});
+            for (const auto& dir : {end, nether}) {
+                write(dir / "poi" / "r.0.0.mca", {});
+                write(dir / "poi" / "r.0.0.mca.bak", one);
+            }
+            require(anvil::import_world(source, selected).has_value(), "empty POI files and backups are harmless");
+            const auto check = [&](bool both) {
+                const auto rejected = anvil::import_world(source, selected);
+                require(!rejected && rejected.error().contains("minecraft:the_nether") &&
+                        rejected.error().contains("minecraft:the_end") == both, "report POI-only dimensions");
+                const auto drop = anvil::import_world(source, selected, {.unsupported = anvil::Unsupported::substitute});
+                require(drop && !drop->report.chunks && !drop->report.entities && drop->report.forced_chunks.empty(),
+                        "no overworld data from other dimensions");
+                const auto& lost = drop->report.unsupported;
+                require(lost.size() == (both ? 2u : 1u) && lost.at("dimension minecraft:the_nether") == 1 &&
+                        (!both || lost.at("dimension minecraft:the_end") == 1), "count each affected dimension once");
+            };
+            write(nether / "poi" / "r.0.0.mca", one);
+            write(nether / "poi" / "r.-1.1.mca", one);
+            check(false);
+            write(end / "poi" / "r.0.0.mca", one);
+            check(true);
+            for (const auto& dir : {nether, end}) {
+                write_drop(dir / "entities" / "r.0.0.mca", selected, stone_drop(1.5), {}, {});
+                write(dir / "region" / "r.0.0.mca", region({}));
+                write(dir / "data" / "chunks.dat", gzip_bytes(named(saved_forced_chunks(dv))));
+            }
+            check(true);
+        }
+    });
+
+    suite.run("Anvil cannot substitute unreadable extra regions even after finding a forced ticket", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            const auto dv = selected.data_version;
+            for (const auto* area : {"region", "entities", "poi"}) {
+                const auto source = hand_made_world(root / "bad-extra" / version / area, {}, level_dat(dv));
+                const auto dir = source / "DIM1";
+                write(dir / "data" / "chunks.dat", gzip_bytes(named(saved_forced_chunks(dv))));
+                const auto refused = [&](std::string_view path) {
+                    for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                        const auto result = anvil::import_world(source, selected, {.unsupported = policy});
+                        require(!result && result.error().contains(path), "invalid region paths must fail explicitly");
+                    }
+                };
+                write(dir / area, region({}));
+                refused(area);
+                fs::remove(dir / area);
+                fs::create_directories(dir / area / "r.0.0.mca");
+                refused("r.0.0.mca");
+                fs::remove(dir / area / "r.0.0.mca");
+                const auto link = dir / area / "r.0.0.mca";
+                fs::create_symlink("missing", link);
+                refused("r.0.0.mca");
+                fs::remove(link);
+                // A self-referencing link fails the metadata lookup even for privileged readers.
+                fs::create_symlink("r.0.0.mca", link);
+                refused("r.0.0.mca");
+                fs::remove(link);
+                write(dir / area / "r.67108864.0.mca", region({}));
+                refused("r.67108864.0.mca");
+            }
         }
     });
 

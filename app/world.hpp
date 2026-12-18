@@ -65,6 +65,7 @@ private:
     void update_metadata(std::uint64_t next_ticket);
     void restore(storage::Recovery& recovery);
     runtime::EngineOptions options() const;
+    std::optional<storage::FlatColumns> column_template() const;
 
     Config config_;
     const contracts::VersionBundle& bundle_;

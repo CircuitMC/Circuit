@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include "../server/world_codec.hpp"
+#include <circuit/contracts/trace.hpp>
+#include <map>
+#include <stdexcept>
+
+namespace circuit::view::ignition {
+struct Groups {
+    struct Write {
+        std::size_t root;
+        std::uint64_t state;
+        std::uint32_t first;
+        bool opening;
+    };
+    std::map<contracts::BlockPos, Write> writes;
+};
+
+inline bool sound(const contracts::TraceRecord& e) {
+    if (e.kind != contracts::TraceKind::sound_played || e.key.phase != contracts::Phase::commands) return false;
+    const auto kind = static_cast<contracts::SoundEvent>(e.a & 255);
+    return kind == contracts::SoundEvent::flint_and_steel_use || kind == contracts::SoundEvent::fire_charge_use;
+}
+
+inline int destroyed(const server::BlockPalette& palette, std::uint64_t previous) {
+    // The level has already changed. Translate the state recorded
+    // before destruction. The current cell may already be air.
+    if (previous > UINT32_MAX) throw std::logic_error("bad destroyed block state");
+    const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(previous));
+    if (!state) throw std::logic_error("bad destroyed block state");
+    const auto data = palette.wire(*state);
+    if (data <= 0) throw std::logic_error("unmapped destroyed block state");
+    return data;
+}
+} // namespace circuit::view::ignition

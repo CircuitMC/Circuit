@@ -60,6 +60,9 @@ struct ImportOptions {
     bool read_flat_biome{};
     // Requires read_flat_biome for a preset with no terrain layers.
     bool read_empty_flat{};
+    // Also require read_empty_flat. Older consumers may only know how
+    // to retain an empty generator without its optional start platform.
+    bool read_void_platform{};
 };
 
 // Reported only by explicit single-experiment conversion. A report

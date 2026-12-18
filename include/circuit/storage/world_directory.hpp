@@ -134,6 +134,10 @@ public:
     // absent or a tick was missed, the next save compares all content.
     void mark_dirty(std::uint64_t tick, std::span<const contracts::ChunkKey> columns);
 
+    // Include changes made only to the next checkpoint's snapshot.
+    // Supplements mark_dirty() without consuming a tick or changing the log.
+    void mark_projected(std::span<const contracts::ChunkKey> columns);
+
     // Single-file interface (v1 only).
     // Writes `checkpoint` durably, makes it current and starts a new log
     // segment. The checkpoint must match the directory's bundle and rules and,

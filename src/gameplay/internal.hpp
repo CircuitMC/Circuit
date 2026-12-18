@@ -701,6 +701,10 @@ void check_chest(RuleContext& ctx, BlockPos pos);
 // containers.cpp).
 BlockState placed_chest(RuleContext& ctx, BlockPos pos, BlockState placed, Direction face, bool sneaking);
 
+bool accepts_portal_eye(BlockState s);
+bool has_portal_eye(BlockState s);
+void insert_eye(RuleContext& ctx, BlockPos at, BlockState clicked);
+
 void check_comparator(RuleContext& ctx, BlockPos pos);
 // The output a comparator computes now from its inputs and mode.
 std::uint8_t comparator_output(RuleContext& ctx, BlockPos pos, BlockState s);

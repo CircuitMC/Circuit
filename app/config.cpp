@@ -264,6 +264,7 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "login-timeout") login_timeout = number(value, 1, 600);
     else if (key == "keep-alive-timeout") keep_alive_timeout = number(value, 1, 600);
     else if (key == "world-directory") world = value;
+    else if (key == "omit-pristine-columns") omit_pristine_columns = choice(value, {"false", "true"}) == 1;
     else if (key == "autosave-ticks") autosave = number(value, 20, 1728000);
     else if (key == "log-sync-ticks") sync = number(value, 1, 1200);
     else if (key == "vanilla-server-jar") packs.vanilla_jar = value;
@@ -311,6 +312,7 @@ const contracts::VersionBundle& Config::bundle() const {
     if (!flat_type && flat_biome != "minecraft:plains")
         throw std::invalid_argument("a non-default biome requires explicit generator settings");
     if (flat_type) {
+        if (void_preset && void_preset->start_platform) throw std::invalid_argument("void platform is not active");
         if (void_preset && (!flat_layers.empty() || flat_biome != "minecraft:the_void"))
             throw std::invalid_argument("invalid empty generator");
         if (!known_flat_biome(b, flat_biome)) throw std::invalid_argument("unknown flat biome for " + version);
