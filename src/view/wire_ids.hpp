@@ -11,6 +11,7 @@ struct Wire::Ids {
     std::int32_t server_data, initialize_border, ticking_state, ticking_step;
     std::int32_t title, subtitle, actionbar, title_times, clear_titles;
     std::int32_t boss_event;
+    std::int32_t command_suggestions, sb_command_suggestion;
     std::int32_t login, set_health, game_event, player_abilities, set_held_slot, spawn_position, set_time, chunk_center,
         chunk_batch_start, chunk_batch_finished, level_chunk, light_update, forget_chunk, block_update, block_event, level_event, block_changed_ack,
         player_position, player_rotation, player_look_at, keep_alive, system_chat, player_chat, player_info_update, player_info_remove, add_entity,

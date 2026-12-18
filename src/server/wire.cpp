@@ -126,6 +126,8 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->sb_teleport_to_entity = sb(State::play, "teleport_to_entity");
     ids->disconnect = cb(State::play, "disconnect");
     ids->commands = cb(State::play, "commands");
+    ids->command_suggestions = cb(State::play, "command_suggestions");
+    ids->sb_command_suggestion = sb(State::play, "command_suggestion");
     ids->explode = cb(State::play, "explode");
     ids->set_experience = cb(State::play, "set_experience");
     ids->add_experience_orb = ids_.find(State::play, Bound::clientbound, "add_experience_orb").value_or(-1);
