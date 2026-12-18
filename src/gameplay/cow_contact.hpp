@@ -23,4 +23,15 @@ enum class ContactError : std::uint8_t { invalid_body, duplicate_identity, unsup
 [[nodiscard]] std::expected<std::array<contracts::Vec3, 2>, ContactError>
 stationary_contact(const std::array<ContactCow, 2>& pair, StationaryDrag drag) noexcept;
 
+
+// The calf is created at the initiator's feet before its final movement.
+// Only the parent's push runs this turn. The newborn takes its own turn
+// with the next census. Each velocity is the result after contact.
+struct BirthContact {
+    contracts::Vec3 parent;
+    contracts::Vec3 calf;
+};
+
+[[nodiscard]] std::expected<BirthContact, ContactError>
+birth_contact(contracts::Vec3 before, contracts::Vec3 after, contracts::Vec3 velocity) noexcept;
 } // namespace circuit::gameplay::animal

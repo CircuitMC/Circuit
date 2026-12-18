@@ -160,4 +160,106 @@ CIRCUIT_TEST("cow navigation refuses hazardous sweeps and invalid or unknown gro
     map.read = [](BlockPos) { return GroundCell::solid; };
     require(!courtship_route(map, me, other), "solid body cannot advance");
 }
+
+CIRCUIT_TEST("mobile cow proposals cross the seam and carry a single interval counter to birth") {
+    for (auto input : {WalkingInput::damped, WalkingInput::direct}) {
+        const auto map = arena();
+        for (bool reverse : {false, true}) {
+            auto me = actor(1, reverse ? 3.5 : -2.5);
+            std::array peers{actor(2, reverse ? -2.5 : 3.5)};
+            CowMotion body{me.position};
+            std::optional<Courtship> prior;
+            const int crossing = (input == WalkingInput::damped ? 33 : 32) + (reverse ? 11 : 0);
+            for (int i = 1; i <= 59; ++i) {
+                const CowTurn decision{i % 2 == 1, reverse};
+                const auto next = plan_cow_approach(map, me, peers, body, prior, decision, input);
+                require(next && next->path == PathEnd::reached, "reachable partner");
+                const auto again = plan_cow_approach(map, me, peers, body, prior, decision, input);
+                require(again && again->motion == next->motion, "retry before committing a turn");
+                require((next->motion.position.x < 0) == (reverse == (i >= crossing)), "measured crossing");
+                if (i < 59) {
+                    const auto* goal = std::get_if<Courtship>(&next->pairing);
+                    require(!next->calf_velocity && goal && goal->target == peers[0].uuid && goal->elapsed == std::min(i - 1, 57),
+                            "one interval per active turn");
+                    prior = *goal;
+                } else {
+                    const auto* birth = std::get_if<Calving>(&next->pairing);
+                    require(birth && birth->initiator == me.uuid && birth->target == peers[0].uuid &&
+                                birth->position == me.position && birth->calf.age == -24000 && birth->cooldown == 6000 &&
+                                birth->drop_experience == reverse && !next->motion.waypoint,
+                            "last decision uses the position before walking and clears steering");
+                    require(next->calf_velocity && next->calf_velocity->y == 0 &&
+                                (input == WalkingInput::direct ? next->calf_velocity->x == 0 :
+                                 (reverse ? next->calf_velocity->x > 0 : next->calf_velocity->x < 0)),
+                            "calf velocity follows the final displacement");
+                    me.timers = {.age = birth->cooldown};
+                    peers[0].timers = {.age = birth->cooldown, .no_ai = true};
+                }
+                body = next->motion;
+                me.position = body.position;
+                me.timers = tick(me.timers)->timers;
+                peers[0].timers = tick(peers[0].timers)->timers;
+            }
+            require(me.timers.age == 5999 && peers[0].timers.age == 5999, "parents still take their timer turns");
+        }
+    }
+}
+
+CIRCUIT_TEST("mobile cows keep encounter order and reset steering on a real change of mate") {
+    auto me = actor(1, 0.5);
+    std::array peers{actor(2, -4.5), actor(3, 5.5), actor(4, 3.5), actor(5, -2.5)};
+    auto terrain = arena();
+    CowMotion body{me.position, {0, -0.0784, 0}, true};
+    const auto step = [&](std::optional<Courtship> prior, bool evaluate = true) {
+        return plan_cow_approach(terrain, me, peers, body, prior, {evaluate, false}, WalkingInput::direct);
+    };
+    const auto first = step({});
+    require(first && std::get<Courtship>(first->pairing).target == peers[2].uuid, "nearest from full list");
+    std::swap(peers[2], peers[3]);
+    require(std::get<Courtship>(step({})->pairing).target == peers[2].uuid, "first in a tie");
+    const Courtship locked{peers[0].uuid, 41};
+    body.waypoint = BlockPos{-1, -56, 0};
+    const auto held = step(locked, false);
+    require(held && held->motion.position.x < me.position.x &&
+                std::get<Courtship>(held->pairing) == Courtship{locked.target, 42}, "retained target");
+    terrain.available = [](ChunkPos p) { return p.x >= 0; };
+    terrain.read = [read = terrain.read](BlockPos p) {
+        require(p.x >= 0, "never materialize retired columns");
+        return read(p);
+    };
+    const auto waiting = step(locked, false);
+    require(waiting && !waiting->path && !waiting->motion.waypoint &&
+                std::holds_alternative<std::monostate>(waiting->pairing), "lose target without consuming a new decision");
+    const auto changed = step(locked);
+    require(changed && changed->motion.position.x > me.position.x &&
+                std::get<Courtship>(changed->pairing) == Courtship{peers[3].uuid, 0}, "new target and fresh waypoint");
+    peers.back().uuid = peers[0].uuid;
+    require(!step(locked), "even an off-screen duplicate conflicts");
+}
+
+CIRCUIT_TEST("mobile courtship rejects inconsistent steering snapshots and excludes unobserved mixed heights") {
+    auto me = actor(1, 0.5);
+    std::array peers{actor(2, 2.5)};
+    const CowTurn decision{true, false};
+    CowMotion body{me.position};
+    const auto step = [&](std::optional<Courtship> prior = {}) {
+        return plan_cow_approach(arena(), me, peers, body, prior, decision, WalkingInput::direct);
+    };
+    require(!step(Courtship{peers[0].uuid, 58}), "malformed interval");
+    body.waypoint = BlockPos{1, -56, 0};
+    require(!step(), "steering without a mate");
+    body.waypoint.reset();
+    body.position.x = 2;
+    require(!step(), "stale location");
+    body.position = me.position;
+    peers[0].position.y += 1;
+    const auto high = step();
+    require(!high && high.error() == NavigationError::unsupported, "no calving across unsupported heights");
+    peers[0].position.y -= 1;
+    me.timers.no_ai = true;
+    const auto idle = step();
+    require(idle && !idle->path && idle->motion == body, "no gravity or steering attached to an inactive approach");
+    body.velocity.z = std::numeric_limits<double>::infinity();
+    require(!step(), "validate even idle proposals");
+}
 } // namespace

@@ -57,4 +57,19 @@ stationary_contact(const std::array<ContactCow, 2>& pair, StationaryDrag drag) n
     }
     return result;
 }
+
+std::expected<BirthContact, ContactError>
+birth_contact(contracts::Vec3 before, contracts::Vec3 after, contracts::Vec3 velocity) noexcept {
+    if (!contracts::within_border(before) || !contracts::within_border(after) || !valid_velocity(velocity))
+        return std::unexpected(ContactError::invalid_body);
+    constexpr auto calf = *dimensions(contracts::AnimalSpecies::cow, -1);
+    const double dx = before.x - after.x, dz = before.z - after.z;
+    if (before.y != after.y || std::max(std::abs(dx), std::abs(dz)) >= (width + calf.width) / 2)
+        return std::unexpected(ContactError::unsupported);
+    const auto impulse = push(dx, dz);
+    if (impulse.x != 0) velocity.x -= impulse.x;
+    if (impulse.z != 0) velocity.z -= impulse.z;
+    if (!valid_velocity(velocity)) return std::unexpected(ContactError::capacity);
+    return BirthContact{velocity, impulse};
+}
 } // namespace circuit::gameplay::animal
