@@ -34,7 +34,7 @@ struct CowMotion {
 // One gravity-enabled approach step on ordinary stone. The caller supplies
 // the sensor result for this turn. No timer, courtship or world is changed.
 [[nodiscard]] std::expected<CowMotion, NavigationError>
-walk_toward_cow(const GroundView&, CowMotion, const CowHeading&, WalkingInput);
+walk_toward_cow(const GroundView&, CowMotion, const CowHeading&, WalkingInput, bool follow = true);
 
 // A proposal for one mobile adult and its ordered peers on level terrain.
 // Commit movement, timer changes and any birth together after checking the

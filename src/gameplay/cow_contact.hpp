@@ -23,6 +23,10 @@ enum class ContactError : std::uint8_t { invalid_body, duplicate_identity, unsup
 [[nodiscard]] std::expected<std::array<contracts::Vec3, 2>, ContactError>
 stationary_contact(const std::array<ContactCow, 2>& pair, StationaryDrag drag) noexcept;
 
+// A single mobile turn after displacement. Only velocities change.
+// Apply both together before letting the peer take its own turn.
+[[nodiscard]] std::expected<std::array<contracts::Vec3, 2>, ContactError>
+mobile_contact(const std::array<ContactCow, 2>& pair) noexcept;
 
 // The calf is created at the initiator's feet before its final movement.
 // Only the parent's push runs this turn. The newborn takes its own turn
