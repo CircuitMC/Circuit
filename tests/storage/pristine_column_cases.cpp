@@ -79,7 +79,8 @@ void verify(const MemoryFilesystem& disk, const Checkpoint& c, const storage::de
     bool unsupported{};
     const auto base = saving_format(c).value().base;
     const auto loaded = load_columns(disk, root, 1, g.bytes, base, external, unsupported, damaged);
-    require(loaded && !unsupported && damaged.empty() && external == g.columns, "only physical files remain indexed");
+    require(loaded.has_value(), loaded ? "load generation" : loaded.error());
+    require(!unsupported && damaged.empty() && external == g.columns, "only physical files remain indexed");
     same(*loaded, c);
 }
 
@@ -544,6 +545,117 @@ CIRCUIT_TEST("a closed directory recovers mixed flat terrain and retains the pre
         same(prior.checkpoint, before);
         require(prior.inputs == std::vector<TickInput>{{5, {}}, {6, {}}} && !prior.notes.empty(),
                 "ordinary physical damage retains a compact fallback");
+    }
+}
+
+CIRCUIT_TEST("empty secondary columns share only their clocks and never an overworld generator") {
+    for (auto id : releases) {
+        auto c = initial(id, stone, portal_rules);
+        constexpr auto end = DimensionId::the_end;
+        for (const auto dim : {nether, end}) {
+            auto& layer = c.state.level(dim);
+            layer.chunks.push_back({left.pos, 12, ChunkLevel::unloaded, 34, 34, 2});
+            layer.chunks.push_back({right.pos, 1, ChunkLevel::border, 33, 33});
+        }
+        MemoryFilesystem disk;
+        const auto packed = stage(disk, c, stone);
+        require(packed.columns.empty() && !column_files(disk), "two flat, four empty and no files");
+        verify(disk, c, packed, 12);
+        const auto ordinary = stage(disk, c, {});
+        require(ordinary.columns.size() == 6, "the option is reversible");
+        verify(disk, c, ordinary, 1);
+
+        const auto check = [&](auto change) {
+            auto edited = c;
+            change(edited, edited.state.level(nether));
+            MemoryFilesystem changed;
+            const auto saved = stage(changed, edited, stone);
+            require(saved.columns.size() == 1 && saved.columns.contains({nether, left.pos}),
+                    "the one changed column has sole ownership");
+            verify(changed, edited, saved, 12);
+        };
+        check([](auto&, auto& layer) { layer.blocks.emplace_back(BlockPos{-1, 7, 2}, blocks::glass().raw()); });
+        check([](auto&, auto& layer) {
+            layer.chunks.front().biomes = ColumnBiomes::create(nether, {"minecraft:crimson_forest"}, {}).value();
+        });
+        check([](auto&, auto& layer) {
+            layer.ticks.push_back({TickList::block, {{-1, 3, 1}, BlockType::stone, 77, 0, layer.next_suborder++}});
+        });
+        check([](auto&, auto& layer) { layer.turn_offs.push_back({{-1, 4, 2}, 3}); });
+        check([](auto& world, auto& layer) {
+            auto& e = layer.entities.emplace_back();
+            e.id = {world.state.next_entity_id++};
+            e.uuid = {35, 31};
+            e.position = {-0.5, 2, 1};
+            e.item().stack = {items::stone, 3};
+            e.returns = 10;
+        });
+
+        auto& surface = c.state.level(ow);
+        surface.blocks.clear();
+        surface.chunks.clear();
+        const auto only = stage(disk, c, stone);
+        require(only.columns.empty(), "no row table is needed without a surface");
+        verify(disk, c, only, 12);
+        auto many = c;
+        for (int i = 1; i <= 128; ++i)
+            many.state.level(end).chunks.push_back({{i, -33}, 4, ChunkLevel::unloaded, 34, 34, 1});
+        const auto group = stage(disk, many, stone);
+        require(group.columns.empty(), "multi-byte counts need no external table entries");
+        verify(disk, many, group, 12);
+        auto& e = c.state.level(nether).entities.emplace_back();
+        e.id = {c.state.next_entity_id++};
+        e.uuid = {1, 65};
+        e.position = {16.25, 2, 1};
+        e.item().stack = {items::stone, 3};
+        const auto waiting = stage(disk, c, stone);
+        require(waiting.columns.empty(), "a neighbor awaiting first load stays in the header");
+        verify(disk, c, waiting, 12);
+    }
+}
+
+CIRCUIT_TEST("empty secondary columns reject hidden payloads, invalid profiles and duplicate owners") {
+    for (auto id : releases) {
+        auto pristine = initial(id, FlatColumns{}, portal_rules);
+        pristine.state.level(ow).chunks.clear();
+        pristine.state.level(nether).chunks.push_back({left.pos, 4, ChunkLevel::unloaded, 34, 34, 1});
+        MemoryFilesystem disk;
+        const auto full = stage(disk, pristine, {});
+        const auto make = [&](const Checkpoint& c, unsigned kind, int count, bool alias = false) {
+            protocol::Writer w;
+            w.raw(protocol::as_bytes("CIRCGEN")).u8(12).i64(1).prefixed_bytes(encode_header(c, {55}));
+            w.u8(static_cast<std::uint8_t>(kind)).varint(count).varint(alias ? 1 : 0);
+            if (alias) w.u8(static_cast<std::uint8_t>(nether)).i32(-1).i32(0).string(full.columns.at({nether, left.pos}), 64);
+            return w.take();
+        };
+        const auto reject = [&](const Bytes& bytes) {
+            ColumnIndex index;
+            bool unsupported{};
+            std::set<std::string> damaged;
+            require(!load_columns(disk, root, 1, bytes, 55, index, unsupported, damaged) && unsupported && damaged.empty(),
+                    "a sealed invalid empty profile cannot reopen an older generation");
+        };
+        const auto valid = make(pristine, 1, 1);
+        const auto packed = stage(disk, pristine, stone);
+        require(valid == packed.bytes, "canonical wrapper for a single empty column");
+        verify(disk, pristine, packed, 12);
+        for (auto kind : {0, 2, 12, 13, 255}) reject(make(pristine, kind, 1));
+        for (auto count : {0, 2, 262145}) reject(make(pristine, 1, count));
+        reject(make(pristine, 1, 1, true));
+        auto old = pristine;
+        old.rules_id = player_rules;
+        reject(make(old, 1, 1));
+        auto hidden = pristine;
+        hidden.state.level(nether).blocks.emplace_back(BlockPos{-1, 1, 1}, blocks::glass().raw());
+        reject(make(hidden, 1, 1));
+        auto clock = pristine;
+        clock.state.level(nether).chunks.front().saved_at = 12;
+        reject(make(clock, 1, 1));
+        auto surface = pristine;
+        surface.state.level(nether).chunks.clear();
+        surface.state.level(ow).chunks.push_back({left.pos, 4, ChunkLevel::unloaded, 34, 34, 1});
+        reject(make(surface, 1, 1));
+        for (std::size_t tail : {1, 2, 3}) reject(Bytes(valid.begin(), valid.end() - tail));
     }
 }
 } // namespace

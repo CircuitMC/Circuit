@@ -400,6 +400,90 @@ int main() {
         }
     });
 
+    suite.run("block property ranges preserve absent lower and upper limits in both item predicates", [] {
+        for (auto protocol : {769, 772}) {
+            const auto& codec = *ComponentCodec::for_protocol(protocol);
+            const auto ctx = open_context(protocol);
+            // Observed can_place_on values for composter[level=4]. Only
+            // the block id and the fields after the properties vary.
+            const std::string prefix = protocol == 769 ? "010102de060101056c6576656c" : "010102e5060101056c6576656c";
+            const std::string suffix = protocol == 769 ? "0001" : "000000";
+            for (auto name : {"can_place_on", "can_break"}) {
+                const auto type = codec.type_id(name).value();
+                const auto encode = [&](std::string_view match) {
+                    Writer w;
+                    w.varint(1).varint(0).varint(type).raw(from_hex(prefix + std::string(match) + suffix));
+                    return w.take();
+                };
+                // Exact 4, inclusive 3..5, >=4, <=4 and the equal-bound
+                // range 4..4. Repeat each shape with the other predicate.
+                for (auto match : {"010134", "00010133010135", "0001013400", "0000010134", "00010134010134"}) {
+                    const auto bytes = encode(match);
+                    Reader r(bytes);
+                    const auto patch = codec.read(r, ctx);
+                    require(patch && !r.remaining(), "consume the complete property range");
+                    require(codec.check(patch->rest, ctx).value() == patch->rest, "canonical range");
+                    Writer back;
+                    codec.write(back, patch->damage, patch->rest);
+                    require(back.bytes() == bytes, "range endpoints and presence flags survive a round trip");
+                    for (std::size_t size = 0; size < bytes.size(); ++size) {
+                        Reader truncated(std::span{bytes}.first(size));
+                        require(!codec.read(truncated, ctx), "a truncated predicate is invalid");
+                    }
+                }
+                for (auto match : {"00020133010135", "00010133020135", "0001330135"}) {
+                    const auto bytes = encode(match);
+                    Reader r(bytes);
+                    require(!codec.read(r, ctx), "invalid or omitted range presence flag");
+                }
+            }
+        }
+    });
+
+    suite.run("block predicates distinguish the NBT presence flag from the network tag", [] {
+        for (auto protocol : {769, 772}) {
+            const auto& codec = *ComponentCodec::for_protocol(protocol);
+            const auto ctx = open_context(protocol);
+            // can_place_on from each server. Empty compound, a byte field,
+            // then a second alternative with NBT after an unrestricted field.
+            const auto values = protocol == 769
+                ? std::vector{"010000010a0001", "0101023100010a0100074578616d706c65010001",
+                              "0201023100000000010a0100074578616d706c65010000"}
+                : std::vector{"010000010a000000", "0101023100010a0100074578616d706c6501000000",
+                              "02010231000000000000010a000000"};
+            for (auto name : {"can_place_on", "can_break"}) {
+                const auto type = codec.type_id(name).value();
+                for (auto value : values) {
+                    const auto bytes = from_hex(value);
+                    require(codec.canonical_value(type, bytes, ctx) == bytes, "predicate value including its suffix");
+                    for (std::size_t size = 0; size < bytes.size(); ++size)
+                        require(!codec.canonical_value(type, std::span{bytes}.first(size), ctx), "truncated predicate");
+                    for (bool lengths : {false, true}) {
+                        if (lengths && protocol == 769) continue;
+                        Writer w;
+                        w.varint(1).varint(0).varint(type);
+                        if (lengths) w.varint(static_cast<std::int32_t>(bytes.size()));
+                        w.raw(bytes).u8(42);
+                        Reader r(w.bytes());
+                        const auto patch = codec.read(r, ctx, lengths);
+                        require(patch && r.remaining() == 1 && r.u8() == 42, "read exactly one component");
+                        require(codec.check(patch->rest, ctx) == patch->rest, "canonical predicate patch");
+                        Writer back, plain;
+                        codec.write(back, patch->damage, patch->rest);
+                        plain.varint(1).varint(0).varint(type).raw(bytes);
+                        require(back.bytes() == plain.bytes(), "network round trip");
+                    }
+                }
+                const std::string suffix = protocol == 769 ? "01" : "0000";
+                const auto absent = from_hex("01000000" + suffix);
+                require(codec.canonical_value(type, absent, ctx) == absent, "absent NBT");
+                for (auto invalid : {"0a00", "020a00", "0100", "010a0100", "010d"})
+                    require(!codec.canonical_value(type, from_hex(std::string("010000") + invalid + suffix), ctx),
+                            "missing or invalid presence and malformed NBT");
+            }
+        }
+    });
+
     suite.run("component maps preserve unsigned byte order and repeated entries", [] {
         // Length prefixes participate in the order. For example, 256 starts
         // with 80 02 as a VarInt, which sorts before 255 (ff 01).

@@ -26,6 +26,7 @@ enum class TraceKind : std::uint8_t {
     entity_spawned = 10,     // pos = block position, a = entity id, b = an item's stack (packed) or a falling block's state (raw), c = kind
     entity_changed_chunk = 11,// a = entity id, b = old chunk, c = new chunk (packed)
     entity_removed = 12,     // pos = block position, a = entity id, b = reason
+                             // c = EntityKind for a fatal v15 landing (hurt), zero for legacy hurt
     chunk_loaded = 13,       // pos = chunk origin, a = generation, b = level
     chunk_unloaded = 14,     // pos = chunk origin, a = generation
     chunk_level_changed = 15,// pos = chunk origin, a = old level, b = new level
@@ -54,15 +55,103 @@ enum class TraceKind : std::uint8_t {
                                 // c = its secondary (each an effect id plus one, 0: none)
     player_level_reached = 32,  // a gain of experience reached a multiple of 5 levels (the level-up sound's occasion):
                                 // a = player key high half, b = low half, c = the level
+    // A player shot. a/b identify its owner, c is the projectile ID.
+    // The next record identifies the target. For a player this is
+    // player_hurt, followed by player_impulse if indicated.
+    player_arrow_source = 49,
+    // Arrow sounds retain their sub-block location. a = projectile ID,
+    // b = x:z, c = y:pitch, each word high:low. Coordinates are signed
+    // eighths of a block, pitch is the bit pattern of a float.
+    arrow_shot_sound = 50,
+    arrow_hit_sound = 51,
+    pearl_throw_sound = 72,    // same encoding as arrow_shot_sound
+    // After a pearl hit with an eligible owner. a/b/c are the exact
+    // destination coordinates as double bits, before damage is applied.
+    pearl_arrival = 74,
+    bottle_throw_sound = 70,   // same encoding as arrow_shot_sound
+    egg_throw_sound = 67,      // same encoding as arrow_shot_sound
+    snowball_throw_sound = 64, // same encoding as arrow_shot_sound
+    // a = snowball ID, b = x:z, c = y:target (0 block, 1 entity, 2 player).
+    // Coordinates use signed eighths of a block as for projectile sounds.
+    snowball_hit = 65,
+    egg_hit = 68,             // same encoding as snowball_hit
+    // a = egg ID, b = count (1 or 4), c = variant (0 temperate, 1 warm, 2 cold).
+    // One spawn sequence per chick follows, before the egg breaks.
+    egg_hatched = 69,
+    // pos = impact cell, a = bottle ID, b = total points, c = target
+    // (0 block, 1 animal, 2 player). Precedes orb creation and removal.
+    bottle_hit = 71,
+    // pos = contact cell, a = pearl ID, b/c = thrower's UUID.
+    // Owner travel and pearl removal follow this event.
+    pearl_hit = 73,
+    arrow_faded = 54,          // a = embedded arrow ID, before the color update
+    player_bow_broken = 52,     // a/b = player key, c = actual hand slot
     player_attack = 33,         // a and b = attacker's key, c = admission (including reflected damage)
     player_strike = 34,         // a and b = target key, c = result of the preceding player_attack (strike flags)
-    player_impulse = 35,        // immediately after player_strike with impulse, a/b/c = x/y/z double_bits
+    player_impulse = 35,        // after a blast, strike or arrow hit with impulse, a/b/c = x/y/z double_bits
     player_hurt = 36,           // a and b = target key, c = non-melee hurt source and flags
+                                // pos = source block for bad respawn point, victim cell otherwise
     animal_love_started = 37,   // pos = block at the animal's feet, a = target entity id, b = c = 0
     animal_bred = 38,           // Immediately before the newborn spawn. pos = birth cell.
                                 // a = initiating parent, b = offspring, c = mate (entity ids).
+    // Use read_animal_health for b/c of 39, 44, 48, 53 and 55.
     animal_void_hurt = 39,      // pos = feet before movement, a = entity, b/c = new/previous health
+    player_spawn_block = 40,    // pos = bed head or anchor, a/b = player key, c = spawn_feedback bits
+    sheep_sheared = 41,         // pos = feet, a = sheep ID, b/c = player key (zero for a dispenser)
+    sheep_grazing = 42,         // pos = feet, a = sheep ID starting to graze
+    player_sleep = 43,          // pos = pillow, a/b = player, c = packed status and player counts
+    animal_fall_hurt = 44,      // pos = landing, a = animal ID, b/c = health after/before impact
+    player_blast = 45,          // after explosion: a/b = player key, then player_impulse (also when zero)
+    spawner_reset = 46,        // pos = cage, a = 1, b = 0 reset, 1 delivery, 2 reconfigure, c = 0
+    // A dry, full block landing. pos is the integral foot cell,
+    // a/b the double bits of x/z, c the raw support state above the
+    // 32-bit particle count. Independent of any loss of health.
+    animal_landing_particles = 47,
+    animal_arrow_hurt = 48,    // pos = victim feet, a = animal ID, b/c = health after/before impact
+    animal_arrow_burn = 53,    // same victim fields for a later burn, without a projectile event
+    animal_magic_hurt = 55,    // same fields for a later potion effect
+    animal_snowball_hit = 66, // same victim fields with unchanged health, after 49 and before 65
+    // Immediately before a successful 49/48 or 49/66 pair or a delayed 53 or 55.
+    // a = animal ID, b = x:z, c = y:flags in the same eighths as 50.
+    // Flags: low byte AnimalSpecies, bits 8/9/10 lethal, young, protected.
+    animal_arrow_sound = 56,
+    // One pair for each split stack. The first contains the item entity
+    // and both halves of the recipient UUID. The second carries a pitch
+    // (raw float bits, zero for overflow), sound seed and inserted count.
+    player_give = 57,
+    give_feedback = 58,
+    animal_strike = 59,
+    animal_strike_sound = 60,
+    // Raw x, y and z velocity immediately after a successful hit,
+    // before the target's own turn applies gravity or friction.
+    animal_strike_motion = 61,
+    // One successful dye. The receiver excludes the initiating player.
+    sheep_dyed = 62,            // pos = feet, a = sheep ID, b/c = player key
+    // The same sheep and root immediately after sheep_dyed. This
+    // captures the actual transition even before a frozen tick closes.
+    sheep_wool_changed = 63,    // a = sheep ID, b = new color, c = previous color
 };
+
+// In the low word of animal_arrow_sound.c, only the prefix of
+// animal_magic_hurt carries a source. Both bits clear means poison.
+namespace animal_arrow_event {
+inline constexpr std::uint32_t wither = 1U << 11, instant_damage = 1U << 12;
+[[nodiscard]] constexpr bool valid_source(TraceKind next, std::uint64_t c) noexcept {
+    const auto source = c & (wither | instant_damage);
+    if (next == TraceKind::animal_magic_hurt) return source != (wither | instant_damage);
+    return !source && (next == TraceKind::animal_arrow_burn || next == TraceKind::player_arrow_source);
+}
+}
+
+// Bits 0-30 count sleepers. Bits 32-62 give the threshold, or zero
+// when no progress message is due. The top bit marks entry.
+namespace sleep_event {
+inline constexpr std::uint64_t entered = 1ULL << 63, count_mask = 0x7fffffff;
+} // namespace sleep_event
+
+namespace spawn_feedback {
+inline constexpr std::uint64_t changed = 1, daylight = 2, occupied = 4, too_far = 8, obstructed = 16;
+} // namespace spawn_feedback
 
 // player_strike flags. The high 32 bits carry the damage indicator count.
 namespace strike {
@@ -73,9 +162,13 @@ inline constexpr std::uint64_t hit = 1, fresh = 2, killed = 4, critical = 8, str
 
 // The low byte is gameplay::Harm. Only a fresh impact or a death
 // requires presentation, including a lethal second hit in the cooldown.
+// Arrow impacts also carry the hurt animation angle as a float in
+// the high word. A blocked shot is reported without losing health.
 namespace hurt_event {
 inline constexpr std::uint64_t fresh = 1 << 8, killed = 1 << 9, long_fall = 1 << 10, big_fall = 1 << 11;
 inline constexpr std::uint64_t sound_only = 1 << 12; // a landing with fallDamage disabled
+inline constexpr std::uint64_t impulse = 1 << 13; // an arrow hit followed by player_impulse
+inline constexpr std::uint64_t blocked = 1 << 14; // shield reflected the incoming arrow
 } // namespace hurt_event
 
 // Sounds the rules play (sound_played), whatever the protocol's sound ids.

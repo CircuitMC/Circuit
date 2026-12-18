@@ -13,7 +13,8 @@ namespace circuit::gameplay::animal {
 // A fed adult that was born in the world keeps a distinct origin even
 // while following the same route and steering rules as a summoned adult.
 enum class CowOrigin : std::uint8_t {
-    stationary, controlled, born, mobile, walking_born = 4, walking_flock = 5, flock_born = 6
+    stationary, controlled, born, mobile, walking_born = 4, walking_flock = 5, flock_born = 6,
+    wild_cow = 7, wild_flock = 8, cage_cow = 9, cage_flock = 10
 };
 enum class CowDecision : std::uint8_t { opening, skip, evaluate };
 
@@ -26,11 +27,20 @@ struct CowActivity {
     // within the level 3x3 square centered on the actor's current cell.
     std::uint8_t waypoint_code{};
     float yaw{};
+    // Count ambient animals separately from explicit persistent summons.
+    [[nodiscard]] constexpr bool wild() const noexcept {
+        return origin == CowOrigin::wild_cow || origin == CowOrigin::wild_flock;
+    }
+    [[nodiscard]] constexpr bool from_spawner() const noexcept {
+        return origin == CowOrigin::cage_cow || origin == CowOrigin::cage_flock;
+    }
     [[nodiscard]] constexpr bool flock_walking() const noexcept {
-        return origin == CowOrigin::walking_flock || origin == CowOrigin::flock_born;
+        return origin == CowOrigin::walking_flock || origin == CowOrigin::flock_born ||
+               origin == CowOrigin::wild_flock || origin == CowOrigin::cage_flock;
     }
     [[nodiscard]] constexpr bool walking() const noexcept {
-        return origin == CowOrigin::mobile || origin == CowOrigin::walking_born || flock_walking();
+        return origin == CowOrigin::mobile || origin == CowOrigin::walking_born ||
+               origin == CowOrigin::wild_cow || origin == CowOrigin::cage_cow || flock_walking();
     }
     [[nodiscard]] constexpr std::uint32_t yaw_bits() const noexcept {
         return std::bit_cast<std::uint32_t>(yaw);
@@ -44,9 +54,13 @@ struct CowActivity {
         if (!walking()) return !waypoint_code && !yaw_bits();
         if (!(yaw >= 0 && yaw <= 360)) return false;
         if (!waypoint_code) return true;
-        if (target == entity::Uuid{} || waypoint_code > 9 || !contracts::within_border(position) ||
-            position.y != std::floor(position.y)) return false;
-        const int index = waypoint_code - 1;
+        return target != entity::Uuid{} && valid_waypoint(position, waypoint_code);
+    }
+
+    [[nodiscard]] static bool valid_waypoint(contracts::Vec3 position, std::uint8_t code) noexcept {
+        if (!code || code > 9 || !contracts::within_border(position) || position.y != std::floor(position.y))
+            return false;
+        const int index = code - 1;
         return contracts::within_border(contracts::Vec3{
             std::floor(position.x) + index % 3 - 1, position.y, std::floor(position.z) + index / 3 - 1});
     }

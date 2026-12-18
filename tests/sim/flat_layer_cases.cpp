@@ -268,6 +268,91 @@ CIRCUIT_TEST("square placement draws offsets before height and owns each scatter
     }
 }
 
+CIRCUIT_TEST("the tree rarity filter skips an anchor once without clipping a neighboring crown") {
+    const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
+    const FlatTree tree{"minecraft:birch_log", "minecraft:birch_leaves", 4, 2, 3, 0, 9, false, true, 2};
+    constexpr ChunkPos west{-2, -1}, east{-1, -1};
+    constexpr BlockPos branch{-17, -47, -16}, trunk{-16, -60, -16};
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        const auto seed = static_cast<std::uint64_t>(-24987);
+        const auto grove = FlatGrove::compile(b, layers, tree, seed).value();
+        require(grove.height(west) == 0 && grove.height(east) == 13, "the root owns the chance and height draws");
+        FlatTestWorld left(b, layers, nullptr, false, tree, seed);
+        FlatTestWorld right(b, layers, nullptr, false, tree, seed);
+        const auto a = left.step(left.admit({border(1, west)}));
+        const auto z = right.step(right.admit({border(1, east)}));
+        require(!state_at(a, branch).is_air() && state_at(a, {-32, -60, -16}).is_air() &&
+                !state_at(z, trunk).is_air(), "borrow leaves from a tree whose trunk is still cold");
+        left.open(&a);
+        right.open(&z);
+        const auto both = left.step(left.admit({border(2, east)}));
+        require(both.overworld().blocks == right.step(right.admit({border(2, west)})).overworld().blocks,
+                "reversing the visit order cannot reroll a tree");
+        auto control = tree;
+        control.blob = false;
+        control.rarity = 1;
+        control.height_rand_b = 0;
+        require(control.varies() && !flat_decorations(b, layers, control), "even a guaranteed filter needs its descriptor");
+        const auto always = FlatGrove::compile(b, layers, control, seed).value();
+        require(always.height(west) == 4 && always.height(east) == 4, "chance one never rejects an anchor");
+        control.height_rand_b = 9;
+        const auto rolled = FlatGrove::compile(b, layers, control, seed).value();
+        control.rarity = 0;
+        const auto unfiltered = FlatGrove::compile(b, layers, control, seed).value();
+        require(rolled.height(east) == 13 && rolled.height(east) != unfiltered.height(east),
+                "the chance-one modifier still advances the sequence");
+        control.rarity = -1;
+        require(!FlatGrove::compile(b, layers, control, seed), "negative rarity");
+    }
+}
+
+CIRCUIT_TEST("blob crowns draw corners before clipping and agree after opposite cold approaches") {
+    const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
+    const FlatTree tree{"minecraft:oak_log", "minecraft:oak_leaves", 4, 2, 3, 11, 0, true, true};
+    constexpr ChunkPos owner{-2, -2}, neighbor{-2, -1};
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_simulation(id);
+        const auto grove = FlatGrove::compile(b, layers, tree, 41).value();
+        require(!flat_decorations(b, layers, tree), "random corners cannot use a periodic stamp");
+        require(grove.height(owner) == 8, "a new crown never moves its trunk");
+        FlatTestWorld first(b, layers, nullptr, false, tree, 41);
+        FlatTestWorld second(b, layers, nullptr, false, tree, 41);
+        auto left = first.step(first.admit({border(1, owner)}));
+        auto right = second.step(second.admit({border(1, neighbor)}));
+        first.open(&left);
+        second.open(&right);
+        const auto a = first.step(first.admit({border(2, neighbor)}));
+        const auto z = second.step(second.admit({border(2, owner)}));
+        require(a.overworld().blocks == z.overworld().blocks, "no decoration writes into already visited neighbors");
+        // Observed at (-20,-18) on both releases, X before Z. The
+        // southern corners of the lower rows cross the ownership edge.
+        constexpr bool masks[][4]{
+            {false, false, false, false}, {true, true, true, false},
+            {true, true, true, false}, {true, true, false, true}};
+        for (int depth = 0; depth < 4; ++depth) {
+            const int r = 1 + depth / 2;
+            int i = 0;
+            for (int x : {-r, r})
+                for (int zz : {-r, r})
+                    require(!state_at(a, {-20 + x, -52 - depth, -18 + zz}).is_air() == masks[depth][i++],
+                            "observed retained or missing corner");
+        }
+        auto periodic = tree;
+        periodic.height_rand_a = 0;
+        periodic.in_square = false;
+        require(periodic.varies() && !flat_decorations(b, layers, periodic), "a fixed trunk still has a seeded crown");
+        const auto x = FlatGrove::compile(b, layers, periodic, 41).value();
+        const auto y = FlatGrove::compile(b, layers, periodic, 42).value();
+        require(x.column({}) != y.column({}), "seed-dependent corner choices");
+        periodic.radius = 1;
+        require(!FlatGrove::compile(b, layers, periodic, 41), "reject an unobserved radius");
+        periodic.radius = 2;
+        periodic.crown_height = 2;
+        require(!FlatGrove::compile(b, layers, periodic, 41), "reject an unobserved height");
+    }
+}
+
 CIRCUIT_TEST("competing crowns on a seam preserve the nearer trunk, opposite approaches and later edits") {
     const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:dirt", 3}};
     const FlatTree tree{"minecraft:birch_log", "minecraft:birch_leaves", 4, 2, 3, 1, 1, true};

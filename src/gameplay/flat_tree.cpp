@@ -40,6 +40,13 @@ std::expected<flat_detail::TreePalette, std::string> flat_detail::tree_palette(
 std::expected<FlatDecorations, std::string> flat_decorations(
     const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers, const FlatTree& tree) {
     if (tree.varies()) return std::unexpected("variable tree placement requires a seeded grove");
+    return flat_detail::tree_shape(bundle, layers, tree);
+}
+
+std::expected<FlatDecorations, std::string> flat_detail::tree_shape(
+    const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers, const FlatTree& tree) {
+    if (tree.blob && (tree.radius != 2 || tree.crown_height != 3))
+        return std::unexpected("unsupported blob crown geometry");
     if (layers.empty() || layers.back().block != "minecraft:dirt")
         return std::unexpected("fixed trees require dirt on top of the flat layers");
     const auto base = expand_flat_layers(bundle, layers);
@@ -61,12 +68,13 @@ std::expected<FlatDecorations, std::string> flat_decorations(
     for (int h = 0; h < tree.height; ++h)
         local.emplace(contracts::BlockPos{0, root + h, 0}, (*palette)[0]);
     for (int depth = 0; depth <= tree.crown_height; ++depth) {
-        const int radius = tree.radius + (depth != 0 && depth != tree.crown_height);
+        const int radius = tree.blob ? 1 + depth / 2 :
+                           tree.radius + (depth != 0 && depth != tree.crown_height);
         for (int x = -radius; x <= radius; ++x)
             for (int z = -radius; z <= radius; ++z) {
                 if (!x && !z && depth) continue;
                 const int dx = 2 * std::abs(x) + 1, dz = 2 * std::abs(z) + 1;
-                if (dx * dx + dz * dz > 4 * radius * radius) continue;
+                if (!tree.blob && dx * dx + dz * dz > 4 * radius * radius) continue;
                 // Horizontal distance to the log, plus one for the cap.
                 const int distance = std::abs(x) + std::abs(z) + (depth == 0);
                 if (distance < 1 || distance > 6) return std::unexpected("unsupported leaf distance");

@@ -14,6 +14,9 @@ struct EntityTurn {
 
 [[nodiscard]] inline bool active_in_level(const Entity& e, std::string_view rules,
                                           contracts::DimensionId level) noexcept {
+    if (animal_species(e.kind) && e.matches_kind() && e.animal().food_follow.present()) return false;
+    if (e.kind == EntityKind::pig || e.kind == EntityKind::egg || e.kind == EntityKind::experience_bottle ||
+        e.kind == EntityKind::ender_pearl || e.kind == EntityKind::endermite) return false;
     if (!e.has_breeding_activity()) return e.has_active_kind(rules);
     if (e.animal().activity.flock_walking()) return false;
     return rules == contracts::portal_rules && level == contracts::DimensionId::overworld;

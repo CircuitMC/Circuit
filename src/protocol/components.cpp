@@ -1469,46 +1469,74 @@ std::optional<std::uint32_t> ComponentCodec::potion_of(const contracts::Componen
     return std::nullopt;
 }
 
+namespace {
+// Both call sites decode the same potion layout. The historical effects
+// projection skips hidden levels and ignores the display suffix. Arrows
+// need the complete component and cannot represent a hidden chain.
+std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict) {
+    ComponentCodec::PotionContents out;
+    const auto has = r.boolean();
+    if (!has) return {};
+    if (*has) {
+        const auto potion = r.varint();
+        if (!potion || (strict && *potion < 0)) return {};
+        out.potion = static_cast<std::uint32_t>(*potion);
+    }
+    const auto colored = r.boolean();
+    if (!colored) return {};
+    if (*colored) {
+        const auto color = r.i32();
+        if (!color) return {};
+        out.color = *color;
+    }
+    const auto n = r.varint();
+    if (!n || *n < 0 || *n > 1024) return {};
+    for (std::int32_t k = 0; k < *n; ++k) {
+        const auto id = r.varint();
+        if (!id) return {};
+        for (bool first = true;; first = false) {
+            const auto amplifier = r.varint();
+            const auto duration = r.varint();
+            const auto ambient = r.boolean();
+            const auto particles = r.boolean();
+            const auto icon = r.boolean();
+            const auto hidden = r.boolean();
+            if (!amplifier || !duration || !ambient || !particles || !icon || !hidden) return {};
+            if (strict && (*amplifier < 0 || *amplifier > 255 || *duration <= 0 || *hidden)) return {};
+            if (first) out.effects.push_back({*id, *amplifier, *duration, *ambient, *particles, *icon});
+            if (!*hidden) break;
+        }
+    }
+    if (strict) {
+        const auto named = r.boolean();
+        if (!named || (*named && !r.string()) || r.remaining()) return {};
+    }
+    return out;
+}
+} // namespace
+
+std::optional<ComponentCodec::PotionContents> ComponentCodec::potion_contents_of(const contracts::ComponentPatch& patch) const {
+    if (patch.empty()) return PotionContents{};
+    const auto type = type_id("potion_contents");
+    if (patch.protocol() != protocol() || !type) return {};
+    for (const auto& a : patch.added()) {
+        if (a.type != *type) continue;
+        const auto checked = canonical_value(*type, a.value, {});
+        if (!checked || *checked != a.value) return {};
+        Reader r(a.value);
+        return read_potion(r, true);
+    }
+    return PotionContents{};
+}
+
 std::vector<ComponentCodec::ItemEffect> ComponentCodec::potion_effects_of(const contracts::ComponentPatch& patch) const {
     const auto type = type_id("potion_contents");
     if (patch.empty() || patch.protocol() != protocol() || !type) return {};
     for (const auto& a : patch.added()) {
         if (a.type != *type) continue;
-        // The potion, the custom color, then the effects.
         Reader r(a.value);
-        const auto has = r.boolean();
-        if (!has || (*has && !r.varint())) return {};
-        const auto colored = r.boolean();
-        if (!colored || (*colored && !r.i32())) return {};
-        const auto n = r.varint();
-        if (!n || *n < 0 || *n > 1024) return {};
-        std::vector<ItemEffect> out;
-        for (std::int32_t k = 0; k < *n; ++k) {
-            ItemEffect e;
-            const auto id = r.varint();
-            if (!id) return {};
-            e.effect = *id;
-            // A level, then optionally the hidden level under it, each the same way.
-            for (bool first = true;; first = false) {
-                const auto amplifier = r.varint();
-                const auto duration = r.varint();
-                const auto ambient = r.boolean();
-                const auto particles = r.boolean();
-                const auto icon = r.boolean();
-                const auto hidden = r.boolean();
-                if (!amplifier || !duration || !ambient || !particles || !icon || !hidden) return {};
-                if (first) {
-                    e.amplifier = *amplifier;
-                    e.duration = *duration;
-                    e.ambient = *ambient;
-                    e.particles = *particles;
-                    e.icon = *icon;
-                }
-                if (!*hidden) break;
-            }
-            out.push_back(e);
-        }
-        return out;
+        if (auto contents = read_potion(r, false)) return std::move(contents->effects);
+        return {};
     }
     return {};
 }

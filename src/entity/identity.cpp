@@ -99,6 +99,13 @@ std::expected<std::set<Uuid>, std::string> collect_occupied(
         }
     }
     if (!pending.empty()) return std::unexpected(std::format("missing UUID for entity {}", pending.begin()->first.value));
+    for (const auto& player : world.players) {
+        for (const auto& pearl : player.pearls) {
+            if (!world.entity_namespace || pearl.uuid == Uuid{} || players.contains(pearl.uuid) ||
+                !entities.insert(pearl.uuid).second)
+                return std::unexpected("invalid or occupied saved pearl UUID");
+        }
+    }
     entities.merge(players);
     return entities;
 }
@@ -203,7 +210,7 @@ bool IdentityIndex::admit(const contracts::CommandBody& body) {
 }
 
 bool IdentityIndex::can_birth(contracts::EntityId first, unsigned count) const {
-    std::array<Uuid, 3> chosen{};
+    std::array<Uuid, 100> chosen{};
     if (!count || count > chosen.size() || !first.value || first.value > UINT64_MAX - count) return false;
     // Check the same candidates as successive birth() calls, reserving
     // their results only here until the whole group can be allocated.

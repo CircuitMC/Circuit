@@ -170,6 +170,17 @@ private:
 // Tags from 49 onward require player histories. Reserved tags 59, 60 and 61
 // encode an animal, a use with a wear stream and a break with a wear stream.
 // Reserved tag 62 is command placement with the same payload as direct set (0).
+// Tag 85 records a bow release, including the charge and a dedicated random stream.
+// Tag 87 grants an item to one recipient. Tag 88 strikes a living animal.
+// Tags 91 through 94 record snowball, egg, experience bottle and ender pearl throws.
+// Each throw has an independent random stream.
+// Tag 90 carries a sheep profile and a nonzero wool color.
+// Tag 89 assigns one container slot, using the same payload as additive tag 2.
+// Tag 86 reports an active shield for a single tick.
+// Tag 84 is a forced mode change using tag 50's fields.
+// Tag 83 sets the default game mode with one unsigned byte.
+// Tag 82 uses tag 50's payload for a v15 adventure switch.
+// Tag 81 adds a single species and seven signed short fields to tag 62.
 // Tags 63 and 70 are command-summoned items with both counters even if zero.
 // Tag 70 alone disables gravity. The payload is identical to tag 63.
 // Tags 64 and 65 identify the player, the current simulation ID and the hand.
@@ -178,14 +189,28 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<ScoreMutation>(body)) return 71;
     if (std::holds_alternative<BossMutation>(body)) return 72;
     if (std::holds_alternative<PlayerMove>(body)) return 49;
-    if (std::holds_alternative<PlayerMode>(body)) return 50;
+    if (const auto* mode = std::get_if<PlayerMode>(&body)) return mode->forced ? 84 : mode->adventure ? 82 : 50;
     if (std::holds_alternative<PlayerHurt>(body)) return 51;
     if (const auto* e = std::get_if<PlayerEffect>(&body)) return e->hidden || e->ambient ? 56 : 52;
     if (std::holds_alternative<PlayerResume>(body)) return 53;
     if (std::holds_alternative<PlayerRespawn>(body)) return 54;
+    if (std::holds_alternative<PlayerAttackAnimal>(body)) return 88;
+    if (const auto* item = std::get_if<InsertItem>(&body)) return item->replace ? 89 : 2;
+    if (std::holds_alternative<PlayerGive>(body)) return 87;
+    if (std::holds_alternative<PlayerShield>(body)) return 86;
+    if (std::holds_alternative<PlayerSnowball>(body)) return 91;
+    if (std::holds_alternative<PlayerEgg>(body)) return 92;
+    if (std::holds_alternative<PlayerBottle>(body)) return 93;
+    if (std::holds_alternative<PlayerPearl>(body)) return 94;
+    if (std::holds_alternative<PlayerBow>(body)) return 85;
+    if (std::holds_alternative<SetDefaultGameMode>(body)) return 83;
+    if (std::holds_alternative<PlayerWake>(body)) return 80;
+    if (std::holds_alternative<SetPlayerSpawn>(body)) return 79;
     if (std::holds_alternative<PlayerAttack>(body)) return 55;
     if (const auto* key = std::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
     if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
+        if (animal->wool_color) return 90;
+        if (animal->species == AnimalSpecies::pig) return 78;
         if (animal->mobile_livestock) return animal->species == AnimalSpecies::sheep ? 76 : 77;
         if (animal->controlled_livestock) return animal->species == AnimalSpecies::sheep ? 74 : 75;
         return animal->mobile_cow ? 73 : animal->controlled_cow ? 69 : 59;
@@ -196,6 +221,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream) return 61;
     if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon)
         return item->no_gravity ? 70 : 63;
+    if (const auto* set = std::get_if<SetBlock>(&body); set && set->spawner) return 81;
     if (const auto* set = std::get_if<SetBlock>(&body); set && set->command_placement) return 62;
     if (const auto* wear = std::get_if<WearArmor>(&body); wear && wear->spared != std::array<std::int32_t, 4>{}) return 48;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->spared) return 47;
@@ -477,6 +503,17 @@ void encode_command(Writer& w, const Command& c) {
             w.put(body.state);
             w.put(static_cast<std::uint8_t>(body.expected_generation.has_value()));
             if (body.expected_generation) w.put(body.expected_generation->value);
+            if (body.spawner) {
+                const auto& cage = *body.spawner;
+                w.put(static_cast<std::uint8_t>(cage.species));
+                w.put(cage.delay);
+                w.put(cage.min_delay);
+                w.put(cage.max_delay);
+                w.put(cage.count);
+                w.put(cage.nearby);
+                w.put(cage.activation_range);
+                w.put(cage.spawn_range);
+            }
         } else if constexpr (std::is_same_v<T, UseBlock>) {
             w.pos(body.pos);
         } else if constexpr (std::is_same_v<T, InsertItem>) {
@@ -490,6 +527,9 @@ void encode_command(Writer& w, const Command& c) {
             w.put(body.in_love);
             w.put(static_cast<std::uint8_t>(body.egg_lay_time.has_value()));
             if (body.egg_lay_time) w.put(*body.egg_lay_time);
+            if (body.species == AnimalSpecies::pig || body.wool_color)
+                w.put(static_cast<std::uint8_t>(body.mobile_livestock ? 2 : body.controlled_livestock ? 1 : 0));
+            if (body.wool_color) w.put(body.wool_color);
         } else if constexpr (std::is_same_v<T, SpawnItem>) {
             w.vec(body.position);
             w.vec(body.velocity);
@@ -518,6 +558,8 @@ void encode_command(Writer& w, const Command& c) {
             }
         } else if constexpr (std::is_same_v<T, SetDayTime>) {
             w.put(body.time);
+        } else if constexpr (std::is_same_v<T, SetDefaultGameMode>) {
+            w.put(body.mode);
         } else if constexpr (std::is_same_v<T, SetDifficulty>) {
             w.put(body.difficulty);
         } else if constexpr (std::is_same_v<T, SetWeather>) {
@@ -694,8 +736,12 @@ void encode_command(Writer& w, const Command& c) {
             w.player(body.player);
             w.put(body.target.value);
             w.put(body.hand);
-        } else if constexpr (std::is_same_v<T, PlayerSneak>) {
+        } else if constexpr (std::is_same_v<T, PlayerSneak> || std::is_same_v<T, PlayerWake>) {
             w.player(body.player);
+        } else if constexpr (std::is_same_v<T, SetPlayerSpawn>) {
+            w.player(body.player);
+            w.pos(body.position);
+            w.put(std::bit_cast<std::uint32_t>(body.angle));
         } else if constexpr (std::is_same_v<T, PlayerRespawn>) {
             w.player(body.player);
             w.vec(body.position);
@@ -708,6 +754,29 @@ void encode_command(Writer& w, const Command& c) {
         } else if constexpr (std::is_same_v<T, PlayerResume>) {
             w.player(body.player);
             w.put(body.held);
+        } else if constexpr (std::is_same_v<T, PlayerGive>) {
+            w.player(body.player);
+            w.stack(body.unit);
+            w.put(body.count);
+            w.put(body.stream);
+            w.put(static_cast<std::uint8_t>(body.crouching));
+        } else if constexpr (std::is_same_v<T, PlayerAttackAnimal>) {
+            w.player(body.player);
+            w.put(body.target.value);
+            w.put(body.charge_ticks);
+            w.put(static_cast<std::uint8_t>(body.sprinting));
+        } else if constexpr (std::is_same_v<T, PlayerShield>) {
+            w.player(body.player);
+            w.put(body.slot);
+        } else if constexpr (std::is_same_v<T, PlayerBow> || std::is_same_v<T, PlayerSnowball> ||
+                             std::is_same_v<T, PlayerEgg> || std::is_same_v<T, PlayerBottle> ||
+                             std::is_same_v<T, PlayerPearl>) {
+            w.player(body.player);
+            w.put(body.slot);
+            if constexpr (std::is_same_v<T, PlayerBow>) w.put(body.ticks);
+            w.put(std::bit_cast<std::uint32_t>(body.yaw));
+            w.put(std::bit_cast<std::uint32_t>(body.pitch));
+            w.put(body.stream);
         } else if constexpr (std::is_same_v<T, PlayerMode>) {
             w.player(body.player);
             w.put(body.mode);
@@ -766,11 +835,66 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = body;
         return true;
     }
-    case 50: {
+    case 88: {
+        PlayerAttackAnimal hit;
+        std::uint8_t sprint{};
+        if (!r.player(hit.player) || !r.get(hit.target.value) || !r.get(hit.charge_ticks) ||
+            !r.get(sprint) || sprint > 1) return false;
+        hit.sprinting = sprint;
+        c.body = hit;
+        return valid_extension(c);
+    }
+    case 87: {
+        PlayerGive give;
+        std::uint8_t crouch{};
+        if (!r.player(give.player) || !r.stack(give.unit) || !r.get(give.count) ||
+            !r.get(give.stream) || !r.get(crouch) || crouch > 1) return false;
+        give.crouching = crouch;
+        c.body = std::move(give);
+        return valid_extension(c);
+    }
+    case 86: {
+        PlayerShield shield;
+        if (!r.player(shield.player) || !r.get(shield.slot)) return false;
+        c.body = shield;
+        return valid_extension(c);
+    }
+    case 91: case 92: case 93: case 94: {
+        PlayerKey player;
+        std::uint8_t slot{};
+        std::uint32_t yaw{}, pitch{};
+        std::uint64_t stream{};
+        if (!r.player(player) || !r.get(slot) || !r.get(yaw) || !r.get(pitch) || !r.get(stream)) return false;
+        const auto horizontal = std::bit_cast<float>(yaw), vertical = std::bit_cast<float>(pitch);
+        if (tag == 91) c.body = PlayerSnowball{player, slot, horizontal, vertical, stream};
+        else if (tag == 92) c.body = PlayerEgg{player, slot, horizontal, vertical, stream};
+        else if (tag == 93) c.body = PlayerBottle{player, slot, horizontal, vertical, stream};
+        else c.body = PlayerPearl{player, slot, horizontal, vertical, stream};
+        return valid_extension(c);
+    }
+    case 85: {
+        PlayerBow bow;
+        std::uint32_t yaw{}, pitch{};
+        if (!r.player(bow.player) || !r.get(bow.slot) || !r.get(bow.ticks) ||
+            !r.get(yaw) || !r.get(pitch) || !r.get(bow.stream)) return false;
+        bow.yaw = std::bit_cast<float>(yaw);
+        bow.pitch = std::bit_cast<float>(pitch);
+        c.body = bow;
+        return valid_extension(c);
+    }
+    case 83: {
+        SetDefaultGameMode mode;
+        if (!r.get(mode.mode)) return false;
+        c.body = mode;
+        return valid_extension(c);
+    }
+    case 50: case 82: case 84: {
         PlayerMode body;
+        body.adventure = tag == 82;
+        body.forced = tag == 84;
         if (!r.player(body.player) || !r.get(body.mode)) return false;
         c.body = body;
-        return true;
+        return valid_extension(c);
     }
     case 51: {
         PlayerHurt body;
@@ -789,7 +913,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         else c.body = PlayerUseAnimal{player, target, hand, tag == 68};
         return valid_player_extension(c.body, c.dimension);
     }
-    case 59: case 69: case 73: case 74: case 75: case 76: case 77: {
+    case 59: case 69: case 73: case 74: case 75: case 76: case 77: case 78: case 90: {
         SpawnAnimal body;
         body.controlled_cow = tag == 69;
         body.mobile_cow = tag == 73;
@@ -799,10 +923,32 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         if (!r.get(species) || !r.vec(body.position) || !within_border(body.position) ||
             !r.get(body.age) || !r.get(body.in_love) || !r.get(timer) || timer > 1) return false;
         body.species = static_cast<AnimalSpecies>(species);
-        if (((tag == 74 || tag == 76) && body.species != AnimalSpecies::sheep) ||
+        if ((tag == 78) != (body.species == AnimalSpecies::pig) ||
+            ((tag == 74 || tag == 76 || tag == 90) && body.species != AnimalSpecies::sheep) ||
             ((tag == 75 || tag == 77) && body.species != AnimalSpecies::chicken) ||
             !valid_animal(body.species, timer != 0)) return false;
         if (timer && !r.get(body.egg_lay_time.emplace())) return false;
+        if (tag == 78 || tag == 90) {
+            std::uint8_t mode{};
+            if (!r.get(mode) || mode > 2) return false;
+            body.controlled_livestock = mode == 1;
+            body.mobile_livestock = mode == 2;
+        }
+        if (tag == 90 && (!r.get(body.wool_color) || !body.wool_color)) return false;
+        c.body = body;
+        return valid_player_extension(c.body, c.dimension);
+    }
+    case 80: {
+        PlayerWake body;
+        if (!r.player(body.player)) return false;
+        c.body = body;
+        return valid_player_extension(c.body, c.dimension);
+    }
+    case 79: {
+        SetPlayerSpawn body;
+        std::uint32_t angle;
+        if (!r.player(body.player) || !r.pos(body.position) || !r.get(angle)) return false;
+        body.angle = std::bit_cast<float>(angle);
         c.body = body;
         return valid_player_extension(c.body, c.dimension);
     }
@@ -846,9 +992,9 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = body;
         return true;
     }
-    case 0: case 62: {
+    case 0: case 62: case 81: {
         SetBlock b;
-        b.command_placement = tag == 62;
+        b.command_placement = tag != 0;
         std::uint8_t has{};
         if (!r.pos(b.pos) || !r.get(b.state) || !r.get(has) || has > 1) return false;
         if (has) {
@@ -856,15 +1002,28 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
             if (!r.get(g.value)) return false;
             b.expected_generation = g;
         }
+        if (tag == 81) {
+            if (c.dimension != DimensionId::overworld) return false;
+            PassiveSpawner cage;
+            std::uint8_t species{};
+            if (!r.get(species) || !r.get(cage.delay) || !r.get(cage.min_delay) || !r.get(cage.max_delay) ||
+                !r.get(cage.count) || !r.get(cage.nearby) || !r.get(cage.activation_range) || !r.get(cage.spawn_range))
+                return false;
+            cage.species = static_cast<AnimalSpecies>(species);
+            if (!cage.valid()) return false;
+            b.spawner = cage;
+        }
         c.body = b;
         return true;
     }
     case 1: { UseBlock b; if (!r.pos(b.pos)) return false; c.body = b; return true; }
-    case 2: {
+    case 2:
+    case 89: {
         InsertItem b;
         if (!r.pos(b.pos) || !r.get(b.slot) || !r.stack(b.stack)) return false;
-        c.body = b;
-        return true;
+        b.replace = tag == 89;
+        c.body = std::move(b);
+        return valid_extension(c);
     }
     case 3: {
         SpawnItem b;
@@ -1283,7 +1442,9 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
             const auto tag = tag_of(c.body);
             if (tag >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
             if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
-            if (tag >= 69 && tag <= 77 && log.rules_id != portal_rules)
+            // New extensions use the same rule-set gate as replay and admission.
+            // Keep the historical checks above for the original tags.
+            if (tag >= 69 && !supports_extension(c, log.rules_id))
                 return std::unexpected(ErrorCode::rules_mismatch);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;

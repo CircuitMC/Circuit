@@ -86,8 +86,11 @@ CIRCUIT_TEST("level surfaces planted as spatial terrain agree with the seeded fl
         const auto& b = **BundleRegistry::select_for_replay(game, portal_rules);
         const std::array materials{std::string("minecraft:dirt")};
         const auto soil = expand_flat_layers(b, std::array{FlatLayer{"minecraft:dirt", 1}}).value().front();
-        for (bool offset : {true, false}) {
-            const FlatTree tree{"minecraft:oak_log", "minecraft:birch_leaves", 4, 2, 3, 11, 0, offset};
+        for (int variant = 0; variant < 16; ++variant) {
+            FlatTree tree{"minecraft:oak_log", "minecraft:birch_leaves", 4, 2, 3, 11, 0,
+                          (variant & 1) != 0 || variant >= 8, (variant & 2) != 0,
+                          variant < 8 && (variant & 4) ? 3 : 0, variant < 8 ? 1 : (variant & 1) ? 7 : 0};
+            if (variant >= 12) tree.choices = {{0, 2}, {tree.attempts, 3}, {0, 1}};
             const auto grove = FlatGrove::compile(b, std::array{FlatLayer{"minecraft:dirt", 4}}, tree, 41).value();
             const auto original = Source::create(b, 41, materials, [](ChunkPos) {
                 Source::Cells cells(volume);
@@ -170,6 +173,40 @@ CIRCUIT_TEST("spatial tree inputs reject fluid and invalid providers and skip in
         const auto planted = Source::with_trees(b, source("minecraft:stone"), tree).value();
         require(planted->column({0, -1}) == sampler({0, -1}) && planted->column({}) == sampler({}),
                 "no tree on a full-height surface or in the void");
+    }
+}
+
+CIRCUIT_TEST("a woodland mask affects the root and leaves its crown visible in unplanted neighbours") {
+    for (auto game : releases) {
+        const auto& b = **BundleRegistry::select_for_replay(game, portal_rules);
+        const FlatTree tree{"minecraft:oak_log", "minecraft:oak_leaves", 5, 2, 3};
+        const std::array materials{std::string("minecraft:stone")};
+        const auto original = Source::create(b, 41, materials, [](ChunkPos pos) {
+            Source::Cells cells(volume);
+            std::fill_n(cells.begin(), 65 * 256, 1);
+            if (pos == ChunkPos{0, 0}) {
+                cells[65 * 256 + 1] = 1;
+                cells[volume - 1] = 1;
+            }
+            return cells;
+        }).value();
+        const auto forest = [&] {
+            return Source::with_trees(b, original, tree, [](ChunkPos pos, std::span<const std::uint16_t, 256> at) {
+                std::bitset<256> allowed;
+                if (pos == ChunkPos{0, 0}) {
+                    require(at[0] == 65 && at[1] == 66 && at[255] == 0, "heightmap reads the unplanted surface");
+                    allowed.set(0);
+                }
+                return allowed;
+            }).value();
+        };
+        const auto later = forest(), sooner = forest();
+        const auto west = later->column({-1, 0});
+        const auto east = sooner->column({0, 0});
+        require(west != original->column({-1, 0}) && west[65 * 256] == 0 && east[65 * 256] != 0 &&
+                later->column({0, 0}) == east && sooner->column({-1, 0}) == west, "stable clip and no western trunk");
+        require(sooner->column({0, -1}) != original->column({0, -1}) &&
+                later->column({1, 0}) == original->column({1, 0}), "only the nearest neighbours contain leaves");
     }
 }
 } // namespace

@@ -23,8 +23,9 @@ using contracts::ChunkPos;
 using gameplay::LevelDump;
 constexpr std::string_view generation_magic = "CIRCGEN";
 constexpr std::uint8_t original = 1, with_awaiting = 2, with_leaves = 8, with_settled_leaves = 10;
+constexpr std::uint8_t with_spatial_leaves = 11, with_empty_dimensions = 12;
 bool leaf_generation(std::uint8_t version) {
-    return version == with_leaves || version == with_settled_leaves;
+    return version == with_leaves || version == with_settled_leaves || version == with_spatial_leaves;
 }
 bool shared_generation(std::uint8_t version) {
     if (leaf_generation(version)) return true;
@@ -37,6 +38,10 @@ bool shared_generation(std::uint8_t version) {
     case FlatRows::Kind::biomes: return true;
     }
     return false;
+}
+
+bool base_generation(std::uint8_t version) {
+    return version == original || version == with_awaiting || shared_generation(version);
 }
 
 std::optional<ChunkPos> owner(const gameplay::Entity& e) {
@@ -53,7 +58,7 @@ ChunkPos owner(const std::pair<contracts::BlockPos, T>& entry) { return chunk_of
 bool awaiting_first_load(const Checkpoint& c, contracts::DimensionId dimension, const gameplay::Entity& e,
                          const ColumnIndex& columns) {
     const auto pos = owner(e);
-    if (gameplay::animal_species(e.kind) || e.command_summoned_item() || e.has_item_portal_state()) return false;
+    if (gameplay::animal_species(e.kind) || e.command_summoned_item() || e.has_item_portal_state() || e.item_owner()) return false;
     if (!pos || columns.contains({dimension, *pos}) || e.tick_count || e.returns) return false;
     const auto cell = contracts::block_of({e.position.x, 0, e.position.z});
     if (!std::ranges::any_of(contracts::horizontal_directions, [&](auto direction) {
@@ -90,7 +95,7 @@ Status check_ids(const gameplay::WorldDump& state) {
 
 // The same ownership rules apply in both directions. The block-event FIFO
 // stays in the level header because it orders work across columns.
-bool visit_lists(LevelDump& level, auto visit) {
+bool visit_lists(auto& level, auto visit) {
     return visit(level.blocks, &LevelDump::blocks) && visit(level.block_entities, &LevelDump::block_entities) &&
            visit(level.entities, &LevelDump::entities) && visit(level.ticks, &LevelDump::ticks) &&
            visit(level.turn_offs, &LevelDump::turn_offs);
@@ -182,6 +187,8 @@ struct Payloads {
     ColumnIndex columns;
     CheckpointFormat format;
     std::uint8_t version{original};
+    std::size_t empty_columns{};
+    std::size_t inline_count{};
     std::optional<FlatRows> rows;
     std::vector<std::string> digests;
     LeafOverlay leaves;
@@ -201,10 +208,9 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
     const auto format = saving_format(c);
     if (!format) return std::unexpected(format.error());
     result.format = *format;
-    // Once the last leaf update runs, the checkpoint no longer needs
-    // precise tick targets. The actual canopy can still differ at seams.
-    const bool canopy = format->base == player_format && c.rules_id == contracts::portal_rules &&
-                        c.state.entity_namespace;
+    // Leaf overlays and empty secondary columns require the v15 layout.
+    const bool current = format->base == player_format && c.rules_id == contracts::portal_rules &&
+                         c.state.entity_namespace;
     if (flat) {
         auto profile = FlatRows::resolve(c, *flat);
         if (!profile) return std::unexpected(profile.error());
@@ -225,13 +231,27 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
                     next_check = now + std::chrono::seconds(1);
                 }
             }
+            // Empty Nether and End records are literal snapshots. Never
+            // reconstruct a secondary dimension with the overworld profile.
+            if (result.rows && current && level.dimension != contracts::DimensionId::overworld &&
+                result.inline_count < FlatRows::max_records && column.chunks.size() == 1 &&
+                FlatRows::valid_empty(column.chunks.front(), c.state.time) &&
+                visit_lists(column, [](const auto& entries, auto) { return entries.empty(); })) {
+                level.chunks.push_back(column.chunks.front());
+                result.columns.erase({level.dimension, pos});
+                ++result.empty_columns;
+                ++result.inline_count;
+                continue;
+            }
             std::string digest;
-            if (result.rows && result.rows->matches(column, level.chunks.size() + 1, &digest,
-                                                    canopy ? &result.leaves : nullptr)) {
+            if (result.rows && result.inline_count < FlatRows::max_records &&
+                result.rows->matches(column, level.chunks.size() + 1, &digest,
+                                     current ? &result.leaves : nullptr)) {
                 if (!digest.empty()) result.digests.push_back(std::move(digest));
                 // split() already checked ownership against the entire set.
                 // Keep the lifecycle record in the header and no file hash.
                 result.version = static_cast<std::uint8_t>(result.rows->kind());
+                ++result.inline_count;
                 level.chunks.push_back(column.chunks.front());
                 result.columns.erase({level.dimension, pos});
                 continue;
@@ -245,7 +265,8 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
     }
     if (auto ok = writes.flush(); !ok) return std::unexpected(ok.error());
     if (result.leaves.settled || !result.leaves.ticks.empty()) {
-        result.version = result.leaves.settled ? with_settled_leaves : with_leaves;
+        if (!result.digests.empty()) result.version = with_spatial_leaves;
+        else result.version = result.leaves.settled ? with_settled_leaves : with_leaves;
         auto& level = c.state.level(contracts::DimensionId::overworld);
         level.blocks.swap(result.leaves.blocks);
         level.ticks.swap(result.leaves.ticks);
@@ -272,9 +293,13 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
     const auto header = encode_header(c, files->format);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
     protocol::Writer w;
-    w.raw(protocol::as_bytes(generation_magic)).u8(files->version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
+    const auto version = files->empty_columns ? with_empty_dimensions : files->version;
+    w.raw(protocol::as_bytes(generation_magic)).u8(version).i64(static_cast<std::int64_t>(generation)).prefixed_bytes(header);
+    if (files->empty_columns)
+        w.u8(files->version).varint(static_cast<std::int32_t>(files->empty_columns));
     if (leaf_generation(files->version)) {
         w.u8(static_cast<std::uint8_t>(files->rows->kind()));
+        if (files->version == with_spatial_leaves) w.u8(files->leaves.settled ? 1 : 0);
         w.varint(static_cast<std::int32_t>(files->leaves.missing.size()));
         for (const auto& pos : files->leaves.missing) w.i32(pos.x).i32(pos.y).i32(pos.z);
     }
@@ -291,21 +316,32 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
                                                    const TerrainLoader& terrain) {
     protocol::Reader r(bytes);
     const auto magic = r.raw(generation_magic.size());
-    const auto version = r.u8();
+    auto version = r.u8();
     const auto serial = r.i64();
     if (!magic || !std::ranges::equal(*magic, protocol::as_bytes(generation_magic)) ||
-        (!version || (version != original && version != with_awaiting && !shared_generation(*version)))) {
+        !version || (version != with_empty_dimensions && !base_generation(*version))) {
         unsupported = true;
         return std::unexpected("unsupported generation format");
     }
     // Do not replace a sealed compact generation with a fallback whose
     // data cannot represent the unsupported contents.
-    const bool shared = shared_generation(*version);
-    unsupported = shared;
+    const bool empty_dimensions = version == with_empty_dimensions;
+    unsupported = empty_dimensions || shared_generation(*version);
     if (serial != static_cast<std::int64_t>(generation)) return std::unexpected("generation number mismatch");
     const auto size = r.length(CheckpointLimits{}.max_bytes);
     if (!size) return std::unexpected("invalid world header size");
     const auto header = r.raw(*size);
+    std::size_t empty_count{};
+    if (empty_dimensions) {
+        version = r.u8();
+        // These records precede the count in the sealed header. There
+        // may be no external columns or profile bytes after it.
+        const auto count = r.length(FlatRows::max_records, 0);
+        if (!version || !base_generation(*version) || !count || !*count)
+            return std::unexpected("invalid empty dimension profile");
+        empty_count = *count;
+    }
+    const bool shared = shared_generation(*version);
     const auto layout = header ? checkpoint_format(*header) : CheckpointFormat{};
     if (!layout.valid() || layout.base != format) {
         unsupported = true;
@@ -313,10 +349,10 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     }
     auto result = decode_header(*header, {}, false, &unsupported);
     if (!result) return std::unexpected(result.error());
-    unsupported = shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets ||
+    unsupported = empty_dimensions || shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets ||
                   layout.scoreboard || layout.bossbars || layout.mobile_cows || layout.boss_order ||
                   layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.animal_injuries || layout.column_biomes ||
-                  layout.walking_injuries || layout.avatar_travel || layout.walking_flock;
+                  layout.walking_injuries || layout.avatar_travel || layout.walking_flock || layout.pigs || layout.food_follow || layout.player_spawn || layout.sheared || layout.grazing || layout.player_sleep || layout.landing || layout.wild || layout.spawners || layout.adventure || layout.default_mode || layout.player_arrows || layout.arrow_injuries || layout.arrow_fire || layout.arrow_ammo || layout.fixed_wounds || layout.animal_effects || layout.item_owners || layout.animal_fractions || layout.wool_colors || layout.snowballs || layout.snow_contact || layout.eggs || layout.chicken_data || layout.animal_levels || layout.bottles || layout.pearls || layout.saved_pearls || layout.endermites;
     auto& state = result->state;
     std::optional<FlatRows> rows;
     std::vector<LevelDump::Chunk> compact;
@@ -325,12 +361,21 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         auto kind = static_cast<FlatRows::Kind>(*version);
         if (leaf_generation(*version)) {
             const auto inner = r.u8();
-            const bool settled = *version == with_settled_leaves;
+            bool settled = *version == with_settled_leaves;
+            const bool spatial = *version == with_spatial_leaves;
+            if (spatial) {
+                const auto flag = r.u8();
+                if (!flag || *flag > 1) return std::unexpected("invalid spatial leaf flag");
+                settled = *flag != 0;
+            }
             if (!inner || (!settled && !layout.tick_targets) || layout.base != player_format ||
                 result->rules_id != contracts::portal_rules || !state.entity_namespace)
                 return std::unexpected("missing leaf profile or incompatible checkpoint");
             kind = static_cast<FlatRows::Kind>(*inner);
-            if (kind != FlatRows::Kind::tree && kind != FlatRows::Kind::grove)
+            if (spatial) {
+                if (kind != FlatRows::Kind::spatial && kind != FlatRows::Kind::biomes)
+                    return std::unexpected("invalid spatial profile in leaf generation");
+            } else if (kind != FlatRows::Kind::tree && kind != FlatRows::Kind::grove)
                 return std::unexpected("invalid tree profile in leaf generation");
             auto& level = state.level(contracts::DimensionId::overworld);
             canopy.emplace();
@@ -352,6 +397,25 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         if (!profile) return std::unexpected(profile.error());
         rows.emplace(std::move(*profile));
         compact.swap(state.level(contracts::DimensionId::overworld).chunks);
+    }
+    std::map<contracts::DimensionId, std::vector<LevelDump::Chunk>> empty;
+    if (empty_dimensions) {
+        if (layout.base != player_format || result->rules_id != contracts::portal_rules ||
+            !state.entity_namespace || compact.size() > FlatRows::max_records - empty_count)
+            return std::unexpected("incompatible empty dimension profile");
+        for (auto& level : state.levels) {
+            if (level.dimension == contracts::DimensionId::overworld || level.chunks.empty()) continue;
+            if (level.chunks.size() > empty_count) return std::unexpected("too many empty columns");
+            std::optional<ChunkPos> previous;
+            for (const auto& chunk : level.chunks) {
+                if (!FlatRows::valid_empty(chunk, state.time) || (previous && chunk.pos <= *previous))
+                    return std::unexpected("invalid empty column record");
+                previous = chunk.pos;
+            }
+            empty_count -= level.chunks.size();
+            empty[level.dimension].swap(level.chunks);
+        }
+        if (empty_count) return std::unexpected("missing empty column");
     }
     std::map<contracts::DimensionId, std::vector<gameplay::Entity>> awaiting;
     for (auto& level : state.levels) {
@@ -405,6 +469,17 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         if (auto ok = rows->restore(state.level(contracts::DimensionId::overworld), compact, columns,
                                     canopy ? &*canopy : nullptr); !ok)
             return std::unexpected(ok.error());
+    // Wait until the external index has passed its ordering checks.
+    // Every saved coordinate must have exactly one owner, including
+    // while checking an entity awaiting its first load across a seam.
+    for (const auto& [dimension, records] : empty) {
+        auto& chunks = state.level(dimension).chunks;
+        for (const auto& chunk : records) {
+            if (!columns.try_emplace(ChunkKey{dimension, chunk.pos}).second)
+                return std::unexpected("duplicate empty column");
+            chunks.push_back(chunk);
+        }
+    }
     for (auto& [dimension, pending] : awaiting) {
         auto& target = state.level(dimension).entities;
         for (auto& e : pending) {
@@ -414,7 +489,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     }
     if (auto ok = check_ids(state); !ok) return std::unexpected(ok.error());
     if (auto ok = complete_snapshot(*result, layout, &unsupported); !ok) return std::unexpected(ok.error());
-    if (rows) std::erase_if(columns, [](const auto& entry) { return entry.second.empty(); });
+    if (rows || empty_dimensions) std::erase_if(columns, [](const auto& entry) { return entry.second.empty(); });
     unsupported = false;
     return result;
 }

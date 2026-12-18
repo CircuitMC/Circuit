@@ -62,6 +62,9 @@ struct EngineOptions {
     // Present for deterministic spatial terrain, exclusive with flat
     // layers, a legacy floor, trees and a void platform.
     gameplay::Terrain::Handle terrain{};
+    // Experimental natural animal spawning in fixed plains worlds.
+    // The server must persist this choice and restore it before replay.
+    bool native_plains_habitat{};
 };
 
 // Small, owned projection of the last completed tick for client updates.
@@ -69,6 +72,7 @@ struct Globals {
     gameplay::Weather weather{};
     std::int64_t day_time{};
     bool daylight_cycle{};
+    std::optional<std::uint8_t> default_game_mode{};
     bool operator==(const Globals&) const = default;
 };
 
@@ -128,9 +132,17 @@ struct ColumnSnapshot {
     // starts with its own light baseline. On first load or reload the
     // column has no sample yet (nullopt and an empty vector). Otherwise
     // there is one entry per section, including fully dark sections.
+    // With upper light enabled, a final entry follows the block sections
+    // exactly when block light reaches the air above the build limit.
     std::optional<contracts::Tick> light_tick;
     std::vector<SectionLight> light;
     gameplay::ColumnBiomes biomes{};
+    // Optional coverage of the light sample. Bit i + 1 denotes physical
+    // section i, with one extra section at each end. Each occupied section
+    // in the 3 by 3 column neighbourhood covers itself and one layer above
+    // and below. Unknown neighbours or a missing sample leave this unset.
+    // A known empty neighbourhood has an engaged mask of zero.
+    std::optional<std::uint32_t> light_sections{};
 };
 
 // Final values of player inventory slots touched by a command prefix.

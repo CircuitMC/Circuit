@@ -31,6 +31,7 @@ void diff_sorted(const std::vector<T>& a, const std::vector<T>& b, Key key, Out 
 
 bool world_changed(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
     return before.day_time != after.day_time || before.weather != after.weather || before.difficulty != after.difficulty
+        || before.default_game_mode != after.default_game_mode
         || before.game_rules != after.game_rules || before.tickets != after.tickets || before.players != after.players
         || before.scores != after.scores || before.bossbars != after.bossbars
         || before.maps != after.maps || before.last_map_id != after.last_map_id;
@@ -86,12 +87,24 @@ bool detail::visible(contracts::TraceKind kind) {
     using enum contracts::TraceKind;
     switch (kind) {
     case command_applied: case command_rejected:
-    case player_attack: case player_strike: case player_impulse: case player_hurt:
+    case pearl_hit:
+    case bottle_hit:
+    case pearl_throw_sound: case pearl_arrival:
+    case egg_throw_sound: case egg_hit: case egg_hatched:
+    case bottle_throw_sound:
+    case snowball_throw_sound: case snowball_hit: case animal_snowball_hit:
+    case arrow_shot_sound: case arrow_hit_sound: case arrow_faded: case player_bow_broken:
+    case player_arrow_source: case player_attack: case player_strike: case player_impulse: case player_hurt: case player_blast:
     case block_changed: case block_event_queued: case block_event_executed:
     case inventory_changed: case player_slot_changed: case container_opened:
     case entity_spawned: case entity_loaded: case entity_spawn_position: case entity_spawn_velocity:
     case entity_changed_chunk: case entity_removed: case entity_stack_changed:
-    case animal_love_started: case animal_bred: case animal_void_hurt:
+    case player_spawn_block: case player_sleep:
+    case animal_love_started: case animal_bred: case animal_void_hurt: case sheep_sheared: case sheep_grazing:
+    case sheep_dyed: case sheep_wool_changed:
+    case animal_magic_hurt: case animal_arrow_sound:
+    case player_give: case give_feedback: case animal_strike: case animal_strike_sound: case animal_strike_motion:
+    case animal_fall_hurt: case animal_arrow_hurt: case animal_arrow_burn: case animal_landing_particles: case spawner_reset:
     case chunk_loaded: case chunk_unloaded: case chunk_level_changed:
     case explosion: case player_experience_changed: case level_event:
     case recipe_used: case recipe_ghost: case sound_played: case beacon_effects: case player_level_reached:

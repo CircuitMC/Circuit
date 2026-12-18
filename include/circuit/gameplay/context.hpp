@@ -95,6 +95,7 @@ public:
     explicit RuleContext(const contracts::VersionBundle& bundle, const GameData* data = nullptr) noexcept
         : bundle_(&bundle), data_(data), shape_(&bundle.world) {}
     virtual ~RuleContext() = default;
+    [[nodiscard]] virtual bool available_block_entity_order() const noexcept { return false; }
     RuleContext(const RuleContext&) = delete;
     RuleContext& operator=(const RuleContext&) = delete;
 

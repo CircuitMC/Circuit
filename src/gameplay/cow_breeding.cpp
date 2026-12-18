@@ -104,19 +104,39 @@ bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p) noex
         (p.timers.age && p.timers.in_love) || !valid_velocity(e.velocity) ||
         !std::isfinite(e.fall_distance) || e.fall_distance < 0 || e.piston_tick || e.piston_push != contracts::Vec3{})
         return false;
-    if (!brain.valid_steering(e.position) || !p.injury.valid(e.kind)) return false;
-    if (p.injury.active() && ((brain.origin != BreedOrigin::born && !brain.walking()) ||
-        (p.injury.death_time && brain.target != entity::Uuid{}))) return false;
+    if (!p.valid_snow_contact(e.kind, e.velocity)) return false;
+    if (p.wool_color && (e.kind != EntityKind::sheep || p.wool_color > 15)) return false;
+    if (p.timers.grazing && (e.kind != EntityKind::sheep || p.timers.grazing > 39 ||
+        brain.next == BreedDecision::opening || brain.target != entity::Uuid{} || p.food_follow.active ||
+        p.injury.dead(e.kind))) return false;
+    if (p.timers.arrow_fire > 100 || (p.timers.arrow_fire && !p.injury.damage && !p.injury.recovered)) return false;
+    if (!p.valid_chicken_data(e.kind) || !p.injury.valid(e.kind)) return false;
+    if (p.hatched && !brain.walking()) {
+        if (brain.waypoint_code || !(std::abs(brain.yaw) <= 360)) return false;
+    } else if (!brain.valid_steering(e.position)) return false;
+    if (const auto f = p.food_follow; f.present()) {
+        if (!brain.walking() || brain.target != entity::Uuid{} ||
+            brain.next == BreedDecision::opening || p.injury.dead(e.kind) || f.cooldown > 99 ||
+            (f.active && f.cooldown) || (!f.active && f.waypoint)) return false;
+        if (f.waypoint && !brain.valid_waypoint(e.position, f.waypoint)) return false;
+    }
+    if (p.injury.active() && ((brain.origin != BreedOrigin::born && !brain.walking() && !p.fixed_wound()) ||
+        (p.injury.dead(e.kind) && brain.target != entity::Uuid{}))) return false;
     switch (brain.origin) {
     case BreedOrigin::controlled:
-        if (!p.no_gravity || e.velocity != contracts::Vec3{} || e.fall_distance || p.timers.age < 0) return false;
+        if (!p.no_gravity || e.fall_distance || p.timers.age < 0 ||
+            (!p.fixed_motion() && e.velocity != contracts::Vec3{})) return false;
         break;
     case BreedOrigin::mobile:
     case BreedOrigin::walking_born:
+    case BreedOrigin::wild_cow:
+    case BreedOrigin::cage_cow:
         if (e.kind != EntityKind::cow || p.no_gravity || p.timers.age < 0) return false;
         break;
     case BreedOrigin::walking_flock:
     case BreedOrigin::flock_born:
+    case BreedOrigin::wild_flock:
+    case BreedOrigin::cage_flock:
         if (e.kind == EntityKind::cow || p.no_gravity || p.timers.age < 0) return false;
         break;
     case BreedOrigin::born:

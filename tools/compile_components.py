@@ -146,9 +146,28 @@ SCALARS = {"void": "void", "bool": "boolean", "i8": "i8", "u8": "u8", "i16": "i1
            "position": "position", "anonymousNbt": "nbt", "anonOptionalNbt": "optional_nbt", "string": "string"}
 
 
+# In the pinned protocol data both range endpoints are bare strings.
+# Both servers sent an independent presence bit for each endpoint.
+# Only adjust that branch of the two block predicates. Fail on a changed
+# input shape so a later data update cannot introduce nested options.
+BLOCK_RANGE_BOUNDS = {
+    f"{component}.predicates[].properties[].value.false.{bound}"
+    for component in ("can_place_on", "can_break")
+    for bound in ("minValue", "maxValue")
+}
+
+
+# The predicate NBT field also has its own presence flag on both
+# protocols. Keep the end-tag sentinel encoding for all other uses of
+# anonOptionalNbt in the pinned tables.
+BLOCK_PREDICATE_NBT = {f"{component}.predicates[].nbt" for component in ("can_place_on", "can_break")}
+
+
 class Compiler:
-    def __init__(self, types):
+    def __init__(self, types, protocol):
         self.types = types
+        self.range_bounds = BLOCK_RANGE_BOUNDS if protocol in (769, 772) else set()
+        self.predicate_nbt = BLOCK_PREDICATE_NBT if protocol in (769, 772) else set()
         self.nodes = []      # (op, registry, a, b, c, d)
         self.fields = []     # (name, node, anon)
         self.cases = []      # (value, node)
@@ -223,7 +242,18 @@ class Compiler:
             for f in arg:
                 name = f.get("name", "")
                 sub = path + ("." + name if not f.get("anon") else "")
-                entries.append((name, self.compile(f["type"], sub, stack), 1 if f.get("anon") else 0))
+                field_type = f["type"]
+                if sub in self.range_bounds:
+                    if field_type != "string" or not stack or stack[-1][0] != "ItemBlockProperty":
+                        sys.exit(f"unexpected block property range at {sub}")
+                    field_type = ["option", "string"]
+                    self.used.add(sub)
+                elif sub in self.predicate_nbt:
+                    if field_type != "anonOptionalNbt" or not stack or stack[-1][0] != "ItemBlockPredicate":
+                        sys.exit(f"unexpected block predicate NBT at {sub}")
+                    field_type = ["option", "anonymousNbt"]
+                    self.used.add(sub)
+                entries.append((name, self.compile(field_type, sub, stack), 1 if f.get("anon") else 0))
             self.nodes[node][2] = len(self.fields)
             self.nodes[node][3] = len(entries)
             self.fields.extend(entries)
@@ -301,13 +331,17 @@ def main():
         types = json.load(open(os.path.join(directory, "protocol.json"), encoding="utf-8"))["types"]
         names = types["SlotComponentType"][1]["mappings"]
         switch = types["SlotComponent"][1][1]["type"][1]["fields"]
-        comp = Compiler(types)
+        comp = Compiler(types, int(protocol))
         components = []
         for type_id in sorted(names, key=int):
             name = names[type_id]
             components.append((int(type_id), name, comp.compile(switch[name], name, [])))
         if [c[0] for c in components] != list(range(len(components))):
             sys.exit(f"{release}: component type ids are not contiguous")
+        if missing := comp.range_bounds - comp.used:
+            sys.exit(f"{release}: missing block property bounds: " + ", ".join(sorted(missing)))
+        if missing := comp.predicate_nbt - comp.used:
+            sys.exit(f"{release}: missing block predicate NBT: " + ", ".join(sorted(missing)))
         if comp.unclassified:
             sys.exit(f"{release}: unclassified ids: " + ", ".join(sorted(set(comp.unclassified))))
         used_paths |= comp.used

@@ -16,7 +16,6 @@ using gameplay::LevelDump;
 
 // Cap amplification independently of the compressed header size. A writer
 // beyond either bound keeps using ordinary files for the remaining columns.
-constexpr std::size_t max_records = std::size_t{1} << 18;
 constexpr std::size_t max_cells = std::size_t{1} << 25;
 
 constexpr std::uint8_t spatial_algorithm = 1, biome_algorithm = 2;
@@ -90,25 +89,52 @@ bool same_leaf(BlockState generated, std::uint32_t value) {
 constexpr auto max_leaf_entries = LeafOverlay::limit;
 using LeafCells = decltype(LevelDump::blocks);
 
-bool leaf_tick(const LevelDump::PendingTick& job, BlockState state) {
-    return job.list == contracts::TickList::block && job.tick.registry_target &&
-           same_leaf(state, state.raw()) && gameplay::matches_tick_target(job.tick, state);
+bool leaf_tick(const LevelDump::PendingTick& job, BlockState state, std::uint32_t covered) {
+    if (job.list != contracts::TickList::block || !job.tick.registry_target ||
+        job.tick.block != gameplay::BlockType::other) return false;
+    if (same_leaf(state, state.raw())) return gameplay::matches_tick_target(job.tick, state);
+    // In a counted grove a later trunk can displace a leaf after its
+    // update has been scheduled. Keep the original target, including
+    // for a stale tick. The trunk itself must match the template exactly.
+    if (job.tick.registry_target != covered || !state.is(gameplay::BlockType::other)) return false;
+    const auto block = gameplay::registry::block_of(state.registry_state());
+    if (!block) return false;
+    const auto name = gameplay::registry::game_name(*block);
+    return name == "oak_log" || name == "birch_log";
 }
 
-bool leaf_ticks(const LevelDump& column, int base) {
+bool leaf_ticks(const LevelDump& column, int base, std::uint32_t covered) {
     for (const auto& job : column.ticks) {
         if (job.tick.pos.y < base) return false;
         const auto found = std::ranges::lower_bound(column.blocks, job.tick.pos, {}, &LeafCells::value_type::first);
         if (found == column.blocks.end() || found->first != job.tick.pos) return false;
         const auto state = BlockState::decode(found->second);
-        if (!state || !leaf_tick(job, *state)) return false;
+        if (!state || !leaf_tick(job, *state, covered)) return false;
+    }
+    return true;
+}
+
+bool add_leaves(LeafOverlay* leaves, const LevelDump& column, int base,
+                const LeafCells& changed, const std::vector<contracts::BlockPos>& missing,
+                std::uint32_t covered = 0) {
+    const bool pending = !column.ticks.empty();
+    // Only commit the overlay after the entire column has matched.
+    if (pending || !changed.empty() || !missing.empty()) {
+        if (!leaves || leaves->blocks.size() > max_leaf_entries || changed.size() > max_leaf_entries - leaves->blocks.size() ||
+            leaves->missing.size() > max_leaf_entries || missing.size() > max_leaf_entries - leaves->missing.size() ||
+            !leaf_ticks(column, base, covered)) return false;
+        leaves->settled |= !pending;
+        leaves->missing.insert(leaves->missing.end(), missing.begin(), missing.end());
+        leaves->blocks.insert(leaves->blocks.end(), changed.begin(), changed.end());
+        leaves->ticks.insert(leaves->ticks.end(), column.ticks.begin(), column.ticks.end());
     }
     return true;
 }
 
 // A sparse checkpoint in the generation header is only an overlay.
 // Its ticks cannot target a file-backed column or an ungenerated cell.
-Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafOverlay& overlay) {
+Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafOverlay& overlay,
+                      std::uint32_t covered = 0) {
     if ((!overlay.settled && overlay.ticks.empty()) || overlay.ticks.size() > max_leaf_entries ||
         overlay.blocks.size() > max_leaf_entries || overlay.missing.size() > max_leaf_entries)
         return std::unexpected("invalid leaf overlay size");
@@ -147,7 +173,7 @@ Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafO
         if (at == pending.end()) continue;
         const auto [job, saved, missing] = at->second;
         const auto generated = BlockState::decode(raw);
-        if (!generated || (missing && !same_leaf(*generated, raw)) || (job && !leaf_tick(*job, *generated)) ||
+        if (!generated || (missing && !same_leaf(*generated, raw)) || (job && !leaf_tick(*job, *generated, covered)) ||
             (saved && (raw == saved || !same_leaf(*generated, saved))))
             return std::unexpected("leaf overlay disagrees with generated canopy");
         if (saved || missing) raw = saved;
@@ -259,21 +285,67 @@ bool valid_tree(const contracts::VersionBundle& bundle, const std::vector<BlockS
 // Version 6 fixes both the selection algorithm and the set of providers.
 // Its repeated seed is checked against the sealed world header.
 static_assert(gameplay::FlatGrove::algorithm == 1 && gameplay::FlatGrove::square_algorithm == 2);
+static_assert(gameplay::FlatGrove::blob_algorithm == 3 && gameplay::FlatGrove::square_blob_algorithm == 4);
+constexpr bool blob_grove(std::uint8_t id) {
+    return id == gameplay::FlatGrove::blob_algorithm || id == gameplay::FlatGrove::square_blob_algorithm;
+}
 constexpr std::array log_names{"minecraft:oak_log", "minecraft:birch_log"};
 constexpr std::array leaf_names{"minecraft:oak_leaves", "minecraft:birch_leaves"};
 
 std::expected<gameplay::FlatTree, std::string> read_tree(protocol::Reader& r, std::uint64_t seed) {
-    const auto algorithm = r.u8();
-    if ((algorithm != gameplay::FlatGrove::algorithm && algorithm != gameplay::FlatGrove::square_algorithm) ||
-        r.i64() != std::bit_cast<std::int64_t>(seed))
-        return std::unexpected("unsupported grove algorithm or seed mismatch");
+    auto algorithm = r.u8();
+    if (!algorithm || r.i64() != std::bit_cast<std::int64_t>(seed))
+        return std::unexpected("missing grove algorithm or seed mismatch");
+    std::int32_t rarity{}, attempts{1};
+    std::vector<gameplay::FlatTree::Count> choices;
+    if (algorithm == gameplay::FlatGrove::weighted_algorithm) {
+        const auto tag = r.u8();
+        const auto size = r.u16();
+        if (!tag || (*tag != 0xe2 && *tag != 0xe4) || !size || !*size || *size > gameplay::FlatTree::max_choices)
+            return std::unexpected("invalid grove distribution");
+        algorithm = static_cast<std::uint8_t>(*tag - 0xe0);
+        attempts = 0;
+        choices.reserve(*size);
+        for (std::uint16_t i = 0; i < *size; ++i) {
+            const auto count = r.u16();
+            const auto weight = r.i32();
+            if (!count || *count > gameplay::FlatTree::max_attempts || !weight || *weight < 1)
+                return std::unexpected("invalid grove distribution entry");
+            attempts = std::max(attempts, static_cast<std::int32_t>(*count));
+            choices.push_back({*count, *weight});
+        }
+    } else if (algorithm == gameplay::FlatGrove::count_algorithm) {
+        const auto tag = r.u8();
+        const auto count = r.u16();
+        // Only the two in-square descriptors can carry a count.
+        // One is represented by the original algorithm, without a wrapper.
+        if (!tag || (*tag != 0xd2 && *tag != 0xd4) || !count || *count == 1 || *count > gameplay::FlatTree::max_attempts)
+            return std::unexpected("invalid grove count");
+        algorithm = static_cast<std::uint8_t>(*tag - 0xd0);
+        attempts = *count;
+    } else if (algorithm == gameplay::FlatGrove::rarity_algorithm) {
+        const auto tag = r.u8();
+        const auto chance = r.i32();
+        if (!tag || *tag < 0xc1 || *tag > 0xc4 || !chance || *chance < 1)
+            return std::unexpected("invalid grove rarity filter");
+        algorithm = static_cast<std::uint8_t>(*tag - 0xc0);
+        rarity = *chance;
+    }
+    if (!blob_grove(*algorithm) && algorithm != gameplay::FlatGrove::algorithm &&
+        algorithm != gameplay::FlatGrove::square_algorithm)
+        return std::unexpected("unsupported grove algorithm");
+    // The extra byte cannot be a legacy log index. Corrupting the
+    // algorithm of an older descriptor cannot turn it into a blob.
+    if (blob_grove(*algorithm) && r.u8() != (0xb0 | *algorithm))
+        return std::unexpected("invalid blob crown descriptor");
     const auto log = r.u8(), leaves = r.u8();
     const auto height = r.u8(), radius = r.u8(), crown = r.u8(), a = r.u8(), b = r.u8();
     if (!log || *log >= log_names.size() || !leaves || *leaves >= leaf_names.size() ||
         !height || !radius || !crown || !a || !b)
         return std::unexpected("invalid grove descriptor");
     return gameplay::FlatTree{log_names[*log], leaf_names[*leaves], *height, *radius, *crown, *a, *b,
-                              algorithm == gameplay::FlatGrove::square_algorithm};
+                              algorithm == gameplay::FlatGrove::square_algorithm ||
+                              algorithm == gameplay::FlatGrove::square_blob_algorithm, blob_grove(*algorithm), rarity, attempts, std::move(choices)};
 }
 
 std::size_t cell_count(const std::vector<BlockState>& rows) {
@@ -310,7 +382,7 @@ bool FlatRows::Platform::visit(contracts::ChunkPos chunk, Visit emit) const {
 
 Status FlatRows::compile_grove(const contracts::VersionBundle& bundle, const gameplay::FlatTree& tree, std::uint64_t seed) {
     if (!tree.varies() || rows_.empty() || resource(rows_.back()) != "minecraft:dirt")
-        return std::unexpected("seeded trees require flat dirt and variable height or placement");
+        return std::unexpected("seeded trees require flat dirt and variable growth or placement");
     const auto log = std::ranges::find(log_names, tree.log);
     const auto leaves = std::ranges::find(leaf_names, tree.leaves);
     if (log == log_names.end() || leaves == leaf_names.end()) return std::unexpected("unsupported grove providers");
@@ -322,13 +394,19 @@ Status FlatRows::compile_grove(const contracts::VersionBundle& bundle, const gam
     if (!compiled) return std::unexpected(compiled.error());
     const auto height = tree.height + tree.height_rand_a + tree.height_rand_b;
     std::size_t bound;
-    if (tree.in_square) {
-        // One trunk is local. The widest crown reaches at most r cells
+    if (tree.in_square || tree.blob || tree.rarity) {
+        // Per attempt, the widest crown reaches at most r cells
         // from its anchor. Along each axis the three candidate columns
         // contribute at most r, 2r + 1 and r cells per crown layer.
         const auto span = 4 * tree.radius + 1;
         bound = static_cast<std::size_t>(height + span * span * (tree.crown_height + 1));
         if (bound > 16 + 13 * 13 * 16) return std::unexpected("scattered grove cell limit exceeded");
+        if (tree.attempts != 1) {
+            // Repeated proposals overlap. Each cell from the root through
+            // the topmost cap can still be present only once.
+            const auto volume = static_cast<std::size_t>(height + 1) * 256;
+            bound = std::min(volume, bound * static_cast<std::size_t>(tree.attempts));
+        }
     } else {
         // In algorithm 1 only the local trunk length can change the count.
         // Neighbouring crowns move vertically but retain their footprints.
@@ -336,13 +414,23 @@ Status FlatRows::compile_grove(const contracts::VersionBundle& bundle, const gam
         bound = compiled->column({}).size() + static_cast<std::size_t>(extra);
         if (bound > max_tree_cells) return std::unexpected("grove cell limit exceeded");
     }
-    const auto algorithm = tree.in_square ? gameplay::FlatGrove::square_algorithm : gameplay::FlatGrove::algorithm;
+    const auto algorithm = tree.blob
+        ? (tree.in_square ? gameplay::FlatGrove::square_blob_algorithm : gameplay::FlatGrove::blob_algorithm)
+        : (tree.in_square ? gameplay::FlatGrove::square_algorithm : gameplay::FlatGrove::algorithm);
     const std::array fields{static_cast<std::uint8_t>(log - log_names.begin()),
                             static_cast<std::uint8_t>(leaves - leaf_names.begin()),
                             static_cast<std::uint8_t>(tree.height), static_cast<std::uint8_t>(tree.radius),
                             static_cast<std::uint8_t>(tree.crown_height), static_cast<std::uint8_t>(tree.height_rand_a),
                             static_cast<std::uint8_t>(tree.height_rand_b)};
-    grove_.emplace(Grove{seed, algorithm, fields, bound, std::move(*compiled)});
+    std::uint32_t covered{};
+    if (tree.attempts > 1) {
+        const auto name = std::string_view(tree.leaves).substr(std::string_view("minecraft:").size());
+        const auto provider = gameplay::registry::find_block(bundle.schema.content_release, name);
+        if (!provider) return std::unexpected("invalid counted leaf provider");
+        covered = gameplay::registry::block(*provider).default_state;
+    }
+    grove_.emplace(Grove{seed, algorithm, tree.rarity, tree.attempts, tree.choices,
+                         fields, bound, std::move(*compiled), covered});
     return {};
 }
 
@@ -494,7 +582,19 @@ void FlatRows::write(protocol::Writer& w, std::span<const std::string> digests) 
     w.u16(static_cast<std::uint16_t>(rows_.size()));
     for (const auto row : rows_) w.i32(static_cast<std::int32_t>(row.raw()));
     if (grove_) {
-        w.u8(grove_->algorithm).i64(std::bit_cast<std::int64_t>(grove_->seed));
+        const auto outer = !grove_->choices.empty() ? gameplay::FlatGrove::weighted_algorithm :
+                           grove_->attempts != 1 ? gameplay::FlatGrove::count_algorithm :
+                           grove_->rarity ? gameplay::FlatGrove::rarity_algorithm : grove_->algorithm;
+        w.u8(outer).i64(std::bit_cast<std::int64_t>(grove_->seed));
+        if (!grove_->choices.empty()) {
+            w.u8(static_cast<std::uint8_t>(0xe0 | grove_->algorithm)).u16(static_cast<std::uint16_t>(grove_->choices.size()));
+            for (const auto [value, weight] : grove_->choices) w.u16(static_cast<std::uint16_t>(value)).i32(weight);
+        } else if (grove_->attempts != 1) {
+            w.u8(static_cast<std::uint8_t>(0xd0 | grove_->algorithm)).u16(static_cast<std::uint16_t>(grove_->attempts));
+        }
+        if (grove_->rarity)
+            w.u8(static_cast<std::uint8_t>(0xc0 | grove_->algorithm)).i32(grove_->rarity);
+        if (blob_grove(grove_->algorithm)) w.u8(static_cast<std::uint8_t>(0xb0 | grove_->algorithm));
         for (const auto field : grove_->fields) w.u8(field);
     } else if (!tree_.empty()) {
         w.u16(static_cast<std::uint16_t>(tree_.size()));
@@ -510,6 +610,10 @@ void FlatRows::write(protocol::Writer& w, std::span<const std::string> digests) 
 bool FlatRows::fits(std::size_t count) const {
     const auto bound = cells_ + (grove_ ? grove_->bound : 0);
     return count <= max_records && (!bound || count <= max_cells / bound);
+}
+
+bool FlatRows::valid_empty(const LevelDump::Chunk& chunk, contracts::Tick now) {
+    return !chunk.biomes && valid_record(chunk, now);
 }
 
 bool FlatRows::ordered(const LevelDump& level) const {
@@ -531,7 +635,8 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
     // biome-only edit owns its column until the override is removed.
     if (column.chunks.front().biomes) return false;
     const bool pending = !column.ticks.empty();
-    if (pending && (!leaves || (!grove_ && tree_.empty()) ||
+    const bool wooded = terrain_ && terrain_->has_trees();
+    if (pending && (!leaves || (!grove_ && tree_.empty() && !wooded) ||
                     leaves->ticks.size() > max_leaf_entries ||
                     column.ticks.size() > max_leaf_entries - leaves->ticks.size())) return false;
     if (terrain_) {
@@ -539,13 +644,29 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
         auto current = column.blocks.begin();
         try {
             const auto cells = terrain_->column(pos);
+            LeafCells changed;
+            std::vector<contracts::BlockPos> missing;
             const bool same = visit_spatial(*terrain_, cells, pos, min_y_, [&](contracts::BlockPos p, std::uint32_t raw) {
-                if (current == column.blocks.end() || current->first != p || current->second != raw) return false;
+                const bool absent = current == column.blocks.end() || p < current->first;
+                if (!absent && current->first != p) return false;
+                if (absent || current->second != raw) {
+                    if (!leaves || !wooded) return false;
+                    const auto state = BlockState::decode(raw);
+                    if (!state || !same_leaf(*state, absent ? raw : current->second)) return false;
+                    if (absent) {
+                        missing.push_back(p);
+                        return true;
+                    }
+                    changed.push_back(*current);
+                }
                 ++current;
                 return true;
             });
             if (!same || current != column.blocks.end()) return false;
+            // Authenticate the entire original field, even the cells
+            // replaced or removed by the observed leaf data.
             if (digest) *digest = spatial_digest(*terrain_, cells, pos);
+            if (!add_leaves(leaves, column, min_y_, changed, missing, terrain_->covered_leaf_target())) return false;
             return true;
         } catch (const std::logic_error&) {
             // An invalid sample is never proof that a column is pristine.
@@ -605,22 +726,14 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
     while (decoration != pattern.end())
         if (!gap()) return false;
     if (missing.size() != total - column.blocks.size()) return false;
-    // Only commit the overlay after the entire column has matched.
-    if (pending || !changed.empty() || !missing.empty()) {
-        if (!leaves || leaves->blocks.size() > max_leaf_entries || changed.size() > max_leaf_entries - leaves->blocks.size() ||
-            leaves->missing.size() > max_leaf_entries || missing.size() > max_leaf_entries - leaves->missing.size() ||
-            !leaf_ticks(column, min_y_ + static_cast<int>(rows_.size()))) return false;
-        leaves->settled |= !pending;
-        leaves->missing.insert(leaves->missing.end(), missing.begin(), missing.end());
-        leaves->blocks.insert(leaves->blocks.end(), changed.begin(), changed.end());
-        leaves->ticks.insert(leaves->ticks.end(), column.ticks.begin(), column.ticks.end());
-    }
-    return true;
+    return add_leaves(leaves, column, min_y_ + static_cast<int>(rows_.size()), changed, missing,
+                      grove_ ? grove_->covered_leaf_target : 0);
 }
 
 Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& records, ColumnIndex& owners,
                          const LeafOverlay* leaves) const {
-    if (leaves && !grove_ && tree_.empty()) return std::unexpected("leaf updates require a tree profile");
+    if (leaves && !grove_ && tree_.empty() && (!terrain_ || !terrain_->has_trees()))
+        return std::unexpected("leaf updates require a tree profile");
     const auto first = level.blocks.size();
     if (level.dimension != DimensionId::overworld || records.empty() || !fits(records.size()))
         return std::unexpected("invalid flat column count");
@@ -653,6 +766,7 @@ Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& 
                 return std::unexpected("invalid regenerated spatial column");
             }
         }
+        if (leaves) return restore_leaves(level, first, min_y_, *leaves, terrain_->covered_leaf_target());
         return {};
     }
     if (platform_) {
@@ -689,7 +803,9 @@ Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& 
             }
         }
     }
-    if (leaves) return restore_leaves(level, first, min_y_ + static_cast<int>(rows_.size()), *leaves);
+    if (leaves)
+        return restore_leaves(level, first, min_y_ + static_cast<int>(rows_.size()), *leaves,
+                              grove_ ? grove_->covered_leaf_target : 0);
     return {};
 }
 

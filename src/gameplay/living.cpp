@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/living.hpp>
+#include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "player_internal.hpp"
 #include <algorithm>
@@ -39,10 +41,13 @@ constexpr DamageType types[] = {
     {{}, true, true, false},             // berry bush
     {{}, true, true, false},             // player attack
     {{}, true, true, false},             // thorns
+    {{}, true, true, false},             // bad respawn point
+    {{}, true, true, false},             // arrow
+    {"fallDamage", false, true, false},   // ender pearl
 };
 static_assert(std::size(types) == harm_count);
 
-bool mode(std::uint8_t value) { return value == 0 || value == 1 || value == 3; }
+bool mode(std::uint8_t value) { return valid_player_mode(value, true); }
 
 void started(LivingState& s, const Effect& effect) {
     static const auto absorption = effects::id("absorption").value();
@@ -115,12 +120,10 @@ std::optional<std::int32_t> amplifier(const LivingState& s, std::uint8_t id) {
     return it->levels.front().amplifier;
 }
 
-bool valid(const LivingState& s) {
-    if (s.effects.size() > effects::count || s.fire_ticks < damage::not_burning || s.fire_ticks > 32767 ||
-        s.air < -19 || s.air > damage::max_air || s.frozen_ticks < 0 || s.frozen_ticks > damage::frozen_max ||
-        s.hurt_cooldown < 0 || s.hurt_cooldown > 20 || !std::isfinite(s.last_hurt) || s.last_hurt < 0) return false;
+bool valid_effects(const std::vector<effects::Effect>& list) {
+    if (list.size() > effects::count) return false;
     int previous = -1;
-    for (const auto& effect : s.effects) {
+    for (const auto& effect : list) {
         if (effect.id >= effects::count || effect.id <= previous || effect.levels.empty() ||
             effect.levels.size() > 256 || effect.levels.front().duration == 0) return false;
         previous = effect.id;
@@ -131,6 +134,14 @@ bool valid(const LivingState& s) {
             higher = level.amplifier;
         }
     }
+    return true;
+}
+
+bool valid(const LivingState& s) {
+    if (s.fire_ticks < damage::not_burning || s.fire_ticks > 32767 ||
+        s.air < -19 || s.air > damage::max_air || s.frozen_ticks < 0 || s.frozen_ticks > damage::frozen_max ||
+        s.hurt_cooldown < 0 || s.hurt_cooldown > 20 || !std::isfinite(s.last_hurt) || s.last_hurt < 0) return false;
+    if (!valid_effects(s.effects)) return false;
     return s.health >= 0 && s.health <= maximum(s, Attribute::max_health) && s.dead == (s.health == 0) &&
            s.absorption >= 0 && s.absorption <= maximum(s, Attribute::max_absorption);
 }
@@ -139,6 +150,26 @@ bool valid(const PlayerAvatar& p) {
     if (!p.portal.valid(p.dimension)) return false;
     if (p.awaiting_credits && (p.dimension != contracts::DimensionId::the_end || p.living.dead || p.portal.active() || p.seen_credits))
         return false;
+    if (p.sleeping_at) {
+        const auto bed = *p.sleeping_at;
+        if (p.dimension != contracts::DimensionId::overworld || p.game_mode == 3 || p.living.dead ||
+            p.portal.end_entry || p.portal.nether_entry || p.sleep_timer > 100 ||
+            !contracts::within_border(bed) || bed.y < -64 || bed.y >= 320 ||
+            p.position != contracts::Vec3{bed.x + .5, bed.y + .6875, bed.z + .5}) return false;
+    } else if (p.sleep_timer && (p.sleep_timer < 100 || p.sleep_timer >= 110)) {
+        return false;
+    }
+    if (p.respawn) {
+        const auto& point = *p.respawn;
+        if (!contracts::valid_dimension(static_cast<std::uint8_t>(point.dimension)) ||
+            !contracts::valid_spawn_point(point.position, point.angle)) return false;
+        if (!point.forced) {
+            if (point.dimension == contracts::DimensionId::overworld) {
+                if (point.position.y < -64 || point.position.y >= 320) return false;
+            } else if (point.dimension != contracts::DimensionId::the_nether ||
+                       point.position.y < 0 || point.position.y >= 256) return false;
+        }
+    }
     if (p.last_death) {
         const auto& d = *p.last_death;
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(d.dimension)) ||
@@ -177,7 +208,7 @@ Hit hurt(LivingState& s, Harm harm, float amount, const Equipment& items, Defens
     const auto index = static_cast<unsigned>(harm);
     if (s.dead || index >= harm_count || !std::isfinite(amount) || amount <= 0 || !mode(defense.game_mode) ||
         !defense.enabled || defense.immune) return {};
-    if (defense.game_mode && harm != Harm::kill && !(harm == Harm::void_ && defense.game_mode == 1)) return {};
+    if (!survival_like(defense.game_mode) && harm != Harm::kill && !(harm == Harm::void_ && defense.game_mode == 1)) return {};
     const auto& type = types[index];
     static const auto fire_resistance = effects::id("fire_resistance").value();
     static const auto resistance = effects::id("resistance").value();

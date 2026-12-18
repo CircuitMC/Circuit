@@ -11,6 +11,7 @@
 #include <vector>
 
 namespace circuit::gameplay {
+class RandomSequence;
 
 // Bottom first, starting at the selected overworld's minimum Y. Keep the
 // resource location in saves rather than a release's numeric block state.
@@ -47,8 +48,28 @@ struct FlatTree {
     std::int32_t height_rand_a{};
     std::int32_t height_rand_b{};
     bool in_square{};
+    bool blob{}; // randomized corners also need a seed for a fixed trunk
 
-    [[nodiscard]] bool varies() const noexcept { return in_square || height_rand_a != 0 || height_rand_b != 0; }
+    // Zero denotes an absent modifier. A filter with chance 1 always
+    // accepts but consumes one draw before choosing the anchor offset.
+    std::int32_t rarity{};
+    // A count before in_square repeats placement from the same stream.
+    // A count of one produces the original descriptor and draws.
+    static constexpr std::int32_t max_attempts = 256;
+    std::int32_t attempts{1};
+
+    // In an ordered pool, attempts is the maximum. Choose a count
+    // once per source chunk before drawing the first anchor position.
+    struct Count {
+        std::int32_t value{}, weight{};
+        bool operator==(const Count&) const = default;
+    };
+    static constexpr std::size_t max_choices = max_attempts + 1;
+    std::vector<Count> choices{};
+
+    [[nodiscard]] bool varies() const noexcept {
+        return attempts != 1 || !choices.empty() || in_square || blob || rarity != 0 || height_rand_a != 0 || height_rand_b != 0;
+    }
     bool operator==(const FlatTree&) const = default;
 };
 
@@ -59,17 +80,23 @@ std::expected<FlatDecorations, std::string> flat_decorations(
     const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers, const FlatTree& tree);
 
 
-// One anchor per column. A contributing shape depends only on the
-// root column, the selected data pack and the world seed.
+// Every proposal depends only on its origin column, the selected data
+// pack and the world seed, including when two draws choose the same cell.
 class FlatGrove {
 public:
     // Frozen for existing worlds. Later algorithms require a separate
     // generator and must retain version 1 when reopening these columns.
     static constexpr std::uint8_t algorithm = 1;
     static constexpr std::uint8_t square_algorithm = 2;
+    static constexpr std::uint8_t blob_algorithm = 3;
+    static constexpr std::uint8_t square_blob_algorithm = 4;
+    static constexpr std::uint8_t rarity_algorithm = 5;
+    static constexpr std::uint8_t count_algorithm = 6;
+    static constexpr std::uint8_t weighted_algorithm = 7;
     static std::expected<FlatGrove, std::string> compile(
         const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers,
         const FlatTree& tree, std::uint64_t seed);
+    // Height of the first proposal, or zero if there is none.
     [[nodiscard]] std::int32_t height(contracts::ChunkPos anchor) const noexcept;
     [[nodiscard]] FlatDecorations column(contracts::ChunkPos pos) const;
 
@@ -80,16 +107,27 @@ private:
     FlatGrove() = default;
     std::uint64_t seed_{}, x_weight_{}, z_weight_{};
     std::uint32_t bound_a_{}, bound_b_{};
-    std::int32_t base_{}, root_{};
-    bool square_{};
+    std::int32_t base_{}, root_{}, attempts_{1};
+    std::vector<FlatTree::Count> choices_;
+    std::uint32_t weight_{};
+    bool square_{}, blob_{};
+    float probability_{};
     std::array<BlockState, 8> states_{};
     struct Site {
         int x{}, z{};
         std::uint32_t variant{};
+        std::uint16_t corners{};
+        bool absent{};
     };
     std::vector<std::array<FlatDecorations, 4>> variants_;
 
+    [[nodiscard]] RandomSequence stream(std::uint64_t x, std::uint64_t z) const noexcept;
+    [[nodiscard]] std::int32_t draw_count(RandomSequence&) const noexcept;
+    [[nodiscard]] Site draw_position(RandomSequence&) const noexcept;
+    void draw_shape(RandomSequence&, Site&) const noexcept;
+    [[nodiscard]] Site draw_site(RandomSequence&) const noexcept;
     [[nodiscard]] Site sample(std::uint64_t x, std::uint64_t z) const noexcept;
+    [[nodiscard]] bool keeps(const Site&, contracts::BlockPos) const noexcept;
     [[nodiscard]] FlatDecorations scattered_column(contracts::ChunkPos pos) const;
 };
 

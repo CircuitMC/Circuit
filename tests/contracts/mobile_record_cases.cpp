@@ -192,7 +192,7 @@ CIRCUIT_TEST("mobile sheep and chicken inputs retain the exact species, profile 
             require(!decode_replay(wire) && !encode_replay(history), "no older replay can claim the new profile");
         }
         require(!supports_extensions(step.commands, player_rules), "old simulation must reject before advancement");
-        require(!supports_extensions(step.commands, portal_rules), "walking flock is reserved until simulated");
+        require(supports_extensions(step.commands, portal_rules), "walking flock admitted only under v15");
     }
 }
 
@@ -217,6 +217,89 @@ CIRCUIT_TEST("walking livestock rejects ambiguous profiles and foreign timer pay
         refuse([](auto& a) { a.egg_lay_time = a.egg_lay_time ? std::nullopt : std::optional{23}; });
         for (const auto level : {DimensionId::the_end, DimensionId::the_nether})
             require(!encode_tick_input(TickInput{1, {{1, a, level}}}, {}), "wrong level");
+    }
+}
+CIRCUIT_TEST("pig input reserves one explicit profile byte without widening prior species tags") {
+    for (int mode : {0, 1, 2}) {
+        SpawnAnimal pig{.species = AnimalSpecies::pig, .position = {-0.5, 64, 1.5}, .in_love = 600,
+                        .controlled_livestock = mode == 1, .mobile_livestock = mode == 2};
+        TickInput step{1, {{1, pig}}};
+        auto bytes = encode_tick_input(step);
+        require(bytes.size() == 57 && bytes.at(20) == std::byte{78} && bytes.at(22) == std::byte{4} &&
+                bytes.back() == std::byte(mode) && decode_tick_input(bytes) == step, "pig mode round trip");
+        for (std::size_t n = 0; n < bytes.size(); ++n)
+            require(!decode_tick_input(std::span(bytes).first(n)), "an incomplete mode cannot default to stationary");
+        for (int code : {3, 4, 255}) {
+            auto bad = bytes;
+            bad.back() = std::byte(code);
+            require(!decode_tick_input(bad), "unknown mode");
+        }
+        for (int code : {0, 1, 2, 3, 5, 255}) {
+            auto bad = bytes;
+            bad.at(22) = std::byte(code);
+            require(!decode_tick_input(bad), "unknown or foreign species in tag 78");
+        }
+        for (int code : {59, 69, 73, 74, 75, 76, 77}) {
+            auto bad = bytes;
+            bad.pop_back();
+            bad.at(20) = std::byte(code);
+            require(!decode_tick_input(bad), "a pig cannot use a historical tag");
+        }
+        for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+            ReplayLog replay{id, std::string(portal_rules), 41, {step}, std::string(bundle.rules->block_registry)};
+            auto wire = encode_replay(replay).value();
+            require(decode_replay(wire) == replay, "v15 history");
+            wire.at(8 + replay.bundle_id.size() + 2 + portal_rules.size() - 1) = std::byte{'4'};
+            replay.rules_id = player_rules;
+            require(!decode_replay(wire) && !encode_replay(replay), "old rules cannot admit any pig");
+        }
+        require(!supports_extensions(step.commands, player_rules), "old rules require rejection before advancement");
+        require(supports_extensions(step.commands, portal_rules), "v15 supports this pig profile");
+        const auto refuse = [&](auto mutate) {
+            auto other = pig;
+            mutate(other);
+            require(!encode_tick_input(TickInput{1, {{1, other}}}, {}), "invalid initial pig record");
+        };
+        refuse([](auto& a) { a.controlled_cow = true; });
+        refuse([](auto& a) { a.mobile_cow = true; });
+        refuse([](auto& a) { a.egg_lay_time = 0; });
+        refuse([](auto& a) { a.controlled_livestock = a.mobile_livestock = true; });
+        if (mode != 0) {
+            refuse([](auto& a) { a.age = -1; });
+            refuse([](auto& a) { a.in_love = -1; });
+            refuse([](auto& a) { a.age = 600; });
+        }
+        step.commands[0].dimension = DimensionId::the_end;
+        require(!encode_tick_input(step, {}), "all modes require the Overworld");
+    }
+}
+
+
+CIRCUIT_TEST("walking spawns cannot inject a saved food target or delay into command history") {
+    constexpr PlayerKey who{44, 81};
+    for (auto species : {AnimalSpecies::cow, AnimalSpecies::sheep, AnimalSpecies::chicken, AnimalSpecies::pig}) {
+        SpawnAnimal a{.species = species, .position = {2.5, 64, 0.5}, .mobile_cow = species == AnimalSpecies::cow,
+                      .mobile_livestock = species != AnimalSpecies::cow};
+        if (species == AnimalSpecies::chicken) a.egg_lay_time = 6800;
+        const TickInput step{1, {{1, PlayerPresence{who, {5.5, 64, .5}}}, {2, a}}};
+        const auto ordinary = encode_tick_input(step);
+        require(decode_tick_input(ordinary) == step, "player and animal inputs still round trip");
+        for (const auto state : {1, 99}) {
+            auto forged = ordinary;
+            forged.push_back(std::byte(state == 1));
+            forged.push_back(std::byte(state == 1 ? 0 : state));
+            forged.push_back(std::byte(state == 1 ? 4 : 0));
+            require(!decode_tick_input(forged), "pursuit comes from a live hand and body, never a replay suffix");
+        }
+        for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+            ReplayLog log{id, std::string(portal_rules), 41, {step}, std::string(bundle.rules->block_registry)};
+            const auto wire = encode_replay(log).value();
+            require(decode_replay(wire) == log && encode_tick_input(step) == ordinary, "stable v15 inputs");
+            log.rules_id = player_rules;
+            require(!encode_replay(log), "combining a player with a walking animal cannot bypass the v15 boundary");
+        }
     }
 }
 } // namespace

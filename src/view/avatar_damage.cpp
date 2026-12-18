@@ -119,7 +119,8 @@ void Sessions::avatar_events(const runtime::Engine& engine) {
 void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player* attacker, net::Outbox& out) {
     constexpr const char* keys[]{
         "fall", "outOfWorld", "starve", "genericKill", "magic", "wither", "inFire", "inFire", "onFire",
-        "lava", "hotFloor", "drown", "inWall", "cactus", "freeze", "sweetBerryBush", "player", "thorns"};
+        "lava", "hotFloor", "drown", "inWall", "cactus", "freeze", "sweetBerryBush", "player", "thorns",
+        "badRespawnPoint.message", "arrow", "fall"};
     static_assert(std::size(keys) == gameplay::harm_count);
     const bool modern = bundle_.protocol >= 772;
     auto with = Tag::list(protocol::nbt::TagType::compound);

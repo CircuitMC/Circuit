@@ -39,11 +39,18 @@ target("circuit_contracts")
     add_files("src/contracts/*.cpp")
 target_end()
 
+-- Shared bounded readers. Rule predicates do not depend on packet handling.
+target("circuit_codec")
+    set_kind("static")
+    add_files("src/protocol/codec.cpp", "src/protocol/nbt.cpp")
+    add_deps("circuit_contracts")
+target_end()
+
 -- Reference rules; executors supply storage and ordering through RuleContext.
 target("circuit_gameplay")
     set_kind("static")
     add_files("src/gameplay/*.cpp")
-    add_deps("circuit_contracts")
+    add_deps("circuit_contracts", "circuit_codec")
 target_end()
 
 target("circuit_entity")
@@ -67,11 +74,12 @@ target("circuit_json")
     add_files("src/auth/json.cpp")
 target_end()
 
--- Java Edition wire protocol: data types, NBT, framing and packet ids.
+-- Java Edition framing, components, packet ids and content tables.
 target("circuit_protocol")
     set_kind("static")
     add_files("src/protocol/*.cpp")
-    add_deps("circuit_contracts", "circuit_json")
+    remove_files("src/protocol/codec.cpp", "src/protocol/nbt.cpp")
+    add_deps("circuit_codec", "circuit_contracts", "circuit_json")
     add_syslinks("z", {public = true})
 target_end()
 
