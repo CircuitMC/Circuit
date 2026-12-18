@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../support/check.hpp"
+#include <circuit/contracts/replay.hpp>
+#include <circuit/contracts/version.hpp>
+#include <limits>
+
+namespace {
+using namespace circuit::contracts;
+using circuit::test::require;
+
+SpawnAnimal adult() {
+    return {.species = AnimalSpecies::cow, .position = {-0.5, -56, 0.5}, .in_love = 600, .mobile_cow = true};
+}
+
+CIRCUIT_TEST("normal gravity cattle use a separate tag without changing stationary or controlled histories") {
+    auto cow = adult();
+    const auto encoded = [](SpawnAnimal body) { return encode_tick_input(TickInput{1, {{1, body}}}); };
+    const auto current = encoded(cow);
+    require(current.size() == 56 && current.at(20) == std::byte{73} && decode_tick_input(current) == TickInput{1, {{1, cow}}},
+            "normal gravity record");
+    auto old = current;
+    cow.mobile_cow = false;
+    old.at(20) = std::byte{59};
+    require(encoded(cow) == old && decode_tick_input(old) == TickInput{1, {{1, cow}}}, "stationary payload preserved");
+    cow.controlled_cow = true;
+    old.at(20) = std::byte{69};
+    require(encoded(cow) == old && decode_tick_input(old) == TickInput{1, {{1, cow}}}, "zero speed record preserved");
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
+        const TickInput one{1, {{1, cow}, {2, adult()}}};
+        ReplayLog history{release, std::string(portal_rules), 41, {one}, std::string(bundle.rules->block_registry)};
+        auto wire = encode_replay(history).value();
+        require(decode_replay(wire) == history, "combination retains both choices");
+        const auto offset = 8 + history.bundle_id.size() + 2;
+        wire.at(offset + portal_rules.size() - 1) = std::byte{'4'};
+        require(!decode_replay(wire), "earlier history must not reinterpret an extended tag");
+        history.ticks.front().commands = {{1, adult()}};
+        for (auto rules : {player_rules, identity_rules}) {
+            history.rules_id = rules;
+            require(!encode_replay(history) && !supports_extensions(history.ticks.front().commands, rules),
+                    "normal gravity requires a distinct rule domain");
+        }
+    }
+}
+
+CIRCUIT_TEST("the mobile cow tag rejects invalid flags, height fields, counters, species and dimensions") {
+    const auto fails = [](auto mutate) {
+        auto cow = adult();
+        mutate(cow);
+        require(!encode_tick_input(TickInput{1, {{1, cow}}}, {}), "invalid body");
+    };
+    fails([](auto& a) { a.controlled_cow = true; });
+    fails([](auto& a) { a.age = -1; });
+    fails([](auto& a) { a.age = 1; });
+    fails([](auto& a) { a.in_love = -1; });
+    fails([](auto& a) { a.egg_lay_time = 10; });
+    fails([](auto& a) { a.species = AnimalSpecies::sheep; });
+    fails([](auto& a) { a.position.y = std::numeric_limits<double>::quiet_NaN(); });
+    fails([](auto& a) { a.position.z = world_border; });
+    const TickInput one{1, {{1, adult()}}};
+    const auto bytes = encode_tick_input(one);
+    for (std::size_t n = 0; n < bytes.size(); ++n)
+        require(!decode_tick_input(std::span(bytes).first(n)), "no truncated command");
+    for (const auto offset : {21, 22, 47, 51, 55}) {
+        auto invalid = bytes;
+        invalid.at(offset) = std::byte{3};
+        if (offset == 51) invalid.at(54) = std::byte{0xff};
+        require(!decode_tick_input(invalid), "invalid mobile record on read");
+    }
+}
+
+CIRCUIT_TEST("mobile records decode while the movement command remains inactive") {
+    const TickInput one{1, {{1, adult()}}};
+    require(decode_tick_input(encode_tick_input(one)) == one &&
+                !supports_extensions(one.commands, portal_rules), "no admission before activation");
+}
+} // namespace

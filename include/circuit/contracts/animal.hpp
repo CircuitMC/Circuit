@@ -19,6 +19,8 @@ struct SpawnAnimal {
     // Tag 69 opts into an AI cow with NoGravity and a zero speed
     // override. It must never be inferred from a legacy animal body.
     bool controlled_cow{};
+    // Tag 73 selects a normal-gravity adult. Never infer it from tag 69.
+    bool mobile_cow{};
     bool operator==(const SpawnAnimal&) const = default;
 };
 

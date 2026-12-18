@@ -148,6 +148,7 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
+    if (c.mobile_cow) return std::unexpected(ErrorCode::not_usable);
     if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
         return std::unexpected(ErrorCode::out_of_bounds);
     if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());

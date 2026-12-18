@@ -217,6 +217,8 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool mobile_cows = base == detail::mobile_cows_format;
+    if (mobile_cows) base = r.i32().value_or(0);
     const bool bossbars = base == detail::bossbars_format;
     if (bossbars) base = r.i32().value_or(0);
     const bool scoreboard = base == detail::scoreboard_format;
@@ -244,10 +246,11 @@ detail::CheckpointFormat read_format(Reader& r) {
     const bool rotations = base == detail::rotation_format;
     if (rotations) base = r.i32().value_or(0);
     return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding,
-            item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard, bossbars};
+            item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard, bossbars, mobile_cows};
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.mobile_cows) w.i32(detail::mobile_cows_format);
     if (format.bossbars) w.i32(detail::bossbars_format);
     if (format.scoreboard) w.i32(detail::scoreboard_format);
     if (format.tick_targets) w.i32(detail::tick_targets_format);
@@ -288,6 +291,7 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
         format.animals = true;
         format.feeding |= e.animal().has_feeding_data();
         format.cow_activity |= e.has_cow_activity();
+        format.mobile_cows |= e.animal().activity.origin == gameplay::animal::CowOrigin::mobile;
     }
 }
 
@@ -358,6 +362,7 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.mobile_cows != expected.mobile_cows) return std::unexpected("inconsistent mobile cow marker");
     if (actual.bossbars != expected.bossbars) return std::unexpected("inconsistent boss bar marker");
     if (actual.scoreboard != expected.scoreboard) return std::unexpected("inconsistent scoreboard marker");
     if (actual.tick_targets != expected.tick_targets) return std::unexpected("inconsistent registry tick marker");
@@ -511,6 +516,10 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
                 if (a.origin != gameplay::animal::CowOrigin::stationary) {
                     w.u8(static_cast<std::uint8_t>(a.next)).boolean(a.target != entity::Uuid{});
                     if (a.target != entity::Uuid{}) w.uuid({a.target.high, a.target.low}).u8(a.elapsed);
+                    if (a.origin == gameplay::animal::CowOrigin::mobile) {
+                        if (!format.mobile_cows) throw std::invalid_argument("unmarked mobile cow steering");
+                        w.f32(a.yaw).u8(a.waypoint_code);
+                    }
                 }
             } else if (e.has_cow_activity()) {
                 throw std::invalid_argument("unmarked cow activity");
@@ -746,6 +755,7 @@ struct BodyReader {
     bool tick_targets{};
     bool scoreboard{};
     bool bossbars{};
+    bool mobile_cows{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -1127,6 +1137,9 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
                         a.target = {target.high, target.low};
                         if (a.target == entity::Uuid{}) return false;
                     }
+                    if (a.origin == gameplay::animal::CowOrigin::mobile &&
+                        (!b.mobile_cows || !b.get(b.r.f32(), a.yaw) || !b.get(b.r.u8(), a.waypoint_code)))
+                        return false;
                 }
             }
         }
@@ -1725,7 +1738,8 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
         const auto payload = r.raw(*size);
         if (!payload) return std::unexpected("truncated column field");
         BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers,
-                     layout.feeding, layout.item_portals, layout.cow_activity, layout.item_no_gravity, layout.item_return, layout.tick_targets};
+                     layout.feeding, layout.item_portals, layout.cow_activity, layout.item_no_gravity, layout.item_return, layout.tick_targets,
+                     false, false, layout.mobile_cows};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
@@ -1838,7 +1852,7 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
                         actual.item_portals != format.item_portals || actual.cow_activity != format.cow_activity ||
                         actual.item_no_gravity != format.item_no_gravity || actual.item_return != format.item_return ||
                         actual.tick_targets != format.tick_targets || actual.scoreboard != format.scoreboard ||
-                        actual.bossbars != format.bossbars))
+                        actual.bossbars != format.bossbars || actual.mobile_cows != format.mobile_cows))
         *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
     if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity)
@@ -1932,7 +1946,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     const auto format = read_format(r);
     // A sealed extension with unknown semantics must not authorize recovery
     // from an older generation that cannot represent the new state.
-    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.item_return || format.tick_targets || format.scoreboard || format.bossbars))
+    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.item_return || format.tick_targets || format.scoreboard ||
+                        format.bossbars || format.mobile_cows))
         *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
@@ -1971,7 +1986,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (format.extended() && !extension_rules(c, format.base))
         return std::unexpected("extended checkpoint format does not match the world rules");
     BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers,
-                 format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity, format.item_return, format.tick_targets, format.scoreboard, format.bossbars};
+                 format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity, format.item_return, format.tick_targets, format.scoreboard,
+                 format.bossbars, format.mobile_cows};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
@@ -1984,7 +2000,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (c.state.entity_namespace) {
         if (const auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
     }
-    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.tick_targets || format.scoreboard || format.bossbars)) *unsupported = false;
+    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.tick_targets || format.scoreboard ||
+                        format.bossbars || format.mobile_cows)) *unsupported = false;
     return c;
 }
 

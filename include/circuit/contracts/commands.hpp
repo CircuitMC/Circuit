@@ -701,7 +701,8 @@ struct Command {
     if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
         if (!level || !valid_animal(animal->species, animal->egg_lay_time.has_value()) ||
             !within_border(animal->position)) return false;
-        return !animal->controlled_cow ||
+        if (animal->controlled_cow && animal->mobile_cow) return false;
+        return (!animal->controlled_cow && !animal->mobile_cow) ||
                (dimension == DimensionId::overworld && animal->species == AnimalSpecies::cow &&
                 animal->age >= 0 && animal->in_love >= 0 && (!animal->age || !animal->in_love));
     }
@@ -723,7 +724,8 @@ struct Command {
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
     if (std::holds_alternative<BossMutation>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
-    if (const auto* cow = std::get_if<SpawnAnimal>(&command.body); cow && cow->controlled_cow && rules != portal_rules)
+    if (const auto* cow = std::get_if<SpawnAnimal>(&command.body);
+        cow && (cow->mobile_cow || (cow->controlled_cow && rules != portal_rules)))
         return false;
     if (const auto* item = std::get_if<SpawnItem>(&command.body); item && item->no_gravity && rules != portal_rules)
         return false;
