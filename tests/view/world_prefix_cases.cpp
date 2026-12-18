@@ -459,4 +459,110 @@ CIRCUIT_TEST("the first durable hand action omits untouched terrain and reopens 
         }
     }
 }
+
+CIRCUIT_TEST("a committed local teleport moves the player only once and cannot close the clock early") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto config = player_world(id);
+        config.offline = true;
+        config.allow_local_commands = true;
+        const auto data = server::load_server_data(config.bundle(), {}).value();
+        World early(config, data, World::Open::play);
+        World ordinary(config, data, World::Open::play);
+        for (auto* w : {&early, &ordinary}) {
+            setup(*w);
+            w->commands().admit(AddTicket{1032, {}, 2, TicketType::player_loading, 31}).value();
+            w->commands().admit(AddTicket{1033, {}, 0, TicketType::player_simulation, 29}).value();
+            w->advance();
+        }
+        for (const Vec3 target : {Vec3{1.5, -60, 1.5}, Vec3{-512.5, -60, -32.5}, Vec3{.5, -60, .5}}) {
+            const auto at = chunk_of(block_of(target));
+            const auto moved = at != chunk_of(block_of(early.read_engine().player(actor)->avatar->position));
+            for (auto* w : {&early, &ordinary}) {
+                if (moved) {
+                    w->commands().admit(RemoveTicket{1032}).value();
+                    w->commands().admit(RemoveTicket{1033}).value();
+                    w->commands().admit(AddTicket{1032, at, 2, TicketType::player_loading, 31}).value();
+                    w->commands().admit(AddTicket{1033, at, 0, TicketType::player_simulation, 29}).value();
+                }
+                w->commands().admit(PlayerPresence{actor, target}).value();
+            }
+            const auto time = early.engine().time();
+            const auto group = early.apply_teleports(next_ticket);
+            require(group && group->receipt.target == time + 1 && group->receipt.first_root == 0 &&
+                    group->admitted.size() == (moved ? 5U : 1U) && early.has_open_tick() &&
+                    early.pending_commands() == group->admitted.size() && early.engine().time() == time,
+                    "one synchronous group with a closed public clock");
+            require(!early.apply_teleports(next_ticket), "an empty interval never produces a repeated receipt");
+            bool unreadable{};
+            try { (void)early.read_engine(); }
+            catch (const std::logic_error&) { unreadable = true; }
+            require(unreadable, "no snapshot of an intermediate command phase");
+            ordinary.advance();
+            early.advance();
+            require(early.read_engine().dump() == ordinary.read_engine().dump() &&
+                    early.engine().events() == ordinary.engine().events() &&
+                    early.read_engine().player(actor)->avatar->position == target &&
+                    !early.has_open_tick() && !early.pending_commands(), "tickets and player state match the full tick");
+        }
+    }
+}
+
+CIRCUIT_TEST("a mixed command batch stays cancellable and never publishes a partial relocation") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool enabled : {false, true}) {
+            auto c = player_world(id);
+            c.offline = true;
+            c.allow_local_commands = enabled;
+            const auto data = server::load_server_data(c.bundle(), {}).value();
+            World w(c, data, World::Open::play);
+            setup(w);
+            const auto original = w.read_engine().dump();
+            const auto move = w.commands().admit(PlayerPresence{actor, {5.5, -60., 4.5}}).value();
+            for (const CommandBody& command : std::vector<CommandBody>{
+                    PlayerPresence{actor, {}, false, false}, SetDayTime{10}, PlayerSneak{actor},
+                    PlayerMove{actor, {1., -60., 1.}, 8, 0}, ticket(1033, {}, 0)}) {
+                const auto extra = w.commands().admit(command).value();
+                require(!w.apply_teleports(next_ticket) && w.pending_commands() == 2 &&
+                        w.commands().cancel(extra), "no partial ownership of a mixed group");
+            }
+            const auto foreign = w.commands().admit(PlayerPresence{actor, {5.5, 60., 4.5}}, DimensionId::the_end).value();
+            require(!w.apply_teleports(next_ticket) && w.commands().cancel(foreign), "foreign dimension deferred");
+            if (!enabled) require(!w.apply_teleports(next_ticket), "local commands are off");
+            require(w.commands().cancel(move) && !w.has_open_tick() && w.read_engine().dump() == original,
+                    "all deferred inputs remain removable and the world is unchanged");
+        }
+    }
+}
+
+CIRCUIT_TEST("recovery closes a durable early relocation even if the server stopped before the tick deadline") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (bool restart : {false, true}) {
+        auto c = player_world(id);
+        c.offline = true;
+        c.allow_local_commands = true;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        World ordinary(c, data, World::Open::play);
+        setup(ordinary);
+        TemporaryWorld dir;
+        c.world = dir.path;
+        {
+            World live(c, data, World::Open::play);
+            setup(live);
+            live.save(next_ticket);
+            require(!dir.manifest().contains("wal19 "), "no log upgrade on a normal tick");
+            for (int i = 0; i < 2; ++i) {
+                const PlayerPresence relocation{actor, {3.5 + i, -60., 4.5}};
+                ordinary.commands().admit(relocation).value();
+                ordinary.advance();
+                live.commands().admit(relocation).value();
+                const auto group = live.apply_teleports(next_ticket);
+                require(group && dir.manifest().contains("wal19 ") && live.has_open_tick(), "synced before the receipt");
+                if (!restart || !i) live.advance();
+            }
+        }
+        World recovered(c, data, World::Open::existing);
+        require(recovered.engine().dump() == ordinary.engine().dump() &&
+                recovered.commands().next_admission() == ordinary.commands().next_admission(),
+                "the last relocation cannot be skipped or repeated");
+    }
+}
 } // namespace

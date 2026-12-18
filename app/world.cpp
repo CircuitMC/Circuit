@@ -605,7 +605,7 @@ bool World::entity_occupied(protocol::Uuid uuid) const {
 
 std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_ticket) {
     if (prepared_ || stopped_) throw std::logic_error("world is not running");
-    if (!config_.player_rules || deferred_ || !commands_.size()) return {};
+    if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_)) return {};
 
     // Accept only a whole prefix with a supported hand interaction. Movement
     // and hand changes can precede it by several inbox turns. One unsupported
@@ -630,14 +630,42 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
     if (pending > command_capacity) throw std::length_error("frozen command capacity exceeded");
     commands_ = CommandQueue(command_capacity - pending, commands_.next_admission());
     if (deferred_ || !use) return {};
+    return apply_staged(next_ticket, true);
+}
+
+std::optional<World::AppliedCommands> World::apply_teleports(std::uint64_t next_ticket) {
+    if (prepared_ || stopped_) throw std::logic_error("world is not running");
+    if (!config_.player_rules || !config_.allow_local_commands || deferred_ || has_open_tick() ||
+        !staged_.empty() || !commands_.size() || commands_.size() > command_capacity / 2) return {};
+    // Inspect in place. A group that has to wait must remain cancellable
+    // and keep its original admissions and capacity.
+    bool relocation = false;
+    const bool supported = commands_.all_pending([&](std::uint64_t, const CommandBody& body, DimensionId level) {
+        if (level != overworld) return false;
+        if (const auto* player = std::get_if<PlayerPresence>(&body)) {
+            relocation = true;
+            return player->present && player->player != PlayerKey{} && player->held < 9;
+        }
+        if (const auto* add = std::get_if<AddTicket>(&body))
+            return !add->lifetime && (add->type == TicketType::player_loading || add->type == TicketType::player_simulation);
+        return std::holds_alternative<RemoveTicket>(body);
+    });
+    if (!supported || !relocation) return {};
+    staged_ = commands_.drain();
+    commands_ = CommandQueue(command_capacity - staged_.size(), commands_.next_admission());
+    return apply_staged(next_ticket, false);
+}
+
+World::AppliedCommands World::apply_staged(std::uint64_t next_ticket, bool frozen) {
 
     if (directory_ && commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
     if (engine_->time() == UINT64_MAX) throw std::overflow_error("time exhausted");
     TickInput input{engine_->time() + 1, std::exchange(staged_, {})};
-    if (!baseline_) {
+    const bool activate = directory_ && !directory_->uses_prefix_wal();
+    if ((frozen && !baseline_) || activate) {
         auto state = engine_->dump();
-        baseline_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
-        if (directory_ && !directory_->uses_prefix_wal()) {
+        if (frozen) baseline_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+        if (activate) {
             // Publish the old tick and first group together. Until this
             // point an ordinary world keeps its original log format.
             update_metadata(next_ticket);
