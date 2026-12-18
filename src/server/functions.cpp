@@ -214,18 +214,97 @@ std::expected<TemplatePlacement, std::string_view> parse_template(
     return op;
 }
 
+struct ScoreCondition {
+    ScoreKey target;
+    enum Test { matches, equal, less, greater, at_most, at_least } test{matches};
+    std::optional<ScoreKey> other{};
+    std::int32_t min{INT32_MIN}, max{INT32_MAX};
+
+    static bool number(std::string_view word, std::int32_t& value) {
+        if (word.empty()) return false;
+        const auto end = word.data() + word.size();
+        const auto [next, error] = std::from_chars(word.data(), end, value);
+        return error == std::errc{} && next == end;
+    }
+
+    bool range(std::string_view word) {
+        const auto split = word.find("..");
+        if (split == word.npos) {
+            if (!number(word, min)) return false;
+            max = min;
+            return true;
+        }
+        const auto left = word.substr(0, split), right = word.substr(split + 2);
+        return (!left.empty() || !right.empty()) && (left.empty() || number(left, min)) &&
+               (right.empty() || number(right, max)) && min <= max;
+    }
+
+    static std::optional<ScoreCondition> parse(std::span<const std::string_view>& args) {
+        const auto valid = [](std::string_view holder, std::string_view id) {
+            return (holder == "@s" || valid_score_holder(holder)) && valid_score_objective(id);
+        };
+        if (args.size() < 6 || !valid(args[2], args[3])) return {};
+        ScoreCondition out{{args[2], args[3]}};
+        if (args[4] == "matches") {
+            if (!out.range(args[5])) return {};
+            args = args.subspan(6);
+        } else {
+            if (args.size() < 7 || !valid(args[5], args[6])) return {};
+            if (args[4] == "=") out.test = equal;
+            else if (args[4] == "<") out.test = less;
+            else if (args[4] == ">") out.test = greater;
+            else if (args[4] == "<=") out.test = at_most;
+            else if (args[4] == ">=") out.test = at_least;
+            else return {};
+            out.other.emplace(args[5], args[6]);
+            args = args.subspan(7);
+        }
+        return out;
+    }
+
+    std::expected<bool, std::string> evaluate(const Scoreboard& board, const ScoreSource& sender) const {
+        const auto read = [&](const ScoreKey& key) {
+            auto holder = key.holder();
+            if (holder == "@s") holder = sender.player;
+            else if (const auto* player = command_player_named(holder, sender.online)) holder = player->name;
+            return board.get({holder, key.objective()});
+        };
+        // Look up both objectives, even when the first has no score. A missing
+        // record fails the predicate without materializing a zero.
+        const auto left = read(target);
+        const auto right = other ? read(*other) : ScoreResult{0};
+        if ((!left && left.error() != ScoreError::missing_score) ||
+            (!right && right.error() != ScoreError::missing_score))
+            return std::unexpected("Unknown score holder or objective.");
+        if (!left || !right) return false;
+        switch (test) {
+        case matches: return min <= *left && *left <= max;
+        case equal: return *left == *right;
+        case less: return *left < *right;
+        case greater: return *left > *right;
+        case at_most: return *left <= *right;
+        case at_least: return *left >= *right;
+        }
+        return std::unexpected("Invalid score comparison.");
+    }
+};
+
 struct Condition {
     Position pos;
-    // A loaded-position check, block predicate or dimension name.
-    std::variant<std::monostate, evidence::StateSpec, DimensionId> target;
+    // A loaded-position check, block predicate, dimension or score test.
+    std::variant<std::monostate, evidence::StateSpec, DimensionId, ScoreCondition> target;
     bool unless{};
 };
 
 using Ids = std::map<std::string, std::size_t>;
+struct ScoreLine {
+    std::string text;
+};
+
 struct Step {
     std::vector<std::variant<Position, Condition>> modifiers;
-    // A terminal test, a placement, a function index or a calendar command.
-    std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement> action;
+    // A terminal test, placement, function call, calendar command or score write.
+    std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine> action;
 };
 
 std::expected<Step, std::string_view> parse_step(std::string_view text, std::span<const std::string_view> args,
@@ -248,7 +327,13 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 return std::unexpected("expected positioned, if, unless or run");
             Condition condition;
             condition.unless = args.front() == "unless";
-            if (args[1] == "dimension") {
+            if (args[1] == "score") {
+                if (!bundle.rules || bundle.rules->id != portal_rules)
+                    return std::unexpected("score conditions require the current player rules");
+                auto predicate = ScoreCondition::parse(args);
+                if (!predicate) return std::unexpected("invalid score condition");
+                condition.target = std::move(*predicate);
+            } else if (args[1] == "dimension") {
                 auto name = std::string(args[2]);
                 if (!name.contains(':')) name.insert(0, "minecraft:");
                 const auto level = dimension_by_name(name);
@@ -291,6 +376,16 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         const auto found = name ? ids.find(*name) : ids.end();
         if (found == ids.end()) return std::unexpected("references an unknown function");
         step.action = found->second;
+    } else if (args.front() == "scoreboard") {
+        if (!bundle.rules || bundle.rules->id != portal_rules)
+            return std::unexpected("score writes require the current player rules");
+        const auto tail = text.substr(static_cast<std::size_t>(args.front().data() - text.data()));
+        // Only check syntax here. Use a valid placeholder for @s and
+        // discard the result. Live names are resolved once at invocation.
+        const auto syntax = parse_score_command(tail, {true, "_"});
+        if (!syntax || !std::holds_alternative<ScoreMutation>(*syntax))
+            return std::unexpected("expected a valid scoreboard write");
+        step.action = ScoreLine{std::string(tail)};
     } else if (args.front() == "place") {
         const auto op = parse_template(args, bundle, models);
         if (!op) return std::unexpected(op.error());
@@ -561,12 +656,39 @@ struct Plan {
     std::int32_t fill_limit;
     std::int64_t day_time;
     CommandReport report{};
-    std::vector<std::variant<Box, SetDayTime, SetWeather, std::vector<SetBlock>>> changes{};
+    std::vector<std::variant<Box, SetDayTime, SetWeather, std::vector<SetBlock>, ScoreMutation>> changes{};
     std::optional<bool> current{};
+    bool checked_scores{};
+    std::optional<Scoreboard> preview{};
+    std::size_t inspected{};
     using Reply = CommandReport::Reply;
 
     std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
         if (const auto* level = std::get_if<DimensionId>(&guard.target)) return (*level == source.level) != guard.unless;
+        if (const auto* score = std::get_if<ScoreCondition>(&guard.target)) {
+            if (!source.scores || !source.sender.allowed) return std::unexpected("Scoreboard access is disabled.");
+            if (!checked_scores) {
+                if (source.pending_scores || !queue.all_pending([](auto, const CommandBody& body, auto) {
+                        return !std::holds_alternative<ScoreMutation>(body);
+                    }))
+                    return std::unexpected("Score writes are pending. Retry after publication.");
+                checked_scores = true;
+            }
+            // Pure reads never copy the board. A guard following a write
+            // in this call observes the same arithmetic as the engine.
+            // Failed operations can create scores with the value zero.
+            if (report.last_score) {
+                if (!preview) preview.emplace(*source.scores);
+                while (inspected < changes.size()) {
+                    if (const auto* change = std::get_if<ScoreMutation>(&changes[inspected]))
+                        (void)preview->apply(*change);
+                    ++inspected;
+                }
+            }
+            const auto result = score->evaluate(preview ? *preview : *source.scores, source.sender);
+            if (!result) return std::unexpected(result.error());
+            return *result != guard.unless;
+        }
         if (!current) current = readable(source, queue);
         if (!*current || report.writes)
             return std::unexpected("Block changes may be pending. Retry after a complete tick.");
@@ -660,6 +782,17 @@ struct Plan {
         } else if (const auto* op = std::get_if<TemplatePlacement>(&step.action)) {
             if (top) report.reply = Reply::placement;
             return place(*op, frame);
+        } else if (const auto* score = std::get_if<ScoreLine>(&step.action)) {
+            if (!source.scores || !source.sender.allowed) return std::unexpected("Scoreboard access is disabled.");
+            if (!source.score_reply_available) return std::unexpected("Too many pending scoreboard requests.");
+            auto request = parse_score_command(score->text, source.sender);
+            if (!request || !std::holds_alternative<ScoreMutation>(*request))
+                return std::unexpected("Invalid score write for this source.");
+            if (!queue.next_admission() || queue.next_admission() >= INT64_MAX - report.admissions)
+                return std::unexpected("Command admission counter exhausted.");
+            if (top) report.reply = Reply::score;
+            report.last_score = queue.next_admission() + report.admissions++;
+            changes.emplace_back(std::move(std::get<ScoreMutation>(*request)));
         } else if (const auto* calendar = std::get_if<Calendar>(&step.action)) {
             if (source.level != DimensionId::overworld) return std::unexpected("Calendar requires the overworld.");
             if (report.clocks.size() == 64) return std::unexpected("Calendar command limit exceeded.");
@@ -686,6 +819,9 @@ struct Plan {
             } else if (const auto* writes = std::get_if<std::vector<SetBlock>>(&change)) {
                 for (const auto& write : *writes)
                     if (!target.admit(write, source.level)) return false;
+            } else if (const auto* write = std::get_if<ScoreMutation>(&change)) {
+                // A global score always uses the overworld record key.
+                if (!target.admit(*write)) return false;
             } else if (const auto* time = std::get_if<SetDayTime>(&change)) {
                 if (!target.admit(*time)) return false;
             } else if (!target.admit(std::get<SetWeather>(change))) return false;
@@ -725,6 +861,7 @@ std::expected<CommandReport, std::string> Functions::execute(
     auto& report = plan.report;
     if (report.reply == CommandReport::Reply::function) report.function = words.back();
     if (queue.next_admission() > INT64_MAX - report.admissions) return std::unexpected("Command admission counter exhausted.");
+    if (!queue.can_admit(report.admissions)) return std::unexpected("Command does not fit the queue.");
     if (report.admissions > 1) {
         auto staged = queue;
         if (!plan.admit(staged)) return std::unexpected("Command does not fit the queue.");

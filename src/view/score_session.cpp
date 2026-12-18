@@ -9,9 +9,6 @@ namespace circuit::view {
 namespace {
 using Peer = std::optional<net::ConnId>;
 
-// Bound waiting reads independently. A frozen tick may contain an
-// unsupported action before a score request and stay open indefinitely.
-constexpr std::size_t max_requests = 4096;
 constexpr std::size_t max_reply = 4096;
 
 std::string message(server::ScoreError error) {
@@ -73,7 +70,7 @@ void Sessions::score_command(Peer sender, std::string_view command, net::Outbox&
     const auto name = sender ? std::string_view(players_.at(*sender).profile.name) : std::string_view{};
     auto request = server::parse_score_command(command, {true, name, players});
     if (!request) return score_reply(sender, out, message(request.error()), true);
-    if (score_requests_.size() >= max_requests)
+    if (score_requests_.size() >= score_reply_limit)
         return score_reply(sender, out, "Too many pending scoreboard requests", true);
 
     if (auto* query = std::get_if<server::ScoreQuery>(&*request)) {
@@ -151,6 +148,10 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
         else bar_commit(update, out);
         while (!score_requests_.empty() && score_requests_.front().admission == update.admission) {
             const auto& request = score_requests_.front();
+            if (request.silent) {
+                score_requests_.pop_front();
+                continue;
+            }
             if (request.query) score_read(request.sender, out, *request.query);
             else if constexpr (board) {
                 if (!update.result) score_reply(request.sender, out, message(update.result.error()), true);

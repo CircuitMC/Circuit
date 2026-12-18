@@ -217,12 +217,18 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         const std::string_view fingerprint = config_.data ? std::string_view(config_.data->fingerprint()) : std::string_view{};
         const auto sky = engine.globals();
         const auto& peer = clients_.at(sender.id);
+        const auto roster = scores_ ? command_roster() : std::vector<server::CommandPlayer>{};
         const server::CommandSource source{
             block_of(sender.position), bundle_, fingerprint, game_rules_, engine, day_time_.value_or(sky.day_time),
             !prefix_ && published_ == engine.time() ? std::optional{settled_admission_} : std::nullopt,
-            peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position, DimensionId::overworld};
+            peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position, DimensionId::overworld,
+            scores_ ? &scores_->board() : nullptr, {config_.allow_local_commands, sender.profile.name, roster},
+            !score_requests_.empty(), score_requests_.size() < score_reply_limit};
         const auto result = functions.execute(text, source, commands_);
         if (!result) return message(result.error());
+        if (result->last_score)
+            score_requests_.push_back({result->last_score, sender.id, {},
+                                       result->reply == server::CommandReport::Reply::function});
         // Record effects only once every operation has passed admission.
         // Calendar changes keep their ordinary action IDs and clock order.
         for (const auto& clock : result->clocks) {
@@ -234,6 +240,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         using Reply = server::CommandReport::Reply;
         switch (result->reply) {
+        case Reply::score: return; // report success or failure only when committed
         case Reply::passed: return message("Test passed", "gray");
         case Reply::failed: return message("Test failed");
         case Reply::skipped: return message("Condition did not match.", "gray");
@@ -243,7 +250,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                                                                                   bundle_.protocol == 772)));
             return;
         case Reply::function:
-            if (result->clocks.empty() && !result->skipped)
+            if (!result->last_score && result->clocks.empty() && !result->skipped)
                 return message(std::format("Queued {} block writes for function {}.", result->writes, result->function), "gray");
             return message(std::format("Function {} queued {} changes and skipped {} conditions.",
                                        result->function, result->admissions, result->skipped), "gray");

@@ -22,6 +22,7 @@ Use `--game-version java-1.21.4` and a separate world directory for 1.21.4. Circ
 | Command | Effect |
 | --- | --- |
 | `seed` | Print the active world seed. |
+| `scoreboard` | Read or manage [dummy objectives and scores](#scoreboards) with `player-rules=v15`. |
 | `tick query` | Print the current tick and admitted player count. After a clock control, also show state, pending advances, target rate, sample count and elapsed work in milliseconds. |
 | `time query gametime` | Print the simulation tick modulo 2,147,483,647. |
 | `tick freeze`, `tick unfreeze` | Pause or resume simulation and cancel pending steps or sprints. |
@@ -39,11 +40,55 @@ Freeze and rate controls are local to the running process. On joining or respawn
 
 Networking continues during a freeze. Under the [persistent player rules](#persistent-player-trial), a player can milk or feed a supported animal in the overworld without stepping the clock. The server applies the pending actions in order if they include an animal interaction and contain only supported animal uses, movement, sneaking or player resumption. It sends the player the resulting changes to visible inventory slots once per group. Other players see the final equipment when the tick completes.
 
-Any other queued world command, including a container click, holds the whole pending group and all later actions until the next advance. Earlier groups stay committed. A large backlog pauses input consumption until a step or resume, so clients can time out.
+Under `player-rules=v15`, [scoreboard writes](#scoreboards) can also open or join a frozen group. Any other queued world command, including a container click, holds the whole pending group and all later actions until the next advance. Earlier groups stay committed. A large backlog pauses input consumption until a step or resume, so clients can time out.
 
 A save normally writes the last completed tick. Once an interaction has opened the next tick, the console reports that the save is deferred. Use `tick step` or `tick unfreeze` to finish that tick and wait for the saved tick number. Persistent worlds log each committed group before sending the inventory updates. Shutdown drains pending commands and disconnects and can advance the clock.
 
 Before the next batch of player input, the console can process up to 16 clock commands from one buffered read. Other commands have their own turn. Commands may start with a slash. Send one line per command, with at most 4,096 bytes before the newline. An oversized line is discarded in full. At end of input the server reads any final unterminated line once and detaches the console. The server keeps running until a stop request.
+
+## Scoreboards
+
+With `player-rules=v15`, the attached [console](#local-console) can manage a world scoreboard on both game versions. Players need `allow-local-commands=true` on a private offline loopback server. Enabling the console grants no player permissions. Players can see displayed scores regardless of command access.
+
+For example, run these commands on the console or prefix each command with `/` in the game.
+
+```text
+scoreboard objectives add wins dummy {"text":"Wins"}
+scoreboard objectives setdisplay sidebar wins
+scoreboard players set Alice wins 3
+scoreboard players add Alice wins 1
+scoreboard players get Alice wins
+```
+
+The query reports 4. Clear the sidebar with `scoreboard objectives setdisplay sidebar`. To delete the objective and its scores, use `scoreboard objectives remove wins`.
+
+Only `dummy` objectives are supported. Use `objectives list` to see their names or `objectives modify wins rendertype hearts` to change rendering. A display name for `add` or `modify … displayname` can be a JSON string or an object containing only a string field named `text`. The `players` branch supports `list`, `get`, `set`, `add`, `remove`, `reset` and `operation`. Use a literal score holder or an online player name. Players can also use `@s`. No teams, wildcard targets or automatic criteria are available. Command suggestions cover only a subset of this syntax.
+
+A scoreboard command can contain up to 1,024 bytes. The world holds up to 128 objectives and 65,536 scores. A list reply may abbreviate a long result and retains the full count. Missing scores read by an arithmetic operation start at zero. Division or remainder by zero fails but newly created entries persist.
+
+While frozen, the server can commit scoreboard changes in the same groups as supported animal interactions. A query waits behind earlier scoreboard writes. A different pending action such as a container click holds the group until the next tick. Committed groups survive a restart. Native worlds retain the board across saves. Anvil conversion does not support transferring a nonempty scoreboard.
+
+### Score conditions in local commands and functions
+
+Use `execute if score` or `execute unless score` with the same names and objectives. For example, with the `wins` objective above, a player can run the following commands.
+
+```text
+/execute if score @s wins matches 3..
+/execute if score @s wins > Bob wins run scoreboard players add @s wins 1
+```
+
+Ranges include both ends. You can use a single integer, a range such as `-3..4`, or a range with one endpoint such as `..0`. Score comparisons accept `=`, `<`, `<=`, `>` and `>=`. A missing score fails the test without creating a record. An unknown objective is an error, including under `unless`.
+
+In a configured data pack, save this example as `data/demo/function/award.mcfunction`. Call it as a player with `/function demo:award`. Function files use one command per line without leading slashes.
+
+```text
+scoreboard players add @s wins 1
+execute if score @s wins matches 5 run setblock ~ ~1 ~ stone
+```
+
+The condition sees the new value in this call, including changes in nested functions and explicit function tags. If an earlier call has pending score writes, wait for their publication before testing scores in another call. A function can change scores and test them through `execute`. A standalone `scoreboard players get` or list line is unsupported and disables the function.
+
+A queue confirmation counts admitted changes. Individual operations may still fail during execution. If the call cannot be planned or the whole group cannot fit, the server queues none of it.
 
 ## What to expect
 

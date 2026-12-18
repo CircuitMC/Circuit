@@ -43,6 +43,181 @@ struct FunctionPack {
     }
 };
 
+CIRCUIT_TEST("score predicates in tagged functions share the caller and preserve all-or-nothing admission") {
+    FunctionPack pack;
+    pack.add("nested", "execute positioned 3 4 5 if score @s S matches 5.. unless score #n S >= @s S run setblock ~ ~ ~ glass\n");
+    pack.add("root", "execute if score ALICE S = @s S run function probe:nested\n"
+                     "execute if score #none S matches 0 run setblock 1 1 1 stone\n");
+    pack.add("broken", "setblock 8 8 8 stone\nexecute unless score @s missing matches 0 run time set night\n");
+    pack.add("bad", "setblock 8 8 8 glass\nexecute if score @s S matches ..\n");
+    pack.write("data/probe/tags/function/chain.json", R"({"values":["probe:root"]})");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto data = pack.load(version, portal_rules);
+        require(data->functions.size() == 3 && data->functions.tag_count() == 1, "malformed range rejected at load");
+        require(!pack.load(version)->functions.size(), "earlier rule sets reject the new instructions");
+        Host h(version, portal_rules, nullptr, 1, true, data);
+        h.join();
+        h.tick();
+        h.command("scoreboard objectives add S dummy");
+        h.command("scoreboard players set @s S 5");
+        h.command("scoreboard players set #n S -2");
+        h.command("function #probe:chain");
+        h.tick();
+        require(h.engine->block(level, {3, 4, 5}) == blocks::air(), "pending score writes cannot expose an old board");
+        const auto first = h.queue.next_admission();
+        h.command("function probe:broken");
+        h.command("function probe:bad");
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(!h.queue.size() && h.queue.next_admission() == first, "even a late lookup error reserves no write");
+        h.command("function #probe:chain");
+        h.tick();
+        require(h.engine->block(level, {3, 4, 5}) == blocks::glass() && h.engine->block(level, {1, 1, 1}) == blocks::air() &&
+                h.engine->block(level, {8, 8, 8}) == blocks::air(), "resolved identity, inherited context and absent scores");
+    }
+}
+
+CIRCUIT_TEST("nested score functions plan conditions in command order and publish no speculative scores") {
+    FunctionPack pack;
+    pack.add("first", "scoreboard objectives add S dummy {\"text\":\"two  words\"}\n"
+                      "scoreboard players set @s S 5\n"
+                      "execute if score ALICE S matches 5 run scoreboard players add @s S 4\n");
+    pack.add("second", "execute unless score @s S matches 9 run setblock 5 3 2 stone\n"
+                       "scoreboard players operation X S /= Y S\n"
+                       "execute if score X S = Y S run setblock 1 3 2 glass\n"
+                       "execute if score @s S matches 9 run scoreboard objectives setdisplay sidebar S\n");
+    pack.write("data/probe/tags/function/stage.json", R"({"values":["probe:first","probe:second"]})");
+    pack.add("start", "function #probe:stage\n");
+    pack.add("bad", "scoreboard players set @s S 42\nexecute unless score X missing matches 3 run time set day\n");
+    pack.add("query", "scoreboard players set @s S 42\nscoreboard players get @s S\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        require(data->functions.size() == 4 && data->functions.tag_count() == 1, "read-only leaf disabled at load");
+        Host h(version, portal_rules, nullptr, 1, true, data);
+        h.join();
+        h.tick();
+        h.selected({});
+        const auto first = h.queue.next_admission();
+        h.command("function probe:start");
+        h.command("scoreboard players get @s S");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const auto chat = h.packet("system_chat");
+        const auto delivered = h.selected({chat, h.packet("set_score"), h.packet("set_objective")});
+        require(h.queue.size() == 6 && h.queue.next_admission() == first + 6 &&
+                h.engine->score_snapshot().empty() && delivered == std::vector<Bytes>{h.wire.system_chat(
+                    protocol::nbt::colored_text("Function probe:start queued 6 changes and skipped 1 conditions.", "gray"))},
+                "only the admission summary is visible");
+        h.tick();
+        const auto board = Scoreboard::restore(h.engine->score_snapshot().image()).value();
+        require(board.get({"Alice", "S"}) == 9 && board.get({"X", "S"}) == 0 && board.get({"Y", "S"}) == 0 &&
+                board.objectives().at("S").display == "two  words" && h.engine->block(level, {5, 3, 2}) == blocks::air() &&
+                h.engine->block(level, {1, 3, 2}) == blocks::glass(), "the engine follows the plan including failed division");
+        auto result = server::ScoreWire(h.bundle.protocol).snapshot(board);
+        result.push_back(h.wire.system_chat(protocol::nbt::text("Alice has 9 [S]")));
+        require(h.selected({chat, h.packet("set_objective"), h.packet("set_display_objective"), h.packet("set_score")}) ==
+                result, "one display, no per-line replies, then the dependent query");
+        h.command("function probe:bad");
+        h.command("function probe:query");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        require(!h.queue.size() && h.selected({chat}).size() == 2 && board.image() == h.engine->score_snapshot().image(),
+                "a late lookup failure discards the entire preview");
+        h.command("execute if score @s S matches 9 run scoreboard players operation Alice S %= X S");
+        h.command("scoreboard players get @s S");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        require(h.queue.size() == 1 && h.selected({chat}).empty(), "defer the direct scoreboard result");
+        h.tick();
+        require(h.selected({chat}) == std::vector<Bytes>{
+                    h.wire.system_chat(protocol::nbt::colored_text("Cannot divide by zero", "red")),
+                    h.wire.system_chat(protocol::nbt::text("Alice has 9 [S]"))}, "failure and read stay ordered");
+    }
+}
+
+CIRCUIT_TEST("a nested scoreboard batch reserves space for every write or leaves the queue intact") {
+    FunctionPack pack;
+    pack.add("pair", "scoreboard objectives add A dummy\nscoreboard players set Alice A 1\n");
+    pack.add("mixed", "setblock 1 2 3 stone\nfunction probe:pair\ntime set night\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        Host h(version, portal_rules);
+        const std::map<std::string, std::int32_t> rules;
+        server::Scoreboard board;
+        const std::string fingerprint = data->fingerprint();
+        server::CommandSource source{{}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                     &board, {true, "Alice"}};
+        const auto run = [&](CommandQueue& queue) {
+            return data->functions.execute("function probe:mixed", source, queue);
+        };
+        CommandQueue small(4, 11);
+        small.admit(PlayerSneak{player}).value();
+        require(!run(small) && small.next_admission() == 12 && small.size() == 1, "one slot short");
+        CommandQueue limit(4, INT64_MAX - 3);
+        require(!run(limit) && !limit.size() && limit.next_admission() == INT64_MAX - 3, "counter exhaustion");
+        CommandQueue enough(4, 11);
+        source.score_reply_available = false;
+        require(!run(enough) && !enough.size() && enough.next_admission() == 11, "no room for completion");
+        source.score_reply_available = true;
+        const auto report = run(enough);
+        require(report && report->admissions == 4 && report->last_score == 13 && report->clocks.size() == 1 &&
+                report->clocks[0].admission == 14 && board.image() == Scoreboard::Image{}, "exact fit and immutable input");
+    }
+}
+
+CIRCUIT_TEST("frozen functions release dependent score reads at their own final mutation without duplicate replies") {
+    FunctionPack pack;
+    pack.add("batch", "scoreboard objectives add S dummy\nscoreboard players add @s S 4\nscoreboard players add @s S 2\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto data = pack.load(version, portal_rules);
+        Host h(version, portal_rules, nullptr, 1, true, data);
+        h.join();
+        h.tick();
+        const auto chat = h.packet("system_chat");
+        h.selected({});
+        h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
+        const auto before = h.engine->dump();
+        const auto baseline = runtime::strict_engine_factory()(h.bundle, 7, {}, &before);
+        for (int i = 0; i < 2; ++i) {
+            h.command("function probe:batch");
+            h.command("scoreboard players get @s S");
+        }
+        h.sessions.process(h.network, h.out, *baseline);
+        h.out.flush();
+        const auto queued = h.wire.system_chat(protocol::nbt::colored_text(
+                "Function probe:batch queued 3 changes and skipped 0 conditions.", "gray"));
+        require(h.selected({chat}) == std::vector<Bytes>{queued, queued}, "summaries describe only queued work");
+        auto pending = h.queue.drain();
+        require(pending.size() == 6 && h.engine->score_snapshot().empty(), "no early materialization");
+        const auto receipt = h.engine->apply_command_prefix(pending);
+        require(receipt.scores.size() == 6 &&
+                receipt.scores[3].result == std::unexpected(ScoreError::duplicate_objective),
+                "the second invocation still executes after its duplicate objective");
+        h.command("execute if score @s S matches 12 run setblock 3 4 5 stone");
+        h.sessions.process(h.network, h.out, *baseline);
+        h.out.flush();
+        require(h.queue.size() == 0 && h.selected({chat}) == std::vector<Bytes>{h.wire.system_chat(
+                    protocol::nbt::colored_text("Score writes are pending. Retry after publication.", "red"))},
+                "an empty queue cannot hide an unpublished score");
+        h.sessions.commit_prefix(pending, receipt);
+        h.sessions.publish(*baseline, h.out);
+        h.out.flush();
+        require(h.engine->time() == before.time &&
+                h.selected({chat}) == std::vector<Bytes>{h.wire.system_chat(protocol::nbt::text("Alice has 6 [S]")),
+                                                        h.wire.system_chat(protocol::nbt::text("Alice has 12 [S]"))},
+                "two independent reads on the frozen clock");
+        h.command("execute if score @s S matches 12");
+        h.sessions.process(h.network, h.out, *baseline);
+        h.sessions.publish(*baseline, h.out);
+        h.out.flush();
+        require(h.selected({chat}) == std::vector<Bytes>{h.wire.system_chat(protocol::nbt::colored_text("Test passed", "gray"))},
+                "published scores are visible even though the world reader is still frozen");
+        h.engine->advance({});
+        h.sessions.publish(*h.engine, h.out);
+        h.out.flush();
+        require(h.selected({chat}).empty() && h.engine->score_updates().size() == 6, "no duplicate on close");
+    }
+}
+
 CIRCUIT_TEST("local functions expand in caller order and reuse the placement command path") {
     FunctionPack pack;
     pack.add("entry", "  # header\r\n\nsetblock ~1 3 2 stone\r\nfunction probe:dir/child\n"
