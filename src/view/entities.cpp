@@ -227,16 +227,19 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         out.send(to, metadata);
         if (!spawn) return;
 
-        // A viewer returning to a live animal gets its attributes inside
-        // the bundle. A new animal instead resends its tracked state and
-        // publishes its speed after the first tick's movement and age.
-        c.animal = born ? AnimalState::awaiting_speed : AnimalState::current;
-        if (!born) out.send(to, animal_speed(wire_, c.number, defaults.speed));
+        // A zero-speed override is already tracked inside the first
+        // bundle and sent again with the initial metadata. Default speeds
+        // appear on the next tick. Returning viewers see one complete bundle.
+        const bool controlled = *species == AnimalSpecies::cow &&
+                                e.animal().activity.origin == gameplay::animal::CowOrigin::controlled;
+        c.animal = born && !controlled ? AnimalState::awaiting_speed : AnimalState::current;
+        if (!born || controlled) out.send(to, animal_speed(wire_, c.number, controlled ? 0.f : defaults.speed));
         out.send(to, packet(wire_, "bundle_delimiter").bytes());
         if (born) {
             out.send(to, vertical_move(wire_, c.number, 0, e.on_ground));
             out.send(to, metadata);
-            initial_speeds_.push_back({to, {observer.camera.dimension, e.id}, c.number, defaults.speed});
+            if (controlled) out.send(to, animal_speed(wire_, c.number, 0));
+            else initial_speeds_.push_back({to, {observer.camera.dimension, e.id}, c.number, defaults.speed});
         }
     } else if (e.kind == EntityKind::item && (spawn || c.stack != e.item().stack)) {
         const auto& s = e.item().stack;
