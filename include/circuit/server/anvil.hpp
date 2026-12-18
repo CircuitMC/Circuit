@@ -93,6 +93,7 @@ struct ImportReport {
     std::optional<ExperimentIdentity> experiment{};
     // When present, no floor is implied by an empty layer vector.
     std::optional<gameplay::VoidPreset> void_preset{};
+    float spawn_angle{}; // degrees, independent of the spawn block
 };
 
 struct ImportResult {
@@ -124,6 +125,7 @@ struct ExportOptions {
     std::string flat_biome{"minecraft:plains"};
     // With no layers, minecraft:the_void and spawn.y one below min_y.
     std::optional<gameplay::VoidPreset> void_preset{};
+    float spawn_angle{}; // degrees, independent of the spawn block
 };
 
 struct ExportReport {

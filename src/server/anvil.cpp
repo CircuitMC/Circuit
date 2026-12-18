@@ -512,6 +512,22 @@ private:
 constexpr std::string_view plains = "minecraft:plains";
 constexpr std::string_view empty_biome = "minecraft:the_void";
 
+// SpawnAngle is written as a Float. Accept wider numeric tags only if
+// the number survives that conversion. Converting a Long through double
+// first can erase low bits before the Float check.
+std::optional<float> spawn_angle(const Tag& level) {
+    const auto* tag = level.find("SpawnAngle");
+    if (!tag) return 0.f;
+    const auto value = real(level, "SpawnAngle");
+    if (!value || !std::isfinite(*value) || std::abs(*value) > std::numeric_limits<float>::max())
+        return std::nullopt;
+    if (is_integral(tag->type()) && (*value >= 0x1p63 || static_cast<std::int64_t>(*value) != tag->integer()))
+        return std::nullopt;
+    const auto angle = static_cast<float>(*value);
+    if (angle != *value) return std::nullopt;
+    return angle;
+}
+
 bool valid_void_spawn(BlockPos ground, const contracts::WorldShape& world, const gameplay::VoidPreset& preset) {
     return contracts::within_border(ground) &&
            static_cast<std::int64_t>(ground.y) - world.min_y == (preset.start_platform ? 3 : -1);
@@ -1110,8 +1126,11 @@ private:
         if (!feet || *feet == INT32_MIN) return std::unexpected("level.dat: invalid SpawnY");
         if (!z) return std::unexpected("level.dat: invalid SpawnZ");
         report().spawn = {*x, *feet - 1, *z};
-        if (report().void_preset && (!valid_void_spawn(report().spawn, bundle_.world, *report().void_preset) ||
-            (level->find("SpawnAngle") && real(*level, "SpawnAngle") != 0.0)))
+        const auto angle = spawn_angle(*level);
+        if (!angle) return std::unexpected("level.dat: invalid SpawnAngle");
+        report().spawn_angle = *angle;
+        if (report().void_preset &&
+            (!valid_void_spawn(report().spawn, bundle_.world, *report().void_preset) || *angle != 0.f))
             return std::unexpected("level.dat: unsupported void spawn");
         return {};
     }
@@ -1776,6 +1795,8 @@ public:
         if (auto valid = check_forced_chunks(options_.forced_chunks, bundle_.limits); !valid)
             return std::unexpected("data/chunks.dat: " + valid.error());
         // SpawnY counts from the player's feet, one block above the ground.
+        if (!std::isfinite(options_.spawn_angle) || (options_.void_preset && options_.spawn_angle != 0.f))
+            return std::unexpected("invalid SpawnAngle");
         if (options_.spawn.y == INT32_MAX) return std::unexpected("SpawnY exceeds the signed Int range");
         if (options_.void_preset) {
             if (options_.flat_biome != empty_biome || !known_biome(bundle_, options_.flat_biome) || !options_.flat_layers.empty() ||
@@ -2423,7 +2444,7 @@ private:
         data.set("SpawnX", Tag::int_(options_.spawn.x));
         data.set("SpawnY", Tag::int_(options_.spawn.y + 1));
         data.set("SpawnZ", Tag::int_(options_.spawn.z));
-        data.set("SpawnAngle", Tag::float_(0.0f));
+        data.set("SpawnAngle", Tag::float_(options_.spawn_angle));
         auto packs = Tag::compound();
         const auto experiment = report_.experiment ? std::string_view(report_.experiment->name) : std::string_view{};
         packs.set("Enabled", pack_list(experiment, true));

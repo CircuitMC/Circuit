@@ -69,6 +69,7 @@ public:
         // Supply even an empty description for current server sessions.
         // Embedded hosts and original wire recordings can omit it.
         std::optional<std::string> motd{};
+        float spawn_angle{};
     };
 
     struct Ticking {

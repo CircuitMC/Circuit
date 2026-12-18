@@ -3,7 +3,9 @@
 #include <circuit/protocol/framing.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/server/anvil.hpp>
+#include <bit>
 #include <cstdint>
+#include <limits>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -497,6 +499,44 @@ CIRCUIT_TEST("Anvil void columns keep edits and require the selected biome even 
         }
     }
 }
+
+CIRCUIT_TEST("Anvil spawn angle keeps every Float bit and rejects numeric narrowing") {
+    for (auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        TemporaryDirectory dir;
+        int index = 0;
+        for (const auto angle : {0.f, -0.f, 45.f, -67.25f, 721.f, std::numeric_limits<float>::max()}) {
+            const auto target = dir.path / std::to_string(++index);
+            anvil::export_world({}, bundle, target, {.spawn_angle = angle}).value();
+            const auto loaded = anvil::import_world(target, bundle).value();
+            require(std::bit_cast<std::uint32_t>(loaded.report.spawn_angle) == std::bit_cast<std::uint32_t>(angle),
+                    "preserve the stored heading without normalizing it");
+        }
+        const auto write_angle = [&](Tag value) {
+            auto level = Tag::compound();
+            level.set("SpawnAngle", std::move(value));
+            write_level(dir.path, bundle, std::move(level));
+        };
+        write_angle(Tag::double_(-45.125));
+        require(anvil::import_world(dir.path, bundle).value().report.spawn_angle == -45.125f,
+                "an exactly representable double is safe to import");
+        write_angle(Tag::int_(90));
+        require(anvil::import_world(dir.path, bundle).value().report.spawn_angle == 90.f, "exact integral heading");
+        for (auto bad : {Tag::string("90"), Tag::int_(16777217), Tag::long_(INT64_MAX), Tag::long_(INT64_MIN + 1),
+                         Tag::double_(0.1), Tag::double_(1e100), Tag::float_(std::numeric_limits<float>::infinity()),
+                         Tag::float_(std::numeric_limits<float>::quiet_NaN())}) {
+            write_angle(std::move(bad));
+            for (auto policy : {anvil::Unsupported::reject, anvil::Unsupported::substitute}) {
+                const auto loaded = anvil::import_world(dir.path, bundle, {.unsupported = policy});
+                require(!loaded && loaded.error().contains("SpawnAngle"), "a corrupt heading cannot be replaced with zero");
+            }
+        }
+        const auto target = dir.path / "invalid";
+        const auto written = anvil::export_world({}, bundle, target, {.spawn_angle = std::numeric_limits<float>::infinity()});
+        require(!written && written.error().contains("SpawnAngle") && !fs::exists(target), "reject before publication");
+    }
+}
+
 } // namespace
 
 CIRCUIT_TEST("Anvil zero-layer platform data requires a feature-aware reader even in substitute mode") {

@@ -99,13 +99,20 @@ std::expected<gameplay::FlatTree, std::string> read_flat_tree(const data::DataPa
         if (entry.kind() != Kind::string) unsupported("placed feature reference");
         const auto placed = resource(packs, "worldgen/placed_feature", entry.as_string());
         const auto& placement = member(placed, "placement", Kind::array).items();
-        if (placed.members().size() != 2 || placement.size() != 1 ||
-            placement.front().kind() != Kind::object || placement.front().members().size() != 2)
+        if (placed.members().size() != 2 || placement.empty() || placement.size() > 2 ||
+            placement.back().kind() != Kind::object || placement.back().members().size() != 2)
             unsupported("placement modifiers");
-        expect(placement.front(), "type", "minecraft:heightmap");
-        expect(placement.front(), "heightmap", "WORLD_SURFACE_WG");
+        if (placement.size() == 2) {
+            if (placement.front().kind() != Kind::object || placement.front().members().size() != 1)
+                unsupported("horizontal offset");
+            expect(placement.front(), "type", "minecraft:in_square");
+        }
+        expect(placement.back(), "type", "minecraft:heightmap");
+        expect(placement.back(), "heightmap", "WORLD_SURFACE_WG");
         const auto& name = member(placed, "feature", Kind::string).as_string();
-        return read_feature(resource(packs, "worldgen/configured_feature", name));
+        auto tree = read_feature(resource(packs, "worldgen/configured_feature", name));
+        tree.in_square = placement.size() == 2;
+        return tree;
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
     }

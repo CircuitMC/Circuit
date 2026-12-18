@@ -43,6 +43,7 @@ struct Session {
                                               [this](const auto&) { return world.spawn(); }, c.game_mode};
               settings.data = data;
               settings.hashed_seed = world.hashed_seed();
+              settings.spawn_angle = world.spawn_angle();
               settings.allow_local_commands = c.allow_local_commands;
               settings.use_spawn_radius = c.player_rules;
               return settings;
@@ -122,7 +123,7 @@ struct Session {
                         "login and respawn carry the active world's seed hash");
             }
             if (type == packet("set_default_spawn_position")) {
-                require(bytes == wire.spawn_position({0, -60, 0}, 0), "the world spawn remains fixed");
+                require(bytes == wire.spawn_position({0, -60, 0}, world.spawn_angle()), "the world spawn remains fixed");
                 home = true;
             }
             if (type == packet("player_position")) {
@@ -174,6 +175,28 @@ CIRCUIT_TEST("signed seed input rejects overflow and nonnumeric suffixes") {
         require(refused, "reject invalid seed");
     }
     require(app::parse_config("seed=-1\n").seed == UINT64_MAX, "preserve signed seed bits");
+}
+
+CIRCUIT_TEST("shared spawn angle on join and respawn follows the imported world") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = app::parse_config("online-mode=false\nallow-local-commands=true\nplayer-rules=true\n"
+                                   "entity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n"
+                                   "game-mode=survival\nview-distance=2\nsimulation-distance=1\ngame-rule.spawnRadius=0\n");
+        c.version = version;
+        const auto& bundle = c.bundle();
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        Directory directory;
+        c.world = directory.path / "world";
+        const auto source = directory.path / "source";
+        server::anvil::export_world({}, bundle, source, {.spawn_angle = -112.5f}).value();
+        app::import_from(c, *data, source, false);
+        Session host(c, data);
+        require(host.world.spawn_angle() == -112.5f, "imported nonzero heading");
+        host.join();
+        host.respawn();
+    }
 }
 
 CIRCUIT_TEST("the seed hash on login and respawn follows the checkpoint through a restart") {
