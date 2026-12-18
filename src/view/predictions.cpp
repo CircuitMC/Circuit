@@ -5,6 +5,7 @@
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <map>
 #include <set>
 #include <vector>
@@ -18,18 +19,44 @@ std::string_view registered_name(std::uint64_t raw) {
     return block ? gameplay::registry::block(*block).name : std::string_view{};
 }
 
+// Global sounds are heard by each player at most 32 blocks away. The
+// source is the center of the block. Quantize only the final position.
+contracts::BlockPos sound_origin(contracts::BlockPos p, contracts::Vec3 feet) {
+    const double dx = p.x + 0.5 - feet.x, dy = p.y + 0.5 - feet.y, dz = p.z + 0.5 - feet.z;
+    const auto distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (distance <= 32.0) return p;
+    const auto scale = 32.0 / distance;
+    return contracts::block_of({feet.x + dx * scale, feet.y + dy * scale, feet.z + dz * scale});
+}
+
 // Keep the portal and its own support together. Defer looking for support
 // changes until a portal or a disappearing fire is actually observed.
 struct Root {
     std::size_t start{};
     std::set<contracts::BlockPos> marked, rim;
+    struct Previous {
+        std::uint64_t state;
+        bool cleared{};
+    };
+    std::map<contracts::BlockPos, Previous> replaced;
+    bool eye{};
+
+    void effect(const contracts::TraceRecord& e) {
+        if (e.a == 1503) {
+            marked.insert(e.pos);
+            eye = true;
+        } else if (eye && e.a == 2001 && registered_name(e.b) == "end_portal") {
+            replaced.try_emplace(e.pos, e.b);
+        }
+    }
 
     void mark(const contracts::TraceRecord& e) {
         const auto before = registered_name(e.a);
         if (before == "nether_portal") {
             marked.insert(e.pos);
             for (const auto d : contracts::all_directions) rim.insert(e.pos.relative(d));
-        } else if (registered_name(e.b) == "nether_portal") marked.insert(e.pos);
+        } else if (registered_name(e.b) == "nether_portal" ||
+                   (eye && registered_name(e.b) == "end_portal")) marked.insert(e.pos);
         else if (before == "fire" && e.b == gameplay::blocks::air().raw()) {
             marked.insert(e.pos);
             marked.insert(e.pos.relative(contracts::Direction::down));
@@ -43,10 +70,18 @@ struct Root {
                 auto [it, added] = groups.writes.try_emplace(w.pos, start, w.b, w.key.seq, false);
                 if (!added) it->second.state = w.b;
                 it->second.opening = registered_name(w.b) == "nether_portal";
+                if (auto old = replaced.find(w.pos); old != replaced.end()) {
+                    const auto air = gameplay::blocks::air().raw();
+                    auto& [state, cleared] = old->second;
+                    it->second.reopened = cleared && w.a == air && w.b == state;
+                    cleared = w.a == state && w.b == air;
+                }
             }
         }
         marked.clear();
         rim.clear();
+        replaced.clear();
+        eye = false;
     }
 };
 } // namespace
@@ -171,7 +206,8 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
     std::vector<Reply> replies;
     std::map<BlockPos, gameplay::BlockState> later;
     const auto& changes = engine.changes().blocks;
-    const bool group = current && changes.size() > 1 && changes.size() < 16 * 16 * 16;
+    const bool small = current && changes.size() < 16 * 16 * 16;
+    const bool group = small && changes.size() > 1;
     Root writes;
     std::optional<net::ConnId> actor;
     std::optional<PlayerKey> flint;
@@ -188,10 +224,11 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
         if (e.kind == TraceKind::block_changed) {
             // Later writes own the final state even if the cell is restored.
             if (!groups.writes.empty()) groups.writes.erase(e.pos);
-            if (group && e.key.phase == Phase::commands) writes.mark(e);
+            if ((group || writes.eye) && e.key.phase == Phase::commands) writes.mark(e);
             continue;
         }
-        if (current && e.kind == TraceKind::level_event && e.a == 2001) {
+        if (current && ignition::level_effect(e)) {
+            if (small && e.key.phase == Phase::commands) writes.effect(e);
             effects.push_back({&e, {}});
             continue;
         }
@@ -280,12 +317,21 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
             if (root && (e.key.phase != Phase::commands || e.key.root > *root)) break;
             const auto p = e.pos;
             const Vec3 center{p.x + 0.5, p.y + 0.5, p.z + 0.5};
-            if (e.kind == TraceKind::level_event && e.a == 2001) {
-                const auto state = ignition::destroyed(palette(), e.b);
-                const auto ids = nearby({double(p.x), double(p.y), double(p.z)}, 64);
-                if (ids.empty()) continue;
-                reserve();
-                out.send(ids, out.share(wire_.level_event(2001, {p.x,p.y,p.z}, state)));
+            if (e.kind == TraceKind::level_event) {
+                const auto event = static_cast<int>(e.a);
+                const auto data = event == 2001 ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
+                if (e.c == 1) {
+                    for (const auto& [id, player] : players_) {
+                        const auto at = sound_origin(p, player.position);
+                        reserve();
+                        out.send(id, wire_.level_event(event, {at.x, at.y, at.z}, data, true));
+                    }
+                } else {
+                    const auto ids = nearby({double(p.x), double(p.y), double(p.z)}, 64);
+                    if (ids.empty()) continue;
+                    reserve();
+                    out.send(ids, out.share(wire_.level_event(event, {p.x, p.y, p.z}, data)));
+                }
             } else if (e.kind == TraceKind::sound_played) {
                 const auto value = static_cast<std::int64_t>(sound_seed_++);
                 const auto sound = static_cast<SoundEvent>(e.a & 255);

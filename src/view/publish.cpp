@@ -293,6 +293,20 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         wire_.block_update(packet, wire_pos(change.pos), palette().wire(change.state));
         send(action, std::move(ids), packet);
     }
+    // A previously open End portal can be broken and recreated in the
+    // same command. Such cells are absent from the net change feed. The
+    // destruction record and both writes must still belong to this root.
+    std::vector<runtime::ChangeFeed::Block> recreated;
+    for (const auto& [pos, write] : groups.writes) {
+        if (!write.reopened || std::ranges::binary_search(blocks, std::pair{level, pos}, {},
+                [](const auto& b) { return std::pair{b.level, b.pos}; })) continue;
+        const auto state = engine.block(level, pos);
+        if (state && state->raw() == write.state) recreated.push_back({level, pos, *state});
+    }
+    for (const auto& cell : recreated) {
+        const auto root = groups.writes.at(cell.pos).root;
+        sections[{{}, root, {}, chunk_of(cell.pos), cell.pos.y >> 4}].push_back(&cell);
+    }
     for (const auto& [pos, update] : interactions) {
         sections[{std::nullopt, {}, update.root, chunk_of(pos), pos.y >> 4}].push_back(&update.block);
     }

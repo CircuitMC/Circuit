@@ -12,9 +12,14 @@ struct Groups {
         std::uint64_t state;
         std::uint32_t first;
         bool opening;
+        bool reopened{};
     };
     std::map<contracts::BlockPos, Write> writes;
 };
+
+inline bool level_effect(const contracts::TraceRecord& e) {
+    return e.kind == contracts::TraceKind::level_event && (e.a == 2001 || e.a == 1503 || e.a == 1038);
+}
 
 inline bool sound(const contracts::TraceRecord& e) {
     if (e.kind != contracts::TraceKind::sound_played || e.key.phase != contracts::Phase::commands) return false;
