@@ -30,9 +30,10 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
     };
     const auto from = online_.find({attacker.a, attacker.b});
     const auto to = online_.find({target.a, target.b});
-    const auto* actor = from == online_.end() ? nullptr : &players_.at(from->second);
+    const auto* actor = from == online_.end() || players_.at(from->second).dimension != attacker.dimension ?
+        nullptr : &players_.at(from->second);
     const auto sound = [&](const Player& p, Sound kind, bool self, float volume = 1) {
-        auto clients = nearby(p.position, 16);
+        auto clients = nearby(p.position, 16, p.dimension);
         if (!self) std::erase(clients, p.id);
         if (!clients.empty()) out.send(clients, out.share(wire_.player_sound(kind, p.position, volume, 1, static_cast<std::int64_t>(sound_seed_++))));
     };
@@ -47,13 +48,13 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
             sound(*actor, Sound::attack_sweep, true);
             const auto angle = actor->yaw * std::numbers::pi / 180.0;
             const Vec3 origin{actor->position.x - std::sin(angle), actor->position.y + 0.9, actor->position.z + std::cos(angle)};
-            out.send(nearby(origin, 32), out.share(wire_.particles(server::Wire::Particle::sweep_attack, origin,
+            out.send(nearby(origin, 32, actor->dimension), out.share(wire_.particles(server::Wire::Particle::sweep_attack, origin,
                                                        {-std::sin(angle), 0, std::cos(angle)}, 0, 0)));
         }
     };
     // The impact group is committed before a later disconnect can
     // remove its target. Other victims still need sweeps and reflections.
-    if (to == online_.end()) {
+    if (to == online_.end() || players_.at(to->second).dimension != attacker.dimension) {
         sweep();
         if (!thorns) reflect();
         return;
@@ -144,7 +145,7 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
     if (const auto count = static_cast<int>(target.c >> 32); count > 0) {
         auto middle = victim.position;
         middle.y += 0.9;
-        out.send(nearby(middle, 32), out.share(wire_.particles(server::Wire::Particle::damage_indicator, middle,
+        out.send(nearby(middle, 32, victim.dimension), out.share(wire_.particles(server::Wire::Particle::damage_indicator, middle,
                                                     {0.1, 0, 0.1}, 0.2f, count)));
     }
 }

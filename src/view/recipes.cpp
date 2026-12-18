@@ -174,6 +174,7 @@ bool Sessions::book_action(const Player& p, const server::Intent& intent) {
         }
     } else if (const auto* placement = std::get_if<input::PlaceRecipe>(&intent)) {
         const auto& w = clients_.at(p.id).window;
+        if (w && w->dimension != p.dimension) return true;
         if (placement->display < 0 || placement->window != (w ? w->id : 0) || p.profile.game_mode == 3) return true;
         const auto display = static_cast<std::size_t>(placement->display);
         const auto it = rules_.find(display);
@@ -195,6 +196,7 @@ void Sessions::recipe_event(const TraceRecord& event, net::Outbox& out) {
     if (!display) return;
     if (event.kind == TraceKind::recipe_ghost) {
         const auto& w = clients_.at(owner->second).window;
+        if (players_.at(owner->second).dimension != event.dimension || (w && w->dimension != event.dimension)) return;
         out.send(owner->second, wire_.place_ghost_recipe(w ? w->id : 0, config_.data->recipe_book->recipes.at(*display),
                                                         [&](auto i) { return item_number(i); }));
     } else clients_.at(owner->second).used.push_back(*display);
@@ -224,7 +226,7 @@ void Sessions::book_tick(const Player& p, Client& client, net::Outbox& out, cons
     for (auto x = a.x; x <= b.x; ++x)
         for (auto y = a.y; y <= b.y; ++y)
             for (auto z = a.z; z <= b.z; ++z) {
-                const auto block = engine.block(DimensionId::overworld, {x, y, z});
+                const auto block = engine.block(p.dimension, {x, y, z});
                 if (block && block->is(gameplay::BlockType::water)) {
                     unlocks(p, server::trigger(book, state, book.in_water), out);
                     return;

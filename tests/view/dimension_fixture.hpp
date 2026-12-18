@@ -19,6 +19,22 @@ struct SessionViewProbe {
     static auto audience(const Sessions& sessions, contracts::DimensionId dimension, contracts::Vec3 position) {
         return sessions.nearby(position, 16, dimension);
     }
+    // Project a real advance separately from avatar and ticket ownership.
+    // The engine here supplies the worlds, the notification supplies the camera.
+    static void project(Sessions& sessions, const runtime::Engine& engine, net::Outbox& out) {
+        Sessions::PickupRemovals slots;
+        std::vector<Sessions::PistonAction> actions;
+        sessions.view_.publish(engine, out, [&](const auto& changes) {
+            sessions.blocks(engine, out, changes, actions);
+        }, [&] {
+            sessions.ordered(engine, out, {}, slots, actions);
+        });
+        test::require(slots.empty(), "no inventory action in this world projection");
+    }
+    static bool delayed(const Sessions& sessions, net::ConnId id) {
+        const auto& request = sessions.clients_.at(id).digging;
+        return request && request->delayed;
+    }
     static bool column(const Sessions& sessions, net::ConnId id, contracts::ChunkKey key) {
         return sessions.view_.columns().watching(id, key);
     }

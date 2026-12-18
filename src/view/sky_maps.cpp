@@ -114,23 +114,28 @@ void Sessions::maps(const runtime::Engine& engine, net::Outbox& out) {
         const auto* map = engine.map(n);
         if (!map) continue;
         std::vector<gameplay::MapMarker> markers;
-        if (map->dimension == DimensionId::overworld) {
+        if (projects(map->dimension)) {
             for (const auto id : audience) {
                 const auto& health = clients_.at(id).health;
                 if (health && std::get<0>(*health) <= 0) continue;
                 const auto& p = players_.at(id);
+                if (p.dimension != map->dimension) continue;
                 if (auto marker = gameplay::player_marker_on(*map, p.position.x, p.position.z, p.yaw)) markers.push_back(*marker);
             }
         }
+        // A carried map retains its pixels across a transfer. Remove old
+        // markers as soon as this observer leaves the mapped dimension.
+        const std::vector<gameplay::MapMarker> hidden;
         for (const auto id : audience) {
+            const auto& visible = players_.at(id).dimension == map->dimension ? markers : hidden;
             auto& sent = clients_.at(id).maps[n];
             const auto delta = patch(map->colors, sent.colors);
-            const bool moved = sent.colors.empty() || markers != sent.markers;
+            const bool moved = sent.colors.empty() || visible != sent.markers;
             if (!moved && !delta.columns) continue;
             std::optional<std::span<const gameplay::MapMarker>> which;
-            if (moved) which = markers;
+            if (moved) which = visible;
             out.send(id, wire_.map_item_data(n, map->scale, map->locked, which, delta));
-            if (moved) sent.markers = markers;
+            if (moved) sent.markers = visible;
             if (delta.columns) sent.colors = map->colors;
         }
     }

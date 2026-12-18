@@ -5,9 +5,6 @@
 namespace circuit::view {
 using namespace contracts;
 namespace input = server::intent;
-namespace {
-constexpr auto level = DimensionId::overworld;
-}
 
 bool Sessions::spectator_action(Player& p, const server::Intent& intent, const runtime::Engine& engine,
                                 net::Outbox& out) {
@@ -36,6 +33,7 @@ bool Sessions::spectator_action(Player& p, const server::Intent& intent, const r
     } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {
         const BlockPos at{use->pos.x, use->pos.y, use->pos.z};
         const bool valid = use->face >= 0 && use->face < 6;
+        const auto level = p.dimension;
         const auto b = engine.block(level, at);
         if (valid && !p.awaiting_position && b && view_.columns().watching(p.id, {level, chunk_of(at)}) &&
             gameplay::is_container(b->type()) && !b->is(gameplay::BlockType::chiseled_bookshelf)) {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "player_level.hpp"
 #include "avatar.hpp"
 #include "command_error.hpp"
 #include "command_feedback.hpp"
@@ -56,10 +57,10 @@ bool fits_tickets(Vec3 pos, const Sessions::Config& config) {
 }
 
 // Never leave just one half of a ticket pair pending on capacity failure.
-void submit(CommandQueue& queue, std::initializer_list<CommandBody> group) {
+void submit(CommandQueue& queue, DimensionId world, std::initializer_list<CommandBody> group) {
     auto first = queue.next_admission();
     for (const auto& body : group) {
-        if (queue.admit(body, level)) continue;
+        if (queue.admit(body, world)) continue;
         while (first < queue.next_admission()) queue.cancel(first++);
         throw std::overflow_error("session command admission failed");
     }
@@ -129,8 +130,8 @@ void Sessions::tickets(const Player& p, ChunkPos center, bool moving) {
     const AddTicket load{p.ticket, center, config_.view_distance, TicketType::player_loading, 31};
     const AddTicket simulation{p.ticket + 1, center, 0, TicketType::player_simulation,
                                static_cast<std::uint8_t>(31 - config_.simulation_distance)};
-    if (moving) submit(commands_, {RemoveTicket{p.ticket}, RemoveTicket{p.ticket + 1}, load, simulation});
-    else submit(commands_, {load, simulation});
+    if (moving) submit(commands_, p.dimension, {RemoveTicket{p.ticket}, RemoveTicket{p.ticket + 1}, load, simulation});
+    else submit(commands_, p.dimension, {load, simulation});
 }
 
 void Sessions::leave(ConnId id, net::Outbox& out) {
@@ -140,9 +141,9 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     if (clients_.at(id).initialized) {
         const auto [position, velocity] = throw_from(p);
         const auto& w = clients_.at(id).window;
-        submit(commands_, {CloseContainer{p.key(), position, velocity, true, w ? std::optional{w->pos} : std::nullopt}});
+        submit(commands_, p.dimension, {CloseContainer{p.key(), position, velocity, true, w ? std::optional{w->pos} : std::nullopt}});
     }
-    submit(commands_, {RemoveTicket{p.ticket}, RemoveTicket{p.ticket + 1}, PlayerPresence{key(p), {}, false, false}});
+    submit(commands_, p.dimension, {RemoveTicket{p.ticket}, RemoveTicket{p.ticket + 1}, PlayerPresence{key(p), {}, false, false}});
     const auto uuid = p.profile.uuid;
     if (avatars()) {
         const auto& client = clients_.at(id);
@@ -268,7 +269,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     std::optional<gameplay::PlayerAvatar> saved;
     if (avatars()) {
         if (inventory) saved = inventory->avatar;
-        if (saved && saved->dimension != level) {
+        if (saved && !projects(saved->dimension)) {
             out.kick(id, "This saved player needs a dimension transfer");
             return;
         }
@@ -295,6 +296,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     Player p{id, {*uuid, identity.name, {}, mode}, identity.verified, std::move(request.locale), radius,
              request.skin_parts, request.main_hand, request.allow_server_listings, spawn,
              static_cast<std::uint32_t>(next_ticket_)};
+    if (saved) p.dimension = saved->dimension;
     p.chat_visibility = request.chat_visibility;
     p.profile.show_hat = (p.skin_parts & hat_layer) != 0;
     for (auto& property : request.identity.properties)
@@ -322,15 +324,14 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             p.held = previous->second.held;
             client.awaiting_resume = previous->second.movement;
         }
-        if (!saved || !saved->living.dead) {
-            if (saved || previous != departures_.end()) submit(commands_, {PlayerResume{key(p), p.held}});
-            else submit(commands_, {PlayerPresence{key(p), spawn, false, true, p.held}, PlayerMode{key(p), mode}});
+        if (!saved || (!saved->living.dead && !saved->awaiting_credits)) {
+            if (saved || previous != departures_.end()) submit(commands_, p.dimension, {PlayerResume{key(p), p.held}});
+            else submit(commands_, p.dimension, {PlayerPresence{key(p), spawn, false, true, p.held}, PlayerMode{key(p), mode}});
         }
         p.presence_dirty = false;
     }
 
-    out.send(id, wire_.join_game({p.number, config_.max_players, config_.view_distance, config_.simulation_distance,
-                                  dimension_type_, mode, config_.hashed_seed}));
+    out.send(id, wire_.join_game(player_level(bundle_, config_, dimension_type_, p, saved ? &*saved : nullptr)));
     // Deliver the new player's identity before introducing the body to
     // clients already tracking its column.
     if (avatars() && !players_.empty()) out.flush();
@@ -386,7 +387,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         const auto sky = engine->globals();
         out.send(id, wire_.set_time(engine->time(), day_time_.value_or(sky.day_time), daylight_.value_or(sky.daylight_cycle)));
         if (current) out.send(id, shared_spawn);
-        if (sky.weather.rain_visible()) {
+        if (p.dimension == level && sky.weather.rain_visible()) {
             out.send(id, wire_.game_event(1, 0));
             out.send(id, wire_.game_event(7, sky.weather.rain_level));
             out.send(id, wire_.game_event(8, sky.weather.thunder_level));
@@ -470,9 +471,9 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
         !client.avatar || client.avatar->respawning || !client.avatar->previous || client.avatar->previous->living.dead)
         return;
     const auto target = view_.resolve(p.id, use.entity);
-    if (!target || target->first != level) return;
-    const auto animal = engine.entity(level, target->second);
-    if (!animal || !gameplay::can_contact_animal(*animal, bundle_.rules->id, level)) return;
+    if (!target || target->first != p.dimension) return;
+    const auto animal = engine.entity(p.dimension, target->second);
+    if (!animal || !gameplay::can_contact_animal(*animal, bundle_.rules->id, p.dimension)) return;
     // A point interaction can influence the next pose but carries no use action.
     // No input in this prefix changes the eye height for its own action.
     client.reported_sneak = use.sneaking;
@@ -481,8 +482,8 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
     const bool sampled = client.sneak_before_key.value_or(p.sneaking);
     const bool active = client.avatar->sneak_submitted;
     // Keep forced posture, later movement and other avatars independent.
-    if (sampled == active) submit(commands_, {command});
-    else submit(commands_, {PlayerSneak{p.key(), sampled}, command, PlayerSneak{p.key(), active}});
+    if (sampled == active) submit(commands_, p.dimension, {command});
+    else submit(commands_, p.dimension, {PlayerSneak{p.key(), sampled}, command, PlayerSneak{p.key(), active}});
 }
 
 void Sessions::request_move(Player& p, const server::intent::Move& move, bool reported) {
@@ -510,9 +511,9 @@ void Sessions::request_move(Player& p, const server::intent::Move& move, bool re
     // The transient pose must precede the first move. A stationary
     // player supplies the same input in avatar_prepare instead.
     if (c.avatar && c.avatar->needs_sneak(p.sneaking, p.profile.game_mode == 3)) {
-        submit(commands_, {PlayerSneak{p.key()}, request});
+        submit(commands_, p.dimension, {PlayerSneak{p.key()}, request});
         c.avatar->sneak_submitted = true;
-    } else submit(commands_, {request});
+    } else submit(commands_, p.dimension, {request});
     c.motion = request;
     if (reported && !config_.allow_flight && c.avatar && p.profile.game_mode == 0) {
         const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
@@ -546,7 +547,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         const bool died = previous && !previous->living.dead && avatar.living.dead;
         const bool relocating = c.avatar && c.avatar->events.relocated && c.awaiting_resume &&
                                 !c.turn_after_load && !avatar.living.dead && !respawn &&
-                                avatar.dimension == level && avatar.position == p.position;
+                                avatar.dimension == p.dimension && avatar.position == p.position;
         // The early position is authoritative only for its own command.
         // Final simulation or a subsequent correction can supersede it.
         const bool delivered = std::exchange(c.committed_position, false) && relocating &&
@@ -577,7 +578,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             c.avatar->flight = {};
             continue;
         }
-        if (avatar.dimension != level) {
+        if (avatar.dimension != p.dimension) {
             lost.push_back(id);
             continue;
         }
@@ -636,7 +637,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 for (auto viewer : seen->second) out.send(viewer, particle);
             const auto sound = wire_.player_sound(server::Wire::PlayerSound::chorus_teleport, *from, 1, 1,
                                                    static_cast<std::int64_t>(sound_seed_++));
-            out.send(nearby(*from, 16), out.share(sound));
+            out.send(nearby(*from, 16, p.dimension), out.share(sound));
             out.send(id, wire_.cooldown("minecraft:chorus_fruit", c.avatar->fruit_wait));
         }
         for (const auto& packet : c.avatar->respawn_data) out.send(id, packet);
@@ -805,7 +806,7 @@ void Sessions::pulse(net::Outbox& out) {
 void Sessions::prepare_tick() {
     for (auto& [_, p] : players_) {
         if (!p.presence_dirty) continue;
-        submit(commands_, {PlayerPresence{key(p), p.position, p.profile.game_mode == 3, true, p.held}});
+        submit(commands_, p.dimension, {PlayerPresence{key(p), p.position, p.profile.game_mode == 3, true, p.held}});
         p.presence_dirty = false;
     }
 }

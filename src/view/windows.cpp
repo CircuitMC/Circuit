@@ -15,7 +15,6 @@ using gameplay::BlockType;
 namespace input = server::intent;
 
 namespace {
-constexpr auto level = DimensionId::overworld;
 struct Menu {
     int type;
     std::string_view title;
@@ -52,7 +51,7 @@ std::optional<Menu> menu(BlockState b, bool paired) {
     }
 }
 
-std::vector<BlockPos> parts(const runtime::Engine& engine, BlockState state, BlockPos at) {
+std::vector<BlockPos> parts(const runtime::Engine& engine, DimensionId level, BlockState state, BlockPos at) {
     if (const auto dir = gameplay::chest_partner(state)) {
         const auto other = at.relative(*dir);
         const auto b = engine.block(level, other);
@@ -81,9 +80,10 @@ std::pair<Vec3, Vec3> Sessions::throw_from(const Player& p) {
 }
 
 void Sessions::open_window(const Player& p, BlockPos at, const runtime::Engine& engine, net::Outbox& out) {
+    const auto level = p.dimension;
     const auto state = engine.block(level, at);
     if (!state || !in_range(p, at)) return;
-    auto positions = parts(engine, *state, at);
+    auto positions = parts(engine, level, *state, at);
     const auto spec = menu(*state, positions.size() == 2);
     if (!spec) return;
     auto& c = clients_.at(p.id);
@@ -103,7 +103,7 @@ void Sessions::open_window(const Player& p, BlockPos at, const runtime::Engine& 
             break;
         }
     }
-    c.window = Window{c.next_window, 0, at, spec->type, std::move(positions), spec->slots};
+    c.window = Window{c.next_window, 0, level, at, spec->type, std::move(positions), spec->slots};
     c.next_window = c.next_window % 100 + 1;
     out.send(p.id, wire_.open_screen(c.window->id, spec->type, title));
 }
@@ -116,7 +116,10 @@ void Sessions::close_window(const Player& p, net::Outbox& out, bool notify) {
                          ? Action::Closing::empty_cursor : Action::Closing::track_returns;
     if (c.window) {
         if (notify) out.send(p.id, wire_.close_screen(c.window->id));
-        admit(CloseContainer{p.key(), position, velocity, false, c.window->pos}, std::move(action));
+        // A world transfer closes the old container in the rules. Never
+        // submit a second close at the same coordinates in the new world.
+        if (c.window->dimension == p.dimension)
+            admit(CloseContainer{p.key(), position, velocity, false, c.window->pos}, std::move(action));
         c.window.reset();
         c.grid_resends = 0;
     } else admit(CloseContainer{p.key(), position, velocity, false}, std::move(action));
@@ -227,6 +230,7 @@ void Sessions::Client::Hands::click(const input::ContainerClick& c, bool creativ
 
 bool Sessions::menu_action(const Player& p, const server::Intent& intent, bool pending, net::Outbox& out) {
     auto& c = clients_.at(p.id);
+    if (c.window && c.window->dimension != p.dimension) close_window(p, out, true);
     auto& w = c.window;
     const auto id = w ? w->id : 0;
     const bool spectator = p.profile.game_mode == 3;
@@ -281,9 +285,11 @@ bool Sessions::menu_action(const Player& p, const server::Intent& intent, bool p
 void Sessions::sync_window(const Player& p, Client& c, const gameplay::PlayerInventory& inv,
                            const runtime::Engine& engine, net::Outbox& out) {
     auto& w = *c.window;
+    const auto level = p.dimension;
+    if (w.dimension != level) return close_window(p, out, true);
     const auto block = engine.block(level, w.pos);
     const auto spec = block ? menu(*block, w.parts.size() == 2) : std::nullopt;
-    if (!spec || spec->type != w.menu || parts(engine, *block, w.pos) != w.parts || !in_range(p, w.pos))
+    if (!spec || spec->type != w.menu || parts(engine, level, *block, w.pos) != w.parts || !in_range(p, w.pos))
         return close_window(p, out, true);
 
     std::vector<server::WireStack> slots;
