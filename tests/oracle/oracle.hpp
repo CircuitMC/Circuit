@@ -101,7 +101,7 @@ private:
         std::map<contracts::BlockPos, gameplay::BlockEntity> block_entities;
         std::map<contracts::EntityId, gameplay::Entity> entities;
         std::vector<gameplay::ScheduledTick> ticks[2];
-        std::set<TickKey> tick_index[2]; // pending ticks
+        std::map<TickKey, std::set<std::uint32_t>> tick_index[2]; // pending targets per position and kind
         std::set<TickKey> drained;       // block ticks taken for this tick that have not run yet
         std::deque<gameplay::BlockEvent> events;
         std::set<gameplay::BlockEvent> pending_events;

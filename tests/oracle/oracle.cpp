@@ -89,15 +89,26 @@ public:
         return lv().chunks.at(chunk).generation;
     }
 
+    std::uint32_t target_at(TickList list, BlockPos pos, BlockType type) {
+        if (list == TickList::block && type == BlockType::other && o_.bundle_.rules->id == contracts::portal_rules)
+            return registry_tick_target(load_block(pos));
+        return 0;
+    }
     bool has_tick(TickList list, BlockPos pos, BlockType type) override {
         const TickKey key{pos, type};
-        return lv().tick_index[static_cast<int>(list)].contains(key) || (list == TickList::block && lv().drained.contains(key));
+        if (list == TickList::block && lv().drained.contains(key)) return true;
+        const auto& index = lv().tick_index[static_cast<int>(list)];
+        const auto i = index.find(key);
+        if (i == index.end()) return false;
+        const auto target = target_at(list, pos, type);
+        return !target || i->second.contains(0) || i->second.contains(target);
     }
     void add_tick(TickList list, BlockPos pos, BlockType type, Tick due, std::int8_t priority, std::uint32_t) override {
         if (lv().next_suborder == UINT64_MAX) throw std::overflow_error("oracle: sub-order exhausted");
         const auto l = static_cast<int>(list);
-        lv().ticks[l].push_back({pos, type, due, priority, lv().next_suborder++});
-        lv().tick_index[l].insert({pos, type});
+        const auto target = target_at(list, pos, type);
+        lv().ticks[l].push_back({pos, type, due, priority, lv().next_suborder++, target});
+        lv().tick_index[l][{pos, type}].insert(target);
     }
     bool has_block_event(const BlockEvent& event) override { return lv().pending_events.contains(event); }
     std::size_t torch_turn_offs(BlockPos pos, Tick since, bool add) override {
@@ -427,7 +438,10 @@ void Oracle::restore(const WorldDump& state) {
             if (t.list != TickList::block && t.list != TickList::fluid) bad("tick list");
             if (t.tick.suborder >= l.next_suborder || !suborders.insert(t.tick.suborder).second) bad("scheduled tick order");
             const int list = static_cast<int>(t.list);
-            if (!lv.tick_index[list].insert({t.tick.pos, t.tick.block}).second) bad("duplicate scheduled tick");
+            if (!valid_tick_target(bundle_, t.list, t.tick)) bad("scheduled tick target");
+            auto& targets = lv.tick_index[list][{t.tick.pos, t.tick.block}];
+            if (!targets.empty() && (!t.tick.registry_target || targets.contains(0))) bad("ambiguous scheduled tick");
+            if (!targets.insert(t.tick.registry_target).second) bad("duplicate scheduled tick");
             lv.ticks[list].push_back(t.tick);
         }
         for (const auto& e : l.block_events) {
@@ -810,7 +824,10 @@ void Oracle::run_tick_list(DimensionId level, TickList list) {
     // (lava_flow, leaves_decay). A tick scheduled for the same block while
     // the drained one waits is pending on its own and stays so.
     for (const auto& t : due) {
-        lv.tick_index[l].erase({t.pos, t.block});
+        auto entry = lv.tick_index[l].find({t.pos, t.block});
+        if (entry == lv.tick_index[l].end() || !entry->second.erase(t.registry_target))
+            throw std::logic_error("oracle: missing scheduled target");
+        if (entry->second.empty()) lv.tick_index[l].erase(entry);
         if (list == TickList::block && t.block != BlockType::other) lv.drained.insert({t.pos, t.block});
     }
     for (std::size_t i = 0; i < due.size(); ++i) {

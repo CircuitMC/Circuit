@@ -118,7 +118,7 @@ void StrictWorld::scheduled(TickList list) {
     // Drain all roots before running the first. Only waiting block roots
     // with rules remain visible. A new pending tick has its own lifetime.
     for (const auto& t : due) {
-        lv.scheduled.erase({list, t.pos, t.block});
+        lv.scheduled.erase({list, t.pos, t.block, t.registry_target});
         if (list == TickList::block && t.block != BlockType::other) lv.drained.emplace(t.pos, t.block);
     }
     std::uint64_t index = 0;

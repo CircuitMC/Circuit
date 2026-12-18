@@ -79,9 +79,10 @@ void canonicalize_snapshot(WorldDump& state) {
 
 } // namespace
 
-StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
-    : store(shape, state), events(state.block_events.begin(), state.block_events.end()), queued(events.begin(), events.end()),
+StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state)
+    : store(bundle.shape(state.dimension), state), events(state.block_events.begin(), state.block_events.end()), queued(events.begin(), events.end()),
       next_tick(state.next_suborder), next_block_entity(state.next_block_entity_order), last_active(state.last_active) {
+    const auto& shape = bundle.shape(state.dimension);
     std::set<std::uint64_t> suborders;
     for (const auto& c : state.chunks) {
         if (c.level != gameplay::ChunkLevel::unloaded) {
@@ -96,7 +97,9 @@ StrictLevel::StrictLevel(contracts::WorldShape shape, const LevelDump& state)
     for (const auto& pending : state.ticks) {
         const auto& t = pending.tick;
         if (t.suborder >= next_tick || !suborders.insert(t.suborder).second) invalid("scheduled tick order");
-        if (!scheduled.emplace(pending.list, t.pos, t.block).second) invalid("scheduled tick");
+        if (!gameplay::valid_tick_target(bundle, pending.list, t)) invalid("scheduled tick target");
+        if (this->pending(pending.list, t.pos, t.block, t.registry_target)) invalid("duplicate or ambiguous scheduled tick");
+        scheduled.emplace(pending.list, t.pos, t.block, t.registry_target);
     }
     for (const auto& [pos, entries] : store.awaiting_first_load())
         for (const auto& e : entries) {
@@ -146,7 +149,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
         if (slot) continue;
         LevelDump empty;
         empty.dimension = id;
-        slot = std::make_unique<StrictLevel>(bundle.shape(id), empty);
+        slot = std::make_unique<StrictLevel>(bundle, empty);
         slot->random = gameplay::initial_level_random(seed, id, options.level_random_seed);
         slot->random_tick = gameplay::initial_random_tick(seed, id, options.level_random_seed);
     }
@@ -222,7 +225,7 @@ void StrictWorld::restore(const WorldDump& state) {
         for (const auto& entry : l.turn_offs)
             if (entry.second > state.time) invalid("torch turn-off");
         try {
-            auto entry = std::make_unique<StrictLevel>(shape, l);
+            auto entry = std::make_unique<StrictLevel>(bundle(), l);
             entry->random = gameplay::LevelRandom::from_state(l.random);
             entry->random_tick = l.random_tick;
             levels[static_cast<std::size_t>(id)] = std::move(entry);

@@ -38,7 +38,7 @@ using gameplay::WorldDump;
 // The column owns the data. Only indices, FIFO order and counters span
 // columns. No iteration over a hash table determines a rule's turn.
 struct StrictLevel {
-    StrictLevel(contracts::WorldShape shape, const LevelDump& state);
+    StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state);
     ColumnStore store;
     ColumnLevels loaded;
     bool reconcile{true};
@@ -52,7 +52,8 @@ struct StrictLevel {
     std::map<PlayerKey, Presence> players;
     std::deque<BlockEvent> events;
     std::set<BlockEvent> queued;
-    std::set<std::tuple<TickList, BlockPos, BlockType>> scheduled;
+    std::set<std::tuple<TickList, BlockPos, BlockType, std::uint32_t>> scheduled;
+    [[nodiscard]] bool pending(TickList list, BlockPos pos, BlockType type, std::uint32_t target) const;
     std::set<std::pair<BlockPos, BlockType>> drained;
     std::uint64_t next_tick{}, next_block_entity{};
     Tick last_active{};
@@ -148,6 +149,7 @@ private:
     std::uint8_t difficulty() override { return header.difficulty; }
     Sky sky() override { return {header.day_time, darken}; }
     std::optional<contracts::Generation> chunk_generation(ChunkPos chunk) override;
+    [[nodiscard]] std::uint32_t tick_target(TickList list, BlockPos pos, BlockType type);
     bool has_tick(TickList list, BlockPos pos, BlockType block) override;
     void add_tick(TickList list, BlockPos pos, BlockType block, Tick due, std::int8_t priority, std::uint32_t) override;
     bool has_block_event(const BlockEvent& e) override { return active().queued.contains(e); }
