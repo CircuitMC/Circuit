@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "config.hpp"
+#include "../src/server/density_preset.hpp"
 #include "../src/server/registries.hpp"
 #include <circuit/auth/crypto.hpp>
 #include <circuit/auth/json.hpp>
@@ -278,9 +279,12 @@ void Config::set(std::string_view key, const std::string& value) {
         floor_y = number(value, -2048, 2047);
         explicit_floor = true;
     } else if (key == "level-type") {
-        if (flat_type || value != "minecraft:flat")
-            throw std::invalid_argument("expected a single level-type=minecraft:flat");
-        flat_type = true;
+        if (flat_type || !density_preset.empty()) throw std::invalid_argument("duplicate level-type");
+        if (value == "minecraft:flat") flat_type = true;
+        else if (server::density_preset_name(value)) density_preset = value;
+        else throw std::invalid_argument("expected minecraft:flat or a custom world preset");
+    } else if (key == "generate-structures") {
+        if (value != "false") throw std::invalid_argument("structure generation is unavailable");
     } else if (key == "generator-settings") {
         if (void_preset || !flat_layers.empty()) throw std::invalid_argument("duplicate generator-settings");
         auto settings = parse_flat_settings(value);
@@ -310,6 +314,10 @@ const contracts::VersionBundle& Config::bundle() const {
                                            : contracts::BundleRegistry::select_for_simulation(version);
     if (!selected) throw std::invalid_argument("no executable rules for " + version);
     const auto& b = **selected;
+    if (!density_preset.empty() &&
+        (!server::density_preset_name(density_preset) || packs.packs.empty() || !builtin_pack.empty() ||
+         flat_type || explicit_floor || flat_features || !flat_layers.empty() || void_preset))
+        throw std::invalid_argument("custom world presets require an external pack and no generator overrides");
     if (flat_features && (packs.packs.empty() || flat_layers.empty() || flat_layers.back().block != "minecraft:dirt" ||
                           void_preset || !builtin_pack.empty()))
         throw std::invalid_argument("flat tree features require a data pack and a dirt surface");

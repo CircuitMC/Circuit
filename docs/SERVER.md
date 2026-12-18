@@ -140,7 +140,7 @@ game-rule.spawnChunkRadius=1
 | `difficulty` | `easy` | `peaceful`, `easy`, `normal` or `hard` |
 | `level-seed` | Unset | A signed integer or text for the new world. See the seed rules below. |
 | `seed`, `floor-y` | 1, −61 | New worlds retain these values across restarts. The seed is a signed 64-bit decimal integer. |
-| `level-type`, `generator-settings` | Unset | Set both for a [layered flat overworld](#layered-flat-overworld) |
+| `level-type`, `generator-settings` | Unset | Set both for a [layered flat overworld](#layered-flat-overworld) or use only a [custom preset ID](#custom-height-profiles) |
 | `game-rule.<name>` | Bundle defaults | Initial boolean or integer rule value for a new world |
 | `world-directory` | Unset | Save directory, equivalent to `--world` |
 | `autosave-ticks`, `log-sync-ticks` | 6000, 20 | Checkpoint and input-log synchronization intervals |
@@ -217,9 +217,24 @@ The [Anvil conversion API](VOID_PRESET.md) preserves this generator. The optiona
 
 ### Trees on a flat surface
 
-A layered preset with `"features":true` requires an explicit data pack, an empty structure list and a top layer of dirt. The selected biome must have exactly one vegetation feature and no other decorations. The placement uses the world surface heightmap at the column origin. Circuit accepts straight trunks of fixed or seed-dependent height, a fancy crown, simple providers for upright oak or birch logs and unmodified oak or birch leaves, and no decorators. Other placement or feature combinations fail at startup.
+A layered preset with `"features":true` requires an explicit data pack, an empty structure list and a top layer of dirt. The selected biome must have exactly one vegetation feature and no other decorations. Use a single `minecraft:heightmap` placement with `WORLD_SURFACE_WG` to root each tree at its column origin. To scatter the roots, put `{"type":"minecraft:in_square"}` immediately before the heightmap. The seed and the coordinates of the root column determine the offset, even when a neighboring column loads first. Circuit accepts straight trunks of fixed or seed-dependent height, a fancy crown, simple providers for upright oak or birch logs and unmodified oak or birch leaves, and no decorators. Other placement or feature combinations fail at startup.
 
-Each column receives its part of every touching crown, including the leaves of trees rooted in columns that have never loaded. The initial spawn is just above the crown at the origin. Leaves start with their final distance from a log. This omits the transient decay distances and scheduled leaf updates seen during initial generation on the reference servers. Generator data stays separate from edits. Use the same data pack stack on every open. The minimum trunk height is three blocks. The maximum height, including both optional increments, is 16. Set the two nonnegative integer bounds on the straight trunk placer with `height_rand_a` and `height_rand_b`. A tree has the same height whichever side of the border loads first. Native saves use server metadata version 10 for fixed trees and 11 for varying heights. Anvil conversion of these data pack worlds is unavailable.
+Each column receives its part of every touching crown, including the leaves of trees rooted in columns that have never loaded. The initial spawn is one block above the highest block at (0, 0), including leaves from a nearby tree. The saved placement policy protects existing worlds from a change in root positions. Leaves start with their final distance from a log. This omits the transient decay distances and scheduled leaf updates seen during initial generation on the reference servers. Generator data stays separate from edits. Use the same data pack stack on every open. The minimum trunk height is three blocks. The maximum height, including both optional increments, is 16. Set the two nonnegative integer bounds on the straight trunk placer with `height_rand_a` and `height_rand_b`. A tree has the same height whichever side of the border loads first. Native saves use server metadata version 10 for fixed trees and 11 for varying heights. Anvil conversion of these data pack worlds is unavailable.
+
+### Custom height profiles
+
+A data pack can define one vertical terrain profile for the entire overworld. Set `data-pack` to the directory or ZIP and use its world preset ID as `level-type`. For example, a pack defining `data/lab/worldgen/world_preset/hollow.json` can use
+
+```properties
+data-pack=packs/shelves
+level-type=lab:hollow
+generate-structures=false
+omit-pristine-columns=true
+```
+
+The preset must use a fixed plains biome and a named noise settings file. The density expression may use height gradients, arithmetic and references to other supported functions. Surface rules can change the original solid layers above and below cavities. The [test pack](../tests/support/density_pack.hpp) shows the supported fields. The same profile repeats at every X and Z. Random noise, flowing terrain fluids, carvers, vegetation and structures are outside this profile.
+
+Leave out `floor-y`, `generator-settings` and built-in experiments. On restart, keep the same pack contents and order. You can omit the preset ID once the world is saved. Circuit checks the pack fingerprint and the reconstructed layers before replaying any edits. Native saves can omit matching, untouched columns. Anvil conversion does not support this preset.
 
 ## Saves and entity IDs
 

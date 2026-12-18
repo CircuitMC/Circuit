@@ -713,10 +713,10 @@ struct Command {
 // Check the whole batch before the first identity reservation, clock
 // update or write. Decoding bytes alone does not select a rule set.
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
-    // Keep controlled cows out of the WAL until the simulation can execute the input.
-    if (const auto* cow = std::get_if<SpawnAnimal>(&command.body); cow && cow->controlled_cow) return false;
-    // The codec can retain this input before the simulation can apply it.
-    if (const auto* item = std::get_if<SpawnItem>(&command.body); item && item->no_gravity) return false;
+    if (const auto* cow = std::get_if<SpawnAnimal>(&command.body); cow && cow->controlled_cow && rules != portal_rules)
+        return false;
+    if (const auto* item = std::get_if<SpawnItem>(&command.body); item && item->no_gravity && rules != portal_rules)
+        return false;
     return !player_extension(command.body) ||
            (has_player_rules(rules) && valid_player_extension(command.body, command.dimension));
 }

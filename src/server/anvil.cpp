@@ -476,16 +476,10 @@ public:
         }
         return std::nullopt;
     }
-    // The block type a scheduled tick of block `name` refers to.
-    std::optional<BlockType> tick_type(const std::string& name) {
-        std::optional<BlockType> type;
-        if (const auto id = tables_->default_state(name)) {
-            const auto state = block(*tables_->notation(*id));
-            // Only some registry blocks have scheduled behavior to resume.
-            if (state && (!state->is(BlockType::other) || gameplay::block_ticks_scheduled(*state)))
-                type = state->type();
-        }
-        return type;
+    // Resolve the saved block name independently of the current cell.
+    std::optional<BlockState> tick_state(const std::string& name) {
+        if (const auto id = tables_->default_state(name)) return block(*tables_->notation(*id));
+        return std::nullopt;
     }
     std::optional<std::uint16_t> item(const std::string& name) const {
         const auto i = mapping_->item(name);
@@ -511,6 +505,22 @@ private:
 
 constexpr std::string_view plains = "minecraft:plains";
 constexpr std::string_view empty_biome = "minecraft:the_void";
+
+// SpawnAngle is written as a Float. Accept wider numeric tags only if
+// the number survives that conversion. Converting a Long through double
+// first can erase low bits before the Float check.
+std::optional<float> spawn_angle(const Tag& level) {
+    const auto* tag = level.find("SpawnAngle");
+    if (!tag) return 0.f;
+    const auto value = real(level, "SpawnAngle");
+    if (!value || !std::isfinite(*value) || std::abs(*value) > std::numeric_limits<float>::max())
+        return std::nullopt;
+    if (is_integral(tag->type()) && (*value >= 0x1p63 || static_cast<std::int64_t>(*value) != tag->integer()))
+        return std::nullopt;
+    const auto angle = static_cast<float>(*value);
+    if (angle != *value) return std::nullopt;
+    return angle;
+}
 
 bool valid_void_spawn(BlockPos ground, const contracts::WorldShape& world, const gameplay::VoidPreset& preset) {
     return contracts::within_border(ground) &&
@@ -734,6 +744,8 @@ public:
     }
 
     std::expected<ImportResult, std::string> run(const fs::path& source) {
+        if (options_.read_tick_targets && (!options_.entity_namespace || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
+            return std::unexpected("precise scheduled targets require v15 and a world namespace");
         if (options_.entity_namespace == entity::Uuid{} ||
             (!options_.entity_namespace && !options_.reserved_players.empty()))
             return std::unexpected("missing world namespace for persistent entity import");
@@ -1110,8 +1122,11 @@ private:
         if (!feet || *feet == INT32_MIN) return std::unexpected("level.dat: invalid SpawnY");
         if (!z) return std::unexpected("level.dat: invalid SpawnZ");
         report().spawn = {*x, *feet - 1, *z};
-        if (report().void_preset && (!valid_void_spawn(report().spawn, bundle_.world, *report().void_preset) ||
-            (level->find("SpawnAngle") && real(*level, "SpawnAngle") != 0.0)))
+        const auto angle = spawn_angle(*level);
+        if (!angle) return std::unexpected("level.dat: invalid SpawnAngle");
+        report().spawn_angle = *angle;
+        if (report().void_preset &&
+            (!valid_void_spawn(report().spawn, bundle_.world, *report().void_preset) || *angle != 0.f))
             return std::unexpected("level.dat: unsupported void spawn");
         return {};
     }
@@ -1467,6 +1482,7 @@ private:
         const auto pos = *position;
         if (contracts::chunk_of(pos) != chunk) return std::unexpected(std::format("{}: scheduled tick outside its chunk", where));
         std::optional<BlockType> type;
+        std::uint32_t target_id{};
         // Lava, a registry block, ticks as one; the water of a waterlogged
         // block ticks as the block.
         if (fluid) {
@@ -1475,22 +1491,45 @@ private:
                                                                               : std::nullopt;
             if (const auto here = block_at(pos); type == BlockType::water && here && gameplay::waterlogged_block(*here)) type = here->type();
         }
-        else type = content_.tick_type(id);
+        else if (const auto state = content_.tick_state(id)) {
+            if (!state->is(BlockType::other)) type = state->type();
+            else if (options_.read_tick_targets) {
+                const auto key = gameplay::registry_tick_target(*state);
+                if (key && gameplay::valid_tick_target(bundle_, contracts::TickList::block, {pos, BlockType::other, 0, 0, 0, key})) {
+                    type = BlockType::other;
+                    target_id = key;
+                }
+            } else if (gameplay::block_ticks_scheduled(*state)) type = BlockType::other;
+        }
         if (!type) {
             unsupported(std::format("scheduled tick of {}", id));
             return {};
         }
-        if (!fluid && *type == BlockType::other) {
-            // Check the name before a stale tick can take the current block's
-            // slot. All registry targets share one internal type at this cell.
-            auto [target, first] = registry_targets.try_emplace(pos, id);
-            if (first) {
-                // With the block gone, retain a single inert tick as before.
+        const bool leaves = !fluid && *type == BlockType::other && id.ends_with("_leaves");
+        if (!fluid && *type == BlockType::other && !target_id) {
+            // Historical records have only one coarse registry slot.
+            auto target = registry_targets.find(pos);
+            if (target == registry_targets.end()) {
                 if (const auto here = block_at(pos); here && here->is(BlockType::other))
-                    target->second = content_.block_name(*here);
+                    target = registry_targets.emplace(pos, content_.block_name(*here)).first;
+                else if (!leaves)
+                    // Preserve the single inert tick of older registry targets.
+                    // A leaf check needs the species at this cell to survive export.
+                    target = registry_targets.emplace(pos, id).first;
             }
-            if (target->second != id) {
+            if (target == registry_targets.end() || target->second != id) {
                 unsupported(std::format("stale scheduled tick of {}", id));
+                return {};
+            }
+        }
+        if (leaves || target_id) {
+            if (!bundle_.world.contains_y(pos.y)) return std::unexpected(std::format("{}: scheduled target outside the world", where));
+            const auto priority = integer(t, "p");
+            if (!std::in_range<std::int32_t>(*delay) || *delay < -static_cast<std::int64_t>(time_) ||
+                (t.find("p") && (!priority || !std::in_range<std::int8_t>(*priority))))
+                return std::unexpected(std::format("{}: invalid scheduled {} delay or priority", where, leaves ? "leaf" : "registry"));
+            if (tick_keys_.contains({static_cast<int>(contracts::TickList::block), pos, *type, target_id})) {
+                unsupported(std::format("duplicate scheduled tick of {}", id));
                 return {};
             }
         }
@@ -1499,8 +1538,8 @@ private:
         WorldDump::PendingTick p{fluid ? contracts::TickList::fluid : contracts::TickList::block,
                                  {pos, *type, due,
                                   static_cast<std::int8_t>(std::clamp<std::int64_t>(integer(t, "p").value_or(0), -128, 127)),
-                                  next_suborder_++}};
-        if (!tick_keys_.insert({static_cast<int>(p.list), pos, *type}).second) return {}; // same block and position: one tick
+                                  next_suborder_++, target_id}};
+        if (!tick_keys_.insert({static_cast<int>(p.list), pos, *type, target_id}).second) return {};
         result_.state.level(contracts::DimensionId::overworld).ticks.push_back(p);
         ++report().scheduled_ticks;
         return {};
@@ -1733,7 +1772,7 @@ private:
     std::map<BlockPos, BlockEntity> block_entities_;
     std::vector<gameplay::Entity> entities_;
     std::map<entity::Uuid, std::string> origins_;
-    std::set<std::tuple<int, BlockPos, BlockType>> tick_keys_;
+    std::set<std::tuple<int, BlockPos, BlockType, std::uint32_t>> tick_keys_;
     std::uint64_t next_suborder_{};
     std::size_t counted_chunks_{}, proto_chunks_{}, post_processing_{}, approximated_{}, created_block_entities_{};
 };
@@ -1769,6 +1808,16 @@ public:
             if (!be.valid_cooldown(bundle_.rules && contracts::has_player_rules(bundle_.rules->id)) ||
                 (be.cooldown < 0 && !at(pos).is(BlockType::hopper)))
                 return std::unexpected("invalid block entity cooldown");
+        for (const auto& [list, tick] : state_.ticks) {
+            if (tick.registry_target) {
+                if (!world_.entity_namespace || !gameplay::valid_tick_target(bundle_, list, tick) ||
+                    !contracts::within_border(tick.pos) || !bundle_.world.contains_y(tick.pos.y))
+                    return std::unexpected("invalid precise scheduled target");
+            } else if (list == contracts::TickList::block && tick.block == BlockType::other &&
+                       bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+                return std::unexpected("cannot recover the original registry name of a historical scheduled tick");
+            }
+        }
         if (!state_.block_events.empty())
             return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
         if (options_.forced_chunks.size() > ImportOptions{}.max_chunks)
@@ -1776,6 +1825,8 @@ public:
         if (auto valid = check_forced_chunks(options_.forced_chunks, bundle_.limits); !valid)
             return std::unexpected("data/chunks.dat: " + valid.error());
         // SpawnY counts from the player's feet, one block above the ground.
+        if (!std::isfinite(options_.spawn_angle) || (options_.void_preset && options_.spawn_angle != 0.f))
+            return std::unexpected("invalid SpawnAngle");
         if (options_.spawn.y == INT32_MAX) return std::unexpected("SpawnY exceeds the signed Int range");
         if (options_.void_preset) {
             if (options_.flat_biome != empty_biome || !known_biome(bundle_, options_.flat_biome) || !options_.flat_layers.empty() ||
@@ -1829,11 +1880,16 @@ private:
         std::map<ChunkPos, std::vector<const std::pair<BlockPos, BlockEntity>*>> block_entities;
         for (const auto& be : state_.block_entities) block_entities[contracts::chunk_of(be.first)].push_back(&be);
         std::map<ChunkPos, std::vector<const WorldDump::PendingTick*>> ticks;
-        for (const auto& t : state_.ticks) ticks[contracts::chunk_of(t.tick.pos)].push_back(&t);
         std::map<ChunkPos, std::vector<const gameplay::Entity*>> entities;
         std::set<ChunkPos> terrain;
         for (const auto& c : state_.chunks)
             if (!terrain.insert(c.pos).second) return std::unexpected("duplicate terrain column");
+        for (const auto& entry : state_.ticks) {
+            const auto owner = contracts::chunk_of(entry.tick.pos);
+            if (entry.tick.registry_target && !terrain.contains(owner))
+                return std::unexpected("scheduled target without its column");
+            ticks[owner].push_back(&entry);
+        }
         std::set<contracts::EntityId> ids;
         auto counted = terrain.size();
         for (const auto& e : state_.entities) {
@@ -2038,20 +2094,39 @@ private:
         }
         root.set("block_entities", std::move(bes));
         auto block_ticks = Tag::list(TagType::compound), fluid_ticks = Tag::list(TagType::compound);
+        std::set<std::pair<BlockPos, std::uint32_t>> checked_ticks;
         for (const auto* t : ticks) {
             auto tag = Tag::compound();
             const bool fluid = t->list == contracts::TickList::fluid;
-            // A block tick names the block at its position (the kind of
-            // button, the falling block); one whose block is gone names its
-            // type, unless that is a block without rules of its own, which
-            // a stale tick leaves alone.
+            // A precise key survives removal or replacement. Only coarse
+            // records still depend on the block at the position.
             const auto here = at(t->tick.pos);
-            if (!fluid && here.type() != t->tick.block && t->tick.block == BlockType::other) continue;
+            const auto key = t->tick.registry_target;
+            if (!key && !fluid && here.type() != t->tick.block && t->tick.block == BlockType::other) continue;
             const bool lava = t->tick.block == BlockType::other && gameplay::is_lava(here);
             const bool source = lava ? gameplay::is_lava_source(here)
                                      : !here.is(BlockType::water) || (here.level() == 0 && !here.flag()); // a waterlogged block holds a source
-            tag.set("i", Tag::string(fluid ? (lava ? (source ? "minecraft:lava" : "minecraft:flowing_lava") : (source ? "minecraft:water" : "minecraft:flowing_water"))
-                                           : content_.block_name(here.type() == t->tick.block ? here : BlockState::of(t->tick.block))));
+            if (fluid) {
+                tag.set("i", Tag::string(lava ? (source ? "minecraft:lava" : "minecraft:flowing_lava")
+                                              : (source ? "minecraft:water" : "minecraft:flowing_water")));
+            } else {
+                const auto name = content_.block_name(key ? BlockState::registered(key)
+                    : here.type() == t->tick.block ? here : BlockState::of(t->tick.block));
+                const bool leaves = name.ends_with("_leaves");
+                if (leaves || key) {
+                    const auto due = t->tick.due;
+                    if ((due > clock && due - clock > INT32_MAX) ||
+                        (due < clock && clock - due > static_cast<contracts::Tick>(INT32_MAX) + 1)) {
+                        ++refused_[leaves ? "scheduled leaf delay outside the signed Int range" : "registry tick delay overflow"];
+                        continue;
+                    }
+                    if (!checked_ticks.emplace(t->tick.pos, key).second) {
+                        ++refused_[leaves ? "duplicate scheduled leaf tick" : "duplicate scheduled registry tick"];
+                        continue;
+                    }
+                }
+                tag.set("i", Tag::string(name));
+            }
             tag.set("p", Tag::int_(t->tick.priority));
             tag.set("t", Tag::int_(static_cast<std::int32_t>(t->tick.due - clock)));
             tag.set("x", Tag::int_(t->tick.pos.x));
@@ -2423,7 +2498,7 @@ private:
         data.set("SpawnX", Tag::int_(options_.spawn.x));
         data.set("SpawnY", Tag::int_(options_.spawn.y + 1));
         data.set("SpawnZ", Tag::int_(options_.spawn.z));
-        data.set("SpawnAngle", Tag::float_(0.0f));
+        data.set("SpawnAngle", Tag::float_(options_.spawn_angle));
         auto packs = Tag::compound();
         const auto experiment = report_.experiment ? std::string_view(report_.experiment->name) : std::string_view{};
         packs.set("Enabled", pack_list(experiment, true));

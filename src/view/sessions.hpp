@@ -21,7 +21,7 @@ struct AvatarView;
 namespace ignition { struct Groups; }
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
                                             std::optional<std::uint8_t> difficulty = {}, bool include_seed = false,
-                                            bool include_targets = false);
+                                            bool include_targets = false, bool include_scores = false);
 
 // Overworld play sessions owned by the simulation thread. The caller owns
 // the command queue, chooses when to advance, and flushes the outbox.
@@ -69,6 +69,7 @@ public:
         // Supply even an empty description for current server sessions.
         // Embedded hosts and original wire recordings can omit it.
         std::optional<std::string> motd{};
+        float spawn_angle{};
     };
 
     struct Ticking {

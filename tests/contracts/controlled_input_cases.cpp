@@ -37,8 +37,8 @@ CIRCUIT_TEST("controlled cows use a separate tag and old animal commands retain 
         const auto& current = **BundleRegistry::select_for_replay(id, portal_rules);
         const ReplayLog new_world{id, std::string(portal_rules), 41, {active}, std::string(current.rules->block_registry)};
         require(decode_replay(encode_replay(new_world).value()) == new_world, "the v15 codec retains the new input");
-        require(!supports_extensions(active.commands, portal_rules) && !check_replay_rules(new_world, current),
-                "execution remains unavailable until the simulation can handle a controlled cow");
+        require(supports_extensions(active.commands, portal_rules) && check_replay_rules(new_world, current),
+                "the explicit cow input can run in the matching history");
         require(supports_extensions(old.commands, portal_rules), "the previous cow command keeps its behavior");
     }
 }

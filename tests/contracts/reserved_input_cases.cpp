@@ -330,14 +330,15 @@ CIRCUIT_TEST("gravity-free item records share the command layout without changin
     }
 }
 
-CIRCUIT_TEST("gravity-free summons are recordable before gameplay activation but cannot run") {
+CIRCUIT_TEST("gravity-free item summons require the exact portal rules for execution") {
     const SpawnItem item{{}, {}, {1, 1}, 0, 0, true, true};
     const TickInput input{1, {{1, item}}};
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
         const ReplayLog log{id, std::string(portal_rules), 17, {input}, std::string(bundle.rules->block_registry)};
-        require(decode_replay(encode_replay(log).value()) == log && !supports_extensions(input.commands, portal_rules) &&
-                check_replay_rules(log, bundle) == std::unexpected(ErrorCode::unsupported), "inactive execution guard");
+        require(decode_replay(encode_replay(log).value()) == log, "explicit gravity flag round trip");
+        require(supports_extensions(input.commands, portal_rules) && check_replay_rules(log, bundle).has_value() &&
+                !supports_extensions(input.commands, "circuit-reference-rules-v15-extra"), "only the exact rule ID");
     }
 }
 

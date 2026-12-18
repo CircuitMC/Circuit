@@ -6,6 +6,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/game_data.hpp>
+#include <circuit/gameplay/scoreboard.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <array>
 #include <cstdint>
@@ -131,11 +132,23 @@ struct CommandSlot {
     bool operator==(const CommandSlot&) const = default;
 };
 
+// Ordered outcomes, including silent record creation on division errors.
+// A successful scalar write returns its new value. For a binary operation
+// the source may also change or be created, so preserve its final value.
+struct ScoreUpdate {
+    std::uint64_t admission;
+    contracts::ScoreMutation command;
+    gameplay::ScoreResult result;
+    std::optional<std::int32_t> source{};
+    bool operator==(const ScoreUpdate&) const = default;
+};
+
 struct CommandPrefix {
     contracts::Tick target;
     std::uint64_t first_root;
     std::vector<contracts::TraceRecord> events;
     std::vector<CommandSlot> slots; // unique, ordered by player and slot
+    std::vector<ScoreUpdate> scores{};
     bool operator==(const CommandPrefix&) const = default;
 };
 
@@ -179,6 +192,10 @@ public:
     // from it continues exactly as this one would.
     [[nodiscard]] virtual gameplay::WorldDump dump() const = 0;
     [[nodiscard]] virtual Globals globals() const = 0;
+    // The snapshot owns its contents. The receipt span expires at the
+    // next prefix, advance or engine destruction.
+    [[nodiscard]] virtual gameplay::ScoreSnapshot score_snapshot() const { return {}; }
+    [[nodiscard]] virtual std::span<const ScoreUpdate> score_updates() const { return {}; }
     // A missing map returns nullptr. The pointer is valid until the next
     // advance or the destruction of this engine.
     [[nodiscard]] virtual const gameplay::MapData* map(std::int32_t id) const = 0;

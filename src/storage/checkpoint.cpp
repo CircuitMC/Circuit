@@ -26,6 +26,8 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
+// 65: return from the End, requires 62 and v15;
+// 64: item gravity, requires v15;
 // 63: per-cow activity and courtship, requires 58;
 // 62: pending portal action and cooldown per item, plus a reserved generation flag;
 // 61: forced growth and optional love cause per stationary animal, requires 58;
@@ -215,6 +217,10 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool tick_targets = base == detail::tick_targets_format;
+    if (tick_targets) base = r.i32().value_or(0);
+    const bool item_return = base == detail::item_return_format;
+    if (item_return) base = r.i32().value_or(0);
     const bool item_no_gravity = base == detail::item_no_gravity_format;
     if (item_no_gravity) base = r.i32().value_or(0);
     const bool cow_activity = base == detail::cow_activity_format;
@@ -233,10 +239,13 @@ detail::CheckpointFormat read_format(Reader& r) {
     if (sparse) base = r.i32().value_or(0);
     const bool rotations = base == detail::rotation_format;
     if (rotations) base = r.i32().value_or(0);
-    return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding, item_portals, cow_activity, item_no_gravity};
+    return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding,
+            item_portals, cow_activity, item_no_gravity, item_return, tick_targets};
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.tick_targets) w.i32(detail::tick_targets_format);
+    if (format.item_return) w.i32(detail::item_return_format);
     if (format.item_no_gravity) w.i32(detail::item_no_gravity_format);
     if (format.cow_activity) w.i32(detail::cow_activity_format);
     if (format.item_portals) w.i32(detail::item_portals_format);
@@ -268,6 +277,7 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
         format.summoned_items |= e.item().command_summon;
         format.item_portals |= e.item().portal.active();
         format.item_no_gravity |= e.item().no_gravity;
+        format.item_return |= e.item().portal.returning;
     } else if (gameplay::animal_species(e.kind)) {
         format.animals = true;
         format.feeding |= e.animal().has_feeding_data();
@@ -275,7 +285,65 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
     }
 }
 
-Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDump& level) {
+// A coarse key reserves the entire old slot. Precise jobs may share a
+// position only with different precise targets. The live cell is not
+// consulted here because the original block may already have been removed.
+Status observe_targets(detail::CheckpointFormat& format, const gameplay::LevelDump& level, const Checkpoint* checkpoint) {
+    const auto precise = [](const auto& entry) { return entry.tick.registry_target != 0; };
+    if (!std::ranges::any_of(level.ticks, precise)) return {};
+    if (format.base != detail::player_format || !contracts::valid_dimension(static_cast<std::uint8_t>(level.dimension)))
+        return std::unexpected("invalid registry tick format or dimension");
+    format.tick_targets = true;
+    const contracts::VersionBundle* bundle{};
+    if (checkpoint) {
+        const auto selected = contracts::BundleRegistry::select_for_replay(checkpoint->bundle_id, checkpoint->rules_id);
+        if (!selected || checkpoint->rules_id != contracts::portal_rules || !checkpoint->state.entity_namespace)
+            return std::unexpected("registry ticks require v15 with persistent identities");
+        bundle = *selected;
+    }
+    const auto allowed = [&](const auto& job) {
+        if (bundle) return gameplay::valid_tick_target(*bundle, job.list, job.tick);
+        // Detached columns know the base but not the selected release.
+        // Assembly checks the precise release before accepting a snapshot.
+        for (const auto& candidate : contracts::BundleRegistry::candidates()) {
+            const auto rules = contracts::BundleRegistry::select_for_replay(candidate.id, contracts::portal_rules);
+            if (rules && gameplay::valid_tick_target(**rules, job.list, job.tick)) return true;
+        }
+        return false;
+    };
+    std::vector<std::pair<contracts::BlockPos, std::uint32_t>> keys;
+    std::set<std::uint32_t> checked;
+    std::set<contracts::ChunkPos> required;
+    for (const auto& job : level.ticks) {
+        const auto& t = job.tick;
+        if (job.list != contracts::TickList::block || t.block != gameplay::BlockType::other) {
+            if (t.registry_target) return std::unexpected("registry target on a typed or fluid tick");
+            continue;
+        }
+        keys.emplace_back(t.pos, t.registry_target);
+        if (!t.registry_target) continue;
+        if (checked.insert(t.registry_target).second && !allowed(job))
+            return std::unexpected("invalid registry tick target");
+        if (!contracts::within_border(t.pos) || (bundle && !bundle->shape(level.dimension).contains_y(t.pos.y)))
+            return std::unexpected("registry tick outside the world");
+        required.insert(chunk_of(t.pos));
+    }
+    std::ranges::sort(keys);
+    for (std::size_t i = 1; i < keys.size(); ++i) {
+        const auto& [pos, target] = keys[i - 1];
+        if (keys[i].first == pos && (!target || keys[i].second == target))
+            return std::unexpected("duplicate or ambiguous registry tick key");
+    }
+    for (const auto& chunk : level.chunks) {
+        required.erase(chunk.pos);
+        if (required.empty()) break;
+    }
+    if (!required.empty()) return std::unexpected("registry tick without its column");
+    return {};
+}
+
+Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDump& level, const Checkpoint* checkpoint = nullptr) {
+    if (auto ok = observe_targets(format, level, checkpoint); !ok) return ok;
     for (const auto& [pos, be] : level.block_entities) {
         if (!be.valid_cooldown(format.base == detail::player_format)) return std::unexpected("invalid block entity cooldown");
         format.pending_hoppers |= be.cooldown < 0;
@@ -284,6 +352,8 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.tick_targets != expected.tick_targets) return std::unexpected("inconsistent registry tick marker");
+    if (actual.item_return != expected.item_return) return std::unexpected("inconsistent item return marker");
     if (actual.item_no_gravity != expected.item_no_gravity) return std::unexpected("inconsistent item gravity marker");
     if (actual.cow_activity != expected.cow_activity) return std::unexpected("inconsistent cow activity marker");
     if (actual.item_portals != expected.item_portals) return std::unexpected("inconsistent item portal marker");
@@ -300,8 +370,7 @@ Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat e
 bool valid_portal_item(const gameplay::Entity& e, contracts::DimensionId level) {
     if (!e.id.value || e.uuid == entity::Uuid{}) return false;
     if (!e.has_item_portal_state()) return true;
-    return !gameplay::entity_payload_fault(e) && (level == contracts::DimensionId::overworld ||
-           (level == contracts::DimensionId::the_end && !e.item().portal.pending));
+    return !gameplay::entity_payload_fault(e) && e.item().portal.accepts(level);
 }
 
 bool valid_gravity_item(const gameplay::Entity& e) {
@@ -346,6 +415,8 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (e.has_cow_activity() &&
                 (c.rules_id != contracts::portal_rules || level.dimension != contracts::DimensionId::overworld))
                 return std::unexpected("active cow outside supported history");
+            if (e.has_item_portal_state() && e.item().portal.returning && c.rules_id != contracts::portal_rules)
+                return std::unexpected("item return requires a matching rule set");
             if (e.has_item_portal_state() && !valid_portal_item(e, level.dimension))
                 return std::unexpected("invalid item portal state");
             if (!e.supports_item_origin(**bundle))
@@ -409,6 +480,10 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
         } else if (fields.item_no_gravity) {
             throw std::invalid_argument("unmarked item gravity state");
         }
+        if (format.item_return && e.kind == gameplay::EntityKind::item)
+            w.boolean(fields.item_portal.returning);
+        else if (fields.item_portal.returning)
+            throw std::invalid_argument("unmarked item return");
         if (fields.animal) {
             if (!format.animals || !format.valid() || gameplay::entity_payload_fault(e))
                 throw std::invalid_argument("invalid stationary animal encoding");
@@ -436,13 +511,17 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
     }
 }
 
-void encode_ticks(Writer& w, const gameplay::LevelDump& l) {
+void encode_ticks(Writer& w, const gameplay::LevelDump& l, detail::CheckpointFormat format) {
     w.varint(static_cast<std::int32_t>(l.ticks.size()));
     for (const auto& t : l.ticks) {
         w.u8(static_cast<std::uint8_t>(t.list));
         pos(w, t.tick.pos);
         w.u8(static_cast<std::uint8_t>(t.tick.block)).varlong(static_cast<std::int64_t>(t.tick.due)).i8(t.tick.priority);
         w.varlong(static_cast<std::int64_t>(t.tick.suborder));
+        if (format.tick_targets && t.list == contracts::TickList::block && t.tick.block == gameplay::BlockType::other)
+            w.varint(static_cast<std::int32_t>(t.tick.registry_target));
+        else if (t.tick.registry_target)
+            throw std::invalid_argument("unmarked registry tick target");
     }
 }
 
@@ -481,7 +560,7 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, detail::CheckpointFor
     encode_chunks(w, l, blocks);
     encode_block_entities(w, l, format);
     encode_entities(w, l, format);
-    encode_ticks(w, l);
+    encode_ticks(w, l, format);
     encode_block_events(w, l);
     encode_turn_offs(w, l);
 }
@@ -506,6 +585,10 @@ void encode_avatar(Writer& w, const gameplay::PlayerAvatar& a) {
 // and extras. `blocks(level, i)` gives the sections of column i of a level.
 template <class Blocks>
 void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format, Blocks blocks) {
+    if (format.tick_targets && (!format.valid() || c.rules_id != contracts::portal_rules))
+        throw std::invalid_argument("invalid registry tick format");
+    if (format.item_return && (!format.valid() || c.rules_id != contracts::portal_rules))
+        throw std::invalid_argument("invalid item return format");
     if (format.item_no_gravity && c.rules_id != contracts::portal_rules)
         throw std::invalid_argument("item gravity requires a matching rule set");
     const bool players = contracts::has_player_rules(c.rules_id);
@@ -595,6 +678,8 @@ struct BodyReader {
     bool item_portals{};
     bool cow_activity{};
     bool item_no_gravity{};
+    bool item_return{};
+    bool tick_targets{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -938,6 +1023,8 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
             (!b.get(b.r.boolean(), fields.item_portal.pending) || !b.get(b.r.i32(), fields.item_portal.cooldown))) return false;
         if (b.item_no_gravity && tag == gameplay::EntityKind::item && !b.get(b.r.boolean(), fields.item_no_gravity))
             return false;
+        if (b.item_return && tag == gameplay::EntityKind::item && !b.get(b.r.boolean(), fields.item_portal.returning))
+            return false;
         if (gameplay::animal_species(tag)) {
             if (!b.animals) {
                 b.error = "unmarked stationary animal";
@@ -1022,6 +1109,15 @@ bool decode_ticks(BodyReader& b, gameplay::LevelDump& s) {
         }
         t.list = static_cast<contracts::TickList>(list);
         t.tick.block = static_cast<gameplay::BlockType>(block);
+        if (b.tick_targets && t.list == contracts::TickList::block && t.tick.block == gameplay::BlockType::other) {
+            const auto before = b.r.remaining();
+            std::int32_t target{};
+            if (!b.get(b.r.varint(), target) || target < 0 || before - b.r.remaining() != protocol::varint_size(target)) {
+                b.error = "invalid registry tick encoding";
+                return false;
+            }
+            t.tick.registry_target = static_cast<std::uint32_t>(target);
+        }
         s.ticks.push_back(t);
     }
     return true;
@@ -1426,7 +1522,7 @@ std::vector<std::byte> detail::encode_column(const gameplay::LevelDump& column, 
     });
     field("block_entities", [layout](Writer& w, const gameplay::LevelDump& c) { encode_block_entities(w, c, layout); });
     field("entities", [layout](Writer& w, const gameplay::LevelDump& c) { encode_entities(w, c, layout); });
-    field("ticks", encode_ticks);
+    field("ticks", [layout](Writer& w, const gameplay::LevelDump& c) { encode_ticks(w, c, layout); });
     field("torch_turn_offs", encode_turn_offs);
     return record.take();
 }
@@ -1455,7 +1551,7 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
         const auto payload = r.raw(*size);
         if (!payload) return std::unexpected("truncated column field");
         BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers,
-                     layout.feeding, layout.item_portals, layout.cow_activity, layout.item_no_gravity};
+                     layout.feeding, layout.item_portals, layout.cow_activity, layout.item_no_gravity, layout.item_return, layout.tick_targets};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
@@ -1519,7 +1615,7 @@ static std::expected<CheckpointFormat, std::string> select_format(const Checkpoi
     const auto base = contracts::has_player_rules(c.rules_id) ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
     CheckpointFormat format{base};
     for (const auto& level : c.state.levels) {
-        if (auto ok = observe_timers(format, level); !ok) return std::unexpected(ok.error());
+        if (auto ok = observe_timers(format, level, &c); !ok) return std::unexpected(ok.error());
         format.sparse_sequences |= has_sparse_sequences(level);
         for (const auto& e : level.entities) {
             if (!e.matches_kind()) return std::unexpected("entity state of another kind");
@@ -1550,12 +1646,16 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
     if (format.sparse_sequences && !sparse) return std::unexpected("redundant sparse sequence marker");
     CheckpointFormat actual{format.base};
     for (const auto& level : c.state.levels) {
-        if (auto ok = observe_timers(actual, level); !ok) return ok;
+        if (auto ok = observe_timers(actual, level, &c); !ok) {
+            if (unsupported && actual.tick_targets) *unsupported = true;
+            return ok;
+        }
         for (const auto& e : level.entities) observe(actual, e);
     }
     if (unsupported && ((actual.pending_hoppers && !format.pending_hoppers) || (actual.feeding && !format.feeding) ||
                         actual.item_portals != format.item_portals || actual.cow_activity != format.cow_activity ||
-                        actual.item_no_gravity != format.item_no_gravity))
+                        actual.item_no_gravity != format.item_no_gravity || actual.item_return != format.item_return ||
+                        actual.tick_targets != format.tick_targets))
         *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
     if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity)
@@ -1649,7 +1749,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     const auto format = read_format(r);
     // A sealed extension with unknown semantics must not authorize recovery
     // from an older generation that cannot represent the new state.
-    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity)) *unsupported = true;
+    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.item_return || format.tick_targets))
+        *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
     const auto bundle = r.string(64), rules = r.string(128);
@@ -1672,6 +1773,10 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     c.seed = static_cast<std::uint64_t>(*seed);
     auto body = protocol::inflate_exact(r.rest(), static_cast<std::size_t>(*raw_size));
     if (!body) return std::unexpected("checkpoint body does not inflate");
+    if (format.tick_targets && c.rules_id != contracts::portal_rules)
+        return std::unexpected("registry tick targets require a matching rule set");
+    if (format.item_return && c.rules_id != contracts::portal_rules)
+        return std::unexpected("item return requires a matching rule set");
     if (format.item_no_gravity && c.rules_id != contracts::portal_rules)
         return std::unexpected("item gravity requires a matching rule set");
     if (format.cow_activity && c.rules_id != contracts::portal_rules)
@@ -1679,7 +1784,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (format.extended() && !extension_rules(c, format.base))
         return std::unexpected("extended checkpoint format does not match the world rules");
     BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers,
-                 format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity};
+                 format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity, format.item_return, format.tick_targets};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
@@ -1692,7 +1797,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (c.state.entity_namespace) {
         if (const auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
     }
-    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity)) *unsupported = false;
+    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.tick_targets)) *unsupported = false;
     return c;
 }
 

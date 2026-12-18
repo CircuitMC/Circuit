@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "animal_internal.hpp"
+#include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/equipment.hpp>
@@ -122,6 +123,8 @@ Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
+    if (c.no_gravity && (!c.command_summon || ctx.bundle().rules->id != contracts::portal_rules))
+        return std::unexpected(ErrorCode::invalid_argument);
     // The position is checked before it is narrowed to a block.
     if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
         return std::unexpected(ErrorCode::out_of_bounds);
@@ -138,6 +141,7 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
         e.item().pickup_delay = c.pickup_delay;
         e.item().age = c.age;
         e.item().command_summon = c.command_summon;
+        e.item().no_gravity = c.no_gravity;
         if (c.command_summon && ctx.bundle().protocol == 769) e.item().health = 0;
         detail::record_spawn(ctx, ctx.spawn_entity(e), e);
     };
@@ -150,10 +154,19 @@ Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
     const auto kind = animal_kind(c.species);
     if (!kind || !contracts::valid_animal(c.species, c.egg_lay_time.has_value()))
         return std::unexpected(ErrorCode::invalid_argument);
+    if (c.controlled_cow) {
+        if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.final_ids() ||
+            !contracts::valid_player_extension(c, ctx.dimension()))
+            return std::unexpected(ErrorCode::invalid_argument);
+        if (!ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
+    }
     return [&ctx, c, kind = *kind] {
         Entity e{kind};
         e.position = c.position;
-        e.animal() = {{c.age, c.in_love, c.egg_lay_time, true}, true};
+        auto& payload = e.animal();
+        payload.timers = {c.age, c.in_love, c.egg_lay_time, !c.controlled_cow};
+        payload.no_gravity = true;
+        if (c.controlled_cow) payload.activity.origin = animal::CowOrigin::controlled;
         detail::record_spawn(ctx, ctx.spawn_entity(e), e);
     };
 }
@@ -289,8 +302,8 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
     const auto pose = poses->get(c.player).pose.id();
     if (pose != 0 && pose != 5) return std::unexpected(ErrorCode::unsupported);
     const auto* animal = ctx.peek_entity(c.target);
-    if (!animal || animal->returns || !animal_species(animal->kind) || !animal->animal().no_gravity ||
-        !animal->animal().timers.no_ai) return std::unexpected(ErrorCode::not_usable);
+    if (!animal || !can_contact_animal(*animal, ctx.bundle().rules->id, ctx.dimension()))
+        return std::unexpected(ErrorCode::not_usable);
     const bool adult_cow = animal->kind == EntityKind::cow && animal->animal().timers.age >= 0;
     if (requested == AnimalAction::milk && !adult_cow) return std::unexpected(ErrorCode::not_usable);
     if (auto ok = check_loaded(ctx, contracts::block_of(animal->position)); !ok) return std::unexpected(ok.error());

@@ -285,7 +285,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     }
     auto result = decode_header(*header, {}, false, &unsupported);
     if (!result) return std::unexpected(result.error());
-    unsupported = shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity;
+    unsupported = shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets;
     auto& state = result->state;
     std::optional<FlatRows> rows;
     std::vector<LevelDump::Chunk> compact;

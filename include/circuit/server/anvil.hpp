@@ -63,6 +63,9 @@ struct ImportOptions {
     // Also require read_empty_flat. Older consumers may only know how
     // to retain an empty generator without its optional start platform.
     bool read_void_platform{};
+    // Preserve named registry block jobs even after a replacement. Requires
+    // the v15 rules and a persistent namespace for the destination.
+    bool read_tick_targets{};
 };
 
 // Reported only by explicit single-experiment conversion. A report
@@ -93,6 +96,7 @@ struct ImportReport {
     std::optional<ExperimentIdentity> experiment{};
     // When present, no floor is implied by an empty layer vector.
     std::optional<gameplay::VoidPreset> void_preset{};
+    float spawn_angle{}; // degrees, independent of the spawn block
 };
 
 struct ImportResult {
@@ -124,6 +128,7 @@ struct ExportOptions {
     std::string flat_biome{"minecraft:plains"};
     // With no layers, minecraft:the_void and spawn.y one below min_y.
     std::optional<gameplay::VoidPreset> void_preset{};
+    float spawn_angle{}; // degrees, independent of the spawn block
 };
 
 struct ExportReport {

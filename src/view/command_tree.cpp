@@ -11,7 +11,7 @@ namespace {
 // The later parser IDs shift by one between these protocols.
 enum class Parser : std::int32_t {
     literal = -1, boolean = 0, integer = 3, entity = 6, position = 8, column = 9, vector = 10, block = 12,
-    rotation = 28, anchor = 37, mode = 41, time = 42
+    objective = 23, rotation = 28, scoreboard_slot = 29, anchor = 37, mode = 41, time = 42
 };
 
 struct Node {
@@ -30,7 +30,7 @@ struct Node {
         if (!name.empty()) out.string(name);
         if (parser == Parser::literal) return;
         const auto id = static_cast<std::int32_t>(parser);
-        out.varint(id + (modern && parser >= Parser::rotation ? 1 : 0));
+        out.varint(id + (modern && parser >= Parser::objective ? 1 : 0));
         if (parser == Parser::entity) out.u8(entity_flags);
         if (parser == Parser::time) out.i32(range.min);
         if (parser == Parser::integer) {
@@ -44,7 +44,7 @@ struct Node {
 } // namespace
 
 net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optional<std::uint8_t> difficulty,
-                              bool include_seed, bool include_targets) {
+                              bool include_seed, bool include_targets, bool include_scores) {
     const auto* ids = protocol::PacketIds::for_protocol(bundle.protocol);
     if (!ids) throw std::invalid_argument("unknown protocol for local command tree");
     const bool modern = bundle.protocol == 772;
@@ -71,12 +71,14 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     // The version schema already lists rules in declaration order.
     const bool placement = bundle.rules && contracts::has_player_rules(bundle.rules->id);
     const bool targets = placement && include_targets;
+    const bool scores = include_scores && bundle.rules && bundle.rules->id == contracts::portal_rules;
     const auto settings = difficulty ? add(0, "difficulty", true) : 0;
     const auto fill = placement ? add(0, "fill") : 0;
     const auto force = add(0, "forceload");
     const auto mode = targets ? add(0, "gamemode") : 0;
     const auto rule = add(0, "gamerule");
     const auto rotate = targets ? add(0, "rotate") : 0;
+    const auto scoreboard = scores ? add(0, "scoreboard") : 0;
     if (placement && include_seed) add(0, "seed", true);
     const auto setblock = placement ? add(0, "setblock") : 0;
     const auto teleport = targets ? add(0, "teleport") : 0;
@@ -87,6 +89,9 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     }
     const auto time = add(0, "time");
     const auto weather = add(0, "weather");
+    // In 769 the objectives list leaf was already declared outside this projection.
+    const auto shared_list = static_cast<std::int32_t>(nodes.size());
+    if (scores && !modern) nodes.push_back({"list", 5});
     if (difficulty)
         for (auto name : difficulty_names) add(settings, name, true);
     const auto first = placement ? add(fill, "from", false, Parser::position) : 0;
@@ -103,6 +108,8 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     const auto shared = static_cast<std::int32_t>(nodes.size());
     if (!modern) nodes.push_back({"value", 6, Parser::integer});
     const auto rotate_target = targets ? entity(rotate, "target", false, single) : 0;
+    const auto objectives = scores ? add(scoreboard, "objectives") : 0;
+    const auto holders = scores ? add(scoreboard, "players") : 0;
     const auto pos = placement ? add(setblock, "pos", false, Parser::position) : 0;
     std::int32_t who{};
     if (targets) {
@@ -138,6 +145,15 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
         add(rotate_target, "rotation", true, Parser::rotation);
         rotate_facing = add(rotate_target, "facing");
     }
+    std::int32_t modify{}, drop{}, display{};
+    if (scores) {
+        if (modern) add(objectives, "list", true);
+        else nodes[objectives].children.push_back(shared_list);
+        modify = add(objectives, "modify");
+        drop = add(objectives, "remove");
+        display = add(objectives, "setdisplay");
+        add(holders, "list", true);
+    }
     if (placement) add(pos, "block", true, Parser::block);
     if (targets) {
         location = add(who, "location", true, Parser::vector);
@@ -159,15 +175,37 @@ net::Bytes local_command_tree(const contracts::VersionBundle& bundle, std::optio
     if (placement) add(last, "block", true, Parser::block);
     add(from, "to", true, Parser::column);
     add(clear_from, "to", true, Parser::column);
+    // Project in declaration order even when only one of the two
+    // command groups is enabled. These depths interleave on both releases.
+    std::int32_t subject{}, modify_target{}, slot{}, look{}, facing{}, render{}, destination{};
     if (targets) {
-        const auto subject = add(rotate_facing, "entity");
+        subject = add(rotate_facing, "entity");
         add(rotate_facing, "facingLocation", true, Parser::vector);
+    }
+    if (scores) {
+        modify_target = add(modify, "objective", false, Parser::objective);
+        add(drop, "objective", true, Parser::objective);
+        slot = add(display, "slot", true, Parser::scoreboard_slot);
+    }
+    if (targets) {
         add(location, "rotation", true, Parser::rotation);
-        const auto facing = add(location, "facing");
-        const auto look = entity(subject, "facingEntity", true, single);
-        const auto destination = add(facing, "entity");
+        facing = add(location, "facing");
+        look = entity(subject, "facingEntity", true, single);
+    }
+    if (scores) {
+        render = add(modify_target, "rendertype");
+        add(slot, "objective", true, Parser::objective);
+    }
+    if (targets) {
+        destination = add(facing, "entity");
         add(facing, "facingLocation", true, Parser::vector);
         add(look, "facingAnchor", true, Parser::anchor);
+    }
+    if (scores) {
+        add(render, "integer", true);
+        add(render, "hearts", true);
+    }
+    if (targets) {
         const auto destination_player = entity(destination, "facingEntity", true, single);
         add(destination_player, "facingAnchor", true, Parser::anchor);
     }

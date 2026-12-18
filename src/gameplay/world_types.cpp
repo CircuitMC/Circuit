@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/world_types.hpp>
 #include "cow_breeding.hpp"
+#include "internal.hpp"
+#include <circuit/gameplay/block_registry.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <cmath>
@@ -12,6 +14,29 @@
 
 namespace circuit::gameplay {
 using contracts::ErrorCode;
+
+std::uint32_t registry_tick_target(BlockState state) noexcept {
+    if (!state.is(BlockType::other)) return 0;
+    const auto block = registry::block_of(state.registry_state());
+    return block ? registry::block(*block).default_state : 0;
+}
+
+bool matches_tick_target(const ScheduledTick& tick, BlockState state) noexcept {
+    return state.is(tick.block) && (!tick.registry_target || tick.registry_target == registry_tick_target(state));
+}
+
+bool valid_tick_target(const contracts::VersionBundle& bundle, TickList list, const ScheduledTick& tick) {
+    if (!tick.registry_target) return true;
+    if (list != TickList::block || tick.block != BlockType::other || !bundle.rules || bundle.rules->id != contracts::portal_rules)
+        return false;
+    const auto block = registry::block_of(tick.registry_target);
+    if (!block || registry::block(*block).default_state != tick.registry_target) return false;
+    const auto name = registry::game_name(*block);
+    if (registry::find_block(bundle.schema.content_release, name) != block) return false;
+    const auto state = BlockState::registered(tick.registry_target);
+    return block_ticks_scheduled(state) || detail::is_pointed_dripstone(state) || detail::is_cauldron(state)
+        || (name.ends_with("eyeblossom") && detail::is_growing_plant(state));
+}
 
 // Snapshots assembled from columns need not yet be in position order.
 bool LevelDump::pending_hoppers_have_blocks() const {
@@ -232,6 +257,7 @@ std::string text(const Entity& e) {
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
     if (fields.command_summon) result += " command_summon";
     if (fields.item_no_gravity) result += " item_no_gravity";
+    if (fields.item_portal.returning) result += " portal_return";
     if (fields.item_portal.active())
         result += std::format(" portal_pending={} portal_cooldown={}", fields.item_portal.pending, fields.item_portal.cooldown);
     if (fields.animal) {
@@ -248,8 +274,10 @@ std::string text(const Entity& e) {
     return result;
 }
 std::string text(const LevelDump::PendingTick& t) {
-    return std::format("tick list={} {} block={} due={} priority={} suborder={}", static_cast<int>(t.list),
-                       pos_text(t.tick.pos), static_cast<int>(t.tick.block), t.tick.due, t.tick.priority, t.tick.suborder);
+    auto result = std::format("tick list={} {} block={} due={} priority={} suborder={}", static_cast<int>(t.list),
+                              pos_text(t.tick.pos), static_cast<int>(t.tick.block), t.tick.due, t.tick.priority, t.tick.suborder);
+    if (t.tick.registry_target) result += std::format(" target={}", t.tick.registry_target);
+    return result;
 }
 std::string text(const BlockEvent& e) {
     return std::format("block_event {} block={} event={} param={}", pos_text(e.pos), static_cast<int>(e.block), e.event, e.param);
@@ -495,7 +523,10 @@ std::uint64_t digest(const WorldDump& d) {
                 // The second all-ones word cannot be a finite angle pair or an origin flag.
                 h.add(UINT64_MAX);
                 h.add(UINT64_MAX);
-                h.add((static_cast<std::uint64_t>(fields.item_portal.cooldown) << 1) | fields.item_portal.pending);
+                // Prior records used at most 32 bits. Retain those digest
+                // words and distinguish a return from the legacy direction.
+                h.add((static_cast<std::uint64_t>(fields.item_portal.returning) << 32) |
+                      (static_cast<std::uint64_t>(fields.item_portal.cooldown) << 1) | fields.item_portal.pending);
             }
             if (fields.animal) {
                 const auto& t = fields.animal->timers;
@@ -530,7 +561,8 @@ std::uint64_t digest(const WorldDump& d) {
         }
         h.add(l.ticks.size());
         for (const auto& t : l.ticks) {
-            h.add(static_cast<std::uint64_t>(t.list)); h.add(t.tick.pos); h.add(static_cast<std::uint64_t>(t.tick.block));
+            h.add(static_cast<std::uint64_t>(t.list)); h.add(t.tick.pos);
+            h.add(static_cast<std::uint64_t>(t.tick.block) | (static_cast<std::uint64_t>(t.tick.registry_target) << 8));
             h.add(t.tick.due); h.add(static_cast<std::uint64_t>(t.tick.priority + 128)); h.add(t.tick.suborder);
         }
         h.add(l.block_events.size());

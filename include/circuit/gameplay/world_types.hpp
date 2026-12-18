@@ -195,12 +195,25 @@ struct ItemRotation {
     }
 };
 
-// Pending represents an accepted contact, independent of the block now at the source.
+// A contact is accepted for the next eligible entity turn, independently
+// of the block then at the source. Keep the two flags in the same word.
 struct ItemPortalState {
-    bool pending{};
+    bool pending{}, returning{};
     std::int32_t cooldown{};
-    [[nodiscard]] bool active() const noexcept { return pending || cooldown != 0; }
-    [[nodiscard]] bool valid() const noexcept { return cooldown >= 0 && (!pending || cooldown == 0); }
+
+    constexpr ItemPortalState() noexcept = default;
+    constexpr ItemPortalState(bool enter, std::int32_t ticks = 0, bool leave = false) noexcept
+        : pending(enter), returning(leave), cooldown(ticks) {}
+    [[nodiscard]] bool waiting() const noexcept { return pending || returning; }
+    [[nodiscard]] bool active() const noexcept { return waiting() || cooldown != 0; }
+    [[nodiscard]] bool valid() const noexcept {
+        return !(pending && returning) && (waiting() ? cooldown == 0 : cooldown >= 0);
+    }
+    [[nodiscard]] bool accepts(contracts::DimensionId level) const noexcept {
+        if (!active()) return true;
+        if (level == contracts::DimensionId::overworld) return !returning;
+        return level == contracts::DimensionId::the_end && !pending;
+    }
     bool operator==(const ItemPortalState&) const = default;
 };
 
@@ -346,7 +359,7 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool matches_kind() const noexcept { return payload_.index() + 1 == static_cast<unsigned>(kind); }
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
-        if (gravity_free_item()) return false;
+        if (gravity_free_item()) return rules == contracts::portal_rules;
         return matches_kind() && !has_cow_activity() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
                                   (contracts::has_player_rules(rules) && animal_species(kind)));
     }
@@ -532,9 +545,24 @@ struct ScheduledTick {
     BlockType block{};
     Tick due{};
     std::int8_t priority{};
+    // The target block's default state in circuit-blocks-1. Zero retains
+    // the historical coarse key. Neither fluid nor typed ticks carry one.
+    std::uint32_t registry_target{};
     std::uint64_t suborder{}; // Level-wide counter value assigned in serial order.
+
+    constexpr ScheduledTick() = default;
+    constexpr ScheduledTick(BlockPos p, BlockType kind = {}, Tick when = {}, std::int8_t rank = {},
+                            std::uint64_t serial = {}, std::uint32_t target = {}) noexcept
+        : pos(p), block(kind), due(when), priority(rank), registry_target(target), suborder(serial) {}
     bool operator==(const ScheduledTick&) const = default;
 };
+
+// A registry tick names a block independently of its properties. The
+// scheduler captures the identity at admission, never on restore.
+[[nodiscard]] std::uint32_t registry_tick_target(BlockState state) noexcept;
+[[nodiscard]] bool matches_tick_target(const ScheduledTick& tick, BlockState state) noexcept;
+[[nodiscard]] bool valid_tick_target(const contracts::VersionBundle& bundle, TickList list, const ScheduledTick& tick);
+
 // Redstone torch turn-offs of one column, kept for their burnout (see
 // RuleContext::torch_turn_offs): where and when.
 using TurnOffs = std::vector<std::pair<BlockPos, Tick>>;

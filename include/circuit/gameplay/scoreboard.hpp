@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/score.hpp>
+#include <circuit/gameplay/shared_snapshot.hpp>
 #include <array>
 #include <cstdint>
 #include <expected>
@@ -113,4 +114,6 @@ private:
     std::array<std::string, slot_count> slots_{};
     std::size_t size_{};
 };
+
+using ScoreSnapshot = SharedSnapshot<Scoreboard::Image>;
 } // namespace circuit::gameplay

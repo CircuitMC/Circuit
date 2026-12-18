@@ -339,16 +339,17 @@ Bytes Wire::take_item_entity(std::int32_t collected, std::int32_t collector, std
     take_item_entity(w, collected, collector, count);
     return w.take();
 }
-void Wire::item_metadata(Writer& w, std::int32_t id, const WireStack& stack) const {
+void Wire::item_metadata(Writer& w, std::int32_t id, const WireStack& stack, bool no_gravity) const {
     w.varint(id_->set_entity_data);
     w.varint(id);
+    if (no_gravity) w.u8(5).varint(8).boolean(true);
     w.u8(8).varint(7); // index 8 (item entity: item stack), type Slot
     slot(w, stack);
     w.u8(0xFF);
 }
-Bytes Wire::item_metadata(std::int32_t id, const WireStack& stack) const {
+Bytes Wire::item_metadata(std::int32_t id, const WireStack& stack, bool no_gravity) const {
     Writer w;
-    item_metadata(w, id, stack);
+    item_metadata(w, id, stack, no_gravity);
     return w.take();
 }
 Bytes Wire::experience_orb(std::int32_t id, Uuid uuid, std::int32_t type, Vec3 pos, std::int32_t value) const {

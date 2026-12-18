@@ -5,6 +5,7 @@
 #include "../support/net_fakes.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/storage/checkpoint.hpp>
 
 namespace {
 using namespace circuit;
@@ -126,6 +127,62 @@ struct Client {
     }
 };
 } // namespace
+
+CIRCUIT_TEST("a restored floating item advertises gravity to each new observer and on distance reentry") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        WorldDump state;
+        state.entity_namespace = entity::Uuid{61, 2};
+        state.next_entity_id = 1;
+        auto engine = restore_engine(bundle, 41, state);
+        Admissions admit;
+        engine->advance(admit({AddTicket{1, {0, 0}, 0, TicketType::unknown, 33}}));
+        engine->advance(admit({SpawnItem{{8.5, -55, 8.5}, {}, {items::stone, 3}, 32767, 12, true}}));
+        storage::Checkpoint checkpoint{version, std::string(portal_rules), 41, engine->dump(), {}};
+        auto& entries = checkpoint.state.level(world).entities;
+        require(entries.size() == 1 && entries.front().item().command_summon, "one command item in the saved column");
+        entries.front().item().no_gravity = true;
+        auto restored = storage::decode_checkpoint(storage::encode_checkpoint(checkpoint)).value();
+        require(restored == checkpoint, "the checkpoint preserved the item payload and UUID");
+        // Reproduce a published snapshot independently of the simulation's
+        // policy on admitting a new command or activating a restored record.
+        Scene scene(bundle);
+        scene.entities = std::move(restored.state.level(world).entities);
+        const auto& e = scene.entities.front();
+        const EntityView::Target target{world, e.id};
+        require(e.item().no_gravity && e.uuid == entries.front().uuid, "the restored item retained its identity and flag");
+
+        Client c(bundle);
+        EntityView view(bundle, 128);
+        const auto here = [](double x) { return EntityView::Camera{world, {x, -60, 8.5}, 0, 3}; };
+        const auto metadata = [&](int id) {
+            return protocol::Writer().varint(bundle.protocol == 769 ? 0x5d : 0x5c).varint(id)
+                .u8(5).varint(8).boolean(true).u8(8).varint(7).varint(3).varint(1).varint(0).varint(0).u8(0xff).take();
+        };
+        require(view.join(c.connect(), here(8.5)), "first camera");
+        view.publish(scene, c.out);
+        const auto initial = c.take(a);
+        const auto id = view.network_id(a, target).value();
+        require(initial.size() == 6 && initial[3] == c.wire.chunk_batch_finished(1) &&
+                initial[5] == metadata(id), "the column precedes the item and its metadata");
+        c.spawn(initial[4], id, e, {e.uuid.high, e.uuid.low});
+        require(view.join(c.connect(), here(8.5)) && view.allocate(b) == id, "reserve a different number on the late connection");
+        view.publish(scene, c.out);
+        const auto late = c.take(b);
+        require(c.take(a).empty() && late.size() == 6 && view.network_id(b, target) == id + 1 &&
+                late.back() == metadata(id + 1), "late observer gets a full current snapshot");
+        c.spawn(late[4], id + 1, e, {e.uuid.high, e.uuid.low});
+
+        view.move(a, here(13.5));
+        view.publish(scene, c.out);
+        require(c.take(a) == std::vector<Bytes>{c.wire.remove_entities({id})} &&
+                !view.resolve(a, id) && c.take(b).empty(), "only Alice lost sight of the item");
+        view.move(a, here(8.5));
+        view.publish(scene, c.out);
+        require(c.take(a) == std::vector<Bytes>{initial[4], initial[5]} && c.take(b).empty(),
+                "the returning observer receives the same UUID, number, gravity flag and stack");
+    }
+}
 
 CIRCUIT_TEST("entity view keeps per-connection IDs across distance changes within a watched column") {
     for (auto v : {"java-1.21.4", "java-1.21.8"}) {
@@ -729,5 +786,84 @@ CIRCUIT_TEST("stationary animal departures keep unrelated entity removal batches
         const std::vector<Bytes> gone{s.c.wire.remove_entities({3}), s.c.wire.remove_entities({4}),
                                       s.c.wire.remove_entities({5, 6})};
         require(s.c.take(a).empty() && s.c.take(b) == gone, "separate animal removals and one item batch");
+    }
+}
+
+CIRCUIT_TEST("a controlled cow delivers its zero speed inside the spawn bundle and again before a tick") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
+        const bool later = bundle.protocol == 772;
+        const auto cow = animal_packets(bundle)[1];
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(cow.animal(0));
+        e.animal().timers.no_ai = false;
+        e.animal().activity.origin = animal::CowOrigin::controlled;
+        const Bytes delimiter{std::byte{0}};
+        const auto spawn = protocol::Writer().varint(1).varint(3).uuid({saved.high, saved.low}).varint(28)
+            .f64(2.5).f64(-60).f64(1.5).i8(0).i8(0).i8(0).varint(0).i16(0).i16(0).i16(0).take();
+        const auto meta = protocol::Writer().varint(later ? 0x5c : 0x5d).varint(3)
+            .u8(5).u8(8).u8(1).u8(9).u8(3).f32(10).u8(255).take();
+        const auto speed = protocol::Writer().varint(0x7c).varint(3).varint(1).varint(later ? 22 : 21)
+            .f64(0).varint(0).take();
+        s.view.announce(world, e, s.c.out);
+        s.both({delimiter, spawn, meta, speed, delimiter, cow.movement(3, 0), meta, speed});
+        s.view.publish(s.scene, s.c.out);
+        s.both({});
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        s.both({});
+        s.view.move(b, camera(14.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})} &&
+                !s.view.resolve(b, 3), "only the distant viewer loses the mapping");
+        s.view.move(b, camera(2.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{delimiter, spawn, meta, speed, delimiter},
+                "a returning viewer receives one speed and no birth effects");
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        s.both({});
+    }
+}
+
+CIRCUIT_TEST("a calf and a following experience orb retain separate identities and default attributes") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
+        const bool later = bundle.protocol == 772;
+        const auto cow = animal_packets(bundle)[1];
+        AnimalView s(bundle);
+        auto calf = cow.animal(-24000);
+        calf.animal().no_gravity = false;
+        calf.animal().timers.no_ai = false;
+        calf.animal().activity.origin = animal::CowOrigin::born;
+        Entity xp(EntityKind::experience_orb);
+        xp.id = EntityId{first.value + 1};
+        xp.uuid = {saved.high, saved.low + 1};
+        xp.position = calf.position;
+        xp.orb().experience = 3;
+        s.scene.entities = {calf, xp};
+        s.view.announce(world, calf, s.c.out);
+        s.view.announce(world, xp, s.c.out);
+        const Bytes delimiter{std::byte{0}};
+        const auto spawn = protocol::Writer().varint(1).varint(3).uuid({saved.high, saved.low}).varint(28)
+            .f64(2.5).f64(-60).f64(1.5).i8(0).i8(0).i8(0).varint(0).i16(0).i16(0).i16(0).take();
+        const auto meta = protocol::Writer().varint(later ? 0x5c : 0x5d).varint(3)
+            .u8(9).u8(3).f32(10).u8(16).u8(8).u8(1).u8(255).take();
+        const auto type = protocol::ContentTables::for_protocol(bundle.protocol)->entity_type("minecraft:experience_orb");
+        std::vector<Bytes> packets{delimiter, spawn, meta, delimiter, cow.movement(3, 0), meta,
+            s.c.wire.experience_orb(4, {xp.uuid.high, xp.uuid.low}, type.value(), xp.position, 3)};
+        if (later) packets.push_back(s.c.wire.orb_metadata(4, 3));
+        s.both(packets);
+        require(s.view.resolve(a, 3) == EntityView::Target{world, first} &&
+                s.view.resolve(b, 4) == EntityView::Target{world, xp.id}, "no inherited parent number");
+        s.scene.changed({first, xp.id});
+        s.view.publish(s.scene, s.c.out);
+        std::vector<Bytes> updates;
+        if (later) updates.push_back(s.c.wire.orb_metadata(4, 3));
+        updates.push_back(cow.attributes(3));
+        s.both(updates);
+        s.scene.changed({first, xp.id});
+        s.view.publish(s.scene, s.c.out);
+        s.both({});
     }
 }

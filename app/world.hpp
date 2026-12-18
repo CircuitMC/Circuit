@@ -35,6 +35,7 @@ public:
     [[nodiscard]] bool void_preset() const { return config_.void_preset.has_value(); }
     [[nodiscard]] std::int64_t seed() const { return static_cast<std::int64_t>(config_.seed); }
     [[nodiscard]] std::int64_t hashed_seed() const;
+    [[nodiscard]] float spawn_angle() const { return spawn_angle_; }
     [[nodiscard]] contracts::Vec3 spawn() const { return {spawn_.x + 0.5, spawn_.y + 1.0, spawn_.z + 0.5}; }
     [[nodiscard]] bool entity_occupied(protocol::Uuid uuid) const;
     // Sessions read the last complete tick. During a freeze the live engine
@@ -79,6 +80,8 @@ private:
     std::map<std::string, std::vector<std::byte>> extras_;
     contracts::CommandQueue commands_;
     contracts::BlockPos spawn_;
+    float spawn_angle_{};
+    std::string density_preset_;
     std::uint32_t ticket_{1000};
     std::int32_t spawn_chunk_radius_{}; // rebuilt from the recovered rules at startup
     bool typed_{true}, stopped_{}, changed_columns_{};

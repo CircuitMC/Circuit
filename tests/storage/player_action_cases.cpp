@@ -45,10 +45,10 @@ struct Actions {
     storage::WorldDirectory writer;
     std::vector<TickInput> journal;
 
-    explicit Actions(const char* id, std::shared_ptr<const GameData> data = {})
-        : bundle(**BundleRegistry::select_for_replay(id, player_rules)),
-          saved{id, std::string(player_rules), 13, start(), {}},
-          writer(disk, root, id, std::string(player_rules), ns) {
+    explicit Actions(const char* id, std::shared_ptr<const GameData> data = {}, std::string_view rules = player_rules)
+        : bundle(*BundleRegistry::select_for_replay(id, rules).value()),
+          saved{id, std::string(rules), 13, start(), {}},
+          writer(disk, root, id, saved.rules_id, ns) {
         options.data = std::move(data);
         options.overworld_floor_y = 0;
         oracle = circuit::oracle::oracle_engine_factory()(bundle, 13, options, &saved.state);
@@ -76,7 +76,7 @@ struct Actions {
 
     void recover() {
         auto disk_copy = disk.crashed();
-        storage::WorldDirectory dir(disk_copy, root, saved.bundle_id, std::string(player_rules), ns);
+        storage::WorldDirectory dir(disk_copy, root, saved.bundle_id, saved.rules_id, ns);
         const auto history = dir.recover().value().value();
         require(history.inputs == journal, "no input changed during journal recovery");
         auto replay = runtime::server_engine_factory()(bundle, 13, options, &history.checkpoint.state);
@@ -779,6 +779,171 @@ CIRCUIT_TEST("automatic animal use reads the live hand and keeps bucket and food
         inv = w.server->player(who).value();
         require(inv.slots[36].count == 1 && inv.slots[offhand_slot] == bucket &&
                 of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 2, "no other hand or custom food fallback");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("feeding controlled and stationary cows recovers a single birth and a feedable calf") {
+    constexpr Vec3 feet{8.5, 1, 6.5};
+    constexpr SpawnAnimal active{AnimalSpecies::cow, {8.5, 1, 4.5}, 0, 0, {}, true};
+    constexpr SpawnAnimal still{AnimalSpecies::cow, {9.5, 1, 4.5}};
+    constexpr PlayerUseAnimal first{who, {1}, 0, true}, second{who, {2}, 0, true}, calf{who, {3}, 0, true};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id, {}, portal_rules);
+        w.step({SetGameRule{"doMobLoot", 0}, PlayerPresence{who, feet}, PlayerMode{who, 0},
+                active, still, SetPlayerSlot{who, 36, {items::wheat, 4}}, first, first, second});
+        const auto& adults = w.saved.state.overworld().entities;
+        require(adults.size() == 2 && adults.front().has_cow_activity() && !adults.back().has_cow_activity() &&
+                adults.front().animal().activity.target == adults.back().uuid &&
+                adults.front().animal().timers.in_love == 599 && adults.back().animal().timers.in_love == 599,
+                "only the controlled cow can start courtship");
+        require(of_kind(w.oracle->trace(), TraceKind::animal_love_started).size() == 2 &&
+                w.server->player(who)->slots[36] == ItemStack{items::wheat, 2}, "one accepted serving per adult");
+        w.recover();
+        for (int n = 1; n < 32; ++n) w.step();
+        w.recover();
+        for (int n = 32; n < 59; ++n) w.step();
+        const auto& group = w.saved.state.overworld().entities;
+        require(group.size() == 3 && group[2].animal().activity.origin == animal::CowOrigin::born &&
+                group[2].animal().timers.age == -24000 && group[0].animal().timers.age == 5999 &&
+                group[1].animal().timers.age == 5999, "birth on the 59th turn with mob loot disabled");
+        w.recover();
+        w.step({first, second, calf});
+        const auto& child = w.saved.state.overworld().entities[2].animal();
+        require(child.timers.age == -21599 && child.forced_age == 2400 &&
+                w.server->player(who)->slots[36] == ItemStack{items::wheat, 1},
+                "only the calf accepts wheat during cooldown");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a crash in an open command batch admits one controlled cow without replaying earlier inputs twice") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id, {}, portal_rules);
+        const auto snapshot = w.saved;
+        const TickInput input{snapshot.state.time + 1, w.admit({
+            SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 4.5}, 0, 600, {}, true},
+            SpawnAnimal{AnimalSpecies::cow, {9.5, 1, 4.5}, 0, 600}})};
+        MemoryFilesystem fs;
+        const Path path{"/open-cow"};
+        const auto mode = storage::WalMode::prefixes;
+        storage::WorldDirectory writer(fs, path, id, snapshot.rules_id, ns, mode);
+        writer.checkpoint_columns(snapshot).value();
+        require(!writer.append_prefix(input), "an ordinary log cannot record a partial tick");
+        auto live = runtime::server_engine_factory()(w.bundle, 13, w.options, &snapshot.state);
+        writer.checkpoint_with_prefix(snapshot, input).value();
+        const auto result = live->apply_command_prefix(input.commands);
+        require(result.target == input.tick && live->time() == snapshot.state.time, "the entity phase is still pending");
+        live->advance({});
+        auto disk = fs.crashed();
+        storage::WorldDirectory reader(disk, path, id, snapshot.rules_id, ns, mode);
+        const auto recovered = reader.recover().value().value();
+        require(recovered.inputs == std::vector<TickInput>{input} && reader.last_tick() == input.tick,
+                "exactly one merged tick in the recovered prefix");
+        auto restored = runtime::server_engine_factory()(w.bundle, 13, w.options, &recovered.checkpoint.state);
+        restored->advance(recovered.inputs.front().commands);
+        const auto state = restored->dump();
+        require(state == live->dump() && state.next_entity_id == 3 &&
+                state.overworld().entities.front().animal().activity.target == state.overworld().entities.back().uuid,
+                "same two identities, courtship and timers");
+    }
+}
+
+CIRCUIT_TEST("the cow extension rejects a mixed unsupported batch before clocks, saves or identity allocation") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules}) {
+        Actions w(id, {}, rules);
+        const auto before = w.saved.state;
+        SpawnAnimal cow{AnimalSpecies::cow, {8.5, 1, 4.5}, 0, 0, {}, true};
+        if (rules == portal_rules) cow.age = -1;
+        const TickInput invalid{before.time + 1, w.admit({SetDayTime{1000}, cow})};
+        require(!w.writer.append(invalid, true) && w.writer.last_tick() == before.time, "no invalid WAL input");
+        for (auto make : {runtime::strict_engine_factory(), runtime::server_engine_factory(),
+                          circuit::oracle::oracle_engine_factory()}) {
+            auto fresh = make(w.bundle, 13, w.options, &before);
+            bool rejected = false;
+            try { fresh->apply_command_prefix(invalid.commands); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected && fresh->dump() == before, "prefix rejected without side effects");
+            rejected = false;
+            try { fresh->advance(invalid.commands); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected && fresh->dump() == before, "batch rejected without side effects");
+        }
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("one history distinguishes stationary animals, ordinary drops, controlled cows and gravity-free summons") {
+    constexpr SpawnAnimal stationary{AnimalSpecies::cow, {3.5, 1, 5.5}};
+    constexpr SpawnAnimal active{AnimalSpecies::cow, {5.5, 1, 5.5}, 0, 0, {}, true};
+    const SpawnItem falling{{2.5, 8, 2.5}, {}, {items::coal, 1}, 10, 3, true};
+    const SpawnItem floating{{7.5, 8, 2.5}, {}, {items::coal, 1}, 17, 5, true, true};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions old(id);
+        const auto first = old.saved.state;
+        const TickInput batch{first.time + 1, old.admit({stationary, falling, active, floating})};
+        const TickInput only_gravity{first.time + 1, old.admit({stationary, falling, floating})};
+        for (const auto* unsupported : {&batch, &only_gravity}) {
+            require(!old.writer.append(*unsupported, true) && old.writer.last_tick() == first.time,
+                    "no early commands in an unsupported WAL entry");
+            bool refused = false;
+            try { old.server->advance(unsupported->commands); }
+            catch (const std::invalid_argument&) { refused = true; }
+            require(refused && old.server->dump() == first, "no early commands or allocated identities");
+        }
+        old.recover();
+        Actions w(id, {}, portal_rules);
+        w.step({stationary, falling, active, floating});
+        const auto state = w.saved.state;
+        const auto& live = state.overworld().entities;
+        require(live.size() == 4 && !live[0].has_cow_activity() && live[2].has_cow_activity() &&
+                live[1].position.y < falling.position.y && live[1].velocity.y < 0 && !live[1].gravity_free_item() &&
+                live[3].gravity_free_item() && live[3].position == floating.position && live[3].velocity == Vec3{} &&
+                live[3].item().age == 6 && live[3].item().pickup_delay == 16, "independent origins and physics");
+        w.recover();
+        w.step();
+        w.recover();
+        require(w.saved.state.overworld().entities[3].position == floating.position, "the airborne stack remains stationary");
+        MemoryFilesystem disk;
+        const Path path{"/mixed"};
+        storage::WorldDirectory writer(disk, path, id, w.saved.rules_id, ns);
+        writer.checkpoint_columns(w.saved).value();
+        auto crashed = disk.crashed();
+        storage::WorldDirectory reopened(crashed, path, id, w.saved.rules_id, ns);
+        require(reopened.recover().value().value().checkpoint == w.saved, "both column extensions survive one index");
+    }
+}
+
+CIRCUIT_TEST("drop merging preserves gravity and identity of the winning stack in either insertion order") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (bool reverse : {false, true}) for (bool weightless : {false, true}) {
+        Actions w(id, {}, portal_rules);
+        const SpawnItem large{{2.5, 1, 2.5}, {}, {items::coal, 5}, 0, 10, true, weightless};
+        const SpawnItem small{{2.5, 1, 2.5}, {}, {items::coal, 2}, 0, 10, true, !weightless};
+        w.step({reverse ? small : large, reverse ? large : small});
+        const auto survivor = w.saved.state.overworld().entities.at(reverse ? 1 : 0);
+        for (int n = 1; n < 40; ++n) w.step();
+        const auto& out = w.saved.state.overworld().entities;
+        require(out.size() == 1 && out.front().id == survivor.id && out.front().uuid == survivor.uuid &&
+                out.front().gravity_free_item() == weightless && out.front().item().stack == ItemStack{items::coal, 7},
+                "combining counts never transfers the absorbed stack's gravity flag");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("an airborne summon keeps its launch motion and its gravity flag through an End crossing") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id, {}, portal_rules);
+        w.step({place({8, 6, 8}, registry_block("end_portal")),
+                SpawnItem{{8.5, 6.5, 8.5}, {0.125, 0, 0}, {items::coal, 1}, 10, 10, true, true}});
+        const auto before = w.saved.state.overworld().entities.front();
+        require(before.gravity_free_item() && before.position == Vec3{8.625, 6.5, 8.5} &&
+                before.item().portal.pending && before.velocity.x > 0, "motion and pending contact are independent");
+        w.recover();
+        w.step();
+        const auto& arrival = w.saved.state.level(DimensionId::the_end).entities;
+        require(arrival.size() == 1 && arrival.front().uuid == before.uuid && arrival.front().gravity_free_item() &&
+                !arrival.front().item().portal.pending && arrival.front().item().portal.cooldown > 0 &&
+                arrival.front().velocity.y == 0, "the End transfer carries the flag");
         w.recover();
     }
 }

@@ -365,7 +365,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         send_settings(p, client.live_settings, out);
         if (has_book()) book_start(p, inventory.value_or(gameplay::PlayerInventory{}), out);
         const auto base = block_of(home);
-        const auto shared_spawn = wire_.spawn_position({base.x, base.y, base.z}, 0);
+        const auto shared_spawn = wire_.spawn_position({base.x, base.y, base.z}, config_.spawn_angle);
         if (current) {
             out.send(id, teleport);
             if (client.live_settings) out.send(id, server_data_);
@@ -569,7 +569,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         if (flight_expired(*c.avatar, avatar)) floating.push_back(id);
         if (respawn) {
             const auto base = block_of(c.avatar->spawn.value_or(avatar.position));
-            const auto spawn = wire_.spawn_position({base.x, base.y, base.z}, 0);
+            const auto spawn = wire_.spawn_position({base.x, base.y, base.z}, config_.spawn_angle);
             out.send(id, spawn);
             if (c.live_settings && difficulty_) out.send(id, difficulty_packet());
             out.send(id, wire_.set_experience(inventory->xp_progress, inventory->xp_level, inventory->xp_total));

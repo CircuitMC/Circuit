@@ -466,13 +466,13 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
         if (water.depth > 0.1) {
             constexpr double drag = 0.99f, rise = 0.0005f;
             v = {v.x * drag, v.y + (v.y < 0.06 ? rise : 0.0), v.z * drag};
-        } else {
+        } else if (!e.item().no_gravity) {
             v.y -= gravity;
         }
     } else if (lava && lava_depth > 0.1) {
         constexpr double drag = 0.95f, rise = 0.0005f;
         v = {v.x * drag, v.y + (v.y < static_cast<double>(0.06f) ? rise : 0.0), v.z * drag};
-    } else {
+    } else if (!e.item().no_gravity) {
         v.y -= gravity;
     }
     // Inside a block it moves out of it, through blocks, keeping whether it
@@ -860,8 +860,9 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
     // Item schema 2 added saved angles (format 56). Schema 3 also
     // records command summons (format 59), independently of the angles.
     // Schemas 4 and 5 add portal state (62) and disabled gravity (64).
+    // Schema 6 distinguishes a return from the End (65).
     static constexpr EntityDescriptor descriptors[] = {
-        {EntityKind::item, "minecraft:item", 5, item_size, item_size, run_item,
+        {EntityKind::item, "minecraft:item", 6, item_size, item_size, run_item,
          [](const Entity& a, const Entity& b) { return a.item() == b.item(); }},
         {EntityKind::falling_block, "minecraft:falling_block", 1, 0.98f, 0.98f, detail::run_falling_block,
          [](const Entity& a, const Entity& b) { return a.falling() == b.falling(); }},

@@ -73,6 +73,7 @@ void serve(const Config& config, bool read_console) {
         .allow_flight = config.allow_flight,
         .local_seed = config.allow_local_commands ? std::optional{world.seed()} : std::nullopt,
         .motd = config.motd,
+        .spawn_angle = world.spawn_angle(),
     };
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
