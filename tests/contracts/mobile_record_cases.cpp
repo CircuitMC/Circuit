@@ -157,4 +157,66 @@ CIRCUIT_TEST("controlled sheep and chickens require v15 for execution") {
                 "the release history selects the exact rules");
     }
 }
+
+CIRCUIT_TEST("mobile sheep and chicken inputs retain the exact species, profile and timer bytes") {
+    for (const auto species : {AnimalSpecies::sheep, AnimalSpecies::chicken}) {
+        const bool bird = species == AnimalSpecies::chicken;
+        SpawnAnimal a{.species = species, .position = {-3.25, -56, 0.5}, .in_love = 600, .mobile_livestock = true};
+        if (bird) a.egg_lay_time = 6800;
+        const TickInput step{1, {{1, a}}};
+        const auto bytes = encode_tick_input(step);
+        require(bytes.at(20) == std::byte(bird ? 77 : 76) && decode_tick_input(bytes) == step, "new profile tag");
+        for (std::size_t n = 0; n < bytes.size(); ++n)
+            require(!decode_tick_input(std::span(bytes).first(n)), "no incomplete adult records");
+        for (int tag : {69, 73, bird ? 74 : 75, bird ? 76 : 77}) {
+            auto wrong = bytes;
+            wrong.at(20) = std::byte(tag);
+            require(!decode_tick_input(wrong), "species is bound to the input tag");
+        }
+        for (auto controlled : {false, true}) {
+            auto legacy = a;
+            legacy.mobile_livestock = false;
+            legacy.controlled_livestock = controlled;
+            const TickInput old{1, {{1, legacy}}};
+            auto unchanged = bytes;
+            unchanged.at(20) = std::byte(controlled ? (bird ? 75 : 74) : 59);
+            require(encode_tick_input(old) == unchanged && decode_tick_input(unchanged) == old, "prior bytes preserved");
+        }
+        for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+            ReplayLog history{game, std::string(portal_rules), 41, {step}, std::string(bundle.rules->block_registry)};
+            auto wire = encode_replay(history).value();
+            require(decode_replay(wire) == history, "v15 replay");
+            wire.at(8 + history.bundle_id.size() + 2 + portal_rules.size() - 1) = std::byte{'4'};
+            history.rules_id = player_rules;
+            require(!decode_replay(wire) && !encode_replay(history), "no older replay can claim the new profile");
+        }
+        require(!supports_extensions(step.commands, player_rules), "old simulation must reject before advancement");
+        require(!supports_extensions(step.commands, portal_rules), "walking flock is reserved until simulated");
+    }
+}
+
+CIRCUIT_TEST("walking livestock rejects ambiguous profiles and foreign timer payloads") {
+    for (const auto species : {AnimalSpecies::sheep, AnimalSpecies::chicken}) {
+        SpawnAnimal a{.species = species, .position = {1.5, -56, 0.5}, .mobile_livestock = true};
+        if (species == AnimalSpecies::chicken) a.egg_lay_time = INT32_MIN;
+        const TickInput valid{1, {{1, a}}};
+        require(decode_tick_input(encode_tick_input(valid)) == valid, "signed initial egg countdown");
+        const auto refuse = [&](auto mutate) {
+            auto other = a;
+            mutate(other);
+            require(!encode_tick_input(TickInput{1, {{1, other}}}, {}), "invalid initial record");
+        };
+        refuse([](auto& a) { a.controlled_livestock = true; });
+        refuse([](auto& a) { a.mobile_cow = true; });
+        refuse([](auto& a) { a.controlled_cow = true; });
+        refuse([](auto& a) { a.age = -1; });
+        refuse([](auto& a) { a.in_love = -1; });
+        refuse([](auto& a) { a.age = 100; a.in_love = 600; });
+        refuse([](auto& a) { a.species = AnimalSpecies::cow; a.egg_lay_time.reset(); });
+        refuse([](auto& a) { a.egg_lay_time = a.egg_lay_time ? std::nullopt : std::optional{23}; });
+        for (const auto level : {DimensionId::the_end, DimensionId::the_nether})
+            require(!encode_tick_input(TickInput{1, {{1, a, level}}}, {}), "wrong level");
+    }
+}
 } // namespace

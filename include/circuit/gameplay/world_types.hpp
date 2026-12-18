@@ -280,14 +280,45 @@ struct BoatPayload {
     bool operator==(const BoatPayload&) const = default;
 };
 
+// The observed void hazard deals four points per hit, with the final
+// hit limited by the animal's remaining health. Countdown fields are
+// stored after a turn, including the turn on which a hit occurred.
+struct AnimalInjury {
+    std::uint8_t damage{}, hurt_time{}, death_time{};
+
+    [[nodiscard]] constexpr bool active() const noexcept { return damage || hurt_time || death_time; }
+    [[nodiscard]] static constexpr unsigned maximum(EntityKind kind) noexcept {
+        switch (kind) {
+        case EntityKind::cow: return 10;
+        case EntityKind::sheep: return 8;
+        case EntityKind::chicken: return 4;
+        default: return 0;
+        }
+    }
+    [[nodiscard]] constexpr bool valid(EntityKind kind) const noexcept {
+        const auto limit = maximum(kind);
+        if (!limit || damage > limit || hurt_time > 9 || death_time > 19) return false;
+        if (damage == limit)
+            return death_time && hurt_time == (death_time < 10 ? 10 - death_time : 0);
+        return !death_time && damage % 4 == 0 && (damage || !hurt_time);
+    }
+    bool operator==(const AnimalInjury&) const = default;
+};
+
 // Kind gives the species. The entity header owns the random stream.
 struct AnimalPayload {
     animal::Timers timers;
     bool no_gravity{};
+    AnimalInjury injury{}; // fits the gap before forced_age
     std::int32_t forced_age{};
     // An explicitly stored all-zero UUID is distinct from an absent cause.
     std::optional<contracts::PlayerKey> love_cause{};
     animal::BreedActivity activity{};
+    constexpr AnimalPayload() = default;
+    constexpr AnimalPayload(animal::Timers counters, bool floating = false, std::int32_t growth = 0,
+                            std::optional<contracts::PlayerKey> cause = {}, animal::BreedActivity brain = {},
+                            AnimalInjury wound = {}) noexcept
+        : timers(counters), no_gravity(floating), injury(wound), forced_age(growth), love_cause(cause), activity(brain) {}
     [[nodiscard]] bool has_feeding_data() const noexcept { return forced_age != 0 || love_cause.has_value(); }
     bool operator==(const AnimalPayload&) const = default;
 };

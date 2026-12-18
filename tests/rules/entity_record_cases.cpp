@@ -35,6 +35,35 @@ Entity of(EntityKind kind) {
     return e;
 }
 
+CIRCUIT_TEST("breeding damage and death preserve each species limit and the observer-independent state") {
+    for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::chicken}) {
+        auto e = of(kind);
+        const auto hp = static_cast<std::uint8_t>(kind == EntityKind::cow ? 10 : kind == EntityKind::sheep ? 8 : 4);
+        e.animal().injury = {hp, 9, 1};
+        require(entity_payload_fault(e).has_value(), "stationary records do not carry void damage");
+        e.animal().timers.no_ai = e.animal().no_gravity = false;
+        e.animal().activity.origin = animal::BreedOrigin::born;
+        require(!entity_payload_fault(e), "the lethal hit begins the first of twenty turns");
+        auto copy = e;
+        copy.animal().injury = {};
+        require(copy.restore_fields(kind, e.fields()) && e == copy, "record projection");
+        WorldDump state;
+        auto& life = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(e).animal().injury;
+        const auto first = digest(state);
+        life = {hp, 0, 18};
+        const auto later = digest(state);
+        life.death_time = 19;
+        require(later != first && digest(state) != later, "last visible turn is distinct");
+        for (AnimalInjury bad : {AnimalInjury{0, 1, 0}, {1, 1, 0}, {hp, 0, 0}, {hp, 10, 1}, {hp, 9, 2},
+                                 {hp, 0, 20}, {99, 9, 1}}) {
+            copy.animal().injury = bad;
+            require(entity_payload_fault(copy).has_value() && !e.restore_fields(kind, copy.fields()),
+                    "invalid injury rejected before mutation");
+        }
+        require(e.animal().injury == AnimalInjury{hp, 9, 1}, "retain all fields after rejection");
+    }
+}
+
 CIRCUIT_TEST("an End return is distinct from entry, cooldown and every legacy item state") {
     using circuit::contracts::DimensionId;
     constexpr auto end = DimensionId::the_end;
@@ -185,7 +214,7 @@ CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat che
         const auto k = static_cast<EntityKind>(i);
         const auto& d = *entity_descriptor(k);
         auto e = of(k);
-        const auto version = k == EntityKind::item ? 7 : k == EntityKind::cow ? 4 : animal_species(k) ? 5 : 1;
+        const auto version = k == EntityKind::item ? 7 : k == EntityKind::cow ? 5 : animal_species(k) ? 7 : 1;
         require(d.kind == k && d.payload_version == version && d.tick && d.width > 0 && d.height > 0 &&
                 !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
         Entity copy;

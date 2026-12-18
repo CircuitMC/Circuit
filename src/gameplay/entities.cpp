@@ -851,7 +851,8 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
 
 constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view name) {
     const auto adult = *animal::dimensions(*animal_species(kind), 0);
-    const std::uint8_t version = kind == EntityKind::cow ? 4 : 5;
+    // Sheep and chicken schema 7 adds normal-speed adult steering.
+    const std::uint8_t version = kind == EntityKind::cow ? 5 : 7;
     return {kind, name, version, adult.width, adult.height, run_animal,
             [](const Entity& a, const Entity& b) { return a.animal() == b.animal(); }};
 }

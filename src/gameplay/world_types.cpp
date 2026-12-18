@@ -569,6 +569,15 @@ std::uint64_t digest(const WorldDump& d) {
                         h.add(brain.waypoint_code);
                     }
                 }
+                if (const auto injury = fields.animal->injury; injury.active()) {
+                    // After a completed activity record, one full word
+                    // and a 32-bit value would introduce feeding instead.
+                    h.add(UINT64_MAX);
+                    h.add(UINT64_MAX);
+                    h.add(injury.damage);
+                    h.add(injury.hurt_time);
+                    h.add(injury.death_time);
+                }
                 if (fields.animal->has_feeding_data()) {
                     // Delimit the extension from the next entity ID or tick count.
                     h.add(UINT64_MAX);
@@ -757,6 +766,7 @@ auto& animal_payload(EntityKind kind, auto& payload) {
 }
 
 bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& payload) {
+    if (payload.injury.active() && payload.activity.origin != animal::BreedOrigin::born && !payload.activity.walking()) return false;
     if (payload.activity != animal::BreedActivity{}) {
         e.kind = kind; // During decode the header still has the old variant.
         return animal::valid_breeding_activity(e, payload);

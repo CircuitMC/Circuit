@@ -102,7 +102,9 @@ bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p) noex
         (p.timers.age && p.timers.in_love) || !valid_velocity(e.velocity) ||
         !std::isfinite(e.fall_distance) || e.fall_distance < 0 || e.piston_tick || e.piston_push != contracts::Vec3{})
         return false;
-    if (!brain.valid_steering(e.position)) return false;
+    if (!brain.valid_steering(e.position) || !p.injury.valid(e.kind)) return false;
+    if (p.injury.active() && ((brain.origin != BreedOrigin::born && !brain.walking()) ||
+        (p.injury.death_time && brain.target != entity::Uuid{}))) return false;
     switch (brain.origin) {
     case BreedOrigin::controlled:
         if (!p.no_gravity || e.velocity != contracts::Vec3{} || e.fall_distance || p.timers.age < 0) return false;
@@ -110,6 +112,10 @@ bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p) noex
     case BreedOrigin::mobile:
     case BreedOrigin::walking_born:
         if (e.kind != EntityKind::cow || p.no_gravity || p.timers.age < 0) return false;
+        break;
+    case BreedOrigin::walking_flock:
+    case BreedOrigin::flock_born:
+        if (e.kind == EntityKind::cow || p.no_gravity || p.timers.age < 0) return false;
         break;
     case BreedOrigin::born:
         if (p.no_gravity) return false;

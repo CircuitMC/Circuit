@@ -2,6 +2,7 @@
 #include "../../src/storage/columns.hpp"
 #include "../support/check.hpp"
 #include "memory_fs.hpp"
+#include <circuit/gameplay/items.hpp>
 #include <circuit/storage/world_directory.hpp>
 
 namespace {
@@ -123,5 +124,86 @@ CIRCUIT_TEST("a falling offspring still needs an owned column and a valid birth 
         e.position.y = -64;
         require(saving_format(c).has_value(), "exact floor is still in the world");
     }
+}
+
+CIRCUIT_TEST("injury records retain health, immunity and death through full, column and directory recovery") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::chicken}) {
+        auto c = herd(version);
+        auto& level = c.state.level(ow);
+        auto& baby = level.entities.back();
+        auto prior = baby.animal();
+        baby.set_kind(kind);
+        baby.animal() = prior;
+        if (kind == EntityKind::chicken) baby.animal().timers.egg_lay_time = 6800;
+        baby.position.y = -128.5;
+        const auto simple = storage::encode_checkpoint(c);
+        const auto old = saving_format(c).value();
+        const auto old_column = encode_column(level, 55);
+        require(!old.animal_injuries && !old.nether_items, "without injury the same animal uses a prior layout");
+        auto& wound = baby.animal().injury;
+        wound = kind == EntityKind::chicken ? AnimalInjury{4, 0, 19} : AnimalInjury{4, 6, 0};
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto column = encode_column(level, 55);
+        require(bytes.at(11) == std::byte{74} && column.at(11) == std::byte{74} &&
+                storage::decode_checkpoint(bytes) == c && decode_column(column, home, 55) == level,
+                "preserve the original entity and species");
+        auto masked = column;
+        masked.erase(masked.begin() + 8, masked.begin() + 12);
+        require(!decode_column(masked, home, 55), "cannot read a wound as a healthy animal");
+        masked = column;
+        masked.insert(masked.begin() + 8, column.begin() + 8, column.begin() + 12);
+        require(!decode_column(masked, home, 55), "duplicate marker");
+        const auto layout = saving_format(c).value();
+        bool refused = false;
+        try { (void)encode_header(c, old); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "an old body must not silently omit the injury");
+        const auto snapshot = digest(c.state);
+        if (kind != EntityKind::chicken) {
+            --wound.hurt_time;
+            require(digest(c.state) != snapshot, "remaining immunity affects the next exposed turn");
+            ++wound.hurt_time;
+        }
+        auto invalid = c;
+        invalid.rules_id = contracts::player_rules;
+        require(!saving_format(invalid), "old reader rules cannot adopt this record");
+        invalid = c;
+        invalid.state.level(ow).entities.back().animal().injury = {4, 9, 19};
+        require(!saving_format(invalid), "impossible counter combination");
+        const storage::Path root{"/injury"};
+        circuit::test::MemoryFilesystem fs;
+        storage::WorldDirectory writer(fs, root, version, c.rules_id, ns);
+        writer.checkpoint_columns(c).value();
+        writer.append({40, {}}, true).value();
+        auto copy = fs.crashed();
+        const auto recovered = storage::WorldDirectory(copy, root, version, c.rules_id, ns).recover().value().value();
+        require(recovered.checkpoint == c && recovered.inputs == std::vector<contracts::TickInput>{{40, {}}},
+                "a cold animal retains its exact injury through a generation");
+        wound = {};
+        require(storage::encode_checkpoint(c) == simple && encode_column(level, 55) == old_column,
+                "the last injury disappears without changing older bytes");
+        require(!storage::decode_checkpoint(encode_header(c, layout)), "unnecessary marker");
+    }
+}
+
+CIRCUIT_TEST("void damage and Nether item entry use independent checkpoint markers") {
+    auto c = herd("java-1.21.8");
+    c.state.next_entity_id = 5;
+    auto& level = c.state.level(ow);
+    auto& item = level.entities.emplace_back(EntityKind::item);
+    item.assign_spawn_id({4});
+    item.uuid = {8, 4};
+    item.position = {1.5, 42, 1.5};
+    item.item().stack = {items::stone, 1};
+    item.item().portal.nether_entry = contracts::BlockPos{1, 42, 1};
+    const auto before = storage::encode_checkpoint(c);
+    require(before.at(11) == std::byte{73}, "item only");
+    auto& wound = level.entities.at(2).animal().injury;
+    wound = {8, 0, 0};
+    const auto mixed = storage::encode_checkpoint(c);
+    require(mixed.at(11) == std::byte{74} && mixed.at(15) == std::byte{73} &&
+            storage::decode_checkpoint(mixed) == c, "old fields remain at their own nesting level");
+    wound = {};
+    require(storage::encode_checkpoint(c) == before, "nether-only history is unchanged");
 }
 } // namespace

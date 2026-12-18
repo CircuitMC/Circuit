@@ -308,8 +308,8 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     if (!result) return std::unexpected(result.error());
     unsupported = shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets ||
                   layout.scoreboard || layout.bossbars || layout.mobile_cows || layout.boss_order ||
-                  layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.column_biomes ||
-                  layout.avatar_travel;
+                  layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.animal_injuries || layout.column_biomes ||
+                  layout.walking_injuries || layout.avatar_travel || layout.walking_flock;
     auto& state = result->state;
     std::optional<FlatRows> rows;
     std::vector<LevelDump::Chunk> compact;

@@ -12,7 +12,9 @@ namespace circuit::gameplay::animal {
 // Births get none of those overrides, including after maturity.
 // A fed adult that was born in the world keeps a distinct origin even
 // while following the same route and steering rules as a summoned adult.
-enum class CowOrigin : std::uint8_t { stationary, controlled, born, mobile, walking_born = 4 };
+enum class CowOrigin : std::uint8_t {
+    stationary, controlled, born, mobile, walking_born = 4, walking_flock = 5, flock_born = 6
+};
 enum class CowDecision : std::uint8_t { opening, skip, evaluate };
 
 struct CowActivity {
@@ -24,8 +26,11 @@ struct CowActivity {
     // within the level 3x3 square centered on the actor's current cell.
     std::uint8_t waypoint_code{};
     float yaw{};
+    [[nodiscard]] constexpr bool flock_walking() const noexcept {
+        return origin == CowOrigin::walking_flock || origin == CowOrigin::flock_born;
+    }
     [[nodiscard]] constexpr bool walking() const noexcept {
-        return origin == CowOrigin::mobile || origin == CowOrigin::walking_born;
+        return origin == CowOrigin::mobile || origin == CowOrigin::walking_born || flock_walking();
     }
     [[nodiscard]] constexpr std::uint32_t yaw_bits() const noexcept {
         return std::bit_cast<std::uint32_t>(yaw);
