@@ -13,6 +13,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/entity/uuid.hpp>
 #include <circuit/gameplay/animal.hpp>
+#include <circuit/gameplay/bossbar.hpp>
 #include <circuit/gameplay/scoreboard.hpp>
 #include <circuit/gameplay/cow_activity.hpp>
 #include <circuit/gameplay/block.hpp>
@@ -814,6 +815,7 @@ struct WorldDump {
     std::int32_t last_map_id{-1};
     std::vector<MapData> maps; // ascending id
     ScoreSnapshot scores{}; // Global, independent of column residency.
+    BossSnapshot bossbars{};
     bool operator==(const WorldDump&) const = default;
     // Also detect incomplete snapshots at boundaries that cannot keep UUIDs.
     [[nodiscard]] bool has_entity_identity() const;

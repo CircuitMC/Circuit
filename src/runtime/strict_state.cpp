@@ -190,6 +190,11 @@ void StrictWorld::restore(const WorldDump& state) {
     header.time = state.time;
     header.started = state.started;
     header.next_entity_id = state.next_entity_id;
+    if (!state.bossbars.empty()) {
+        if (bundle().rules->id != contracts::portal_rules || !bossbars.restore(state.bossbars.image()))
+            invalid("inactive or invalid boss bars");
+        header.bossbars = state.bossbars;
+    }
     if (!state.scores.empty()) {
         if (bundle().rules->id != contracts::portal_rules) invalid("inactive scoreboard");
         auto scores = gameplay::Scoreboard::restore(state.scores.image());

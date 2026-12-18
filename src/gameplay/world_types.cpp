@@ -360,6 +360,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     }
     if (a.started != b.started) return std::format("started {} != {}", a.started, b.started);
     if (a.scores != b.scores) return "global scoreboard";
+    if (a.bossbars != b.bossbars) return "global boss bars";
     if (a.game_rules != b.game_rules) {
         for (const auto& [name, value] : a.game_rules)
             if (!b.game_rules.contains(name) || b.game_rules.at(name) != value)
@@ -666,6 +667,32 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(id);
                 h.add(static_cast<std::uint32_t>(value));
             }
+        }
+    }
+    if (!d.bossbars.empty()) {
+        const auto& entries = d.bossbars.image().entries;
+        const auto text = [&](std::string_view s) {
+            h.add(s.size());
+            for (unsigned char c : s) h.add(c);
+        };
+        h.add(0x426f737342617273ULL);
+        h.add(entries.size());
+        for (const auto& [id, bar] : entries) {
+            text(id);
+            text(bar.name.text);
+            text(bar.name.color);
+            h.add(bar.name.present);
+            h.add(bar.name.enabled);
+            h.add(static_cast<std::uint32_t>(bar.value));
+            h.add(static_cast<std::uint32_t>(bar.maximum));
+            h.add(static_cast<std::uint8_t>(bar.color));
+            h.add(static_cast<std::uint8_t>(bar.overlay));
+            h.add(bar.visible);
+            h.add(bar.darken_screen);
+            h.add(bar.play_music);
+            h.add(bar.create_fog);
+            h.add(bar.players.size());
+            for (const auto player : bar.players) { h.add(player.hi); h.add(player.lo); }
         }
     }
     return h.value();

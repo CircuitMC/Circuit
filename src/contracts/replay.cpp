@@ -176,6 +176,7 @@ private:
 // They distinguish bucket use from feeding even when the held item changes.
 std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<ScoreMutation>(body)) return 71;
+    if (std::holds_alternative<BossMutation>(body)) return 72;
     if (std::holds_alternative<PlayerMove>(body)) return 49;
     if (std::holds_alternative<PlayerMode>(body)) return 50;
     if (std::holds_alternative<PlayerHurt>(body)) return 51;
@@ -353,6 +354,110 @@ bool decode_score(Reader& r, Command& command) {
     return valid_extension(command);
 }
 
+// Tag 72 uses explicit operation numbers. The resource id is normalized
+// and every membership list contains sorted account ids, never peer ids.
+enum class BossWrite : std::uint8_t {
+    create = 0, remove = 1, rename = 2, value = 3, maximum = 4, color = 5, overlay = 6, visible = 7, players = 8
+};
+
+void encode_boss(Writer& w, const BossMutation& mutation) {
+    using M = BossMutation;
+    const auto text = [&](std::string_view s) {
+        w.put(static_cast<std::uint16_t>(s.size()));
+        for (unsigned char c : s) w.put(c);
+    };
+    const auto start = [&](BossWrite type) {
+        w.put(static_cast<std::uint8_t>(type));
+        text(mutation.id);
+    };
+    std::visit([&]<class T>(const T& field) {
+        if constexpr (std::is_same_v<T, M::Create> || std::is_same_v<T, M::Rename>) {
+            start(std::is_same_v<T, M::Create> ? BossWrite::create : BossWrite::rename);
+            text(field.name.text);
+            text(field.name.color);
+            w.put(field.name.present);
+            w.put(field.name.enabled);
+        } else if constexpr (std::is_same_v<T, M::Remove>) {
+            start(BossWrite::remove);
+        } else if constexpr (std::is_same_v<T, M::Value> || std::is_same_v<T, M::Maximum>) {
+            start(std::is_same_v<T, M::Value> ? BossWrite::value : BossWrite::maximum);
+            w.put(field.amount);
+        } else if constexpr (std::is_same_v<T, M::Color>) {
+            start(BossWrite::color);
+            w.put(static_cast<std::uint8_t>(field.color));
+        } else if constexpr (std::is_same_v<T, M::Overlay>) {
+            start(BossWrite::overlay);
+            w.put(static_cast<std::uint8_t>(field.overlay));
+        } else if constexpr (std::is_same_v<T, M::Visible>) {
+            start(BossWrite::visible);
+            w.put(static_cast<std::uint8_t>(field.visible));
+        } else {
+            static_assert(std::is_same_v<T, M::Players>);
+            start(BossWrite::players);
+            w.put(static_cast<std::uint16_t>(field.members.size()));
+            for (auto player : field.members) w.player(player);
+        }
+    }, mutation.write);
+}
+
+bool decode_boss(Reader& r, Command& command) {
+    using M = BossMutation;
+    const auto text = [&](std::string& s, std::size_t limit) {
+        std::uint16_t n;
+        return r.get(n) && n <= limit && r.bytes(n, s);
+    };
+    M mutation;
+    std::uint8_t kind, value;
+    if (!r.get(kind) || !text(mutation.id, max_boss_id_bytes) || !valid_boss_id(mutation.id)) return false;
+    const auto operation = static_cast<BossWrite>(kind);
+    switch (operation) {
+    case BossWrite::create:
+    case BossWrite::rename: {
+        BossTitle name;
+        if (!text(name.text, max_boss_text_bytes) || !text(name.color, 12) ||
+            !r.get(name.present) || !r.get(name.enabled)) return false;
+        if (operation == BossWrite::create) mutation.write = M::Create{std::move(name)};
+        else mutation.write = M::Rename{std::move(name)};
+        break;
+    }
+    case BossWrite::remove:
+        mutation.write = M::Remove{};
+        break;
+    case BossWrite::value:
+    case BossWrite::maximum: {
+        std::int32_t amount;
+        if (!r.get(amount)) return false;
+        if (operation == BossWrite::value) mutation.write = M::Value{amount};
+        else mutation.write = M::Maximum{amount};
+        break;
+    }
+    case BossWrite::color:
+        if (!r.get(value)) return false;
+        mutation.write = M::Color{static_cast<BossColor>(value)};
+        break;
+    case BossWrite::overlay:
+        if (!r.get(value)) return false;
+        mutation.write = M::Overlay{static_cast<BossOverlay>(value)};
+        break;
+    case BossWrite::visible:
+        if (!r.get(value) || value > 1) return false;
+        mutation.write = M::Visible{value != 0};
+        break;
+    case BossWrite::players: {
+        std::uint16_t count;
+        if (!r.get(count) || count > max_boss_players) return false;
+        auto& members = mutation.write.emplace<M::Players>().members;
+        members.resize(count);
+        for (auto& player : members)
+            if (!r.player(player)) return false;
+        break;
+    }
+    default: return false;
+    }
+    command.body = std::move(mutation);
+    return valid_extension(command);
+}
+
 void encode_command(Writer& w, const Command& c) {
     w.put(c.admission);
     w.put(tag_of(c.body));
@@ -361,6 +466,8 @@ void encode_command(Writer& w, const Command& c) {
         using T = std::decay_t<decltype(body)>;
         if constexpr (std::is_same_v<T, ScoreMutation>) {
             encode_score(w, body);
+        } else if constexpr (std::is_same_v<T, BossMutation>) {
+            encode_boss(w, body);
         } else if constexpr (std::is_same_v<T, SetBlock>) {
             w.pos(body.pos);
             w.put(body.state);
@@ -642,6 +749,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
     if (tag >= 59 && !r.current_encoding()) return false;
     switch (tag) {
     case 71: return decode_score(r, c);
+    case 72: return decode_boss(r, c);
     case 49: {
         PlayerMove body;
         std::uint32_t yaw{}, pitch{};
@@ -1166,7 +1274,7 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
             const auto tag = tag_of(c.body);
             if (tag >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
             if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
-            if ((tag == 69 || tag == 70 || tag == 71) && log.rules_id != portal_rules) return std::unexpected(ErrorCode::rules_mismatch);
+            if ((tag == 69 || tag == 70 || tag == 71 || tag == 72) && log.rules_id != portal_rules) return std::unexpected(ErrorCode::rules_mismatch);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;
         }

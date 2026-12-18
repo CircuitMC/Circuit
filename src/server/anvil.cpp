@@ -1070,6 +1070,10 @@ private:
         if (version != bundle_.data_version)
             return std::unexpected(std::format("the world has DataVersion {}; expected {} (Java Edition {})",
                                                version ? std::to_string(*version) : "none", bundle_.data_version, bundle_.game_version));
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+            if (const auto* bars = level->find("CustomBossEvents");
+                bars && (bars->type() != TagType::compound || !bars->keys().empty()))
+                return std::unexpected("level.dat: nonempty or unsupported Data.CustomBossEvents");
         if (auto ok = check_level_experiment(*level, bundle_, report().experiment); !ok) return ok;
         report().level_name = text(*level, "LevelName").value_or("");
         const auto time = integer(*level, "Time").value_or(0);
@@ -1827,6 +1831,7 @@ public:
     }
 
     std::expected<ExportReport, std::string> run(const fs::path& target) {
+        if (!world_.bossbars.empty()) return std::unexpected("Anvil cannot preserve global boss bars");
         if (!world_.scores.empty()) return std::unexpected("Anvil cannot preserve a global scoreboard");
         for (const auto& l : world_.levels)
             if (l.dimension != contracts::DimensionId::overworld)

@@ -102,6 +102,7 @@ public:
     std::map<std::pair<DimensionId, EntityId>, Entity> appearances;
     std::vector<contracts::TraceRecord> records;
     std::vector<ScoreUpdate> score_updates;
+    std::vector<BossUpdate> boss_updates;
     WorldDump previous;
     WorldDump current;
     UnchangedColumns unchanged{};
@@ -193,8 +194,9 @@ private:
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;
     std::optional<entity::IdentityIndex> identities;
-    WorldDump header; // Scalar fields, game rules and the immutable score image.
+    WorldDump header; // Scalar fields, game rules and immutable global images.
     gameplay::Scoreboard scoreboard;
+    gameplay::BossBars bossbars;
     std::uint8_t darken{};
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
     mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;

@@ -32,7 +32,8 @@ void diff_sorted(const std::vector<T>& a, const std::vector<T>& b, Key key, Out 
 bool world_changed(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
     return before.day_time != after.day_time || before.weather != after.weather || before.difficulty != after.difficulty
         || before.game_rules != after.game_rules || before.tickets != after.tickets || before.players != after.players
-        || before.scores != after.scores || before.maps != after.maps || before.last_map_id != after.last_map_id;
+        || before.scores != after.scores || before.bossbars != after.bossbars
+        || before.maps != after.maps || before.last_map_id != after.last_map_id;
 }
 
 // Checkpoints preserve floating-point bits, including the sign of zero.

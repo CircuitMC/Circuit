@@ -138,6 +138,14 @@ public:
         require_complete();
         return world_.current;
     }
+    gameplay::BossSnapshot boss_snapshot() const override {
+        require_complete();
+        return world_.current.bossbars;
+    }
+    std::span<const BossUpdate> boss_updates() const override {
+        require_complete();
+        return world_.boss_updates;
+    }
     gameplay::ScoreSnapshot score_snapshot() const override {
         require_complete();
         return world_.current.scores;
