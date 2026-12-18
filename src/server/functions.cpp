@@ -435,11 +435,14 @@ Words command_words(std::string_view text) {
     return words;
 }
 
-bool enqueue_placement(std::span<const std::string_view> args, BlockPos origin, const VersionBundle& bundle, CommandQueue& queue) {
+bool enqueue_placement(std::span<const std::string_view> args, BlockPos origin, const VersionBundle& bundle,
+                       CommandQueue& queue, DimensionId level) {
+    if (!valid_dimension(static_cast<std::uint8_t>(level)) ||
+        (level != DimensionId::overworld && (!bundle.rules || bundle.rules->id != portal_rules))) return false;
     const auto op = parse_placement(args, bundle);
     if (!op) return false;
-    const auto box = op->resolve(origin, bundle.world);
-    return box && box->enqueue(queue, bundle.rules && has_player_rules(bundle.rules->id), DimensionId::overworld);
+    const auto box = op->resolve(origin, bundle.shape(level));
+    return box && box->enqueue(queue, bundle.rules && has_player_rules(bundle.rules->id), level);
 }
 
 struct Functions::Index {

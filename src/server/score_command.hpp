@@ -13,6 +13,7 @@ struct ScoreSource {
     bool allow_position{true}; // false for a source without a settled selector origin
     std::optional<contracts::Vec3> origin{}; // separate from the actor after execute as or at
     const Scoreboard* scores{}; // optional committed or function-local selector snapshot
+    std::optional<contracts::DimensionId> dimension{}; // origin can be in another world than the actor
 };
 
 struct ScoreReply {
