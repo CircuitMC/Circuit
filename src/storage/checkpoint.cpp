@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/animal_bounds.hpp>
 #include "checkpoint_format.hpp"
 #include "columns.hpp"
 #include <algorithm>
@@ -461,7 +462,7 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (!contracts::within_border(e.position) ||
                 (e.kind == gameplay::EntityKind::item
                     ? e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0
-                    : !shape.contains_position_y(e.position.y)))
+                    : !gameplay::valid_animal_height(e, shape)))
                 return std::unexpected("invalid hosted entity position");
             if (e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
                 return std::unexpected("invalid hosted entity tick");

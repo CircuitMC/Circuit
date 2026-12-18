@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include "../../src/gameplay/entity_turn.hpp"
 #include "oracle.hpp"
@@ -431,7 +432,7 @@ void Oracle::restore(const WorldDump& state) {
             if (!std::isfinite(e.fall_distance) || e.fall_distance < 0.0 || e.fall_distance > highest - lowest) bad("entity fall distance");
             if (const auto fault = entity_payload_fault(e)) bad(*fault);
             const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
-            if (animal_species(e.kind) && (owner == lv.chunks.end() || !shape.contains_position_y(e.position.y) || e.last_tick > time_))
+            if (animal_species(e.kind) && (owner == lv.chunks.end() || !circuit::gameplay::valid_animal_height(e, shape) || e.last_tick > time_))
                 bad("stationary animal host or tick");
             if (!e.supports_item_origin(bundle_) ||
                 (e.command_summoned_item() && (owner == lv.chunks.end() || e.last_tick > time_)))

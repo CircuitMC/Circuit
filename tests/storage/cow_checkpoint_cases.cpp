@@ -100,4 +100,28 @@ CIRCUIT_TEST("cow activity survives a full and mixed generation without becoming
                 recovered.notes.empty(), "crash recovery must not reset a pending goal");
     }
 }
+
+CIRCUIT_TEST("a falling offspring still needs an owned column and a valid birth record") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = herd(id);
+        auto& e = c.state.level(ow).entities.back();
+        e.position.y = -65.25;
+        e.velocity.y = -0.5;
+        const auto bytes = storage::encode_checkpoint(c);
+        require(storage::decode_checkpoint(bytes) == c, "restore the original birth profile below the floor");
+        const auto reject = [&](auto change) {
+            auto invalid = c;
+            change(invalid.state.level(ow));
+            require(!saving_format(invalid), "out of profile");
+        };
+        reject([](auto& l) { l.entities.at(1).position.y = -65; });
+        reject([](auto& l) { l.entities.front().position.y = -65; });
+        reject([](auto& l) { l.entities.back().position.y = 320; });
+        reject([](auto& l) { l.entities.back().position.y = -131137; });
+        reject([](auto& l) { l.entities.back().on_ground = true; });
+        reject([](auto& l) { l.entities.back().position.x = 16; });
+        e.position.y = -64;
+        require(saving_format(c).has_value(), "exact floor is still in the world");
+    }
+}
 } // namespace

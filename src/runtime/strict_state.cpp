@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include "../gameplay/entity_turn.hpp"
 #include "strict_world.hpp"
@@ -44,7 +45,7 @@ void validate_entity(const Entity& e, const contracts::WorldShape& shape, const 
     if (e.returns && e.returns <= state.time) invalid("entity return");
     if (!contracts::within_border(e.position)) invalid("entity position");
     if (e.position.y < floor || e.position.y >= ceiling) invalid("entity height");
-    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !shape.contains_position_y(e.position.y)))
+    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !gameplay::valid_animal_height(e, shape)))
         invalid("stationary animal tick or position");
     if (!gameplay::valid_velocity(e.velocity)) invalid("entity velocity");
     if (e.piston_tick > state.time || !contracts::finite(e.piston_push) ||
