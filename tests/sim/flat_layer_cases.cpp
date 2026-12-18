@@ -13,14 +13,14 @@ constexpr auto surface = DimensionId::overworld;
 // A level-33 ticket loads exactly this column, without simulation.
 AddTicket border(std::uint32_t id, ChunkPos pos) { return {id, pos, 0, TicketType::unknown, 33}; }
 
-struct Terrain {
+struct FlatTestWorld {
     const VersionBundle& bundle;
     runtime::EngineOptions options;
     std::uint64_t seed;
     std::unique_ptr<runtime::Engine> strict, oracle;
     Admissions admit;
 
-    Terrain(const VersionBundle& b, FlatLayers layers, const WorldDump* saved = nullptr, bool platform = false,
+    FlatTestWorld(const VersionBundle& b, FlatLayers layers, const WorldDump* saved = nullptr, bool platform = false,
             std::optional<FlatTree> tree = {}, std::uint64_t world_seed = 7) : bundle(b), seed(world_seed) {
         options.flat_tree = std::move(tree);
         options.void_start_platform = platform;
@@ -55,11 +55,11 @@ CIRCUIT_TEST("ordinary flat rows survive edits and extend across a newly explore
     for (auto id : versions) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);
         const auto y = bundle.world.min_y;
-        Terrain initial(bundle, layers);
+        FlatTestWorld initial(bundle, layers);
         initial.step(initial.admit({border(1, left.pos)}));
         const BlockPos edit{-1, y + 16, 0};
         const auto saved = initial.step(initial.admit({place(edit, blocks::air())}));
-        Terrain reopened(bundle, layers, &saved);
+        FlatTestWorld reopened(bundle, layers, &saved);
         const auto out = reopened.step(reopened.admit({border(2, right.pos)}));
         require(state_at(out, edit) == blocks::air() && out.overworld().blocks.size() == 2 * 18 * 256 - 1,
                 "no refill of a mined block");
@@ -80,7 +80,7 @@ CIRCUIT_TEST("flat layers span sections and columns with next-tick skylight acro
     for (auto id : versions) {
         const auto& b = **BundleRegistry::select_for_simulation(id);
         const auto y = b.world.min_y;
-        Terrain t(b, {{"minecraft:bedrock", 1}, {"minecraft:dirt", 2}, {"minecraft:air", 29},
+        FlatTestWorld t(b, {{"minecraft:bedrock", 1}, {"minecraft:dirt", 2}, {"minecraft:air", 29},
                       {"minecraft:obsidian", 1}, {"minecraft:glass", 1}});
         const auto first = t.step(t.admit({border(1, left.pos), border(2, right.pos), border(3, left.pos), border(4, left.pos)},
             [](auto i) { return i == 3 ? DimensionId::the_end : i == 2 ? DimensionId::the_nether : surface; }));
@@ -135,7 +135,7 @@ CIRCUIT_TEST("flat layers keep imported empty columns and edits through reload a
         WorldDump imported;
         imported.next_entity_id = 1;
         imported.level(surface).chunks.push_back({{-2, 0}, 0, ChunkLevel::unloaded});
-        Terrain a(b, layers, &imported), reverse(b, layers, &imported);
+        FlatTestWorld a(b, layers, &imported), reverse(b, layers, &imported);
         const auto old = border(1, {-2, 0}), first = border(2, {-1, 0}), second = border(3, {0, 0});
         a.step(a.admit({old, first}));
         reverse.step(reverse.admit({old, second}));
@@ -159,7 +159,7 @@ CIRCUIT_TEST("flat layers keep imported empty columns and edits through reload a
 CIRCUIT_TEST("flat layers register grass for random ticks on first load and after restore") {
     for (auto id : versions) {
         const auto& b = **BundleRegistry::select_for_simulation(id);
-        Terrain grass(b, {{"minecraft:grass_block", 1}}), dirt(b, {{"minecraft:dirt", 1}});
+        FlatTestWorld grass(b, {{"minecraft:grass_block", 1}}), dirt(b, {{"minecraft:dirt", 1}});
         const auto first = grass.step(grass.admit({ticket(1, {}, 0)}));
         const auto inert = dirt.step(dirt.admit({ticket(1, {}, 0)}));
         require((first.overworld().random_tick != inert.overworld().random_tick) ==
@@ -168,7 +168,7 @@ CIRCUIT_TEST("flat layers register grass for random ticks on first load and afte
         const auto active = grass.step(grass.admit({near}));
         const auto control = dirt.step(dirt.admit({near}));
         require(active.overworld().random_tick != control.overworld().random_tick, "nearby grass consumes position draws");
-        Terrain resumed(b, grass.options.flat_layers, &active);
+        FlatTestWorld resumed(b, grass.options.flat_layers, &active);
         require(grass.step() == resumed.step(), "restoring grass preserves the active sections and random sequence");
     }
 }
@@ -176,7 +176,7 @@ CIRCUIT_TEST("flat layers register grass for random ticks on first load and afte
 CIRCUIT_TEST("flat layers reject conflicting or invalid generators at construction and recovery") {
     for (auto id : versions) {
         const auto& b = **BundleRegistry::select_for_simulation(id);
-        Terrain valid(b, {{"minecraft:stone", 1}});
+        FlatTestWorld valid(b, {{"minecraft:stone", 1}});
         const auto saved = valid.step(valid.admit({border(1, {})}));
         for (const auto& factory : {runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
             for (bool restore : {false, true}) {
@@ -201,7 +201,7 @@ CIRCUIT_TEST("region corner edits preserve identical flat snapshots in both expl
         const auto& b = **BundleRegistry::select_for_simulation(id);
         const FlatLayers layers{{"minecraft:bedrock", 1}, {"minecraft:air", 14}, {"minecraft:stone", 1},
                                 {"minecraft:glass", 1}};
-        Terrain a(b, layers), z(b, layers);
+        FlatTestWorld a(b, layers), z(b, layers);
         const auto west = border(1, {-33, -1}), east = border(2, {-32, -1});
         const auto south = border(3, {-33, 0}), corner = border(4, {-32, 0});
         a.step(a.admit({west, south}));
@@ -209,7 +209,7 @@ CIRCUIT_TEST("region corner edits preserve identical flat snapshots in both expl
         const auto first = a.step(a.admit({east, corner}));
         require(first == z.step(z.admit({south, west})), "both directions populate all four sides");
         const BlockPos low{-513, -49, -1}, high{-512, -48, 0};
-        const auto edit = [&](Terrain& t) {
+        const auto edit = [&](FlatTestWorld& t) {
             return t.step(t.admit({place(low, blocks::air()), place(high, blocks::obsidian()),
                                    place({-512, -40, -1}, blocks::stone())}));
         };
@@ -220,7 +220,7 @@ CIRCUIT_TEST("region corner edits preserve identical flat snapshots in both expl
         const auto saved = a.step(a.admit({RemoveTicket{1}, RemoveTicket{4}}));
         require(saved == z.step(z.admit({RemoveTicket{1}, RemoveTicket{4}})), "matching saved edits");
         a.open(&saved);
-        const auto reopen = [&](Terrain& t) { return t.step(t.admit({west, corner, border(5, {-34, 0})})); };
+        const auto reopen = [&](FlatTestWorld& t) { return t.step(t.admit({west, corner, border(5, {-34, 0})})); };
         const auto after = reopen(a);
         require(after == reopen(z) && state_at(after, low) == blocks::air() && state_at(after, high) == blocks::obsidian() &&
                 state_at(after, {-544, -49, 0}) == blocks::stone(), "new and previously modified terrain after reopening");
@@ -281,8 +281,8 @@ CIRCUIT_TEST("competing crowns on a seam preserve the nearer trunk, opposite app
             const std::array fields{registry::Property{"distance", distance}};
             return BlockState::registered(registry::state_of(leaves, fields).value());
         };
-        Terrain forward(bundle, layers, nullptr, false, tree, seed);
-        Terrain reverse(bundle, layers, nullptr, false, tree, seed);
+        FlatTestWorld forward(bundle, layers, nullptr, false, tree, seed);
+        FlatTestWorld reverse(bundle, layers, nullptr, false, tree, seed);
         const auto a = forward.step(forward.admit({border(1, north)}));
         const auto b = reverse.step(reverse.admit({border(1, south)}));
         require(state_at(a, overlap) == at("1") && state_at(b, across) == at("2"),
@@ -452,7 +452,7 @@ CIRCUIT_TEST("a void platform spans nine independent columns and leaves the surr
             for (int z = -2; z <= 2; ++z)
                 west.emplace_back(border(static_cast<std::uint32_t>(west.size() + 1), {x, z}));
         east.assign(west.rbegin(), west.rend());
-        Terrain a(bundle, {}, nullptr, true), b(bundle, {}, nullptr, true);
+        FlatTestWorld a(bundle, {}, nullptr, true), b(bundle, {}, nullptr, true);
         // Separate steps prevent ticket sorting from erasing the order.
         for (int i = 0; i < 25; ++i) {
             a.step(a.admit({west[i]}));
@@ -474,14 +474,14 @@ CIRCUIT_TEST("a resumed void generator never fills a missing block or a mined-ou
     for (auto id : versions) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);
         const auto y = bundle.world.min_y + 3;
-        Terrain world(bundle, {}, nullptr, true);
+        FlatTestWorld world(bundle, {}, nullptr, true);
         world.step(world.admit({border(1, {-1, -1}), border(2, {0, 0})}));
         std::vector<CommandBody> edits{place({8, y, 8}, blocks::glass())};
         for (int x = -8; x < 0; ++x)
             for (int z = -8; z < 0; ++z) edits.push_back(place({x, y, z}, blocks::air()));
         world.step(world.admit(std::move(edits)));
         const auto saved = world.step(world.admit({RemoveTicket{1}, RemoveTicket{2}}));
-        Terrain reopened(bundle, {}, &saved, true);
+        FlatTestWorld reopened(bundle, {}, &saved, true);
         const auto restored = reopened.step(reopened.admit({border(3, {-1, -1}), border(4, {0, 0}), border(5, {1, 1})}));
         require(state_at(restored, {8, y, 8}) == blocks::glass() && state_at(restored, {-8, y, -8}).is_air() &&
                 state_at(restored, {24, y, 24}) == blocks::stone() && restored.overworld().blocks.size() == 256 + 81,
@@ -505,7 +505,7 @@ CIRCUIT_TEST("tree crowns are clipped to each column before either exploration o
             return BlockState::registered(registry::state_of(leaf, props).value());
         };
         const auto log = registry::find_block(bundle.schema.content_release, tree.log).value();
-        Terrain east_first(bundle, layers, nullptr, false, tree), west_first(bundle, layers, nullptr, false, tree);
+        FlatTestWorld east_first(bundle, layers, nullptr, false, tree), west_first(bundle, layers, nullptr, false, tree);
         const std::array<BlockPos, 4> sites{trunk, north, west, corner};
         for (unsigned i = 0; i < sites.size(); ++i) {
             east_first.step(east_first.admit({border(1 + i, chunk_of(sites[i]))}));
@@ -522,7 +522,7 @@ CIRCUIT_TEST("tree crowns are clipped to each column before either exploration o
                 state_at(original, corner) == expected(2), "same complete trees from both directions");
         east_first.step(east_first.admit({place(west, blocks::glass())}));
         const auto saved = east_first.step(east_first.admit({RemoveTicket{3}}));
-        Terrain reopened(bundle, layers, &saved, false, tree);
+        FlatTestWorld reopened(bundle, layers, &saved, false, tree);
         const auto after = reopened.step(reopened.admit({border(5, chunk_of(west)), border(6, {254, 0})}));
         require(state_at(after, west) == blocks::glass() && state_at(after, {4079, y + 4, 0}) == expected(1),
                 "reloading a changed crown and extending the same forest preserve the edit");
@@ -541,7 +541,7 @@ CIRCUIT_TEST("a variable grove keeps clipped crowns and edits across both approa
         const auto log = registry::find_block(bundle.schema.content_release, tree.log).value();
         const std::array props{registry::Property{"distance", "2"}};
         const auto expected = BlockState::registered(registry::state_of(leaves, props).value());
-        Terrain west(bundle, layers, nullptr, false, tree, 41), east(bundle, layers, nullptr, false, tree, 41);
+        FlatTestWorld west(bundle, layers, nullptr, false, tree, 41), east(bundle, layers, nullptr, false, tree, 41);
         for (std::uint32_t i = 0; i < sites.size(); ++i) {
             const auto a = west.step(west.admit({border(i + 1, sites[i])}));
             const auto b = east.step(east.admit({border(i + 1, sites[sites.size() - i - 1])}));
@@ -558,11 +558,11 @@ CIRCUIT_TEST("a variable grove keeps clipped crowns and edits across both approa
                 state_at(final, trunk) == BlockState::registered(registry::block(log).default_state),
                 "all four columns match after opposite approaches with an interruption");
 
-        Terrain edited(bundle, layers, nullptr, false, tree, 41);
+        FlatTestWorld edited(bundle, layers, nullptr, false, tree, 41);
         edited.step(edited.admit({border(1, sites[0])}));
         edited.step(edited.admit({place(corner, blocks::glass())}));
         const auto saved = edited.step(edited.admit({RemoveTicket{1}}));
-        Terrain restored(bundle, layers, &saved, false, tree, 41);
+        FlatTestWorld restored(bundle, layers, &saved, false, tree, 41);
         const auto loaded = restored.step(restored.admit({border(2, sites[3]), border(3, sites[0])}));
         require(state_at(loaded, corner) == blocks::glass() && state_at(loaded, trunk) == state_at(final, trunk),
                 "creating the anchor cannot overwrite an earlier edit to a borrowed crown");

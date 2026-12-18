@@ -185,7 +185,8 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerRespawn>(body)) return 54;
     if (std::holds_alternative<PlayerAttack>(body)) return 55;
     if (const auto* key = std::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
-    if (const auto* animal = std::get_if<SpawnAnimal>(&body)) return animal->controlled_cow ? 69 : 59;
+    if (const auto* animal = std::get_if<SpawnAnimal>(&body))
+        return animal->mobile_cow ? 73 : animal->controlled_cow ? 69 : 59;
     if (const auto* use = std::get_if<PlayerUseAnimal>(&body)) return use->inspect_hand ? 68 : 64;
     if (std::holds_alternative<PlayerFeedAnimal>(body)) return 65;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
@@ -785,9 +786,10 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         else c.body = PlayerUseAnimal{player, target, hand, tag == 68};
         return valid_player_extension(c.body, c.dimension);
     }
-    case 59: case 69: {
+    case 59: case 69: case 73: {
         SpawnAnimal body;
         body.controlled_cow = tag == 69;
+        body.mobile_cow = tag == 73;
         std::uint8_t species{}, timer{};
         if (!r.get(species) || !r.vec(body.position) || !within_border(body.position) ||
             !r.get(body.age) || !r.get(body.in_love) || !r.get(timer) || timer > 1) return false;
@@ -1274,7 +1276,7 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
             const auto tag = tag_of(c.body);
             if (tag >= 49 && !has_player_rules(log.rules_id)) return std::unexpected(ErrorCode::rules_mismatch);
             if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
-            if ((tag == 69 || tag == 70 || tag == 71 || tag == 72) && log.rules_id != portal_rules) return std::unexpected(ErrorCode::rules_mismatch);
+            if ((tag == 69 || tag == 70 || tag == 71 || tag == 72 || tag == 73) && log.rules_id != portal_rules) return std::unexpected(ErrorCode::rules_mismatch);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;
         }

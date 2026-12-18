@@ -188,7 +188,11 @@ private:
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
     void score_command(std::optional<net::ConnId>, std::string_view, net::Outbox&);
-    void score_publish(const runtime::Engine&, net::Outbox&, bool advanced);
+    [[nodiscard]] protocol::Uuid bar_display(const std::string& key);
+    void bar_join(const Player&, net::Outbox&);
+    void bar_command(const Player&, std::string_view, net::Outbox&);
+    void bar_commit(const runtime::BossUpdate&, net::Outbox&);
+    void publish_hud(const runtime::Engine&, net::Outbox&, bool advanced);
     void score_reply(std::optional<net::ConnId>, net::Outbox&, std::string text, bool error = false) const;
     void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&) const;
     bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
@@ -461,6 +465,18 @@ private:
     };
     std::optional<server::ScoreProjection> scores_;
     std::deque<ScoreRequest> score_requests_;
+    struct BarRequest {
+        std::uint64_t admission;
+        net::ConnId sender;
+        contracts::BossMutation expected;
+        std::vector<protocol::nbt::Tag> audience;
+    };
+    gameplay::BossBars bars_;
+    std::optional<std::uint64_t> bar_domain_;
+    std::uint64_t next_bar_{};
+    std::map<std::string, protocol::Uuid, std::less<>> bar_displays_;
+    std::deque<BarRequest> bar_requests_;
+    std::size_t pending_bar_names_{};
     // The latest durable stacks for one open command phase. A new
     // connection to this world inherits its own inventory by player key.
     using SlotKey = std::pair<contracts::PlayerKey, std::uint8_t>;
@@ -476,6 +492,8 @@ private:
         std::vector<contracts::EntityId> love_started;
         std::vector<runtime::ScoreUpdate> scores;
         std::size_t scores_sent{};
+        std::vector<runtime::BossUpdate> bossbars;
+        std::size_t bars_sent{};
     };
     std::optional<CommittedPrefix> prefix_;
     [[nodiscard]] std::optional<gameplay::PlayerInventory> inventory_at(const runtime::Engine& engine,

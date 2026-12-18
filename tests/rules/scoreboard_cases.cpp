@@ -28,6 +28,20 @@ CIRCUIT_TEST("score keys own both names and retain the boundary in equality and 
             !ScoreKey{std::string_view("a\0b", 3), "x"}.valid(), "no empty fields or embedded separators");
 }
 
+CIRCUIT_TEST("score holder cardinality counts distinct retained keys across restores and removals") {
+    Scoreboard board;
+    require(board.holder_count() == 0 && board.create("A") && board.create("B"), "empty definitions");
+    require(board.set({"Alice", "A"}, 0) && board.set({"Alice", "B"}, 1) && board.set({"Bob", "B"}, 2),
+            "one shared holder");
+    require(board.holder_count() == 2 && board.size() == 3, "count players independently of scores");
+    auto copy = Scoreboard::restore(board.image()).value();
+    require(copy.holder_count() == 2 && copy.remove("A") && copy.holder_count() == 2 &&
+            copy.reset("Bob") && copy.holder_count() == 1 && copy.remove("B") && !copy.holder_count(),
+            "last reference removes the holder");
+    require(board.holder_count() == 2 && board.reset("Alice") && board.holder_count() == 1 &&
+            board.reset("Bob") && board.holder_count() == 0, "shared keys leave exactly once");
+}
+
 CIRCUIT_TEST("score mutation shapes reject malformed input before board changes") {
     Scoreboard board;
     require(board.create("n") && board.set({"Alice", "n"}, 5), "initial board");

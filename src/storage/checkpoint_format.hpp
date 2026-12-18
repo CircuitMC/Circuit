@@ -24,6 +24,7 @@ constexpr std::int32_t item_return_format = 65;
 constexpr std::int32_t tick_targets_format = 66;
 constexpr std::int32_t scoreboard_format = 67;
 constexpr std::int32_t bossbars_format = 68;
+constexpr std::int32_t mobile_cows_format = 69;
 
 // Version gates use the base beneath the optional markers.
 // Migration proofs must match the outermost version.
@@ -42,11 +43,13 @@ struct CheckpointFormat {
     bool tick_targets{};
     bool scoreboard{};
     bool bossbars{};
+    bool mobile_cows{};
     [[nodiscard]] bool extended() const {
         return rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding
-            || item_portals || cow_activity || item_no_gravity || item_return || tick_targets || scoreboard || bossbars;
+            || item_portals || cow_activity || item_no_gravity || item_return || tick_targets || scoreboard || bossbars || mobile_cows;
     }
     [[nodiscard]] std::int32_t wire() const {
+        if (mobile_cows) return mobile_cows_format;
         if (bossbars) return bossbars_format;
         if (scoreboard) return scoreboard_format;
         if (tick_targets) return tick_targets_format;
@@ -62,6 +65,7 @@ struct CheckpointFormat {
         return rotations ? rotation_format : base;
     }
     [[nodiscard]] bool valid() const {
+        if (mobile_cows && !cow_activity) return false;
         if (item_return && !item_portals) return false;
         if ((feeding || cow_activity) && !animals) return false;
         if (animals || summoned_items || pending_hoppers || item_portals || item_no_gravity || tick_targets || scoreboard || bossbars)

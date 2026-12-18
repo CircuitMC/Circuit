@@ -267,6 +267,8 @@ std::string text(const Entity& e) {
         if (const auto& a = fields.animal->activity; a != animal::CowActivity{})
             result += std::format(" origin={} decision={} target={}.{} elapsed={}", static_cast<unsigned>(a.origin),
                                   static_cast<unsigned>(a.next), a.target.high, a.target.low, a.elapsed);
+        if (const auto& a = fields.animal->activity; a.origin == animal::CowOrigin::mobile)
+            result += std::format(" yaw_bits={} waypoint_code={}", a.yaw_bits(), a.waypoint_code);
         if (fields.animal->forced_age) result += std::format(" forced_age={}", fields.animal->forced_age);
         if (const auto& cause = fields.animal->love_cause)
             result += std::format(" love_cause={:016x}{:016x}", cause->hi, cause->lo);
@@ -548,6 +550,10 @@ std::uint64_t digest(const WorldDump& d) {
                     h.add(brain.target.high);
                     h.add(brain.target.low);
                     h.add(brain.elapsed);
+                    if (brain.origin == animal::CowOrigin::mobile) {
+                        h.add(brain.yaw_bits());
+                        h.add(brain.waypoint_code);
+                    }
                 }
                 if (fields.animal->has_feeding_data()) {
                     // Delimit the extension from the next entity ID or tick count.

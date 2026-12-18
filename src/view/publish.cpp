@@ -591,7 +591,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
             engine.events()[prefix_->records - 1] != prefix_->last)
             throw std::logic_error("incomplete frozen command publication");
     }
-    if (scores_) score_publish(engine, out, advanced);
+    if (scores_) publish_hud(engine, out, advanced);
     if (advanced) {
         // Keep this watermark across frozen publishes. A prefix can move
         // out of the queue without becoming visible in the read engine.

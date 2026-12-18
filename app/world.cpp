@@ -607,7 +607,7 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
     if (prepared_ || stopped_) throw std::logic_error("world is not running");
     if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_)) return {};
 
-    // Only accept a whole group containing a hand or score action. Movement
+    // Only accept a whole group containing a hand or global HUD action. Movement
     // and hand changes can precede it by several inbox turns. One unsupported
     // command defers the entire remainder to the next ordinary advance.
     auto incoming = commands_.drain();
@@ -616,10 +616,11 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
         const auto& body = command.body;
         const auto* action = std::get_if<PlayerUseAnimal>(&body);
         const bool hand = action && action->inspect_hand;
-        const bool score = bundle_.rules->id == portal_rules && std::holds_alternative<ScoreMutation>(body);
-        use |= hand || score;
+        const bool hud = bundle_.rules->id == portal_rules &&
+            (std::holds_alternative<ScoreMutation>(body) || std::holds_alternative<BossMutation>(body));
+        use |= hand || hud;
         if (command.dimension != overworld ||
-            !(hand || score || std::holds_alternative<PlayerMove>(body) || std::holds_alternative<PlayerSneak>(body) ||
+            !(hand || hud || std::holds_alternative<PlayerMove>(body) || std::holds_alternative<PlayerSneak>(body) ||
               std::holds_alternative<PlayerResume>(body))) {
             deferred_ = true;
             break;
@@ -789,6 +790,7 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     in.read_flat_biome = true;
     in.read_empty_flat = true;
     in.read_void_platform = true;
+    in.read_tick_targets = bundle.rules->id == contracts::portal_rules;
     if (config.builtin_pack.empty()) in.components = data.components;
     in.entity_namespace = config.entity_namespace;
     if (substitute) in.unsupported = server::anvil::Unsupported::substitute;

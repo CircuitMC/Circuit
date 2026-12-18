@@ -9,10 +9,11 @@ The current [offline server](SERVER.md) writes [column generations](#column-gene
 | v12 | Default | 53 | 17 | 24 |
 | v13 | `--entity-namespace <uuid>` | 54 | 17 | 24 |
 | v14 | `--entity-namespace <uuid> --player-rules` | 55 | 18 | 25 |
+| v15 | `--entity-namespace <uuid> --player-rules=v15` | 55 | 18 | 25 |
 
 The checkpoint numbers above are the base layouts. A save with explicit dropped-item angles uses [format 56](#checkpoint-format) over the corresponding base. The writer also preserves sparse random sequences with marker 57, [stationary animals](ANIMAL_STATE.md) with marker 58, command item origins with marker 59, and pending hopper timers with marker 60. Keep the namespace and startup options with your backup. A namespace must be nonzero and specific to the world. The server refuses a mismatched namespace or rule set. Changing the flags does not upgrade an existing world.
 
-Only a v14 player history can use the following additional commands. The WAL and replay format numbers in the table are unchanged. A reader without these extensions rejects a complete record with an unknown tag. Back up the world before moving between builds.
+Player histories under v14 and v15 can use the following additional commands. The WAL and replay format numbers in the table are unchanged. A reader without these extensions rejects a complete record with an unknown tag. Back up the world before moving between builds.
 
 | Tag | Recorded input | Interpretation |
 | --- | --- | --- |
@@ -30,14 +31,16 @@ Tag 63 selects the release-specific initial state for an item summoned through a
 
 Tag 64 stores a resolved target. Network entity numbers and client posture flags are never written. Replay checks the effective posture at this point in the ordered inputs and reads the current inventory. A reloaded entity with a different simulation ID does not accept a stale interaction. Milk uses the existing inventory and ordinary item formats.
 
-Tag 58 presses sneak and tag 66 releases it. Each carries only the player UUID. A release needs a nonzero UUID and a v14 history. It clears the voluntary key state for subsequent commands and the environment in that tick. A low ceiling can still force a crouch. Neither input survives the tick boundary.
+Tag 58 presses sneak and tag 66 releases it. Each carries only the player UUID. A release needs a nonzero UUID and a v14 or v15 history. It clears the voluntary key state for subsequent commands and the environment in that tick. A low ceiling can still force a crouch. Neither input survives the tick boundary.
 
-Tags 67 and 68 require a v14 player history. Both record the request before the simulation resolves it.
+Tags 67 and 68 require a v14 or v15 player history. Both record the request before the simulation resolves it.
 
 - Tag 67 records the slot, eye, orientation, reach and game mode flag from the item use. Its hit flag must be zero. The current player position and pose determine the ray origin during execution and replay. The view uses the rotation in the request. Reach is 4.5 blocks in survival and 5 in creative. Tag 26 retains its original interpretation of an explicit hit or a missing target.
 - Tag 68 records the same UUID, entity ID and hand as tag 64. At execution, the item in that hand determines whether to feed the animal or milk the cow. Earlier actions in the same tick can change that item. Tag 64 still requests only milking and tag 65 only feeding.
 
-The v14 checkpoint keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
+Only v15 accepts tags 69 through 72. Tag 69 creates a controlled cow. Tag 70 summons an item without gravity. Tags 71 and 72 request changes to the scoreboard and custom boss bars. The server applies these changes in admission order. The unchanged replay and log numbers do not permit reading a v15 history with an earlier rule set.
+
+The v14 and v15 checkpoint layout keeps player state under the player's UUID even when the inventory is empty. It includes position, orientation, held slot, game mode, food, health and active effects, including the levels that will resume when a stronger effect expires. Leaving removes the player from the active simulation. A subsequent connection can resume the saved state within the [supported scope](SERVER.md). Offline identities are unverified, so anyone who can connect with the same name can assume that identity.
 
 Before changing builds, stop the old server cleanly and back up the complete directory. If it crashed, recover a copy on the original build first. Two builds can read the same format and still resolve an outstanding input differently. For example, the current v14 rules apply exhaustion to successful survival mining and account for rain when a player is burning. The current v14 rules also allow offhand shears to carve pumpkins and harvest full hives. Replay any pending uses on the original build before upgrading. Use the same build, data packs and rules when testing exact replay.
 
@@ -102,7 +105,7 @@ Each tick holds at most 1,048,576 commands and 64 MiB of encoded input. The writ
 
 ### Optional WAL for input prefixes
 
-The storage API supports partial inputs for a single tick under player rules v14. Opening a directory with `WalMode::prefixes` permits reading WAL 19 and leaves existing WAL 18 writes unchanged. Other rules keep their ordinary format and reject prefix mode.
+The storage API supports partial inputs for a single tick under player rules v14 or v15. Opening a directory with `WalMode::prefixes` permits reading WAL 19 and leaves existing WAL 18 writes unchanged. Other rules keep their ordinary format and reject prefix mode.
 
 To activate WAL 19, call `checkpoint_with_prefix` on a writable column history. This publishes the snapshot at completed tick T and a nonempty prefix of tick T+1 in one manifest replacement. Acknowledge the commands only after both publication and execution succeed. `uses_prefix_wal()` identifies an activated history. After activation, readers without prefix support reject the manifest, even when an earlier ordinary checkpoint exists.
 
@@ -223,7 +226,7 @@ The server fails closed on storage errors. If a log record cannot be written, th
 
 ## Checkpoint format
 
-A checkpoint begins with `CIRCKPT\0` and 32-bit version words. The current layout is `[66] [65] [64] [63] [62] [61] [60] [59] [58] [57] [56] base`, with each optional marker appearing at most once in that order. The base is 53 for v12, 54 for v13 and 55 for v14 and v15. It determines the UUID and player fields. The remaining header holds the bundle and rule-set IDs, block registry ID, seed, tick, and raw and compressed body sizes. A zlib-compressed body follows, then a SHA-256 digest of all preceding bytes. Readers reject a different block registry.
+A checkpoint begins with `CIRCKPT\0` and 32-bit version words. The current layout is `[68] [67] [66] [65] [64] [63] [62] [61] [60] [59] [58] [57] [56] base`, with each optional marker appearing at most once in that order. The base is 53 for v12, 54 for v13 and 55 for v14 and v15. It determines the UUID and player fields. The remaining header holds the bundle and rule-set IDs, block registry ID, seed, tick, and raw and compressed body sizes. A zlib-compressed body follows, then a SHA-256 digest of all preceding bytes. Readers reject a different block registry.
 
 Marker 56 stores yaw and pitch as two finite 32-bit floats after the random state of each dropped item. Marker 56 alone leaves other entity records unchanged. Without 56 both angles default to positive zero. Writers include 56 exactly when a dropped item has a nonzero bit pattern in either angle, including negative zero.
 
@@ -248,6 +251,8 @@ Marker 63 requires v15, persistent identities and marker 58. It records nondefau
 Marker 64 requires v15 and persistent identities. It appears exactly when at least one dropped item has gravity disabled. Each dropped item in the marked record stores a strict boolean after its optional rotation, command origin and portal state. Missing flags mean normal gravity. Command origin, portal state and gravity remain independent. Disabling gravity alone does not require a generated host for an otherwise valid waiting drop.
 
 Marker 65 requires v15, a persistent namespace and marker 62. It is present exactly when at least one item is waiting to return from the End. Every dropped item in the marked record carries one strict boolean after the portal fields and optional gravity flag. A true return flag requires a generated host in the End, zero cooldown and a false entry flag. Earlier item formats always decode with a false return flag. An entry flagged in the End remains invalid.
+
+Markers 68 and 67 require v15. A nonempty custom boss bar list selects 68. A nonempty scoreboard selects 67. Both can appear in one header. In the payload the scoreboard comes first, followed by custom boss bars, then the game rules. The records persist the state needed to restore the displays. Pending command responses and connection-specific display IDs are not saved.
 
 Marker 66 requires v15, base 55 and persistent identities. Writers include it when at least one scheduled block tick names a registry target. In a marked record every block tick of type `other` carries a canonical nonnegative VarInt after its suborder. A positive value is the default state ID of the target block in the selected registry. Different targets can share a position. Zero preserves a historical tick whose block name is unknown and reserves the entire registry slot at that position. A slot cannot mix historical and named ticks. Fluid ticks and block ticks with dedicated types retain their original encoding. Each column selects its own markers. Recovery checks the generation header against the combined state.
 
@@ -444,7 +449,7 @@ Export lists item components that have no save form and refuses to write the wor
 
 For legacy registry ticks Circuit can only consult the block currently at the saved position. A leaf tick requires a matching species on import. Earlier rules can omit a scheduled tick when the original block has gone, such as a fire tick after the fire has gone out.
 
-The Anvil library can preserve named registry targets with `ImportOptions::read_tick_targets` under v15 with a persistent namespace. This keeps supported pending ticks across block replacement or removal, including multiple species at one position. A duplicate target is reported as unsupported. Export under v15 requires a name for each registry block tick and refuses to guess a historical target from the current block.
+The server selects exact registry targets on v15 import. Library callers can request this behavior with `ImportOptions::read_tick_targets` under v15 with a persistent namespace. This keeps supported pending ticks across block replacement or removal, including multiple species at one position. A duplicate target is reported as unsupported. Export under v15 requires a name for each registry block tick and refuses to guess a historical target from the current block.
 
 The report lists every replacement. Substitution changes behavior: for example, an enchanted tool or a container with a loot table is dropped. A substituted world is therefore not evidence about the original machine.
 

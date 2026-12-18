@@ -88,9 +88,13 @@ bool valid_cow_activity(const EntityHeader& e, const AnimalPayload& p) noexcept 
         (p.timers.age && p.timers.in_love) || !valid_velocity(e.velocity) ||
         !std::isfinite(e.fall_distance) || e.fall_distance < 0 || e.piston_tick || e.piston_push != contracts::Vec3{})
         return false;
+    if (!brain.valid_steering(e.position)) return false;
     switch (brain.origin) {
     case CowOrigin::controlled:
         if (!p.no_gravity || e.velocity != contracts::Vec3{} || e.fall_distance || p.timers.age < 0) return false;
+        break;
+    case CowOrigin::mobile:
+        if (p.no_gravity || p.timers.age < 0) return false;
         break;
     case CowOrigin::born:
         if (p.no_gravity) return false;
@@ -104,7 +108,8 @@ bool valid_cow_activity(const EntityHeader& e, const AnimalPayload& p) noexcept 
 
 std::expected<CowUpdate, CowError>
 plan_cow_turn(const Entity& self, std::span<const Entity* const> others, std::uint64_t slot, bool do_mob_loot) {
-    if (!eligible_record(self) || self.animal().activity.origin == CowOrigin::stationary)
+    if (!eligible_record(self) || self.animal().activity.origin == CowOrigin::stationary ||
+        self.animal().activity.origin == CowOrigin::mobile)
         return std::unexpected(CowError::invalid);
     CowUpdate result{self.animal(), self.own_random};
     auto& brain = result.after.activity;

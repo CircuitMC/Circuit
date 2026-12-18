@@ -77,6 +77,7 @@ public:
     [[nodiscard]] const auto& objectives() const noexcept { return objectives_; }
     [[nodiscard]] const auto& slots() const noexcept { return slots_; }
     [[nodiscard]] std::size_t size() const noexcept { return size_; }
+    [[nodiscard]] std::size_t holder_count() const noexcept { return holder_count_; }
     // One owned name per holder, in the order used by initial displays.
     [[nodiscard]] std::vector<std::string> holders() const;
     [[nodiscard]] ScoreResult get(ScoreRef ref) const;
