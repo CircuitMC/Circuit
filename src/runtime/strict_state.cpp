@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/avatars.hpp>
+#include "../gameplay/entity_turn.hpp"
 #include "strict_world.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/sky.hpp>
@@ -164,7 +165,8 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
 void StrictWorld::restore(const WorldDump& state) {
     for (const auto& level : state.levels)
         for (const auto& e : level.entities) {
-            if (!e.has_active_kind(bundle().rules->id)) invalid("invalid or inactive entity kind");
+            if (!gameplay::detail::active_in_level(e, bundle().rules->id, level.dimension)) invalid("invalid or inactive entity kind");
+            if (e.has_cow_activity() && state.started > state.time) invalid("future cow startup");
             if (e.has_item_portal_state()) {
                 if (bundle().rules->id != contracts::portal_rules) invalid("item portal state is not active");
                 if (e.last_tick > state.time || (level.dimension != DimensionId::overworld &&

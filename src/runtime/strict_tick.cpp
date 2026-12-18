@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/avatars.hpp>
+#include "../gameplay/entity_turn.hpp"
 #include "strict_world.hpp"
 #include "../gameplay/column_access.hpp"
 #include "../gameplay/item_travel.hpp"
@@ -271,7 +272,8 @@ void StrictWorld::tick_entities() {
             if (!e->returns) order.push_back(e->id);
     }
     std::ranges::sort(order);
-    for (const auto id : order) {
+    for (std::size_t slot = 0; slot < order.size(); ++slot) {
+        const auto id = order[slot];
         root(Phase::entities, id.value);
         if (bundle().rules->id == contracts::portal_rules && dimension() == DimensionId::overworld) {
             const auto* e = lv.find(id);
@@ -294,7 +296,7 @@ void StrictWorld::tick_entities() {
                 continue;
             }
         }
-        gameplay::run_entity(*this, id);
+        gameplay::detail::run_entity_turn(*this, id, {slot, header.started});
     }
 }
 

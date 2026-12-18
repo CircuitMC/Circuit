@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/avatars.hpp>
+#include "../../src/gameplay/entity_turn.hpp"
 #include "oracle.hpp"
 #include "../../src/gameplay/item_travel.hpp"
 #ifdef CIRCUIT_BENCH_RESOURCES
@@ -303,7 +304,8 @@ void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
     for (const auto& level : state.levels)
         for (const auto& e : level.entities) {
-            if (!e.has_active_kind(bundle_.rules->id)) bad("invalid or inactive entity kind");
+            if (!gameplay::detail::active_in_level(e, bundle_.rules->id, level.dimension)) bad("invalid or inactive entity kind");
+            if (e.has_cow_activity() && state.started > state.time) bad("future cow startup");
             if (e.has_item_portal_state()) {
                 if (bundle_.rules->id != contracts::portal_rules) bad("item portal state is not active");
                 if (e.last_tick > state.time || (level.dimension != DimensionId::overworld &&
@@ -860,7 +862,9 @@ void Oracle::run_entities(DimensionId level) {
         const auto chunk = contracts::chunk_of(contracts::block_of(e.position));
         if (e.returns == 0 && entity_ticking(lv.simulation(chunk)) && lv.resumed(chunk, time_)) ids.push_back(id);
     }
+    std::uint64_t slot{};
     for (const auto id : ids) {
+        const gameplay::detail::EntityTurn turn{slot++, started_};
         ctx_->begin_root(Phase::entities, id.value);
         if (const auto it = lv.entities.find(id);
             it != lv.entities.end() && gameplay::detail::leaving_for_end(*ctx_, it->second)) {
@@ -870,7 +874,7 @@ void Oracle::run_entities(DimensionId level) {
             end_arrivals_.push_back(std::move(it->second));
             lv.entities.erase(it);
         } else {
-            run_entity(*ctx_, id);
+            gameplay::detail::run_entity_turn(*ctx_, id, turn);
         }
     }
 }
