@@ -148,7 +148,7 @@ game-rule.spawnChunkRadius=1
 | `autosave-ticks`, `log-sync-ticks` | 6000, 20 | Checkpoint and input-log synchronization intervals |
 | `omit-pristine-columns` | false | Share reproducible flat terrain in native column saves |
 | `entity-namespace` | Unset | Persistent identity UUID, equivalent to `--entity-namespace` |
-| `player-rules` | `false` | Save player state and validate movement. Requires `entity-namespace` |
+| `player-rules` | `false` | Set to `true` (v14) or `v15` to save player state and validate movement. Requires `entity-namespace` |
 | `resource-pack` | Empty | Client resource pack URL offered at login |
 | `resource-pack-id` | Derived | Nonzero lowercase UUID in dashed form |
 | `resource-pack-sha1` | Empty | Optional 40-character hexadecimal digest |
@@ -254,7 +254,11 @@ The default rule set is v12 with checkpoint format 53. For persistent entity UUI
 
 ## Persistent player trial
 
-For a new world, pass **both** `--player-rules` and `--entity-namespace` to select v14 and checkpoint format 55. Generate a namespace once for each world. In this example, replace the sample UUID with your own. Keep both options unchanged on every restart. The three rule sets use distinct save histories, so changing these flags cannot upgrade a save.
+For a **new** player world, select the rule set with either the configuration file or the command line. `player-rules=true` and `--player-rules` keep v14. Use `player-rules=v15` or `--player-rules=v15` for v15. Both need a stable `entity-namespace`. The world directory records the choice at creation. Keep the same rule set and namespace on each open. There is no in-place switch between these histories.
+
+Under v15, dropped items can cross ordinary End portals in either direction. An item moves on its next eligible turn. A crash and log replay preserve a pending transfer. A normal stop cancels a pending transfer and keeps an active cooldown. Returning items use the saved world spawn. This feature does not implement player portal travel, gateways or natural End terrain.
+
+For a new v14 world, pass **both** `--player-rules` and `--entity-namespace` to select v14 and checkpoint format 55. Generate a namespace once for each world. In this example, replace the sample UUID with your own. Keep both options unchanged on every restart. The three rule sets use distinct save histories, so changing these flags cannot upgrade a save.
 
 ```bash
 "$server" --serve --offline --game-version java-1.21.8 --world "$PWD/worlds/player-trial" \

@@ -789,6 +789,7 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     in.read_flat_biome = true;
     in.read_empty_flat = true;
     in.read_void_platform = true;
+    in.read_tick_targets = bundle.rules->id == contracts::portal_rules;
     if (config.builtin_pack.empty()) in.components = data.components;
     in.entity_namespace = config.entity_namespace;
     if (substitute) in.unsupported = server::anvil::Unsupported::substitute;

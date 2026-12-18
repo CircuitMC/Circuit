@@ -44,6 +44,7 @@ struct Config {
     };
     ClientPack client_pack{};
     bool omit_pristine_columns{};
+    bool use_v15{};
 
     std::string density_preset{};
 

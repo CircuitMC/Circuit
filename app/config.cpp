@@ -249,8 +249,11 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "port") port = number<std::uint16_t>(value, 0, 65535);
     else if (key == "allow-local-commands") allow_local_commands = choice(value, {"false", "true"}) == 1;
     else if (key == "allow-flight") allow_flight = choice(value, {"false", "true"}) == 1;
-    else if (key == "player-rules") player_rules = choice(value, {"false", "true"}) == 1;
-    else if (key == "entity-namespace") entity_namespace = world_namespace(value);
+    else if (key == "player-rules") {
+        const auto mode = choice(value, {"false", "true", "v15"});
+        player_rules = mode != 0;
+        use_v15 = mode == 2;
+    } else if (key == "entity-namespace") entity_namespace = world_namespace(value);
     else if (key == "game-version") version = value;
     else if (key == "motd") motd = value;
     else if (key == "hide-online-players") hide_online_players = choice(value, {"false", "true"}) == 1;
@@ -309,7 +312,9 @@ const contracts::VersionBundle& Config::bundle() const {
     if (allow_local_commands && (!offline || (address != "127.0.0.1" && address != "::1")))
         throw std::invalid_argument("allow-local-commands requires offline login and a loopback address");
     if (player_rules && !entity_namespace) throw std::invalid_argument("--player-rules requires --entity-namespace");
-    const auto rules_id = player_rules ? contracts::player_rules : contracts::identity_rules;
+    if (use_v15 && !player_rules) throw std::invalid_argument("v15 requires player rules");
+    const auto rules_id = use_v15 ? contracts::portal_rules :
+                          player_rules ? contracts::player_rules : contracts::identity_rules;
     const auto selected = entity_namespace ? contracts::BundleRegistry::select_for_replay(version, rules_id)
                                            : contracts::BundleRegistry::select_for_simulation(version);
     if (!selected) throw std::invalid_argument("no executable rules for " + version);
