@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "flat_columns.hpp"
 #include <algorithm>
+#include <bit>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/flat.hpp>
 
@@ -61,13 +62,141 @@ bool supported(const std::vector<BlockState>& rows, const contracts::VersionBund
     return expanded && *expanded == rows;
 }
 
+// The v5 index stores the resolved per-column halo. Validate the stored
+// cells against the release and a bounded set of states, independently of
+// the pack reader and any current or future placement algorithm.
+constexpr std::size_t max_tree_cells = 1024;
+
+bool valid_tree(const contracts::VersionBundle& bundle, const std::vector<BlockState>& rows,
+                const gameplay::FlatDecorations& cells) {
+    namespace registry = gameplay::registry;
+    if (cells.empty() || cells.size() > max_tree_cells || rows.empty() || resource(rows.back()) != "minecraft:dirt")
+        return false;
+    const auto base = bundle.world.min_y + static_cast<std::int32_t>(rows.size());
+    const auto release = bundle.schema.content_release;
+    const auto log_name = resource(cells.front().second);
+    if (log_name != "minecraft:oak_log" && log_name != "minecraft:birch_log") return false;
+    const auto trunk = registry::find_block(release, log_name);
+    const std::array axis{registry::Property{"axis", "y"}};
+    if (!trunk) return false;
+    const auto log = registry::state_of(*trunk, axis);
+    if (!log) return false;
+    const auto upright = BlockState::registered(*log);
+    std::int32_t height{};
+    std::optional<contracts::BlockPos> previous;
+    std::optional<BlockState> cap;
+    for (const auto& [p, state] : cells) {
+        if ((previous && p <= *previous) || p.x < 0 || p.x > 15 || p.z < 0 || p.z > 15 ||
+            p.y < base || !bundle.world.contains_y(p.y)) return false;
+        previous = p;
+        if (p.x || p.z) continue;
+        if (cap || p.y != base + height) return false;
+        if (state == upright) {
+            if (++height > 16) return false;
+        } else {
+            cap = state;
+        }
+    }
+    if (!cap || height < 3 || !bundle.world.contains_y(base + height + 1)) return false;
+    const auto name = resource(*cap);
+    if (name != "minecraft:oak_leaves" && name != "minecraft:birch_leaves") return false;
+    const auto leaves = registry::find_block(release, name);
+    if (!leaves) return false;
+    std::array<BlockState, 7> palette{};
+    for (int d = 1; d <= 6; ++d) {
+        const std::array fields{registry::Property{"distance", std::to_string(d)},
+                                registry::Property{"persistent", "false"}, registry::Property{"waterlogged", "false"}};
+        const auto leaf = registry::state_of(*leaves, fields);
+        if (!leaf) return false;
+        palette[d] = BlockState::registered(*leaf);
+    }
+    for (const auto& [p, state] : cells) {
+        if (p.x == 0 && p.z == 0 && p.y < base + height) continue;
+        if (p.y <= base || p.y > base + height) return false;
+        // Each origin is 16 cells from the next one, including at the
+        // negative edges. Distance to the closest upright log is local.
+        const auto d = std::min(p.x, 16 - p.x) + std::min(p.z, 16 - p.z) + (p.y == base + height);
+        if (d < 1 || d > 6 || state != palette[d]) return false;
+    }
+    return true;
+}
+
+// Version 6 fixes both the selection algorithm and the set of providers.
+// Its repeated seed is checked against the sealed world header.
+static_assert(gameplay::FlatGrove::algorithm == 1);
+constexpr std::array log_names{"minecraft:oak_log", "minecraft:birch_log"};
+constexpr std::array leaf_names{"minecraft:oak_leaves", "minecraft:birch_leaves"};
+
+std::expected<gameplay::FlatTree, std::string> read_tree(protocol::Reader& r, std::uint64_t seed) {
+    if (r.u8() != gameplay::FlatGrove::algorithm || r.i64() != std::bit_cast<std::int64_t>(seed))
+        return std::unexpected("unsupported grove algorithm or seed mismatch");
+    const auto log = r.u8(), leaves = r.u8();
+    const auto height = r.u8(), radius = r.u8(), crown = r.u8(), a = r.u8(), b = r.u8();
+    if (!log || *log >= log_names.size() || !leaves || *leaves >= leaf_names.size() ||
+        !height || !radius || !crown || !a || !b)
+        return std::unexpected("invalid grove descriptor");
+    return gameplay::FlatTree{log_names[*log], leaf_names[*leaves], *height, *radius, *crown, *a, *b};
+}
+
 std::size_t cell_count(const std::vector<BlockState>& rows) {
     return 256 * static_cast<std::size_t>(std::ranges::count_if(rows, [](BlockState s) { return !s.is_air(); }));
 }
 } // namespace
 
+// Generation format 4 fixes this geometry independently of any live
+// generator. Store every bound and both exact states in the index so
+// a future reader cannot silently substitute another platform.
+std::optional<FlatRows::Platform> FlatRows::Platform::resolve(const contracts::VersionBundle& bundle) {
+    const auto key = gameplay::registry::find_block(bundle.schema.content_release, "minecraft:cobblestone");
+    if (!key || bundle.world.height < 4) return {};
+    const auto special = BlockState::registered(gameplay::registry::block(*key).default_state);
+    return Platform{bundle.world.min_y + 3, gameplay::blocks::stone().raw(), special.raw()};
+}
+
+std::array<std::int32_t, 9> FlatRows::Platform::fields() const {
+    return {first, last, first, last, y, center, center,
+            static_cast<std::int32_t>(stone), static_cast<std::int32_t>(cobblestone)};
+}
+
+template<class Visit>
+bool FlatRows::Platform::visit(contracts::ChunkPos chunk, Visit emit) const {
+    // Caller already checked world bounds before multiplying by 16.
+    const auto origin = contracts::chunk_origin(chunk);
+    for (auto x = std::max(origin.x, first); x <= std::min(origin.x + 15, last); ++x)
+        for (auto z = std::max(origin.z, first); z <= std::min(origin.z + 15, last); ++z) {
+            const auto raw = x == center && z == center ? cobblestone : stone;
+            if (!emit(contracts::BlockPos{x, y, z}, raw)) return false;
+        }
+    return true;
+}
+
+Status FlatRows::compile_grove(const contracts::VersionBundle& bundle, const gameplay::FlatTree& tree, std::uint64_t seed) {
+    if (!tree.varies() || rows_.empty() || resource(rows_.back()) != "minecraft:dirt")
+        return std::unexpected("variable trees require flat dirt and a height range");
+    const auto log = std::ranges::find(log_names, tree.log);
+    const auto leaves = std::ranges::find(leaf_names, tree.leaves);
+    if (log == log_names.end() || leaves == leaf_names.end()) return std::unexpected("unsupported grove providers");
+
+    // The base is already validated, including any interior air. Only
+    // its total height and top material affect the decoration algorithm.
+    const gameplay::FlatLayers base{{"minecraft:dirt", static_cast<std::int32_t>(rows_.size())}};
+    auto compiled = gameplay::FlatGrove::compile(bundle, base, tree, seed);
+    if (!compiled) return std::unexpected(compiled.error());
+    // In algorithm 1 only the local trunk length can change the count.
+    // Neighbouring crowns move vertically but retain their footprints.
+    const auto extra = tree.height + tree.height_rand_a + tree.height_rand_b - compiled->height({});
+    const auto bound = compiled->column({}).size() + static_cast<std::size_t>(extra);
+    if (bound > max_tree_cells) return std::unexpected("grove cell limit exceeded");
+    const std::array fields{static_cast<std::uint8_t>(log - log_names.begin()),
+                            static_cast<std::uint8_t>(leaves - leaf_names.begin()),
+                            static_cast<std::uint8_t>(tree.height), static_cast<std::uint8_t>(tree.radius),
+                            static_cast<std::uint8_t>(tree.crown_height), static_cast<std::uint8_t>(tree.height_rand_a),
+                            static_cast<std::uint8_t>(tree.height_rand_b)};
+    grove_.emplace(Grove{seed, fields, bound, std::move(*compiled)});
+    return {};
+}
+
 std::expected<FlatRows, std::string> FlatRows::resolve(const Checkpoint& c, const FlatColumns& flat) {
-    if (flat.void_start_platform || flat.tree) return std::unexpected("flat feature storage is not active");
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
     if (!bundle) return std::unexpected("unknown flat terrain bundle");
     std::optional<DimensionId> previous;
@@ -80,6 +209,14 @@ std::expected<FlatRows, std::string> FlatRows::resolve(const Checkpoint& c, cons
     FlatRows result;
     result.min_y_ = shape.min_y;
     result.now_ = c.state.time;
+    if (flat.tree && (flat.void_start_platform || flat.floor_y || flat.layers.empty()))
+        return std::unexpected("tree requires an explicit layer stack");
+    if (flat.void_start_platform) {
+        if (flat.floor_y || !flat.layers.empty()) return std::unexpected("conflicting flat terrain profiles");
+        result.platform_ = Platform::resolve(**bundle);
+        if (!result.platform_) return std::unexpected("unsupported void platform");
+        return result;
+    }
     if (flat.floor_y) {
         if (!flat.layers.empty() || !shape.contains_y(*flat.floor_y)) return std::unexpected("invalid flat stone floor");
         result.rows_.resize(static_cast<std::size_t>(*flat.floor_y - shape.min_y), gameplay::blocks::air());
@@ -92,13 +229,34 @@ std::expected<FlatRows, std::string> FlatRows::resolve(const Checkpoint& c, cons
     if (result.rows_.size() > UINT16_MAX || !supported(result.rows_, **bundle))
         return std::unexpected("unsupported flat terrain profile");
     result.cells_ = cell_count(result.rows_);
+    if (flat.tree && flat.tree->varies()) {
+        if (auto ok = result.compile_grove(**bundle, *flat.tree, c.seed); !ok) return std::unexpected(ok.error());
+    } else if (flat.tree) {
+        auto cells = gameplay::flat_decorations(**bundle, flat.layers, *flat.tree);
+        if (!cells) return std::unexpected(cells.error());
+        if (!valid_tree(**bundle, result.rows_, *cells)) return std::unexpected("unsupported flat tree");
+        result.tree_ = std::move(*cells);
+        result.cells_ += result.tree_.size();
+    }
     return result;
 }
 
-std::expected<FlatRows, std::string> FlatRows::read(protocol::Reader& r, const Checkpoint& c) {
+std::expected<FlatRows, std::string> FlatRows::read(protocol::Reader& r, const Checkpoint& c, Kind kind) {
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
+    if (!bundle) return std::unexpected("unknown flat terrain bundle");
+    if (kind == Kind::platform) {
+        FlatRows result;
+        result.now_ = c.state.time;
+        result.platform_ = Platform::resolve(**bundle);
+        if (!result.platform_) return std::unexpected("unsupported void platform");
+        for (const auto value : result.platform_->fields())
+            if (r.i32() != value) return std::unexpected("invalid void platform template");
+        return result;
+    }
+    if (kind != Kind::tree && kind != Kind::rows && kind != Kind::grove)
+        return std::unexpected("unknown terrain template");
     const auto size = r.u16();
-    if (!bundle || !size || *size > (*bundle)->world.height) return std::unexpected("invalid flat terrain height");
+    if (!size || *size > (*bundle)->world.height) return std::unexpected("invalid flat terrain height");
     FlatRows result;
     result.min_y_ = (*bundle)->world.min_y;
     result.now_ = c.state.time;
@@ -112,16 +270,55 @@ std::expected<FlatRows, std::string> FlatRows::read(protocol::Reader& r, const C
     }
     if (!supported(result.rows_, **bundle)) return std::unexpected("unsupported flat terrain rows");
     result.cells_ = cell_count(result.rows_);
+    if (kind == Kind::grove) {
+        auto tree = read_tree(r, c.seed);
+        if (!tree) return std::unexpected(tree.error());
+        if (auto ok = result.compile_grove(**bundle, *tree, c.seed); !ok) return std::unexpected(ok.error());
+    } else if (kind == Kind::tree) {
+        const auto count = r.u16();
+        if (!count || !*count || *count > max_tree_cells || r.remaining() / 10 < *count)
+            return std::unexpected("invalid flat tree count");
+        result.tree_.reserve(*count);
+        for (std::size_t i = 0; i < *count; ++i) {
+            const auto x = r.u8();
+            const auto y = r.i32();
+            const auto z = r.u8();
+            const auto raw = r.i32();
+            if (!x || !y || !z || !raw) return std::unexpected("truncated flat tree");
+            const auto state = BlockState::decode(static_cast<std::uint32_t>(*raw));
+            if (!state) return std::unexpected("invalid flat tree state");
+            result.tree_.emplace_back(contracts::BlockPos{*x, *y, *z}, *state);
+        }
+        if (!valid_tree(**bundle, result.rows_, result.tree_)) return std::unexpected("invalid flat tree template");
+        result.cells_ += result.tree_.size();
+    }
     return result;
 }
 
 void FlatRows::write(protocol::Writer& w) const {
+    if (platform_) {
+        for (const auto value : platform_->fields()) w.i32(value);
+        return;
+    }
     w.u16(static_cast<std::uint16_t>(rows_.size()));
     for (const auto row : rows_) w.i32(static_cast<std::int32_t>(row.raw()));
+    if (grove_) {
+        w.u8(gameplay::FlatGrove::algorithm).i64(std::bit_cast<std::int64_t>(grove_->seed));
+        for (const auto field : grove_->fields) w.u8(field);
+    } else if (!tree_.empty()) {
+        w.u16(static_cast<std::uint16_t>(tree_.size()));
+        for (const auto& [p, state] : tree_) {
+            w.u8(static_cast<std::uint8_t>(p.x));
+            w.i32(p.y);
+            w.u8(static_cast<std::uint8_t>(p.z));
+            w.i32(static_cast<std::int32_t>(state.raw()));
+        }
+    }
 }
 
 bool FlatRows::fits(std::size_t count) const {
-    return count <= max_records && (!cells_ || count <= max_cells / cells_);
+    const auto bound = cells_ + (grove_ ? grove_->bound : 0);
+    return count <= max_records && (!bound || count <= max_cells / bound);
 }
 
 bool FlatRows::ordered(const LevelDump& level) const {
@@ -137,20 +334,43 @@ bool FlatRows::ordered(const LevelDump& level) const {
 
 bool FlatRows::matches(const LevelDump& column, std::size_t count) const {
     if (column.dimension != DimensionId::overworld || column.chunks.size() != 1 || !valid_record(column.chunks.front(), now_) ||
-        !fits(count) || column.blocks.size() != cells_ || !column.block_entities.empty() || !column.entities.empty() ||
+        !fits(count) || !column.block_entities.empty() || !column.entities.empty() ||
         !column.ticks.empty() || !column.turn_offs.empty()) return false;
+    if (platform_) {
+        // Compare against the full intersection even if the saved column
+        // has no cells. An emptied platform column is a real edit.
+        auto current = column.blocks.begin();
+        const bool same = platform_->visit(column.chunks.front().pos, [&](contracts::BlockPos pos, std::uint32_t raw) {
+            if (current == column.blocks.end() || current->first != pos || current->second != raw) return false;
+            ++current;
+            return true;
+        });
+        return same && current == column.blocks.end();
+    }
+    const auto local_tree = grove_ ? grove_->generator.column(column.chunks.front().pos) : gameplay::FlatDecorations{};
+    if (grove_ && local_tree.size() > grove_->bound) return false;
+    if (column.blocks.size() != cells_ + local_tree.size()) return false;
+    const auto& pattern = grove_ ? local_tree : tree_;
     // A complete count of distinct, correctly owned cells proves that there
     // are no holes. Interior air is implicit and cannot have a stored cell.
     const auto chunk = column.chunks.front().pos;
     std::optional<contracts::BlockPos> previous;
+    auto decoration = pattern.begin();
     for (const auto& [pos, raw] : column.blocks) {
         if (!raw || contracts::chunk_of(pos) != chunk || (previous && *previous >= pos)) return false;
         const auto y = static_cast<std::int64_t>(pos.y) - min_y_;
-        if (y < 0 || static_cast<std::size_t>(y) >= rows_.size() || rows_[static_cast<std::size_t>(y)].raw() != raw)
-            return false;
+        if (y < 0) return false;
+        if (static_cast<std::size_t>(y) < rows_.size()) {
+            if (rows_[static_cast<std::size_t>(y)].raw() != raw) return false;
+        } else {
+            const auto origin = contracts::chunk_origin(chunk);
+            const contracts::BlockPos local{pos.x - origin.x, pos.y, pos.z - origin.z};
+            if (decoration == pattern.end() || decoration->first != local || decoration->second.raw() != raw) return false;
+            ++decoration;
+        }
         previous = pos;
     }
-    return true;
+    return decoration == pattern.end();
 }
 
 Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& records, ColumnIndex& owners) const {
@@ -166,9 +386,19 @@ Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& 
             return std::unexpected("duplicate flat column");
         previous = record.pos;
     }
-    const auto extra = records.size() * cells_;
+    const auto extra = records.size() * (cells_ + (grove_ ? grove_->bound : 0));
     if (extra > level.blocks.max_size() - level.blocks.size()) return std::unexpected("too many flat terrain cells");
     level.chunks.insert(level.chunks.end(), records.begin(), records.end());
+    if (platform_) {
+        // Only the nine distinct columns intersecting the square can
+        // contribute cells, at most 33 * 33 for the entire snapshot.
+        for (const auto& record : records)
+            platform_->visit(record.pos, [&](contracts::BlockPos p, std::uint32_t raw) {
+                level.blocks.emplace_back(p, raw);
+                return true;
+            });
+        return {};
+    }
     if (!extra) return {};
     // Skip interior air once, even when a single floor is near max Y.
     std::vector<std::pair<std::int32_t, std::uint32_t>> solid;
@@ -177,10 +407,21 @@ Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& 
     level.blocks.reserve(level.blocks.size() + extra);
     for (const auto& record : records) {
         const auto origin = contracts::chunk_origin(record.pos);
-        for (std::int32_t x = 0; x < 16; ++x)
+        const auto local_tree = grove_ ? grove_->generator.column(record.pos) : gameplay::FlatDecorations{};
+        if (grove_ && local_tree.size() > grove_->bound) return std::unexpected("inconsistent grove bound");
+        const auto& pattern = grove_ ? local_tree : tree_;
+        auto decoration = pattern.begin();
+        for (std::int32_t x = 0; x < 16; ++x) {
             for (const auto& [y, raw] : solid)
                 for (std::int32_t z = 0; z < 16; ++z)
                     level.blocks.emplace_back(contracts::BlockPos{origin.x + x, y, origin.z + z}, raw);
+            // Decorations follow the solid rows at each local X. The
+            // resulting (X,Y,Z) order is identical to ordinary terrain.
+            while (decoration != pattern.end() && decoration->first.x == x) {
+                const auto& [p, block] = *decoration++;
+                level.blocks.emplace_back(contracts::BlockPos{origin.x + p.x, p.y, origin.z + p.z}, block.raw());
+            }
+        }
     }
     return {};
 }

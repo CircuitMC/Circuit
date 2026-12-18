@@ -702,7 +702,6 @@ void WorldDirectory::mark_projected(std::span<const contracts::ChunkKey> columns
 }
 
 Status WorldDirectory::prepare_columns(Checkpoint c, std::optional<FlatColumns> flat) {
-    if (flat && (flat->void_start_platform || flat->tree)) return std::unexpected("flat feature storage is not active");
     std::lock_guard lock(mutex_);
     if (!lock_ || !column_layout_ || !manifest_ || segment_.empty() || pending_ || broken_ || progress_.commands)
         return std::unexpected("column preparation requires an active column log");
@@ -759,7 +758,6 @@ Status WorldDirectory::checkpoint_with_prefix(Checkpoint c, const contracts::Tic
 
 Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* first, std::string* preparation_error,
                                     std::optional<FlatColumns> flat) {
-    if (flat && (flat->void_start_platform || flat->tree)) return std::unexpected("flat feature storage is not active");
     std::lock_guard lock(mutex_);
     if (first && (mode_ != WalMode::prefixes || !manifest_ || !column_layout_ || segment_.empty() ||
                   manifest_->prefix_from))

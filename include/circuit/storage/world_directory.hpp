@@ -41,7 +41,7 @@ enum class WalMode { ordinary, prefixes };
 // Optional write policy for a deterministic overworld. A single stone
 // floor, bottom-up layers and a start platform are mutually exclusive.
 // No selected feature denotes an empty overworld.
-// Feature requests are rejected until their index formats are available.
+// Recovery reads the stored rows directly, independent of this setting.
 struct FlatColumns {
     std::optional<std::int32_t> floor_y{};
     gameplay::FlatLayers layers{};
