@@ -269,9 +269,20 @@ CIRCUIT_TEST("player conditions cannot invert invalid syntax, uncertain location
                 invoke("execute as bob unless entity @s[gamemode=creative]").value().reply == Reply::passed &&
                 invoke("execute as @p[name=offline] run setblock ~ ~ ~ stone").value().reply == Reply::skipped,
                 "an empty selector is a normal non-match");
+        online[1].pitch = -45;
+        online[1].yaw = 170;
+        require(invoke("execute unless entity @a[limit=2]").value().reply == Reply::failed &&
+                invoke("execute if entity @n[type=player,x_rotation=-45,y_rotation=170]").value().reply == Reply::passed &&
+                invoke("execute as @n[type=player,y=3] at @s if entity @s[distance=0,name=bob]").value().reply ==
+                    Reply::passed, "a typed nearest selector changes the actor without forking");
+        const auto next = h.queue.next_admission();
+        require(!invoke("execute as @n[type=player,limit=2] run setblock 1 2 3 stone") &&
+                !invoke("execute at @p[limit=2] run setblock 1 2 3 stone") &&
+                !invoke("execute unless entity @e[type=item] run setblock 1 2 3 stone") &&
+                h.queue.next_admission() == next, "group execution and untyped entity branches cannot run");
         for (auto line : {"execute unless entity offline run setblock 1 2 3 stone", "execute as Alice",
                           "execute at @a run setblock 1 2 3 stone", "execute at @s run", "execute at",
-                          "execute unless entity @e", "execute unless entity @a[limit=2]",
+                          "execute unless entity @e", "execute unless entity @a[limit=0]",
                           "execute positioned 1 2 3 unless entity @s[distance=1]",
                           "execute if entity @s[name=offline] at @a run setblock 1 2 3 stone"})
             require(!invoke(line), line);
@@ -281,8 +292,11 @@ CIRCUIT_TEST("player conditions cannot invert invalid syntax, uncertain location
                 invoke("execute at bob if entity @s[distance=1]").value().reply == Reply::passed,
                 "only a new confirmed location supplies an origin");
         source.moving = false;
+        require(invoke("execute if entity @a[dy=1,name=bob]").value().reply == Reply::passed &&
+                invoke("execute unless entity @a[dy=0,name=bob]").value().reply == Reply::passed,
+                "the bottom face alone is not overlap");
         online[1].positioned = false;
-        require(!invoke("execute unless entity @a[distance=1]") && !invoke("execute at bob run setblock ~ ~ ~ stone"),
+        require(!invoke("execute unless entity @a[dx=1]") && !invoke("execute unless entity @a[distance=1]") && !invoke("execute at bob run setblock ~ ~ ~ stone"),
                 "unsettled player");
         online[1].positioned = true;
         online[1].position.y = 1e30;
@@ -1209,6 +1223,44 @@ CIRCUIT_TEST("JSON-only packs preserve saved identity and function changes canno
         World updated(config, World::Open::play);
         require(updated.loaded_data()->functions.size() == 1 &&
                 updated.loaded_data()->fingerprint() != "data-f8cafa445ec83743", "a clean checkpoint admits a changed pack");
+    }
+}
+
+CIRCUIT_TEST("function score selectors observe earlier writes without exposing tentative state or admitting a failed prefix") {
+    FunctionPack pack;
+    pack.add("first", "scoreboard players set bob S 3\nexecute as @p[scores={S=3}] run function probe:second\n");
+    pack.add("second", "execute if score @s[scores={S=3}] S matches 3 run scoreboard players add @s S 1\n"
+                       "execute if entity @a[scores={S=4}] run scoreboard players add @a[scores={S=4}] S 2\n"
+                       "scoreboard players get @p[scores={S=6}] S\n");
+    pack.add("bad", "scoreboard players set bob S 2\nscoreboard players add @a[scores={S=1,S=2}] S 1\n");
+    pack.add("late", "setblock 1 2 3 stone\nscoreboard players reset @a[scores={S=10}]\n");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        Host h(version, portal_rules);
+        const auto fingerprint = data->fingerprint();
+        const std::map<std::string, std::int32_t> rules;
+        std::array online{server::CommandPlayer{{1, 1}, "Alice", {}, 1}, server::CommandPlayer{{1, 2}, "bob", {}, 0}};
+        server::Scoreboard board;
+        require(board.create("S") && data->functions.size() == 3 && !pack.load(version)->functions.size(),
+                "malformed score filters fail during pack validation");
+        const auto before = board.image();
+        server::CommandSource src{{}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                  &board, {true, "Alice", online}};
+        const auto invoke = [&](auto text) { return data->functions.execute(text, src, h.queue); };
+        require(!invoke("function probe:late") && !h.queue.size() && h.queue.next_admission() == 1,
+                "a failed late selector cancels earlier placements");
+        src.pending_scores = true;
+        require(!invoke("execute unless entity @a[scores={S=0}] run setblock 1 2 3 stone") &&
+                !invoke("function probe:first") && !h.queue.size(), "do not invert unavailable scores");
+        src.pending_scores = false;
+        const auto result = invoke("function probe:first");
+        require(result && result->last_read && *result->last_read == 6 && result->admissions == 3 &&
+                h.queue.size() == 3 && board.image() == before, "the plan alone sees its current prefix");
+        require(!invoke("execute unless entity @a[scores={S=3}] run setblock 1 2 3 stone") &&
+                h.queue.size() == 3, "a separate command cannot read the queue as a completed update");
+        for (const auto& command : h.queue.drain())
+            require(board.apply(std::get<ScoreMutation>(command.body)).has_value(), "real normalized mutation");
+        require(board.get({"bob", "S"}) == 6 && !board.get({"Alice", "S"}), "replay needs no selector state");
     }
 }
 } // namespace

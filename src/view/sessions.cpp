@@ -499,6 +499,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
+        c.published_level = inventory->xp_level;
         // Input processing uses the requested slot and mode immediately.
         // An earlier command in this batch may already have killed this
         // player. Restore the accepted values even while awaiting respawn.

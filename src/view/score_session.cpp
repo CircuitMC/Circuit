@@ -80,9 +80,9 @@ void Sessions::console_score(std::string_view command, net::Outbox& out) {
 void Sessions::score_command(Peer sender, std::string_view command, net::Outbox& out) {
     if (!scores_ || (sender && !config_.allow_local_commands))
         return score_reply(sender, out, message(server::ScoreError::denied), true);
-    const auto players = command_roster();
+    const auto players = command_roster(command);
     const auto name = sender ? std::string_view(players_.at(*sender).profile.name) : std::string_view{};
-    auto request = server::parse_score_batch(command, {true, name, players});
+    auto request = server::parse_score_batch(command, {true, name, players, true, {}, selector_scores(command)});
     if (!request) return score_reply(sender, out, message(request.error()), true);
     if (score_requests_.size() >= score_reply_limit)
         return score_reply(sender, out, "Too many pending scoreboard requests", true);

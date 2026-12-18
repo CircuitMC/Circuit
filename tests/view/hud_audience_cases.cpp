@@ -98,5 +98,64 @@ CIRCUIT_TEST("broadcast text follows receiver preferences while filtered titles 
                     h.queue.next_admission() == before, "errors never broadcast or advance simulation");
     }
 }
+
+CIRCUIT_TEST("limited player and player-only entity selectors deliver one frame per intended viewer") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, true, {}, false, 2);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{8, 9}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        h.network.receive(peer->id(), h.play("move_player_pos_rot")
+                .f64(1.5).f64(0).f64(0.5).f32(170).f32(-25).u8(1).take());
+        h.tick();
+        std::size_t offset{};
+        h.selected({});
+        h.selected(peer->id(), offset, {});
+        const auto before = h.queue.next_admission();
+        h.command(R"(tellraw @n[type=player,limit=2] "Both")");
+        h.command(R"(tellraw @p[limit=2,name=bob] "Only")");
+        h.command(R"(tellraw @n[type=player,y_rotation=170..-170,x_rotation=-25,x=1.5,distance=0] "Pose")");
+        h.command(R"(tellraw @a[x=1.25,y=0,z=0.5,dx=0] "Region")");
+        h.command(R"(title @e[type=player,name=bob] title "Typed")");
+        h.command(R"(title @e[type=item] title "Rejected")");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const auto both = h.wire.system_chat(Tag::string("Both"));
+        const auto sender = h.selected({h.packet("system_chat"), h.packet("set_title_text")});
+        const auto receiver = h.selected(peer->id(), offset, {h.packet("system_chat"), h.packet("set_title_text")});
+        require(sender.size() == 3 && sender[0] == both && receiver == std::vector<Bytes>{
+                    both, h.wire.system_chat(Tag::string("Only")), h.wire.system_chat(Tag::string("Pose")),
+                    h.wire.system_chat(Tag::string("Region")), view::title_update(h.wire, R"(title "Typed")").value()},
+                "recipient set, one single-title confirmation and one rejection");
+        require(before == h.queue.next_admission(), "selection alone cannot enqueue gameplay");
+    }
+}
+
+CIRCUIT_TEST("score filters select recipients from the last settled board on both protocols") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, true);
+        h.join();
+        auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{8, 9}.text(), "bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        h.command("scoreboard objectives add S dummy");
+        h.command("scoreboard players set bob S 2");
+        h.tick();
+        std::size_t offset{};
+        h.selected({});
+        h.selected(peer->id(), offset, {});
+        h.command(R"(tellraw @a[scores={S=2}] "Ready")");
+        h.command(R"(tellraw @p[scores={S=0}] "Missing")");
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const auto shown = h.wire.system_chat(Tag::string("Ready"));
+        require(h.selected(peer->id(), offset, {h.packet("system_chat")}) == std::vector<Bytes>{shown},
+                "only the scored recipient sees the message");
+        const auto sender = h.selected({h.packet("system_chat")});
+        require(sender.size() == 1 && sender[0] != shown, "the operator receives the empty result error");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

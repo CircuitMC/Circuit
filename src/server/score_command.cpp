@@ -116,7 +116,8 @@ Parsed players(Words fields, ScoreSource source, Binding* batch) {
         if (batch->syntax_only) return valid_player_selector(token, multiple) ? Text{"_"} : Text{};
         if (!multiple) return resolve_score_holder(token, source);
         auto& selected = operand ? batch->sources : batch->targets;
-        selected = select_player_names(token, source.player, source.online, true, source.allow_position, source.origin);
+        selected = select_player_names(token, source.player, source.online, true, source.allow_position,
+                                             source.origin, source.scores);
         return selected.empty() ? Text{} : selected.front();
     };
     const auto token = fields.take();
@@ -186,7 +187,8 @@ std::string_view resolve_score_holder(Text token, ScoreSource source) {
     if (!source.allowed) return {};
     if (token == "@s") return source.player;
     if (token.starts_with('@')) {
-        const auto names = select_player_names(token, source.player, source.online, false, source.allow_position, source.origin);
+        const auto names = select_player_names(token, source.player, source.online, false, source.allow_position,
+                                             source.origin, source.scores);
         return names.size() == 1 ? names.front() : Text{};
     }
     const auto* player = command_player_named(token, source.online);

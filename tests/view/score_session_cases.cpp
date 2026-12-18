@@ -192,4 +192,27 @@ CIRCUIT_TEST("earlier live rules and first-generation sessions retain their scor
     }
 }
 
+
+CIRCUIT_TEST("score-filtered commands reject stale groups and resume after score publication") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 0, true);
+        h.join();
+        h.tick();
+        h.command("scoreboard objectives add S dummy");
+        h.command("scoreboard players set Alice S 1");
+        h.tick();
+        const auto next = h.queue.next_admission();
+        h.command("scoreboard players add @s S 1");
+        h.command("scoreboard players add @a[scores={S=1}] S 10");
+        h.command("execute unless entity @a[scores={S=2}] run scoreboard players add @s S 100");
+        h.tick();
+        auto board = Scoreboard::restore(h.engine->score_snapshot().image()).value();
+        require(board.get({"Alice", "S"}) == 2 && h.queue.next_admission() == next + 1,
+                "pending writes do not leave a selectable old value");
+        h.command("scoreboard players add @a[scores={S=2..}] S 4");
+        h.tick();
+        board = Scoreboard::restore(h.engine->score_snapshot().image()).value();
+        require(board.get({"Alice", "S"}) == 6, "a fresh command reads the published value");
+    }
+}
 } // namespace

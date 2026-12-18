@@ -209,7 +209,8 @@ private:
     void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&) const;
     bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     void component_command(Player&, std::string_view, net::Outbox&);
-    [[nodiscard]] std::vector<server::CommandPlayer> command_roster() const;
+    [[nodiscard]] const gameplay::Scoreboard* selector_scores(std::string_view text) const;
+    [[nodiscard]] std::vector<server::CommandPlayer> command_roster(std::string_view expression = {}) const;
     [[nodiscard]] Player* command_target(Player& sender, std::string_view name);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
     void avatar_prepare(Player&, const runtime::Engine&);
@@ -287,6 +288,7 @@ private:
         std::int32_t next_window{1};
         std::optional<Window> window{};
         std::optional<net::ConnId> camera{};
+        std::optional<std::int32_t> published_level{};
         bool resync{}, experience{}, initialized{};
         bool first_vitals{}, health_after_slots{}, collected_orb{};
         std::size_t advancements{};

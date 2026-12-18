@@ -12,6 +12,7 @@ struct ScoreSource {
     std::span<const CommandPlayer> online{}; // admission order for direct names
     bool allow_position{true}; // false for a source without a settled selector origin
     std::optional<contracts::Vec3> origin{}; // separate from the actor after execute as or at
+    const Scoreboard* scores{}; // optional committed or function-local selector snapshot
 };
 
 struct ScoreReply {
@@ -33,7 +34,7 @@ using ScoreRequest = std::variant<contracts::ScoreMutation, ScoreQuery>;
 [[nodiscard]] std::expected<ScoreRequest, ScoreError> parse_score_command(std::string_view command, ScoreSource source);
 [[nodiscard]] std::expected<ScoreReply, ScoreError> score_query(const Scoreboard& board, const ScoreQuery& request);
 
-// Rows are targets in roster order. Each operation row contains one
+// Rows are targets in selector order. Each operation row contains one
 // normalized mutation per source. Only its final result counts toward the
 // reply. Other writes have one entry per target. Queries remain singular.
 struct ScoreWrites {

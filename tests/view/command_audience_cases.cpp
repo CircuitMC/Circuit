@@ -33,4 +33,25 @@ CIRCUIT_TEST("a broadcast selector accepts filtered sets without relaxing one-pl
     roster.back().position.x = std::numeric_limits<double>::infinity();
     require(targets("@a").empty(), "an invalid later candidate invalidates the group");
 }
+
+CIRCUIT_TEST("explicit group limits and ordering do not turn a multi-target argument into a player") {
+    using Key = contracts::PlayerKey;
+    using Keys = std::vector<Key>;
+    constexpr Key actor{1, 4}, first{1, 2}, second{1, 3};
+    std::array players{
+        server::CommandPlayer{actor, "Alice", {0.5, 10, 0.5}, 1},
+        server::CommandPlayer{first, "bob", {1.5, 10, 0.5}, 0},
+        server::CommandPlayer{second, "Bob", {3.5, 10, 0.5}, 0},
+    };
+    const auto targets = [&](auto token) { return server::select_command_audience(token, actor, players); };
+    require(targets("@a") == Keys{actor, first, second} && targets("@e[type=player,limit=2]") == Keys{first, second} &&
+            targets("@p[x=4,limit=2]") == Keys{second, first} && targets("@n[type=player]") == Keys{actor} &&
+            targets("@a[sort=furthest]") == Keys{second, first, actor}, "shared recipient ranking");
+    players[1].yaw = 90;
+    require(server::select_command_player("@n[type=player,x=1.5,distance=0]", actor, players) == first &&
+            server::select_command_player("@e[type=player,y_rotation=90,limit=1]", actor, players) == first &&
+            !server::select_command_player("@p[limit=2,name=bob]", actor, players), "singular command guard");
+    require(targets("@e[type=player,name=Bob]") == Keys{second} && targets("@e[tag=test]").empty() &&
+            targets("@p[limit=bad]").empty(), "selector names and invalid syntax have no fallback");
+}
 } // namespace
