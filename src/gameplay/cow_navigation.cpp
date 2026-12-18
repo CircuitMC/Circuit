@@ -15,7 +15,11 @@ namespace {
 using contracts::BlockPos;
 using contracts::Vec3;
 constexpr auto size = *dimensions(contracts::AnimalSpecies::cow, 0);
-constexpr GroundLimits walking{size, 1, 3, 12, 768};
+// A nearby mate can be behind a wall with a much longer route around it.
+// Bound the cost of each approach as well as its spatial search window.
+// This is a Circuit limit. The exact server cutoff has not been measured.
+constexpr std::uint8_t reach = 12;
+constexpr GroundLimits walking{size, 1, 3, reach, 768, reach};
 
 bool inside(const GroundView& terrain, Vec3 feet) {
     return terrain.available && terrain.read && contracts::within_border(feet) &&
@@ -39,6 +43,34 @@ std::optional<BlockPos> floor_at(const GroundView& terrain, Vec3 at) {
         if (below != GroundCell::open) break;
     }
     return {};
+}
+
+// A direction fitted to measured yaw and velocity on level approaches.
+// Direct atan2 crosses an adjacent motion-table bin on some diagonals.
+// Estimate inverse distance in binary exponent space and apply one
+// Newton refinement. A correction of 0.0675 and a 1/256 grid fit the
+// calibration headings. These are empirical, not exact engine constants.
+double walking_angle(double dx, double dz) {
+    const double squared = dx * dx + dz * dz;
+    if (!std::isnormal(squared)) return std::atan2(dz, dx);
+    int exponent{};
+    const double mantissa = std::frexp(squared, &exponent);
+    // Approximate log2(squared) by exponent + 2 * (mantissa - 1).
+    // Invert that linear interpolation to obtain the initial estimate.
+    const double power = 1 - mantissa - 0.5 * exponent - 0.0675;
+    const double whole = std::floor(power);
+    const double estimate = std::ldexp(1 + (power - whole), static_cast<int>(whole));
+    const double scale = estimate * (1.5 - 0.5 * squared * estimate * estimate);
+    const double x = std::abs(dx) * scale, z = std::abs(dz) * scale;
+
+    // Find the closest sine on the smaller axis and correct by the
+    // signed angular residual against that unit direction.
+    const auto [minor, major] = std::minmax(x, z);
+    const double grid = std::round(minor * 256) / 256;
+    const double offset = minor * std::sqrt(1 - grid * grid) - major * grid;
+    const double bearing = std::asin(grid) + offset;
+    const double quadrant = x < z ? std::numbers::pi / 2 - bearing : bearing;
+    return std::copysign(dx < 0 ? std::numbers::pi - quadrant : quadrant, dz);
 }
 
 double trimmed(double v) { return std::abs(v) < 0.003 ? 0 : v; }
@@ -241,7 +273,7 @@ walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& hea
         // Quantize the facing before table lookup. Approaching along
         // negative X can leave a small but measurable Z component.
         constexpr double degrees = 180.0F / std::numbers::pi_v<float>;
-        const auto desired = static_cast<float>(std::atan2(dz, dx) * degrees) - 90.0F;
+        const auto desired = static_cast<float>(walking_angle(dx, dz) * degrees) - 90.0F;
         auto turn = std::fmod(desired - body.yaw, 360.0F);
         if (turn >= 180) turn -= 360;
         if (turn < -180) turn += 360;

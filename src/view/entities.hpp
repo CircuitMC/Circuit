@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "watchers.hpp"
+#include <memory>
 
 namespace circuit::view {
 
@@ -64,6 +65,12 @@ public:
 
 private:
     enum class AnimalState : std::uint8_t { none, awaiting_speed, current };
+    // Allocate approach history only for visible walking cows.
+    struct Walk {
+        contracts::Vec3 sent{};
+        float yaw{}, head{};
+        contracts::Tick tick{};
+    };
     struct Candidate {
         std::int32_t number{};
         bool visible{};
@@ -72,6 +79,7 @@ private:
         std::int32_t value{};
         bool grounded{};
         AnimalState animal{};
+        std::unique_ptr<Walk> walk{};
     };
     struct Observer {
         net::ConnId id;
@@ -88,7 +96,8 @@ private:
     [[nodiscard]] bool in_range(const Camera& camera, const gameplay::Entity& entity) const;
     void unsubscribe(net::ConnId id, Target target);
     void clear(Observer& observer);
-    void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity, net::Outbox& out, bool born = false);
+    void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
+                 net::Outbox& out, bool born = false, const contracts::Vec3* mate = nullptr);
 
     struct InitialSpeed {
         net::ConnId viewer;
@@ -103,7 +112,7 @@ private:
     const evidence::ContentMapping& mapping_;
     std::optional<server::BlockPalette> falling_blocks_;
     std::uint32_t first_, shared_last_{};
-    bool item_tracking_limits_, summon_bundles_;
+    bool item_tracking_limits_, portal_view_;
     std::map<Target, std::int32_t> shared_numbers_;
     std::map<Slot, Observer> observers_;
     // Also track out-of-range candidates in sent columns. A camera change

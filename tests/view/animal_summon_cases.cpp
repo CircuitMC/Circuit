@@ -199,5 +199,167 @@ CIRCUIT_TEST("ambiguous and unrepresentable cow attributes cannot consume admiss
         reject(R"(summon cow 4 0 4 {NoAI:0b,PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]})");
     }
 }
+
+constexpr std::string_view walking = "NoAI:0b,NoGravity:0b,PersistenceRequired:1b";
+
+CIRCUIT_TEST("a walking adult requires explicit gravity and AI without any speed override") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto parse = [&](std::string_view text) {
+            const std::array<std::string_view, 4> args{"-1", "-60", "2.25", text};
+            return view::animal_summon(bundle, AnimalSpecies::cow, args);
+        };
+        SpawnAnimal expected{.species = AnimalSpecies::cow, .position = {-0.5, -60, 2.25}, .mobile_cow = true};
+        require(parse("{" + std::string(walking) + "}") == expected, "no positive timers");
+        expected.in_love = 600;
+        require(parse("{ NoGravity: 0b, InLove:600, Age:0, PersistenceRequired:1b, ForcedAge:0, NoAI:0b }") ==
+                expected, "unordered observations with an explicit zero");
+        expected.in_love = 0;
+        expected.age = 10;
+        require(parse("{" + std::string(walking) + ",Age:10}") == expected, "adult cool down");
+        const auto variant = parse("{" + std::string(walking) + R"(,Age:10,variant:"minecraft:temperate"})");
+        require(bundle.protocol == 772 ? variant == expected : !variant, "only the supported temperate variant");
+        for (auto tail : {",NoAI:0b", ",NoGravity:0b", ",NoGravity:1b", ",PersistenceRequired:1b", ",age:0",
+                          ",InLove:-1", ",Age:-1", ",Age:1,InLove:1", ",Age:0,Age:0", ",InLove:0,InLove:0",
+                          ",ForcedAge:0,ForcedAge:0", ",ForcedAge:0b", ",ForcedAge:1", ",Age:2147483648",
+                          ",Motion:[0d,0d,0d]", ",Tags:[]", ",attributes:[]", ",EggLayTime:5",
+                          R"(,attributes:[{id:"minecraft:movement_speed",base:0d}])", ",", "} extra"}) {
+            require(!parse("{" + std::string(walking) + tail + "}"), tail);
+        }
+        for (auto malformed : {"{PersistenceRequired:1b}", "{NoAI:0b,PersistenceRequired:1b}",
+                               "{NoGravity:0b,PersistenceRequired:1b}", "{NoGravity:0b,NoAI:0b}",
+                               "{NoAI:1b,NoGravity:0b,PersistenceRequired:1b}",
+                               "{NoAI:0b,NoGravity:0b,PersistenceRequired:0b}",
+                               "{NoAI:0b,Nogravity:0b,PersistenceRequired:1b}",
+                               "{noai:0b,NoGravity:0b,PersistenceRequired:1b}",
+                               "{NoAI:1b,NoGravity:1b,PersistenceRequired:1b,ForcedAge:0}"})
+            require(!parse(malformed), malformed);
+        for (auto name : {AnimalSpecies::chicken, AnimalSpecies::sheep}) {
+            const std::array<std::string_view, 4> args{"1", "0", "3", "{NoAI:0b,NoGravity:0b,PersistenceRequired:1b}"};
+            require(!view::animal_summon(bundle, name, args), "cows only");
+        }
+    }
+}
+
+CIRCUIT_TEST("a walking summon enters the current authorized history once without altering legacy inputs") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto submit = [&](std::string_view rules, bool allow, view::ChunkProjection layout) {
+            Host h(version, rules, nullptr, 1, allow, {}, false, 2, false, runtime::server_engine_factory(),
+                   std::numeric_limits<std::size_t>::max(), layout);
+            h.join();
+            h.tick();
+            const auto next = h.queue.next_admission();
+            h.command("summon minecraft:cow 4 0 4 {" + std::string(walking) + ", InLove:600}");
+            h.sessions.process(h.network, h.out, *h.engine);
+            const TickInput input{2, h.queue.drain()};
+            if (!allow || rules != portal_rules || layout != view::ChunkProjection::current) {
+                require(input.commands.empty() && h.queue.next_admission() == next, "no allocation");
+                return;
+            }
+            const SpawnAnimal cow{.species = AnimalSpecies::cow, .position = {4.5, 0, 4.5},
+                                  .in_love = 600, .mobile_cow = true};
+            require(input.commands == std::vector<Command>{{next, cow, level}} &&
+                    h.queue.next_admission() == next + 1, "exact typed admission");
+            const ReplayLog log{version, std::string(portal_rules), 7, {input}, std::string(h.bundle.rules->block_registry)};
+            require(check_replay_rules(log, h.bundle) && decode_replay(encode_replay(log).value()) == log,
+                    "round trip through the v15 command codec");
+        };
+        submit(portal_rules, true, view::ChunkProjection::current);
+        submit(portal_rules, true, view::ChunkProjection::first_generation);
+        submit(player_rules, true, view::ChunkProjection::current);
+        submit(portal_rules, false, view::ChunkProjection::current);
+    }
+}
+
+CIRCUIT_TEST("a malformed cow and a late placement failure notify only their sender without inventory correction") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        auto bob = h.network.connect(h.bundle.protocol);
+        h.network.admit({bob, {protocol::Uuid{2, 9}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob->id(), h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        std::size_t read{};
+        const std::vector<int> types{h.packet("system_chat"), h.packet("add_entity"), h.packet("container_set_content")};
+        h.selected(types);
+        h.selected(bob->id(), read, types);
+        const auto saved = h.engine->dump().next_entity_id;
+        const auto reply = [&](std::string key) {
+            auto error = protocol::nbt::Tag::compound();
+            error.set("translate", protocol::nbt::Tag::string(std::move(key)));
+            auto extra = protocol::nbt::Tag::list(protocol::nbt::TagType::compound);
+            extra.push(std::move(error));
+            auto line = protocol::nbt::colored_text("", "red");
+            line.set("extra", std::move(extra));
+            return h.wire.system_chat(line);
+        };
+        const auto next = h.queue.next_admission();
+        h.command("summon cow 4 0 4 {" + std::string(walking) + ",NoGravity:0b}");
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(h.queue.next_admission() == next, "duplicate not admitted");
+        h.out.flush();
+        require(h.selected(types) == std::vector<Bytes>{reply("command.unknown.argument")}, "syntax feedback");
+        const auto suffix = "summon minecraft:cow 9 -60 9 {" + std::string(walking) +
+                            ",Age:0,ForcedAge:0,InLove:600} extra";
+        h.command("summon minecraft:cow 30000001 -60 8.5 {" + std::string(walking) + "}");
+        h.command(suffix);
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.out.flush();
+        const auto denied = h.selected(types);
+        require(denied.size() == 3 && denied[0] == reply("commands.summon.invalidPosition") &&
+                denied[1] == reply("command.unknown.argument") && h.queue.next_admission() == next,
+                "out of bounds and trailing input have separate diagnostics");
+        protocol::Reader reader(denied.back());
+        require(reader.varint() == h.packet("system_chat"), "additional context");
+        const auto line = protocol::nbt::read_network(reader).value();
+        const auto& context = line.find("extra")->items().at(0);
+        const auto* click = context.find(h.bundle.protocol == 772 ? "click_event" : "clickEvent");
+        require(click && click->find(h.bundle.protocol == 772 ? "command" : "value")->text() == "/" + suffix,
+                "versioned suggestion");
+        const auto& parts = context.find("extra")->items();
+        require(parts.size() == 4 && parts[1].find("")->text() == "Love:600} " &&
+                parts[2].find("text")->text() == "extra" &&
+                parts[3].find("translate")->text() == "command.context.here", "cursor starts at the trailing argument");
+        h.queue.admit(place({4, -1, 4}, blocks::air()), level).value();
+        h.command("summon cow 4 0 4 {" + std::string(walking) + "}");
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(h.queue.next_admission() == next + 2, "queued after the change to the floor");
+        h.tick();
+        require(h.selected(types) == std::vector<Bytes>{reply("commands.summon.failed")} &&
+                h.selected(bob->id(), read, types).empty() && h.engine->dump().next_entity_id == saved,
+                "failure delivered after execution, no loss of identity");
+    }
+}
+
+CIRCUIT_TEST("two walking summons accept wheat by network number and produce one visible calf") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 0, true);
+        h.join();
+        h.tick();
+        h.command("summon cow 0 0 2 {" + std::string(walking) + "}");
+        h.command("summon cow 2 0 2 {" + std::string(walking) + "}");
+        h.tick({SetPlayerSlot{player, 36, {items::wheat, 2}}, SetGameRule{"doMobLoot", 0}});
+        const auto adds = h.selected({h.packet("add_entity")});
+        require(adds.size() == 2, "two adults");
+        for (const auto& packet : adds) {
+            const auto id = protocol::open_packet(packet)->fields.varint().value();
+            h.input(h.play("interact").varint(id).varint(0).varint(0).boolean(false).take());
+        }
+        h.tick();
+        require(h.engine->player(player)->slots[36].empty() && h.selected({h.packet("entity_event")}).size() == 2,
+                "the player used both portions");
+        for (int i = 0; i < 64; ++i) h.tick();
+        const auto saved = h.engine->dump();
+        const auto& family = saved.overworld().entities;
+        require(family.size() == 3 && family[0].animal().activity.origin == animal::CowOrigin::mobile &&
+                family[1].animal().activity.origin == animal::CowOrigin::mobile &&
+                family[2].animal().activity.origin == animal::CowOrigin::born &&
+                family[0].animal().timers.age > 0 && family[1].animal().timers.age > 0 &&
+                family[2].animal().timers.age < 0 && family[0].position.x > 0.5 && family[1].position.x < 2.5 &&
+                h.selected({h.packet("add_entity")}).size() == 1, "approach, cool down and publish one calf");
+        Host restored(version, portal_rules, &saved);
+        require(restored.engine->dump().overworld().entities == family, "identities and activity restored");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

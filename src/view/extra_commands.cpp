@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "summon_arguments.hpp"
 #include "title.hpp"
 #include "command_feedback.hpp"
 #include "../server/functions.hpp"
@@ -117,7 +118,7 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
     if (action == "setblock" || action == "fill")
         return server::enqueue_placement(args, block_of(p.position), bundle_, commands_);
     if (action == "summon") {
-        if (count < 5) return false;
+        if (count < 2) return false;
         if (args[1] == "item" || args[1] == "minecraft:item") {
             if (!avatars()) return false;
             auto item = item_summon(bundle_, tables_, std::span(args).subspan(2));
@@ -126,12 +127,51 @@ bool Sessions::extra_command(Player& p, const Words& args, net::Outbox& out, con
         }
         if (const auto species = summon_species(args[1])) {
             if (!avatars()) return false;
+            const bool current = config_.chunk_projection == ChunkProjection::current &&
+                                 bundle_.rules->id == portal_rules;
+            const auto reject = [&](std::string key) {
+                if (!current || *species != AnimalSpecies::cow) return false;
+                out.send(p.id, wire_.system_chat(command_feedback::red_line(command_feedback::translated(std::move(key)))));
+                return true;
+            };
             auto animal = animal_summon(bundle_, *species, std::span(args).subspan(2));
-            if (!animal || !engine.block(level, block_of(animal->position))) return false;
-            if (animal->controlled_cow && (config_.chunk_projection != ChunkProjection::current ||
-                !supports_extension({0, *animal, level}, bundle_.rules->id))) return false;
-            return commands_.admit(*animal, level).has_value();
+            if (!animal) {
+                if (!current || *species != AnimalSpecies::cow) return false;
+                Vec3 pos{};
+                if (count >= 6 && summon_arguments::coordinate(args[2], pos.x, true) &&
+                    summon_arguments::coordinate(args[3], pos.y, false) &&
+                    summon_arguments::coordinate(args[4], pos.z, true) && !within_border(pos))
+                    return reject("commands.summon.invalidPosition");
+
+                reject("command.unknown.argument");
+                // Only a complete, supported compound determines a valid
+                // error cursor. An inner attribute can also end with '}'.
+                if (count > 6) {
+                    const auto close = std::ranges::find_if(args.begin() + 5, args.end() - 1,
+                                                           [](auto word) { return word.ends_with('}'); });
+                    const auto tail = static_cast<std::size_t>(close - args.begin()) + 1;
+                    if (tail < count && animal_summon(bundle_, *species, std::span(args).subspan(2, tail - 2))) {
+                        std::string input;
+                        std::size_t cursor{};
+                        for (std::size_t i = 0; i < count; ++i) {
+                            if (i) input += ' ';
+                            if (i == tail) cursor = input.size();
+                            input += args[i];
+                        }
+                        out.send(p.id, wire_.system_chat(command_feedback::context(input, cursor, bundle_.protocol == 772, "")));
+                    }
+                }
+                return true;
+            }
+            if ((animal->controlled_cow || animal->mobile_cow) &&
+                (!current || !supports_extension({0, *animal, level}, bundle_.rules->id))) return false;
+            if (!engine.block(level, block_of(animal->position))) return reject("commands.summon.failed");
+            const auto admission = commands_.admit(*animal, level);
+            if (!admission) return reject("commands.summon.failed");
+            if (animal->mobile_cow) actions_.emplace(*admission, Action{.id = p.id, .mobile_summon = true});
+            return true;
         }
+        if (count < 5) return false;
         std::string text(action);
         for (std::size_t i = 1; i < count; ++i) {
             text += ' ';

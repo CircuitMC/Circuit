@@ -25,6 +25,9 @@ struct GroundLimits {
     std::uint8_t drop{};
     std::uint8_t radius{};
     std::uint16_t budget{};
+    // Optional cumulative route limit in level cardinal steps. Zero
+    // retains the spatial radius and node budget alone.
+    std::uint8_t travel{};
 };
 enum class PathEnd { reached, blocked, incomplete, exhausted, invalid };
 struct GroundPath {

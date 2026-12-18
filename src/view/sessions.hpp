@@ -331,7 +331,7 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{}, local_teleport{};
+        bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{}, local_teleport{}, mobile_summon{};
         enum class Closing : std::uint8_t { none, track_returns, empty_cursor } closing{};
         std::uint64_t previous_wear{};
     };
