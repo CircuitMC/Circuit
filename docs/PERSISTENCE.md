@@ -223,7 +223,7 @@ The server fails closed on storage errors. If a log record cannot be written, th
 
 ## Checkpoint format
 
-A checkpoint begins with `CIRCKPT\0` and 32-bit version words. The current layout is `[62] [61] [60] [59] [58] [57] [56] base`, with each optional marker appearing at most once in that order. The base is 53, 54 or 55 for rules v12, v13 or v14 respectively. It determines the UUID and player fields. The remaining header holds the bundle and rule-set IDs, block registry ID, seed, tick, and raw and compressed body sizes. A zlib-compressed body follows, then a SHA-256 digest of all preceding bytes. Readers reject a different block registry.
+A checkpoint begins with `CIRCKPT\0` and 32-bit version words. The current layout is `[64] [63] [62] [61] [60] [59] [58] [57] [56] base`, with each optional marker appearing at most once in that order. The base is 53 for v12, 54 for v13 and 55 for v14 and v15. It determines the UUID and player fields. The remaining header holds the bundle and rule-set IDs, block registry ID, seed, tick, and raw and compressed body sizes. A zlib-compressed body follows, then a SHA-256 digest of all preceding bytes. Readers reject a different block registry.
 
 Marker 56 stores yaw and pitch as two finite 32-bit floats after the random state of each dropped item. Marker 56 alone leaves other entity records unchanged. Without 56 both angles default to positive zero. Writers include 56 exactly when a dropped item has a nonzero bit pattern in either angle, including negative zero.
 
@@ -243,7 +243,11 @@ Marker 62 requires base 55 and persistent identities. It appears exactly when a 
 
 This is a storage contract. Both simulation engines reject nondefault portal state at restore, and Anvil export rejects it before writing a partial world. A correctly sealed record with unsupported portal metadata blocks recovery from an older generation. Ordinary integrity failures retain the existing fallback behavior.
 
-The generation header uses the format selected for the entire snapshot, including waiting items and entities in unchanged columns. Each column may carry 62, 61, 60, 59, 58 and 56 in that order over the same base and never carries 57 or the generation restart flag. The generation index version still describes ownership. Readers check the markers after attaching the columns, so a split header without its terrain cannot trigger a false rejection. Earlier readers refuse an enhanced checkpoint or generation even with a readable previous generation. Only an original version 53 checkpoint qualifies for format 53 identity migration.
+Marker 63 requires v15, persistent identities and marker 58. It records nondefault cow activity. Existing stationary animals do not enable this extension.
+
+Marker 64 requires v15 and persistent identities. It appears exactly when at least one dropped item has gravity disabled. Each dropped item in the marked record stores a strict boolean after its optional rotation, command origin and portal state. Missing flags mean normal gravity. Command origin, portal state and gravity remain independent. Disabling gravity alone does not require a generated host for an otherwise valid waiting drop.
+
+The generation header uses the format selected for the entire snapshot, including waiting items and entities in unchanged columns. Each column may carry 64, 63, 62, 61, 60, 59, 58 and 56 in that order over the same base and never carries 57 or the generation restart flag. The generation index version still describes ownership. Readers check the markers after attaching the columns, so a split header without its terrain cannot trigger a false rejection. Earlier readers refuse an enhanced checkpoint or generation even with a readable previous generation. Only an original version 53 checkpoint qualifies for format 53 identity migration.
 
 Named sequences first appeared in version 24. A complete snapshot in versions 24–56 that relies on a sequence alone to retain a dimension is noncanonical. Readers explicitly reject this case and refuse to fall back to an older generation that could overwrite those sequences. Ordinary checksum damage still permits recovery from a valid previous generation.
 
