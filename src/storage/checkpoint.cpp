@@ -26,6 +26,7 @@ using protocol::Writer;
 
 namespace {
 constexpr std::string_view magic{"CIRCKPT\0", 8};
+// 62: pending portal action and cooldown per item, plus a reserved generation flag;
 // 61: forced growth and optional love cause per stationary animal, requires 58;
 // 60: signed 16-bit hopper cooldowns, player snapshots only;
 // 59: one command-origin flag per item, player snapshots only;
@@ -213,6 +214,8 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool item_portals = base == detail::item_portals_format;
+    if (item_portals) base = r.i32().value_or(0);
     const bool feeding = base == detail::feeding_format;
     if (feeding) base = r.i32().value_or(0);
     const bool pending_hoppers = base == detail::pending_hoppers_format;
@@ -225,10 +228,11 @@ detail::CheckpointFormat read_format(Reader& r) {
     if (sparse) base = r.i32().value_or(0);
     const bool rotations = base == detail::rotation_format;
     if (rotations) base = r.i32().value_or(0);
-    return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding};
+    return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding, item_portals};
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.item_portals) w.i32(detail::item_portals_format);
     if (format.feeding) w.i32(detail::feeding_format);
     if (format.pending_hoppers) w.i32(detail::pending_hoppers_format);
     if (format.summoned_items) w.i32(detail::summoned_items_format);
@@ -255,6 +259,7 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
     if (e.kind == gameplay::EntityKind::item) {
         format.rotations |= e.item().rotation.bits() != 0;
         format.summoned_items |= e.item().command_summon;
+        format.item_portals |= e.item().portal.active();
     } else if (gameplay::animal_species(e.kind)) {
         format.animals = true;
         format.feeding |= e.animal().has_feeding_data();
@@ -270,12 +275,22 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.item_portals != expected.item_portals) return std::unexpected("inconsistent item portal marker");
     if (actual.feeding != expected.feeding) return std::unexpected("inconsistent animal feeding marker");
     if (actual.pending_hoppers != expected.pending_hoppers) return std::unexpected("inconsistent pending hopper marker");
     if (actual.rotations != expected.rotations) return std::unexpected("inconsistent item rotation marker");
     if (actual.animals != expected.animals) return std::unexpected("inconsistent stationary animal marker");
     if (actual.summoned_items != expected.summoned_items) return std::unexpected("inconsistent item summon marker");
     return {};
+}
+
+// Standalone columns have no world header. Check their local identity and
+// source constraints here, then verify uniqueness and ownership on assembly.
+bool valid_portal_item(const gameplay::Entity& e, contracts::DimensionId level) {
+    if (!e.id.value || e.uuid == entity::Uuid{}) return false;
+    if (!e.has_item_portal_state()) return true;
+    return !gameplay::entity_payload_fault(e) && (level == contracts::DimensionId::overworld ||
+           (level == contracts::DimensionId::the_end && !e.item().portal.pending));
 }
 
 // Check before splitting and after assembly. Hosts must exist even when unloaded.
@@ -308,12 +323,15 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
                 return std::unexpected("missing hopper block");
         }
         for (const auto& e : level.entities) {
-            if (!gameplay::animal_species(e.kind) && !e.command_summoned_item()) continue;
+            if (!gameplay::animal_species(e.kind) && !e.command_summoned_item() && !e.has_item_portal_state()) continue;
+            if (e.has_item_portal_state() && !valid_portal_item(e, level.dimension))
+                return std::unexpected("invalid item portal state");
             if (!e.supports_item_origin(**bundle)) return std::unexpected("command item on another release");
             if (const auto fault = gameplay::entity_payload_fault(e)) return std::unexpected(std::string(*fault));
             if (!contracts::within_border(e.position) ||
-                (e.command_summoned_item() ? e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0
-                                         : !shape.contains_position_y(e.position.y)))
+                (e.kind == gameplay::EntityKind::item
+                    ? e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0
+                    : !shape.contains_position_y(e.position.y)))
                 return std::unexpected("invalid hosted entity position");
             if (e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
                 return std::unexpected("invalid hosted entity tick");
@@ -356,6 +374,12 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
         if (fields.command_summon && (!format.summoned_items || !format.valid() || gameplay::entity_payload_fault(e)))
             throw std::invalid_argument("invalid command item encoding");
         if (format.summoned_items && e.kind == gameplay::EntityKind::item) w.boolean(fields.command_summon);
+        if (format.item_portals && e.kind == gameplay::EntityKind::item) {
+            if (!format.valid() || !valid_portal_item(e, l.dimension)) throw std::invalid_argument("invalid item portal record");
+            w.boolean(fields.item_portal.pending).i32(fields.item_portal.cooldown);
+        } else if (fields.item_portal.active()) {
+            throw std::invalid_argument("unmarked item portal state");
+        }
         if (fields.animal) {
             if (!format.animals || !format.valid() || gameplay::entity_payload_fault(e))
                 throw std::invalid_argument("invalid stationary animal encoding");
@@ -453,6 +477,7 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
         w.uuid({s.entity_namespace->high, s.entity_namespace->low});
     }
     w.varlong(static_cast<std::int64_t>(s.started));
+    if (format.item_portals) w.boolean(false); // Reserved for a clean restart, outside independent columns.
     w.varint(static_cast<std::int32_t>(s.game_rules.size()));
     for (const auto& [name, value] : s.game_rules) w.string(name, 64).i32(value);
     w.varlong(s.day_time);
@@ -526,6 +551,7 @@ struct BodyReader {
     bool summoned_items{};
     bool pending_hoppers{};
     bool feeding{};
+    bool item_portals{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -865,6 +891,8 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
         if (b.rotations && tag == gameplay::EntityKind::item &&
             (!b.get(b.r.f32(), fields.item_rotation.yaw) || !b.get(b.r.f32(), fields.item_rotation.pitch))) return false;
         if (b.summoned_items && tag == gameplay::EntityKind::item && !b.get(b.r.boolean(), fields.command_summon)) return false;
+        if (b.item_portals && tag == gameplay::EntityKind::item &&
+            (!b.get(b.r.boolean(), fields.item_portal.pending) || !b.get(b.r.i32(), fields.item_portal.cooldown))) return false;
         if (gameplay::animal_species(tag)) {
             if (!b.animals) {
                 b.error = "unmarked stationary animal";
@@ -901,6 +929,10 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
         e.tick_count = static_cast<std::uint32_t>(ticks);
         if (!e.restore_fields(tag, fields)) {
             b.error = "entity state of another kind";
+            return false;
+        }
+        if (b.item_portals && tag == gameplay::EntityKind::item && !valid_portal_item(e, s.dimension)) {
+            b.error = "invalid item portal record";
             return false;
         }
         s.entities.push_back(e);
@@ -992,6 +1024,14 @@ bool decode_body(BodyReader& b, Checkpoint& c) {
         if (!b.u64(s.time) || !b.u64(s.next_entity_id)) return false;
         if (b.version >= detail::identity_format && !b.uuid(s.entity_namespace.emplace())) return false;
         if (b.version >= 8 && !b.u64(s.started)) return false;
+        if (b.item_portals) {
+            bool restart{};
+            if (!b.get(b.r.boolean(), restart)) return false;
+            if (restart) {
+                b.error = "item portal restart intent is not supported";
+                return false;
+            }
+        }
         if (b.version >= 10) {
             std::size_t rules = 0;
             if (!b.count(rules, 5)) return false;
@@ -1347,7 +1387,8 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
             return std::unexpected("unknown or duplicate column field");
         const auto payload = r.raw(*size);
         if (!payload) return std::unexpected("truncated column field");
-        BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers, layout.feeding};
+        BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers,
+                     layout.feeding, layout.item_portals};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
@@ -1420,7 +1461,7 @@ static std::expected<CheckpointFormat, std::string> select_format(const Checkpoi
             observe(format, e);
         }
     }
-    if (format.animals || format.summoned_items || format.pending_hoppers)
+    if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals)
         if (auto ok = check_hosts(c, sections); !ok) return std::unexpected(ok.error());
     if (format.extended() && (!extension_rules(c, base) || (base >= identity_format) != c.state.entity_namespace.has_value()))
         return std::unexpected("extended checkpoint format does not match the world rules");
@@ -1445,10 +1486,11 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
         if (auto ok = observe_timers(actual, level); !ok) return ok;
         for (const auto& e : level.entities) observe(actual, e);
     }
-    if (unsupported && ((actual.pending_hoppers && !format.pending_hoppers) || (actual.feeding && !format.feeding)))
+    if (unsupported && ((actual.pending_hoppers && !format.pending_hoppers) || (actual.feeding && !format.feeding) ||
+                        actual.item_portals != format.item_portals))
         *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
-    if (format.animals || format.summoned_items || format.pending_hoppers)
+    if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals)
         if (auto ok = check_hosts(c); !ok) return ok;
     gameplay::canonicalize(c.state);
     return {};
@@ -1537,6 +1579,9 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     const auto m = r.raw(magic.size());
     if (!m || !std::equal(m->begin(), m->end(), protocol::as_bytes(magic).begin())) return std::unexpected("not a checkpoint");
     const auto format = read_format(r);
+    // A sealed extension with unknown semantics must not authorize recovery
+    // from an older generation that cannot represent the new state.
+    if (unsupported && format.item_portals) *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
     const auto bundle = r.string(64), rules = r.string(128);
@@ -1561,7 +1606,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (!body) return std::unexpected("checkpoint body does not inflate");
     if (format.extended() && !extension_rules(c, format.base))
         return std::unexpected("extended checkpoint format does not match the world rules");
-    BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers, format.feeding};
+    BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers,
+                 format.feeding, format.item_portals};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
@@ -1574,6 +1620,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (c.state.entity_namespace) {
         if (const auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
     }
+    if (unsupported && format.item_portals) *unsupported = false;
     return c;
 }
 

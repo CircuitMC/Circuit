@@ -230,6 +230,8 @@ std::string text(const Entity& e) {
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
     if (fields.command_summon) result += " command_summon";
+    if (fields.item_portal.active())
+        result += std::format(" portal_pending={} portal_cooldown={}", fields.item_portal.pending, fields.item_portal.cooldown);
     if (fields.animal) {
         const auto& t = fields.animal->timers;
         result += std::format(" animal_age={} in_love={} egg_lay_time={} no_ai={} no_gravity={}", t.age, t.in_love,
@@ -479,6 +481,12 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(UINT64_MAX);
                 h.add(0);
             }
+            if (fields.item_portal.active()) {
+                // The second all-ones word cannot be a finite angle pair or an origin flag.
+                h.add(UINT64_MAX);
+                h.add(UINT64_MAX);
+                h.add((static_cast<std::uint64_t>(fields.item_portal.cooldown) << 1) | fields.item_portal.pending);
+            }
             if (fields.animal) {
                 const auto& t = fields.animal->timers;
                 h.add(static_cast<std::uint32_t>(t.age));
@@ -668,6 +676,7 @@ EntityFields Entity::fields() const {
         f.pickup_delay = item().pickup_delay;
         f.item_rotation = item().rotation;
         f.command_summon = item().command_summon;
+        f.item_portal = item().portal;
         break;
     case EntityKind::experience_orb:
         f.experience = orb().experience;
@@ -705,7 +714,11 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     if (!entity_descriptor(k) || !f.item_rotation.finite() || (k != EntityKind::item && f.item_rotation.bits())) return false;
     Entity next(k);
     switch (k) {
-    case EntityKind::item: next.item() = {f.stack, f.age, f.health, f.fire, f.pickup_delay, f.item_rotation, f.command_summon}; break;
+    case EntityKind::item:
+        if (!f.item_portal.valid()) return false;
+        next.item() = {f.stack, f.age, f.health, f.fire, f.pickup_delay, f.item_rotation, f.command_summon};
+        next.item().portal = f.item_portal;
+        break;
     case EntityKind::experience_orb: next.orb() = {f.experience, f.orbs, f.age, f.health}; break;
     case EntityKind::falling_block: next.falling() = {f.carried, f.fall_time}; break;
     case EntityKind::primed_tnt: next.tnt() = {f.fuse}; break;
@@ -747,6 +760,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             || it.stack.damage > items::max_damage(it.stack) || it.pickup_delay > item_pickup_never)
             return "entity stack";
         if (!it.rotation.finite()) return "item rotation";
+        if (!it.portal.valid() || (it.portal.active() && !valid_velocity(e.velocity))) return "item portal state";
         if (!valid_item_age(it.age)) return "entity age";
         // Both releases keep live drops with nonpositive Health. Damage, not
         // loading, performs the removal check. Both NBT counters are signed.

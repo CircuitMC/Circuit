@@ -149,8 +149,10 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
 
 void StrictWorld::restore(const WorldDump& state) {
     for (const auto& level : state.levels)
-        for (const auto& e : level.entities)
+        for (const auto& e : level.entities) {
             if (!e.has_active_kind(bundle().rules->id)) invalid("invalid or inactive entity kind");
+            if (e.has_item_portal_state()) invalid("item portal state is not active");
+        }
     if (!gameplay::valid_avatars(state, bundle().rules->id == contracts::player_rules)) invalid("player avatar");
     if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);

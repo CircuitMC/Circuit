@@ -1115,6 +1115,25 @@ int main() {
         }
     });
 
+    suite.run("Anvil rejects dormant item portal state before publishing any files", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_simulation(version);
+            auto state = anvil::import_world(drop_world(selected.data_version, 5, 0), selected).value().state;
+            auto& item = state.level(DimensionId::overworld).entities.front().item();
+            const auto target = root / std::format("portal-item-{}", version);
+            for (bool pending : {false, true}) {
+                item.portal = {pending, pending ? 0 : 300};
+                const auto failed = anvil::export_world(state, selected, target);
+                require(!failed && failed.error().contains("item portal state") &&
+                        !fs::exists(target) && !fs::exists(target.string() + ".partial"), "no lossy portal export");
+            }
+            item.portal = {};
+            anvil::export_world(state, selected, target).value();
+            const auto saved = anvil::import_world(target, selected).value();
+            require(!saved.state.overworld().entities.front().has_item_portal_state(), "no inferred contact");
+        }
+    });
+
     suite.run("Anvil preserves signed item health and fire counters on both releases", [&] {
         for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
             const auto& selected = **BundleRegistry::select_for_simulation(version);

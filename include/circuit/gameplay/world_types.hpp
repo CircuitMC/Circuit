@@ -194,12 +194,22 @@ struct ItemRotation {
     }
 };
 
+// Pending represents an accepted contact, independent of the block now at the source.
+struct ItemPortalState {
+    bool pending{};
+    std::int32_t cooldown{};
+    [[nodiscard]] bool active() const noexcept { return pending || cooldown != 0; }
+    [[nodiscard]] bool valid() const noexcept { return cooldown >= 0 && (!pending || cooldown == 0); }
+    bool operator==(const ItemPortalState&) const = default;
+};
+
 struct ItemPayload {
     ItemStack stack;
     std::int32_t age{}, health{item_health}, fire{};
     std::uint16_t pickup_delay{};
     bool command_summon{};
     ItemRotation rotation{};
+    ItemPortalState portal{};
 
     // Use the padding before the angles while keeping the old argument order.
     ItemPayload() = default;
@@ -293,6 +303,7 @@ struct EntityFields {
     ItemRotation item_rotation{};
     std::optional<AnimalPayload> animal{};
     bool command_summon{};
+    ItemPortalState item_portal{};
     bool operator==(const EntityFields&) const = default;
 };
 
@@ -334,6 +345,9 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
         return matches_kind() && ((kind >= EntityKind::item && kind <= EntityKind::experience_orb) ||
                                   (rules == contracts::player_rules && animal_species(kind)));
+    }
+    [[nodiscard]] bool has_item_portal_state() const noexcept {
+        return kind == EntityKind::item && matches_kind() && item().portal.active();
     }
     [[nodiscard]] bool command_summoned_item() const noexcept {
         return kind == EntityKind::item && matches_kind() && item().command_summon;
