@@ -143,6 +143,10 @@ Direct angles only send a packet. A `facing` turn also sets the direction for su
 
 The local command handler also accepts absolute and relative block coordinates for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept the player's name, `@s`, `@p` or the online player set. These test-world controls do not implement a complete operator console or general selector language.
 
+Under the v15 rules with local commands and the current chunk projection, use `/summon minecraft:cow 4 0 4 {NoAI:0b,NoGravity:0b,PersistenceRequired:1b}` on an open, loaded stone or glass floor at Y −1. The feet must be at an integer height. Use absolute coordinates and keep both zero flags explicit. The optional integer fields `Age` and `InLove` must be nonnegative and at most one can be positive. The only accepted explicit `ForcedAge` is zero. Version 1.21.8 also accepts `variant:"minecraft:temperate"`.
+
+To try courtship, summon another adult two blocks away and feed both wheat. An isolated pair can approach on level ground and produce a calf. You can also set `InLove:600` on both summons. This profile covers walking toward a mate and slowing down. It does not provide general wandering, steering through unknown terrain, steps or arbitrary herd behavior. A changed or unsupported floor can prevent a spawn. Circuit reports an invalid cow command or failed placement to its sender.
+
 Use `/place template demo:hut ~ ~ ~ clockwise_90 left_right` with local commands enabled to place `data/demo/structure/hut.nbt` from a configured data pack. Without coordinates the origin is the sender's block position. After the coordinates, choose `none`, `clockwise_90`, `180` or `counterclockwise_90`, then optionally `none`, `left_right` or `front_back`. Placement mirrors before rotating about the origin. Only full integrity is supported.
 
 Supply a gzip-compressed NBT structure for the world's data version with one palette, no entities and no block entity data. The supported set includes stone, cobblestone, planks, wool and logs with an explicit axis. Omitted cells and `structure_void` preserve existing blocks. Explicit air clears them. Circuit checks the entire transformed footprint before queuing writes, so even a gap that extends into an unreadable column can prevent placement. A queue confirmation reports the number of writes requested.
@@ -191,7 +195,7 @@ game-rule.spawnChunkRadius=1
 | `game-rule.<name>` | Bundle defaults | Initial boolean or integer rule value for a new world |
 | `world-directory` | Unset | Save directory, equivalent to `--world` |
 | `autosave-ticks`, `log-sync-ticks` | 6000, 20 | Checkpoint and input-log synchronization intervals |
-| `omit-pristine-columns` | false | Share reproducible flat terrain in native column saves |
+| `omit-pristine-columns` | false | Omit exact matches for supported terrain in native column saves |
 | `entity-namespace` | Unset | Persistent identity UUID, equivalent to `--entity-namespace` |
 | `player-rules` | `false` | Set to `true` (v14) or `v15` to save player state and validate movement. Requires `entity-namespace` |
 | `resource-pack` | Empty | Client resource pack URL offered at login |
@@ -268,9 +272,9 @@ A layered preset with `"features":true` requires an explicit data pack, an empty
 
 Each column receives its part of every touching crown, including the leaves of trees rooted in columns that have never loaded. The initial spawn is one block above the highest block at (0, 0), including leaves from a nearby tree. The saved placement policy protects existing worlds from a change in root positions. Leaves start with their final distance from a log. This omits the transient decay distances and scheduled leaf updates seen during initial generation on the reference servers. Generator data stays separate from edits. Use the same data pack stack on every open. The minimum trunk height is three blocks. The maximum height, including both optional increments, is 16. Set the two nonnegative integer bounds on the straight trunk placer with `height_rand_a` and `height_rand_b`. A tree has the same height whichever side of the border loads first. Native saves use server metadata version 10 for fixed trees and 11 for varying heights. Anvil conversion of these data pack worlds is unavailable.
 
-### Custom height profiles
+### Custom terrain profiles
 
-A data pack can define one vertical terrain profile for the entire overworld. Set `data-pack` to the directory or ZIP and use its world preset ID as `level-type`. For example, a pack defining `data/lab/worldgen/world_preset/hollow.json` can use
+A data pack can define a vertical or seeded spatial profile for the overworld. Set `data-pack` to the directory or ZIP and use its world preset ID as `level-type`. For example, a pack defining `data/lab/worldgen/world_preset/hollow.json` can use
 
 ```properties
 data-pack=packs/shelves
@@ -279,13 +283,15 @@ generate-structures=false
 omit-pristine-columns=true
 ```
 
-The preset must use a fixed plains biome and a named noise settings file. The density expression may use height gradients, arithmetic and references to other supported functions. Surface rules can change the original solid layers above and below cavities. The [test pack](../tests/support/density_pack.hpp) shows the supported fields. The same profile repeats at every X and Z. Random noise, flowing terrain fluids, carvers, vegetation and structures are outside this profile.
+The preset must use a fixed plains biome and a named noise settings file. The density expression may use height gradients, arithmetic and references to other supported functions. Surface rules can change the original solid layers above and below cavities. The [test pack](../tests/support/density_pack.hpp) shows the supported fields. A vertical profile repeats at every X and Z.
 
-Leave out `floor-y`, `generator-settings` and built-in experiments. On restart, keep the same pack contents and order. You can omit the preset ID once the world is saved. Circuit checks the pack fingerprint and the reconstructed layers before replaying any edits. Native saves can omit matching, untouched columns. Anvil conversion does not support this preset.
+A spatial profile uses named noise resources under `worldgen/noise`. The seed and absolute coordinates determine the density, including across chunk borders. Positive samples become the specified solid block, and other samples become air. Select a modern random source, an empty surface sequence and a sea level at the bottom of the world. The origin must have a surface with two free blocks above it. The `spatial()` example in the test pack creates ridges with `level-seed=835017`. Both types of profile exclude terrain fluids, carvers, vegetation and structures. Neither implements the standard overworld preset.
+
+Leave out `floor-y`, `generator-settings` and built-in experiments. On restart, keep the same pack contents and order. You can omit the preset ID once the world is saved. Circuit checks the pack fingerprint, the generator type and the spawn height before replaying any edits. Native saves can omit matching untouched columns for both profiles. Anvil conversion is unavailable for either type of custom preset.
 
 ## Saves and entity IDs
 
-Set `omit-pristine-columns=true` to skip individual terrain files for overworld columns that match the world's flat generator exactly and have no additional column data to save. The server keeps the information needed to reconstruct each column, including its position and load state, and stores one copy of the flat rows. A changed column, even one with a single removed block, retains its own file. If a column later matches the generator again and has no other state, it can share the terrain again. This works with the stone floor, layered and empty presets. It does not change Anvil export.
+Set `omit-pristine-columns=true` to skip individual terrain files for overworld columns that match the selected generator exactly and have no additional column data to save. The server keeps the information needed to reconstruct each column, including its position and load state, and stores one copy of any shared flat rows. For spatial terrain, it keeps a SHA-256 digest for each omitted column and checks it against the regenerated blocks at startup. Reopening requires the same data pack even if you turn this option off. A changed column, even one with a single removed block, retains its own file. If a column later matches the generator again and has no other state, it can share the terrain again. This works with the stone floor, layered and empty presets, and supported custom density profiles. A size limit bounds the work during recovery. Extra columns use regular files. It does not change Anvil export.
 
 **Back up your stopped world before enabling this option.** A compact generation uses a [new index version](PERSISTENCE.md#column-generations) that older servers cannot read. You can reopen it with the current server regardless of the setting. Turning the option off writes full columns at the next checkpoint. The server retains the previous generation for recovery, so a change in disk use can take more than one save to appear.
 

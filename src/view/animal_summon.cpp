@@ -22,7 +22,7 @@ std::string_view trim(std::string_view field) {
     return field;
 }
 
-// An AI cow must carry a single zero movement-speed base. Accept either
+// A zero-speed cow must carry exactly one base override. Accept either
 // field order, and reject extra entries, modifiers and conflicting values.
 bool zero_speed(std::string_view value) {
     if (!value.starts_with('[') || !value.ends_with(']')) return false;
@@ -52,8 +52,8 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
     if (!data.starts_with('{') || !data.ends_with('}')) return false;
     data = data.substr(1, data.size() - 2);
     const bool sheep = spawn.species == AnimalSpecies::sheep;
-    std::optional<bool> no_ai;
-    bool no_gravity{}, persistent{}, age{}, love{}, color{}, sheared{}, variant{};
+    std::optional<bool> no_ai, no_gravity;
+    bool persistent{}, age{}, forced_age{}, love{}, color{}, sheared{}, variant{};
     for (;;) {
         const auto colon = data.find(':');
         if (colon == data.npos) return false;
@@ -67,7 +67,8 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
         if (name == "NoAI" && !no_ai && (value == "1b" || value == "0b")) no_ai = value == "1b";
         else if (speed && !spawn.controlled_cow && spawn.species == AnimalSpecies::cow &&
                  bundle.rules && bundle.rules->id == portal_rules && zero_speed(value)) spawn.controlled_cow = true;
-        else if (name == "NoGravity" && !no_gravity && value == "1b") no_gravity = true;
+        else if (name == "NoGravity" && !no_gravity && (value == "1b" || value == "0b")) no_gravity = value == "1b";
+        else if (name == "ForcedAge" && !forced_age && value == "0") forced_age = true;
         else if (name == "PersistenceRequired" && !persistent && value == "1b") persistent = true;
         else if (name == "Age" && !age && timer(value, spawn.age)) age = true;
         else if (name == "InLove" && !love && timer(value, spawn.in_love)) love = true;
@@ -84,7 +85,16 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
         data.remove_prefix(comma + 1);
     }
     if (!no_gravity || !persistent || !valid_animal(spawn.species, spawn.egg_lay_time.has_value())) return false;
-    if (!spawn.controlled_cow) return no_ai.value_or(false);
+    if (!*no_gravity) {
+        // Keep the walking profile explicit. Never infer it from a missing
+        // flag, a default summon or an unrecognized movement attribute.
+        if (!no_ai || spawn.controlled_cow || spawn.species != AnimalSpecies::cow ||
+            !bundle.rules || bundle.rules->id != portal_rules) return false;
+        spawn.mobile_cow = true;
+    } else {
+        if (forced_age) return false;
+        if (!spawn.controlled_cow) return no_ai.value_or(false);
+    }
     return !no_ai.value_or(false) && spawn.age >= 0 && spawn.in_love >= 0 && (!spawn.age || !spawn.in_love);
 }
 } // namespace

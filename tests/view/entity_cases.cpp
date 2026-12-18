@@ -659,6 +659,123 @@ struct AnimalView {
 };
 } // namespace
 
+CIRCUIT_TEST("walking cows deliver velocity, landing, movement and head turns to each current observer") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
+        const bool later = bundle.protocol == 772;
+        AnimalView s(bundle);
+        const auto cow = animal_packets(bundle)[1];
+        s.scene.entities.reserve(2);
+        auto& e = s.scene.entities.emplace_back(cow.animal(0));
+        auto& mate = s.scene.entities.emplace_back(cow.animal(0));
+        e.animal().no_gravity = false;
+        e.animal().timers.no_ai = false;
+        auto& brain = e.animal().activity;
+        brain.origin = animal::CowOrigin::mobile;
+        mate.id = {first.value + 1};
+        mate.uuid = {saved.high, saved.low + 1};
+        mate.position.x += 2;
+        const Bytes delimiter{std::byte{0}};
+        const auto spawn = [&](std::int8_t yaw, std::int8_t head, std::int16_t vx, std::int16_t vy) {
+            return protocol::Writer().varint(1).varint(3).uuid({saved.high, saved.low}).varint(28)
+                .f64(e.position.x).f64(-60).f64(1.5).i8(0).i8(yaw).i8(head).varint(0)
+                .i16(vx).i16(vy).i16(0).take();
+        };
+        const auto meta = protocol::Writer().varint(later ? 0x5c : 0x5d).varint(3)
+            .u8(9).u8(3).f32(10).u8(255).take();
+        const auto speed = [&](std::int16_t vx) {
+            return protocol::Writer().varint(later ? 0x5e : 0x5f).varint(3).i16(vx).i16(-627).i16(0).take();
+        };
+        const auto head = [&](std::int8_t yaw) {
+            return protocol::Writer().varint(later ? 0x4c : 0x4d).varint(3).i8(yaw).take();
+        };
+        s.view.announce(world, e, s.c.out);
+        s.both({delimiter, spawn(0, 0, 0, 0), meta, delimiter, cow.movement(3, 0), meta});
+        s.view.announce(world, mate, s.c.out, false);
+        s.both(cow.appearance(mate, 4, false));
+        const auto move = [&](std::vector<Bytes> expected) {
+            s.scene.changed({first, mate.id});
+            e.last_tick = s.scene.tick;
+            brain.elapsed = static_cast<std::uint8_t>(e.last_tick - 1);
+            s.view.publish(s.scene, s.c.out);
+            s.both(expected);
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+        };
+        brain.target = mate.uuid;
+        e.velocity.y = -0.0784000015258789;
+        move({speed(0), cow.attributes(3), head(-8)});
+        e.on_ground = true;
+        const auto landed = protocol::Writer().varint(later ? 0x1f : 0x20).varint(3).f64(2.5).f64(-60).f64(1.5)
+            .f64(0).f64(e.velocity.y).f64(0).f32(0).f32(0).boolean(true).take();
+        move({landed, head(-15)});
+        move({head(-22)});
+        e.position.x += later ? 0.04000000119209268 : 0.03920000253915745;
+        e.velocity.x = later ? 0.021840003187656484 : 0.02140320387241858;
+        brain.yaw = 270;
+        brain.waypoint_code = 6;
+        const auto first_step = protocol::Writer().varint(later ? 0x2f : 0x30).varint(3)
+            .i16(later ? 164 : 161).i16(0).i16(0).i8(-64).i8(0).boolean(true).take();
+        move({speed(later ? 174 : 171), first_step, head(-29)});
+        e.position.x = 2.5 + (later ? 0.10184000557184181 : 0.09980320895073369);
+        e.velocity.x = later ? 0.033764646313195555 : 0.03308935454413623;
+        const auto step = protocol::Writer().varint(later ? 0x2e : 0x2f).varint(3)
+            .i16(later ? 253 : 248).i16(0).i16(0).boolean(true).take();
+        move({speed(later ? 270 : 264), step, head(-36)});
+        s.view.move(b, camera(8.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})} &&
+                !s.view.resolve(b, 3), "moving away hides the walker alone");
+        s.view.move(b, camera(2.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{
+                    delimiter, spawn(-64, -36, later ? 270 : 264, -627), meta, cow.attributes(3), delimiter},
+                "re-entry gets the current body, head and velocity without stale deltas");
+    }
+}
+
+CIRCUIT_TEST("walking cow deltas handle turns, accumulated velocity and large steps without probing hidden peers") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
+        const bool later = bundle.protocol == 772;
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(animal_packets(bundle)[1].animal(0));
+        auto& brain = e.animal().activity;
+        brain.origin = animal::CowOrigin::mobile;
+        e.animal().no_gravity = false;
+        e.animal().timers.no_ai = false;
+        brain.target = {saved.high, saved.low + 1};
+        s.view.announce(world, e, s.c.out, false);
+        const Bytes delimiter{std::byte{0}};
+        const auto spawn = protocol::Writer().varint(1).varint(3).uuid({saved.high, saved.low}).varint(28)
+            .f64(2.5).f64(-60).f64(1.5).i8(0).i8(0).i8(0).varint(0).i16(0).i16(0).i16(0).take();
+        const auto meta = protocol::Writer().varint(later ? 0x5c : 0x5d).varint(3)
+            .u8(9).u8(3).f32(10).u8(255).take();
+        s.both({delimiter, spawn, meta, animal_packets(bundle)[1].attributes(3), delimiter});
+        const auto next = [&] {
+            s.scene.changed({first});
+            e.last_tick = s.scene.tick;
+            s.view.publish(s.scene, s.c.out);
+            require(s.scene.reads == 1, "read only the published actor once");
+        };
+        e.velocity.x = 0.0003;
+        next();
+        s.both({});
+        e.velocity.x = 0.0004;
+        brain.yaw = 90;
+        next();
+        s.both({protocol::Writer().varint(later ? 0x5e : 0x5f).varint(3).i16(3).i16(0).i16(0).take(),
+                protocol::Writer().varint(later ? 0x31 : 0x32).varint(3).i8(64).i8(0).boolean(false).take()});
+        const auto far = camera(8.5, 100);
+        s.view.move(a, far);
+        s.view.move(b, far);
+        e.position.x += 8;
+        next();
+        s.both({protocol::Writer().varint(later ? 0x1f : 0x20).varint(3).f64(10.5).f64(-60).f64(1.5)
+            .f64(e.velocity.x).f64(0).f64(0).f32(90).f32(0).boolean(false).take()});
+    }
+}
+
 CIRCUIT_TEST("stationary animal births separate initial metadata from active ticks and cooldown") {
     for (auto v : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(v);

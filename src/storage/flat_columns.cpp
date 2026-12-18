@@ -2,6 +2,7 @@
 #include "flat_columns.hpp"
 #include <algorithm>
 #include <bit>
+#include <stdexcept>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/flat.hpp>
 
@@ -15,6 +16,37 @@ using gameplay::LevelDump;
 // beyond either bound keeps using ordinary files for the remaining columns.
 constexpr std::size_t max_records = std::size_t{1} << 18;
 constexpr std::size_t max_cells = std::size_t{1} << 25;
+
+constexpr std::uint8_t spatial_algorithm = 1;
+
+// Bind absolute position, every raw palette entry and every cell, including
+// air. Reordered materials cannot reinterpret old indices on recovery.
+std::string spatial_digest(const gameplay::Terrain& terrain, const gameplay::Terrain::Cells& cells,
+                           contracts::ChunkPos pos) {
+    protocol::Writer w;
+    w.u8(spatial_algorithm).i32(pos.x).i32(pos.z).u16(static_cast<std::uint16_t>(terrain.palette().size()));
+    for (const auto block : terrain.palette()) w.i32(std::bit_cast<std::int32_t>(block.raw()));
+    w.raw(std::as_bytes(std::span(cells)));
+    return sha256_hex(w.bytes());
+}
+
+// The generator uses Y,Z,X order. A serialized level uses X,Y,Z order.
+// Visit just the non-air cells without building a second block list.
+template<class Visit>
+bool visit_spatial(const gameplay::Terrain& terrain, const gameplay::Terrain::Cells& cells, contracts::ChunkPos pos,
+                   std::int32_t min_y, Visit emit) {
+    const auto origin = contracts::chunk_origin(pos, min_y);
+    const auto palette = terrain.palette();
+    const auto height = static_cast<int>(cells.size() / 256);
+    for (int x = 0; x < 16; ++x)
+        for (int y = 0; y < height; ++y)
+            for (int z = 0; z < 16; ++z) {
+                const auto material = cells[y * 256 + z * 16 + x];
+                if (material && !emit(contracts::BlockPos{origin.x + x, min_y + y, origin.z + z}, palette[material].raw()))
+                    return false;
+            }
+    return true;
+}
 
 bool valid_record(const LevelDump::Chunk& c, contracts::Tick now) {
     constexpr auto bound = contracts::world_border / 16;
@@ -224,7 +256,15 @@ std::expected<FlatRows, std::string> FlatRows::resolve(const Checkpoint& c, cons
     FlatRows result;
     result.min_y_ = shape.min_y;
     result.now_ = c.state.time;
-    if (flat.terrain) return std::unexpected("spatial column storage is unavailable");
+    if (flat.terrain) {
+        if (flat.tree || flat.floor_y || flat.void_start_platform || !flat.layers.empty() ||
+            !flat.terrain->matches(**bundle, c.seed))
+            return std::unexpected("conflicting spatial terrain source");
+        result.terrain_ = flat.terrain;
+        // Charge the whole sampling volume, including air.
+        result.cells_ = 256 * static_cast<std::size_t>(shape.height);
+        return result;
+    }
     if (flat.tree && (flat.void_start_platform || flat.floor_y || flat.layers.empty()))
         return std::unexpected("tree requires an explicit layer stack");
     if (flat.void_start_platform) {
@@ -257,9 +297,32 @@ std::expected<FlatRows, std::string> FlatRows::resolve(const Checkpoint& c, cons
     return result;
 }
 
-std::expected<FlatRows, std::string> FlatRows::read(protocol::Reader& r, const Checkpoint& c, Kind kind) {
+std::expected<FlatRows, std::string> FlatRows::read(protocol::Reader& r, const Checkpoint& c, Kind kind,
+                                                   const TerrainLoader& terrain) {
     const auto bundle = contracts::BundleRegistry::select_for_replay(c.bundle_id, c.rules_id);
     if (!bundle) return std::unexpected("unknown flat terrain bundle");
+    if (kind == Kind::spatial) {
+        const auto algorithm = r.u8();
+        const auto count = r.u16();
+        if (algorithm != spatial_algorithm || !count || !*count || *count != c.state.overworld().chunks.size() ||
+            *count > max_cells / (256 * (*bundle)->world.height) || r.remaining() / 65 < *count)
+            return std::unexpected("invalid spatial generator header");
+        if (!terrain) return std::unexpected("spatial terrain requires the original generator");
+        auto source = terrain(c);
+        if (!source) return std::unexpected(source.error());
+        if (!*source) return std::unexpected("missing spatial terrain");
+        FlatColumns policy;
+        policy.terrain = std::move(*source);
+        auto result = resolve(c, policy);
+        if (!result) return result;
+        for (std::size_t i = 0; i < *count; ++i) {
+            auto hash = r.string(64);
+            if (!hash || hash->size() != 64 || hash->find_first_not_of("0123456789abcdef") != std::string::npos)
+                return std::unexpected("invalid spatial terrain digest");
+            result->digests_.push_back(std::move(*hash));
+        }
+        return result;
+    }
     if (kind == Kind::platform) {
         FlatRows result;
         result.now_ = c.state.time;
@@ -311,7 +374,14 @@ std::expected<FlatRows, std::string> FlatRows::read(protocol::Reader& r, const C
     return result;
 }
 
-void FlatRows::write(protocol::Writer& w) const {
+void FlatRows::write(protocol::Writer& w, std::span<const std::string> digests) const {
+    if (terrain_) {
+        if (digests.empty() || digests.size() > UINT16_MAX || !fits(digests.size()))
+            throw std::logic_error("missing spatial digests");
+        w.u8(spatial_algorithm).u16(static_cast<std::uint16_t>(digests.size()));
+        for (const auto& digest : digests) w.string(digest, 64);
+        return;
+    }
     if (platform_) {
         for (const auto value : platform_->fields()) w.i32(value);
         return;
@@ -348,10 +418,28 @@ bool FlatRows::ordered(const LevelDump& level) const {
                               [](const auto& a, const auto& b) { return a.first >= b.first; }) == cells.end();
 }
 
-bool FlatRows::matches(const LevelDump& column, std::size_t count) const {
+bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* digest) const {
     if (column.dimension != DimensionId::overworld || column.chunks.size() != 1 || !valid_record(column.chunks.front(), now_) ||
         !fits(count) || !column.block_entities.empty() || !column.entities.empty() ||
         !column.ticks.empty() || !column.turn_offs.empty()) return false;
+    if (terrain_) {
+        const auto pos = column.chunks.front().pos;
+        auto current = column.blocks.begin();
+        try {
+            const auto cells = terrain_->column(pos);
+            const bool same = visit_spatial(*terrain_, cells, pos, min_y_, [&](contracts::BlockPos p, std::uint32_t raw) {
+                if (current == column.blocks.end() || current->first != p || current->second != raw) return false;
+                ++current;
+                return true;
+            });
+            if (!same || current != column.blocks.end()) return false;
+            if (digest) *digest = spatial_digest(*terrain_, cells, pos);
+            return true;
+        } catch (const std::logic_error&) {
+            // An invalid sample is never proof that a column is pristine.
+            return false;
+        }
+    }
     if (platform_) {
         // Compare against the full intersection even if the saved column
         // has no cells. An emptied platform column is a real edit.
@@ -405,6 +493,24 @@ Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& 
     const auto extra = records.size() * (cells_ + (grove_ ? grove_->bound : 0));
     if (extra > level.blocks.max_size() - level.blocks.size()) return std::unexpected("too many flat terrain cells");
     level.chunks.insert(level.chunks.end(), records.begin(), records.end());
+    if (terrain_) {
+        if (digests_.size() != records.size()) return std::unexpected("incomplete spatial terrain index");
+        for (std::size_t i = 0; i < records.size(); ++i) {
+            const auto pos = records[i].pos;
+            try {
+                const auto cells = terrain_->column(pos);
+                if (spatial_digest(*terrain_, cells, pos) != digests_[i])
+                    return std::unexpected("regenerated spatial column changed");
+                visit_spatial(*terrain_, cells, pos, min_y_, [&](contracts::BlockPos p, std::uint32_t raw) {
+                    level.blocks.emplace_back(p, raw);
+                    return true;
+                });
+            } catch (const std::logic_error&) {
+                return std::unexpected("invalid regenerated spatial column");
+            }
+        }
+        return {};
+    }
     if (platform_) {
         // Only the nine distinct columns intersecting the square can
         // contribute cells, at most 33 * 33 for the entire snapshot.

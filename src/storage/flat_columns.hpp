@@ -6,22 +6,26 @@
 
 namespace circuit::storage::detail {
 
-// The overworld template comes from the index. Only version 6 uses a
-// positional generator, pinned to a specific algorithm and seed.
+// Generations 3 through 6 are self-contained. Version 7 additionally
+// requires the original pack, and authenticates each reconstructed field
+// against the column digest stored in the index.
 class FlatRows {
 public:
     static std::expected<FlatRows, std::string> resolve(const Checkpoint&, const FlatColumns&);
-    enum class Kind : std::uint8_t { rows = 3, platform = 4, tree = 5, grove = 6 };
-    static std::expected<FlatRows, std::string> read(protocol::Reader&, const Checkpoint&, Kind kind = Kind::rows);
+    enum class Kind : std::uint8_t { rows = 3, platform = 4, tree = 5, grove = 6, spatial = 7 };
+    static std::expected<FlatRows, std::string> read(protocol::Reader&, const Checkpoint&, Kind kind = Kind::rows,
+                                                     const TerrainLoader& terrain = {});
     [[nodiscard]] Kind kind() const noexcept {
+        if (terrain_) return Kind::spatial;
         if (platform_) return Kind::platform;
         if (grove_) return Kind::grove;
         return tree_.empty() ? Kind::rows : Kind::tree;
     }
-    void write(protocol::Writer&) const;
+    void write(protocol::Writer&, std::span<const std::string> digests = {}) const;
 
     [[nodiscard]] bool ordered(const gameplay::LevelDump& level) const;
-    [[nodiscard]] bool matches(const gameplay::LevelDump& column, std::size_t count) const;
+    [[nodiscard]] bool matches(const gameplay::LevelDump& column, std::size_t count,
+                               std::string* digest = nullptr) const;
     Status restore(gameplay::LevelDump& level, const std::vector<gameplay::LevelDump::Chunk>& records,
                    ColumnIndex& owners) const;
 
@@ -43,6 +47,8 @@ private:
         gameplay::FlatGrove generator;
     };
     Status compile_grove(const contracts::VersionBundle&, const gameplay::FlatTree&, std::uint64_t seed);
+    gameplay::Terrain::Handle terrain_;
+    std::vector<std::string> digests_;
     std::optional<Grove> grove_;
     std::optional<Platform> platform_;
     [[nodiscard]] bool fits(std::size_t count) const;

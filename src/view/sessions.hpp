@@ -187,6 +187,7 @@ private:
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
+    void read_hud(std::optional<net::ConnId>, server::ScoreQuery, net::Outbox&);
     void score_command(std::optional<net::ConnId>, std::string_view, net::Outbox&);
     [[nodiscard]] protocol::Uuid bar_display(const std::string& key);
     void bar_join(const Player&, net::Outbox&);
@@ -331,7 +332,7 @@ private:
         std::optional<server::intent::ContainerClick> click{};
         std::optional<std::pair<int, server::WireStack>> creative_slot{};
         std::optional<std::uint8_t> hand{};
-        bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{}, local_teleport{};
+        bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{}, local_teleport{}, mobile_summon{};
         enum class Closing : std::uint8_t { none, track_returns, empty_cursor } closing{};
         std::uint64_t previous_wear{};
     };

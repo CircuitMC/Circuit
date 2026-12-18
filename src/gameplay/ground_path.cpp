@@ -86,6 +86,7 @@ GroundPath ground_path(const GroundView& map, GroundLimits rules, BlockPos start
         const auto x = std::abs(Score(p.x) - goal.x), z = std::abs(Score(p.z) - goal.z);
         return 10 * (std::max(x, z) + std::abs(Score(p.y) - goal.y)) + 4 * std::min(x, z);
     };
+    const int max_cost = rules.travel ? 10 * rules.travel : std::numeric_limits<int>::max();
     std::priority_queue<Key, std::vector<Key>, std::greater<>> frontier;
     std::map<BlockPos, Trail> paths;
     frontier.emplace(remaining(start), remaining(start), start);
@@ -114,10 +115,13 @@ GroundPath ground_path(const GroundView& map, GroundLimits rules, BlockPos start
             const BlockPos next{p.x + dx, p.y, p.z + dz};
             if (std::max(std::abs(next.x - start.x), std::abs(next.z - start.z)) > rules.radius) continue;
             const bool diagonal = dx && dz;
+            const auto across = cost + (diagonal ? 14 : 10);
+            if (across > max_cost) continue;
             if (diagonal && (!terrain.stand({next.x, p.y, p.z}) || !terrain.stand({p.x, p.y, next.z}))) continue;
             auto step = terrain.adjacent(p, next, rules);
             if (!step || (diagonal && step->y != p.y)) continue;
-            const auto next_cost = cost + (diagonal ? 14 : 10) + 10 * std::abs(step->y - p.y);
+            const auto next_cost = across + 10 * std::abs(step->y - p.y);
+            if (next_cost > max_cost) continue;
             auto [it, inserted] = paths.try_emplace(*step, Trail{p, next_cost});
             if (!inserted) {
                 if (it->second.cost <= next_cost) continue;

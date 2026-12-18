@@ -100,4 +100,31 @@ CIRCUIT_TEST("ground paths bound exploration and invalidate unusable geometry be
     const auto reached = ground_path(terrain, cow, {}, {});
     require(reached.end == PathEnd::reached && reached.nodes.size() == 1, "already there");
 }
+
+CIRCUIT_TEST("ground travel charges cardinal, diagonal and vertical edges before extending a path") {
+    auto local = cow;
+    local.travel = 4;
+    const auto reach = [&](BlockPos end, int rise = 0) {
+        return ground_path(course(rise), local, {-2, 0, 0}, end);
+    };
+    require(reach({2, 0, 0}).end == PathEnd::reached && reach({3, 0, 0}).end == PathEnd::blocked,
+            "the exact limit is inclusive");
+    require(reach({0, 0, 2}).end == PathEnd::reached && reach({1, 0, 3}).end == PathEnd::blocked,
+            "count diagonal effort rather than the bounding box");
+    require(reach({1, 1, 0}, 1).end == PathEnd::reached && reach({1, -2, 0}, -2).end == PathEnd::blocked,
+            "the same search includes the elevation change");
+    require(ground_path(course(-2), cow, {-2, 0, 0}, {1, -2, 0}).end == PathEnd::reached, "optional limit");
+
+    auto map = course(0);
+    map.available = [](ChunkPos c) { return c.x < 0; };
+    map.read = [read = map.read](BlockPos p) {
+        require(p.x < 0 && p.x >= -9 && std::abs(p.z) <= 4, "no sample beyond the reachable envelope");
+        return read(p);
+    };
+    const auto bounded = ground_path(map, local, {-5, 0, 0}, {1, 0, 0});
+    require(bounded.end == PathEnd::blocked && bounded.nodes.back() == BlockPos{-1, 0, 0},
+            "an exhausted local approach never samples the next column");
+    const auto exposed = ground_path(course(0), local, {-5, 0, 0}, {1, 0, 0});
+    require(exposed.nodes == bounded.nodes, "loading the distant column cannot uncover a longer route");
+}
 } // namespace

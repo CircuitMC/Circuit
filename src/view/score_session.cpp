@@ -58,6 +58,15 @@ void Sessions::score_read(Peer target, net::Outbox& out, const server::ScoreQuer
     score_reply(target, out, std::move(text));
 }
 
+void Sessions::read_hud(Peer sender, server::ScoreQuery query, net::Outbox& out) {
+    if (score_requests_.empty() && bar_requests_.empty()) return score_read(sender, out, query);
+    // Reads never predict an earlier command. Attach them to its verdict and
+    // keep their receive order, including multiple reads at the same boundary.
+    const auto prior = std::max(score_requests_.empty() ? 0 : score_requests_.back().admission,
+                                bar_requests_.empty() ? 0 : bar_requests_.back().admission);
+    score_requests_.push_back({prior, sender, std::move(query)});
+}
+
 void Sessions::console_score(std::string_view command, net::Outbox& out) {
     if (!config_.console_reply) return;
     score_command({}, command, out);
@@ -73,15 +82,8 @@ void Sessions::score_command(Peer sender, std::string_view command, net::Outbox&
     if (score_requests_.size() >= score_reply_limit)
         return score_reply(sender, out, "Too many pending scoreboard requests", true);
 
-    if (auto* query = std::get_if<server::ScoreQuery>(&*request)) {
-        if (score_requests_.empty() && bar_requests_.empty()) return score_read(sender, out, *query);
-        // A score read also waits for any earlier boss write. Keep the
-        // response on the same side of the other HUD packet as its input.
-        const auto prior = std::max(score_requests_.empty() ? 0 : score_requests_.back().admission,
-                                    bar_requests_.empty() ? 0 : bar_requests_.back().admission);
-        score_requests_.push_back({prior, sender, std::move(*query)});
-        return;
-    }
+    if (auto* query = std::get_if<server::ScoreQuery>(&*request))
+        return read_hud(sender, std::move(*query), out);
     // Reserve reply ownership before admission. A connection ID includes its
     // generation so a queued report can never reach a later login.
     score_requests_.push_back({commands_.next_admission(), sender, {}});

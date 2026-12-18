@@ -2,6 +2,7 @@
 #include "entities.hpp"
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 
 namespace circuit::view {
@@ -68,6 +69,60 @@ protocol::Bytes animal_speed(const server::Wire& wire, std::int32_t id, float sp
 protocol::Bytes vertical_move(const server::Wire& wire, std::int32_t id, std::int16_t dy, bool grounded) {
     return packet(wire, "move_entity_pos").varint(id).i16(0).i16(dy).i16(0).boolean(grounded).take();
 }
+
+// Body and head carry independent packed angles. A watched mate can
+// guide the head before the first path step. Rebuild from elapsed time
+// on a new subscription without asking the engine about hidden peers.
+float look_at_mate(const gameplay::animal::CowActivity& activity, Vec3 feet,
+                   const Vec3* mate, std::optional<float> previous) {
+    if (!mate) return previous.value_or(activity.yaw);
+    const auto dx = mate->x - feet.x, dz = mate->z - feet.z;
+    if (dx == 0 && dz == 0) return previous.value_or(activity.yaw);
+    const auto turn = [](float from, float to, float limit) {
+        auto delta = std::fmod(to - from, 360.f);
+        if (delta < -180) delta += 360;
+        if (delta >= 180) delta -= 360;
+        return from + std::clamp(delta, -limit, limit);
+    };
+    const auto desired = static_cast<float>(std::atan2(dz, dx) * (180.f / std::numbers::pi_v<float>)) - 90.f;
+    auto head = turn(previous.value_or(0.f), desired, previous ? 10.f : 10.f * (activity.elapsed + 1));
+    if (activity.waypoint_code) head = turn(activity.yaw, head, 75.f);
+    return head;
+}
+
+std::uint8_t packed_angle(float yaw) {
+    return static_cast<std::uint8_t>(static_cast<int>(std::floor(static_cast<double>(yaw) * 256. / 360.)));
+}
+
+bool changed_speed(Vec3 current, Vec3 last) {
+    const auto x = current.x - last.x, y = current.y - last.y, z = current.z - last.z;
+    // The largest observed silent delta was 0.00031594 blocks/tick,
+    // and the smallest observed update was 0.00031728.
+    return x * x + y * y + z * z > 1.e-7 || (current == Vec3{} && last != Vec3{});
+}
+
+protocol::Bytes walk_update(const server::Wire& wire, std::int32_t id, const Entity& e,
+                            Vec3 old, float old_yaw, bool was_grounded) {
+    const auto yaw = e.animal().activity.yaw;
+    const auto unit = [](double x) { return std::floor(x * 4096 + 0.5); };
+    const auto dx = unit(e.position.x) - unit(old.x), dy = unit(e.position.y) - unit(old.y);
+    const auto dz = unit(e.position.z) - unit(old.z);
+    const auto fits = [](double d) { return d >= INT16_MIN && d <= INT16_MAX; };
+    if (e.on_ground != was_grounded || !fits(dx) || !fits(dy) || !fits(dz)) {
+        return packet(wire, "entity_position_sync").varint(id)
+            .f64(e.position.x).f64(e.position.y).f64(e.position.z)
+            .f64(e.velocity.x).f64(e.velocity.y).f64(e.velocity.z)
+            .f32(yaw).f32(0.f).boolean(e.on_ground).take();
+    }
+    const bool moved = dx != 0 || dy != 0 || dz != 0;
+    const bool turned = packed_angle(yaw) != packed_angle(old_yaw);
+    if (!moved && !turned) return {};
+    auto w = packet(wire, !moved ? "move_entity_rot" : turned ? "move_entity_pos_rot" : "move_entity_pos");
+    w.varint(id);
+    if (moved) w.i16(static_cast<std::int16_t>(dx)).i16(static_cast<std::int16_t>(dy)).i16(static_cast<std::int16_t>(dz));
+    if (turned) w.angle(yaw).angle(0.f);
+    return w.boolean(e.on_ground).take();
+}
 } // namespace
 
 EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, std::size_t soft_limit,
@@ -78,7 +133,7 @@ EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, s
       mapping_(*evidence::ContentMapping::for_game_version(bundle.schema.content_release)),
       first_(static_cast<std::uint32_t>(first_entity)),
       item_tracking_limits_(bundle.rules && has_player_rules(bundle.rules->id) && projection == ChunkProjection::current),
-      summon_bundles_(item_tracking_limits_ && bundle.rules->id == portal_rules) {
+      portal_view_(item_tracking_limits_ && bundle.rules->id == portal_rules) {
     if (first_entity < 2) throw std::invalid_argument("reserve a network ID for the player");
 }
 
@@ -168,11 +223,14 @@ std::optional<std::int32_t> EntityView::network_id(ConnId id, Target target) con
     return entry->second.number;
 }
 
-void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net::Outbox& out, bool born) {
+void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net::Outbox& out,
+                         bool born, const Vec3* mate) {
     const auto to = observer.id;
     const bool spawn = !c.visible;
-    const bool summon = spawn && summon_bundles_ && e.command_summoned_item();
+    const bool summon = spawn && portal_view_ && e.command_summoned_item();
     const auto species = gameplay::animal_species(e.kind);
+    const bool walking = portal_view_ && e.kind == EntityKind::cow &&
+                         e.animal().activity.origin == gameplay::animal::CowOrigin::mobile;
     if (spawn) {
         if (!c.number) {
             const Target target{observer.camera.dimension, e.id};
@@ -202,10 +260,36 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 data = falling_blocks_->wire(e.falling().carried);
             }
             if (species || summon) out.send(to, packet(wire_, "bundle_delimiter").bytes());
-            out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, 0, 0, 0, data, e.velocity));
+            if (walking) {
+                const auto& brain = e.animal().activity;
+                c.walk = std::make_unique<Walk>(e.velocity, brain.yaw, look_at_mate(brain, e.position, mate, {}), e.last_tick);
+            }
+            out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, 0,
+                                            walking ? c.walk->yaw : 0, walking ? c.walk->head : 0, data, e.velocity));
         }
         observer.visible.emplace(c.number, e.id);
         c.visible = true;
+    } else if (walking) {
+        auto& walk = *c.walk;
+        if (changed_speed(e.velocity, walk.sent)) {
+            out.send(to, wire_.entity_motion(c.number, e.velocity));
+            walk.sent = e.velocity;
+        }
+        auto motion = walk_update(wire_, c.number, e, c.position, walk.yaw, c.grounded);
+        if (!motion.empty()) out.send(to, motion);
+        const auto& brain = e.animal().activity;
+        walk.yaw = brain.yaw;
+        if (e.last_tick != walk.tick) {
+            if (c.animal == AnimalState::awaiting_speed) {
+                out.send(to, animal_speed(wire_, c.number, animal_defaults(*species).speed));
+                c.animal = AnimalState::current;
+            }
+            const auto head = look_at_mate(brain, c.position, mate, walk.head);
+            if (packed_angle(head) != packed_angle(walk.head))
+                out.send(to, wire_.head_rotation(c.number, head));
+            walk.head = head;
+            walk.tick = e.last_tick;
+        }
     } else if (e.position != c.position || e.on_ground != c.grounded) {
         // Growth may move the feet vertically. Quantize both positions
         // before subtraction, including half units at negative heights.
@@ -366,6 +450,7 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
                 else out.send(peer, wire_.remove_entities({c.number}));
                 observer.visible.erase(c.number);
                 c.visible = false;
+                c.walk.reset();
             }
             if (!watched) {
                 unsubscribe(peer, target);
@@ -375,7 +460,21 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         // Retire old references before announcing new identities. A live
         // candidate leaving distance alone keeps its number for re-entry.
         if (!removed.empty()) out.send(peer, wire_.remove_entities(removed));
-        for (const auto* e : shown) display(observer, observer.candidates.at(e->id), *e, out);
+        // Both partners advance a love timer and therefore appear in the
+        // same change feed. A new viewer also gets the visible snapshots.
+        // Never read a new column or resolve a hidden target for a look.
+        std::map<entity::Uuid, Vec3> cows;
+        if (portal_view_ && std::ranges::any_of(shown, [](const Entity* e) {
+                return e->kind == EntityKind::cow && e->animal().activity.origin == gameplay::animal::CowOrigin::mobile;
+            })) {
+            for (const auto* e : shown)
+                if (e->kind == EntityKind::cow) cows.emplace(e->uuid, e->position);
+        }
+        for (const auto* e : shown) {
+            const auto mate = cows.empty() || e->kind != EntityKind::cow ?
+                cows.end() : cows.find(e->animal().activity.target);
+            display(observer, observer.candidates.at(e->id), *e, out, false, mate == cows.end() ? nullptr : &mate->second);
+        }
     }
 
     // New announcements above belong to the following tick. Verify the

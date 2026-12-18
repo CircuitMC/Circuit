@@ -23,6 +23,8 @@ public:
         const auth::Json& expression, const Definitions& functions, const Definitions& noises,
         std::int64_t seed, contracts::WorldShape shape, int cell_width, int cell_height);
 
+    [[nodiscard]] bool uses_noise() const noexcept;
+
     // Y-major, bottom first. The horizontal index is z * 16 + x.
     [[nodiscard]] std::vector<double> column(contracts::ChunkPos pos) const;
 

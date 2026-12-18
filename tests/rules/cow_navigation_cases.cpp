@@ -262,4 +262,67 @@ CIRCUIT_TEST("mobile courtship rejects inconsistent steering snapshots and exclu
     body.velocity.z = std::numeric_limits<double>::infinity();
     require(!step(), "validate even idle proposals");
 }
+
+CIRCUIT_TEST("a nearby mate behind a wide lintel keeps the approach local on either axis") {
+    for (bool along_x : {false, true}) for (int sign : {-1, 1}) {
+        auto self = actor(1, 0.5), other = actor(2, 0.5);
+        (along_x ? self.position.x : self.position.z) -= 3 * sign;
+        (along_x ? other.position.x : other.position.z) += 3 * sign;
+        const std::array peers{other};
+        const auto course = [along_x](int span) {
+            return GroundView{{-64, 384}, [](ChunkPos) { return true; }, [=](BlockPos p) {
+                const auto axis = along_x ? p.x : p.z;
+                const auto offset = along_x ? p.z : p.x;
+                if (p.y < -56 || (axis == 0 && std::abs(offset) <= span && p.y > -56)) return GroundCell::solid;
+                return GroundCell::open;
+            }};
+        };
+        const auto start = block_of(self.position);
+        const auto goal = block_of(other.position);
+        const auto wide = course(7);
+        const GroundLimits unbounded{{0.9F, 1.4F}, 1, 3, 12, 768};
+        require(ground_path(wide, unbounded, start, goal).end == PathEnd::reached,
+                "the detour exists inside the square");
+        const auto route = courtship_route(wide, self, peers);
+        require(route && route->target == other.uuid && route->route.end == PathEnd::blocked &&
+                route->route.nodes.size() == 3, "the direct approach stops before the low ceiling");
+        const auto short_wall = courtship_route(course(1), self, peers);
+        require(short_wall && short_wall->route.end == PathEnd::reached, "a short detour remains available");
+        for (auto input : {WalkingInput::damped, WalkingInput::direct}) {
+            const auto stop = walk(wide, self, other, input, 50);
+            require(sign * ((along_x ? stop.position.x : stop.position.z) - 0.5) < 0 &&
+                    std::abs((along_x ? stop.position.z : stop.position.x) - 0.5) < 0.1,
+                    "advance to the wall without starting a remote detour");
+        }
+    }
+}
+
+CIRCUIT_TEST("walking directions retain observed turns on a diagonal and on both sides of a trigonometric boundary") {
+    const GroundView floor{{-64, 384}, [](ChunkPos) { return true; }, [](BlockPos p) {
+        return p.y < -56 ? GroundCell::solid : GroundCell::open;
+    }};
+    auto first = actor(1, 61.25), other = actor(2, 67.25);
+    first.position.z = other.position.z = 31.25;
+    for (auto profile : {WalkingInput::damped, WalkingInput::direct}) {
+        const auto off_center = walk(floor, first, other, profile, 3);
+        require(off_center.yaw == 281.30988F && off_center.velocity.z > 0, "heading to the center of a cell");
+        const auto north = walk(floor, Cow{{1, 1}, {31.5, -56, -29.5}, {.in_love = 600}},
+                               Cow{{1, 2}, {31.5, -56, -35.5}, {.in_love = 600, .no_ai = true}}, profile, 18);
+        const auto direct = profile == WalkingInput::direct;
+        require(north.yaw == (direct ? 177.19293F : 177.26376F) &&
+                std::abs(north.position.x - (direct ? 31.54096511569768 : 31.54103737042473)) < 1e-10 &&
+                std::abs(north.velocity.z - (direct ? -0.04804462120811867 : -0.04708630030431921)) < 1e-10,
+                "the northbound correction uses the observed motion bin");
+        auto divider = floor;
+        divider.read = [base = divider.read](BlockPos p) {
+            return p.x == -32 && p.z >= -7 && p.z <= 0 && p.y < -53 ? GroundCell::solid : base(p);
+        };
+        auto a = actor(1, -35.5), b = actor(2, -29.5);
+        a.position.z = b.position.z = -0.5;
+        const auto turn = walk(divider, a, b, profile, 29);
+        require(turn.yaw == (direct ? 313.4522F : 313.2696F) &&
+                std::abs(turn.position.z - (direct ? 0.4816387053495886 : 0.4561792510867622)) < 1e-10,
+                "a forced positive detour keeps both the bearing and position");
+    }
+}
 } // namespace

@@ -374,6 +374,10 @@ std::expected<SpatialDensity, std::string> SpatialDensity::compile(
     }
 }
 
+bool SpatialDensity::uses_noise() const noexcept {
+    return !plan_->noises.empty();
+}
+
 std::vector<double> SpatialDensity::column(contracts::ChunkPos pos) const {
     return plan_->evaluate(pos);
 }

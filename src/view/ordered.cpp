@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_feedback.hpp"
 #include "ignition.hpp"
 #include "avatar.hpp"
 #include <algorithm>
@@ -203,6 +204,12 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             // A successful command also acknowledges an unchanged balance.
             if (a.experience_command) {
                 if (e.kind == command_applied) client.experience = true;
+            } else if (a.mobile_summon) {
+                // The ground can change after parsing. A denied spawn has
+                // no predicted inventory or block changes to correct.
+                if (e.kind == command_rejected)
+                    out.send(a.id, wire_.system_chat(command_feedback::red_line(
+                        command_feedback::translated("commands.summon.failed"))));
             } else if (e.kind == command_rejected) {
                 if (!a.use_on)
                     for (auto at : a.correct) correct(engine, out, a.id, at);
