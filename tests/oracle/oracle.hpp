@@ -42,7 +42,7 @@ public:
            std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
            std::span<const gameplay::FlatLayer> layers = {}, bool void_platform = false,
            const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f,
-           gameplay::Terrain::Handle spatial = {});
+           gameplay::Terrain::Handle spatial = {}, bool habitat = false);
     // Continues from a state as dump() gives it. A state the rules never
     // produce (out-of-range values, duplicates, blocks in unknown columns)
     // throws std::invalid_argument naming what is wrong.
@@ -54,7 +54,7 @@ public:
            std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
            std::span<const gameplay::FlatLayer> layers = {}, bool void_platform = false,
            const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f,
-           gameplay::Terrain::Handle spatial = {});
+           gameplay::Terrain::Handle spatial = {}, bool habitat = false);
     ~Oracle();
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
@@ -77,7 +77,7 @@ private:
            std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y, bool live_columns,
            std::span<const gameplay::FlatLayer> layers, bool void_platform,
            const std::optional<gameplay::FlatTree>& tree, contracts::BlockPos spawn, float heading,
-           gameplay::Terrain::Handle spatial);
+           gameplay::Terrain::Handle spatial, bool habitat);
     std::optional<entity::IdentityIndex> identities_;
     std::int32_t terrain_base_;
     std::vector<gameplay::BlockState> terrain_;
@@ -86,6 +86,7 @@ private:
     gameplay::Terrain::Handle spatial_;
     contracts::BlockPos overworld_spawn_;
     float overworld_spawn_angle_;
+    bool native_plains_habitat_;
     std::optional<gameplay::FlatGrove> grove_;
     gameplay::FlatDecorations decorations_;
     class Context;
@@ -163,6 +164,7 @@ private:
     gameplay::SequenceSettings sequence_settings_; // kept as restored; no command changes them
     std::int64_t day_time_{};
     std::uint8_t difficulty_{};
+    std::optional<std::uint8_t> default_game_mode_;
     gameplay::Weather weather_;
     std::uint8_t sky_darken_{}; // as the overworld's last tick computed it
     struct Batch {
@@ -172,8 +174,10 @@ private:
         gameplay::Ignitions ignitions;
         gameplay::AttackHands hands;
         std::uint64_t roots{};
+        std::set<contracts::PlayerKey> pearl_returns;
     };
     void start();
+    void suspend_pearls(contracts::PlayerKey);
     void execute(const std::vector<contracts::Command>& commands);
     std::optional<Batch> batch_;
     bool failed_{};

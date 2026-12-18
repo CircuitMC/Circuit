@@ -92,7 +92,10 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
             update_activity(c.pos);
         } else if (c.resumes) invalid("resume tick on saved column");
         if (auto* data = store.payload(c.pos)) {
-            for (auto& e : data->entities) by_id.emplace(e->id, e.get());
+            for (auto& e : data->entities) {
+                by_id.emplace(e->id, e.get());
+                if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
+            }
         }
     }
     for (const auto& pending : state.ticks) {
@@ -104,10 +107,13 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
     }
     for (const auto& [pos, entries] : store.awaiting_first_load())
         for (const auto& e : entries) {
+            if (e->kind == gameplay::EntityKind::endermite) invalid("endermite without terrain");
             if (gameplay::animal_species(e->kind)) invalid("stationary animal without terrain");
             if (e->command_summoned_item()) invalid("command item without terrain");
+            if (e->item_owner()) invalid("item recipient without terrain");
             if (e->has_item_portal_state()) invalid("portal item without terrain");
             by_id.emplace(e->id, e.get());
+            if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
         }
     for (const auto& event : events)
         if (!gameplay::in_world(shape, event.pos) || !store.record(chunk_of(event.pos))) invalid("event position");
@@ -122,9 +128,13 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), spatial(options.terrain),
       void_start_platform(options.void_start_platform),
       overworld_spawn(options.overworld_spawn), overworld_spawn_angle(options.overworld_spawn_angle),
+      native_plains_habitat(options.native_plains_habitat),
       seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
+    if (native_plains_habitat && (bundle.rules->id != contracts::portal_rules || spatial || options.flat_tree ||
+                                   void_start_platform || (!options.overworld_floor_y && options.flat_layers.empty())))
+        invalid("natural spawning requires a v15 fixed plains generator");
     if (!std::isfinite(overworld_spawn_angle)) invalid("non-finite overworld spawn angle");
     if (!contracts::within_border(overworld_spawn)) invalid("overworld spawn outside the border");
     if (spatial && (!spatial->matches(bundle, seed) || options.overworld_floor_y || !options.flat_layers.empty() ||
@@ -176,14 +186,18 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
 void StrictWorld::restore(const WorldDump& state) {
     for (const auto& level : state.levels)
         for (const auto& e : level.entities) {
-            if (!gameplay::detail::active_in_level(e, bundle().rules->id, level.dimension)) invalid("invalid or inactive entity kind");
+            if (!gameplay::detail::active_in_level(e, bundle().rules->id, level.dimension, native_plains_habitat)) invalid("invalid or inactive entity kind");
             if (e.has_breeding_activity() && state.started > state.time) invalid("future breeding startup");
+            if (e.item_owner() && e.last_tick > state.time) invalid("future item recipient tick");
             if (e.has_item_portal_state()) {
                 if (bundle().rules->id != contracts::portal_rules) invalid("item portal state is not active");
                 if (e.last_tick > state.time || !e.item().portal.accepts(level.dimension)) invalid("invalid item portal state");
             }
         }
-    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id), bundle().rules->id == contracts::portal_rules)) invalid("player avatar");
+    if (!state.valid_saved_pearls(bundle())) invalid("invalid saved pearl");
+    const bool extended_players = bundle().rules->id == contracts::portal_rules;
+    if (state.default_game_mode && (!extended_players || *state.default_game_mode > 3)) invalid("default game mode");
+    if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id), extended_players, extended_players)) invalid("player avatar");
     if (contracts::persistent_rules(bundle().rules->id)) {
         identities.emplace(state);
         header.entity_namespace = identities->world_namespace();
@@ -210,6 +224,7 @@ void StrictWorld::restore(const WorldDump& state) {
     header.game_rules = state.game_rules;
     header.day_time = state.day_time;
     header.difficulty = state.difficulty;
+    header.default_game_mode = state.default_game_mode;
     header.weather = state.weather;
     header.sequence_settings = state.sequence_settings;
     header.last_map_id = state.last_map_id;
@@ -228,6 +243,18 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!present.insert(p.player).second) invalid("duplicate presence");
         for (const auto& e : l.entities) {
             validate_entity(e, shape, state);
+            if (!e.supports_chicken(bundle()) || !e.supports_egg(bundle()) ||
+                (e.kind == gameplay::EntityKind::egg && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid player egg");
+            if (!e.supports_endermite(bundle()) ||
+                (e.kind == gameplay::EntityKind::endermite && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid endermite");
+            if (!e.supports_pearl(bundle()) ||
+                (e.kind == gameplay::EntityKind::ender_pearl && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid player ender pearl");
+            if (!e.supports_bottle(bundle()) ||
+                (e.kind == gameplay::EntityKind::experience_bottle && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid player experience bottle");
             if (!e.supports_item_origin(bundle()) ||
                 (e.command_summoned_item() && e.last_tick > state.time))
                 invalid("invalid command item");
@@ -235,8 +262,10 @@ void StrictWorld::restore(const WorldDump& state) {
         }
         std::set<BlockPos> positions;
         if (!l.pending_hoppers_have_blocks()) invalid("missing hopper block");
+        if (!l.valid_spawners(false, false)) invalid("invalid configured spawner");
         for (const auto& [pos, be] : l.block_entities) {
             if (!positions.insert(pos).second) invalid("duplicate block entity");
+            if (be.spawner && bundle().rules->id != contracts::portal_rules) invalid("inactive spawner");
             if (!be.valid_cooldown(contracts::has_player_rules(bundle().rules->id))) invalid("block entity cooldown");
         }
         for (const auto& entry : l.turn_offs)

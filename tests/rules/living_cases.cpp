@@ -3,6 +3,7 @@
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/living.hpp>
+#include <circuit/gameplay/player.hpp>
 #include <cmath>
 #include <limits>
 
@@ -155,5 +156,34 @@ CIRCUIT_TEST("living: restore checks finite vitals and ordered effects, includin
     require(!valid(p), "duplicate effect");
     p.living.effects.clear();
     require(!give(p.living, 255, {0, 1}) && !give(p.living, 1, {256, 1}) && p.living.effects.empty(), "invalid effect");
+}
+
+CIRCUIT_TEST("ender pearl damage obeys the fall rule without landing damage or armor wear") {
+    constexpr auto pearl = Harm::ender_pearl;
+    require(player::damage_type(pearl) == "minecraft:ender_pearl" && damage_rule(pearl) == "fallDamage",
+            "the packet and the damage switch use distinct names");
+    std::array<circuit::contracts::ItemStack, circuit::contracts::player_slots> slots{};
+    slots[6] = {items::netherite_chestplate, 1};
+    slots[8] = {items::netherite_boots, 1};
+    const auto gear = equipped(slots, 0);
+    LivingState life;
+    require(!hurt(life, pearl, 5, gear, {.game_mode = 1}).applied &&
+            !hurt(life, pearl, 5, gear, {.enabled = false}).applied && life == LivingState{}, "disabled hits do not start immunity");
+    const auto hit = hurt(life, pearl, 5, gear, {.game_mode = 2});
+    require(hit.fresh && !hit.armor_wear && life.health == 15, "adventure takes five even in netherite");
+    for (auto [prior, health] : {std::pair{2, 15}, {5, 15}, {8, 12}}) {
+        LivingState before;
+        require(hurt(before, Harm::magic, prior).fresh, "initial damage");
+        const auto again = hurt(before, pearl, 5);
+        require(!again.fresh && before.health == health, "only a positive difference bypasses the cooldown");
+    }
+    LivingState resistant;
+    give(resistant, id("resistance"), {0, 200});
+    const auto reduced = hurt(resistant, pearl, 5, gear, {.protection = 16});
+    require(reduced.fresh && std::abs(resistant.health - 18.56f) < 1e-5f, "combined protection and resistance");
+    LivingState shield;
+    give(shield, id("absorption"), {1, 200});
+    require(hurt(shield, pearl, 5).absorbed == 5 && shield.absorption == 3 && shield.health == 20,
+            "absorption precedes ordinary health");
 }
 } // namespace

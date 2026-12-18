@@ -262,6 +262,13 @@ bool light_with(RuleContext& ctx, BlockPos pos, Direction face, bool charge, con
 // A dispenser's flint and steel (both official servers; dispenser_flint):
 // fire into the cell in front as above, else a campfire or candles there
 // lit, else TNT there primed; no sound draws.
+void ignite_blast_cell(RuleContext& ctx, BlockPos pos) {
+    if (!ctx.block(pos).is_air() || pos.y <= ctx.world().min_y) return;
+    const auto below = ctx.block(pos.relative(Direction::down));
+    if (!sturdy_top(below, ctx.bundle().schema.content_release)) return;
+    if (const auto fire = fire_to_set(ctx, pos)) set_block(ctx, pos, *fire);
+}
+
 bool dispense_fire(RuleContext& ctx, BlockPos front) {
     if (const auto fire = fire_to_set(ctx, front)) {
         set_block(ctx, front, *fire);

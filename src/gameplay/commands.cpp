@@ -1,13 +1,18 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "animal_internal.hpp"
+#include "shearing.hpp"
 #include "cow_breeding.hpp"
+#include <circuit/contracts/game_mode.hpp>
+#include <circuit/gameplay/adventure.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
+#include <circuit/gameplay/wool.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/player.hpp>
+#include "player_spawn.hpp"
 #include <circuit/gameplay/survival.hpp>
 #include <array>
 #include <bit>
@@ -44,6 +49,26 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c) {
         return std::unexpected(ErrorCode::stale_generation);
     const auto state = BlockState::decode(c.state);
     if (!state) return std::unexpected(state.error());
+    if (c.spawner) {
+        if (!is_passive_spawner(*state)) return std::unexpected(ErrorCode::invalid_block_state);
+        const bool same = ctx.block(c.pos) == *state;
+        // The older operator command cannot replace a cage profile
+        // without also replacing its block.
+        if (same && ctx.bundle().protocol == 769) return std::unexpected(ErrorCode::not_usable);
+        const auto* prior = same ? ctx.peek_block_entity(c.pos) : nullptr;
+        // A profile cannot reinterpret opaque imported data. Explicitly
+        // remove the legacy block first if its contents may be discarded.
+        if (prior && !prior->spawner) return std::unexpected(ErrorCode::unsupported);
+        if (!prior && !ctx.available_block_entity_order()) return std::unexpected(ErrorCode::counter_overflow);
+        if (prior && prior->spawner == c.spawner) return [] {};
+        return [&ctx, pos = c.pos, s = *state, same, create = !prior, cage = *c.spawner] {
+            if (!same) set_block(ctx, pos, s);
+            if (ctx.block(pos) != s) return;
+            if (create) ctx.create_block_entity(pos, BlockType::other);
+            ctx.block_entity(pos)->spawner = cage;
+            if (same) ctx.record(TraceKind::spawner_reset, pos, 1, 2);
+        };
+    }
     // Piston heads, moving pistons and extended pistons only arise from piston actions.
     if (state->is(BlockType::piston_head) || state->is(BlockType::moving_piston) || (is_piston(state->type()) && state->flag()))
         return std::unexpected(ErrorCode::invalid_block_state);
@@ -106,20 +131,34 @@ Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
     const auto* be = ctx.peek_block_entity(c.pos);
     if (!be || !is_container(ctx.block(c.pos).type())) return std::unexpected(ErrorCode::not_a_container);
     if (c.slot >= be->slots.size()) return std::unexpected(ErrorCode::invalid_slot);
-    if (!valid_stack(c.stack)) return std::unexpected(ErrorCode::invalid_argument);
     const auto existing = be->slots[c.slot];
-    if (!existing.empty() && !existing.same_kind(c.stack)) return std::unexpected(ErrorCode::item_mismatch);
-    const unsigned total = (existing.empty() ? 0u : existing.count) + c.stack.count;
-    if (total > std::min(contracts::max_stack_size, items::max_stack(c.stack))) return std::unexpected(ErrorCode::stack_overflow);
-    return [&ctx, c, existing, total] {
-        auto* target = ctx.block_entity(c.pos);
-        auto after = c.stack;
+    auto after = c.stack;
+    if (c.replace) {
+        // Other inventories have their own slot rules and derived state.
+        if (ctx.bundle().rules->id != contracts::portal_rules ||
+            (be->kind != BlockType::chest && be->kind != BlockType::barrel) ||
+            be->kind != ctx.block(c.pos).type() || be->slots.size() != container_size(be->kind))
+            return std::unexpected(ErrorCode::unsupported);
+        if (after.empty() ? after != ItemStack{} :
+            !valid_stack(after) || after.damage > items::max_damage(after) ||
+            (after.damage && items::max_stack(after) != 1) ||
+            (!after.components.empty() && after.components.protocol() != ctx.bundle().protocol))
+            return std::unexpected(ErrorCode::invalid_argument);
+        if (existing == after) return [] {};
+    } else {
+        if (!valid_stack(after)) return std::unexpected(ErrorCode::invalid_argument);
+        if (!existing.empty() && !existing.same_kind(after)) return std::unexpected(ErrorCode::item_mismatch);
+        const unsigned total = (existing.empty() ? 0u : existing.count) + after.count;
+        if (total > std::min(contracts::max_stack_size, items::max_stack(after))) return std::unexpected(ErrorCode::stack_overflow);
         after.count = static_cast<std::uint8_t>(total);
-        target->slots[c.slot] = after;
-        ctx.record(TraceKind::inventory_changed, c.pos, c.slot, contracts::pack_stack(existing), contracts::pack_stack(after));
+    }
+    return [&ctx, pos = c.pos, slot = c.slot, existing, after] {
+        auto* target = ctx.block_entity(pos);
+        target->slots[slot] = after;
+        ctx.record(TraceKind::inventory_changed, pos, slot, contracts::pack_stack(existing), contracts::pack_stack(after));
         // A furnace's new input takes its cooking time.
-        if (ctx.block(c.pos).is(BlockType::furnace) && c.slot == 0) detail::furnace_input_set(ctx, c.pos, existing);
-        for (const auto part : detail::container_parts(ctx, c.pos)) detail::container_changed(ctx, part);
+        if (ctx.block(pos).is(BlockType::furnace) && slot == 0) detail::furnace_input_set(ctx, pos, existing);
+        for (const auto part : detail::container_parts(ctx, pos)) detail::container_changed(ctx, part);
     };
 }
 
@@ -149,30 +188,31 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
-    if (c.species == contracts::AnimalSpecies::pig) return std::unexpected(ErrorCode::invalid_argument);
-    if (c.mobile_livestock) return std::unexpected(ErrorCode::invalid_argument);
     if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
         return std::unexpected(ErrorCode::out_of_bounds);
     if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());
     const auto kind = animal_kind(c.species);
     if (!kind || !contracts::valid_animal(c.species, c.egg_lay_time.has_value()))
         return std::unexpected(ErrorCode::invalid_argument);
-    if (c.controlled_cow || c.mobile_cow || c.controlled_livestock) {
+    const bool mobile = c.mobile_cow || c.mobile_livestock;
+    if (c.wool_color || c.controlled_cow || c.controlled_livestock || mobile || c.species == contracts::AnimalSpecies::pig) {
         if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.final_ids() ||
             !contracts::valid_player_extension(c, ctx.dimension()))
             return std::unexpected(ErrorCode::invalid_argument);
-        if (c.mobile_cow && !animal::can_place_mobile_cow(ctx, c.position))
+        if (mobile && !animal::can_place_mobile_animal(ctx, c.position, c.species))
             return std::unexpected(ErrorCode::not_usable);
         if (!ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
     }
-    return [&ctx, c, kind = *kind] {
+    return [&ctx, c, kind = *kind, mobile] {
         Entity e{kind};
         e.position = c.position;
         auto& payload = e.animal();
         const auto controlled = c.controlled_cow || c.controlled_livestock;
-        payload.timers = {c.age, c.in_love, c.egg_lay_time, !controlled && !c.mobile_cow};
-        payload.no_gravity = !c.mobile_cow;
-        if (c.mobile_cow) payload.activity.origin = animal::CowOrigin::mobile;
+        payload.timers = {c.age, c.in_love, c.egg_lay_time, !controlled && !mobile};
+        payload.no_gravity = !mobile;
+        payload.wool_color = c.wool_color;
+        if (c.mobile_cow) payload.activity.origin = animal::BreedOrigin::mobile;
+        if (c.mobile_livestock) payload.activity.origin = animal::BreedOrigin::walking_flock;
         if (controlled) payload.activity.origin = animal::BreedOrigin::controlled;
         detail::record_spawn(ctx, ctx.spawn_entity(e), e);
     };
@@ -292,7 +332,7 @@ void drop_milk(RuleContext& ctx, Vec3 position, float yaw, float pitch, std::uin
     detail::record_spawn(ctx, ctx.spawn_entity(drop), drop);
 }
 
-enum class AnimalAction { milk, feed, inspect_hand };
+enum class AnimalAction { milk, feed, shear, dye, inspect_hand };
 
 struct AnimalContact {
     const Entity& target;
@@ -318,19 +358,23 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
     const auto* inv = ctx.peek_player(c.player);
     if (!inv || !inv->avatar) return std::unexpected(ErrorCode::not_usable);
     const auto& a = *inv->avatar;
-    if (a.living.dead || a.living.health <= 0 || a.dimension != ctx.dimension() || (a.game_mode != 0 && a.game_mode != 1) ||
+    if (a.living.dead || a.living.health <= 0 || a.dimension != ctx.dimension() || a.game_mode == 3 ||
+        !circuit::valid_player_mode(a.game_mode, ctx.bundle().rules->id == contracts::portal_rules) ||
         a.position != presence->position || a.held > 8 || a.held != presence->held)
         return std::unexpected(ErrorCode::not_usable);
     const bool creative = a.game_mode == 1;
     const std::uint8_t selected = contracts::hotbar_first + a.held;
     const auto slot = c.hand ? contracts::offhand_slot : selected;
     const auto& held = inv->slots[slot];
-    if (!valid_stack(held) || held.damage || !held.components.empty()) return std::unexpected(ErrorCode::not_usable);
+    const bool coat = requested == AnimalAction::inspect_hand && animal->kind == EntityKind::sheep &&
+                      ctx.bundle().rules->id == contracts::portal_rules;
+    const bool shear = coat && held.item == items::shears;
+    const bool dye = coat && !animal->animal().sheared && wool::dye_color(held.item).has_value();
+    if (!valid_stack(held) || (held.damage && !shear) || !held.components.empty())
+        return std::unexpected(ErrorCode::not_usable);
     const bool milk = requested != AnimalAction::feed && adult_cow && held.item == items::bucket;
-    const bool feed = requested != AnimalAction::milk &&
-        ((animal->kind == EntityKind::chicken && held.item == items::wheat_seeds) ||
-         ((animal->kind == EntityKind::cow || animal->kind == EntityKind::sheep) && held.item == items::wheat));
-    if (!milk && !feed) return std::unexpected(ErrorCode::not_usable);
+    const bool feed = requested != AnimalAction::milk && detail::breeding_food(animal->kind, held.item);
+    if (!milk && !feed && !shear && !dye) return std::unexpected(ErrorCode::not_usable);
 
     // Eye height and actor dimensions are widened from floats. Exact
     // equality at the nearest point is out of reach in both modes.
@@ -340,7 +384,9 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
     if (dx * dx + dy * dy + dz * dz >= (creative ? 64.0 : 36.0)) return std::unexpected(ErrorCode::not_usable);
 
-    return AnimalContact{*animal, *inv, eye, slot, milk ? AnimalAction::milk : AnimalAction::feed};
+    const auto action = shear ? AnimalAction::shear : dye ? AnimalAction::dye :
+                        milk ? AnimalAction::milk : AnimalAction::feed;
+    return AnimalContact{*animal, *inv, eye, slot, action};
 }
 
 Plan feed_animal(RuleContext&, contracts::PlayerKey, const AnimalContact&);
@@ -357,6 +403,35 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
     const auto& eye = contact->eye;
     const std::uint8_t selected = contracts::hotbar_first + a.held;
     const bool creative = a.game_mode == 1;
+    if (contact->action == AnimalAction::dye) {
+        const auto color = *wool::dye_color(held.item);
+        if (contact->target.animal().wool_color == color) return std::unexpected(ErrorCode::not_usable);
+        return [&ctx, actor = c.player, id = c.target, slot, color, creative] {
+            auto& sheep = *ctx.entity(id);
+            const auto before = sheep.animal().wool_color;
+            const auto feet = contracts::block_of(sheep.position);
+            sheep.animal().wool_color = color;
+            ctx.record(contracts::TraceKind::sheep_dyed, feet, id.value, actor.hi, actor.lo);
+            ctx.record(contracts::TraceKind::sheep_wool_changed, feet, id.value, color, before);
+            if (creative) return;
+            auto& inventory = ctx.player(actor);
+            auto& dye = inventory.slots[slot];
+            if (!--dye.count) dye = {};
+            detail::record_slot(ctx, inventory, slot);
+        };
+    }
+    if (contact->action == AnimalAction::shear) {
+        const auto cut = detail::plan_shearing(ctx, contact->target, held);
+        if (!cut) return std::unexpected(ErrorCode::not_usable);
+        return [&ctx, actor = c.player, cut = *cut, creative, slot] {
+            detail::shear(ctx, cut, actor);
+            if (creative) return;
+            auto& inventory = ctx.player(actor);
+            auto& tool = inventory.slots[slot];
+            if (++tool.damage >= items::max_damage(tool)) tool = {};
+            detail::record_slot(ctx, inventory, slot);
+        };
+    }
     const ItemStack milk{items::milk_bucket, 1};
     if (creative) {
         const auto carried = std::span(inv->slots).subspan(9);
@@ -426,11 +501,14 @@ Plan feed_animal(RuleContext& ctx, contracts::PlayerKey player, const AnimalCont
         next.love_cause = player;
         // A born adult gets its first route only through successful
         // feeding. Aging, reading a save, and growth feeds keep origin 2.
-        if (target.kind == EntityKind::cow && next.activity.origin == animal::CowOrigin::born &&
-            !next.injury.active() && animal::can_place_mobile_cow(ctx, start))
-            next.activity.origin = animal::CowOrigin::walking_born;
+        if (next.activity.origin == animal::BreedOrigin::born && !next.injury.active() &&
+            animal::can_place_mobile_animal(ctx, start, *animal_species(target.kind))) {
+            if (next.hatched && next.activity.yaw < 0) next.activity.yaw += 360.f;
+            next.activity.origin = target.kind == EntityKind::cow ? animal::BreedOrigin::walking_born
+                                                                  : animal::BreedOrigin::flock_born;
+        }
     }
-    const bool consume = contact.inventory.avatar->game_mode == 0;
+    const bool consume = circuit::survival_like(contact.inventory.avatar->game_mode);
     return [&ctx, player, id = target.id, slot = contact.slot, next, start, feet, consume, adult = age == 0] {
         if (adult) ctx.record(TraceKind::animal_love_started, contracts::block_of(start), id.value);
         if (consume) {
@@ -451,6 +529,10 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
     const bool off_hand = c.slot == contracts::offhand_slot;
     const bool holding = !held.empty() || (inventory && !inventory->slots[contracts::offhand_slot].empty());
     const auto clicked = ctx.block(c.pos);
+    if (ctx.bundle().rules->id == contracts::portal_rules && inventory && inventory->avatar &&
+        clicked.is(BlockType::other)) {
+        if (auto action = detail::plan_spawn_block(ctx, c, *inventory, clicked)) return std::move(*action);
+    }
     // Flint and steel or a fire charge wears by one (unless unbreaking spared
     // it), or is used up, outside creative mode once it acted.
     const auto spend_fire_item = [&ctx, c](bool charge) {
@@ -481,12 +563,21 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
             if (const auto* info = items::info(slot.item); info && ++slot.damage >= info->max_damage) slot = {};
             detail::record_slot(ctx, inv, c.slot);
         };
+    // These are interactions with the block, before the placement check.
+    const bool live = ctx.bundle().rules->id == contracts::portal_rules && inventory && inventory->avatar;
+    if (!c.sneaking && live && !held.empty() && held.item == items::glass_bottle && detail::full_hive(clicked))
+        return [&ctx, c] {
+            detail::harvest_hive(ctx, c.pos, false);
+            auto& inv = ctx.player(c.player);
+            auto eye = inv.avatar->position;
+            eye.y += c.sneaking ? 1.27f : 1.62f;
+            detail::receive_container(ctx, inv, c.slot, c.survival, eye, {items::honey_bottle, 1});
+        };
+    if (!c.sneaking && (!off_hand || live) && fire_item && detail::is_tnt(clicked))
+        return [&ctx, c, spend_fire_item, charge = *fire_item] {
+            if (detail::prime_used(ctx, c.pos)) spend_fire_item(charge);
+        };
     if (!off_hand && !(c.sneaking && holding)) {
-        // TNT used with flint and steel or a fire charge is primed.
-        if (fire_item && detail::is_tnt(clicked))
-            return [&ctx, c, spend_fire_item, charge = *fire_item] {
-                if (detail::prime_used(ctx, c.pos)) spend_fire_item(charge);
-            };
         // A composter gives its bone meal when ready; below that it takes a
         // compostable item (used up outside creative mode, whether or not it
         // adds a layer), and at level 7 it takes nothing and the item does
@@ -567,6 +658,11 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
                 };
         }
     }
+    // Block interactions above remain available in adventure. Applying
+    // the item to the block is a separate action with its own permissions.
+    if (inventory && inventory->avatar && inventory->avatar->game_mode == 2 &&
+        !adventure::can_place_on(ctx.bundle(), held, clicked, ctx.data()))
+        return std::unexpected(ErrorCode::not_usable);
     // Shears do nothing else to a block (shears_use).
     if (held.item == items::shears) return [] {};
     if (fire_item) {
@@ -655,6 +751,79 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c) {
     };
 }
 
+Plan plan(RuleContext& ctx, const contracts::PlayerGive& c, const AvatarPoses* poses) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || !valid_stack(c.unit) || c.unit.count != 1 ||
+        !c.count || c.unit.damage > items::max_damage(c.unit) ||
+        (!c.unit.components.empty() && c.unit.components.protocol() != ctx.bundle().protocol))
+        return std::unexpected(ErrorCode::invalid_argument);
+    const int limit = items::max_stack(c.unit);
+    if (c.count > 100 * limit || (c.unit.damage && limit != 1))
+        return std::unexpected(ErrorCode::invalid_argument);
+
+    const auto* inv = ctx.peek_player(c.player);
+    const auto presence = ctx.presence_of(c.player);
+    if (!inv || !inv->avatar || !presence || inv->viewing || inv->drag_stage || !inv->cursor.empty())
+        return std::unexpected(ErrorCode::not_usable);
+    const auto& a = *inv->avatar;
+    if (a.living.dead || a.living.health <= 0 || a.awaiting_credits || a.sleeping_at || a.dimension != ctx.dimension() ||
+        a.position != presence->position || a.held > 8 || a.held != presence->held)
+        return std::unexpected(ErrorCode::not_usable);
+    if (auto ok = check_loaded(ctx, contracts::block_of(a.position)); !ok) return std::unexpected(ok.error());
+    const auto stacks = static_cast<unsigned>((c.count + limit - 1) / limit);
+    if (!ctx.final_ids() || !ctx.can_spawn_linked(stacks)) return std::unexpected(ErrorCode::not_usable);
+
+    const auto pose = poses ? poses->get(c.player).pose.id() : 0;
+    Vec3 origin = a.position;
+    origin.y += pose == 3 ? 0.4f : (pose == 5 || c.crouching) ? 1.27f : 1.62f;
+    origin.y -= 0.3f;
+    const double radians = std::numbers::pi / 180.0;
+    const auto yaw = a.yaw * radians, pitch = a.pitch * radians;
+    const auto selected = static_cast<std::uint8_t>(contracts::hotbar_first + a.held);
+    return [&ctx, c, limit, selected, origin, yaw, pitch] {
+        // Keep the launch and feedback stream separate from level and tool draws.
+        LevelRandom random(static_cast<std::int64_t>(c.stream));
+        const double horizontal = 0.3 * std::cos(pitch);
+        for (int remaining = c.count; remaining > 0; remaining -= limit) {
+            auto part = c.unit;
+            part.count = static_cast<std::uint8_t>(std::min(remaining, limit));
+            const auto rest = detail::add_to_player(ctx, ctx.player(c.player), part, selected);
+            Entity e;
+            e.position = origin;
+            const double angle = 2.0 * std::numbers::pi * random.next_double();
+            const double spread = 0.02 * random.next_double();
+            const auto vertical = random.next_float();
+            e.velocity = {-std::sin(yaw) * horizontal + std::cos(angle) * spread,
+                          0.1 - std::sin(pitch) * 0.3 + (vertical - random.next_float()) * 0.1,
+                          std::cos(yaw) * horizontal + std::sin(angle) * spread};
+            e.last_tick = ctx.now();
+            auto& item = e.item();
+            item.fire = ctx.bundle().protocol == 769 ? -1 : 0;
+            item.rotation.yaw = random.next_float() * 360.f;
+            float sound{};
+            std::uint64_t seed{};
+            if (rest.empty()) {
+                // A successful insertion has a one-tick visual with the unit
+                // stack. It cannot be picked up or merged with a real drop.
+                item.stack = c.unit;
+                item.age = item_despawn_age - 1;
+                item.pickup_delay = item_pickup_never;
+                const float first = random.next_float();
+                sound = 2.f * (1.f + (first - random.next_float()) * 0.7f);
+                seed = static_cast<std::uint64_t>(random.next_long());
+            } else {
+                item.stack = rest;
+                if (!e.set_item_owner(c.player)) throw std::logic_error("invalid grant recipient");
+            }
+            detail::keep_random(e, random);
+            const auto id = ctx.spawn_entity(e);
+            detail::record_spawn(ctx, id, e);
+            const auto cell = contracts::block_of(origin);
+            ctx.record(TraceKind::player_give, cell, id.value, c.player.hi, c.player.lo);
+            ctx.record(TraceKind::give_feedback, cell, std::bit_cast<std::uint32_t>(sound), seed, part.count - rest.count);
+        }
+    };
+}
+
 Plan plan(RuleContext& ctx, const contracts::SetPlayerSlot& c) {
     if (c.slot >= contracts::player_slots) return std::unexpected(ErrorCode::invalid_slot);
     const bool clear = c.stack.count == 0;
@@ -677,6 +846,9 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
     if (s.is_air() || s.is(BlockType::moving_piston) || s.is(BlockType::water) || is_lava(s)) return std::unexpected(ErrorCode::not_breakable);
     const auto* inventory = ctx.peek_player(c.player);
     const auto tool = inventory ? inventory->slots[c.slot] : ItemStack{};
+    if (inventory && inventory->avatar && inventory->avatar->game_mode == 2 &&
+        !adventure::can_break(ctx.bundle(), tool, s, ctx.data()))
+        return std::unexpected(ErrorCode::not_breakable);
     return [&ctx, c, s, tool] {
         // A piston head takes its base along: a creative player's base goes
         // first and drops nothing; in survival the base breaks with its drop.
@@ -812,6 +984,7 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
             c.selected != contracts::hotbar_first + a.held) return std::unexpected(ErrorCode::not_usable);
     }
     const auto* e = ctx.peek_entity(c.entity);
+    if (e && e->kind == EntityKind::arrow) return detail::plan_arrow_pickup(ctx, c, *e);
     // A player takes one orb from an experience entity every 2 ticks.
     // Its points mend their items first, and what is left
     // goes to them (the official servers' levels and progress, checked with
@@ -845,6 +1018,7 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
     }
     if (!e || e->kind != EntityKind::item || e->item().stack.empty()) return std::unexpected(ErrorCode::unknown_entity);
     if (e->item().pickup_delay > 0) return std::unexpected(ErrorCode::not_usable);
+    if (const auto owner = e->item_owner(); owner && *owner != c.player) return std::unexpected(ErrorCode::not_usable);
     // Nothing happens when the inventory has no room for any of it.
     if (const auto* inv = ctx.peek_player(c.player); inv && !c.creative) {
         const bool room = detail::player_has_room(*inv, e->item().stack, c.selected);
@@ -1079,7 +1253,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
     if (!poses || !inv || !inv->avatar || !presence || presence->spectator) return std::unexpected(ErrorCode::not_usable);
     const auto& a = *inv->avatar;
     if (a.living.dead || a.living.health <= 0 || a.dimension != ctx.dimension() || a.position != presence->position ||
-        a.held > 8 || a.held != presence->held || (a.game_mode != 0 && a.game_mode != 1))
+        a.held > 8 || a.held != presence->held || (!survival_like(a.game_mode) && a.game_mode != 1))
         return std::unexpected(ErrorCode::not_usable);
     // Position and forced pose belong to the simulation. The use packet
     // supplies its own rotation, independent of the last movement packet.
@@ -1140,11 +1314,22 @@ Plan plan(RuleContext&, const contracts::RemoveTicket&) { return std::unexpected
 Plan plan(RuleContext&, const contracts::PlayerPresence&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::PlayerAttack&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::PlayerRespawn&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext& ctx, const contracts::SetPlayerSpawn& c) {
+    if (ctx.bundle().rules->id != contracts::portal_rules) return std::unexpected(ErrorCode::unknown_command);
+    const auto* target = ctx.peek_player(c.player);
+    if (!target || !target->avatar || target->avatar->living.dead || target->avatar->awaiting_credits)
+        return std::unexpected(ErrorCode::not_usable);
+    const RespawnPoint point{ctx.dimension(), c.position, c.angle, true};
+    return [&ctx, key = c.player, point] { ctx.player(key).avatar->respawn = point; };
+}
 Plan plan(RuleContext&, const contracts::PlayerMode&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::PlayerResume&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::PlayerEffect&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::PlayerHurt&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::PlayerSneak&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerAttackAnimal&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerShield&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerWake&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::PlayerMove&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::LevelsStarted&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::ScoreMutation&) { return std::unexpected(ErrorCode::unknown_command); }
@@ -1152,24 +1337,16 @@ Plan plan(RuleContext&, const contracts::BossMutation&) { return std::unexpected
 Plan plan(RuleContext&, const contracts::SetGameRule&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetDayTime&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetWeather&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::SetDifficulty&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::SetPlayerSpawn&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::PlayerWake&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetDefaultGameMode&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::PlayerBow&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::PlayerShield&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::PlayerGive&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::PlayerAttackAnimal&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::PlayerSnowball&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::PlayerEgg&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::PlayerBottle&) { return std::unexpected(ErrorCode::unknown_command); }
-Plan plan(RuleContext&, const contracts::PlayerPearl&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::SetDifficulty&) { return std::unexpected(ErrorCode::unknown_command); }
 } // namespace
 
 void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         a.portal = {};
         a.last_death = DeathLocation{a.dimension, contracts::block_of(a.position)};
+        if (a.sleeping_at) detail::leave_bed(ctx, key, a, detail::WakeReason::death);
+        a.sleep_timer = 0;
     }
     if (ctx.game_rule("keepInventory")) return;
     auto at = a.position;
@@ -1189,7 +1366,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
             const auto* inv = ctx.peek_player(use.player);
             if (!inv || !inv->avatar || !ctx.presence_of(use.player)) return false;
             const auto& a = *inv->avatar;
-            return a.game_mode != 3 && (a.game_mode == 0) == survival &&
+            return a.game_mode != 3 && survival_like(a.game_mode) == survival &&
                    (use.slot == contracts::offhand_slot || use.slot == contracts::hotbar_first + a.held);
         };
         const auto* use = std::get_if<contracts::PlayerUse>(&command.body);
@@ -1206,6 +1383,12 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
         [&](const contracts::PlayerUseAnimal& body) { return plan(ctx, body, poses, command.admission); },
         [&](const contracts::PlayerFeedAnimal& body) { return plan(ctx, body, poses); },
         [&](const contracts::PlayerUseItem& body) { return plan(ctx, body, poses); },
+        [&](const contracts::PlayerGive& body) { return plan(ctx, body, poses); },
+        [&](const contracts::PlayerPearl& body) { return detail::plan_pearl(ctx, body, poses); },
+        [&](const contracts::PlayerBottle& body) { return detail::plan_bottle(ctx, body, poses); },
+        [&](const contracts::PlayerEgg& body) { return detail::plan_egg(ctx, body, poses); },
+        [&](const contracts::PlayerSnowball& body) { return detail::plan_snowball(ctx, body, poses); },
+        [&](const contracts::PlayerBow& body) { return detail::plan_bow(ctx, body, poses); },
         [&](const auto& body) { return plan(ctx, body); }
     }, command.body);
     if (!planned) {

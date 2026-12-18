@@ -95,7 +95,6 @@ public:
     explicit RuleContext(const contracts::VersionBundle& bundle, const GameData* data = nullptr) noexcept
         : bundle_(&bundle), data_(data), shape_(&bundle.world) {}
     virtual ~RuleContext() = default;
-    [[nodiscard]] virtual bool available_block_entity_order() const noexcept { return false; }
     RuleContext(const RuleContext&) = delete;
     RuleContext& operator=(const RuleContext&) = delete;
 
@@ -173,6 +172,9 @@ public:
     virtual const BlockEntity* peek_block_entity(BlockPos pos) = 0;
     virtual BlockEntity* block_entity(BlockPos pos) = 0;
     // Block-entity creation order is a level-wide counter, staged like entity ids.
+    // Configured placements must preflight the counter before replacing
+    // another block. Executors without this contract fail closed.
+    [[nodiscard]] virtual bool available_block_entity_order() const noexcept { return false; }
     virtual void create_block_entity(BlockPos pos, BlockType kind) = 0;
     virtual void remove_block_entity(BlockPos pos) = 0;
 
@@ -195,6 +197,13 @@ public:
     virtual void relocate_entity(EntityId id, Vec3 position) = 0;
     virtual void remove_entity(EntityId id) = 0;
 
+    // Reserve the column reached by a flying pearl in this level.
+    virtual bool hold_pearl(ChunkPos) { return false; }
+    // A pearl lands its owner in the current level. The position
+    // belongs to the start of the flight turn that made contact.
+    // Contexts without player travel decline the transfer.
+    virtual bool land_pearl(contracts::PlayerKey, contracts::Vec3, contracts::EntityId) { return false; }
+
     // Player inventories. The command phase uses them freely; a level's
     // other phases only for a root whose region holds the level's random
     // pseudo column (as level_random; a dispenser putting armor on a player),
@@ -214,6 +223,12 @@ public:
     virtual std::int32_t last_map_id() = 0; // -1 before the first
     // The players in the current level, by key (contracts::PlayerPresence).
     virtual std::vector<Presence> presences() = 0;
+    // Area effects take a snapshot before processing multiple victims.
+    // For a lethal hit drop the live entry and its transient command state,
+    // keeping the avatar for a later respawn.
+    virtual std::int32_t player_pose(contracts::PlayerKey) const = 0;
+    virtual std::optional<std::uint8_t> raised_shield(contracts::PlayerKey) const { return {}; }
+    virtual void remove_dead_player(contracts::PlayerKey) = 0;
     // The highest block (not air) of a column of the current level, below the
     // level's floor when it has none; nullopt where the column is not loaded.
     virtual std::optional<std::int32_t> column_top(std::int32_t x, std::int32_t z) = 0;

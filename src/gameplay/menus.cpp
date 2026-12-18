@@ -8,6 +8,7 @@
 #include "internal.hpp"
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/game_data.hpp>
+#include <circuit/gameplay/wool.hpp>
 #include <algorithm>
 #include <array>
 
@@ -170,16 +171,6 @@ bool loom_takes(std::size_t slot, std::uint16_t item) {
     const std::string_view n = info->name;
     return slot == 0 ? n.ends_with("_banner") : slot == 1 ? n.ends_with("_dye") : n.ends_with("_banner_pattern");
 }
-// A dye's color, as the protocol numbers them.
-std::optional<std::uint32_t> dye_color(std::uint16_t item) {
-    static constexpr std::array<std::string_view, 16> colors{"white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray",
-                                                             "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"};
-    const auto* info = items::info(item);
-    if (!info) return std::nullopt;
-    for (std::uint32_t k = 0; k < colors.size(); ++k)
-        if (info->name == std::string("minecraft:") + std::string(colors[k]) + "_dye") return k;
-    return std::nullopt;
-}
 // The patterns a loom offers for a pattern item: its own, or those that
 // need none.
 const std::vector<std::string>& pattern_choices(const GameData& data, const ItemStack& pattern_item) {
@@ -200,7 +191,7 @@ void set_loom_result(RuleContext& ctx, PlayerInventory& inv) {
     const auto* data = ctx.data();
     if (data && data->with_banner_layer && !inv.loom[0].empty() && !inv.loom[1].empty() && inv.loom_pattern >= 0) {
         const auto& choices = loom_choices(*data, inv);
-        const auto color = dye_color(inv.loom[1].item);
+        const auto color = wool::dye_color(inv.loom[1].item);
         if (static_cast<std::size_t>(inv.loom_pattern) < choices.size() && color)
             if (const auto patch = data->with_banner_layer(inv.loom[0].components, choices[static_cast<std::size_t>(inv.loom_pattern)], *color)) {
                 result = inv.loom[0];

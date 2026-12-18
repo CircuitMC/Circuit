@@ -28,10 +28,12 @@ public:
         : bundle_(bundle),
           oracle_(state ? std::make_unique<Oracle>(bundle, seed, *state, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
-                                                  options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain)
+                                                  options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain,
+                                                  options.native_plains_habitat)
                         : std::make_unique<Oracle>(bundle, seed, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
-                                                  options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain)),
+                                                  options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain,
+                                                  options.native_plains_habitat)),
           after_(oracle_->dump()), before_(after_) {}
 
     runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {
@@ -78,7 +80,8 @@ public:
     }
     runtime::Globals globals() const override {
         require_complete();
-        return {after_.weather, after_.day_time, gameplay::game_rule_value(bundle_, after_.game_rules, "doDaylightCycle") != 0};
+        return {after_.weather, after_.day_time, gameplay::game_rule_value(bundle_, after_.game_rules, "doDaylightCycle") != 0,
+                after_.default_game_mode};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
         require_complete();
@@ -151,8 +154,25 @@ public:
         const auto* prior = loaded(before_.level(key.dimension), key.pos);
         if (prior && prior->generation == result.generation) {
             result.light_tick = before_.time;
-            result.light.resize(sections.size());
-            for (std::size_t i = 0; i < sections.size(); ++i) {
+            const auto& previous = before_.level(key.dimension);
+            if (bundle_.rules->id == contracts::portal_rules && shape.sections() <= 30) {
+                bool known = true;
+                for (int dz = -1; dz <= 1; ++dz)
+                    for (int dx = -1; dx <= 1; ++dx)
+                        if (!loaded(previous, {key.pos.x + dx, key.pos.z + dz})) known = false;
+                if (known) {
+                    std::uint32_t mask = 0;
+                    for (const auto& [pos, raw] : previous.blocks) {
+                        const auto col = chunk_of(pos);
+                        if (std::abs(col.x - key.pos.x) > 1 || std::abs(col.z - key.pos.z) > 1) continue;
+                        if (!gameplay::BlockState::decode(raw)->is_air())
+                            mask |= std::uint32_t{7} << ((pos.y - shape.min_y) / 16);
+                    }
+                    result.light_sections = mask;
+                }
+            }
+            result.light.resize(gameplay::light_bounds(bundle_, key.dimension).sections());
+            for (std::size_t i = 0; i < result.light.size(); ++i) {
                 const auto origin = chunk_origin(key.pos, shape.min_y + static_cast<int>(i) * 16);
                 auto& section = result.light[i];
                 for (int y = 0; y < 16; ++y)
@@ -166,6 +186,9 @@ public:
                             section.sky[index / 2] |= static_cast<std::uint8_t>(sky << shift);
                         }
             }
+            if (result.light.size() > sections.size() &&
+                std::ranges::all_of(result.light.back().block, [](auto byte) { return byte == 0; }))
+                result.light.pop_back();
         }
         return result;
     }
@@ -224,19 +247,20 @@ public:
         auto& cache = light_[level];
         if (!cache.world) {
             cache.world.emplace(before_, level);
-            const auto& shape = bundle_.shape(level);
+            const auto shape = gameplay::light_bounds(bundle_, level);
             cache.top = std::min(shape.min_y + shape.height - 1, std::max(cache.world->highest(), shape.min_y) + 16);
         }
         const auto chunk = contracts::chunk_of(pos);
         if (!cache.world->loaded(chunk)) return {0, 0};
-        if (pos.y > cache.top) return {0, 15};
+        const auto sky = gameplay::has_skylight(bundle_, level);
+        if (pos.y > cache.top) return {0, sky ? 15 : 0};
         auto it = cache.columns.find(chunk);
         if (it == cache.columns.end()) {
             std::set<ChunkPos> around;
             for (int dx = -1; dx <= 1; ++dx)
                 for (int dz = -1; dz <= 1; ++dz)
                     if (cache.world->loaded({chunk.x + dx, chunk.z + dz})) around.insert({chunk.x + dx, chunk.z + dz});
-            it = cache.columns.try_emplace(chunk, *cache.world, around, bundle_.shape(level).min_y, cache.top).first;
+            it = cache.columns.try_emplace(chunk, *cache.world, around, bundle_.shape(level).min_y, cache.top, sky).first;
         }
         return {it->second.get(gameplay::LightKind::block, pos), it->second.get(gameplay::LightKind::sky, pos)};
     }

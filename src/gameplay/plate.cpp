@@ -4,10 +4,9 @@
 //
 // A plate senses the entities whose box meets the lower quarter of its
 // cell, a pixel in from each side. Wooden plates sense every entity, stone
-// and polished blackstone plates only mobs and players (none of which are
-// rule entities yet); a light weighted plate gives one level per entity (at
-// most 15), a heavy one one level per ten. An unpowered plate checks when
-// an entity's move ends with its box in the plate's cell; a powered one
+// and polished blackstone plates only mobs and players. A light weighted
+// plate gives one level per entity (at most 15), a heavy one one level per ten.
+// An unpowered plate checks when an entity's move ends with its box in the plate's cell; a powered one
 // checks again 20 ticks (weighted: 10) after each check. A check that
 // changes the output sets the plate quietly and updates around it and
 // around the block below it, which it powers strongly.
@@ -16,6 +15,9 @@
 // of the hit face the hit was, for 20 ticks after an arrow and 8 after
 // another projectile; hits while it waits are ignored.
 #include "internal.hpp"
+#include "plate_internal.hpp"
+#include <circuit/gameplay/player.hpp>
+#include <circuit/gameplay/animal_contact.hpp>
 #include <cmath>
 
 namespace circuit::gameplay::detail {
@@ -24,8 +26,13 @@ using physics::Aabb;
 
 constexpr double px = 1.0 / 16;
 
-bool senses(BlockState plate, const Entity&) {
-    // Stone plates need living entities; the rules have none yet.
+Aabb sensor(BlockPos pos) {
+    return Aabb{px, 0.0, px, 1.0 - px, 0.25, 1.0 - px}.move(pos.x, pos.y, pos.z);
+}
+
+bool senses(RuleContext& ctx, BlockState plate, const Entity& e) {
+    if (ctx.bundle().rules->id == contracts::portal_rules && animal_species(e.kind))
+        return can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension());
     return plate.is(BlockType::weighted_plate) || plate.variant() < static_cast<std::uint8_t>(blocks::ButtonKind::stone);
 }
 
@@ -41,10 +48,16 @@ BlockState with_output(BlockState s, std::uint8_t signal) {
 }
 
 std::uint8_t sensed_signal(RuleContext& ctx, BlockPos pos, BlockState s) {
-    const Aabb area = Aabb{px, 0.0, px, 1.0 - px, 0.25, 1.0 - px}.move(pos.x, pos.y, pos.z);
+    const auto area = sensor(pos);
     std::size_t count = 0;
     for (const auto id : entities_intersecting(ctx, area))
-        if (const auto* e = ctx.peek_entity(id); e && senses(s, *e)) ++count;
+        if (const auto* e = ctx.peek_entity(id); e && senses(ctx, s, *e)) ++count;
+    if (ctx.bundle().rules->id == contracts::portal_rules && (!count || s.is(BlockType::weighted_plate))) {
+        // The live level roster excludes offline and dead avatars. A scheduled
+        // block root may read it without touching any inventory column.
+        for (const auto& p : ctx.presences())
+            if (!p.spectator && player::body(p.position).intersects(area)) ++count;
+    }
     if (!s.is(BlockType::weighted_plate)) return count > 0 ? 15 : 0;
     if (s.variant() == 0) return static_cast<std::uint8_t>(std::min<std::size_t>(count, 15));
     return static_cast<std::uint8_t>((std::min<std::size_t>(count, 150) + 9) / 10);
@@ -75,6 +88,28 @@ void tick_plate(RuleContext& ctx, BlockPos pos, BlockState s) {
 
 void plate_removed(RuleContext& ctx, BlockPos pos, BlockState previous) {
     if (output(previous) > 0) plate_updates(ctx, pos, previous);
+}
+
+// A living turn checks just plates. Do not apply projectile or vehicle
+// interactions. Take a value snapshot before any neighbor notification.
+static void press_plates(RuleContext& ctx, Aabb box) {
+    const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
+    for (auto z = cell(box.min_z); z <= cell(box.max_z); ++z)
+        for (auto y = cell(box.min_y); y <= cell(box.max_y); ++y)
+            for (auto x = cell(box.min_x); x <= cell(box.max_x); ++x) {
+                const BlockPos pos{x, y, z};
+                if (!in_world(ctx.world(), pos) || !sensor(pos).intersects(box)) continue;
+                const auto s = ctx.block(pos);
+                if (is_plate(s.type()) && output(s) == 0) check_plate(ctx, pos, s);
+            }
+}
+
+void check_animal_plates(RuleContext& ctx, const Entity& e) {
+    if (can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension())) press_plates(ctx, entity_box(e));
+}
+
+void check_player_plates(RuleContext& ctx, const Presence& p) {
+    if (!p.spectator) press_plates(ctx, player::body(p.position));
 }
 
 void entity_inside(RuleContext& ctx, const Entity& entity) {

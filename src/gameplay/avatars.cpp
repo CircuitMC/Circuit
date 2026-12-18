@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/contracts/game_mode.hpp>
+#include "player_spawn.hpp"
+#include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/player.hpp>
+#include "plate_internal.hpp"
 #include <algorithm>
 #include <utility>
 
@@ -15,12 +18,24 @@ Result<PlayerPresence> join(RuleContext& ctx, PlayerPresence p) {
     if (p.held > 8) return std::unexpected(ErrorCode::invalid_argument);
     if (!enabled(ctx)) return p;
     if (p.player == PlayerKey{}) return std::unexpected(ErrorCode::invalid_argument);
-    if (!p.present) return p;
     const auto* inv = ctx.peek_player(p.player);
+    if (!p.present) {
+        if (inv && inv->avatar && inv->avatar->sleeping_at) {
+            if (inv->avatar->dimension != ctx.dimension()) return std::unexpected(ErrorCode::not_usable);
+            detail::leave_bed(ctx, p.player, ctx.player(p.player).avatar.value(), detail::WakeReason::interrupted);
+        }
+        return p;
+    }
     PlayerAvatar a;
     if (inv && inv->avatar) {
         a = *inv->avatar;
         if (a.living.dead || a.awaiting_credits) return std::unexpected(ErrorCode::not_usable);
+    }
+    const bool leaving = a.sleeping_at && (a.position != p.position || p.spectator || a.dimension != ctx.dimension());
+    if (leaving) {
+        if (a.dimension != ctx.dimension()) return std::unexpected(ErrorCode::not_usable);
+        a.sleeping_at.reset();
+        a.sleep_timer = 0;
     }
     if (a.dimension != ctx.dimension() || a.position != p.position || !ctx.presence_of(p.player)) {
         a.on_ground = a.sprinting = false;
@@ -37,15 +52,21 @@ Result<PlayerPresence> join(RuleContext& ctx, PlayerPresence p) {
     if (p.spectator) a.game_mode = 3;
     else if (a.game_mode == 3) a.game_mode = 1;
     if (!living::valid(a)) return std::unexpected(ErrorCode::out_of_bounds);
+    if (leaving) detail::leave_bed(ctx, p.player, ctx.player(p.player).avatar.value(), detail::WakeReason::interrupted);
     ctx.player(p.player).avatar = std::move(a);
     return p;
 }
 
 Result<void> update(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& a, const CommandBody& body, player::Pose pose) {
+    if (auto* m = std::get_if<PlayerMove>(&body); m && a.sleeping_at && m->position != a.position)
+        return std::unexpected(ErrorCode::not_usable);
     if (auto* m = std::get_if<PlayerMove>(&body))
         return player::move(ctx, inv, a, m->position, m->yaw, m->pitch, m->on_ground, m->sprinting, pose);
     if (auto* m = std::get_if<PlayerMode>(&body)) {
-        if (m->mode != 0 && m->mode != 1 && m->mode != 3) return std::unexpected(ErrorCode::invalid_argument);
+        if (!valid_player_mode(m->mode, (m->adventure || m->forced) && ctx.bundle().rules->id == portal_rules) ||
+            (m->adventure && m->mode != 2)) return std::unexpected(ErrorCode::invalid_argument);
+        if (a.sleeping_at && m->mode == 3)
+            detail::leave_bed(ctx, m->player, a, detail::WakeReason::interrupted);
         if (a.game_mode != m->mode) {
             a.game_mode = m->mode;
             a.fall_distance = 0;
@@ -99,7 +120,8 @@ bool avatar_input(const CommandBody& b) {
     return std::holds_alternative<PlayerPresence>(b) || std::holds_alternative<PlayerMove>(b) ||
            std::holds_alternative<PlayerMode>(b) || std::holds_alternative<PlayerHurt>(b) ||
            std::holds_alternative<PlayerEffect>(b) || std::holds_alternative<PlayerResume>(b) ||
-           std::holds_alternative<PlayerRespawn>(b) || std::holds_alternative<PlayerSneak>(b);
+           std::holds_alternative<PlayerRespawn>(b) || std::holds_alternative<PlayerSneak>(b) ||
+           std::holds_alternative<PlayerWake>(b) || std::holds_alternative<PlayerShield>(b);
 }
 
 void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet, bool spectator) {
@@ -134,6 +156,29 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         return result;
     }
     if (!enabled(ctx)) return std::unexpected(ErrorCode::unknown_command);
+    if (const auto* p = std::get_if<PlayerShield>(&body)) {
+        if (ctx.bundle().rules->id != portal_rules) return std::unexpected(ErrorCode::unknown_command);
+        const auto prior = ctx.presence_of(p->player);
+        const auto* inv = ctx.peek_player(p->player);
+        if (!prior || prior->spectator || !inv || !inv->avatar) return std::unexpected(ErrorCode::not_usable);
+        const auto& a = *inv->avatar;
+        if (a.living.dead || a.sleeping_at || a.awaiting_credits || a.dimension != ctx.dimension() ||
+            a.position != prior->position || a.held != prior->held || a.held > 8 ||
+            (p->slot != offhand_slot && p->slot != hotbar_first + a.held) ||
+            inv->slots[p->slot].empty() || inv->slots[p->slot].item != items::shield)
+            return std::unexpected(ErrorCode::not_usable);
+        poses.guard(p->player, p->slot);
+        return PlayerPresence{p->player, prior->position, false, true, prior->held};
+    }
+    if (const auto* p = std::get_if<PlayerWake>(&body)) {
+        const auto prior = ctx.presence_of(p->player);
+        if (!prior || prior->spectator) return std::unexpected(ErrorCode::not_usable);
+        auto& a = ctx.player(p->player).avatar.value();
+        if (!a.sleeping_at) return std::unexpected(ErrorCode::not_usable);
+        detail::leave_bed(ctx, p->player, a, detail::WakeReason::manual);
+        poses.reset_pose(p->player);
+        return PlayerPresence{p->player, a.position, false, true, prior->held};
+    }
     if (const auto* p = std::get_if<PlayerSneak>(&body)) {
         const auto prior = ctx.presence_of(p->player);
         if (!prior || prior->spectator) return std::unexpected(ErrorCode::not_usable);
@@ -141,11 +186,14 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         return PlayerPresence{p->player, prior->position, false, true, prior->held};
     }
     if (const auto* p = std::get_if<PlayerRespawn>(&body)) {
-        if (ctx.dimension() != DimensionId::overworld) return std::unexpected(ErrorCode::not_usable);
         const auto* inv = ctx.peek_player(p->player);
         if (!inv || !inv->avatar || (!inv->avatar->living.dead && !inv->avatar->awaiting_credits))
             return std::unexpected(ErrorCode::not_usable);
         const auto& prior = *inv->avatar;
+        const auto level = prior.respawn ? prior.respawn->dimension : DimensionId::overworld;
+        if (ctx.dimension() != level) return std::unexpected(ErrorCode::not_usable);
+        const auto landing = detail::personal_spawn(ctx, prior);
+        if (!landing) return std::unexpected(landing.error());
         PlayerAvatar fresh;
         if (prior.awaiting_credits) {
             fresh = prior;
@@ -158,6 +206,14 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         fresh.last_death = prior.last_death;
         fresh.seen_credits = prior.seen_credits || prior.awaiting_credits;
         fresh.position = p->position;
+        if (*landing) {
+            fresh.dimension = level;
+            fresh.position = (*landing)->position;
+            fresh.yaw = (*landing)->yaw;
+            fresh.respawn = prior.respawn;
+        } else {
+            fresh.respawn.reset();
+        }
         fresh.game_mode = inv->avatar->game_mode;
         fresh.held = inv->avatar->held;
         if (!living::valid(fresh)) return std::unexpected(ErrorCode::out_of_bounds);
@@ -191,7 +247,18 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     else if (const auto* h = std::get_if<PlayerHurt>(&body)) key = h->player;
     else if (const auto* e = std::get_if<PlayerEffect>(&body)) key = e->player;
     else return std::unexpected(ErrorCode::unknown_command);
-    if (!ctx.presence_of(key)) return std::unexpected(ErrorCode::not_usable);
+    if (!ctx.presence_of(key)) {
+        const auto* mode = std::get_if<PlayerMode>(&body);
+        const auto* known = ctx.peek_player(key);
+        if (!mode || !mode->forced || !known || !known->avatar || known->avatar->dimension != ctx.dimension() ||
+            (!known->avatar->living.dead && !known->avatar->awaiting_credits))
+            return std::unexpected(ErrorCode::not_usable);
+        // A forced change does not run the death transition twice and
+        // cannot put a player back into the world before respawn.
+        auto& absent = *ctx.player(key).avatar;
+        absent.game_mode = mode->mode;
+        return PlayerPresence{key, absent.position, mode->mode == 3, false, absent.held};
+    }
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
     if (auto r = update(ctx, inv, a, body, poses.get(key).pose); !r) return std::unexpected(r.error());
@@ -203,14 +270,29 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     return PlayerPresence{key, a.position, a.game_mode == 3, !a.living.dead, a.held};
 }
 
-bool tick_avatars(RuleContext& ctx, std::map<PlayerKey, Presence>& players, const AvatarPoses& poses, bool raining) {
-    return std::erase_if(players, [&](const auto& entry) {
-        auto& inv = ctx.player(entry.first);
+bool tick_avatars(RuleContext& ctx, std::map<PlayerKey, Presence>& players, const AvatarPoses& poses,
+                  bool raining, bool skipped) {
+    bool changed = false;
+    for (auto it = players.begin(); it != players.end();) {
+        const auto key = it->first;
+        auto& inv = ctx.player(key);
         auto& a = inv.avatar.value();
-        player::tick(ctx, inv, a, poses.get(entry.first), raining);
-        if (!a.living.dead) return false;
-        player_death(ctx, entry.first, a);
-        return true;
-    }) != 0;
+        if (a.has_sleep_data()) {
+            detail::tick_sleep(ctx, key, a, skipped);
+            if (a.position != it->second.position) {
+                it->second.position = a.position;
+                changed = true;
+            }
+        }
+        player::tick(ctx, inv, a, poses.get(key), raining);
+        if (a.living.dead) {
+            player_death(ctx, key, a);
+            it = players.erase(it);
+            changed = true;
+        } else ++it;
+    }
+    if (ctx.bundle().rules->id == contracts::portal_rules)
+        for (const auto& entry : players) detail::check_player_plates(ctx, entry.second);
+    return changed;
 }
 } // namespace circuit::gameplay

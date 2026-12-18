@@ -30,6 +30,14 @@ public:
     }
     [[nodiscard]] bool ticks_randomly() const noexcept { return random_ticking_ != 0; }
 
+    [[nodiscard]] bool has_blocks() const noexcept {
+        if (!bits_) return false;
+        // A palette slot survives removal of its last block.
+        for (std::uint16_t i = 0; i < size_; ++i)
+            if (uses_[i] && !palette_[i].is_air()) return true;
+        return false;
+    }
+
     [[nodiscard]] bool includes(gameplay::BlockState a, gameplay::BlockState b) const noexcept {
         if (!bits_) return a == air || b == air;
         for (std::uint16_t i = 0; i < size_; ++i)
@@ -117,6 +125,7 @@ public:
     [[nodiscard]] std::optional<gameplay::SectionView> section(contracts::BlockPos pos) const;
     [[nodiscard]] bool ticks_randomly(contracts::BlockPos pos) const;
     [[nodiscard]] std::optional<contracts::Generation> generation(contracts::ChunkPos pos) const;
+    [[nodiscard]] std::optional<std::uint32_t> light_coverage(contracts::ChunkPos pos) const;
 
     template <class DropCursor>
     void write(contracts::BlockPos pos, gameplay::BlockState state, DropCursor drop_cursor) {

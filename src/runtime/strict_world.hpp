@@ -50,6 +50,7 @@ struct StrictLevel {
     std::set<ChunkPos> entity_columns, block_entity_columns;
     void update_activity(ChunkPos pos);
     std::unordered_map<EntityId, Entity*> by_id;
+    std::set<EntityId> pearls; // includes suspended columns, in current ID order
     std::map<PlayerKey, Presence> players;
     std::deque<BlockEvent> events;
     std::set<BlockEvent> queued;
@@ -71,15 +72,19 @@ struct StrictLevel {
 // needs at most a one-column halo around a queried column.
 class StartLight final : public gameplay::LightWorld {
 public:
-    StartLight(contracts::WorldShape shape, const LevelDump& level);
+    StartLight(const contracts::VersionBundle& bundle, DimensionId id, const LevelDump& level);
     BlockState block(BlockPos pos) const override;
     bool loaded(ChunkPos chunk) const override;
     bool empty(ChunkPos chunk, std::int32_t section) const override;
     void refresh(DimensionId id, const ChangeFeed& changes, const ColumnStore& live, Tick now);
     const gameplay::LightField& around(ChunkPos chunk);
     void copy(ChunkPos chunk, std::vector<SectionLight>& out);
+    [[nodiscard]] std::optional<std::uint32_t> coverage(ChunkPos pos) const {
+        return blocks_.light_coverage(pos);
+    }
 private:
     contracts::WorldShape shape_;
+    std::int32_t light_sections_;
     ColumnStore blocks_;
     gameplay::LightField field_;
     std::optional<ChunkPos> last_;
@@ -120,12 +125,15 @@ private:
         gameplay::AvatarPoses poses;
         gameplay::AttackHands hands;
         std::uint64_t next_root{};
+        std::set<PlayerKey> pearl_returns;
     };
     void begin_tick(const ChangeFeed& changes);
     void commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes);
     void scheduled(TickList list);
     void update_levels(std::span<const gameplay::Ticket> before, bool arriving = false);
     void return_entities();
+    void suspend_pearls(PlayerKey);
+    void detach_entity(EntityId, bool release_uuid);
     void chunks();
     void random_ticks();
     void block_events();
@@ -150,6 +158,7 @@ private:
     std::optional<Presence> nearest_player(contracts::Vec3 pos, double range) override;
     std::optional<Presence> presence_of(PlayerKey player) override;
     bool final_ids() const noexcept override { return true; }
+    bool hold_pearl(ChunkPos pos) override;
     bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) override;
     std::uint8_t difficulty() override { return header.difficulty; }
     Sky sky() override { return {header.day_time, darken}; }
@@ -162,6 +171,7 @@ private:
     void add_block_event(const BlockEvent& event, std::uint32_t) override;
     const BlockEntity* peek_block_entity(BlockPos pos) override { return active().find(pos); }
     BlockEntity* block_entity(BlockPos pos) override;
+    bool available_block_entity_order() const noexcept override { return active().next_block_entity != UINT64_MAX; }
     void create_block_entity(BlockPos pos, BlockType kind) override;
     void remove_block_entity(BlockPos pos) override;
     std::vector<EntityId> entities_in_cell(BlockPos cell) override;
@@ -182,6 +192,10 @@ private:
     std::int32_t add_map(MapData data) override;
     std::int32_t last_map_id() override { return header.last_map_id; }
     std::vector<Presence> presences() override;
+    std::int32_t player_pose(PlayerKey) const override;
+    std::optional<std::uint8_t> raised_shield(PlayerKey) const override;
+    bool land_pearl(PlayerKey, contracts::Vec3, EntityId) override;
+    void remove_dead_player(PlayerKey) override;
     std::optional<std::int32_t> column_top(std::int32_t x, std::int32_t z) override;
     std::uint32_t record(contracts::TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) override;
     std::optional<gameplay::RandomSequence>
@@ -200,6 +214,7 @@ private:
     const bool void_start_platform;
     const BlockPos overworld_spawn;
     const float overworld_spawn_angle;
+    const bool native_plains_habitat;
     const std::uint64_t seed;
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;

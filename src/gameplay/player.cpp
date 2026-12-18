@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "internal.hpp"
 #include "player_internal.hpp"
+#include "fall.hpp"
 #include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -31,14 +33,14 @@ using attributes::Attribute;
 using contracts::ErrorCode;
 using contracts::Result;
 using physics::Aabb;
-constexpr std::uint8_t survival = 0, spectator = 3;
+constexpr std::uint8_t spectator = 3;
 constexpr std::int32_t crawling = 3, crouching = 5;
 double eye_height(std::int32_t pose) { return pose == crawling ? 0.4 : pose == crouching ? 1.27 : 1.62; }
 double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
 bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
 void exhaust(PlayerAvatar& p, float amount) {
     // Include the final hit or the exhaustion applied earlier in a lethal tick.
-    if (p.game_mode == survival) p.exhaustion = std::min(40.0f, p.exhaustion + amount);
+    if (survival_like(p.game_mode)) p.exhaustion = std::min(40.0f, p.exhaustion + amount);
 }
 
 // A player can fall below the build height. Never ask the executor to
@@ -97,7 +99,7 @@ bool blocked(RuleContext& ctx, const PlayerAvatar& p, Vec3 to, Vec3 delta, std::
         return physics::collision_boxes(read(ctx, b), ctx.bundle().schema.content_release);
     };
     const auto from = body(p.position, pose);
-    if (p.game_mode == survival) {
+    if (survival_like(p.game_mode)) {
         const auto moved = resolve(from, delta, p.on_ground, shapes);
         const auto dx = to.x - (p.position.x + moved.x), dz = to.z - (p.position.z + moved.z);
         if (dx * dx + dz * dz > 0.0625 && physics::colliders(from, shapes).empty()) return true;
@@ -203,7 +205,8 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
     if (!out.enabled || !data) return out;
     const auto type = damage_type(harm);
     enchantments::DamageContext source{type};
-    if (direct) source = {type, true, "minecraft:player", "minecraft:player", "minecraft:player"};
+    if (harm == Harm::arrow) source = {type, false, "minecraft:player", "minecraft:player", "minecraft:arrow"};
+    else if (direct) source = {type, true, "minecraft:player", "minecraft:player", "minecraft:player"};
     const bool bypass = std::ranges::binary_search(data->damage_bypassing_enchantments, type);
     enchanted(data, inv, p, [&](std::size_t, const enchantments::Effects& e, std::int32_t level) {
         for (const auto& req : e.immunity)
@@ -276,8 +279,23 @@ std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount)
     return amount;
 }
 
+// Resolve durability in command order, including breakage before a later
+// attack in this tick. Unbreaking pays for individual points of damage.
+void damage_slot(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot, std::int32_t amount) {
+    auto& stack = inv.slots[slot];
+    if (!amount || stack.empty() || !survival_like(inv.avatar->game_mode)) return;
+    const auto limit = items::max_damage(stack);
+    if (limit <= 0) return;
+    const auto lost = player::wear(ctx, stack, amount);
+    if (!lost) return;
+    if (stack.damage + lost >= limit) stack = {};
+    else stack.damage = static_cast<std::uint16_t>(stack.damage + lost);
+    detail::record_slot(ctx, inv, slot);
+}
+
 static void record_hurt(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm,
-                        bool fresh, bool lethal, double distance = 0, float amount = 0, bool sound_only = false) {
+                        bool fresh, bool lethal, double distance = 0, float amount = 0, bool sound_only = false,
+                        std::optional<BlockPos> source = {}) {
     if ((!fresh && !lethal && !sound_only) || !contracts::has_player_rules(ctx.bundle().rules->id)) return;
     auto flags = static_cast<std::uint64_t>(harm);
     if (fresh) flags |= contracts::hurt_event::fresh;
@@ -287,11 +305,11 @@ static void record_hurt(RuleContext& ctx, const PlayerInventory& inv, const Play
         if (distance > 5) flags |= contracts::hurt_event::long_fall;
         if (amount > 4) flags |= contracts::hurt_event::big_fall;
     }
-    ctx.record(contracts::TraceKind::player_hurt, contracts::block_of(p.position), inv.player.hi, inv.player.lo, flags);
+    ctx.record(contracts::TraceKind::player_hurt, source.value_or(contracts::block_of(p.position)), inv.player.hi, inv.player.lo, flags);
 }
 
 living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount, bool direct,
-                double fall_distance) {
+                double fall_distance, std::optional<BlockPos> source) {
     if (p.living.dead) return {};
     const auto protection = defense(ctx, inv, p, harm, direct);
     const auto result = living::hurt(p.living, harm, amount, living::equipped(inv.slots, p.held), protection);
@@ -300,7 +318,7 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
         // Client/drown: landing still sounds to nearby players when the
         // rule suppresses the hit. An explicit damage command is no landing.
         const bool landing = harm == Harm::fall && fall_distance > 0 && !protection.enabled;
-        record_hurt(ctx, inv, p, harm, result.fresh, result.lethal, fall_distance, amount, landing);
+        record_hurt(ctx, inv, p, harm, result.fresh, result.lethal, fall_distance, amount, landing, source);
     }
     exhaust(p, result.exhaustion);
     if (!result.armor_wear) return result;
@@ -448,7 +466,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     p.pitch = std::clamp(pitch, -90.0f, 90.0f);
     p.on_ground = on_ground;
     p.sprinting = sprinting;
-    if (p.game_mode != survival) {
+    if (!survival_like(p.game_mode)) {
         p.fall_distance = 0;
         return {};
     }
@@ -470,8 +488,8 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (on_ground) {
         const auto distance = std::exchange(p.fall_distance, 0.0);
         if (distance <= 0 || (!pose.sneaking && read(ctx, below(to)).is(BlockType::slime_block))) return {};
-        const auto beyond = distance - living::attribute(p.living, Attribute::safe_fall_distance);
-        const auto amount = newer(ctx) ? std::floor(beyond) : std::ceil(beyond);
+        const auto safe = living::attribute(p.living, Attribute::safe_fall_distance);
+        const auto amount = detail::fall_points(distance, safe, newer(ctx));
         if (amount > 0) hit(ctx, inv, p, Harm::fall,
                             static_cast<float>(std::min<double>(amount, std::numeric_limits<float>::max())), false, distance);
     }
@@ -480,7 +498,10 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
 
 Result<void> hurt(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount) {
     if (p.living.dead || ctx.dimension() != p.dimension) return std::unexpected(ErrorCode::not_usable);
-    if (static_cast<unsigned>(harm) >= harm_count || !std::isfinite(amount) || amount <= 0)
+    // The respawn blast needs a block source. A bare PlayerHurt cannot
+    // synthesize it or expand the accepted causes of older replays.
+    if (static_cast<unsigned>(harm) >= static_cast<unsigned>(Harm::bad_respawn_point) ||
+        !std::isfinite(amount) || amount <= 0)
         return std::unexpected(ErrorCode::invalid_argument);
     hit(ctx, inv, p, harm, amount);
     return {};
@@ -522,7 +543,7 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
     auto& s = p.living;
     if (s.dead) return;
     living::begin_tick(s);
-    if (p.game_mode == survival) environment(ctx, inv, p, input.pose, raining);
+    if (survival_like(p.game_mode)) environment(ctx, inv, p, input.pose, raining);
     else {
         s.fire_ticks = damage::not_burning;
         s.air = damage::breathe(s.air, false).air;

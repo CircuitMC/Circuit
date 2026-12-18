@@ -31,7 +31,17 @@ enum class CowError { invalid, unsupported, duplicate, unavailable, exhausted };
 
 // The movement profile requires a complete body footprint on a dry,
 // level floor. The command must check it before reserving an identity.
-[[nodiscard]] bool can_place_mobile_cow(RuleContext&, contracts::Vec3);
+[[nodiscard]] bool can_place_mobile_animal(RuleContext&, contracts::Vec3, contracts::AnimalSpecies);
+
+[[nodiscard]] inline bool can_place_mobile_cow(RuleContext& ctx, contracts::Vec3 position) {
+    return can_place_mobile_animal(ctx, position, contracts::AnimalSpecies::cow);
+}
+
+// Damage can be applied by a projectile root before or after this
+// animal's turn. Neither call advances the animal's tick.
+[[nodiscard]] bool accepts_arrow(const Entity&) noexcept;
+void hit_snowball_animal(RuleContext&, const Entity& ball, EntityId victim, contracts::Vec3 impact);
+[[nodiscard]] bool hit_arrow_animal(RuleContext&, const Entity& arrow, EntityId victim, contracts::Vec3 impact, int damage);
 
 // One eligible turn. Supply willing adult neighbors in actual encounter
 // order and the zero-based slot of this actor in the opening census.
@@ -40,7 +50,8 @@ enum class CowError { invalid, unsupported, duplicate, unavailable, exhausted };
 plan_cow_turn(const Entity& self, std::span<const Entity* const> others, std::uint64_t slot, bool do_mob_loot);
 
 [[nodiscard]] std::expected<CowUpdate, CowError>
-plan_breed_turn(const Entity& self, std::span<const Entity* const> others, std::uint64_t slot, bool do_mob_loot);
+plan_breed_turn(const Entity& self, std::span<const Entity* const> others, std::uint64_t slot,
+                bool do_mob_loot, const GameData* data = nullptr);
 
 // Call once before the initiator's ordinary timer update in a serial root.
 // The ordered tick list must be sealed before any birth can enter the world.

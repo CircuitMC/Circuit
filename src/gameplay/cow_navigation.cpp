@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cow_navigation.hpp"
 #include "cow_contact.hpp"
+#include "entity_bearing.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
@@ -58,34 +59,6 @@ std::optional<BlockPos> floor_at(const GroundView& terrain, Vec3 at) {
         if (below != GroundCell::open) break;
     }
     return {};
-}
-
-// A direction fitted to measured yaw and velocity on level approaches.
-// Direct atan2 crosses an adjacent motion-table bin on some diagonals.
-// Estimate inverse distance in binary exponent space and apply one
-// Newton refinement. A correction of 0.0675 and a 1/256 grid fit the
-// calibration headings. These are empirical, not exact engine constants.
-double walking_angle(double dx, double dz) {
-    const double squared = dx * dx + dz * dz;
-    if (!std::isnormal(squared)) return std::atan2(dz, dx);
-    int exponent{};
-    const double mantissa = std::frexp(squared, &exponent);
-    // Approximate log2(squared) by exponent + 2 * (mantissa - 1).
-    // Invert that linear interpolation to obtain the initial estimate.
-    const double power = 1 - mantissa - 0.5 * exponent - 0.0675;
-    const double whole = std::floor(power);
-    const double estimate = std::ldexp(1 + (power - whole), static_cast<int>(whole));
-    const double scale = estimate * (1.5 - 0.5 * squared * estimate * estimate);
-    const double x = std::abs(dx) * scale, z = std::abs(dz) * scale;
-
-    // Find the closest sine on the smaller axis and correct by the
-    // signed angular residual against that unit direction.
-    const auto [minor, major] = std::minmax(x, z);
-    const double grid = std::round(minor * 256) / 256;
-    const double offset = minor * std::sqrt(1 - grid * grid) - major * grid;
-    const double bearing = std::asin(grid) + offset;
-    const double quadrant = x < z ? std::numbers::pi / 2 - bearing : bearing;
-    return std::copysign(dx < 0 ? std::numbers::pi - quadrant : quadrant, dz);
 }
 
 double trimmed(double v) { return std::abs(v) < 0.003 ? 0 : v; }
@@ -276,16 +249,17 @@ plan_cow_approach(const GroundView& terrain, const Cow& self, std::span<const Co
     return result;
 }
 
-std::expected<CowMotion, NavigationError>
-walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& heading, WalkingInput input, bool follow,
-                AnimalSpecies species) {
+enum class WalkGoal { mate, food };
+
+static std::expected<CowMotion, NavigationError>
+walk_route(const GroundView& terrain, CowMotion body, const GroundPath& path, WalkingInput input,
+           bool follow, AnimalSpecies species, float speed_attribute, WalkGoal goal) {
     const auto size = dimensions(species, 0);
     if (!size) return std::unexpected(NavigationError::invalid);
     const auto walking = limits(*size);
-    const auto& path = heading.route;
     const auto feet = body.position;
     const auto v = body.velocity;
-    if (!valid_motion(terrain, body, input) || heading.target == entity::Uuid{} || path.nodes.empty() ||
+    if (!valid_motion(terrain, body, input) || path.nodes.empty() ||
         path.end < PathEnd::reached || path.end >= PathEnd::invalid)
         return std::unexpected(NavigationError::invalid);
     const auto start = floor_at(terrain, feet);
@@ -293,7 +267,7 @@ walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& hea
     // The target occupies the last cell. A blocked route can still
     // approach the last reachable cell without crossing the barrier.
     const auto last = path.nodes.size() - 1;
-    const auto stop = last && path.end == PathEnd::reached ? last - 1 : last;
+    const auto stop = goal == WalkGoal::mate && last && path.end == PathEnd::reached ? last - 1 : last;
     // Before the trailing edge releases the high floor, the stored
     // horizontal waypoint can already refer to the landing cell. Use
     // its loaded floor for arrival. Once airborne the route is fresh.
@@ -328,28 +302,72 @@ walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& hea
     const auto dx = waypoint.x + 0.5 - feet.x, dz = waypoint.z + 0.5 - feet.z;
     const double distance = std::sqrt(dx * dx + dz * dz);
     const bool steer = follow && !arrived(waypoint) && (body.grounded || v.x || v.z || v.y > 0);
-    if (steer) body.waypoint = waypoint;
+    // A food follower keeps its launch bearing over the riser and
+    // through the first step that reacquires a ground waypoint. A
+    // descent continues steering toward each new cell.
+    const bool climbing = goal == WalkGoal::food && waypoint.y > start->y;
+    const bool landing = feet.y == waypoint.y && !body.waypoint;
+    if (steer && (!climbing || body.grounded)) body.waypoint = waypoint;
     else body.waypoint.reset();
     Vec3 speed{trimmed(v.x), trimmed(v.y), trimmed(v.z)};
     if (steer) {
-        const float speed_attribute = ground_speed(species);
         const float forward = input == WalkingInput::damped ? speed_attribute * 0.98F : speed_attribute;
         const double accel = static_cast<double>(forward) * (body.grounded ? speed_attribute : 0.02F);
         // Quantize the facing before table lookup. Approaching along
         // negative X can leave a small but measurable Z component.
-        constexpr double degrees = 180.0F / std::numbers::pi_v<float>;
-        const auto desired = static_cast<float>(walking_angle(dx, dz) * degrees) - 90.0F;
-        auto turn = std::fmod(desired - body.yaw, 360.0F);
-        if (turn >= 180) turn -= 360;
-        if (turn < -180) turn += 360;
-        body.yaw += std::clamp(turn, -90.0F, 90.0F);
-        if (body.yaw < 0) body.yaw += 360;
-        if (body.yaw > 360) body.yaw -= 360;
+        if (!climbing || (body.grounded && !landing)) {
+            constexpr double degrees = 180.0F / std::numbers::pi_v<float>;
+            const auto desired = static_cast<float>(detail::entity_bearing(dx, dz) * degrees) - 90.0F;
+            auto turn = std::fmod(desired - body.yaw, 360.0F);
+            if (turn >= 180) turn -= 360;
+            if (turn < -180) turn += 360;
+            body.yaw += std::clamp(turn, -90.0F, 90.0F);
+            if (body.yaw < 0) body.yaw += 360;
+            if (body.yaw > 360) body.yaw -= 360;
+        }
         const float angle = body.yaw * (std::numbers::pi_v<float> / 180.0F);
         speed.x -= accel * table_sin(angle);
         speed.z += accel * table_cos(angle);
         if (body.grounded && waypoint.y > feet.y && distance < 1) speed.y = 0.42F;
     }
     return move_body(terrain, body, speed, species);
+}
+
+std::expected<CowMotion, NavigationError>
+walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& heading, WalkingInput input, bool follow,
+                AnimalSpecies species) {
+    if (heading.target == entity::Uuid{}) return std::unexpected(NavigationError::invalid);
+    return walk_route(terrain, body, heading.route, input, follow, species, ground_speed(species), WalkGoal::mate);
+}
+
+std::expected<CowMotion, NavigationError>
+follow_food(const GroundView& terrain, CowMotion body, Vec3 target, WalkingInput input, AnimalSpecies species) {
+    const auto feet = body.position;
+    const auto step = food_step_height(species);
+    if (!valid_motion(terrain, body, input) || !inside(terrain, target) ||
+        target.y != std::floor(target.y) || std::abs(target.y - feet.y) > step)
+        return std::unexpected(NavigationError::invalid);
+    const auto size = dimensions(species, 0);
+    if (!size) return std::unexpected(NavigationError::invalid);
+    const auto start = floor_at(terrain, feet);
+    if (!start || std::abs(target.y - start->y) > step)
+        return std::unexpected(NavigationError::unavailable);
+    // Permit only the change of level needed to reach the player.
+    // A hole in an otherwise flat route is still a barrier.
+    auto bound = limits(*size);
+    bound.climb = target.y > start->y;
+    bound.drop = target.y < start->y;
+    const auto path = ground_path(terrain, bound, *start, contracts::block_of(target));
+    if (path.end != PathEnd::reached) return std::unexpected(NavigationError::unavailable);
+    // Speeds inferred from level approaches after subtracting the
+    // previous velocity. Sheep use the rounded 0.253 value directly.
+    float speed{};
+    switch (species) {
+    case AnimalSpecies::pig: speed = 0.30F; break;
+    case AnimalSpecies::sheep: speed = 0.253F; break;
+    case AnimalSpecies::cow:
+    case AnimalSpecies::chicken: speed = 0.25F; break;
+    }
+    return walk_route(terrain, body, path, input, true, species, speed, WalkGoal::food);
 }
 } // namespace circuit::gameplay::animal

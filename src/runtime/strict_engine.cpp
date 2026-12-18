@@ -8,10 +8,17 @@ using contracts::ChunkKey;
 using contracts::ErrorCode;
 using gameplay::LightKind;
 
-StartLight::StartLight(contracts::WorldShape shape, const LevelDump& level)
-    : shape_(shape), blocks_(shape, level, ColumnStore::Import::light_blocks), field_(shape.min_y, shape.height) {}
+StartLight::StartLight(const contracts::VersionBundle& bundle, DimensionId id, const LevelDump& level)
+    : shape_(bundle.shape(id)), light_sections_(gameplay::light_bounds(bundle, id).sections()),
+      blocks_(shape_, level, ColumnStore::Import::light_blocks),
+      field_(shape_.min_y, light_sections_ * 16, gameplay::has_skylight(bundle, id)) {}
 
 BlockState StartLight::block(BlockPos pos) const {
+    // The extra air layer carries light only. Never index the block store
+    // above its last physical section, or bridge an unloaded column.
+    if (pos.y >= shape_.min_y + shape_.height)
+        return pos.y < shape_.min_y + light_sections_ * 16 && loaded(chunk_of(pos))
+             ? gameplay::blocks::air() : BlockState::unloaded_sentinel();
     const auto section = blocks_.section(pos);
     return section ? section->at(contracts::section_local_index(pos)) : BlockState::unloaded_sentinel();
 }
@@ -19,6 +26,7 @@ BlockState StartLight::block(BlockPos pos) const {
 bool StartLight::loaded(ChunkPos pos) const { return blocks_.generation(pos).has_value(); }
 
 bool StartLight::empty(ChunkPos pos, std::int32_t index) const {
+    if (index >= shape_.sections()) return index < light_sections_ && loaded(pos);
     const auto view = blocks_.section(chunk_origin(pos, shape_.min_y + index * 16));
     return view && !view->bits && view->palette[0] == gameplay::blocks::air();
 }
@@ -75,38 +83,42 @@ const gameplay::LightField& StartLight::around(ChunkPos pos) {
 
 void StartLight::copy(ChunkPos pos, std::vector<SectionLight>& out) {
     around(pos);
-    // Most empty sections are open to the sky. Share one immutable copy
-    // across the cache but give each consumer its own bytes.
+    // Share the common open-sky and fully dark sections across the cache.
+    // Each consumer still receives its own bytes.
+    static const auto dark = std::make_shared<const SectionLight>();
     static const auto open = [] {
         auto value = std::make_shared<SectionLight>();
         value->sky.fill(0xff);
         return value;
     }();
     auto& sections = packed_[pos];
-    sections.resize(shape_.sections());
+    sections.resize(light_sections_);
     out.reserve(sections.size());
-    for (int i = 0; i < shape_.sections(); ++i) {
+    for (int i = 0; i < light_sections_; ++i) {
         auto& saved = sections[i];
         if (!saved) {
             SectionLight bytes;
             if (!field_.section(LightKind::sky, pos, i, bytes.sky) || !field_.section(LightKind::block, pos, i, bytes.block))
                 throw std::logic_error("strict: missing light column");
-            saved = bytes == *open ? open : std::make_shared<SectionLight>(bytes);
+            if (bytes == *open) saved = open;
+            else if (bytes == *dark) saved = dark;
+            else saved = std::make_shared<SectionLight>(bytes);
         }
-        out.push_back(*saved);
+        if (i < shape_.sections() || (saved != open && saved != dark)) out.push_back(*saved);
     }
 }
 
 StartLight& StrictWorld::light_source(DimensionId id) const {
     auto& cache = lights.at(static_cast<std::size_t>(id));
-    if (!cache) cache = std::make_unique<StartLight>(bundle().shape(id), previous.level(id));
+    if (!cache) cache = std::make_unique<StartLight>(bundle(), id, previous.level(id));
     return *cache;
 }
 
 std::pair<std::uint8_t, std::uint8_t> StrictWorld::sample(DimensionId id, BlockPos pos) const {
     const auto& source = light_source(id).around(chunk_of(pos));
-    const auto& shape = bundle().shape(id);
-    if (pos.y >= shape.min_y + shape.height && source.has(chunk_of(pos))) return {0, 15};
+    const auto shape = gameplay::light_bounds(bundle(), id);
+    if (pos.y >= shape.min_y + shape.height && source.has(chunk_of(pos)))
+        return {0, gameplay::has_skylight(bundle(), id) ? 15 : 0};
     return {source.get(LightKind::block, pos), source.get(LightKind::sky, pos)};
 }
 
@@ -157,7 +169,8 @@ public:
     Globals globals() const override {
         require_complete();
         const auto& state = world_.current;
-        return {state.weather, state.day_time, gameplay::game_rule_value(bundle_, state.game_rules, "doDaylightCycle") != 0};
+        return {state.weather, state.day_time, gameplay::game_rule_value(bundle_, state.game_rules, "doDaylightCycle") != 0,
+                state.default_game_mode};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
         require_complete();
@@ -281,7 +294,9 @@ public:
         if (old != columns.end() && old->pos == c && old->level != gameplay::ChunkLevel::unloaded &&
             old->generation == out.generation) {
             out.light_tick = world_.previous.time;
-            world_.light_source(id).copy(c, out.light);
+            auto& source = world_.light_source(id);
+            source.copy(c, out.light);
+            if (bundle_.rules->id == contracts::portal_rules) out.light_sections = source.coverage(c);
         }
         return out;
     }

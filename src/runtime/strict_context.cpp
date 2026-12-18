@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "strict_world.hpp"
+#include "../gameplay/player_travel.hpp"
 #include <circuit/gameplay/rules.hpp>
 
 #ifdef CIRCUIT_BENCH_RESOURCES
@@ -219,6 +220,7 @@ EntityId StrictWorld::spawn_entity(const Entity& prototype) {
     appearances.emplace(std::pair{dimension(), e.id}, e);
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
+    if (e.kind == gameplay::EntityKind::ender_pearl) lv.pearls.insert(e.id);
     lv.update_activity(c);
     return e.id;
 }
@@ -244,10 +246,15 @@ void StrictWorld::relocate_entity(EntityId id, contracts::Vec3 position) {
 }
 
 void StrictWorld::remove_entity(EntityId id) {
+    detach_entity(id, true);
+}
+
+void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
     auto& lv = active();
     auto node = lv.by_id.extract(id);
     if (!node) return;
-    if (identities) identities->remove(node.mapped()->uuid);
+    if (identities && release_uuid) identities->remove(node.mapped()->uuid);
+    if (node.mapped()->kind == gameplay::EntityKind::ender_pearl) lv.pearls.erase(id);
     const auto c = owner(*node.mapped());
     auto& entries = lv.store.entities(c);
     std::erase_if(entries, [id](const auto& e) { return e->id == id; });
@@ -281,6 +288,48 @@ std::int32_t StrictWorld::add_map(MapData data) {
     data.id = ++header.last_map_id;
     maps.emplace(data.id, std::move(data));
     return header.last_map_id;
+}
+
+std::int32_t StrictWorld::player_pose(PlayerKey key) const {
+    return pending ? pending->poses.get(key).pose.id() : 0;
+}
+
+std::optional<std::uint8_t> StrictWorld::raised_shield(PlayerKey key) const {
+    return pending ? pending->poses.get(key).guard : std::nullopt;
+}
+
+bool StrictWorld::land_pearl(PlayerKey key, contracts::Vec3 to, EntityId id) {
+    const auto source = gameplay::detail::pearl_source(*this, key, to, id);
+    if (!source) return false;
+    const auto dest = dimension();
+    auto& old = level(*source);
+    auto& next = active();
+    auto it = old.players.find(key);
+    if (it == old.players.end()) return false;
+    if (*source != dest) {
+        enter(*source);
+        gameplay::detail::leave_for_pearl(*this, key);
+        enter(dest);
+        auto player = old.players.extract(it);
+        auto moved = next.players.insert(std::move(player));
+        if (!moved.inserted) throw std::logic_error("strict: duplicate pearl arrival");
+        it = moved.position;
+        old.random_order.reset();
+    }
+    it->second.position = to;
+    next.random_order.reset();
+    next.last_active = header.time;
+    gameplay::detail::arrive_by_pearl(*this, key, to);
+    return true;
+}
+
+void StrictWorld::remove_dead_player(PlayerKey key) {
+    if (active().players.erase(key)) active().random_order.reset();
+    if (pending) {
+        pending->poses.forget(key);
+        pending->hands.erase(key);
+        pending->ignitions.erase(key);
+    }
 }
 
 std::vector<Presence> StrictWorld::presences() {

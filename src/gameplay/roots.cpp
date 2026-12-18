@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "passive_spawn.hpp"
 
 namespace circuit::gameplay {
 using namespace detail;
@@ -59,6 +60,11 @@ void run_block_event(RuleContext& ctx, const BlockEvent& event) {
     if (!matches) return;
     if (is_piston(event.block)) run_piston_event(ctx, event, s);
     else if (event.block == BlockType::note_block) run_note_event(ctx, s);
+    else if (event.block == BlockType::other && event.event == 1 && !event.param &&
+             ctx.bundle().rules->id == contracts::portal_rules && is_passive_spawner(s)) {
+        if (const auto* cage = ctx.peek_block_entity(event.pos); cage && cage->spawner)
+            ctx.record(TraceKind::spawner_reset, event.pos, 1, 1);
+    }
 }
 
 void run_block_entity(RuleContext& ctx, BlockPos pos) {
@@ -70,6 +76,7 @@ void run_block_entity(RuleContext& ctx, BlockPos pos) {
     else if (s.is(BlockType::crafter)) tick_crafter_entity(ctx, pos, s);
     else if (s.is(BlockType::brewing_stand)) tick_brewing_stand(ctx, pos, s);
     else if (s.is(BlockType::beacon)) tick_beacon(ctx, pos);
+    else if (is_passive_spawner(s)) animal::tick_spawner(ctx, pos);
 }
 
 } // namespace circuit::gameplay

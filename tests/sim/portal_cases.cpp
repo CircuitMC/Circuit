@@ -528,4 +528,379 @@ CIRCUIT_TEST("death cancels pending player travel and retains the source world a
         require(traveler_at(w, surface).last_death == dead.last_death, "death location survives a fresh life");
     }
 }
+
+CIRCUIT_TEST("a player can set an independent point across dimensions, then lose it when a block obstructs it") {
+    for (auto id : releases) {
+        Frames w(id, surface, portal_rules);
+        const Vec3 home{0.5, 65, 0.5};
+        const PlayerHurt kill{traveler, 1000, static_cast<std::uint8_t>(Harm::kill)};
+        const BlockPos target{2, 80, 2};
+        w.step({PlayerPresence{traveler, home}, SetGameRule{"keepInventory", 1}});
+        w.dim = nether;
+        w.step({ticket(2, {0, 0}, 1), SetPlayerSpawn{traveler, target, -170}});
+        require(traveler_at(w, surface).position == home, "setting a point does not relocate its owner");
+        w.dim = surface;
+        w.step({kill});
+        w.restore(w.strict->dump());
+        w.dim = nether;
+        w.step({PlayerRespawn{traveler, home}});
+        const auto a = traveler_at(w, nether);
+        require(a.position == Vec3{2.5, 80.1, 2.5} && a.yaw == -170 && !a.pitch && a.respawn &&
+                a.respawn->forced && a.last_death == DeathLocation{surface, {0, 65, 0}}, "natural air with no floor");
+        w.step({kill, place(target, blocks::stone()), PlayerRespawn{traveler, home}});
+        const auto fallback = traveler_at(w, surface);
+        require(!fallback.respawn && fallback.position == home && fallback.last_death == DeathLocation{nether, target},
+                "blocked point falls back to the overworld exactly once");
+        w.dim = surface;
+        w.step({SetPlayerSpawn{traveler, {-7, 350, 3}, -55}, kill, PlayerRespawn{traveler, home}});
+        const auto far = traveler_at(w, surface);
+        require(far.respawn && far.position == Vec3{-6.5, 350.1, 3.5} && far.yaw == -55, "outside build height");
+    }
+}
+
+CIRCUIT_TEST("a daytime bed click binds its head and repeated clicks keep only the daytime response") {
+    for (auto id : releases) {
+        Frames w(id, surface, portal_rules);
+        const Vec3 feet{6.5, -60, 8.5};
+        const BlockPos foot{8, -60, 8}, head{8, -60, 9};
+        const auto use = [&](BlockPos p) { return PlayerUse{traveler, 36, p, Direction::up, south, south, false, true, 3, 3}; };
+        const auto note = [&](std::uint64_t reason) {
+            unsigned found{};
+            for (const auto& e : w.strict->events()) {
+                if (e.kind != TraceKind::player_spawn_block) continue;
+                require(e.pos == head && e.a == traveler.hi && e.b == traveler.lo && e.c == reason, "bed use feedback");
+                ++found;
+            }
+            require(found == 1, "one feedback record per click");
+        };
+        Input floor;
+        for (int x = 5; x <= 11; ++x)
+            for (int z = 6; z <= 11; ++z) floor.emplace_back(place({x, -61, z}, blocks::stone()));
+        w.step(std::move(floor));
+        w.step({place(foot, registry_block("red_bed", {{"facing", "south"}, {"part", "foot"}})),
+                place(head, registry_block("red_bed", {{"facing", "south"}, {"part", "head"}})),
+                PlayerPresence{traveler, feet}, PlayerMode{traveler, 0}, PlayerMove{traveler, feet, 35, 0, true},
+                SetGameRule{"keepInventory", 1}, use(foot)});
+        const auto point = RespawnPoint{surface, head, 35, false};
+        require(traveler_at(w, surface).respawn == point, "foot resolves the head");
+        note(spawn_feedback::changed | spawn_feedback::daylight);
+        w.step({use(head)});
+        note(spawn_feedback::daylight);
+        w.restore(w.strict->dump());
+        const PlayerHurt kill{traveler, 1000, static_cast<std::uint8_t>(Harm::kill)};
+        w.step({kill, PlayerRespawn{traveler, feet}});
+        auto a = traveler_at(w, surface);
+        require(a.position == Vec3{9.5, -60, 9.5} && a.yaw == 89.99999237060547f && a.respawn == point,
+                "east side of a south facing bed");
+        w.step({kill, place({9, -60, 9}, blocks::stone()), PlayerRespawn{traveler, feet}});
+        a = traveler_at(w, surface);
+        require(a.position == Vec3{9.5, -60, 8.5} && a.yaw == 45.000003814697266f, "step toward the foot");
+        w.step({kill, place(head, blocks::air()), PlayerRespawn{traveler, feet}});
+        a = traveler_at(w, surface);
+        require(!a.respawn && a.position == feet, "a removed head clears the point");
+    }
+}
+
+CIRCUIT_TEST("a charged anchor consumes one charge per death and uses the nearest open side in observed order") {
+    for (auto id : releases) {
+        Frames w(id, nether, portal_rules);
+        const BlockPos target{8, 81, 8};
+        const Vec3 home{.5, 64, .5}, feet{6.5, 81, 8.5};
+        const PlayerHurt kill{traveler, 1000, static_cast<std::uint8_t>(Harm::kill)};
+        const PlayerUse use{traveler, 36, target, Direction::up, south, south, false, true, 3, 3};
+        Input floor;
+        for (int x = 5; x <= 11; ++x)
+            for (int z = 6; z <= 11; ++z) floor.emplace_back(place({x, 80, z}, blocks::stone()));
+        w.step(std::move(floor));
+        const auto anchor = [](int n) { return registry_block("respawn_anchor", {{"charges", std::to_string(n)}}); };
+        w.step({place(target, anchor(0)), PlayerPresence{traveler, feet}, PlayerMode{traveler, 0},
+                SetGameRule{"keepInventory", 1}, SetPlayerSlot{traveler, 36, {items::glowstone, 3}}, use, use, use});
+        require(w.read(target) == anchor(3) && w.strict->player(traveler)->slots[36].empty() &&
+                !traveler_at(w, nether).respawn, "charging is distinct from binding");
+        w.step({use, use});
+        require(traveler_at(w, nether).respawn == RespawnPoint{nether, target, 0, false}, "anchor binding");
+        const auto feedback = [](const auto& e) { return e.kind == TraceKind::player_spawn_block; };
+        require(std::ranges::count_if(w.strict->events(), feedback) == 1, "repeat is silent");
+        w.step({kill});
+        w.restore(w.strict->dump());
+        w.step({PlayerRespawn{traveler, home}});
+        require(w.read(target) == anchor(2) && traveler_at(w, nether).position == Vec3{8.5, 81, 7.5},
+                "first death after reloading consumes one charge");
+        w.step({kill, place({8, 81, 7}, blocks::stone()), PlayerRespawn{traveler, home}});
+        require(w.read(target) == anchor(1) && traveler_at(w, nether).position == Vec3{7.5, 81, 8.5},
+                "west side when north is blocked");
+        w.step({kill, PlayerRespawn{traveler, home}});
+        require(w.read(target) == anchor(0) && traveler_at(w, nether).respawn.has_value(), "last valid use");
+        w.step({kill, PlayerRespawn{traveler, home}});
+        const auto result = traveler_at(w, surface);
+        require(result.position == home && !result.respawn, "next attempt clears the exhausted point");
+    }
+}
+
+
+CIRCUIT_TEST("End exits keep personal points, consume no charge, and fall back once if the destination disappeared") {
+    constexpr BlockPos origin{2, 64, 2}, point{8, 81, 8};
+    constexpr Vec3 home{.5, 64, .5};
+    const auto gate = registry_block("end_portal");
+    const auto charged = registry_block("respawn_anchor", {{"charges", "1"}});
+    for (auto id : releases) {
+        for (const bool seen : {false, true}) {
+            for (const int target : {0, 1, 2}) {
+                Frames w(id, surface, portal_rules);
+                w.step({SetGameRule{"spawnRadius", 0}, place({0, 63, 0}, blocks::stone())});
+                w.dim = nether;
+                w.step({ticket(2, {0, 0}, 1)});
+                w.step({place({8, 80, 7}, blocks::stone()), place(point, target == 0 ? charged : blocks::air())});
+                w.dim = finale;
+                w.step({ticket(3, {0, 0}, 1)});
+                w.step({PlayerPresence{traveler, {2.5, 64, 2.5}}, place(origin, gate),
+                        SetPlayerSlot{traveler, 36, {items::coal, 2}}});
+                auto s = w.strict->dump();
+                auto& a = s.players.front().avatar.value();
+                require(a.portal.end_entry, "exit pending before save");
+                a.seen_credits = seen;
+                const RespawnPoint spawn{target == 2 ? finale : nether, point, 60, target == 2};
+                a.respawn = spawn;
+                w.restore(s);
+                w.step();
+                if (!seen) {
+                    require(traveler_at(w, finale, false).awaiting_credits, "credits precede the landing");
+                    w.restore(w.strict->dump());
+                    w.dim = spawn.dimension;
+                    w.step({PlayerRespawn{traveler, home}});
+                }
+                const auto result = traveler_at(w, target == 1 ? surface : spawn.dimension);
+                require(result.seen_credits && !result.awaiting_credits && result.portal.cooldown == (seen ? 10 : 0),
+                        "the exit cannot repeat");
+                require(w.strict->dump().players.front().slots[36] == ItemStack{items::coal, 2}, "inventory retained");
+                if (target == 1) {
+                    require(result.position == home && !result.respawn, "missing anchor uses the world spawn");
+                } else if (target == 2) {
+                    require(result.position == Vec3{8.5, 81.1, 8.5} && result.respawn == spawn && result.yaw == 60,
+                            "an End point takes priority over the arrival platform");
+                } else {
+                    require(result.position == Vec3{8.5, 81, 7.5} && result.respawn == spawn &&
+                            w.strict->block(nether, point) == charged, "a living return uses no charge");
+                }
+            }
+        }
+    }
+}
+
+
+constexpr BlockPos foot_at{8, -60, 8}, pillow_at{8, -60, 9};
+constexpr Vec3 before_bed{6.5, -60, 8.5}, in_bed{8.5, -59.3125, 9.5}, out_of_bed{9.5, -60, 9.5};
+constexpr PlayerUse touch_bed{traveler, 36, foot_at, Direction::up, south, south, false, true, 3, 3};
+
+BlockState bed_part(bool head, bool occupied) {
+    return registry_block("red_bed", {{"facing", "south"}, {"part", head ? "head" : "foot"},
+                                      {"occupied", occupied ? "true" : "false"}});
+}
+
+void bedroom(Frames& w, int clock, int percent, bool spectator = false) {
+    Input commands{SetGameRule{"doDaylightCycle", 0}, SetGameRule{"doWeatherCycle", 0}, SetDayTime{clock},
+                   SetGameRule{"playersSleepingPercentage", percent}};
+    for (int x = 5; x <= 11; ++x)
+        for (int z = 6; z <= 11; ++z) commands.push_back(place({x, -61, z}, blocks::stone()));
+    w.step(std::move(commands));
+    w.step({place(foot_at, bed_part(false, false)), place(pillow_at, bed_part(true, false)),
+            PlayerPresence{observer, {13.5, -60, 6.5}, spectator}, PlayerPresence{traveler, before_bed},
+            PlayerMode{traveler, 0}, PlayerMove{traveler, before_bed, 35, 0, true}});
+}
+
+CIRCUIT_TEST("night begins between 12541 and 12542 and leaving by hand restores a standing player") {
+    for (auto id : releases) {
+        Frames w(id, surface, portal_rules);
+        bedroom(w, 12541, 100);
+        w.step({touch_bed});
+        require(!traveler_at(w, surface).has_sleep_data() && w.read(foot_at) == bed_part(false, false),
+                "daytime only sets the point");
+        w.step({SetDayTime{12542}});
+        w.step({touch_bed});
+        const auto a = traveler_at(w, surface);
+        require(a.sleeping_at == pillow_at && a.position == in_bed && a.sleep_timer == 1 &&
+                w.read(pillow_at) == bed_part(true, true) && w.read(foot_at) == bed_part(false, true),
+                "both halves are occupied on the first sleeping tick");
+        const auto notice = [&](std::uint64_t status) {
+            return std::ranges::any_of(w.strict->events(), [status](const auto& e) {
+                return e.kind == TraceKind::player_sleep && e.pos == pillow_at &&
+                       e.a == traveler.hi && e.b == traveler.lo && e.c == status;
+            });
+        };
+        require(notice(sleep_event::entered | (2ULL << 32) | 1), "one of two players sleeping");
+        w.restore(w.strict->dump());
+        w.step({PlayerWake{traveler}});
+        const auto b = traveler_at(w, surface);
+        require(b.sleep_timer == 101 && !b.sleeping_at && b.position == out_of_bed &&
+                b.yaw == 89.99999237060547f && b.respawn == a.respawn && notice(2ULL << 32),
+                "post-sleep timer and exit bearing");
+        require(w.read(pillow_at) == bed_part(true, false) && w.read(foot_at) == bed_part(false, false),
+                "both halves released");
+        for (int i = 0; i < 9; ++i) w.step();
+        require(!traveler_at(w, surface).has_sleep_data(), "the wake timer disappears at 110");
+        w.step({touch_bed});
+        w.step({place(pillow_at, blocks::air())});
+        const auto missing = traveler_at(w, surface);
+        require(!missing.has_sleep_data() && missing.position == in_bed,
+                "a missing pillow wakes immediately without an invented landing");
+    }
+}
+
+CIRCUIT_TEST("only deeply sleeping players can advance the day and a fixed clock can still wake them") {
+    for (auto id : releases) {
+        for (int mode = 0; mode != 4; ++mode) {
+            Frames w(id, surface, portal_rules);
+            const int percent = mode < 2 ? 50 : 100;
+            bedroom(w, 18000, percent, mode == 2);
+            if (mode == 1) w.step({SetGameRule{"doDaylightCycle", 1}, SetGameRule{"doWeatherCycle", 1},
+                                   SetWeather{WeatherKind::rain, 200}});
+            w.step({touch_bed});
+            for (int i = 1; i < 100; ++i) w.step();
+            const auto a = traveler_at(w, surface);
+            require(a.sleeping_at == pillow_at && a.sleep_timer == 100, "hundredth tick still asleep");
+            w.restore(w.strict->dump());
+            w.step();
+            if (mode == 3) {
+                require(traveler_at(w, surface).sleep_timer == 100 && w.strict->dump().day_time == 18000,
+                        "one of two active players cannot skip at 100 percent");
+                w.step({PlayerPresence{observer, {}, false, false}});
+            }
+            const auto b = traveler_at(w, surface);
+            require(!b.sleeping_at && b.sleep_timer == 101 && b.position == out_of_bed,
+                    "waking occurs on the following turn");
+            require(w.strict->dump().day_time == (mode == 1 ? 24001 : 18000) && !w.strict->dump().weather.raining,
+                    "daylight and weather follow their own rules");
+        }
+    }
+}
+
+CIRCUIT_TEST("a logout or a lethal hit releases a bed independently of inventory handling") {
+    for (auto id : releases) {
+        for (bool leaving : {false, true}) {
+            Frames w(id, surface, portal_rules);
+            bedroom(w, 18000, 100);
+            w.step({SetGameRule{"keepInventory", 1}, touch_bed});
+            if (leaving) w.step({PlayerPresence{traveler, {}, false, false}});
+            else w.step({PlayerHurt{traveler, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+            auto a = traveler_at(w, surface, false);
+            require(!a.has_sleep_data() && a.living.dead != leaving && w.read(pillow_at) == bed_part(true, false) &&
+                    w.read(foot_at) == bed_part(false, false), "no stale occupancy or inactive sleeper");
+            w.restore(w.strict->dump());
+        }
+    }
+}
+
+CIRCUIT_TEST("a misplaced anchor scales hurt by difficulty and reports each player's impulse independently") {
+    constexpr auto point = BlockPos{8, -60, 8};
+    constexpr Vec3 feet{11.5, -60, 8.5};
+    constexpr PlayerKey ghost{75, 25}, remote{75, 26};
+    for (const auto* id : releases) {
+        for (int trial = 0; trial <= 4; ++trial) {
+            const auto difficulty = static_cast<std::uint8_t>(trial == 4 ? 2 : trial);
+            const bool shield = trial == 4, lethal = difficulty && !shield;
+            Frames w(id, surface, portal_rules);
+            Input setup{SetDifficulty{difficulty}, SetGameRule{"fireDamage", 0}, SetGameRule{"doFireTick", 0},
+                        SetGameRule{"naturalRegeneration", 0}, SetGameRule{"keepInventory", 1},
+                        PlayerPresence{traveler, feet}, PlayerMode{traveler, 0},
+                        PlayerPresence{observer, {8.5, -60, 5.5}}, PlayerPresence{ghost, {10.5, -60, 9.5}, true},
+                        PlayerPresence{remote, {19.5, -60, 8.5}}, PlayerMode{remote, 0}};
+            for (int x = 1; x <= 15; ++x)
+                for (int z = 1; z <= 15; ++z) setup.push_back(place({x, -61, z}, blocks::obsidian()));
+            if (shield)
+                for (int y = -60; y <= -58; ++y)
+                    for (int z = 7; z <= 9; ++z) setup.push_back(place({10, y, z}, blocks::obsidian()));
+            setup.push_back(place(point, registry_block("respawn_anchor", {{"charges", "1"}})));
+            w.step(std::move(setup));
+            w.step({PlayerUse{observer, 36, point, Direction::up, south, south, false, false, 3, 3}});
+            const auto victim = traveler_at(w, surface, !lethal);
+            const float amount[] = {0, 22.151498794555664f, 42.30299758911133f, 63.454498291015625f, 1};
+            require(victim.living.dead == lethal && victim.living.last_hurt == amount[trial] &&
+                    victim.living.health == (lethal ? 0 : shield ? 19 : 20), "observed amount and shielding");
+            require(!victim.respawn && victim.last_death.has_value() == lethal, "no new spawn or phantom death");
+            for (const auto who : {observer, ghost, remote})
+                require(w.strict->player(who)->avatar->living.health == 20, "creative, spectator and distant players survive");
+            auto events = w.strict->trace();
+            auto count = 0, hurt = 0;
+            for (auto i = events.begin(); i != events.end(); ++i) {
+                if (i->kind == TraceKind::player_hurt) {
+                    require(i->pos == point && i->a == traveler.hi && i->b == traveler.lo &&
+                            (i->c & 255) == static_cast<unsigned>(Harm::bad_respawn_point), "source and victim");
+                    ++hurt;
+                }
+                if (i->kind != TraceKind::player_blast) continue;
+                const auto v = std::next(i);
+                require(v != events.end() && v->kind == TraceKind::player_impulse, "contiguous per-player impulse");
+                const PlayerKey key{i->a, i->b};
+                const auto vec = Vec3{bits_double(v->a), bits_double(v->b), bits_double(v->c)};
+                const auto x = 0.6519122912572658, y = 0.24338058977223262;
+                if (key == traveler) require(vec == (shield ? Vec3{} : Vec3{x, y, 0}), "normal or shielded push");
+                else require(key == observer && vec == Vec3{0, y, -x}, "creative player receives own push");
+                ++count;
+            }
+            require(count == 2 && hurt == (difficulty ? 1 : 0), "spectators and distant players excluded");
+            int fires = 0;
+            for (int x = 1; x <= 15; ++x)
+                for (int z = 1; z <= 15; ++z)
+                    if (w.read({x, -60, z}) == registry_block("fire")) ++fires;
+            require(fires > 0 && fires < 225, "some supported empty cells ignite on the fixed seed");
+            w.restore(w.strict->dump());
+            if (lethal) {
+                w.step({PlayerRespawn{traveler, {14.5, -60, 8.5}}});
+                require(!traveler_at(w, surface).living.dead, "restored lethal blast allows respawn");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("a bed explodes at the head in the Nether and releases the victim before the next command") {
+    constexpr BlockPos foot{8, 81, 8}, head{8, 81, 9};
+    for (auto id : releases) {
+        Frames w(id, nether, portal_rules);
+        w.step({SetDifficulty{2}, SetGameRule{"keepInventory", 1},
+                place({8, 80, 8}, blocks::obsidian()), place({8, 80, 9}, blocks::obsidian()),
+                place(foot, bed_part(false, false)), place(head, bed_part(true, false)),
+                PlayerPresence{traveler, {6.5, 81, 8.5}}, PlayerMode{traveler, 0},
+                PlayerPresence{observer, {5.5, 81, 9.5}}, PlayerMode{observer, 0}});
+        w.step({PlayerUse{traveler, 36, foot, Direction::up, south, south, false, true, 3, 3}});
+        const auto a = traveler_at(w, nether, false);
+        require(a.living.dead && !a.respawn && w.strict->player(observer)->avatar->living.dead &&
+                w.strict->dump().level(nether).presences.empty(), "all nearby victims gone, no invalid bed binding");
+        const auto trace = w.strict->trace();
+        const auto blast = std::ranges::find(trace, TraceKind::explosion, &TraceRecord::kind);
+        require(blast != trace.end() && blast->pos == head && std::ranges::count(trace, TraceKind::player_hurt,
+                &TraceRecord::kind) == 2, "one hit per player at the pillow");
+        w.restore(w.strict->dump());
+    }
+}
+
+CIRCUIT_TEST("water entering a detonated anchor protects the surrounding blocks without canceling player hurt") {
+    constexpr BlockPos source{8, -60, 8}, glass{7, -60, 8}, side{9, -60, 8};
+    const PlayerUse use{observer, 36, source, Direction::up, south, south, false, false, 3, 3};
+    for (auto id : releases) {
+        Frames w(id, surface, portal_rules);
+        const auto window = blocks::glass();
+        w.step({SetDifficulty{2}, SetGameRule{"keepInventory", 1}, SetGameRule{"fireDamage", 0},
+                PlayerPresence{observer, {8.5, -60, 5.5}}, PlayerPresence{traveler, {8.5, -60, 11.5}},
+                PlayerMode{traveler, 0}, place(glass, window), place(source, registry_block("respawn_anchor", {{"charges", "1"}}))});
+        const auto common = w.strict->dump();
+        const auto check = [&](BlockPos at, BlockState water, bool flowing_below, bool glass_survives) {
+            w.restore(common);
+            w.step({place(side.relative(Direction::down), flowing_below ? blocks::water_flowing(7) : blocks::obsidian()),
+                    place(at, water), use});
+            require((w.read(glass) == window) == glass_survives, "flow direction decides whether the glass survives");
+            require(traveler_at(w, surface, false).living.dead, "flooding does not cancel damage to players");
+            require(w.read(source) != registry_block("respawn_anchor", {{"charges", "1"}}), "charged block always consumed");
+        };
+        for (bool below : {false, true}) {
+            check(side, blocks::water_source(), below, true);
+            for (std::uint8_t level = 1; level < 8; ++level)
+                check(side, blocks::water_flowing(level), below, !below && level < 7);
+            check(side, blocks::water_falling(), below, !below);
+        }
+        check(source.relative(Direction::up), blocks::water_flowing(7), false, true);
+        check(source.relative(Direction::down), blocks::water_source(), false, false);
+        check({9, -60, 9}, blocks::water_source(), false, false);
+        check(side, registry_block("oak_slab", {{"waterlogged", "true"}}), false, true);
+    }
+}
 } // namespace

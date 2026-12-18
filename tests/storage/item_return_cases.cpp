@@ -298,4 +298,85 @@ CIRCUIT_TEST("Nether markers agree with the assembled generation including cold 
                 "only the crossing column must acquire new bytes");
     }
 }
+
+CIRCUIT_TEST("an item pickup recipient is canonical, private and independent of travel in v15 checkpoints") {
+    for (auto id : releases) {
+        auto c = sample(id);
+        auto& l = c.state.level(end_level);
+        l.chunks.pop_back();
+        l.entities.pop_back();
+        auto& drop = l.entities.front();
+        const auto prior = encode_column(l, 55);
+        const auto old = storage::encode_checkpoint(c);
+        const auto original = saving_format(c).value();
+        auto forced = original;
+        forced.item_owners = true;
+        require(!storage::decode_checkpoint(encode_header(c, forced)), "no unused recipient marker");
+        const circuit::contracts::PlayerKey owner{0xcdef123456789abcULL, 0x1234fa98765432feULL};
+        require(drop.set_item_owner(owner), "offline recipient");
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto raw = encode_column(l, 55);
+        require(bytes.at(11) == std::byte{96} && bytes.at(15) == std::byte{55} &&
+                raw.size() == prior.size() + 4 + l.entities.size() + 16 && decode_column(raw, left, 55) == l,
+                "one UUID, no portal data");
+        const auto restored = storage::decode_checkpoint(bytes).value();
+        require(restored == c && storage::encode_checkpoint(restored) == bytes, "canonical owner and public peers");
+        auto legacy = encode_header(c, saving_format(c).value());
+        auto rules = std::ranges::search(legacy, protocol::as_bytes(portal_rules));
+        require(!rules.empty(), "rule version");
+        rules.end()[-1] = std::byte{'4'};
+        require(!decode_header(reseal(legacy), {}, true), "no recipients on a v14 world");
+        protocol::Writer key;
+        key.uuid({owner.hi, owner.lo});
+        auto zero = raw;
+        auto uuid = std::ranges::search(zero, key.bytes());
+        require(!uuid.empty(), "full UUID in wire order");
+        std::ranges::fill(uuid, std::byte{});
+        require(!decode_column(zero, left, 55), "no null recipient");
+        bool refused{};
+        try { (void)encode_header(c, original); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "older layout cannot strip ownership");
+        require(drop.set_item_owner({}) && storage::encode_checkpoint(c) == old, "public layout unchanged");
+    }
+}
+
+CIRCUIT_TEST("an item pickup recipient survives selective cold saves with an unchanged neighbouring column") {
+    for (auto id : releases) {
+        auto c = sample(id);
+        MemoryFilesystem fs;
+        std::set<std::string> damaged;
+        const std::set<ChunkKey> none, touched{left};
+        const auto stage = [&](const ColumnIndex& old, const std::set<ChunkKey>* dirty) {
+            return stage_columns(fs, root, 1, c, old, dirty, damaged).value();
+        };
+        const auto check = [&](const storage::detail::Generation& generation, bool stale = false) {
+            bool unsupported{};
+            ColumnIndex index;
+            const auto got = load_columns(fs, root, 1, generation.bytes, 55, index, unsupported, damaged);
+            if (stale) {
+                require(!got && unsupported && got.error().contains("item recipient marker"), "stale ownership refused");
+            } else {
+                require(got && !unsupported && index == generation.columns && *got == c, "recovered all recipients");
+            }
+        };
+        const auto initial = stage({}, nullptr);
+        auto& drop = c.state.level(end_level).entities.front();
+        require(drop.set_item_owner(circuit::contracts::PlayerKey{55, 66}), "assign");
+        check(stage(initial.columns, &none), true);
+        const auto first = stage(initial.columns, &touched);
+        check(first);
+        require(first.columns.at(right) == initial.columns.at(right) && first.columns.at(left) != initial.columns.at(left),
+                "only dirty recipient column rewritten");
+        check(stage(first.columns, &none));
+        require(drop.set_item_owner(circuit::contracts::PlayerKey{55, 99}), "change");
+        const auto changed = stage(first.columns, &touched);
+        check(changed);
+        require(drop.set_item_owner({}), "clear");
+        check(stage(changed.columns, &none), true);
+        const auto last = stage(changed.columns, &touched);
+        check(last);
+        require(last.columns == initial.columns && last.bytes == initial.bytes, "public layout restored");
+    }
+}
 } // namespace

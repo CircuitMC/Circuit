@@ -21,7 +21,8 @@ void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimi
 [[nodiscard]] BlockState end_portal_block();
 void finish_trip(RuleContext& ctx, Entity& item, const NetherTrip& trip);
 void request_end_platform(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits);
-void request_return_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, BlockPos spawn);
+void request_return_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, BlockPos spawn,
+                           contracts::DimensionId level = contracts::DimensionId::overworld);
 void return_arrival(RuleContext& ctx, Entity& item, BlockPos spawn, float heading);
 void place_end_platform(RuleContext& ctx);
 void end_arrival(Entity& item);

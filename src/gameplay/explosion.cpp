@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "player_internal.hpp"
+#include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
@@ -77,7 +79,7 @@ struct PosHash {
 bool empty_cell(BlockState s) { return s.is_air(); }
 
 // The cells the rays reach, in the order first reached.
-std::vector<BlockPos> reached(RuleContext& ctx, Vec3 center, float power) {
+std::vector<BlockPos> reached(RuleContext& ctx, Vec3 center, float power, bool flooded) {
     return ctx.random_draws([&](LevelRandom& random) {
         std::vector<BlockPos> out;
         std::unordered_set<BlockPos, PosHash> seen;
@@ -89,6 +91,9 @@ std::vector<BlockPos> reached(RuleContext& ctx, Vec3 center, float power) {
                     const double length = std::sqrt(dx * dx + dy * dy + dz * dz);
                     dx /= length, dy /= length, dz /= length;
                     float intensity = power * (0.7f + random.next_float() * 0.6f);
+                    // An anchor flooded at the source spends all the
+                    // ray's energy in that cell. Keep its random draw.
+                    if (flooded) continue;
                     double x = center.x, y = center.y, z = center.z;
                     while (intensity > 0.0f) {
                         const BlockPos p{static_cast<std::int32_t>(std::floor(x)), static_cast<std::int32_t>(std::floor(y)),
@@ -232,6 +237,53 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power) {
     }
 }
 
+struct Push {
+    contracts::PlayerKey key;
+    Vec3 impulse;
+};
+
+// Players are keyed independently of entities. Take a copy of the
+// presences before any lethal hit removes a victim from the live level.
+std::vector<Push> hurt_players(RuleContext& ctx, Vec3 center, double reach) {
+    std::vector<Push> pushes;
+    for (const auto& p : ctx.presences()) {
+        if (p.spectator) continue;
+        const auto at = p.position;
+        const double x = at.x - center.x, y = at.y - center.y, z = at.z - center.z;
+        const double range = std::sqrt(x * x + y * y + z * z) / reach;
+        if (range > 1) continue;
+        auto& inv = ctx.player(p.player);
+        auto& avatar = inv.avatar.value();
+        const auto pose = ctx.player_pose(p.player);
+        const double eye = y + (avatar.sleeping_at ? 0.2f : pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f);
+        const double length = std::sqrt(x * x + eye * eye + z * z);
+        if (length == 0) continue;
+        const auto box = avatar.sleeping_at ? physics::box_at(at, 0.2, 0.2) : player::body(at, pose);
+        const double impact = (1 - range) * exposure(ctx, center, box);
+        const auto attrs = player::attributes(inv, ctx.data());
+        const auto resistance = attributes::value(attrs[static_cast<unsigned>(attributes::Attribute::explosion_knockback_resistance)]);
+        const double speed = impact * (1 - resistance);
+        pushes.push_back({p.player, {x / length * speed, eye / length * speed, z / length * speed}});
+
+        // Difficulty scales the raw amount before armor, cooldown and
+        // absorption. Even a completely shielded target takes one point
+        // on normal, and receives an explicit zero impulse.
+        auto amount = static_cast<float>((impact * impact + impact) / 2.0 * 7.0 * reach + 1.0);
+        switch (ctx.difficulty()) {
+        case 0: continue;
+        case 1: amount = std::min(amount, amount * 0.5f + 1.0f); break;
+        case 3: amount *= 1.5f; break;
+        default: break;
+        }
+        const auto hit = player::hit(ctx, inv, avatar, Harm::bad_respawn_point, amount, false, 0, contracts::block_of(center));
+        if (hit.lethal) {
+            player_death(ctx, p.player, avatar);
+            ctx.remove_dead_player(p.player);
+        }
+    }
+    return pushes;
+}
+
 // A stack an explosion drops, merged with earlier ones of its kind.
 struct Drop {
     ItemStack stack;
@@ -250,13 +302,26 @@ void add_drop(std::vector<Drop>& drops, ItemStack stack, BlockPos pos) {
     }
     if (!stack.empty()) drops.push_back({std::move(stack), pos});
 }
-} // namespace
-
-void explode(RuleContext& ctx, Vec3 center, float power) {
-    ctx.record(TraceKind::explosion, contracts::block_of(center), contracts::double_bits(center.x), contracts::double_bits(center.y),
-               contracts::double_bits(center.z));
-    auto cells = reached(ctx, center, power);
+void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flooded) {
+    const auto cell = contracts::block_of(center);
+    const auto emit = [&] {
+        ctx.record(TraceKind::explosion, cell, contracts::double_bits(center.x), contracts::double_bits(center.y),
+                   contracts::double_bits(center.z));
+    };
+    if (!respawn) emit();
+    auto cells = reached(ctx, center, power, flooded);
     hurt_entities(ctx, center, power);
+    if (respawn) {
+        // Emit the damage before the explosion packet. Keep each
+        // recipient and velocity adjacent even when the hit killed them.
+        const auto pushes = hurt_players(ctx, center, 2.0 * power);
+        emit();
+        for (const auto& [key, v] : pushes) {
+            ctx.record(TraceKind::player_blast, cell, key.hi, key.lo);
+            ctx.record(TraceKind::player_impulse, cell, contracts::double_bits(v.x), contracts::double_bits(v.y),
+                       contracts::double_bits(v.z));
+        }
+    }
     cells = hash_order(cells, cells.size());
     ctx.random_draws([&](LevelRandom& random) {
         for (auto i = static_cast<std::int32_t>(cells.size()); i > 1; --i)
@@ -279,6 +344,19 @@ void explode(RuleContext& ctx, Vec3 center, float power) {
         set_block(ctx, p, blocks::air());
     }
     for (auto& d : drops) pop_resource(ctx, d.pos, std::move(d.stack));
+    if (respawn) {
+        for (const auto p : cells)
+            if (!ctx.random_int(3)) ignite_blast_cell(ctx, p);
+    }
+}
+} // namespace
+
+void explode(RuleContext& ctx, Vec3 center, float power) {
+    detonate(ctx, center, power, false, false);
+}
+
+void explode_respawn_block(RuleContext& ctx, BlockPos source, bool flooded) {
+    detonate(ctx, {source.x + 0.5, source.y + 0.5, source.z + 0.5}, 5.f, true, flooded);
 }
 
 } // namespace circuit::gameplay::detail

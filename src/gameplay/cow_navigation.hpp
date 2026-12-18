@@ -45,6 +45,17 @@ coast_cow(const GroundView&, CowMotion, contracts::AnimalSpecies species = contr
 walk_toward_cow(const GroundView&, CowMotion, const CowHeading&, WalkingInput, bool follow = true,
                 contracts::AnimalSpecies species = contracts::AnimalSpecies::cow);
 
+// Measured grass steps for adult wheat followers. Level ground
+// remains the only supported food route for other species.
+[[nodiscard]] constexpr int food_step_height(contracts::AnimalSpecies species) noexcept {
+    return species == contracts::AnimalSpecies::cow || species == contracts::AnimalSpecies::sheep ? 1 : 0;
+}
+
+// The route must reach a loaded standing cell. A removed player's last
+// waypoint can finish its current leg before the next sensor decision.
+[[nodiscard]] std::expected<CowMotion, NavigationError>
+follow_food(const GroundView&, CowMotion, contracts::Vec3 target, WalkingInput, contracts::AnimalSpecies);
+
 // A proposal for one mobile adult and its ordered peers on level terrain.
 // Commit movement, timer changes and any birth together after checking the
 // destination and reserving identities. An empty path leaves base movement

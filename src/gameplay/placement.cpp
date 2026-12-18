@@ -2,6 +2,7 @@
 // Blocks that items place, as the server's placement used them since M4,
 // oriented by the player and the clicked face.
 #include "internal.hpp"
+#include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -211,6 +212,16 @@ bool player_has_room(const PlayerInventory& inv, ItemStack stack, std::uint8_t s
 }
 
 } // namespace circuit::gameplay::detail
+
+namespace circuit::gameplay::player {
+contracts::ItemStack insert(PlayerInventory& inv, contracts::ItemStack stack, std::uint8_t selected) {
+    if (selected < contracts::hotbar_first || selected >= contracts::offhand_slot ||
+        stack.empty() || !items::valid(stack.item) || stack.count > items::max_stack(stack) ||
+        stack.damage > items::max_damage(stack) || (stack.damage && stack.count != 1))
+        return stack;
+    return detail::add_unrecorded(inv, stack, selected);
+}
+} // namespace circuit::gameplay::player
 
 // ---- building blocks without rules of their own ----
 //

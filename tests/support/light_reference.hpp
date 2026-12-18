@@ -12,19 +12,21 @@
 
 // Light computed from scratch, for checking the incremental light field:
 // every cell of the given columns from `min_y` to `top`, with every emitter
-// and the sky above `top` as sources. Exact for the whole world height when
+// and, if enabled, the sky above `top` as sources. Exact for the whole world height when
 // the cells above `top` are air and no emitter is within 15 of it.
 namespace circuit::test {
 
 class ReferenceLight {
 public:
-    ReferenceLight(const gameplay::LightWorld& world, std::set<contracts::ChunkPos> columns, std::int32_t min_y, std::int32_t top)
+    ReferenceLight(const gameplay::LightWorld& world, std::set<contracts::ChunkPos> columns, std::int32_t min_y,
+                   std::int32_t top, bool skylight = true)
         : columns_(std::move(columns)), min_y_(min_y), top_(top) {
         const auto cells = static_cast<std::size_t>(256 * (top - min_y + 1));
         for (const auto c : columns_)
             for (auto& kind : levels_) kind[contracts::pack_chunk(c)].assign(cells, 0);
         using gameplay::LightKind;
         for (const auto kind : {LightKind::block, LightKind::sky}) {
+            if (kind == LightKind::sky && !skylight) continue;
             std::array<std::vector<contracts::BlockPos>, 16> buckets;
             for (const auto c : columns_)
                 for (auto y = min_y_; y <= top_; ++y)

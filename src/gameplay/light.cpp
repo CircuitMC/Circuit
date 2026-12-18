@@ -117,6 +117,7 @@ struct LightField::Impl {
 
     std::int32_t min_y;
     std::int32_t height;
+    bool skylight;
     std::unordered_map<std::uint64_t, Column> columns;
     std::vector<std::pair<std::uint64_t, std::int32_t>> changed; // sections marked `changed`
 
@@ -202,7 +203,7 @@ struct LightField::Impl {
     // light) or the sky above the world.
     std::uint8_t own(LightKind k, BlockPos p, const LightInfo& info) const {
         if (k == LightKind::block) return info.emission;
-        if (p.y == top()) return light_passed(k, 15, LightInfo{}, info, Direction::down);
+        if (skylight && p.y == top()) return light_passed(k, 15, LightInfo{}, info, Direction::down);
         return 0;
     }
 
@@ -272,9 +273,10 @@ struct LightField::Impl {
     }
 };
 
-LightField::LightField(std::int32_t min_y, std::int32_t height) : impl_(std::make_unique<Impl>()) {
+LightField::LightField(std::int32_t min_y, std::int32_t height, bool skylight) : impl_(std::make_unique<Impl>()) {
     impl_->min_y = min_y;
     impl_->height = height;
+    impl_->skylight = skylight;
 }
 LightField::LightField(LightField&&) noexcept = default;
 LightField& LightField::operator=(LightField&&) noexcept = default;
@@ -320,49 +322,51 @@ void LightField::load(ChunkPos chunk, const LightWorld& world) {
     column.sections.resize(static_cast<std::size_t>(m.height / 16));
     const auto x0 = chunk.x * 16, z0 = chunk.z * 16;
     std::vector<BlockPos> block_seeds, sky_seeds;
-    // Sky light straight down from above the world, section by section, and
-    // the lowest cell each column of cells keeps it to.
-    std::array<std::int32_t, 256> lowest;
-    lowest.fill(m.top() + 1);
-    std::array<LightInfo, 256> above{};
-    std::array<bool, 256> open;
-    open.fill(true);
-    for (auto s = static_cast<std::int32_t>(column.sections.size()) - 1; s >= 0; --s) {
-        const auto base = m.min_y + s * 16;
-        const bool all_open = std::ranges::all_of(open, [](bool o) { return o; })
-                           && std::ranges::all_of(above, [](const LightInfo& i) { return i.shape == 0; });
-        if (all_open && world.empty(chunk, s)) {
-            column.sections[static_cast<std::size_t>(s)].uniform[static_cast<std::size_t>(LightKind::sky)] = 15;
-            lowest.fill(base);
-            above.fill(LightInfo{});
-            continue;
-        }
-        for (auto y = base + 15; y >= base; --y)
-            for (std::size_t i = 0; i < 256; ++i) {
-                if (!open[i]) continue;
-                const BlockPos p{x0 + static_cast<std::int32_t>(i & 15), y, z0 + static_cast<std::int32_t>(i >> 4)};
-                const auto info = light_info(world.block(p));
-                if (light_passed(LightKind::sky, 15, above[i], info, Direction::down) != 15) {
-                    open[i] = false;
-                    continue;
-                }
-                m.set(LightKind::sky, p, 15);
-                above[i] = info;
-                lowest[i] = y;
+    if (m.skylight) {
+        // Sky light straight down from above the world, section by section, and
+        // the lowest cell each column of cells keeps it to.
+        std::array<std::int32_t, 256> lowest;
+        lowest.fill(m.top() + 1);
+        std::array<LightInfo, 256> above{};
+        std::array<bool, 256> open;
+        open.fill(true);
+        for (auto s = static_cast<std::int32_t>(column.sections.size()) - 1; s >= 0; --s) {
+            const auto base = m.min_y + s * 16;
+            const bool all_open = std::ranges::all_of(open, [](bool o) { return o; })
+                               && std::ranges::all_of(above, [](const LightInfo& i) { return i.shape == 0; });
+            if (all_open && world.empty(chunk, s)) {
+                column.sections[static_cast<std::size_t>(s)].uniform[static_cast<std::size_t>(LightKind::sky)] = 15;
+                lowest.fill(base);
+                above.fill(LightInfo{});
+                continue;
             }
-    }
-    for (std::size_t i = 0; i < 256; ++i)
-        if (lowest[i] <= m.top()) sky_seeds.push_back({x0 + static_cast<std::int32_t>(i & 15), lowest[i], z0 + static_cast<std::int32_t>(i >> 4)});
-    // Sky light spreads sideways from where one column of cells keeps it lower
-    // than its neighbor.
-    for (int i = 0; i < 256; ++i) {
-        const int x = i & 15, z = i >> 4;
-        auto reach = lowest[static_cast<std::size_t>(i)];
-        for (const auto& [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-            if (x + dx < 0 || x + dx > 15 || z + dz < 0 || z + dz > 15) continue;
-            reach = std::max(reach, lowest[static_cast<std::size_t>((z + dz) * 16 + x + dx)]);
+            for (auto y = base + 15; y >= base; --y)
+                for (std::size_t i = 0; i < 256; ++i) {
+                    if (!open[i]) continue;
+                    const BlockPos p{x0 + static_cast<std::int32_t>(i & 15), y, z0 + static_cast<std::int32_t>(i >> 4)};
+                    const auto info = light_info(world.block(p));
+                    if (light_passed(LightKind::sky, 15, above[i], info, Direction::down) != 15) {
+                        open[i] = false;
+                        continue;
+                    }
+                    m.set(LightKind::sky, p, 15);
+                    above[i] = info;
+                    lowest[i] = y;
+                }
         }
-        for (auto y = lowest[static_cast<std::size_t>(i)]; y < reach; ++y) sky_seeds.push_back({x0 + x, y, z0 + z});
+        for (std::size_t i = 0; i < 256; ++i)
+            if (lowest[i] <= m.top()) sky_seeds.push_back({x0 + static_cast<std::int32_t>(i & 15), lowest[i], z0 + static_cast<std::int32_t>(i >> 4)});
+        // Sky light spreads sideways from where one column of cells keeps it lower
+        // than its neighbor.
+        for (int i = 0; i < 256; ++i) {
+            const int x = i & 15, z = i >> 4;
+            auto reach = lowest[static_cast<std::size_t>(i)];
+            for (const auto& [dx, dz] : {std::pair{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                if (x + dx < 0 || x + dx > 15 || z + dz < 0 || z + dz > 15) continue;
+                reach = std::max(reach, lowest[static_cast<std::size_t>((z + dz) * 16 + x + dx)]);
+            }
+            for (auto y = lowest[static_cast<std::size_t>(i)]; y < reach; ++y) sky_seeds.push_back({x0 + x, y, z0 + z});
+        }
     }
     // Emitters.
     for (std::int32_t s = 0; s < static_cast<std::int32_t>(column.sections.size()); ++s) {
@@ -395,7 +399,7 @@ void LightField::load(ChunkPos chunk, const LightWorld& world) {
             }
         }
     m.increase(LightKind::block, block_seeds, world);
-    m.increase(LightKind::sky, sky_seeds, world);
+    if (m.skylight) m.increase(LightKind::sky, sky_seeds, world);
     // Sections whose cells all have one level keep only that level.
     for (auto& section : column.sections)
         for (std::size_t n = 0; n < 2; ++n)
@@ -468,7 +472,7 @@ void LightField::change(BlockPos pos, BlockState before, const LightWorld& world
         // Sky light does not depend on emission; a cell that only emits more
         // only raises light.
         const bool passes_same = was.dampening == now.dampening && was.shape == now.shape;
-        if (kind == LightKind::sky && passes_same) continue;
+        if (kind == LightKind::sky && (!m.skylight || passes_same)) continue;
         if (kind == LightKind::block && passes_same && now.emission > was.emission) {
             m.increase(kind, {pos}, world);
             continue;
