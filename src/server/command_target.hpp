@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <vector>
 
 namespace circuit::server {
 
@@ -27,4 +28,9 @@ struct CommandPlayer {
 // single target just because only one player happens to be connected.
 [[nodiscard]] std::optional<contracts::PlayerKey> select_command_player(
     std::string_view token, contracts::PlayerKey sender, std::span<const CommandPlayer> players);
+// Resolve a recipient set for commands which permit multiple players.
+// Unbounded groups are returned in roster order. Empty means no delivery.
+[[nodiscard]] std::vector<contracts::PlayerKey> select_command_audience(
+    std::string_view token, contracts::PlayerKey sender, std::span<const CommandPlayer> players);
+
 } // namespace circuit::server

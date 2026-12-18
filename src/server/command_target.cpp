@@ -35,15 +35,15 @@ struct Selector {
     std::string_view name;
     std::optional<std::int32_t> mode;
     std::optional<Distance> distance;
-    bool invert_name{}, invert_mode{}, self{};
+    bool invert_name{}, invert_mode{}, self{}, limited{};
 
-    bool parse(std::string_view token) {
+    bool parse(std::string_view token, bool allow_group = false) {
         if (token.size() < 5 || token[2] != '[' || token.back() != ']') return false;
         self = token[1] == 's';
         const bool nearest_player = token[1] == 'p';
         if (nearest_player) sort = Sort::nearest;
         else if (!self && token[1] != 'a') return false;
-        bool ordered = false, limited = false;
+        bool ordered = false;
         token.remove_prefix(3);
         token.remove_suffix(1);
         for (;;) {
@@ -80,9 +80,29 @@ struct Selector {
             if (comma == token.npos) break;
             token.remove_prefix(comma + 1);
         }
-        return self || limited || nearest_player;
+        return self || limited || nearest_player || allow_group;
     }
 };
+
+// Return false on an invalid distance even if an earlier match was usable.
+// A failed selection cannot be published to a partial audience.
+template<class Emit>
+bool each_candidate(const Selector& selector, const CommandPlayer& source,
+                    std::span<const CommandPlayer> players, Emit emit) {
+    for (const auto& player : players) {
+        if (selector.self && player.key != source.key) continue;
+        if (!selector.name.empty() && (player.name == selector.name) == selector.invert_name) continue;
+        if (selector.mode && (player.game_mode == *selector.mode) == selector.invert_mode) continue;
+        const auto dx = source.position.x - player.position.x;
+        const auto dy = source.position.y - player.position.y;
+        const auto dz = source.position.z - player.position.z;
+        const auto distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (!std::isfinite(distance)) return false;
+        if (selector.distance && (distance < selector.distance->low || distance > selector.distance->high)) continue;
+        emit(player.key, selector.sort == Sort::nearest ? distance : (selector.sort == Sort::furthest ? -distance : 0.));
+    }
+    return true;
+}
 } // namespace
 
 const CommandPlayer* command_player_named(std::string_view name, std::span<const CommandPlayer> players) {
@@ -108,25 +128,33 @@ std::optional<contracts::PlayerKey> select_command_player(
     if (!selector.parse(token)) return {};
     std::optional<contracts::PlayerKey> best;
     double score{};
-    for (const auto& player : players) {
-        if (selector.self && player.key != sender) continue;
-        if (!selector.name.empty() && (player.name == selector.name) == selector.invert_name) continue;
-        if (selector.mode && (player.game_mode == *selector.mode) == selector.invert_mode) continue;
-        const auto dx = source->position.x - player.position.x;
-        const auto dy = source->position.y - player.position.y;
-        const auto dz = source->position.z - player.position.z;
-        const auto distance = std::sqrt(dx * dx + dy * dy + dz * dz);
-        if (!std::isfinite(distance)) return {};
-        if (selector.distance && (distance < selector.distance->low || distance > selector.distance->high)) continue;
-        const auto rank = selector.sort == Sort::nearest ? distance : (selector.sort == Sort::furthest ? -distance : 0.);
+    const auto consider = [&](contracts::PlayerKey key, double rank) {
         // Arbitrary order and equal-distance ties use stable player UUIDs.
         // A connection slot or a reconnect must never decide the result.
-        if (!best || rank < score || (rank == score && player.key < *best)) {
-            best = player.key;
+        if (!best || rank < score || (rank == score && key < *best)) {
+            best = key;
             score = rank;
         }
-    }
+    };
+    if (!each_candidate(selector, *source, players, consider)) return {};
     return best;
+}
+
+std::vector<contracts::PlayerKey> select_command_audience(
+    std::string_view token, contracts::PlayerKey sender, std::span<const CommandPlayer> players) {
+    if (token.empty() || token.size() > 1024) return {};
+    Selector selector;
+    if (token.starts_with("@a[") && !selector.parse(token, true)) return {};
+    if (token != "@a" && (!token.starts_with("@a[") || selector.limited)) {
+        if (auto single = select_command_player(token, sender, players)) return {*single};
+        return {};
+    }
+    const auto source = std::ranges::find(players, sender, &CommandPlayer::key);
+    if (source == players.end() || !contracts::finite(source->position)) return {};
+    std::vector<contracts::PlayerKey> result;
+    result.reserve(players.size());
+    if (!each_candidate(selector, *source, players, [&](auto key, double) { result.push_back(key); })) return {};
+    return result;
 }
 
 } // namespace circuit::server
