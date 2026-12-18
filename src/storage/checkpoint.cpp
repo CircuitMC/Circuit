@@ -283,6 +283,8 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e) {
 }
 
 Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDump& level) {
+    for (const auto& entry : level.ticks)
+        if (entry.tick.registry_target) return std::unexpected("precise scheduled target is not enabled in checkpoints");
     for (const auto& [pos, be] : level.block_entities) {
         if (!be.valid_cooldown(format.base == detail::player_format)) return std::unexpected("invalid block entity cooldown");
         format.pending_hoppers |= be.cooldown < 0;
@@ -452,6 +454,7 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
 void encode_ticks(Writer& w, const gameplay::LevelDump& l) {
     w.varint(static_cast<std::int32_t>(l.ticks.size()));
     for (const auto& t : l.ticks) {
+        if (t.tick.registry_target) throw std::invalid_argument("precise scheduled target is not enabled in checkpoints");
         w.u8(static_cast<std::uint8_t>(t.list));
         pos(w, t.tick.pos);
         w.u8(static_cast<std::uint8_t>(t.tick.block)).varlong(static_cast<std::int64_t>(t.tick.due)).i8(t.tick.priority);

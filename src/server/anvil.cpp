@@ -734,6 +734,7 @@ public:
     }
 
     std::expected<ImportResult, std::string> run(const fs::path& source) {
+        if (options_.read_tick_targets) return std::unexpected("precise scheduled target import is not enabled");
         if (options_.entity_namespace == entity::Uuid{} ||
             (!options_.entity_namespace && !options_.reserved_players.empty()))
             return std::unexpected("missing world namespace for persistent entity import");
@@ -1483,15 +1484,29 @@ private:
         if (!fluid && *type == BlockType::other) {
             // Check the name before a stale tick can take the current block's
             // slot. All registry targets share one internal type at this cell.
-            auto [target, first] = registry_targets.try_emplace(pos, id);
-            if (first) {
-                // With the block gone, retain a single inert tick as before.
+            const bool leaves = id.ends_with("_leaves");
+            auto target = registry_targets.find(pos);
+            if (target == registry_targets.end()) {
                 if (const auto here = block_at(pos); here && here->is(BlockType::other))
-                    target->second = content_.block_name(*here);
+                    target = registry_targets.emplace(pos, content_.block_name(*here)).first;
+                else if (!leaves)
+                    // Preserve the single inert tick of older registry targets.
+                    // A leaf check needs the species at this cell to survive export.
+                    target = registry_targets.emplace(pos, id).first;
             }
-            if (target->second != id) {
+            if (target == registry_targets.end() || target->second != id) {
                 unsupported(std::format("stale scheduled tick of {}", id));
                 return {};
+            }
+            if (leaves) {
+                const auto priority = integer(t, "p");
+                if (!std::in_range<std::int32_t>(*delay) || *delay < -static_cast<std::int64_t>(time_) ||
+                    (t.find("p") && (!priority || !std::in_range<std::int8_t>(*priority))))
+                    return std::unexpected(std::format("{}: invalid scheduled leaf delay or priority", where));
+                if (tick_keys_.contains({static_cast<int>(contracts::TickList::block), pos, *type})) {
+                    unsupported(std::format("duplicate scheduled tick of {}", id));
+                    return {};
+                }
             }
         }
         const auto due = *delay < 0 ? static_cast<contracts::Tick>(std::max<std::int64_t>(0, static_cast<std::int64_t>(time_) + *delay))
@@ -1769,6 +1784,8 @@ public:
             if (!be.valid_cooldown(bundle_.rules && contracts::has_player_rules(bundle_.rules->id)) ||
                 (be.cooldown < 0 && !at(pos).is(BlockType::hopper)))
                 return std::unexpected("invalid block entity cooldown");
+        for (const auto& entry : state_.ticks)
+            if (entry.tick.registry_target) return std::unexpected("precise scheduled target is not enabled in Anvil");
         if (!state_.block_events.empty())
             return std::unexpected("the state has pending block events, which the Anvil format cannot hold; export between ticks");
         if (options_.forced_chunks.size() > ImportOptions{}.max_chunks)
@@ -2038,6 +2055,7 @@ private:
         }
         root.set("block_entities", std::move(bes));
         auto block_ticks = Tag::list(TagType::compound), fluid_ticks = Tag::list(TagType::compound);
+        std::set<BlockPos> leaf_ticks;
         for (const auto* t : ticks) {
             auto tag = Tag::compound();
             const bool fluid = t->list == contracts::TickList::fluid;
@@ -2050,8 +2068,25 @@ private:
             const bool lava = t->tick.block == BlockType::other && gameplay::is_lava(here);
             const bool source = lava ? gameplay::is_lava_source(here)
                                      : !here.is(BlockType::water) || (here.level() == 0 && !here.flag()); // a waterlogged block holds a source
-            tag.set("i", Tag::string(fluid ? (lava ? (source ? "minecraft:lava" : "minecraft:flowing_lava") : (source ? "minecraft:water" : "minecraft:flowing_water"))
-                                           : content_.block_name(here.type() == t->tick.block ? here : BlockState::of(t->tick.block))));
+            if (fluid) {
+                tag.set("i", Tag::string(lava ? (source ? "minecraft:lava" : "minecraft:flowing_lava")
+                                              : (source ? "minecraft:water" : "minecraft:flowing_water")));
+            } else {
+                const auto name = content_.block_name(here.type() == t->tick.block ? here : BlockState::of(t->tick.block));
+                if (name.ends_with("_leaves")) {
+                    const auto due = t->tick.due;
+                    if ((due > clock && due - clock > INT32_MAX) ||
+                        (due < clock && clock - due > static_cast<contracts::Tick>(INT32_MAX) + 1)) {
+                        ++refused_["scheduled leaf delay outside the signed Int range"];
+                        continue;
+                    }
+                    if (!leaf_ticks.insert(t->tick.pos).second) {
+                        ++refused_["duplicate scheduled leaf tick"];
+                        continue;
+                    }
+                }
+                tag.set("i", Tag::string(name));
+            }
             tag.set("p", Tag::int_(t->tick.priority));
             tag.set("t", Tag::int_(static_cast<std::int32_t>(t->tick.due - clock)));
             tag.set("x", Tag::int_(t->tick.pos.x));

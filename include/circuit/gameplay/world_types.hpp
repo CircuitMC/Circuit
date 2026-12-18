@@ -545,9 +545,24 @@ struct ScheduledTick {
     BlockType block{};
     Tick due{};
     std::int8_t priority{};
+    // The target block's default state in circuit-blocks-1. Zero retains
+    // the historical coarse key. Neither fluid nor typed ticks carry one.
+    std::uint32_t registry_target{};
     std::uint64_t suborder{}; // Level-wide counter value assigned in serial order.
+
+    constexpr ScheduledTick() = default;
+    constexpr ScheduledTick(BlockPos p, BlockType kind = {}, Tick when = {}, std::int8_t rank = {},
+                            std::uint64_t serial = {}, std::uint32_t target = {}) noexcept
+        : pos(p), block(kind), due(when), priority(rank), registry_target(target), suborder(serial) {}
     bool operator==(const ScheduledTick&) const = default;
 };
+
+// A registry tick names a block independently of its properties. The
+// scheduler captures the identity at admission, never on restore.
+[[nodiscard]] std::uint32_t registry_tick_target(BlockState state) noexcept;
+[[nodiscard]] bool matches_tick_target(const ScheduledTick& tick, BlockState state) noexcept;
+[[nodiscard]] bool valid_tick_target(const contracts::VersionBundle& bundle, TickList list, const ScheduledTick& tick);
+
 // Redstone torch turn-offs of one column, kept for their burnout (see
 // RuleContext::torch_turn_offs): where and when.
 using TurnOffs = std::vector<std::pair<BlockPos, Tick>>;
