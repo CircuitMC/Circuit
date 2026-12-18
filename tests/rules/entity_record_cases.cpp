@@ -35,6 +35,33 @@ Entity of(EntityKind kind) {
     return e;
 }
 
+CIRCUIT_TEST("an End return is distinct from entry, cooldown and every legacy item state") {
+    using circuit::contracts::DimensionId;
+    constexpr auto end = DimensionId::the_end;
+    constexpr auto surface = DimensionId::overworld;
+    static_assert(sizeof(ItemPortalState) == 8);
+    auto item = of(EntityKind::item);
+    item.item().portal = {false, 0, true};
+    const auto& back = item.item().portal;
+    require(back.valid() && back.waiting() && back.active() && back.accepts(end) && !back.accepts(surface) &&
+            !back.accepts(DimensionId::the_nether) && !entity_payload_fault(item), "return contact belongs in the End");
+    Entity copy;
+    require(copy.restore_fields(EntityKind::item, item.fields()) && copy.item() == item.item(), "return survives projection");
+    WorldDump state;
+    state.level(end).entities.push_back(item);
+    const auto key = digest(state);
+    for (const auto& other : {ItemPortalState{}, ItemPortalState{true, 0}, ItemPortalState{false, INT32_MAX}}) {
+        state.level(end).entities.front().item().portal = other;
+        require(key != digest(state), "a different next turn has a different digest");
+    }
+    for (const auto& invalid : {ItemPortalState{true, 0, true}, {false, 1, true}, {false, -1, true}}) {
+        auto bad = item.fields();
+        bad.item_portal = invalid;
+        require(!invalid.valid() && !copy.restore_fields(EntityKind::item, bad) && copy.item() == item.item(),
+                "bad return fields leave the original intact");
+    }
+}
+
 CIRCUIT_TEST("dropped item gravity is independent of its origin and portal state") {
     auto item = of(EntityKind::item);
     require(!item.gravity_free_item(), "ordinary stack");
@@ -155,7 +182,7 @@ CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat che
         const auto k = static_cast<EntityKind>(i);
         const auto& d = *entity_descriptor(k);
         auto e = of(k);
-        require(d.kind == k && d.payload_version == (k == EntityKind::item ? 5 : animal_species(k) ? 3 : 1) && d.tick && d.width > 0 && d.height > 0 &&
+        require(d.kind == k && d.payload_version == (k == EntityKind::item ? 6 : animal_species(k) ? 3 : 1) && d.tick && d.width > 0 && d.height > 0 &&
                 !d.wire_type.empty() && d.wire_type == entity_kind_name(k) && e.matches_kind(), "descriptor");
         Entity copy;
         copy.id = e.id;

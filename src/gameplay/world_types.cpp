@@ -232,6 +232,7 @@ std::string text(const Entity& e) {
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
     if (fields.command_summon) result += " command_summon";
     if (fields.item_no_gravity) result += " item_no_gravity";
+    if (fields.item_portal.returning) result += " portal_return";
     if (fields.item_portal.active())
         result += std::format(" portal_pending={} portal_cooldown={}", fields.item_portal.pending, fields.item_portal.cooldown);
     if (fields.animal) {
@@ -495,7 +496,10 @@ std::uint64_t digest(const WorldDump& d) {
                 // The second all-ones word cannot be a finite angle pair or an origin flag.
                 h.add(UINT64_MAX);
                 h.add(UINT64_MAX);
-                h.add((static_cast<std::uint64_t>(fields.item_portal.cooldown) << 1) | fields.item_portal.pending);
+                // Prior records used at most 32 bits. Retain those digest
+                // words and distinguish a return from the legacy direction.
+                h.add((static_cast<std::uint64_t>(fields.item_portal.returning) << 32) |
+                      (static_cast<std::uint64_t>(fields.item_portal.cooldown) << 1) | fields.item_portal.pending);
             }
             if (fields.animal) {
                 const auto& t = fields.animal->timers;

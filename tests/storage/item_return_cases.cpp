@@ -1,0 +1,215 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/storage/columns.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include "memory_fs.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/protocol/codec.hpp>
+#include <circuit/storage/world_directory.hpp>
+#include <set>
+#include <stdexcept>
+
+namespace {
+using namespace circuit::test;
+namespace storage = circuit::storage;
+namespace protocol = circuit::protocol;
+using namespace storage::detail;
+using storage::Checkpoint;
+constexpr auto ow = DimensionId::overworld;
+constexpr auto end_level = DimensionId::the_end;
+constexpr auto releases = {"java-1.21.4", "java-1.21.8"};
+constexpr circuit::entity::Uuid ns{13, 75};
+constexpr ChunkKey left{end_level, {}}, right{end_level, {1, 0}};
+const Path root = "/return";
+
+Checkpoint sample(const char* id) {
+    Checkpoint c{id, std::string(portal_rules), 29, {}, {}};
+    c.state.entity_namespace = ns;
+    c.state.next_entity_id = 1;
+    auto& l = c.state.level(end_level);
+    for (auto pos : {left.pos, right.pos}) l.chunks.push_back({pos, 1, ChunkLevel::unloaded, 34, 34});
+    for (double x : {1.25, 3.5, 16.25}) {
+        auto& e = l.entities.emplace_back();
+        e.position = {x, 42, 1};
+        e.id = {c.state.next_entity_id++};
+        e.uuid = {11, e.id.value};
+        e.item().stack = {items::stone, 3};
+    }
+    l.entities.back().item().portal.cooldown = 299;
+    return c;
+}
+
+protocol::Bytes reseal(protocol::Bytes bytes) {
+    bytes.resize(bytes.size() - 32);
+    const auto hex = storage::sha256_hex(bytes);
+    for (std::size_t i = 0; i < hex.size(); i += 2)
+        bytes.push_back(std::byte(std::stoi(hex.substr(i, 2), nullptr, 16)));
+    return bytes;
+}
+
+CIRCUIT_TEST("item return is separate from entry and cooldown in checkpoints with or without gravity") {
+    for (auto id : releases) {
+        auto c = sample(id);
+        auto& item = c.state.level(end_level).entities.front().item();
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        std::vector<std::vector<storage::ColumnSections>> sections(1);
+        sections.front().resize(2);
+        for (bool gravity_free : {false, true}) {
+            item.no_gravity = gravity_free;
+            const auto old = storage::encode_checkpoint(c);
+            const auto prior = digest(c.state);
+            require(old.at(11) == (gravity_free ? std::byte{64} : std::byte{62}), "unchanged older marker");
+            auto original = saving_format(c).value();
+            auto unused = original;
+            unused.item_return = true;
+            require(!storage::decode_checkpoint(encode_header(c, unused)), "no unused return marker");
+            item.portal.returning = true;
+            const auto bytes = storage::encode_checkpoint(c);
+            require(bytes.at(11) == std::byte{65} && bytes.at(15) == old.at(11) &&
+                    bytes == storage::encode_checkpoint(c, sections, bundle, nullptr), "same packed and listed layout");
+            auto got = storage::decode_checkpoint(bytes).value();
+            require(got == c && storage::encode_checkpoint(got) == bytes && digest(c.state) != prior &&
+                    digest(got.state) == digest(c.state), "identity, return and cooldown survive together");
+            bool refused{};
+            try { (void)encode_header(c, original); }
+            catch (const std::invalid_argument&) { refused = true; }
+            require(refused, "a marked return cannot disappear from the older item layout");
+            item.portal.returning = false;
+            require(storage::encode_checkpoint(c) == old && digest(c.state) == prior, "canonical old bytes restored");
+        }
+        auto& home = c.state.level(ow);
+        home.chunks.push_back({{}, 1, ChunkLevel::unloaded, 34, 34});
+        auto& cow = home.entities.emplace_back(EntityKind::cow);
+        cow.id = {c.state.next_entity_id++};
+        cow.uuid = {21, cow.id.value};
+        cow.seeded = true;
+        cow.animal().activity.origin = circuit::gameplay::animal::CowOrigin::controlled;
+        cow.animal().no_gravity = true;
+        auto& entry = home.entities.emplace_back();
+        entry.id = {c.state.next_entity_id++};
+        entry.uuid = {21, entry.id.value};
+        entry.item().stack = {items::stone, 1};
+        entry.item().portal.pending = true;
+        c.state.level(end_level).entities.front().item().portal.returning = true;
+        const auto mixed = storage::encode_checkpoint(c);
+        require(mixed.at(11) == std::byte{65} && mixed.at(15) == std::byte{64} &&
+                mixed.at(19) == std::byte{63} && mixed.at(23) == std::byte{62} &&
+                storage::decode_checkpoint(mixed) == c, "both directions, a cooldown and an active cow");
+    }
+}
+
+CIRCUIT_TEST("item return requires a valid portal state in a generated End column of a v15 world") {
+    for (auto id : releases) {
+        auto c = sample(id);
+        c.state.level(end_level).entities.front().item().portal.returning = true;
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto reject = [&](auto mutate) {
+            auto changed = c;
+            mutate(changed, changed.state.level(end_level));
+            require(!saving_format(changed), "illegal source cannot be saved");
+        };
+        reject([](auto& w, auto&) { w.rules_id = player_rules; });
+        reject([](auto& w, auto&) { w.state.entity_namespace.reset(); });
+        reject([](auto&, auto& l) { l.dimension = ow; });
+        reject([](auto&, auto& l) { l.dimension = DimensionId::the_nether; });
+        reject([](auto&, auto& l) { l.entities.front().item().portal.pending = true; });
+        reject([](auto&, auto& l) { l.entities.front().item().portal.cooldown = 1; });
+        reject([](auto&, auto& l) { l.entities.front().item().portal.cooldown = -1; });
+        reject([](auto&, auto& l) { l.entities.front().position.x = -0.25; });
+        reject([](auto&, auto& l) { l.entities.front().uuid = {}; });
+        const auto sealed_error = [&](protocol::Bytes changed) {
+            bool unsupported{};
+            require(!decode_header(reseal(std::move(changed)), {}, true, &unsupported) && unsupported,
+                    "a sealed but unsupported return cannot fall back to an earlier generation");
+        };
+        auto legacy = bytes;
+        auto version = std::ranges::search(legacy, protocol::as_bytes(portal_rules));
+        require(!version.empty(), "v15 rule ID");
+        version.end()[-1] = std::byte{'4'};
+        sealed_error(legacy);
+        auto no_portal = bytes;
+        no_portal.erase(no_portal.begin() + 12, no_portal.begin() + 16);
+        sealed_error(no_portal);
+        auto duplicate = bytes;
+        duplicate.insert(duplicate.begin() + 8, bytes.begin() + 8, bytes.begin() + 12);
+        sealed_error(duplicate);
+    }
+}
+
+CIRCUIT_TEST("item return appends one strict flag per drop without reinterpreting historical pending bits") {
+    for (auto id : releases) {
+        auto c = sample(id);
+        auto& l = c.state.level(end_level);
+        l.chunks.pop_back();
+        l.entities.pop_back();
+        l.entities.front().item().portal.cooldown = 1;
+        auto& item = l.entities.back().item();
+        const auto old = encode_column(l, 55);
+        require(old.at(11) == std::byte{62} && decode_column(old, left, 55) == l, "unmodified cooldown column");
+        auto wrong_entry = old;
+        const auto ticks = std::ranges::search(wrong_entry, protocol::as_bytes("ticks"));
+        require(ticks.begin() - wrong_entry.begin() >= 6 && !ticks.empty(), "field after the old item list");
+        ticks.begin()[-6] = std::byte{1};
+        require(!decode_column(wrong_entry, left, 55), "an older pending bit in the End remains invalid");
+        item.portal.returning = true;
+        const auto bytes = encode_column(l, 55);
+        require(bytes.size() == old.size() + 6 && bytes.at(11) == std::byte{65} && bytes.at(15) == std::byte{62} &&
+                bytes.at(19) == std::byte{55} && decode_column(bytes, left, 55) == l, "two extra flags and one marker");
+        const auto after = std::ranges::search(bytes, protocol::as_bytes("ticks"));
+        require(!after.empty() && after.begin() - bytes.begin() >= 7 && after.begin()[-2] == std::byte{1},
+                "one return flag after cooldown");
+        const auto change = [&](std::ptrdiff_t back, int value) {
+            auto altered = bytes;
+            altered.at(static_cast<std::size_t>(after.begin() - bytes.begin() - back)) = std::byte(value);
+            return decode_column(altered, left, 55);
+        };
+        require(!change(2, 0) && !change(2, 2) && !change(2, 255) && !change(7, 1) &&
+                !change(3, 1) && !change(6, 128), "unused, nonboolean, two contacts, positive or negative cooldown");
+        auto misplaced = bytes;
+        misplaced.at(20) = static_cast<std::byte>(ow);
+        require(!decode_column(misplaced, {ow, {}}, 55), "return at the wrong source");
+        auto hidden = bytes;
+        hidden.erase(hidden.begin() + 8, hidden.begin() + 12);
+        require(!decode_column(hidden, left, 55), "unmarked payload");
+        item.portal.returning = false;
+        require(encode_column(l, 55) == old, "unchanged old column");
+    }
+}
+
+CIRCUIT_TEST("a cold item return affects only its own column and survives generation assembly") {
+    for (auto id : releases) {
+        auto c = sample(id);
+        MemoryFilesystem fs;
+        std::set<std::string> damaged;
+        const std::set<ChunkKey> none, touched{left};
+        const auto stage = [&](const ColumnIndex& old, const std::set<ChunkKey>* dirty) {
+            return stage_columns(fs, root, 1, c, old, dirty, damaged).value();
+        };
+        const auto check = [&](const storage::detail::Generation& generation, bool stale = false) {
+            bool unsupported{};
+            ColumnIndex index;
+            const auto got = load_columns(fs, root, 1, generation.bytes, 55, index, unsupported, damaged);
+            if (stale) {
+                require(!got && unsupported && got.error().contains("item return marker"), "sealed stale generation");
+            } else {
+                require(got && !unsupported && index == generation.columns && *got == c, "all item fields and identities");
+            }
+        };
+        const auto first = stage({}, nullptr);
+        check(first);
+        auto& item = c.state.level(end_level).entities.front().item();
+        item.portal.returning = true;
+        check(stage(first.columns, &none), true);
+        const auto current = stage(first.columns, &touched);
+        check(current);
+        require(first.columns.at(left) != current.columns.at(left) && first.columns.at(right) == current.columns.at(right),
+                "the other cooldown is unchanged");
+        check(stage(current.columns, &none));
+        item.portal.returning = false;
+        check(stage(current.columns, &none), true);
+        const auto final = stage(current.columns, &touched);
+        check(final);
+        require(final.columns == first.columns && final.bytes == first.bytes, "old layout after the last return");
+    }
+}
+} // namespace

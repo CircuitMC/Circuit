@@ -195,12 +195,25 @@ struct ItemRotation {
     }
 };
 
-// Pending represents an accepted contact, independent of the block now at the source.
+// A contact is accepted for the next eligible entity turn, independently
+// of the block then at the source. Keep the two flags in the same word.
 struct ItemPortalState {
-    bool pending{};
+    bool pending{}, returning{};
     std::int32_t cooldown{};
-    [[nodiscard]] bool active() const noexcept { return pending || cooldown != 0; }
-    [[nodiscard]] bool valid() const noexcept { return cooldown >= 0 && (!pending || cooldown == 0); }
+
+    constexpr ItemPortalState() noexcept = default;
+    constexpr ItemPortalState(bool enter, std::int32_t ticks = 0, bool leave = false) noexcept
+        : pending(enter), returning(leave), cooldown(ticks) {}
+    [[nodiscard]] bool waiting() const noexcept { return pending || returning; }
+    [[nodiscard]] bool active() const noexcept { return waiting() || cooldown != 0; }
+    [[nodiscard]] bool valid() const noexcept {
+        return !(pending && returning) && (waiting() ? cooldown == 0 : cooldown >= 0);
+    }
+    [[nodiscard]] bool accepts(contracts::DimensionId level) const noexcept {
+        if (!active()) return true;
+        if (level == contracts::DimensionId::overworld) return !returning;
+        return level == contracts::DimensionId::the_end && !pending;
+    }
     bool operator==(const ItemPortalState&) const = default;
 };
 
