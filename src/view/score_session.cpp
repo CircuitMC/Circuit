@@ -69,7 +69,9 @@ void Sessions::read_hud(Peer sender, HudQuery query, net::Outbox& out) {
 
 void Sessions::reply_hud(Peer sender, const HudQuery& query, net::Outbox& out) {
     if (const auto* score = std::get_if<server::ScoreQuery>(&query)) return score_read(sender, out, *score);
-    if (sender && players_.contains(*sender)) bar_matches(*sender, std::get<BarCompletion>(query), out);
+    if (!sender || !players_.contains(*sender)) return;
+    if (const auto* read = std::get_if<BossRead>(&query)) return bar_read(*sender, *read, out);
+    bar_matches(*sender, std::get<BarCompletion>(query), out);
 }
 
 void Sessions::console_score(std::string_view command, net::Outbox& out) {

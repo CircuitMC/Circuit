@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "bossbar.hpp"
 #include "entities.hpp"
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
@@ -22,7 +23,7 @@ namespace circuit::view {
 
 struct AvatarView;
 namespace ignition { struct Groups; }
-enum class HudCommands { disabled, basic, with_completions };
+enum class HudCommands { disabled, basic, with_completions, with_queries };
 [[nodiscard]] net::Bytes local_command_tree(const contracts::VersionBundle& bundle,
                                             std::optional<std::uint8_t> difficulty = {}, bool include_seed = false,
                                             bool include_targets = false, bool include_scores = false,
@@ -193,8 +194,9 @@ private:
     struct BarCompletion {
         std::int32_t transaction, start;
         std::string prefix;
+        enum class Domain { ids, get_fields, set_fields } domain{Domain::ids};
     };
-    using HudQuery = std::variant<server::ScoreQuery, BarCompletion>;
+    using HudQuery = std::variant<server::ScoreQuery, BarCompletion, BossRead>;
     void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&);
     void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&);
     void complete_command(net::ConnId, const server::Wire::Completion&, net::Outbox&);
@@ -203,6 +205,7 @@ private:
     [[nodiscard]] protocol::Uuid bar_display(const std::string& key);
     void bar_join(const Player&, net::Outbox&);
     void bar_command(const Player&, std::string_view, net::Outbox&);
+    void bar_read(net::ConnId, const BossRead&, net::Outbox&) const;
     void bar_commit(const runtime::BossUpdate&, net::Outbox&);
     void publish_hud(const runtime::Engine&, net::Outbox&, bool advanced);
     void score_reply(std::optional<net::ConnId>, net::Outbox&, std::string text, bool error = false) const;
@@ -247,12 +250,16 @@ private:
             contracts::BlockPos position;
             std::uint8_t distance;
             bool spectator, absent, hidden;
+            double x, z;
             bool operator==(const State&) const = default;
         };
         contracts::BlockPos position{};
         bool spectator{}, absent{}, concealed{}, relocated{};
         std::optional<State> previous;
-        std::map<net::ConnId, contracts::BlockPos> visible;
+        bool distant{};
+        contracts::Vec3 feet{};
+        using Marker = std::variant<contracts::BlockPos, contracts::ChunkPos, float>;
+        std::map<net::ConnId, Marker> visible;
         void sample(const gameplay::PlayerInventory&, bool teleport);
         [[nodiscard]] State state(const Player&) const;
         [[nodiscard]] bool camera_changed(const State&) const;

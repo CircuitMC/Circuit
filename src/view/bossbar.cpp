@@ -3,6 +3,7 @@
 #include "command_feedback.hpp"
 #include "title.hpp"
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <iterator>
 #include <stdexcept>
@@ -80,15 +81,129 @@ Tag label(std::string_view id, const BossBar& bar, bool modern) {
     result.set("translate", Tag::string("chat.square_brackets"));
     return result;
 }
+
+bool accessible(bool permitted, int protocol, std::string_view text) {
+    return permitted && (protocol == 769 || protocol == 772) && text.size() <= 1024 &&
+           !illegal_chat_text(text) && text.starts_with("bossbar ");
+}
+
+std::string qualify(std::string_view id) {
+    return id.contains(':') ? std::string(id) : "minecraft:" + std::string(id);
+}
+
+void number(Tag& args, std::int32_t value) {
+    auto part = Tag::compound();
+    part.set("", Tag::int_(value));
+    args.push(std::move(part));
+}
+
+void counted(Tag& args, std::size_t count, auto item) {
+    if (count == 0) return;
+    number(args, static_cast<std::int32_t>(count));
+    if (count == 1) {
+        args.push(item(0));
+        return;
+    }
+    auto list = Tag::compound();
+    auto children = Tag::list(TagType::compound);
+    for (std::size_t i = 0; i < count; ++i) {
+        if (i) {
+            auto separator = Tag::compound();
+            separator.set("color", Tag::string("gray"));
+            separator.set("text", Tag::string(", "));
+            children.push(std::move(separator));
+        }
+        children.push(item(i));
+    }
+    list.set("extra", std::move(children));
+    list.set("text", Tag::string(""));
+    args.push(std::move(list));
+}
+
+Tag message(std::string key, Tag args) {
+    auto result = Tag::compound();
+    if (!args.items().empty()) result.set("with", std::move(args));
+    result.set("translate", Tag::string(std::move(key)));
+    return result;
+}
+
+Tag unknown(std::string_view id, bool modern) {
+    return diagnostic({}, {translated("commands.bossbar.unknown", strings({id}))}, modern).message;
+}
 } // namespace
+
+std::expected<BossRead, CommandError> boss_read(bool permitted, int protocol, std::string_view text) {
+    if (!accessible(permitted, protocol, text))
+        return std::unexpected(CommandError{translated("command.unknown.command"), 0});
+    const auto reject = [](std::size_t cursor) {
+        return std::unexpected(CommandError{translated("command.unknown.argument"), cursor});
+    };
+    using enum BossRead::Field;
+    if (text == "bossbar list") return BossRead{list, {}};
+    constexpr std::string_view prefix = "bossbar get ";
+    if (!text.starts_with(prefix)) return reject(8);
+    const auto split = text.find(' ', prefix.size());
+    if (split == text.npos) return reject(text.size());
+    auto id = qualify(text.substr(prefix.size(), split - prefix.size()));
+    if (!contracts::valid_boss_id(id)) return reject(prefix.size());
+    const auto field = text.substr(split + 1);
+    if (field == "value") return BossRead{value, std::move(id)};
+    if (field == "max") return BossRead{maximum, std::move(id)};
+    if (field == "visible") return BossRead{visible, std::move(id)};
+    if (field == "players") return BossRead{players, std::move(id)};
+    return reject(split + 1);
+}
+
+Tag boss_query(const BossRead& read, const gameplay::BossBars& bars, const gameplay::BossOrder& order,
+               bool modern, std::span<const Tag> online) {
+    using enum BossRead::Field;
+    auto args = Tag::list(TagType::compound);
+    if (!online.empty() && read.field != players) throw std::logic_error("unexpected boss bar audience");
+    if (read.field == list) {
+        std::array<std::string_view, gameplay::BossBars::max_bars> keys;
+        std::array<const BossBar*, gameplay::BossBars::max_bars> items;
+        std::size_t count{};
+        for (const auto& [id, bar] : bars.entries()) {
+            keys[count] = id;
+            items[count++] = &bar;
+        }
+        if (!read.id.empty() || !order.valid(std::span(keys).first(count)))
+            throw std::logic_error("invalid boss bar order");
+        counted(args, count, [&](std::size_t i) {
+            const auto rank = order.ranks[i];
+            return label(keys[rank], *items[rank], modern);
+        });
+        return message(count ? "commands.bossbar.list.bars.some" : "commands.bossbar.list.bars.none", std::move(args));
+    }
+    const auto* bar = bars.find(read.id);
+    if (!bar) return unknown(read.id, modern);
+    args.push(label(read.id, *bar, modern));
+    switch (read.field) {
+    case value:
+        number(args, bar->value);
+        return message("commands.bossbar.get.value", std::move(args));
+    case maximum:
+        number(args, bar->maximum);
+        return message("commands.bossbar.get.max", std::move(args));
+    case visible:
+        return message(bar->visible ? "commands.bossbar.get.visible.visible" : "commands.bossbar.get.visible.hidden",
+                       std::move(args));
+    case players:
+        if (online.size() > bar->players.size()) throw std::logic_error("invalid boss bar audience");
+        counted(args, online.size(), [&](std::size_t i) { return online[i]; });
+        return message(online.empty() ? "commands.bossbar.get.players.none" : "commands.bossbar.get.players.some",
+                       std::move(args));
+    case list: break;
+    }
+    throw std::logic_error("invalid boss bar field");
+}
 
 std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std::string_view text, PlayerKey sender,
                                               std::span<const server::CommandPlayer> players) {
     const auto reject = [](std::size_t cursor) {
         return std::unexpected(CommandError{translated("command.unknown.argument"), cursor});
     };
-    if (!permitted || (protocol != 769 && protocol != 772) || text.size() > 1024 || illegal_chat_text(text) ||
-        !text.starts_with("bossbar "))
+    if (!accessible(permitted, protocol, text))
         return std::unexpected(CommandError{translated("command.unknown.command"), 0});
     std::size_t cursor = 8;
     const auto word = [&] {
@@ -100,7 +215,7 @@ std::expected<Write, CommandError> boss_write(bool permitted, int protocol, std:
     const auto verb = word();
     const auto at = cursor;
     const auto id = word();
-    std::string key = id.contains(':') ? std::string(id) : "minecraft:" + std::string(id);
+    auto key = qualify(id);
     if (!contracts::valid_boss_id(key)) return reject(at);
     if (verb == "remove") {
         if (at + id.size() != text.size()) return reject(cursor);
@@ -205,11 +320,6 @@ Tag boss_success(const Write& change, const BossBar& bar, bool modern, std::span
         throw std::logic_error("incomplete boss bar audience");
     auto args = Tag::list(TagType::compound);
     args.push(label(change.id, bar, modern));
-    const auto number = [&](std::int32_t n) {
-        auto part = Tag::compound();
-        part.set("", Tag::int_(n));
-        args.push(std::move(part));
-    };
     std::string key = "commands.bossbar.";
     if (std::holds_alternative<Write::Create>(update)) key += "create.success";
     else if (std::holds_alternative<Write::Remove>(update)) key += "remove.success";
@@ -218,39 +328,43 @@ Tag boss_success(const Write& change, const BossBar& bar, bool modern, std::span
     else if (std::holds_alternative<Write::Overlay>(update)) key += "set.style.success";
     else if (std::holds_alternative<Write::Value>(update)) {
         key += "set.value.success";
-        number(bar.value);
+        number(args, bar.value);
     } else if (std::holds_alternative<Write::Maximum>(update)) {
         key += "set.max.success";
-        number(bar.maximum);
+        number(args, bar.maximum);
     } else if (std::holds_alternative<Write::Visible>(update)) {
         key += bar.visible ? "set.visible.success.visible" : "set.visible.success.hidden";
     } else if (names.empty()) {
         key += "set.players.success.none";
     } else {
         key += "set.players.success.some";
-        number(static_cast<std::int32_t>(names.size()));
-        if (names.size() == 1) args.push(names.front());
-        else {
-            auto list = Tag::compound();
-            auto children = Tag::list(TagType::compound);
-            for (const auto& player : names) {
-                if (!children.items().empty()) {
-                    auto separator = Tag::compound();
-                    separator.set("color", Tag::string("gray"));
-                    separator.set("text", Tag::string(", "));
-                    children.push(std::move(separator));
-                }
-                children.push(player);
-            }
-            list.set("extra", std::move(children));
-            list.set("text", Tag::string(""));
-            args.push(std::move(list));
-        }
+        counted(args, names.size(), [&](std::size_t i) { return names[i]; });
     }
-    auto result = Tag::compound();
-    result.set("with", std::move(args));
-    result.set("translate", Tag::string(std::move(key)));
-    return result;
+    return message(std::move(key), std::move(args));
+}
+
+Tag boss_failure(gameplay::BossError error, const Write& change, bool modern) {
+    using enum gameplay::BossError;
+    switch (error) {
+    case missing: return unknown(change.id, modern);
+    case duplicate:
+        return diagnostic({}, {translated("commands.bossbar.create.failed", strings({change.id}))}, modern).message;
+    case capacity: return protocol::nbt::colored_text("Boss bar capacity exceeded", "red");
+    case invalid_image: case invalid_command: throw std::logic_error("invalid boss bar outcome");
+    case unchanged: break;
+    }
+    const auto& update = change.write;
+    std::string key = "commands.bossbar.set.";
+    if (std::holds_alternative<Write::Rename>(update)) key += "name.unchanged";
+    else if (std::holds_alternative<Write::Color>(update)) key += "color.unchanged";
+    else if (std::holds_alternative<Write::Overlay>(update)) key += "style.unchanged";
+    else if (std::holds_alternative<Write::Value>(update)) key += "value.unchanged";
+    else if (std::holds_alternative<Write::Maximum>(update)) key += "max.unchanged";
+    else if (std::holds_alternative<Write::Players>(update)) key += "players.unchanged";
+    else if (const auto* flag = std::get_if<Write::Visible>(&update))
+        key += flag->visible ? "visibility.unchanged.visible" : "visibility.unchanged.hidden";
+    else throw std::logic_error("invalid unchanged boss bar outcome");
+    return diagnostic({}, {translated(std::move(key))}, modern).message;
 }
 
 } // namespace circuit::view
