@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "ignition.hpp"
 #include "avatar.hpp"
 #include <algorithm>
 #include <bit>
@@ -247,13 +248,18 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case entity_stack_changed:
             view_.stack({level, {e.a}}, e.c, out);
             break;
-        case level_event:
-            send(nearby(center, 64), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), static_cast<int>(e.b)));
+        case level_event: {
+            const bool destroyed = e.a == 2001;
+            if (destroyed && avatars() && config_.chunk_projection == ChunkProjection::current) break;
+            const auto data = destroyed ? ignition::destroyed(palette(), e.b) : static_cast<int>(e.b);
+            send(nearby(center, 64), wire_.level_event(static_cast<int>(e.a), wire_pos(pos), data));
             break;
+        }
         case explosion:
             send(nearby(unpack(e), 64), wire_.explosion(unpack(e)));
             break;
         case sound_played: {
+            if (avatars() && config_.chunk_projection == ChunkProjection::current && ignition::sound(e)) break;
             auto ids = nearby(center, 16);
             if (auto except = online_.find({e.b, e.c}); except != online_.end()) std::erase(ids, except->second);
             const auto bits = static_cast<std::uint32_t>(e.a >> 32);

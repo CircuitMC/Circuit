@@ -1,16 +1,61 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "ignition.hpp"
+#include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
-#include <deque>
+#include <bit>
 #include <map>
+#include <set>
+#include <vector>
 
 namespace circuit::view {
+
+namespace {
+std::string_view registered_name(std::uint64_t raw) {
+    if ((raw & 255) != static_cast<unsigned>(gameplay::BlockType::other)) return {};
+    const auto block = gameplay::registry::block_of(static_cast<std::uint32_t>(raw >> 8));
+    return block ? gameplay::registry::block(*block).name : std::string_view{};
+}
+
+// Keep the portal and its own support together. Defer looking for support
+// changes until a portal or a disappearing fire is actually observed.
+struct Root {
+    std::size_t start{};
+    std::set<contracts::BlockPos> marked, rim;
+
+    void mark(const contracts::TraceRecord& e) {
+        const auto before = registered_name(e.a);
+        if (before == "nether_portal") {
+            marked.insert(e.pos);
+            for (const auto d : contracts::all_directions) rim.insert(e.pos.relative(d));
+        } else if (registered_name(e.b) == "nether_portal") marked.insert(e.pos);
+        else if (before == "fire" && e.b == gameplay::blocks::air().raw()) {
+            marked.insert(e.pos);
+            marked.insert(e.pos.relative(contracts::Direction::down));
+        }
+    }
+    void finish(std::span<const contracts::TraceRecord> events, ignition::Groups& groups) {
+        if (marked.empty()) return;
+        for (const auto& w : events.subspan(start)) {
+            if (w.kind != contracts::TraceKind::block_changed || w.dimension != contracts::DimensionId::overworld) continue;
+            if (marked.contains(w.pos) || (w.a == gameplay::blocks::obsidian().raw() && rim.contains(w.pos))) {
+                auto [it, added] = groups.writes.try_emplace(w.pos, start, w.b, w.key.seq, false);
+                if (!added) it->second.state = w.b;
+                it->second.opening = registered_name(w.b) == "nether_portal";
+            }
+        }
+        marked.clear();
+        rim.clear();
+    }
+};
+} // namespace
 
 // Corrections name the clicked cell and its neighbour. If an interaction
 // actually changes the clicked cell, track the writes to this pair by
 // command root. The change feed intentionally omits restored cells.
-Sessions::InteractionUpdates Sessions::interaction_updates(const runtime::Engine& engine) const {
+Sessions::InteractionUpdates Sessions::interaction_updates(
+        const runtime::Engine& engine, const ignition::Groups& groups) const {
     using namespace contracts;
     constexpr auto level = DimensionId::overworld;
     if (!avatars() || config_.chunk_projection != ChunkProjection::current) return {};
@@ -23,7 +68,8 @@ Sessions::InteractionUpdates Sessions::interaction_updates(const runtime::Engine
     std::map<BlockPos, History> history;
     for (const auto& [_, a] : actions_) {
         if (!a.use_on || a.correct.size() != 2) continue;
-        for (auto pos : a.correct) history.try_emplace(pos);
+        for (auto pos : a.correct)
+            if (!groups.writes.contains(pos)) history.try_emplace(pos);
     }
     if (history.empty()) return {};
 
@@ -100,11 +146,14 @@ Sessions::InteractionUpdates Sessions::interaction_updates(const runtime::Engine
 }
 
 void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch,
-                           InteractionUpdates& interactions) {
+                           InteractionUpdates& interactions, ignition::Groups& groups) {
     using namespace contracts;
     constexpr auto level = DimensionId::overworld;
-    if (published_ == engine.time() ||
-        std::ranges::none_of(actions_, [](const auto& a) { return a.second.use_on; })) return;
+    if (published_ == engine.time()) return;
+    const auto& events = engine.events();
+    const bool current = avatars() && config_.chunk_projection == ChunkProjection::current;
+    const bool has_use = std::ranges::any_of(actions_, [](const auto& a) { return a.second.use_on; });
+    if (!current && !has_use) return;
 
     // Use-on replies describe the two cells after the command. The ordinary
     // column update still reports the tick's final state to all observers.
@@ -114,16 +163,59 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
         BlockPos pos;
         gameplay::BlockState state, final;
     };
-    std::deque<Reply> replies;
+    struct Effect {
+        const TraceRecord* event;
+        std::optional<net::ConnId> broken;
+    };
+    std::vector<Effect> effects;
+    std::vector<Reply> replies;
     std::map<BlockPos, gameplay::BlockState> later;
-    const auto& events = engine.events();
-    for (const auto& e : events) {
-        if (e.key.phase != Phase::commands) break;
-        if (e.dimension != level || (e.kind != TraceKind::command_applied && e.kind != TraceKind::command_rejected)) continue;
+    const auto& changes = engine.changes().blocks;
+    const bool group = current && changes.size() > 1 && changes.size() < 16 * 16 * 16;
+    Root writes;
+    std::optional<net::ConnId> actor;
+    std::optional<PlayerKey> flint;
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        const auto& e = events[i];
+        const auto& previous = events[writes.start].key;
+        if (e.key.phase != previous.phase || e.key.root != previous.root || e.key.level != previous.level) {
+            writes.finish(std::span{events}.first(i), groups);
+            writes.start = i;
+            actor.reset();
+            flint.reset();
+        }
+        if (e.dimension != level) continue;
+        if (e.kind == TraceKind::block_changed) {
+            // Later writes own the final state even if the cell is restored.
+            if (!groups.writes.empty()) groups.writes.erase(e.pos);
+            if (group && e.key.phase == Phase::commands) writes.mark(e);
+            continue;
+        }
+        if (current && e.kind == TraceKind::level_event && e.a == 2001) {
+            effects.push_back({&e, {}});
+            continue;
+        }
+        if (e.key.phase != Phase::commands) continue;
+        if (current && ignition::sound(e)) {
+            effects.push_back({&e, {}});
+            if (actor && static_cast<SoundEvent>(e.a & 255) == SoundEvent::flint_and_steel_use &&
+                PlayerKey{e.b, e.c} == players_.at(*actor).key())
+                flint = PlayerKey{e.b, e.c};
+            continue;
+        }
+        if (flint && actor && e.kind == TraceKind::player_slot_changed && *flint == PlayerKey{e.a, e.b} &&
+            (e.c >> 48) >= hotbar_first && (e.c >> 48) <= offhand_slot &&
+            (e.c & ((std::uint64_t{1} << 48) - 1)) == pack_stack({})) {
+            effects.push_back({&e, actor});
+            flint.reset();
+            continue;
+        }
+        if (!has_use || (e.kind != TraceKind::command_applied && e.kind != TraceKind::command_rejected)) continue;
         const auto it = actions_.find(e.a);
         if (it == actions_.end() || !it->second.use_on) continue;
         const auto& a = it->second;
         if (!find(a.id)) continue;
+        if (e.kind == TraceKind::command_applied) actor = a.id;
         for (auto pos : a.correct) {
             const ChunkKey column{level, chunk_of(pos)};
             if (!gameplay::in_world(bundle_, pos) || !view_.columns().watching(a.id, column)) continue;
@@ -140,7 +232,9 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
         }
     }
 
-    interactions = interaction_updates(engine);
+    writes.finish(events, groups);
+    if (has_use) interactions = interaction_updates(engine, groups);
+    if (replies.empty() && effects.empty()) return;
 
     // Undo later writes only at the requested cells. Multiple clicks on one
     // position can each see a different state even if the net change is zero.
@@ -161,23 +255,68 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
     // this burst separate from other staged traffic without changing the
     // ordinary service-loop flush or the network's per-connection budget.
     constexpr std::size_t batch_size = 4096;
-    const bool split = replies.size() >= batch_size;
+    const bool split = replies.size() + effects.size() >= batch_size;
     if (split) out.flush();
     std::size_t staged{};
-    const auto send = [&](net::ConnId id, BlockPos pos, gameplay::BlockState state) {
+    const auto reserve = [&] {
         if (staged == batch_size) {
             out.flush();
             staged = 0;
         }
-        out.send(id, wire_.block_update({pos.x, pos.y, pos.z}, palette().wire(state)));
         ++staged;
+    };
+    const auto send = [&](net::ConnId id, BlockPos pos, gameplay::BlockState state) {
+        reserve();
+        out.send(id, wire_.block_update({pos.x, pos.y, pos.z}, palette().wire(state)));
+    };
+
+    // Place the effects of each real action before its own corrections.
+    // The ordinary event loop still visits every command verdict once.
+    std::size_t cursor{};
+    const auto through = [&](std::optional<std::uint64_t> root) {
+        for (; cursor < effects.size(); ++cursor) {
+            const auto& effect = effects[cursor];
+            const auto& e = *effect.event;
+            if (root && (e.key.phase != Phase::commands || e.key.root > *root)) break;
+            const auto p = e.pos;
+            const Vec3 center{p.x + 0.5, p.y + 0.5, p.z + 0.5};
+            if (e.kind == TraceKind::level_event && e.a == 2001) {
+                const auto state = ignition::destroyed(palette(), e.b);
+                const auto ids = nearby({double(p.x), double(p.y), double(p.z)}, 64);
+                if (ids.empty()) continue;
+                reserve();
+                out.send(ids, out.share(wire_.level_event(2001, {p.x,p.y,p.z}, state)));
+            } else if (e.kind == TraceKind::sound_played) {
+                const auto value = static_cast<std::int64_t>(sound_seed_++);
+                const auto sound = static_cast<SoundEvent>(e.a & 255);
+                const auto bits = static_cast<std::uint32_t>(e.a >> 32);
+                auto ids = nearby(center, 16);
+                if (sound == SoundEvent::flint_and_steel_use) {
+                    if (const auto it = online_.find({e.b, e.c}); it != online_.end()) std::erase(ids, it->second);
+                }
+                if (ids.empty()) continue;
+                reserve();
+                out.send(ids, out.share(wire_.sound(sound, p, bits ? std::bit_cast<float>(bits) : 1.0f, value)));
+            } else if (effect.broken) {
+                const auto owner = *effect.broken;
+                const auto status = (e.c >> 48) == offhand_slot ? 48 : 47;
+                const auto packet = wire_.entity_event(players_.at(owner).number, status);
+                reserve();
+                out.send(owner, packet);
+                if (const auto seen = followers_.find(owner); seen != followers_.end())
+                    for (auto id : seen->second) {
+                        reserve();
+                        out.send(id, packet);
+                    }
+            }
+        }
     };
 
     // A later command can restore the initial state. Only send a private
     // repair if neither the change feed nor a shared interaction covers it.
     std::map<std::pair<net::ConnId, BlockPos>, gameplay::BlockState> restore;
-    const auto& changes = engine.changes().blocks;
     for (const auto& r : replies) {
+        through(r.root);
         send(r.id, r.pos, r.state);
         const auto key = std::pair{r.id, r.pos};
         if (r.state == r.final) restore.erase(key);
@@ -185,6 +324,7 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
                      [](const auto& b) { return std::pair{b.level, b.pos}; }))
             restore.insert_or_assign(key, r.final);
     }
+    through(std::nullopt);
     for (const auto& [key, state] : restore) send(key.first, key.second, state);
     if (split) out.flush();
 }

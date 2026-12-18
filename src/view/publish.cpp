@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "ignition.hpp"
 #include "avatar.hpp"
 #include <circuit/gameplay/rules.hpp>
+#include <set>
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cmath>
 #include <stdexcept>
@@ -46,6 +49,58 @@ std::optional<Direction> movement(std::span<const TraceRecord> root) {
         if (write.a == base.with_flag(pull).raw() && write.b == after.raw()) return facing;
     }
     return {};
+}
+
+std::uint32_t local_cell(BlockPos p) {
+    return ((p.x & 15) << 8) | ((p.z & 15) << 4) | (p.y & 15);
+}
+
+void order_slots(std::span<const runtime::ChangeFeed::Block*> cells) {
+    using Cell = const runtime::ChangeFeed::Block*;
+    std::array<Cell, 32> small{};
+    std::vector<Cell> large;
+    std::span<Cell> slots = small;
+    Cell zero{};
+    const auto insert = [&](Cell cell) {
+        const auto key = local_cell(cell->pos);
+        if (!key) {
+            zero = cell;
+            return;
+        }
+        const std::uint32_t product = key * 0x9e3779b9U;
+        const auto mask = slots.size() - 1;
+        auto pos = (product ^ (product >> 16)) & mask;
+        while (slots[pos]) pos = (pos + 1) & mask;
+        slots[pos] = cell;
+    };
+    for (std::size_t i = 0; i < cells.size(); ++i) {
+        insert(cells[i]);
+        if (i + 1 <= slots.size() * 3 / 4) continue;
+        // Reinsert occupied positions in descending order after growth.
+        const auto previous = slots;
+        std::vector<Cell> next(2 * slots.size());
+        slots = next;
+        for (auto j = previous.size(); j-- > 0;)
+            if (previous[j]) insert(previous[j]);
+        large.swap(next);
+    }
+    auto out = cells.begin();
+    if (zero) *out++ = zero;
+    for (auto i = slots.size(); i-- > 0;)
+        if (slots[i]) *out++ = slots[i];
+}
+
+// The observed section sets start with 32 slots. A newly activated
+// rectangle fills X first, then Y, then Z, even when ignition started
+// inside it. A collapse follows its support and first destruction writes.
+void order_section(std::span<const runtime::ChangeFeed::Block*> cells, const ignition::Groups& groups) {
+    using Cell = const runtime::ChangeFeed::Block*;
+    if (std::ranges::all_of(cells, [&](Cell cell) { return groups.writes.at(cell->pos).opening; }))
+        std::ranges::sort(cells, {}, [](Cell cell) { return std::tuple{cell->pos.z, cell->pos.y, cell->pos.x}; });
+    else
+        std::ranges::sort(cells, {}, [&](Cell cell) { return groups.writes.at(cell->pos).first; });
+
+    order_slots(cells);
 }
 
 struct PistonWrite {
@@ -140,7 +195,7 @@ void Sessions::short_pulses(const runtime::Engine& engine, std::span<PistonActio
 }
 
 void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch,
-                      std::vector<PistonAction>& pistons, const InteractionUpdates& interactions) {
+                      std::vector<PistonAction>& pistons, const InteractionUpdates& interactions, const ignition::Groups& groups) {
     const auto beacon = [&](BlockPos pos, int levels) {
         auto tag = protocol::nbt::Tag::compound();
         tag.set("Levels", protocol::nbt::Tag::int_(levels));
@@ -209,7 +264,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     // One fill can exceed the per-peer frame limit even though all its
     // changes fit in a few section packets. Keep the ordered single-block
     // stream for small ticks. G12 gives each position's final state once.
-    using Section = std::tuple<std::optional<std::size_t>, std::optional<std::uint64_t>, ChunkPos, std::int32_t>;
+    using Section = std::tuple<std::optional<std::size_t>, std::optional<std::size_t>, std::optional<std::uint64_t>, ChunkPos, std::int32_t>;
     std::map<Section, std::vector<const runtime::ChangeFeed::Block*>> sections;
     const auto& blocks = engine.changes().blocks;
     constexpr auto section_volume = 16 * 16 * 16;
@@ -223,8 +278,13 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             action = it->second.action;
             if (action && change.state.is(gameplay::BlockType::moving_piston)) continue;
         }
-        if (blocks.size() >= section_volume || (affected && !action)) {
-            sections[{action, {}, chunk_of(change.pos), change.pos.y >> 4}].push_back(&change);
+        std::optional<std::size_t> flame;
+        if (!affected && !groups.writes.empty()) {
+            const auto hit = groups.writes.find(change.pos);
+            if (hit != groups.writes.end() && hit->second.state == change.state.raw()) flame = hit->second.root;
+        }
+        if (blocks.size() >= section_volume || (affected && !action) || flame) {
+            sections[{action, flame, {}, chunk_of(change.pos), change.pos.y >> 4}].push_back(&change);
             continue;
         }
         auto ids = old(change.pos);
@@ -234,10 +294,10 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         send(action, std::move(ids), packet);
     }
     for (const auto& [pos, update] : interactions) {
-        sections[{std::nullopt, update.root, chunk_of(pos), pos.y >> 4}].push_back(&update.block);
+        sections[{std::nullopt, {}, update.root, chunk_of(pos), pos.y >> 4}].push_back(&update.block);
     }
     for (auto& [section, changes] : sections) {
-        const auto& [action, interaction, column, y] = section;
+        const auto& [action, flame, interaction, column, y] = section;
         auto ids = old(chunk_origin(column, y * 16));
         if (ids.empty()) continue;
         // Two or more arrivals in the same section share an update.
@@ -246,23 +306,10 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             out.send(ids, out.share(wire_.block_update(wire_pos(change.pos), palette().wire(change.state))));
             continue;
         }
+        if (flame) order_section(changes, groups);
         if (interaction && changes.size() == 2) {
-            // This section holds just the two cells of one interaction.
-            // Order by descending occupied slot. Cell zero has a separate
-            // slot, and the second write probes forward on a collision.
-            const auto slot = [](BlockPos p) {
-                const auto key = ((p.x & 15) << 8) | ((p.z & 15) << 4) | (p.y & 15);
-                if (!key) return 32U;
-                const std::uint32_t mixed = key * 0x9e3779b9U;
-                return (mixed ^ (mixed >> 16)) & 31U;
-            };
-            auto& a = changes[0];
-            auto& b = changes[1];
-            if (!interactions.at(a->pos).first) std::swap(a, b);
-            const auto i = slot(a->pos);
-            auto j = slot(b->pos);
-            if (i == j) j = (j + 1) & 31U;
-            if (i < j) std::swap(a, b);
+            if (!interactions.at(changes.front()->pos).first) std::swap(changes.front(), changes.back());
+            order_slots(changes);
         }
         // Signed section coordinates use 22, 22 and 20 bits in XZY order.
         const auto packed = ((std::uint64_t(column.x) & 0x3fffff) << 42) |
@@ -271,8 +318,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         packet.varint(wire_.ids().id(protocol::State::play, protocol::Bound::clientbound, "section_blocks_update"))
               .i64(std::bit_cast<std::int64_t>(packed)).varint(static_cast<std::int32_t>(changes.size()));
         for (const auto* change : changes) {
-            const auto [x, height, z] = change->pos;
-            const auto local = ((x & 15) << 8) | ((z & 15) << 4) | (height & 15);
+            const auto local = local_cell(change->pos);
             packet.varlong((std::int64_t{palette().wire(change->state)} << 12) | local);
         }
         send(action, std::move(ids), packet);
@@ -547,9 +593,10 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     PickupRemovals after_slots;
     std::vector<PistonAction> pistons;
     view_.publish(engine, out, [&](const auto& batch) {
+        ignition::Groups groups;
         InteractionUpdates interactions;
-        predictions(engine, out, batch, interactions);
-        blocks(engine, out, batch, pistons, interactions);
+        predictions(engine, out, batch, interactions, groups);
+        blocks(engine, out, batch, pistons, interactions, groups);
         participants(batch, out);
     }, [&] {
         if (published_ == engine.time()) return;
