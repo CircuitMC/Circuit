@@ -65,6 +65,11 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->player_look_at = cb(State::play, "player_look_at");
     ids->keep_alive = cb(State::play, "keep_alive");
     ids->system_chat = cb(State::play, "system_chat");
+    ids->title = cb(State::play, "set_title_text");
+    ids->subtitle = cb(State::play, "set_subtitle_text");
+    ids->actionbar = cb(State::play, "set_action_bar_text");
+    ids->title_times = cb(State::play, "set_titles_animation");
+    ids->clear_titles = cb(State::play, "clear_titles");
     ids->player_chat = cb(State::play, "player_chat");
     ids->player_info_update = cb(State::play, "player_info_update");
     ids->player_info_remove = cb(State::play, "player_info_remove");
