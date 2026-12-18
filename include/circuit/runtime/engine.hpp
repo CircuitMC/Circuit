@@ -6,6 +6,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/bossbar.hpp>
 #include <circuit/gameplay/flat.hpp>
+#include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/scoreboard.hpp>
 #include <circuit/gameplay/world_types.hpp>
@@ -58,6 +59,9 @@ struct EngineOptions {
     // against the destination after this tick's overworld updates.
     contracts::BlockPos overworld_spawn{};
     float overworld_spawn_angle{};
+    // Present for deterministic spatial terrain, exclusive with flat
+    // layers, a legacy floor, trees and a void platform.
+    gameplay::Terrain::Handle terrain{};
 };
 
 // Small, owned projection of the last completed tick for client updates.
