@@ -349,6 +349,8 @@ Import reads the source world and never writes to it. It creates a new world dir
 
 The selected game version determines the block palette, item table, component codec and DataVersion throughout the conversion. Java Edition 1.21.4 uses 4189 and 1.21.8 uses 4440. Both read and write the overworld. The level must match the selected version. With the default policy, chunks and saved data from a different release fail import too.
 
+**Other dimensions.** Import checks the Nether (`DIM-1`) and the End (`DIM1`) separately. Any nonempty region file in `region`, `entities` or `poi` counts as evidence of that dimension, even in the absence of terrain. The check uses the file name and size and does not decode the contents. A saved forced chunk also counts. Default import refuses these dimensions. Explicit substitution omits them and reports each affected dimension once. Missing directories and zero-byte region files alone have no effect. Failure to inspect a directory or a matching region file stops either import policy.
+
 **Forced chunks.** A save can name permanently forced overworld columns in `data/chunks.dat` before any of them exist in the region files. An absent file means an empty selection. Circuit omits the file when exporting an empty selection. Both formats below were checked against saves from the corresponding official server after `/forceload add` and removal.
 
 | Release | Contents of the gzip-compressed NBT file |

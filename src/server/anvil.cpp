@@ -737,18 +737,7 @@ public:
         if (auto ok = read_regions(source / "region", false); !ok) return std::unexpected(ok.error());
         if (auto ok = read_regions(source / "entities", true); !ok) return std::unexpected(ok.error());
         for (const auto& [dir, name] : {std::pair{"DIM-1", "the_nether"}, std::pair{"DIM1", "the_end"}}) {
-            auto extra = read_forced_chunks(source, fs::path(dir) / "data" / "chunks.dat");
-            if (!extra) return std::unexpected(extra.error());
-            if (!extra->empty()) {
-                unsupported(std::format("dimension minecraft:{}", name));
-                continue;
-            }
-            std::error_code ec;
-            for (const auto& e : fs::directory_iterator(source / dir / "region", ec))
-                if (e.is_regular_file() && region_coords(e.path().filename().string()) && fs::file_size(e.path(), ec) > 0) {
-                    unsupported(std::format("dimension minecraft:{}", name));
-                    break;
-                }
+            if (auto ok = check_dimension(source, dir, name); !ok) return std::unexpected(ok.error());
         }
         auto forced = read_forced_chunks(source, "data/chunks.dat");
         if (!forced) return std::unexpected(forced.error());
@@ -788,6 +777,32 @@ private:
     ImportReport& report() { return result_.report; }
     void note(std::string text) { report().notes.push_back(std::move(text)); }
     void unsupported(const std::string& kind, std::size_t n = 1) { report().unsupported[kind] += n; }
+
+    std::expected<void, std::string> check_dimension(const fs::path& source, const fs::path& dir, std::string_view name) {
+        const auto root = source / dir;
+        try {
+            if (!fs::exists(fs::symlink_status(root))) return {};
+            if (!fs::is_directory(root)) return std::unexpected("expected dimension directory " + root.string());
+            auto extra = read_forced_chunks(source, dir / "data" / "chunks.dat");
+            if (!extra) return std::unexpected(extra.error());
+            bool present = !extra->empty();
+            // Other region files can exist without terrain. Inspect every candidate
+            // even after finding data so a later I/O failure still reaches the caller.
+            for (const auto* area : {"region", "entities", "poi"}) {
+                const auto path = root / area;
+                if (!fs::exists(fs::symlink_status(path))) continue;
+                for (const auto& file : fs::directory_iterator(path)) {
+                    if (!region_coords(file.path().filename().string())) continue;
+                    if (!file.is_regular_file()) return std::unexpected("expected region file " + file.path().string());
+                    if (file.file_size() != 0) present = true;
+                }
+            }
+            if (present) unsupported(std::format("dimension minecraft:{}", name));
+            return {};
+        } catch (const fs::filesystem_error& e) {
+            return std::unexpected(std::format("cannot inspect {}: {}", root.string(), e.what()));
+        }
+    }
 
     // The overworld's /forceload records in official 1.21.4 and 1.21.8 saves.
     // They can refer to columns which have no region data yet.
