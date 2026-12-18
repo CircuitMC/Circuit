@@ -11,6 +11,8 @@ struct PlayerInventory;
 
 namespace player {
 [[nodiscard]] std::string_view damage_type(Harm) noexcept;
+// Collision box of the current pose, anchored at the player's feet.
+[[nodiscard]] physics::Aabb body(contracts::Vec3 feet, std::int32_t pose = 0) noexcept;
 // The tallest pose that fits. Zero means no forced pose, including
 // complete obstruction. Client/drown observes 3 for a one-block opening.
 [[nodiscard]] std::int32_t forced_pose(contracts::Vec3 feet, const physics::ShapeAt& shapes);

@@ -33,9 +33,6 @@ using physics::Aabb;
 constexpr std::uint8_t survival = 0, spectator = 3;
 constexpr std::int32_t crawling = 3, crouching = 5;
 double eye_height(std::int32_t pose) { return pose == crawling ? 0.4 : pose == crouching ? 1.27 : 1.62; }
-Aabb body(Vec3 feet, std::int32_t pose = 0) {
-    return physics::box_at(feet, 0.6, pose == crawling ? 0.6 : pose == crouching ? 1.5 : 1.8);
-}
 double horizontal(Vec3 v) { return v.x * v.x + v.z * v.z; }
 bool newer(const RuleContext& ctx) { return ctx.bundle().protocol >= 772; }
 void exhaust(PlayerAvatar& p, float amount) {
@@ -218,6 +215,10 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
 }
 
 } // namespace
+
+physics::Aabb body(Vec3 feet, std::int32_t pose) noexcept {
+    return physics::box_at(feet, 0.6, pose == crawling ? 0.6 : pose == crouching ? 1.5 : 1.8);
+}
 
 std::int32_t Pose::id() const {
     if (forced) return forced;
