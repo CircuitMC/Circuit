@@ -60,6 +60,14 @@ public:
         require_complete();
         return after_;
     }
+    gameplay::BossSnapshot boss_snapshot() const override {
+        require_complete();
+        return after_.bossbars;
+    }
+    std::span<const runtime::BossUpdate> boss_updates() const override {
+        require_complete();
+        return oracle_->boss_updates();
+    }
     gameplay::ScoreSnapshot score_snapshot() const override {
         require_complete();
         return after_.scores;

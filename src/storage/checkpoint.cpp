@@ -217,6 +217,8 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool bossbars = base == detail::bossbars_format;
+    if (bossbars) base = r.i32().value_or(0);
     const bool scoreboard = base == detail::scoreboard_format;
     if (scoreboard) base = r.i32().value_or(0);
     const bool tick_targets = base == detail::tick_targets_format;
@@ -242,10 +244,11 @@ detail::CheckpointFormat read_format(Reader& r) {
     const bool rotations = base == detail::rotation_format;
     if (rotations) base = r.i32().value_or(0);
     return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding,
-            item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard};
+            item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard, bossbars};
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.bossbars) w.i32(detail::bossbars_format);
     if (format.scoreboard) w.i32(detail::scoreboard_format);
     if (format.tick_targets) w.i32(detail::tick_targets_format);
     if (format.item_return) w.i32(detail::item_return_format);
@@ -355,6 +358,7 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.bossbars != expected.bossbars) return std::unexpected("inconsistent boss bar marker");
     if (actual.scoreboard != expected.scoreboard) return std::unexpected("inconsistent scoreboard marker");
     if (actual.tick_targets != expected.tick_targets) return std::unexpected("inconsistent registry tick marker");
     if (actual.item_return != expected.item_return) return std::unexpected("inconsistent item return marker");
@@ -613,10 +617,33 @@ void encode_scores(Writer& w, const gameplay::Scoreboard::Image& image) {
     }
 }
 
+void encode_bossbars(Writer& w, const gameplay::BossBars::Image& image) {
+    static_assert(gameplay::BossBars::max_bars <= UINT8_MAX);
+    static_assert(contracts::max_boss_id_bytes <= UINT16_MAX && contracts::max_boss_text_bytes <= UINT16_MAX);
+    static_assert(contracts::max_boss_players <= UINT16_MAX);
+    const auto text = [&](std::string_view value) {
+        w.u16(static_cast<std::uint16_t>(value.size())).raw(protocol::as_bytes(value));
+    };
+    w.u8(static_cast<std::uint8_t>(image.entries.size()));
+    for (const auto& [id, bar] : image.entries) {
+        text(id);
+        text(bar.name.text);
+        text(bar.name.color);
+        w.u8(bar.name.present).u8(bar.name.enabled).i32(bar.value).i32(bar.maximum);
+        w.u8(static_cast<std::uint8_t>(bar.color)).u8(static_cast<std::uint8_t>(bar.overlay));
+        w.u8(static_cast<std::uint8_t>(bar.visible | bar.darken_screen << 1 | bar.play_music << 2 | bar.create_fog << 3));
+        w.u16(static_cast<std::uint16_t>(bar.players.size()));
+        for (const auto player : bar.players) w.uuid({player.hi, player.lo});
+    }
+}
+
 // Writes the body: time, the entity id counter, the levels, tickets, players
 // and extras. `blocks(level, i)` gives the sections of column i of a level.
 template <class Blocks>
 void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format, Blocks blocks) {
+    if (format.bossbars != !c.state.bossbars.empty() ||
+        (format.bossbars && (!format.valid() || c.rules_id != contracts::portal_rules)))
+        throw std::invalid_argument("invalid boss bar format");
     if (format.scoreboard != !c.state.scores.empty() ||
         (format.scoreboard && (!format.valid() || c.rules_id != contracts::portal_rules)))
         throw std::invalid_argument("invalid scoreboard format");
@@ -638,6 +665,7 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
     w.varlong(static_cast<std::int64_t>(s.started));
     if (format.item_portals) w.boolean(false); // Reserved for a clean restart, outside independent columns.
     if (format.scoreboard) encode_scores(w, s.scores.image());
+    if (format.bossbars) encode_bossbars(w, s.bossbars.image());
     w.varint(static_cast<std::int32_t>(s.game_rules.size()));
     for (const auto& [name, value] : s.game_rules) w.string(name, 64).i32(value);
     w.varlong(s.day_time);
@@ -717,6 +745,7 @@ struct BodyReader {
     bool item_return{};
     bool tick_targets{};
     bool scoreboard{};
+    bool bossbars{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -1216,6 +1245,52 @@ bool decode_avatar(BodyReader& b, gameplay::PlayerAvatar& a) {
     return gameplay::living::valid(a);
 }
 
+bool decode_bossbars(Reader& r, gameplay::BossSnapshot& snapshot) {
+    using Bars = gameplay::BossBars;
+    Bars::Image image;
+    const auto text = [&](std::string& target, std::size_t limit) {
+        const auto size = r.u16();
+        if (!size || *size > limit) return false;
+        const auto bytes = r.raw(*size);
+        if (!bytes) return false;
+        target.assign(reinterpret_cast<const char*>(bytes->data()), bytes->size());
+        return true;
+    };
+    const auto count = r.u8();
+    if (!count || !*count || *count > Bars::max_bars) return false;
+    auto available = Bars::max_memberships;
+    for (unsigned i = 0; i < *count; ++i) {
+        auto& [key, bar] = image.entries.emplace_back();
+        if (!text(key, contracts::max_boss_id_bytes) || !text(bar.name.text, contracts::max_boss_text_bytes) ||
+            !text(bar.name.color, 12)) return false;
+        const auto present = r.u8(), enabled = r.u8();
+        const auto value = r.i32(), maximum = r.i32();
+        const auto color = r.u8(), overlay = r.u8(), flags = r.u8();
+        const auto n = r.u16();
+        if (!present || !enabled || !value || !maximum || !color || !overlay || !flags || *flags > 15 ||
+            !n || *n > contracts::max_boss_players || *n > available) return false;
+        bar.name.present = *present;
+        bar.name.enabled = *enabled;
+        bar.value = *value;
+        bar.maximum = *maximum;
+        bar.color = static_cast<contracts::BossColor>(*color);
+        bar.overlay = static_cast<contracts::BossOverlay>(*overlay);
+        bar.visible = *flags & 1;
+        bar.darken_screen = *flags & 2;
+        bar.play_music = *flags & 4;
+        bar.create_fog = *flags & 8;
+        available -= *n;
+        for (unsigned j = 0; j < *n; ++j) {
+            const auto player = r.uuid();
+            if (!player) return false;
+            bar.players.push_back({player->high, player->low});
+        }
+        if (!contracts::valid_boss_id(key) || (i && image.entries[i - 1].first >= key) || !bar.valid()) return false;
+    }
+    snapshot = gameplay::BossSnapshot(std::move(image));
+    return true;
+}
+
 bool decode_scores(Reader& r, gameplay::ScoreSnapshot& scores) {
     using Board = gameplay::Scoreboard;
     Board::Image image;
@@ -1288,6 +1363,10 @@ bool decode_body(BodyReader& b, Checkpoint& c) {
         }
         if (b.scoreboard && !decode_scores(b.r, s.scores)) {
             b.error = "malformed global scoreboard";
+            return false;
+        }
+        if (b.bossbars && !decode_bossbars(b.r, s.bossbars)) {
+            b.error = "malformed global boss bars";
             return false;
         }
         if (b.version >= 10) {
@@ -1630,7 +1709,7 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
     const auto dimension = r.u8();
     const auto count = r.length(column_fields.size());
     if (!magic_bytes || !std::ranges::equal(*magic_bytes, protocol::as_bytes(column_magic)) || !layout.valid() ||
-        layout.sparse_sequences || layout.scoreboard || layout.base != format ||
+        layout.sparse_sequences || layout.scoreboard || layout.bossbars || layout.base != format ||
         dimension != static_cast<std::uint8_t>(key.dimension) || count != column_fields.size())
         return std::unexpected("invalid column header");
     gameplay::LevelDump column;
@@ -1709,6 +1788,9 @@ namespace detail {
 static std::expected<CheckpointFormat, std::string> select_format(const Checkpoint& c, SnapshotSections sections) {
     const auto base = contracts::has_player_rules(c.rules_id) ? player_format : c.state.entity_namespace ? identity_format : legacy_format;
     CheckpointFormat format{base};
+    format.bossbars = !c.state.bossbars.empty();
+    if (format.bossbars && (c.rules_id != contracts::portal_rules || !gameplay::BossBars{}.restore(c.state.bossbars.image())))
+        return std::unexpected("invalid or inactive global boss bars");
     format.scoreboard = !c.state.scores.empty();
     if (format.scoreboard && (c.rules_id != contracts::portal_rules || !gameplay::Scoreboard::restore(c.state.scores.image())))
         return std::unexpected("invalid or inactive global scoreboard");
@@ -1744,6 +1826,7 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
     if (format.sparse_sequences && !sparse) return std::unexpected("redundant sparse sequence marker");
     CheckpointFormat actual{format.base};
     actual.scoreboard = !c.state.scores.empty();
+    actual.bossbars = !c.state.bossbars.empty();
     for (const auto& level : c.state.levels) {
         if (auto ok = observe_timers(actual, level, &c); !ok) {
             if (unsupported && actual.tick_targets) *unsupported = true;
@@ -1754,7 +1837,8 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
     if (unsupported && ((actual.pending_hoppers && !format.pending_hoppers) || (actual.feeding && !format.feeding) ||
                         actual.item_portals != format.item_portals || actual.cow_activity != format.cow_activity ||
                         actual.item_no_gravity != format.item_no_gravity || actual.item_return != format.item_return ||
-                        actual.tick_targets != format.tick_targets || actual.scoreboard != format.scoreboard))
+                        actual.tick_targets != format.tick_targets || actual.scoreboard != format.scoreboard ||
+                        actual.bossbars != format.bossbars))
         *unsupported = true;
     if (auto ok = check_markers(actual, format); !ok) return ok;
     if (format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity)
@@ -1848,7 +1932,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     const auto format = read_format(r);
     // A sealed extension with unknown semantics must not authorize recovery
     // from an older generation that cannot represent the new state.
-    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.item_return || format.tick_targets || format.scoreboard))
+    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.item_return || format.tick_targets || format.scoreboard || format.bossbars))
         *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
@@ -1872,6 +1956,8 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     c.seed = static_cast<std::uint64_t>(*seed);
     auto body = protocol::inflate_exact(r.rest(), static_cast<std::size_t>(*raw_size));
     if (!body) return std::unexpected("checkpoint body does not inflate");
+    if (format.bossbars && c.rules_id != contracts::portal_rules)
+        return std::unexpected("global boss bars require a matching rule set");
     if (format.scoreboard && c.rules_id != contracts::portal_rules)
         return std::unexpected("global scoreboard requires a matching rule set");
     if (format.tick_targets && c.rules_id != contracts::portal_rules)
@@ -1885,7 +1971,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (format.extended() && !extension_rules(c, format.base))
         return std::unexpected("extended checkpoint format does not match the world rules");
     BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers,
-                 format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity, format.item_return, format.tick_targets, format.scoreboard};
+                 format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity, format.item_return, format.tick_targets, format.scoreboard, format.bossbars};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
@@ -1898,7 +1984,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     if (c.state.entity_namespace) {
         if (const auto ids = entity::restore_occupied_uuids(c.state); !ids) return std::unexpected(ids.error());
     }
-    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.tick_targets || format.scoreboard)) *unsupported = false;
+    if (unsupported && (format.item_portals || format.cow_activity || format.item_no_gravity || format.tick_targets || format.scoreboard || format.bossbars)) *unsupported = false;
     return c;
 }
 

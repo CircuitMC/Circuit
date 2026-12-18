@@ -69,6 +69,7 @@ std::expected<Vec3, NavigationError> displacement(const GroundView& terrain, Vec
 struct Choice {
     Pairing pairing{};
     CowHeading heading{};
+    bool moving_target{};
 };
 
 std::expected<Choice, NavigationError>
@@ -110,6 +111,7 @@ choose(const GroundView& terrain, const Cow& self, std::span<const Cow> candidat
     else return result;
     const auto target = std::ranges::find(nearby, result.heading.target, &Cow::uuid);
     if (target == nearby.end()) return std::unexpected(NavigationError::invalid);
+    result.moving_target = !target->timers.no_ai;
     const auto start = floor_at(terrain, self.position);
     const auto end = floor_at(terrain, target->position);
     if (!start || !end) return std::unexpected(NavigationError::unavailable);
@@ -148,7 +150,13 @@ plan_cow_approach(const GroundView& terrain, const Cow& self, std::span<const Co
     const auto& direction = choice->heading;
     if (!prior || direction.target != prior->target) body.waypoint.reset();
     if (direction.target == entity::Uuid{}) return CowApproach{body, {}, {}};
-    auto next = walk_toward_cow(terrain, body, direction, input);
+    // Mobile partners can occupy a planned waypoint before this turn.
+    // On a decision, stop pursuing the occupied cell. On intervening
+    // turns only an existing leg continues. Momentum is independent.
+    const auto occupied = direction.route.end == PathEnd::reached ? 2U : 1U;
+    const bool follow = !choice->moving_target ||
+        (turn.evaluate ? direction.route.nodes.size() > occupied : body.waypoint.has_value());
+    auto next = walk_toward_cow(terrain, body, direction, input, follow);
     if (!next) return std::unexpected(next.error());
     CowApproach result{*next, choice->pairing, direction.route.end};
     if (const auto* birth = std::get_if<Calving>(&result.pairing)) {
@@ -162,7 +170,7 @@ plan_cow_approach(const GroundView& terrain, const Cow& self, std::span<const Co
 }
 
 std::expected<CowMotion, NavigationError>
-walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& heading, WalkingInput input) {
+walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& heading, WalkingInput input, bool follow) {
     const auto& path = heading.route;
     const auto feet = body.position;
     const auto v = body.velocity;
@@ -198,7 +206,7 @@ walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& hea
     }
     const auto dx = waypoint.x + 0.5 - feet.x, dz = waypoint.z + 0.5 - feet.z;
     const double distance = std::sqrt(dx * dx + dz * dz);
-    const bool steer = !arrived(waypoint) && (body.grounded || v.x || v.z || v.y > 0);
+    const bool steer = follow && !arrived(waypoint) && (body.grounded || v.x || v.z || v.y > 0);
     if (steer) body.waypoint = waypoint;
     else body.waypoint.reset();
     Vec3 speed{trimmed(v.x), trimmed(v.y), trimmed(v.z)};

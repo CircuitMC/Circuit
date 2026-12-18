@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "entities.hpp"
+#include "../server/score_command.hpp"
+#include "../server/score_projection.hpp"
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/rng.hpp>
@@ -70,6 +72,8 @@ public:
         // Embedded hosts and original wire recordings can omit it.
         std::optional<std::string> motd{};
         float spawn_angle{};
+        // Only a host with a trusted, attached console supplies a reply sink.
+        std::function<void(std::string_view)> console_reply{};
     };
 
     struct Ticking {
@@ -134,6 +138,8 @@ public:
     void prepare_tick(const runtime::Engine& engine);
     // Restore the pending block-event parameters alongside a restored engine.
     void restore(const gameplay::WorldDump& state);
+    // No player source or network permission is inherited by this entry.
+    void console_score(std::string_view command, net::Outbox& out);
     // The owner has committed the complete admitted group for the next
     // tick. Publish once with the last closed snapshot before another
     // group or advance. Keep all command verdicts for ordered().
@@ -181,8 +187,13 @@ private:
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine);
+    void score_command(std::optional<net::ConnId>, std::string_view, net::Outbox&);
+    void score_publish(const runtime::Engine&, net::Outbox&, bool advanced);
+    void score_reply(std::optional<net::ConnId>, net::Outbox&, std::string text, bool error = false) const;
+    void score_read(std::optional<net::ConnId>, net::Outbox&, const server::ScoreQuery&) const;
     bool extra_command(Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     void component_command(Player&, std::string_view, net::Outbox&);
+    [[nodiscard]] std::vector<server::CommandPlayer> command_roster() const;
     [[nodiscard]] Player* command_target(Player& sender, std::string_view name);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
     void avatar_prepare(Player&, const runtime::Engine&);
@@ -443,6 +454,13 @@ private:
     std::vector<MotionReport> reports_;
     using BlockKey = std::tuple<contracts::BlockPos, std::uint64_t, std::uint64_t>;
     std::map<BlockKey, std::deque<std::uint8_t>> queued_;
+    struct ScoreRequest {
+        std::uint64_t admission;
+        std::optional<net::ConnId> sender;
+        std::optional<server::ScoreQuery> query;
+    };
+    std::optional<server::ScoreProjection> scores_;
+    std::deque<ScoreRequest> score_requests_;
     // The latest durable stacks for one open command phase. A new
     // connection to this world inherits its own inventory by player key.
     using SlotKey = std::pair<contracts::PlayerKey, std::uint8_t>;
@@ -456,6 +474,8 @@ private:
         // Transient effects belong to the next publication only. Store
         // simulation identities and resolve each live audience at delivery.
         std::vector<contracts::EntityId> love_started;
+        std::vector<runtime::ScoreUpdate> scores;
+        std::size_t scores_sent{};
     };
     std::optional<CommittedPrefix> prefix_;
     [[nodiscard]] std::optional<gameplay::PlayerInventory> inventory_at(const runtime::Engine& engine,

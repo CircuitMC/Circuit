@@ -196,6 +196,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
     const auto root = text.substr(0, text.find(' '));
+    if (scores_ && root == "scoreboard") return score_command(sender.id, text, out);
     if (root == "title" || root == "tellraw") return component_command(sender, text, out);
     if (root == "time" || root == "weather") {
         // Keep empty arguments, including the last one. Their exact position
@@ -432,16 +433,21 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     }
 }
 
+std::vector<server::CommandPlayer> Sessions::command_roster() const {
+    std::vector<server::CommandPlayer> players;
+    players.reserve(listing_order_.size());
+    for (const auto id : listing_order_) {
+        const auto& player = players_.at(id);
+        players.push_back({player.key(), player.profile.name, player.position, player.profile.game_mode});
+    }
+    return players;
+}
+
 Sessions::Player* Sessions::command_target(Player& sender, std::string_view name) {
     if (!config_.allow_local_commands || name.empty() || name.size() > 1024) return nullptr;
     if (name == "@s" || name == "@p") return &sender;
     if (avatars() && config_.chunk_projection == ChunkProjection::current) {
-        std::vector<server::CommandPlayer> online;
-        online.reserve(players_.size());
-        for (const auto id : listing_order_) {
-            const auto& player = players_.at(id);
-            online.push_back({player.key(), player.profile.name, player.position, player.profile.game_mode});
-        }
+        const auto online = command_roster();
         const auto key = server::select_command_player(name, sender.key(), online);
         if (!key) return nullptr;
         const auto it = online_.find({key->hi, key->lo});

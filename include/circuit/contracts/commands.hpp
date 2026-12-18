@@ -4,6 +4,7 @@
 #include <circuit/contracts/errors.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/score.hpp>
+#include <circuit/contracts/bossbar.hpp>
 #include <circuit/contracts/version.hpp>
 #include <algorithm>
 #include <array>
@@ -641,7 +642,7 @@ using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, Remo
                                  SetDifficulty, ContainerButton, SetSlotEnabled, RenameItem, ChangeExperience, PlaceRecipe, KnowRecipes, EditBook, SwapHands,
                                  SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
                                  PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak, SpawnAnimal, PlayerUseAnimal, PlayerFeedAnimal,
-                                 ScoreMutation>;
+                                 ScoreMutation, BossMutation>;
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.
@@ -663,12 +664,14 @@ struct Command {
     if (const auto* item = std::get_if<PlayerUseItem>(&body)) return item->trace_view;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
     if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
-    if (std::holds_alternative<ScoreMutation>(body)) return true;
+    if (std::holds_alternative<ScoreMutation>(body) || std::holds_alternative<BossMutation>(body)) return true;
     return std::holds_alternative<SpawnAnimal>(body) || std::holds_alternative<PlayerUseAnimal>(body) ||
            std::holds_alternative<PlayerFeedAnimal>(body);
 }
 
 [[nodiscard]] inline bool valid_player_extension(const CommandBody& body, DimensionId dimension) noexcept {
+    if (const auto* bar = std::get_if<BossMutation>(&body))
+        return dimension == DimensionId::overworld && bar->valid();
     if (const auto* score = std::get_if<ScoreMutation>(&body))
         return dimension == DimensionId::overworld && score->valid();
     const bool level = valid_dimension(static_cast<std::uint8_t>(dimension));
@@ -718,6 +721,7 @@ struct Command {
 // Check the whole batch before the first identity reservation, clock
 // update or write. Decoding bytes alone does not select a rule set.
 [[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
+    if (std::holds_alternative<BossMutation>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
     if (const auto* cow = std::get_if<SpawnAnimal>(&command.body); cow && cow->controlled_cow && rules != portal_rules)
         return false;

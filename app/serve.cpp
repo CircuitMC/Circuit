@@ -5,6 +5,7 @@
 #include "world.hpp"
 #include "../src/net/server.hpp"
 #include "../src/view/sessions.hpp"
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <iostream>
@@ -63,7 +64,7 @@ void serve(const Config& config, bool read_console) {
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
         .local_command_tree = config.allow_local_commands
-                                  ? out->share(view::local_command_tree(bundle, config.difficulty, true, config.player_rules))
+                                  ? out->share(view::local_command_tree(bundle, config.difficulty, true, config.player_rules, true))
                                   : net::Frame{},
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,
@@ -75,6 +76,7 @@ void serve(const Config& config, bool read_console) {
         .motd = config.motd,
         .spawn_angle = world.spawn_angle(),
     };
+    if (read_console) options.console_reply = [](std::string_view text) { std::cout << text << std::endl; };
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
     const auto publish_listing = [&] {
@@ -198,6 +200,9 @@ void serve(const Config& config, bool read_console) {
                 std::cout << "Saved at tick " << engine.time() << std::endl;
             }
             break;
+        case ConsoleCommand::scoreboard:
+            sessions.console_score(command.text, *out);
+            break;
         case ConsoleCommand::invalid: std::cout << "Unknown console command" << std::endl; break;
         case ConsoleCommand::too_long: std::cout << "Console line too long" << std::endl; break;
         case ConsoleCommand::input_error: std::cerr << "Console input unavailable\n"; break;
@@ -227,24 +232,67 @@ void serve(const Config& config, bool read_console) {
     auto active = next;
     bool backlogged = false;
     while (!server.stop_requested()) {
-        const auto start = Sessions::Clock::now();
+        using Clock = Sessions::Clock;
+        // Wake the simulation owner, never a second game loop. An ordinary
+        // sleep is enough when the clock or the pending batch rules out a
+        // synchronous relocation.
+        const auto available = [&] {
+            return config.allow_local_commands && config.player_rules && sessions.size() &&
+                   !backlogged && !world.pending_commands() && !control.frozen() &&
+                   !control.sprinting() && control.rate() == 20;
+        };
+        if (Clock::now() < next) {
+            if (available()) (void)inbox.wait_until(next);
+            else std::this_thread::sleep_until(next);
+        }
+        if (server.stop_requested()) break;
         const auto prior_rate = control.rate();
         // Inspect the previous tick before admitting new player input.
         if (read_console && !poll_console()) break;
-        if (prior_rate != control.rate()) next = start;
-        next = next_tick(next, start, control.period());
+        if (prior_rate != control.rate()) next = Clock::now();
         const bool sprint = control.sprinting();
-        const auto work_start = read_console ? Sessions::Clock::now() : start;
+        Clock::duration early_work{};
+        bool prepared = false;
+        // Acknowledgements may arrive just ahead of a command. Bound the
+        // number of inbox cuts and leave room for the regular tick. Give
+        // concurrent arrivals one millisecond to share the same commit.
+        for (unsigned cut = 0; cut < 4 && Clock::now() < next && available(); ++cut) {
+            if (cut && !inbox.wait_until(next)) break;
+            if (sessions.size() > 1) std::this_thread::sleep_until(std::min(next, Clock::now() + 1ms));
+            const auto early = Clock::now();
+            if (early >= next || server.stop_requested()) break;
+            take();
+            if (sessions.can_commit_teleports()) {
+                // Preparing every player can add unrelated work. Recheck
+                // the complete batch before consuming any of its commands.
+                sessions.prepare_tick(world.read_engine());
+                prepared = true;
+                if (sessions.can_commit_teleports()) {
+                    if (auto group = world.apply_teleports(sessions.next_ticket())) {
+                        sessions.commit_teleports(group->admitted, group->receipt, *out);
+                        out->flush();
+                    }
+                }
+            }
+            early_work += Clock::now() - early;
+            if (prepared || world.pending_commands()) break;
+        }
+        // After prepare_tick, no further input or console reads can
+        // intervene before advance. A stop must close this tick as well.
+        if (!sprint && Clock::now() < next) std::this_thread::sleep_until(next);
+        const auto work_start = Clock::now();
+        next = next_tick(next, work_start, control.period());
         // An extended freeze can accumulate many prefixes. Leave room for
         // a final batch and let the bounded inbox apply backpressure until
         // the next real advance. Never advance merely to free queue space.
-        if (!backlogged) take();
+        if (!prepared && !backlogged && world.pending_commands() < World::command_capacity / 2) take();
         const auto now = Sessions::Clock::now();
         if (sessions.size()) active = now;
         const bool run = control.should_run(world.pending_commands() || config.pause_seconds <= 0 ||
                                             now - active < seconds(config.pause_seconds));
         if (run) {
-            advance();
+            if (prepared) world.advance();
+            else advance();
             if (delayed_save) {
                 checkpoint();
                 delayed_save = false;
@@ -260,7 +308,7 @@ void serve(const Config& config, bool read_console) {
         publish_listing();
         out->flush();
         if (run && read_console) {
-            const auto elapsed = Sessions::Clock::now() - work_start;
+            const auto elapsed = early_work + (Clock::now() - work_start);
             times.record(elapsed);
             if (sprint) {
                 sprint_work += elapsed;
@@ -279,7 +327,6 @@ void serve(const Config& config, bool read_console) {
             }
         }
         if (sprint) next = Sessions::Clock::now();
-        else std::this_thread::sleep_until(next);
     }
 
     // stop() joins every producer. Only then does one last prefix contain

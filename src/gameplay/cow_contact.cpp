@@ -20,6 +20,18 @@ contracts::Vec3 push(double dx, double dz) noexcept {
     const double divisor = std::sqrt(distance);
     return {dx / divisor * impulse, 0, dz / divisor * impulse};
 }
+
+bool apply_push(std::array<contracts::Vec3, 2>& result, contracts::Vec3 change) noexcept {
+    if (change.x != 0) {
+        result[0].x -= change.x;
+        result[1].x += change.x;
+    }
+    if (change.z != 0) {
+        result[0].z -= change.z;
+        result[1].z += change.z;
+    }
+    return valid_velocity(result[0]) && valid_velocity(result[1]);
+}
 } // namespace
 
 std::expected<std::array<contracts::Vec3, 2>, ContactError>
@@ -44,17 +56,28 @@ stationary_contact(const std::array<ContactCow, 2>& pair, StationaryDrag drag) n
         if (drag == StationaryDrag::damped)
             velocity = {velocity.x * damping, velocity.y * damping, velocity.z * damping};
         // Each subject's turn changes both velocities before the next turn.
-        if (change.x != 0) {
-            result[0].x -= change.x;
-            result[1].x += change.x;
-        }
-        if (change.z != 0) {
-            result[0].z -= change.z;
-            result[1].z += change.z;
-        }
-        if (!valid_velocity(result[0]) || !valid_velocity(result[1]))
-            return std::unexpected(ContactError::capacity);
+        if (!apply_push(result, change)) return std::unexpected(ContactError::capacity);
     }
+    return result;
+}
+
+std::expected<std::array<contracts::Vec3, 2>, ContactError>
+mobile_contact(const std::array<ContactCow, 2>& pair) noexcept {
+    for (const auto& cow : pair) {
+        const auto& timers = cow.body.timers;
+        if (cow.body.uuid == entity::Uuid{} || !contracts::within_border(cow.body.position) ||
+            !valid_velocity(cow.velocity) || timers.egg_lay_time)
+            return std::unexpected(ContactError::invalid_body);
+        if (timers.no_ai || cow.no_gravity || timers.age != 0)
+            return std::unexpected(ContactError::unsupported);
+    }
+    if (pair[0].body.uuid == pair[1].body.uuid) return std::unexpected(ContactError::duplicate_identity);
+    const auto& a = pair[0].body.position;
+    const auto& b = pair[1].body.position;
+    if (a.y != b.y) return std::unexpected(ContactError::unsupported);
+    const auto change = push(b.x - a.x, b.z - a.z);
+    std::array result{pair[0].velocity, pair[1].velocity};
+    if (!apply_push(result, change)) return std::unexpected(ContactError::capacity);
     return result;
 }
 

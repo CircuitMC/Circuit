@@ -73,6 +73,13 @@ std::optional<ConsoleCommand> Console::finish_line() {
     auto name = token(rest);
     if (name.empty()) return {};
     if (name.starts_with('/')) name.remove_prefix(1);
+    if (name == "scoreboard") {
+        if (name.size() + rest.size() > 1024) return ConsoleCommand::too_long;
+        if (rest.find_first_of(std::string_view("\r\0", 2)) != rest.npos) return ConsoleCommand::invalid;
+        ConsoleCommand command(ConsoleCommand::scoreboard);
+        command.text.append(name).append(rest);
+        return command;
+    }
     const auto argument = token(rest);
     const auto value = token(rest);
     if (!token(rest).empty()) return ConsoleCommand::invalid;

@@ -46,7 +46,7 @@ CIRCUIT_TEST("command prefixes retain independent ordered boss and score outcome
     std::get<Write::Players>(prefix.bossbars[1].command.write).members.clear();
     require(ack != prefix && ack.scores == prefix.scores, "boss membership is an owned value");
     prefix = ack;
-    prefix.bossbars.back().result = {};
+    prefix.bossbars.back().result.emplace();
     require(prefix != ack && ack.bossbars[0].result && ack.bossbars[1].result &&
             ack.bossbars[2].result == std::unexpected(BossError::unchanged), "failures survive later changes");
     require(ack.bossbars[0].admission < ack.scores.front().admission &&
