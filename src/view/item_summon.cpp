@@ -78,9 +78,9 @@ struct Fields {
         return true;
     }
 
-    bool read(SpawnItem& item, const protocol::ContentTables& tables) {
+    bool read(SpawnItem& item, const protocol::ContentTables& tables, bool allow_gravity) {
         if (!take('{')) return false;
-        bool age{}, delay{}, velocity{};
+        bool age{}, delay{}, velocity{}, gravity{};
         do {
             const auto name = token(" :");
             if (!take(':')) return false;
@@ -94,6 +94,11 @@ struct Fields {
             } else if (name == "Age" && !age) {
                 if (!number(item.age) || !gameplay::valid_item_age(item.age)) return false;
                 age = true;
+            } else if (name == "NoGravity" && allow_gravity && !gravity) {
+                const auto value = token(" ,}");
+                if (value != "1b" && value != "0b") return false;
+                item.no_gravity = value == "1b";
+                gravity = true;
             } else if (name == "Motion" && !velocity) {
                 if (!motion(item.velocity)) return false;
                 velocity = true;
@@ -111,7 +116,8 @@ std::optional<SpawnItem> item_summon(const VersionBundle& bundle, const protocol
     SpawnItem spawn{};
     spawn.position = input->position;
     spawn.command_summon = true;
-    if (!Fields{input->data}.read(spawn, tables)) return {};
+    const bool allow_gravity = bundle.rules && bundle.rules->id == portal_rules;
+    if (!Fields{input->data}.read(spawn, tables, allow_gravity)) return {};
     // The command queue also enforces the launch range for recorded input.
     return spawn;
 }

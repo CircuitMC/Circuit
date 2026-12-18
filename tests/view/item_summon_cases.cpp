@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/view/item_summon.hpp"
 #include <circuit/contracts/replay.hpp>
 #include <cmath>
 
@@ -127,6 +128,78 @@ CIRCUIT_TEST("operator item summon rejects malformed, unsupported and repeated f
             const auto commands = h.queue.drain();
             require(commands.size() == 1 && std::get<SpawnItem>(commands.front().body).stack ==
                     ItemStack{items::by_name("minecraft:blue_egg").value(), 16}, "version-specific item table");
+        }
+    }
+}
+
+CIRCUIT_TEST("only an authorized v15 summon can queue an explicit item gravity flag") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto rules : {identity_rules, player_rules, portal_rules}) for (bool enabled : {false, true}) {
+            Host h(version, rules, nullptr, 1, enabled);
+            h.join();
+            h.tick();
+            const auto first = h.queue.next_admission();
+            for (auto fields : {"NoGravity:1b,NoGravity:0b", "NoGravity:0b,NoGravity:1b", "NoGravity:2b",
+                                "NoGravity:1b,Age:32768", "NoGravity:1b,Motion:[0d,-2d,0d]"}) {
+                h.command(std::string(R"(summon item 1 -56 1 {Item:{id:"minecraft:stone"},)") + fields + "}");
+            }
+            h.command(R"(summon item 4096 0 2 {NoGravity:1b,Item:{id:"minecraft:stone"}})");
+            h.sessions.process(h.network, h.out, *h.engine);
+            require(!h.queue.size() && h.queue.next_admission() == first, "invalid or unloaded summons reserve no ID");
+            h.command(R"(summon minecraft:item 1 -56 1 {NoGravity:1b,Item:{id:"minecraft:stone"}})");
+            h.command(R"(summon item 4 -56 5 {Item:{id:"minecraft:dirt",count:2}, NoGravity : 0b })");
+            h.command(R"(summon item 1 -56 13 {Age:-32768, Motion:[0.125d,0d,-0.125d], Item:{id:"minecraft:dirt"},PickupDelay:32767,NoGravity:1b})");
+            h.sessions.process(h.network, h.out, *h.engine);
+            const TickInput tick{2, h.queue.drain()};
+            if (!enabled || rules != portal_rules) {
+                require(tick.commands.empty() && h.queue.next_admission() == first, "both explicit values require v15 and permission");
+                continue;
+            }
+            const std::array<SpawnItem, 3> expected{{
+                {{1.5, -56, 1.5}, {}, {items::stone, 1}, 0, 0, true, true},
+                {{4.5, -56, 5.5}, {}, {items::dirt, 2}, 0, 0, true},
+                {{1.5, -56, 13.5}, {0.125, 0, -0.125}, {items::dirt, 1}, 32767, -32768, true, true}}};
+            require(tick.commands.size() == expected.size(), "each valid summon is admitted once");
+            for (std::size_t j = 0; j < expected.size(); ++j) {
+                const auto& c = tick.commands[j];
+                require(c.admission == first + j && c.dimension == level && std::get<SpawnItem>(c.body) == expected[j],
+                        "gravity is independent of motion, timers and stack");
+            }
+            const ReplayLog log{version, std::string(rules), 7, {tick}, std::string(h.bundle.rules->block_registry)};
+            require(check_replay_rules(log, h.bundle).has_value() && decode_replay(encode_replay(log).value()) == log,
+                    "accepted items are replayable without losing the gravity bit");
+        }
+    }
+}
+
+CIRCUIT_TEST("item summon parses only an explicit top-level gravity byte on the portal rules") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto* selected = *BundleRegistry::select_for_simulation(version);
+        const auto& tables = *protocol::ContentTables::for_protocol(selected->protocol);
+        for (auto rules : {selected->rules->id, identity_rules, player_rules, portal_rules}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(version, rules);
+            const auto parse = [&](std::string_view body) {
+                const std::array<std::string_view, 4> args{"2", "-60", "-4", body};
+                return view::item_summon(bundle, tables, args);
+            };
+            const auto ordinary = parse(R"({Item:{id:"minecraft:stone"}})");
+            require(ordinary && ordinary->command_summon && !ordinary->no_gravity, "omission keeps tag 63");
+            const auto off = parse(R"({NoGravity:0b,Item:{id:"minecraft:stone"}})");
+            const auto on = parse(R"({Item:{id:"minecraft:stone"},NoGravity:1b})");
+            if (rules == portal_rules) {
+                auto expected = *ordinary;
+                expected.no_gravity = true;
+                require(off == ordinary && on == expected, "explicit zero retains ordinary item bytes");
+            } else {
+                require(!off && !on, "do not reinterpret an old input, even with an explicit zero");
+            }
+            for (auto body : {R"({Item:{id:"minecraft:stone",NoGravity:1b}})", R"({NoGravity:1b})",
+                              R"({NoGravity:0b,Item:{id:"minecraft:stone"},NoGravity:0b})",
+                              R"({NoGravity:1b,Item:{id:"minecraft:stone"},NoGravity:1b})",
+                              R"({NoGravity:1,Item:{id:"minecraft:stone"}})", R"({NoGravity:2b,Item:{id:"minecraft:stone"}})",
+                              R"({NoGravity:01b,Item:{id:"minecraft:stone"}})", R"({NoGravity:"1b",Item:{id:"minecraft:stone"}})",
+                              R"({NoGravity:1bjunk,Item:{id:"minecraft:stone"}})", R"({NoGravity:,Item:{id:"minecraft:stone"}})"})
+                require(!parse(body), body);
         }
     }
 }

@@ -9,7 +9,7 @@
 namespace circuit::view {
 
 std::optional<contracts::AnimalSpecies> summon_species(std::string_view name);
-std::optional<contracts::SpawnAnimal> stationary_summon(const contracts::VersionBundle& bundle,
+std::optional<contracts::SpawnAnimal> animal_summon(const contracts::VersionBundle& bundle,
     contracts::AnimalSpecies species, std::span<const std::string_view> arguments);
 
 } // namespace circuit::view
