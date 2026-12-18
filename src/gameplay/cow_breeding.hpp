@@ -38,4 +38,19 @@ plan_cow_turn(const Entity& self, std::span<const Entity* const> others, std::ui
 [[nodiscard]] std::expected<void, CowError>
 advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contracts::Tick started);
 
+
+// Caller-owned motion between proposals. Checkpoint continuity requires
+// this exact state and the matching animal record, even if the local ID
+// has changed. Neither a default object nor a different owner can resume.
+struct CowSteering {
+    entity::Uuid owner;
+    entity::Uuid target;
+    contracts::Tick observed{};
+    float yaw{};
+    std::optional<contracts::BlockPos> waypoint{};
+    bool operator==(const CowSteering&) const = default;
+};
+
+[[nodiscard]] bool matches_steering(const Entity&, const CowSteering&, contracts::WorldShape);
+
 } // namespace circuit::gameplay::animal

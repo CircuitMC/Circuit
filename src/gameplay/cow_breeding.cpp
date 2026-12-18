@@ -219,4 +219,16 @@ advance_cow(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, contra
     return {};
 }
 
+
+bool matches_steering(const Entity& body, const CowSteering& steering, contracts::WorldShape shape) {
+    if (!eligible_record(body) || body.animal().activity.origin != CowOrigin::born ||
+        body.animal().timers.age || body.last_tick != steering.observed ||
+        body.uuid != steering.owner || body.animal().activity.target != steering.target ||
+        !shape.contains_position_y(body.position.y) || !(steering.yaw >= 0 && steering.yaw <= 360))
+        return false;
+    if (!steering.waypoint) return true;
+    const auto point = *steering.waypoint;
+    return steering.target != entity::Uuid{} && contracts::within_border(point) && shape.contains_y(point.y);
+}
+
 } // namespace circuit::gameplay::animal
