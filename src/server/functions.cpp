@@ -917,7 +917,7 @@ bool readable(const CommandSource& source, const CommandQueue& queue) {
         if (!std::holds_alternative<PlayerMove>(body) && !std::holds_alternative<PlayerSneak>(body) &&
             !std::holds_alternative<PlayerResume>(body) && !std::holds_alternative<SetDayTime>(body) &&
             !std::holds_alternative<SetWeather>(body) && !std::holds_alternative<SetGameRule>(body) &&
-            !std::holds_alternative<SetDifficulty>(body)) return false;
+            !std::holds_alternative<SetDifficulty>(body) && !std::holds_alternative<CommandStorage>(body)) return false;
     }
     return true;
 }

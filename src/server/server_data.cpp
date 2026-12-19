@@ -8,6 +8,8 @@
 #include <circuit/gameplay/enchantments.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include "arrow_effects.hpp"
+#include "splash_effects.hpp"
+#include "potion_label.hpp"
 #include "consumption.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/potions.hpp>
@@ -753,6 +755,10 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 blocks.erase(std::unique(blocks.begin(), blocks.end()), blocks.end());
             }
         }
+        if (const auto group = packs->tags().find("entity_type"); group != packs->tags().end()) {
+            for (const auto& [name, entries] : group->second)
+                if (std::ranges::binary_search(entries, "minecraft:player")) game->player_type_tags.insert(name);
+        }
         game->block_tools = block_tools(*packs, bundle.schema.content_release);
         out.loot = compile_block_loot(*packs, bundle, out.registries);
         game->block_loot = std::move(out.loot.tables);
@@ -831,8 +837,19 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             game->arrow_effects_of = [codec](const contracts::ItemStack& stack) {
                 return arrow_effects(*codec, stack);
             };
+            game->splash_effects_of = [codec](const contracts::ItemStack& stack) {
+                return splash_effects(*codec, stack);
+            };
             game->item_effects_of = [codec](const contracts::ItemStack& stack) {
                 return consumed_effects(*codec, stack);
+            };
+            game->water_bottle = [codec](const contracts::ComponentPatch& patch) {
+                const auto contents = codec->potion_contents_of(patch);
+                return contents && contents->potion && contents->potion == gameplay::potions::id("minecraft:water")
+                    && contents->effects.empty();
+            };
+            game->washed_banner = [codec, ctx = component_context(bundle, out.registries)](const contracts::ComponentPatch& patch) {
+                return codec->washed_banner(patch, ctx);
             };
             game->potion_of = [codec](const contracts::ComponentPatch& patch) -> std::optional<std::string_view> {
                 const auto id = codec->potion_of(patch);
@@ -1016,9 +1033,14 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 const auto* info = gameplay::items::info(item);
                 return info ? tables->item_id(info->name) : std::nullopt;
             };
-            game->container_of = [codec, item_of, ctx = component_context(bundle, out.registries)](const contracts::ComponentPatch& patch) {
+            game->container_of = [codec, item_of, ctx = component_context(bundle, out.registries)](
+                                     const contracts::ComponentPatch& patch) -> std::optional<std::vector<contracts::ItemStack>> {
                 auto stacks = codec->container_of(patch, ctx, item_of);
-                return stacks ? std::move(*stacks) : std::vector<contracts::ItemStack>{};
+                if (!stacks) return {};
+                for (const auto& stack : *stacks)
+                    if (!stack.empty() && (stack.count > gameplay::items::max_stack(stack) ||
+                                           stack.damage > gameplay::items::max_damage(stack))) return {};
+                return std::move(*stacks);
             };
             game->with_container = [codec, wire_of, ctx = component_context(bundle, out.registries)](
                                        const contracts::ComponentPatch& base, std::span<const contracts::ItemStack> stacks) -> std::optional<contracts::ComponentPatch> {
@@ -1156,13 +1178,10 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 if (codec && item
                     && (stack.item == gameplay::items::potion || stack.item == gameplay::items::splash_potion
                         || stack.item == gameplay::items::lingering_potion || stack.item == gameplay::items::tipped_arrow)) {
-                    const auto id = codec->potion_of(stack.components);
-                    const auto all = gameplay::potions::names();
-                    std::string potion = id && *id < all.size() ? std::string(all[*id].substr(10)) : "empty";
-                    for (const std::string_view prefix : {"long_", "strong_"})
-                        if (potion.starts_with(prefix)) potion.erase(0, prefix.size());
+                    const auto potion = potion_suffix(*codec, stack.components);
                     const auto key = std::format("item.minecraft.{}.effect.{}", item->name.substr(10), potion);
                     if (const auto it = potion_names.find(key); it != potion_names.end()) return it->second;
+                    return key;
                 }
                 const auto it = names.find(stack.item);
                 return it == names.end() ? std::string{} : it->second;

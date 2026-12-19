@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "component_schema.hpp"
+#include "equippable.hpp"
+#include <circuit/contracts/equippable.hpp>
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/nbt.hpp>
@@ -217,7 +219,12 @@ public:
         const auto saved = std::exchange(frames_, {});
         frames_.emplace_back();
         field_ = "";
-        const bool ok = node(r, w, s_.components[type].node);
+        const auto start = w.bytes().size();
+        bool ok = node(r, w, s_.components[type].node);
+        // Validate the same view that simulation and presentation will use.
+        if (ok && std::string_view(schema_string(s_.components[type].name)) == "equippable" &&
+            !contracts::equippable_value(s_.protocol, std::span(w.bytes()).subspan(start)))
+            ok = fail("invalid equippable component");
         frames_ = saved;
         if (!ok && component_.empty()) component_ = schema_string(s_.components[type].name);
         return ok;
@@ -466,7 +473,9 @@ constexpr std::string_view save_mirrors_772[] = {
 // options have distinct encodings and are handled below.
 constexpr std::string_view save_mirrors_769[] = {
     "custom_data", "max_stack_size", "max_damage", "item_model", "rarity", "repair_cost", "enchantment_glint_override",
-    "map_color", "map_id", "ominous_bottle_amplifier",
+    "map_color", "map_id", "ominous_bottle_amplifier", "intangible_projectile", "glider", "tooltip_style", "note_block_sound",
+    "recipes", "lock", "container_loot", "debug_stick_state", "entity_data", "bucket_entity_data", "block_entity_data",
+    "map_decorations", "hide_additional_tooltip", "hide_tooltip",
 };
 
 const SchemaNode& resolve(const ComponentSchema& s, std::uint32_t index) {
@@ -495,7 +504,7 @@ Named named_form(const ComponentSchema& s, std::uint16_t type) {
         if (name == "unbreakable") return Named::unbreakable_769;
         if (name == "dyed_color") return Named::dye_769;
     }
-    if (s.protocol != 772) return Named::none;
+    if (s.protocol != 769 && s.protocol != 772) return Named::none;
     if (name == "trim") return Named::trim;
     if (name == "banner_patterns") return Named::banner_patterns;
     if (name == "base_color") return Named::base_color;
@@ -514,7 +523,7 @@ std::expected<nbt::Tag, std::string> holder_name(Reader& r, std::string_view reg
 std::optional<std::int32_t> holder_id(const nbt::Tag& t, std::string_view registry, const ComponentContext& ctx) {
     if (t.type() != nbt::TagType::string || !ctx.id_of) return std::nullopt;
     const auto id = ctx.id_of(registry, t.text());
-    return id ? std::optional(static_cast<std::int32_t>(*id + 1)) : std::nullopt;
+    return id && *id < INT32_MAX ? std::optional(static_cast<std::int32_t>(*id + 1)) : std::nullopt;
 }
 
 bool mirrors(const ComponentSchema& s, std::uint16_t type) {
@@ -529,6 +538,21 @@ bool mirrors(const ComponentSchema& s, std::uint16_t type) {
 using auth::Json;
 using nbt::Tag;
 using nbt::TagType;
+
+bool mirrored_nbt_769(std::string_view key, const Tag& value) {
+    if (key == "recipes") {
+        if (value.type() != TagType::list || (value.element() != TagType::string && value.element() != TagType::end)) return false;
+        return std::ranges::all_of(value.items(), [](const Tag& id) {
+            return valid_identifier(id.text()) && nbt::to_modified_utf8(id.text()).size() <= 65535;
+        });
+    }
+    if (value.type() != TagType::compound) return false;
+    if (key == "entity_data" || key == "block_entity_data") {
+        const auto* id = value.find("id");
+        return id && id->type() == TagType::string && valid_identifier(id->text());
+    }
+    return true;
+}
 
 bool text_string(std::string_view key) {
     return key == "text" || key == "color" || key == "font" || key == "insertion";
@@ -598,11 +622,12 @@ bool append_text_769(std::string& out, const Tag& text, int depth = 0) {
     return true;
 }
 
-std::optional<bool> tooltip_769(const Tag& value, std::string_view field) {
+std::optional<bool> tooltip_769(const Tag& value, std::string_view field, std::string_view second = {}) {
     if (value.type() != TagType::compound) return std::nullopt;
     const auto* flag = value.find("show_in_tooltip");
-    if (value.keys().size() != std::size_t(!field.empty()) + std::size_t(flag != nullptr)) return std::nullopt;
-    if (!field.empty() && !value.find(field)) return std::nullopt;
+    const auto count = std::size_t(!field.empty()) + std::size_t(!second.empty()) + std::size_t(flag != nullptr);
+    if (value.keys().size() != count || (!field.empty() && !value.find(field)) || (!second.empty() && !value.find(second)))
+        return std::nullopt;
     if (!flag) return true;
     if (flag->type() != TagType::byte_ || (flag->integer() != 0 && flag->integer() != 1)) return std::nullopt;
     return flag->integer() != 0;
@@ -621,6 +646,11 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     const auto& s = schema_of(schema_);
     if (type >= s.component_count) return std::unexpected("unknown component type");
     const std::string name = std::format("item component minecraft:{}", schema_string(s.components[type].name));
+    if (type_name(type) == "equippable") {
+        auto saved = detail::save_equippable(protocol(), value);
+        if (!saved) return std::unexpected(name + ": invalid value");
+        return std::move(*saved);
+    }
     Reader r(value);
     const auto done = [&](nbt::Tag t) -> std::expected<nbt::Tag, std::string> {
         if (r.remaining() != 0) return std::unexpected(name + ": trailing bytes");
@@ -668,13 +698,14 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
         if (!pattern) return failed(pattern.error());
         out.set("material", std::move(*material));
         out.set("pattern", std::move(*pattern));
+        if (s.protocol == 769) return with_tooltip(std::move(out));
         return done(std::move(out));
     }
     case Named::banner_patterns: {
         // [{pattern: "minecraft:stripe_top", color: "red"}, ...]
         const auto count = r.varint();
-        if (!count || *count < 0) return failed("invalid list");
-        auto list = nbt::Tag::list(nbt::TagType::compound);
+        if (!count || *count < 0 || *count > max_entries) return failed("invalid list");
+        auto list = nbt::Tag::list(nbt::TagType::end);
         for (std::int32_t i = 0; i < *count; ++i) {
             auto pattern = holder_name(r, "banner_pattern", ctx);
             if (!pattern) return failed(pattern.error());
@@ -721,7 +752,7 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     case SchemaOp::void_: return done(nbt::Tag::compound());
     case SchemaOp::nbt_: {
         auto t = nbt::read_network(r);
-        if (!t || (s.protocol == 769 && t->type() != TagType::compound)) return failed("invalid NBT");
+        if (!t || (s.protocol == 769 && !mirrored_nbt_769(type_name(type), *t))) return failed("invalid NBT");
         return done(std::move(*t));
     }
     case SchemaOp::varint_: {
@@ -747,7 +778,8 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     }
     case SchemaOp::string_: {
         const auto v = r.string();
-        if (!v) return std::unexpected(name + ": invalid string");
+        if (!v || nbt::to_modified_utf8(*v).size() > 65535 ||
+            (s.protocol == 769 && !valid_identifier(*v))) return failed("invalid string");
         return done(nbt::Tag::string(*v));
     }
     case SchemaOp::mapper_: {
@@ -781,6 +813,11 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     const std::string name = std::format("item component minecraft:{}", schema_string(s.components[type].name));
     Writer w;
     const auto bad = [&] { return std::unexpected(name + " with an invalid value"); };
+    if (type_name(type) == "equippable") {
+        const auto encoded = detail::load_equippable(protocol(), value);
+        if (!encoded) return bad();
+        return canonical_value(type, *encoded, ctx);
+    }
     const auto form = named_form(s, type);
     switch (form) {
     case Named::text_769:
@@ -821,17 +858,23 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
         const auto p = pattern ? holder_id(*pattern, "trim_pattern", ctx) : std::nullopt;
         if (value.type() != nbt::TagType::compound || !m || !p) return bad();
         w.varint(*m).varint(*p);
+        if (s.protocol == 769) {
+            const auto show = tooltip_769(value, "material", "pattern");
+            if (!show) return bad();
+            w.boolean(*show);
+        } else if (value.keys().size() != 2) return bad();
         return canonical_value(type, w.bytes(), ctx);
     }
     case Named::banner_patterns: {
-        if (value.type() != nbt::TagType::list) return bad();
+        if (value.type() != TagType::list || value.items().size() > max_entries ||
+            (value.element() != TagType::compound && value.element() != TagType::end)) return bad();
         w.varint(static_cast<std::int32_t>(value.items().size()));
         for (const auto& layer : value.items()) {
             const auto* pattern = layer.type() == nbt::TagType::compound ? layer.find("pattern") : nullptr;
             const auto* color = layer.type() == nbt::TagType::compound ? layer.find("color") : nullptr;
             const auto p = pattern ? holder_id(*pattern, "banner_pattern", ctx) : std::nullopt;
             const auto c = color && color->type() == nbt::TagType::string ? dye_id(color->text()) : std::nullopt;
-            if (!p || !c) return bad();
+            if (!p || !c || layer.keys().size() != 2) return bad();
             w.varint(*p).varint(*c);
         }
         return canonical_value(type, w.bytes(), ctx);
@@ -866,10 +909,10 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     const auto& n = resolve(s, s.components[type].node);
     switch (n.op) {
     case SchemaOp::void_:
-        if (value.type() != nbt::TagType::compound) return bad();
+        if (value.type() != nbt::TagType::compound || !value.keys().empty()) return bad();
         break;
     case SchemaOp::nbt_:
-        if (s.protocol == 769 && value.type() != TagType::compound) return bad();
+        if (s.protocol == 769 && !mirrored_nbt_769(type_name(type), value)) return bad();
         nbt::write_network(w, value);
         break;
     case SchemaOp::varint_: case SchemaOp::i32_: {
@@ -891,7 +934,7 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
         break;
     }
     case SchemaOp::string_:
-        if (value.type() != nbt::TagType::string) return bad();
+        if (value.type() != nbt::TagType::string || (s.protocol == 769 && !valid_identifier(value.text()))) return bad();
         w.string(value.text());
         break;
     case SchemaOp::mapper_: {
@@ -1210,6 +1253,37 @@ std::expected<contracts::ComponentPatch, std::string> ComponentCodec::pot_decora
     return contracts::ComponentPatch::make(protocol(), {{*type, std::move(*value)}}, {}, {});
 }
 
+std::optional<contracts::ComponentPatch> ComponentCodec::washed_banner(const contracts::ComponentPatch& base,
+                                                                         const ComponentContext& ctx) const {
+    const auto type = type_id("banner_patterns");
+    if (!type || base.empty() || base.protocol() != protocol()) return {};
+    const auto& schema = schema_of(schema_);
+    const auto& patterns = resolve(schema, schema.components[*type].node);
+    if (patterns.op != SchemaOp::container_ || patterns.b != 1) return {};
+    const auto& list = resolve(schema, schema.fields[patterns.a].node);
+    if (list.op != SchemaOp::array_ || list.b || list.c) return {};
+    for (const auto& a : base.added()) {
+        if (a.type != *type) continue;
+        Reader r(a.value);
+        const auto count = r.length(max_entries, 2);
+        if (!count || !*count) return {};
+        // A pattern holder may be inline. Decode each complete layer,
+        // including the one being discarded, using the protocol schema.
+        Transcoder decode(schema, ctx);
+        Writer kept, last;
+        kept.varint(static_cast<std::int32_t>(*count - 1));
+        for (std::size_t i = 0; i < *count; ++i)
+            if (!decode.node(r, i + 1 == *count ? last : kept, list.a)) return {};
+        if (r.remaining()) return {};
+        if (*count == 1) {
+            const std::array gone{*type};
+            return replaced(base, protocol(), gone, std::nullopt);
+        }
+        return replaced(base, protocol(), {}, contracts::ComponentPatch::Added{*type, kept.take()});
+    }
+    return {};
+}
+
 std::int32_t ComponentCodec::banner_layers(const contracts::ComponentPatch& patch) const {
     const auto type = type_id("banner_patterns");
     if (!type || patch.empty() || patch.protocol() != protocol()) return 0;
@@ -1390,7 +1464,8 @@ std::expected<std::vector<contracts::ItemStack>, std::string> ComponentCodec::co
     const std::function<std::optional<std::uint16_t>(std::int32_t)>& item_of) const {
     const auto type = type_id("container");
     std::vector<contracts::ItemStack> out;
-    if (!type || patch.empty() || patch.protocol() != protocol()) return out;
+    if (patch.empty()) return out;
+    if (!type || patch.protocol() != protocol()) return std::unexpected("container: incompatible patch protocol");
     for (const auto& a : patch.added()) {
         if (a.type != *type) continue;
         // The slots as optional stacks: a count, then (when not 0) the item
@@ -1406,14 +1481,18 @@ std::expected<std::vector<contracts::ItemStack>, std::string> ComponentCodec::co
                 continue;
             }
             const auto wire = r.varint();
-            if (!wire) return std::unexpected("container: truncated item");
+            if (!wire || *wire <= 0 || static_cast<std::uint32_t>(*wire) >= ctx.items || !item_of)
+                return std::unexpected("container: invalid item");
             const auto item = item_of(*wire);
-            if (!item) return std::unexpected(std::format("container: unknown item {}", *wire));
+            if (!item || !*item) return std::unexpected(std::format("container: unknown item {}", *wire));
             auto components = read(r, ctx);
             if (!components) return std::unexpected("container: " + components.error());
+            if (components->damage && (!*components->damage || !std::in_range<std::uint16_t>(*components->damage)))
+                return std::unexpected("container: unrepresentable damage component");
             out.push_back({*item, static_cast<std::uint8_t>(*count), static_cast<std::uint16_t>(components->damage.value_or(0)),
                            std::move(components->rest)});
         }
+        if (r.remaining()) return std::unexpected("container: trailing bytes");
         return out;
     }
     return out;
@@ -1424,11 +1503,13 @@ std::expected<contracts::ComponentPatch, std::string> ComponentCodec::with_conta
     const std::function<std::optional<std::int32_t>(std::uint16_t)>& wire_of) const {
     const auto type = type_id("container");
     if (!type) return std::unexpected("no container component");
+    if (!base.empty() && base.protocol() != protocol()) return std::unexpected("container: incompatible base protocol");
     std::vector<contracts::ComponentPatch::Added> added;
     for (const auto& a : base.added())
         if (a.type != *type) added.push_back(a);
     std::size_t last = stacks.size();
     while (last > 0 && stacks[last - 1].empty()) --last;
+    if (last > 256) return std::unexpected("container: too many slots");
     if (last > 0) {
         Writer w;
         w.varint(static_cast<std::int32_t>(last));
@@ -1436,7 +1517,9 @@ std::expected<contracts::ComponentPatch, std::string> ComponentCodec::with_conta
             const auto& s = stacks[k];
             w.varint(s.empty() ? 0 : s.count);
             if (s.empty()) continue;
-            const auto wire = wire_of(s.item);
+            if (!s.components.empty() && s.components.protocol() != protocol())
+                return std::unexpected("container: incompatible child protocol");
+            const auto wire = wire_of ? wire_of(s.item) : std::nullopt;
             if (!wire) return std::unexpected(std::format("container: item {} has no id in this protocol", s.item));
             w.varint(*wire);
             write(w, s.damage > 0 ? std::optional<std::int32_t>(s.damage) : std::nullopt, s.components);
@@ -1509,7 +1592,13 @@ std::optional<ComponentCodec::PotionContents> read_potion(Reader& r, bool strict
     }
     if (strict) {
         const auto named = r.boolean();
-        if (!named || (*named && !r.string()) || r.remaining()) return {};
+        if (!named) return {};
+        if (*named) {
+            auto suffix = r.string();
+            if (!suffix) return {};
+            out.custom_name = std::move(*suffix);
+        }
+        if (r.remaining()) return {};
     }
     return out;
 }

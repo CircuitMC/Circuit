@@ -148,13 +148,29 @@ std::expected<TreePlacement, std::string> read_tree_placement(const data::DataPa
             filtered = true;
             placement = placement.first(placement.size() - 1);
         }
-        if (placed.members().size() != 2 || placement.empty() || placement.size() > 3 ||
+        if (placed.members().size() != 2 || placement.empty() || placement.size() > 4 ||
             placement.back().kind() != Kind::object || placement.back().members().size() != 2)
             unsupported("placement modifiers");
+        expect(placement.back(), "type", "minecraft:heightmap");
+        const auto& height = member(placement.back(), "heightmap", Kind::string).as_string();
+        const bool floor = height == "OCEAN_FLOOR_WG";
+        if (!floor && height != "WORLD_SURFACE_WG") unsupported("heightmap");
+        placement = placement.first(placement.size() - 1);
+        std::optional<std::int32_t> max_depth;
+        if (!placement.empty() && placement.back().kind() == Kind::object &&
+            member(placement.back(), "type", Kind::string).as_string() == "minecraft:surface_water_depth_filter") {
+            const auto& depth = placement.back();
+            const double limit = member(depth, "max_water_depth", Kind::number).as_number();
+            if (depth.members().size() != 2 || !(limit >= 0. && limit <= std::numeric_limits<std::int32_t>::max() &&
+                                                std::trunc(limit) == limit)) unsupported("surface water depth");
+            max_depth = static_cast<std::int32_t>(limit);
+            placement = placement.first(placement.size() - 1);
+        }
+        if (placement.size() > 2) unsupported("placement order");
         std::int32_t rarity{}, attempts{1};
         std::vector<gameplay::FlatTree::Count> choices;
         bool square = false;
-        for (std::size_t i = 0; i + 1 < placement.size(); ++i) {
+        for (std::size_t i = 0; i < placement.size(); ++i) {
             const auto& modifier = placement[i];
             if (modifier.kind() != Kind::object) unsupported("placement modifier");
             const auto& type = member(modifier, "type", Kind::string).as_string();
@@ -163,22 +179,20 @@ std::expected<TreePlacement, std::string> read_tree_placement(const data::DataPa
                 if (!(chance >= 1. && chance <= std::numeric_limits<std::int32_t>::max() &&
                       std::trunc(chance) == chance)) unsupported("rarity filter chance");
                 rarity = static_cast<std::int32_t>(chance);
-            } else if (type == "minecraft:count" && i == 0 && placement.size() == 3 &&
+            } else if (type == "minecraft:count" && i == 0 && placement.size() == 2 &&
                        modifier.members().size() == 2) {
                 attempts = read_count(modifier, choices);
             } else if (type == "minecraft:in_square" && !square && modifier.members().size() == 1) {
                 square = true;
             } else unsupported("placement order");
         }
-        expect(placement.back(), "type", "minecraft:heightmap");
-        expect(placement.back(), "heightmap", "WORLD_SURFACE_WG");
         const auto& name = member(placed, "feature", Kind::string).as_string();
         auto tree = read_feature(resource(packs, "worldgen/configured_feature", name));
         tree.in_square = square;
         tree.rarity = rarity;
         tree.attempts = attempts;
         tree.choices = std::move(choices);
-        return TreePlacement{std::move(tree), entry.as_string(), filtered};
+        return TreePlacement{std::move(tree), entry.as_string(), filtered, floor, max_depth};
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
     }

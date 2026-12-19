@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "arrow_effects.hpp"
+#include "potion_color.hpp"
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/gameplay/potions.hpp>
 #include <algorithm>
@@ -21,7 +22,9 @@ std::optional<std::uint32_t> effect_color(std::uint8_t id) {
     return {};
 }
 
-std::optional<std::int32_t> mixed_color(const gameplay::GameData::ItemEffects& effects) {
+} // namespace
+
+std::optional<std::int32_t> mixed_potion_color(const gameplay::GameData::ItemEffects& effects) {
     std::uint64_t red{}, green{}, blue{}, weight{};
     for (const auto& [id, level] : effects) {
         if (!level.particles) continue;
@@ -37,8 +40,6 @@ std::optional<std::int32_t> mixed_color(const gameplay::GameData::ItemEffects& e
     const auto rgb = (red / weight << 16) | (green / weight << 8) | (blue / weight);
     return std::bit_cast<std::int32_t>(0xff000000u | static_cast<std::uint32_t>(rgb));
 }
-
-} // namespace
 
 std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::ComponentCodec& codec,
                                                            const contracts::ItemStack& stack) {
@@ -87,7 +88,7 @@ std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::Co
     }
     result.color = contents->color;
     if (!result.color && (contents->potion || !result.effects.empty())) {
-        result.color = mixed_color(result.effects);
+        result.color = mixed_potion_color(result.effects);
         if (!result.color) return {};
     }
     return result;

@@ -59,6 +59,26 @@ gameplay::Terrain::TreeMask tree_mask(const contracts::VersionBundle& bundle, co
     };
 }
 
+// Without a biome modifier, the decoration step can introduce a feature
+// anywhere in its origin column. Look at every quart of the surrounding
+// columns, including diagonals. A repeated biome still selects one feature.
+gameplay::Terrain::TreeMask woodland_origins(const BiomeMap& map, std::bitset<256> eligible) {
+    return [field = map.field, eligible](contracts::ChunkPos pos, std::span<const std::uint16_t, 256>) {
+        constexpr auto limit = contracts::world_border / 16;
+        const auto selected = [&](int dx, int dz) {
+            const contracts::ChunkPos q{pos.x + dx, pos.z + dz};
+            if (q.x < -limit || q.x >= limit || q.z < -limit || q.z >= limit) return false;
+            return std::ranges::any_of(field->column(q), [&](auto biome) { return eligible.test(biome); });
+        };
+        std::bitset<256> mask;
+        if (selected(0, 0)) return mask.set();
+        for (int dz = -1; dz <= 1; ++dz)
+            for (int dx = -1; dx <= 1; ++dx)
+                if ((dx || dz) && selected(dx, dz)) return mask.set();
+        return mask;
+    };
+}
+
 struct NoiseShape {
     int cell;
     SpatialSurface::Sea sea;
@@ -161,7 +181,7 @@ std::expected<gameplay::FlatLayers, std::string> read_density_preset(
 
 std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset, std::uint64_t seed,
-    bool allow_biomes) {
+    bool allow_biomes, gameplay::ClimateTies ties) {
     try {
         Json source;
         std::optional<TreePlacement> trees;
@@ -173,19 +193,16 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
         BiomeMap biomes;
         gameplay::Terrain::TreeMask mask;
         if (source.kind() != Kind::null) {
-            auto field = compile_biomes(bundle, packs, source, object(settings, "noise_router", 15), seed, width, height);
+            auto field = compile_biomes(bundle, packs, source, object(settings, "noise_router", 15), seed, width, height, ties);
             if (!field) return std::unexpected(field.error());
             biomes = std::move(*field);
             const auto names = biomes.field->palette();
             std::bitset<256> eligible;
             for (std::size_t i = 0; i < names.size(); ++i)
                 eligible.set(i, check_biome(packs, names[i], &trees));
-            if (trees && eligible.count() < names.size()) {
-                // Without an explicit biome modifier, neighbouring biomes
-                // can introduce a feature anywhere in this column.
-                if (!trees->biome_filter) unsupported("unfiltered woodland boundary");
-                mask = tree_mask(bundle, biomes, seed, eligible);
-            }
+            if (trees && eligible.count() < names.size())
+                mask = trees->biome_filter ? tree_mask(bundle, biomes, seed, eligible)
+                                           : woodland_origins(biomes, eligible);
         }
         const auto& fill = text(field(settings, "default_block"), "Name");
         auto paints = SpatialSurface::compile(bundle, field(settings, "surface_rule"), fill,
@@ -205,7 +222,6 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
             if (!estimate) return std::unexpected(estimate.error());
             initial.emplace(std::move(*estimate));
         }
-        if (trees && sea.level != bundle.world.min_y) unsupported("trees with a global fluid");
         if (!trees && sea.level == bundle.world.min_y && !biomes.field && !graph->uses_noise() && !paints->uses_noise())
             unsupported("height-only graph for a spatial preset");
         auto ground = gameplay::Terrain::create(bundle, seed, paints->materials(),
@@ -215,7 +231,10 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
                 return surface.paint(pos, samples);
             }, std::move(biomes.field));
         if (!trees || !ground) return ground;
-        return gameplay::Terrain::with_trees(bundle, std::move(*ground), trees->tree, std::move(mask));
+        // A previous crown can satisfy even a zero-depth filter above
+        // water. Keep the requested heightmap independent of that test.
+        return gameplay::Terrain::with_trees(bundle, std::move(*ground), trees->tree, std::move(mask),
+                                             trees->max_water_depth, trees->ocean_floor && sea.level != bundle.world.min_y);
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
     }

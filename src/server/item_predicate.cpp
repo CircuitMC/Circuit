@@ -75,8 +75,8 @@ std::optional<ItemMatcher> ItemPredicate::bind(const data::DataPacks* packs,
                                                const protocol::ComponentContext* context) const {
     ItemMatcher matcher{item, count};
     if (filter) {
-        for (const auto& [name, id] : filter->registry)
-            if (!context || !context->id_of || context->id_of("enchantment", name) != id) return {};
+        for (const auto& [registry, name, id] : filter->registry)
+            if (!context || !context->id_of || context->id_of(registry, name) != id) return {};
         matcher.filter = filter;
     }
     if (!tag.empty()) {

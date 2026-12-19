@@ -120,12 +120,23 @@ CIRCUIT_TEST("a dry fixed biome can carry the same complete tree feature on shap
             pack.forest();
             switch (which) {
             case 0: pack.files.erase(pack.tree); break;
-            case 1: pack.replace(pack.placement, "WORLD_SURFACE_WG", "OCEAN_FLOOR_WG"); break;
+            case 1: pack.replace(pack.placement, "WORLD_SURFACE_WG", "BROKEN_SURFACE"); break;
             case 2: pack.replace(pack.plains, R"(["lab:canopy"])", R"(["lab:canopy","lab:canopy"])"); break;
-            case 3: pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":-63)"); break;
+            case 3:
+                pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":-63)");
+                pack.replace(pack.placement, "WORLD_SURFACE_WG", "OCEAN_FLOOR_WG");
+                break;
             case 4: pack.replace(pack.tree, R"("upper_size":1)", R"("upper_size":2)"); break;
             }
-            require(!server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true), "invalid tree or unsupported water");
+            const auto result = server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true);
+            if (which == 3) {
+                require(result.has_value(), "the first source layer permits ocean floor placement");
+                const auto first = (*result)->column({0, 0});
+                (void)(*result)->column({4, 4});
+                require((*result)->column({0, 0}) == first, "the same surface after cache eviction");
+            } else {
+                require(!result, "invalid tree or placement");
+            }
         }
     }
 }
@@ -145,7 +156,7 @@ CIRCUIT_TEST("woodland membership belongs to the selected placement at the root 
         pack.forest();
         pack.replace(pack.placement, R"([{"type":"minecraft:in_square"})",
                      R"([{"type":"minecraft:count","count":16},{"type":"minecraft:in_square"})");
-        require(!compile(), "partial biome coverage requires the final filter");
+        const auto unfiltered = compile().value();
         pack.replace(pack.placement, R"("WORLD_SURFACE_WG"}])", R"("WORLD_SURFACE_WG"},{"type":"minecraft:biome"}])");
         const auto woods = compile().value();
         require(woods->biomes() && woods->has_trees(), "the mask does not replace the biome source");
@@ -166,6 +177,7 @@ CIRCUIT_TEST("woodland membership belongs to the selected placement at the root 
                 }
             }
         }
+        require(unfiltered->column({-1, 0}) != woods->column({-1, 0}), "filter changes the placement stream");
         require(planted > 0 && woods->column({-1,-1}) == repeated->column({-1,-1}) &&
                 repeated->column({0,0}) == woods->column({0,0}), "independent of column traversal");
 

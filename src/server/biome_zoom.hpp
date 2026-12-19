@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/version.hpp>
+#include <circuit/runtime/biome_seed.hpp>
 #include <array>
 #include <cstdint>
 #include <span>
@@ -9,8 +10,7 @@
 
 namespace circuit::server {
 
-// The same digest is used on the wire and when resolving the biome at a block.
-[[nodiscard]] std::int64_t hashed_world_seed(std::uint64_t seed);
+using runtime::hashed_world_seed;
 
 // Input is a six-by-six window per vertical quart, starting four blocks
 // west and north of the column. Output uses the same Y,Z,X order as terrain.

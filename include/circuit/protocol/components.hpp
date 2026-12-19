@@ -130,6 +130,7 @@ public:
         std::optional<std::uint32_t> potion{};
         std::optional<std::int32_t> color{};
         std::vector<ItemEffect> effects;
+        std::optional<std::string> custom_name; // Optional translation key suffix.
     };
     // Complete, canonical potion contents for projectiles. Missing contents
     // are empty. Unknown IDs, hidden layers or nonpositive durations fail.
@@ -147,6 +148,10 @@ public:
     // kept, else shown), and `base` with the component `name` as `from` has it
     // (removed when `from` has none).
     [[nodiscard]] std::int32_t banner_layers(const contracts::ComponentPatch& patch) const;
+    // Remove one top layer, preserving the other components. No result for
+    // an empty banner or a layer with an invalid pattern or dye.
+    [[nodiscard]] std::optional<contracts::ComponentPatch> washed_banner(const contracts::ComponentPatch& base,
+                                                                          const ComponentContext& ctx) const;
     [[nodiscard]] std::optional<std::int32_t> dyed_color_of(const contracts::ComponentPatch& patch) const;
     [[nodiscard]] std::expected<contracts::ComponentPatch, std::string> with_dyed_color(const contracts::ComponentPatch& base, std::int32_t rgb,
                                                                                         const ComponentContext& ctx) const;

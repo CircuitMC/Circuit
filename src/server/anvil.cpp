@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_experiment.hpp"
+#include "anvil_command_storage.hpp"
 #include "anvil_density.hpp"
+#include "anvil_nested.hpp"
 #include "density_preset.hpp"
+#include "potion_components.hpp"
+#include "stew_components.hpp"
 #include "registries.hpp"
 #include "server_data.hpp"
 #include "world_codec.hpp"
@@ -77,7 +81,7 @@ std::expected<void, std::string> write_file(const fs::path& p, std::span<const s
     return {};
 }
 
-enum class NbtFile { general, forced_chunks, random_sequences, flat_biomes, level, scoreboard };
+enum class NbtFile { general, forced_chunks, random_sequences, flat_biomes, level, scoreboard, command_storage };
 
 // Strict readers require one complete stream. Only chunks.dat requires
 // gzip. Other imports also accept zlib.
@@ -385,6 +389,10 @@ std::expected<void, std::string> write_region(const fs::path& file, const std::v
 
 // ---- content mapping ----------------------------------------------------------
 
+bool valid_potion_scale(const Tag& scale) {
+    return scale.type() == TagType::float_ && std::isfinite(scale.real()) && scale.real() >= 0;
+}
+
 class Content {
 public:
     Content(const contracts::VersionBundle& bundle, const std::optional<protocol::ComponentContext>& components)
@@ -399,7 +407,10 @@ public:
     // "!minecraft:name": {} for a removed default), with `extra` values
     // already in network form, as a canonical patch; the damage comes apart.
     std::expected<protocol::WirePatch, std::string> patch(const Tag* components,
-                                                         std::vector<contracts::ComponentPatch::Added> extra = {}) const {
+                                                         std::vector<contracts::ComponentPatch::Added> extra = {},
+                                                         nested::Cursor cursor = {}) const {
+        nested::Budget root;
+        if (!cursor.budget) cursor.budget = &root;
         auto added = std::move(extra);
         std::vector<std::uint16_t> removed;
         std::optional<std::int32_t> damage;
@@ -411,19 +422,40 @@ public:
                 if (remove) key.remove_prefix(1);
                 const auto type = key.starts_with("minecraft:") ? codec_->type_id(key) : std::nullopt;
                 if (!type) return std::unexpected(std::format("item component {}", key));
+                const auto& raw = components->items()[i];
+                const auto layout = nested::layout(codec_->type_name(*type));
                 if (remove) {
+                    if ((cursor.depth || layout || key == "minecraft:potion_contents" || key == "minecraft:potion_duration_scale" ||
+                         key == "minecraft:suspicious_stew_effects") &&
+                        (raw.type() != TagType::compound || !raw.keys().empty()))
+                        return std::unexpected(std::format("item component !{} with an invalid removal", key));
                     removed.push_back(*type);
+                } else if (layout) {
+                    auto value = read_nested(*layout, raw, cursor);
+                    if (!value) return std::unexpected(std::format("item component {}: {}", key, value.error()));
+                    added.push_back({*type, std::move(*value)});
+                } else if (key == "minecraft:potion_contents" || key == "minecraft:suspicious_stew_effects") {
+                    auto value = key == "minecraft:potion_contents" ? potion_from_tag(raw, PotionForm::saved)
+                                                                   : stew_from_tag(raw, StewForm::saved);
+                    if (!value) return std::unexpected(std::format("item component {} with an invalid value", key));
+                    added.push_back({*type, std::move(*value)});
                 } else if (key == "minecraft:damage") {
-                    const auto& v = components->items()[i];
-                    if (v.type() != TagType::int_ || v.integer() < 0 || v.integer() > INT32_MAX)
+                    if (raw.type() != TagType::int_ || raw.integer() < 0 || raw.integer() > INT32_MAX)
                         return std::unexpected("item component minecraft:damage with an invalid value");
-                    damage = static_cast<std::int32_t>(v.integer());
+                    damage = static_cast<std::int32_t>(raw.integer());
                 } else {
-                    auto value = codec_->from_save(*type, components->items()[i], ctx_);
+                    if (key == "minecraft:potion_duration_scale" && !valid_potion_scale(raw))
+                        return std::unexpected("item component minecraft:potion_duration_scale with an invalid value");
+                    auto value = codec_->from_save(*type, raw, ctx_);
                     if (!value) return std::unexpected(value.error());
                     added.push_back({*type, std::move(*value)});
                 }
             }
+        }
+        if (cursor.depth && damage) {
+            const auto type = codec_->type_id("damage");
+            if (!*damage || !type || std::ranges::find(removed, *type) != removed.end())
+                return std::unexpected("unrepresentable nested item damage");
         }
         // Read back as a client's would be: canonical order and typed fields.
         protocol::Writer w;
@@ -433,6 +465,8 @@ public:
         protocol::Reader r(w.bytes());
         auto out = codec_->read(r, ctx_);
         if (!out) return std::unexpected(out.error());
+        if (cursor.budget->used && (r.remaining() || out->rest.value_bytes() > nested::max_bytes))
+            return std::unexpected("nested item byte limit");
         if (damage) out->damage = damage;
         return out;
     }
@@ -447,14 +481,45 @@ public:
     // component without a save form yet. custom_name goes to `name` instead
     // when given.
     std::expected<void, std::string> save(const contracts::ComponentPatch& patch, std::optional<std::int32_t> damage, Tag& out,
-                                          std::optional<Tag>* name = nullptr) const {
+                                          std::optional<Tag>* name = nullptr, nested::Cursor cursor = {}) const {
+        nested::Budget root;
+        if (!cursor.budget) cursor.budget = &root;
+        if (!patch.empty() && patch.protocol() != codec_->protocol())
+            return std::unexpected("item components of a different protocol");
         auto c = Tag::compound();
         if (damage) c.set("minecraft:damage", Tag::int_(*damage));
         for (const auto& a : patch.added()) {
+            const auto key = codec_->type_name(a.type);
+            if (const auto layout = nested::layout(key)) {
+                if (patch.value_bytes() > nested::max_bytes) return std::unexpected("nested item byte limit");
+                const nested::Stacks stacks{*tables_, *codec_, ctx_};
+                auto tag = stacks.write(*layout, a.value, cursor, [this](Tag& item, const auto& stack, nested::Cursor child) {
+                    return set_components(item, stack, child);
+                });
+                if (!tag) return std::unexpected(std::format("item component minecraft:{}: {}", key, tag.error()));
+                if (!cursor.depth) {
+                    // One inverse pass checks every child and catches noncanonical values or lossy conversions.
+                    nested::Budget check;
+                    const auto bytes = read_nested(*layout, *tag, {&check});
+                    if (!bytes || *bytes != a.value)
+                        return std::unexpected(std::format("item component minecraft:{} without a lossless save form", key));
+                }
+                c.set(std::format("minecraft:{}", key), std::move(*tag));
+                continue;
+            }
+            if (key == "potion_contents" || key == "suspicious_stew_effects") {
+                auto value = key == "potion_contents" ? potion_to_tag(*codec_, patch, a, PotionForm::saved)
+                                                        : stew_to_tag(*codec_, patch, a);
+                if (!value) return std::unexpected(std::format("item component minecraft:{} without a lossless save form", key));
+                c.set(std::format("minecraft:{}", key), std::move(*value));
+                continue;
+            }
             auto value = codec_->to_save(a.type, a.value, ctx_);
             if (!value) return std::unexpected(value.error());
-            if (name && codec_->type_name(a.type) == "custom_name") *name = std::move(*value);
-            else c.set(std::format("minecraft:{}", codec_->type_name(a.type)), std::move(*value));
+            if (key == "potion_duration_scale" && !valid_potion_scale(*value))
+                return std::unexpected("item component minecraft:potion_duration_scale with an invalid value");
+            if (name && key == "custom_name") *name = std::move(*value);
+            else c.set(std::format("minecraft:{}", key), std::move(*value));
         }
         for (const auto t : patch.removed()) c.set(std::format("!minecraft:{}", codec_->type_name(t)), Tag::compound());
         out = std::move(c);
@@ -462,16 +527,16 @@ public:
     }
     // The stack an item tag ("id", "count", "components") describes; an error
     // names the unsupported content.
-    std::expected<contracts::ItemStack, std::string> stack(const Tag& item) const {
+    std::expected<contracts::ItemStack, std::string> stack(const Tag& item, nested::Cursor cursor = {}) const {
         const auto id = text(item, "id").value_or("");
         const auto mapped = mapping_->item(id);
         if (!mapped) return std::unexpected("item " + id);
         const auto count = integer(item, "count").value_or(1);
-        auto patch = this->patch(item.find("components"));
+        auto patch = this->patch(item.find("components"), {}, cursor);
         if (!patch) return std::unexpected(patch.error());
         const auto damage = patch->damage;
         contracts::ItemStack s{*mapped, 0, 0, std::move(patch->rest)};
-        if (count < 1 || count > std::min<std::int64_t>(contracts::max_stack_size, gameplay::items::max_stack(s)))
+        if (count < 1 || count > contracts::max_stack_size || (!cursor.loose_count && count > gameplay::items::max_stack(s)))
             return std::unexpected(std::format("item stack of {}", count));
         s.count = static_cast<std::uint8_t>(count);
         // A custom maximum can exceed the width of the stored damage counter.
@@ -483,9 +548,11 @@ public:
     }
     // The "components" of an item tag for a stack; an error names a
     // component that has no save form yet.
-    std::expected<void, std::string> set_components(Tag& item, const contracts::ItemStack& stack) const {
+    std::expected<void, std::string> set_components(Tag& item, const contracts::ItemStack& stack,
+                                                     nested::Cursor cursor = {}) const {
         Tag c;
-        if (auto ok = save(stack.components, stack.damage != 0 ? std::optional<std::int32_t>(stack.damage) : std::nullopt, c); !ok)
+        const auto damage = stack.damage != 0 ? std::optional<std::int32_t>(stack.damage) : std::nullopt;
+        if (auto ok = save(stack.components, damage, c, nullptr, cursor); !ok)
             return ok;
         if (!c.keys().empty()) item.set("components", std::move(c));
         return {};
@@ -525,6 +592,14 @@ public:
     std::string block_name(BlockState s) const { return protocol::parse_notation(mapping_->notation(s))->first; }
 
 private:
+    std::expected<protocol::Bytes, std::string> read_nested(nested::Layout layout, const Tag& value,
+                                                               nested::Cursor cursor) const {
+        const nested::Stacks stacks{*tables_, *codec_, ctx_};
+        return stacks.read(layout, value, cursor, [this](const Tag& item, nested::Cursor child) {
+            return stack(item, child);
+        });
+    }
+
     const protocol::ContentTables* tables_;
     const evidence::ContentMapping* mapping_;
     const protocol::ComponentCodec* codec_;
@@ -996,8 +1071,17 @@ public:
             return std::unexpected("missing world namespace for persistent entity import");
         if (!fs::is_directory(source)) return std::unexpected(std::format("{} is not a world directory", source.string()));
         if (auto ok = read_level(source / "level.dat"); !ok) return std::unexpected(ok.error());
-        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+        const bool storage_enabled = bundle_.rules && bundle_.rules->id == contracts::portal_rules;
+        if (storage_enabled) {
             if (auto ok = check_scoreboard(source / "data" / "scoreboard.dat"); !ok) return std::unexpected(ok.error());
+            auto saved = command_data::load(source / "data", bundle_.data_version, [](const fs::path& file) {
+                const auto bytes = read_file(file, max_level_bytes);
+                if (!bytes) return bytes;
+                return inflate_any(*bytes, max_level_bytes, NbtFile::command_storage);
+            });
+            if (!saved) return std::unexpected(saved.error());
+            result_.state.command_storage = std::move(*saved);
+        }
         if (auto ok = read_regions(source / "region", false); !ok) return std::unexpected(ok.error());
         if (auto ok = read_regions(source / "entities", true); !ok) return std::unexpected(ok.error());
         if (!options_.read_dimensions) {
@@ -1012,7 +1096,8 @@ public:
             if (auto ok = read_sequences(file); !ok) return std::unexpected(ok.error());
         if (auto ok = read_maps(source / "data"); !ok) return std::unexpected(ok.error());
         if (fs::exists(source / "data"))
-            note("saved data other than forced chunks, random sequences and maps (raids, scoreboards, world border) is not imported");
+            note(storage_enabled ? "saved data other than forced chunks, random sequences, maps and command storage is not imported" :
+                 "saved data other than forced chunks, random sequences and maps (raids, scoreboards, world border) is not imported");
         note("light and heightmaps are not imported");
         result_.state.next_entity_id = 1;
         if (auto done = finish_level(); !done) return std::unexpected(done.error());
@@ -1430,7 +1515,7 @@ private:
             const auto* seed = gen ? child(*gen, "seed", TagType::long_) : nullptr;
             if (!seed) return std::unexpected("level.dat: missing external world seed");
             report().seed = static_cast<std::uint64_t>(seed->integer());
-            if (nbt::canonical(*gen) != nbt::canonical(external_->generator(report().seed)))
+            if (!external_->matches_generator(report().seed, *gen))
                 return std::unexpected("level.dat: different or unsupported external generator");
             if (!child(*level, "SpawnX", TagType::int_) || !child(*level, "SpawnY", TagType::int_) ||
                 !child(*level, "SpawnZ", TagType::int_))
@@ -1533,18 +1618,37 @@ private:
         }
         // Even an unfinished neighbour can change the density of newly
         // generated columns. Substitution cannot recover that boundary.
-        if (external_) {
-            if (root.find("blending_data") || root.find("below_zero_retrogen"))
-                return std::unexpected(where + ": legacy terrain blending in a custom generator");
-            if (const auto* structures = root.find("structures")) {
-                if (structures->type() != TagType::compound)
-                    return std::unexpected(where + ": invalid structure data in a custom generator");
-                for (const auto& key : structures->keys()) {
-                    const auto* entries = child(*structures, key, TagType::compound);
-                    if ((key != "starts" && key != "References") || !entries || !entries->keys().empty())
-                        return std::unexpected(where + ": structure terrain in a custom generator");
-                }
+        for (const auto* field : {"blending_data", "below_zero_retrogen"}) {
+            if (!root.find(field)) continue;
+            if (external_) return std::unexpected(where + ": legacy terrain blending in a custom generator");
+            unsupported(std::format("chunk {}", field));
+        }
+        if (const auto* structures = root.find("structures")) {
+            if (structures->type() != TagType::compound) return std::unexpected(where + ": invalid structures");
+            for (const auto& key : structures->keys()) {
+                const auto* entries = child(*structures, key, TagType::compound);
+                if ((key == "starts" || key == "References") && entries && entries->keys().empty()) continue;
+                if (external_) return std::unexpected(where + ": structure terrain in a custom generator");
+                unsupported("chunk structures." + key);
             }
+        }
+        if (const auto* post = root.find("PostProcessing")) {
+            if (post->type() != TagType::list || (!post->items().empty() && post->element() != TagType::list))
+                return std::unexpected(where + ": invalid PostProcessing");
+            if (std::ranges::any_of(post->items(), [](const Tag& section) { return !section.items().empty(); })) {
+                if (external_) return std::unexpected(where + ": pending PostProcessing in a custom generator");
+                unsupported("chunk PostProcessing");
+            }
+        }
+        // LastUpdate is a save timestamp. It neither measures player
+        // presence nor sets the epoch for a relative scheduled delay.
+        std::int64_t inhabited{};
+        if (const auto* counter = root.find("InhabitedTime")) {
+            if (counter->type() != TagType::long_ || counter->integer() < 0)
+                return std::unexpected(where + ": invalid InhabitedTime");
+            if (counter->integer() && (!full || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
+                unsupported("InhabitedTime outside a full v15 column");
+            else inhabited = counter->integer();
         }
         if (!full) {
             ++proto_chunks_;
@@ -1584,7 +1688,8 @@ private:
         // read_tick converts each relative delay to a tick on this clock.
         // The first load shifts only the time elapsed since import.
         result_.state.level(dimension_).chunks.push_back(
-            {.pos = c.pos, .level = gameplay::ChunkLevel::unloaded, .saved_at = time_, .biomes = std::move(saved_biomes)});
+            {.pos = c.pos, .level = gameplay::ChunkLevel::unloaded, .saved_at = time_,
+             .biomes = std::move(saved_biomes), .inhabited_time = inhabited});
         if (sections)
             for (const auto& s : sections->items())
                 if (s.type() == TagType::compound)
@@ -1599,12 +1704,6 @@ private:
                 for (const auto& t : list->items())
                     if (t.type() == TagType::compound)
                         if (auto ok = read_tick(c.pos, t, fluid, where, registry_targets); !ok) return ok;
-        if (const auto* post = child(root, "PostProcessing", TagType::list))
-            for (const auto& l : post->items())
-                if (!l.items().empty()) {
-                    ++post_processing_;
-                    break;
-                }
         return {};
     }
 
@@ -2201,7 +2300,6 @@ private:
         s.time = time_;
         gameplay::canonicalize(s);
         if (proto_chunks_ > 0) note(std::format("{} chunks with incomplete generation were skipped", proto_chunks_));
-        if (post_processing_ > 0) note(std::format("{} chunks had pending post-processing updates, which are dropped", post_processing_));
         if (approximated_ > 0)
             note(std::format("{} moving-piston progress values were rounded to Circuit's model", approximated_));
         note("block entity creation order and the order of entity ids follow chunk position, not the source world's history");
@@ -2226,7 +2324,7 @@ private:
     std::map<entity::Uuid, std::string> origins_;
     std::set<std::tuple<int, BlockPos, BlockType, std::uint32_t>> tick_keys_;
     std::uint64_t next_suborder_{};
-    std::size_t counted_chunks_{}, proto_chunks_{}, post_processing_{}, approximated_{}, created_block_entities_{};
+    std::size_t counted_chunks_{}, proto_chunks_{}, approximated_{}, created_block_entities_{};
 };
 
 // ---- export -------------------------------------------------------------------
@@ -2251,6 +2349,9 @@ public:
             return std::unexpected("Anvil default game mode requires v15 and a value from 0 to 3");
         if (!world_.bossbars.empty()) return std::unexpected("Anvil cannot preserve global boss bars");
         if (!world_.scores.empty()) return std::unexpected("Anvil cannot preserve a global scoreboard");
+        if (!world_.command_storage.empty() && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
+            !gameplay::CommandStore{}.restore(world_.command_storage.image())))
+            return std::unexpected("invalid or inactive command storage");
         if (auto ok = check_dimensions(); !ok) return std::unexpected(ok.error());
         if (auto ok = validate_level(); !ok) return std::unexpected(ok.error());
         // SpawnY counts from the player's feet, one block above the ground.
@@ -2389,8 +2490,11 @@ private:
                 !bundle_.shape(state_.dimension).contains_y(pos.y))
                 return std::unexpected("passive spawner export requires a v15 overworld and world namespace");
         }
-        for (const auto& chunk : state_.chunks)
+        for (const auto& chunk : state_.chunks) {
             if (!inside_world(chunk.pos)) return std::unexpected("cannot export a chunk outside the world");
+            if (chunk.inhabited_time < 0 || (chunk.inhabited_time && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules)))
+                return std::unexpected("invalid or inactive InhabitedTime");
+        }
         for (const auto& entity : state_.entities) {
             if (entity.kind == gameplay::EntityKind::endermite)
                 return std::unexpected("Anvil cannot preserve an endermite");
@@ -2534,6 +2638,9 @@ private:
         if (!options_.forced_chunks.empty())
             if (auto ok = write_file(dir / "data" / "chunks.dat", gzip(named_nbt(forced_chunks_tag()))); !ok) return ok;
         if (state_.dimension != contracts::DimensionId::overworld) return {};
+        if (auto ok = command_data::save(dir / "data", bundle_.data_version, world_.command_storage,
+                [](const fs::path& file, std::span<const std::byte> raw) { return write_file(file, gzip(raw)); }); !ok)
+            return ok;
         // Maps as the official servers save them, defaults left out.
         if (world_.last_map_id >= 0) {
             auto counts = Tag::compound();
@@ -2654,7 +2761,7 @@ private:
         root.set("yPos", Tag::int_(min_section));
         root.set("Status", Tag::string("minecraft:full"));
         root.set("LastUpdate", Tag::long_(static_cast<std::int64_t>(world_.time)));
-        root.set("InhabitedTime", Tag::long_(0));
+        root.set("InhabitedTime", Tag::long_(chunk.inhabited_time));
         root.set("isLightOn", Tag::byte(0));
         const NeighborLookup look = [this](BlockPos p) { return at(p); };
         // Per section, 1 + the index of each block's stored state (with display
