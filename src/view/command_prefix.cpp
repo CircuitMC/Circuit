@@ -32,14 +32,24 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     CoatChanges dyes;
     auto last = prefix_ ? prefix_->admission : 0;
     auto root = receipt.first_root;
-    std::size_t index{}, score_index{}, bar_index{};
+    std::size_t index{}, score_index{}, bar_index{}, storage_index{};
     bool used = false;
     for (const auto& command : admitted) {
         if (command.admission <= last || command.dimension != DimensionId::overworld)
             throw std::logic_error("invalid frozen command admission");
         const auto* write = std::get_if<ScoreMutation>(&command.body);
         const auto* change = std::get_if<BossMutation>(&command.body);
-        const auto owner = (write || change) ? PlayerKey{} : actor(command.body, used);
+        const auto* storage = std::get_if<CommandStorage>(&command.body);
+        const auto owner = (write || change || storage) ? PlayerKey{} : actor(command.body, used);
+        const runtime::StorageUpdate* stored{};
+        if (storage) {
+            if (!scores_ || !storage->valid() || storage_index == receipt.command_storage.size())
+                throw std::logic_error("missing frozen storage outcome");
+            stored = &receipt.command_storage[storage_index++];
+            if (stored->admission != command.admission || stored->command != *storage)
+                throw std::logic_error("foreign frozen storage outcome");
+            used = true;
+        }
         const runtime::BossUpdate* bar{};
         if (change) {
             if (!scores_ || !change->valid() || bar_index == receipt.bossbars.size())
@@ -75,7 +85,9 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
                     throw std::logic_error("contradictory frozen scoreboard outcome");
                 if (bar && bar->result.has_value() != may_feed)
                     throw std::logic_error("contradictory frozen boss bar outcome");
-            } else if (score || bar) throw std::logic_error("foreign event for a global command root");
+                if (stored && stored->result.has_value() != may_feed)
+                    throw std::logic_error("contradictory frozen storage outcome");
+            } else if (score || bar || stored) throw std::logic_error("foreign event for a global command root");
             if (event.kind == TraceKind::animal_love_started) {
                 const auto* use = std::get_if<PlayerUseAnimal>(&command.body);
                 if (!may_feed || !use || !event.a || use->target.value != event.a || event.b || event.c)
@@ -106,7 +118,8 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         ++root;
     }
     if (!used || index != receipt.events.size() || touched.size() != receipt.slots.size() ||
-        score_index != receipt.scores.size() || bar_index != receipt.bossbars.size())
+        score_index != receipt.scores.size() || bar_index != receipt.bossbars.size() ||
+        storage_index != receipt.command_storage.size())
         throw std::logic_error("incomplete frozen command receipt");
     auto it = touched.begin();
     for (const auto& slot : receipt.slots) {
@@ -129,6 +142,10 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     }
     prefix_->scores.insert(prefix_->scores.end(), receipt.scores.begin(), receipt.scores.end());
     prefix_->bossbars.insert(prefix_->bossbars.end(), receipt.bossbars.begin(), receipt.bossbars.end());
+    for (const auto& update : receipt.command_storage) {
+        prefix_->storage.push_back(update);
+        prefix_->storage_bytes += update.command.value.bytes().size();
+    }
     for (const auto& slot : receipt.slots) {
         prefix_->slots[{slot.player, slot.slot}] = slot.value;
         const auto owner = online_.find({slot.player.hi, slot.player.lo});

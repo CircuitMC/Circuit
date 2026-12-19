@@ -82,7 +82,8 @@ void Sessions::commit_teleports(std::span<const Command> admitted, const runtime
                                 net::Outbox& out) {
     if (admitted.empty() || commands_.size() || !teleport_group(admitted) ||
         receipt.target != *published_ + 1 || receipt.first_root || receipt.events.size() != admitted.size() ||
-        !receipt.slots.empty() || !receipt.scores.empty() || !receipt.bossbars.empty())
+        !receipt.slots.empty() || !receipt.scores.empty() || !receipt.bossbars.empty() ||
+        !receipt.command_storage.empty())
         throw std::logic_error("unexpected teleport command group");
 
     // A ticket or presence refusal falls back to the normal closed tick.

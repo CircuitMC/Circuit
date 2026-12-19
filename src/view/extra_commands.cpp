@@ -175,11 +175,11 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
                 out.send(p.id, wire_.system_chat(command_feedback::red_line(command_feedback::translated(std::move(key)))));
                 return true;
             };
-            auto animal = animal_summon(bundle_, *species, std::span(args).subspan(2), level);
+            auto animal = animal_summon(bundle_, *species, std::span(args).subspan(2), level, p.position);
             if (!animal) {
                 if (!current || *species != AnimalSpecies::cow) return false;
                 Vec3 pos{};
-                if (count >= 6 && summon_arguments::coordinate(args[2], pos.x, true) &&
+                if (count >= 5 && summon_arguments::coordinate(args[2], pos.x, true) &&
                     summon_arguments::coordinate(args[3], pos.y, false) &&
                     summon_arguments::coordinate(args[4], pos.z, true) && !within_border(pos))
                     return reject("commands.summon.invalidPosition");
@@ -204,11 +204,12 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
                 }
                 return true;
             }
-            const bool walking = animal->mobile_cow || animal->mobile_livestock;
+            const bool walking = animal->natural || animal->mobile_cow || animal->mobile_livestock;
             const bool extended = *species == AnimalSpecies::pig || animal->wool_color || walking ||
-                                  animal->controlled_cow || animal->controlled_livestock;
+                                  animal->controlled_cow || animal->controlled_livestock ||
+                                  animal->variant != AnimalVariant::temperate;
             if (extended &&
-                (!current || !supports_extension({0, *animal, level}, bundle_.rules->id))) return false;
+                (!current || !supports_extension({0, *animal, level}, bundle_.rules->id, bundle_.id))) return false;
             if (!engine.block(level, block_of(animal->position))) return reject("commands.summon.failed");
             const auto admission = commands_.admit(*animal, level);
             if (!admission) return reject("commands.summon.failed");

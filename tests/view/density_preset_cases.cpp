@@ -197,4 +197,167 @@ CIRCUIT_TEST("woodland membership belongs to the selected placement at the root 
         require(!compile(), "two placement identities remain two features");
     }
 }
+
+CIRCUIT_TEST("unfiltered woodland placements include diagonal origins once and stop at the next column") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        DensityPack pack;
+        constexpr auto fixed = R"({"type":"minecraft:fixed","biome":"minecraft:plains"})";
+        constexpr auto grid = R"({"type":"minecraft:checkerboard","scale":2,
+            "biomes":["minecraft:plains","minecraft:desert","minecraft:desert"]})";
+        constexpr auto other = "data/minecraft/worldgen/biome/desert.json";
+        pack.files[other] = pack.files[pack.plains];
+        pack.replace(pack.preset, fixed, grid);
+        pack.files[pack.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":63,"to_y":64,"from_value":1,"to_value":-1})";
+        const auto compile = [&] {
+            return server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true).value();
+        };
+        const auto bare = compile();
+        pack.forest();
+        pack.replace(pack.placement, R"([{"type":"minecraft:in_square"})",
+                     R"([{"type":"minecraft:count","count":8},{"type":"minecraft:in_square"})");
+        const auto woods = compile();
+        pack.files[other] = pack.files[pack.plains];
+        const auto everywhere = compile();
+        const auto roots = [](const auto& generator, contracts::ChunkPos pos) {
+            const auto column = generator->column(pos);
+            std::bitset<256> used;
+            for (int i = 0; i < 256; ++i) used.set(i, column[128 * 256 + i] != 0);
+            return used;
+        };
+        const auto check = [&](contracts::ChunkPos pos, bool allowed) {
+            const auto empty = roots(bare, pos);
+            const auto full = roots(everywhere, pos);
+            require(empty.none() && full.any(), "controls for seeded planting");
+            require(roots(woods, pos) == (allowed ? full : empty), "one source stream per eligible column");
+        };
+        check({4, 4}, true);
+        check({5, 4}, false);
+        check({-1, -1}, true);
+        check({-2, -1}, false);
+        check({0, 0}, true);
+        check({4, 4}, true);
+        constexpr auto edge = contracts::world_border / 16;
+        require(!woods->column({-edge, edge - 1}).empty(), "clip the neighbourhood at the border");
+    }
+}
+
+CIRCUIT_TEST("unfiltered woodland can use a buried climate band while a biome modifier tests the root") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        DensityPack pack;
+        pack.files["data/minecraft/worldgen/biome/desert.json"] = pack.files[pack.plains];
+        pack.replace(pack.preset, R"({"type":"minecraft:fixed","biome":"minecraft:plains"})",
+                     R"({"type":"minecraft:multi_noise","biomes":[
+            {"biome":"minecraft:plains","parameters":{"temperature":0,"humidity":0,"continentalness":0,
+                "erosion":0,"depth":-1,"weirdness":0,"offset":0}},
+            {"biome":"minecraft:desert","parameters":{"temperature":0,"humidity":0,"continentalness":0,
+                "erosion":0,"depth":1,"weirdness":0,"offset":0}}]})");
+        pack.files[pack.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":63,"to_y":64,"from_value":1,"to_value":-1})";
+        pack.replace(pack.settings, R"("depth":0)", R"("depth":"lab:y")");
+        const auto compile = [&] {
+            return server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true).value();
+        };
+        const auto bare = compile();
+        pack.forest();
+        const auto spread = compile();
+        pack.replace(pack.placement, R"("WORLD_SURFACE_WG"}])", R"("WORLD_SURFACE_WG"},{"type":"minecraft:biome"}])");
+        const auto masked = compile();
+        for (auto pos : {contracts::ChunkPos{4, -5}, contracts::ChunkPos{-1, 2}}) {
+            const auto cells = masked->biomes()->column(pos);
+            require(cells.front() == 0 && cells.back() == 1, "climate crosses the ground");
+            const auto plain = bare->column(pos);
+            require(spread->column(pos) != plain && masked->column(pos) == plain, "only the unfiltered tree can grow");
+        }
+    }
+}
+
+CIRCUIT_TEST("woodland placement applies surface water depth between horizontal scatter and the heightmap") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        DensityPack pack;
+        pack.files[pack.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":63,"to_y":64,"from_value":1,"to_value":-1})";
+        pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":66)");
+        const auto compile = [&] {
+            return server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true);
+        };
+        const auto bare = compile().value()->column({0, 0});
+        pack.forest();
+        pack.replace(pack.placement, R"([{"type":"minecraft:in_square"})",
+                     R"([{"type":"minecraft:count","count":8},{"type":"minecraft:in_square"})");
+        const auto wet = compile().value()->column({0, 0});
+        require(wet != bare, "world surface includes the two-block sea");
+        constexpr auto height = R"({"type":"minecraft:heightmap")";
+        constexpr auto depth = R"({"type":"minecraft:surface_water_depth_filter","max_water_depth":2})";
+        pack.replace(pack.placement, height, std::string(depth) + "," + height);
+        require(compile().value()->column({0, 0}) == wet, "exact depth retains the source stream");
+        pack.replace(pack.placement, R"("max_water_depth":2)", R"("max_water_depth":1)");
+        require(compile().value()->column({0, 0}) == bare, "deep roots are excluded");
+        pack.replace(pack.placement, R"("max_water_depth":1)", R"("max_water_depth":0)");
+        pack.replace(pack.placement, "WORLD_SURFACE_WG", "OCEAN_FLOOR_WG");
+        require(compile().value()->column({0, 0}) == bare, "ocean floor with a dry-site restriction");
+        pack.replace(pack.settings, R"("sea_level":66)", R"("sea_level":64)");
+        require(compile().value()->column({0, 0}) != bare, "the dry ground still grows trees");
+        const auto dry = compile().value()->column({0, 0});
+        pack.replace(pack.placement, "OCEAN_FLOOR_WG", "WORLD_SURFACE_WG");
+        require(compile().value()->column({0, 0}) == dry, "dry heightmaps agree");
+        const auto valid = pack.files[pack.placement];
+        for (auto bad : {"-1", "1.5", "2147483648", "true", "0,\"x\":0"}) {
+            pack.files[pack.placement] = valid;
+            pack.replace(pack.placement, R"("max_water_depth":0)", std::string(R"("max_water_depth":)") + bad);
+            require(!compile(), "an invalid limit cannot turn off filtering");
+        }
+        pack.files[pack.placement] = valid;
+        pack.replace(pack.placement, height, std::string(depth) + "," + height);
+        require(!compile(), "reject duplicate depth modifiers");
+    }
+}
+
+CIRCUIT_TEST("woodland ocean floor roots displace only water and keep wet leaves at their original heights") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        DensityPack pack;
+        pack.files[pack.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":63,"to_y":64,"from_value":1,"to_value":-1})";
+        pack.replace(pack.settings, R"("sea_level":-64)", R"("sea_level":72)");
+        const auto compile = [&] {
+            return server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true).value();
+        };
+        const auto base = compile();
+        const auto bare = base->column({0, 0});
+        pack.forest();
+        pack.replace(pack.placement, "WORLD_SURFACE_WG", "OCEAN_FLOOR_WG");
+        pack.replace(pack.placement, R"([{"type":"minecraft:in_square"})",
+                     R"([{"type":"minecraft:count","count":8},{"type":"minecraft:in_square"})");
+        const auto forest = compile();
+        const auto cells = forest->column({0, 0});
+        unsigned roots{}, wet{}, water{};
+        for (std::size_t i = 0; i < cells.size(); ++i) {
+            const auto block = forest->palette()[cells[i]];
+            const auto original = base->palette()[bare[i]];
+            const int y = static_cast<int>(i / 256) + b.world.min_y;
+            if (block == original) {
+                if (block == gameplay::blocks::water_source()) ++water;
+                continue;
+            }
+            require(y >= 63, "no edit below the support");
+            if (y == 63) ++roots;
+            if (y == 64)
+                require(original == gameplay::blocks::water_source() && !gameplay::waterlogged_block(block),
+                        "the first log displaces a source");
+            if (gameplay::waterlogged_block(block)) {
+                ++wet;
+                require(y < 72 && original == gameplay::blocks::water_source(), "leaves only retain existing water");
+            }
+        }
+        require(roots && wet && water, "underwater trunks, waterlogged foliage and intact sources");
+        constexpr auto height = R"({"type":"minecraft:heightmap")";
+        constexpr auto depth = R"({"type":"minecraft:surface_water_depth_filter","max_water_depth":8})";
+        pack.replace(pack.placement, height, std::string(depth) + "," + height);
+        require(compile()->column({0, 0}) == cells, "a source exactly at the depth limit is included");
+        pack.replace(pack.placement, R"("max_water_depth":8)", R"("max_water_depth":7)");
+        require(compile()->column({0, 0}) == bare, "deeper placements stop before site preparation");
+        for (int x = -7; x <= 7; ++x) (void)forest->column({x, -1});
+        require(forest->column({0, 0}) == cells, "the submerged canopy is independent of cache history");
+    }
+}
 } // namespace

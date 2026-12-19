@@ -128,12 +128,16 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
     // Version 14 stores a vertical profile with its layers. Version 15
     // identifies a spatial graph and has no single shared layer list.
     // Version 16 requires an explicit biome source in addition to the graph.
+    // Version 22 requires the column-local climate tie rule, including on
+    // recovery of omitted columns. Older worlds keep their original rule.
     const bool spatial = static_cast<bool>(terrain);
     if (spatial || !preset.empty()) {
         if (!server::density_preset_name(preset) || version != (spatial ? 4 : 5) || !typed || fingerprint == "none" ||
             spawn != BlockPos{0, floor, 0} || std::bit_cast<std::uint32_t>(angle))
             throw std::logic_error("inconsistent density preset");
-        w.varint(!terrain ? 14 : terrain->biomes() ? 16 : 15).string(preset, 256);
+        const auto field = terrain ? terrain->biomes() : nullptr;
+        const bool local = field && field->climate_ties() == gameplay::ClimateTies::column;
+        w.varint(!terrain ? 14 : !field ? 15 : local ? 22 : 16).string(preset, 256);
     }
     // A flat blob needs the original seed even when the height and
     // placement are fixed. Earlier readers must reject this profile.
@@ -270,7 +274,8 @@ std::expected<gameplay::Terrain::Handle, std::string> World::recover_terrain(con
         return std::unexpected("spatial recovery needs the original world settings and data packs");
     protocol::Reader r(it->second);
     const auto version = r.varint();
-    if (version != 15 && version != 16) return std::unexpected("missing spatial world settings");
+    if (version != 15 && version != 16 && version != 22)
+        return std::unexpected("missing spatial world settings");
     const auto name = r.string(256);
     if (!name || !server::density_preset_name(*name) ||
         (!config_.density_preset.empty() && config_.density_preset != *name) || r.varint() != 4)
@@ -288,14 +293,16 @@ std::expected<gameplay::Terrain::Handle, std::string> World::recover_terrain(con
     check_selection(config_, bundle_, *data_);
     if (!data_->packs || *fingerprint != data_->fingerprint())
         return std::unexpected("spatial terrain requires its original data packs");
-    auto resolved = server::read_spatial_preset(bundle_, *data_->packs, *name, header.seed, version == 16);
-    if (resolved && (version == 16) != static_cast<bool>((*resolved)->biomes()))
+    const auto ties = version == 22 ? gameplay::ClimateTies::column : gameplay::ClimateTies::declaration;
+    auto resolved = server::read_spatial_preset(bundle_, *data_->packs, *name, header.seed, version != 15, ties);
+    if (resolved && ((version != 15) != static_cast<bool>((*resolved)->biomes()) ||
+                     ((*resolved)->biomes() && (*resolved)->biomes()->climate_ties() != ties)))
         return std::unexpected("saved spatial biome source is missing");
     if (resolved) terrain_ = *resolved;
     return resolved;
 }
 
-void World::select_data() {
+void World::select_data(gameplay::ClimateTies ties) {
     if (!data_) {
         loaded_ = load_world_data(config_);
         data_ = loaded_.get();
@@ -317,7 +324,7 @@ void World::select_data() {
             config_.flat_layers = std::move(*layers);
         } else {
             if (!config_.flat_layers.empty()) throw std::invalid_argument(layers.error());
-            auto terrain = server::read_spatial_preset(bundle_, *data_->packs, density_preset_, config_.seed, true);
+            auto terrain = server::read_spatial_preset(bundle_, *data_->packs, density_preset_, config_.seed, true, ties);
             if (!terrain) throw std::invalid_argument(layers.error() + " / " + terrain.error());
             terrain_ = std::move(*terrain);
         }
@@ -336,6 +343,7 @@ runtime::EngineOptions World::options() const {
     result.data = data_->game;
     result.flat_tree = flat_tree_;
     result.native_plains_habitat = config_.passive_spawning.value_or(false);
+    result.flat_biome = config_.flat_biome;
     // Older histories never use the saved spawn for item transfers.
     // They may still need a read-only export of an unplayable world.
     if (bundle_.rules->id == contracts::portal_rules) {
@@ -415,13 +423,14 @@ void World::restore(storage::Recovery& recovery) {
     for (const auto& note : recovery.notes) std::cerr << "world recovery: " << note << '\n';
     config_.seed = recovery.checkpoint.seed;
     extras_ = std::move(recovery.checkpoint.extras);
-    bool habitat = false;
     std::uint64_t admission = 1;
     std::string fingerprint = "none";
     std::string experiment;
     std::int32_t rarity{}, attempts{1};
     bool weighted_count = false;
+    auto ties = gameplay::ClimateTies::declaration;
     bool trees = false, blob = false, varied = false, scattered = false, spatial = false, sampled_biomes = false;
+    bool habitat = false;
     std::string biome = "minecraft:plains";
     gameplay::FlatLayers layers;
     std::optional<gameplay::VoidPreset> empty;
@@ -429,6 +438,13 @@ void World::restore(storage::Recovery& recovery) {
     if (const auto it = extras_.find(metadata); it != extras_.end()) {
         protocol::Reader r(it->second);
         auto v = r.varint();
+        if (v && *v == 17) {
+            habitat = true;
+            v = r.varint();
+            if (!v || (*v != 4 && *v != 5) || bundle_.rules->id != contracts::portal_rules ||
+                !config_.packs.packs.empty())
+                throw std::runtime_error("invalid saved passive spawning mode");
+        }
         if (v && (*v == 20 || *v == 21)) {
             weighted_count = *v == 21;
             const auto n = r.varint();
@@ -446,8 +462,9 @@ void World::restore(storage::Recovery& recovery) {
             blob = true;
             v = r.varint();
         }
-        if (v && (*v == 14 || *v == 15 || *v == 16)) {
-            sampled_biomes = *v == 16;
+        if (v && (*v == 14 || *v == 15 || *v == 16 || *v == 22)) {
+            sampled_biomes = *v == 16 || *v == 22;
+            if (*v == 22) ties = gameplay::ClimateTies::column;
             spatial = *v != 14;
             auto preset = r.string(256);
             v = r.varint();
@@ -461,12 +478,6 @@ void World::restore(storage::Recovery& recovery) {
                 !v || *v < 4 || *v > 12 || ((*v == 8 || *v == 9) && *angle != 0.f))
                 throw std::runtime_error("invalid saved spawn angle");
             spawn_angle_ = *angle;
-        } else if (v && *v == 17) {
-            habitat = true;
-            v = r.varint();
-            if (!v || (*v != 4 && *v != 5) || bundle_.rules->id != contracts::portal_rules ||
-                !config_.packs.packs.empty())
-                throw std::runtime_error("invalid saved passive spawning mode");
         }
         const auto floor = r.i32(), x = r.i32(), y = r.i32(), z = r.i32();
         const auto counter = r.i64();
@@ -559,8 +570,9 @@ void World::restore(storage::Recovery& recovery) {
     if (!config_.builtin_pack.empty() && config_.builtin_pack != experiment)
         throw std::invalid_argument("built-in pack conflicts with the saved world");
     config_.builtin_pack = std::move(experiment);
-    select_data();
+    select_data(ties);
     if (spatial != static_cast<bool>(terrain_) || sampled_biomes != static_cast<bool>(biomes()) ||
+        (biomes() && biomes()->climate_ties() != ties) ||
         (terrain_ && config_.floor_y != spatial_top(bundle_, *terrain_)))
         throw std::runtime_error("saved spatial terrain disagrees with its generator");
     if (!density_preset_.empty() && (!typed_ || fingerprint == "none" || fingerprint != data_->fingerprint() ||
@@ -766,7 +778,7 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
     if (prepared_ || stopped_) throw std::logic_error("world is not running");
     if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_)) return {};
 
-    // Only accept a whole group containing a hand or global HUD action. Movement
+    // Only accept a whole group containing a hand or global action. Movement
     // and hand changes can precede it by several inbox turns. One unsupported
     // command defers the entire remainder to the next ordinary advance.
     auto incoming = commands_.drain();
@@ -775,11 +787,12 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
         const auto& body = command.body;
         const auto* action = std::get_if<PlayerUseAnimal>(&body);
         const bool hand = action && action->inspect_hand;
-        const bool hud = bundle_.rules->id == portal_rules &&
-            (std::holds_alternative<ScoreMutation>(body) || std::holds_alternative<BossMutation>(body));
-        use |= hand || hud;
+        const bool global = bundle_.rules->id == portal_rules &&
+            (std::holds_alternative<ScoreMutation>(body) || std::holds_alternative<BossMutation>(body) ||
+             std::holds_alternative<CommandStorage>(body));
+        use |= hand || global;
         if (command.dimension != overworld ||
-            !(hand || hud || std::holds_alternative<PlayerMove>(body) || std::holds_alternative<PlayerSneak>(body) ||
+            !(hand || global || std::holds_alternative<PlayerMove>(body) || std::holds_alternative<PlayerSneak>(body) ||
               std::holds_alternative<PlayerResume>(body))) {
             deferred_ = true;
             break;
@@ -903,14 +916,15 @@ void check_export_paths(const fs::path& world, const fs::path& target) {
 }
 
 static std::optional<server::anvil::WorldgenSource> conversion_source(
-    std::string_view preset, const Config& config, const VersionBundle& bundle, const server::ServerData& data) {
+    std::string_view preset, const Config& config, const VersionBundle& bundle, const server::ServerData& data,
+    gameplay::ClimateTies ties = gameplay::ClimateTies::column) {
     if (preset.empty() && !config.flat_features) return {};
     if (!data.packs) throw std::invalid_argument("conversion requires the original worldgen pack");
     if (config.flat_features && (config.flat_biome != "minecraft:plains" || config.flat_layers.empty() || config.void_preset))
         throw std::invalid_argument("tree conversion requires an explicit flat plains layer stack");
     auto result = config.flat_features
         ? server::anvil::WorldgenSource::select(bundle, config.packs, *data.packs, preset, config.flat_layers)
-        : server::anvil::WorldgenSource::select(bundle, config.packs, *data.packs, preset);
+        : server::anvil::WorldgenSource::select(bundle, config.packs, *data.packs, preset, {}, ties);
     if (!result) throw std::invalid_argument(result.error());
     return std::move(*result);
 }
@@ -925,7 +939,8 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     out.seed = config_.seed;
     out.floor_y = config_.floor_y;
     out.flat_biome = config_.flat_biome;
-    const auto external = conversion_source(density_preset_, config_, bundle_, *data_);
+    const auto ties = biomes() ? biomes()->climate_ties() : gameplay::ClimateTies::declaration;
+    const auto external = conversion_source(density_preset_, config_, bundle_, *data_, ties);
     if (!external) out.flat_layers = config_.flat_layers;
     out.void_preset = config_.void_preset;
     out.spawn = spawn_;

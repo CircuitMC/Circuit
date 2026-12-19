@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar.hpp"
 #include "throwable.hpp"
+#include <circuit/contracts/cauldron_contact.hpp>
+#include <circuit/contracts/container_use.hpp>
+#include <circuit/gameplay/level_random.hpp>
+#include <circuit/contracts/tool_use.hpp>
 #include "command_feedback.hpp"
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
@@ -67,9 +71,11 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out) {
     const TraceRecord* source{};
     const TraceRecord* pearl{};
     const bool projectiles = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
-    bool melee{};
+    bool melee{}, splash{};
     for (const auto& e : engine.events()) {
         using enum TraceKind;
+        const bool indirect = splash;
+        splash = e.kind == player_splash_source;
         if (projectiles && e.kind == pearl_hit) pearl = &e;
         if (projectiles && e.kind == pearl_arrival) {
             const auto key = pearl_owner(pearl, e);
@@ -141,13 +147,54 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out) {
             auto client = clients_.find(info.id);
             if (client == clients_.end()) continue;
             auto& a = AvatarView::of(client->second.avatar);
+            if (auto use = a.equipment_uses.find(e.a); use != a.equipment_uses.end()) {
+                const std::span records{engine.events()};
+                use->second.confirmed = use->second.matches(records.subspan(&e - records.data()), players_.at(info.id).key());
+            }
             if (info.teleport) a.events.relocated = true;
             if (info.creative_slot) a.events.placed.set(info.creative_slot->first);
             if (info.click && info.click->mode == 2 && info.click->button == 40) swapped = info.id;
             continue;
         }
+        if (projectiles && e.kind == player_splash_effect) {
+            const splash_effect::level effect{e.c};
+            if (e.key.phase != Phase::entities || !e.key.root || effect.id() >= gameplay::effects::count ||
+                (e.c & 0xfff00000u)) throw std::logic_error("invalid splash effect");
+            const auto who = online_.find({e.a, e.b});
+            if (who != online_.end() && players_.at(who->second).dimension == e.dimension)
+                AvatarView::of(clients_.at(who->second).avatar).events.splash.set(effect.id());
+            continue;
+        }
+        if (projectiles && e.kind == cauldron_contact) {
+            using enum cauldron_event::Action;
+            const auto action = cauldron_event::action(e);
+            if (action != player_lava && action != player_extinguished) continue;
+            const auto who = online_.find({e.a, e.b});
+            if (who == online_.end() || players_.at(who->second).dimension != e.dimension) continue;
+            auto& tick = AvatarView::of(clients_.at(who->second).avatar).events;
+            if (action == player_extinguished) tick.cauldron_extinguished = true;
+            else if (!tick.injuries.empty() && tick.injuries.back().cell == e.pos &&
+                     static_cast<Harm>(tick.injuries.back().flags & 255) == Harm::lava)
+                tick.injuries.back().cauldron = true;
+            continue;
+        }
+        if (projectiles && e.kind == container_use) {
+            const auto use = container_use_data(e);
+            const auto who = online_.find({e.a, e.b});
+            if (use && use->broken && who != online_.end() && players_.at(who->second).dimension == e.dimension)
+                AvatarView::of(clients_.at(who->second).avatar).events.ordered_breaks |= 1u << (use->slot - hotbar_first);
+            continue;
+        }
+        if (projectiles && e.kind == tool_use) {
+            const auto tool = tool_use_data(e);
+            const auto who = online_.find({e.a, e.b});
+            if (tool && tool->broken && who != online_.end() && players_.at(who->second).dimension == e.dimension)
+                AvatarView::of(clients_.at(who->second).avatar).events.ordered_breaks |= 1u << (tool->slot - hotbar_first);
+            continue;
+        }
+        const bool creature = e.kind == animal_strike || e.kind == endermite_hurt;
         if (e.kind != player_hurt && e.kind != player_attack && e.kind != player_strike &&
-            e.kind != animal_strike && e.kind != player_slot_changed) continue;
+            !creature && e.kind != player_slot_changed) continue;
         // Pair a strike with its source before filtering the target. Either
         // endpoint may have disconnected since the input was admitted.
         if (e.kind == player_attack) {
@@ -155,12 +202,12 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out) {
             source = &e;
             melee = false;
         }
-        if (e.kind == animal_strike && source) melee = true;
-        if ((e.kind == player_strike || e.kind == animal_strike) && attacker) {
+        if (creature && source) melee = true;
+        if ((e.kind == player_strike || creature) && attacker) {
             if (e.c & strike::knockback) clients_.at(*attacker).avatar->events.sprint_hit = true;
             attacker.reset();
         }
-        if (e.kind == animal_strike) continue; // The result names an entity, never a player.
+        if (creature) continue; // The result names an entity, never a player.
         const auto who = online_.find({e.a, e.b});
         if (who == online_.end()) continue;
         auto& tick = AvatarView::of(clients_.at(who->second).avatar).events;
@@ -168,7 +215,8 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out) {
             const auto harm = static_cast<Harm>(e.c & 255);
             // Ordered impacts deliver the wound after the projectile or
             // the new position. A lethal one still owns the death message.
-            if (projectiles && harm == Harm::arrow) tick.attacked |= !(e.c & hurt_event::blocked);
+            if (projectiles && (harm == Harm::arrow || harm == Harm::mob_attack || (indirect && harm == Harm::magic)))
+                tick.attacked |= !(e.c & hurt_event::blocked);
             else if (!projectiles || harm != Harm::ender_pearl) tick.injuries.push_back({e.c, e.pos});
             tick.lethal |= bool(e.c & hurt_event::killed);
         } else if (e.kind == player_slot_changed) {
@@ -178,7 +226,7 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out) {
             if (melee && source->key.root == e.key.root && source->dimension == e.dimension &&
                 source->a == e.a && source->b == e.b && !std::uint8_t(e.c) &&
                 slot >= hotbar_first && slot < offhand_slot)
-                tick.melee_breaks |= 1u << (slot - hotbar_first);
+                tick.ordered_breaks |= 1u << (slot - hotbar_first);
         } else {
             tick.wear = true;
             if (e.kind == player_attack) attacker = who->second;
@@ -191,7 +239,14 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out) {
     reports_.clear();
 }
 
-void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player* attacker, net::Outbox& out) {
+void Sessions::combat_damage(const Player& p, net::Outbox& out, bool living_source) {
+    if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) return;
+    auto& combat = AvatarView::of(clients_.at(p.id).avatar).combat;
+    if (combat.hurt(living_source)) out.send(p.id, wire_.combat_enter());
+}
+
+void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player* attacker, net::Outbox& out,
+                            std::optional<protocol::Uuid> source, bool splash) {
     constexpr const char* keys[]{
         "fall", "outOfWorld", "starve", "genericKill", "magic", "wither", "inFire", "inFire", "onFire",
         "lava", "hotFloor", "drown", "inWall", "cactus", "freeze", "sweetBerryBush", "player", "thorns",
@@ -201,6 +256,38 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     auto with = Tag::list(protocol::nbt::TagType::compound);
     with.push(display_name(p, modern));
     if (attacker) with.push(display_name(*attacker, modern));
+    if (harm == Harm::mob_attack || (splash && !attacker)) {
+        const auto type = !splash ? "minecraft:endermite" :
+            modern ? "minecraft:splash_potion" : "minecraft:potion";
+        const auto translation = !splash ? "entity.minecraft.endermite" :
+            modern ? "entity.minecraft.splash_potion" : "entity.minecraft.potion";
+        auto mob = Tag::compound();
+        if (source) {
+            const auto& id = *source;
+            auto uuid = Tag::int_array({static_cast<std::int32_t>(id.high >> 32), static_cast<std::int32_t>(id.high),
+                                        static_cast<std::int32_t>(id.low >> 32), static_cast<std::int32_t>(id.low)});
+            auto name = command_feedback::translated(translation);
+            auto hover = Tag::compound();
+            if (modern) {
+                hover.set("name", std::move(name));
+                hover.set("action", Tag::string("show_entity"));
+                hover.set("id", Tag::string(type));
+                hover.set("uuid", std::move(uuid));
+            } else {
+                auto contents = Tag::compound();
+                contents.set("name", std::move(name));
+                contents.set("id", std::move(uuid));
+                contents.set("type", Tag::string(type));
+                hover.set("contents", std::move(contents));
+                hover.set("action", Tag::string("show_entity"));
+                mob.set("hoverEvent", std::move(hover));
+            }
+            mob.set("insertion", Tag::string(id.text()));
+            if (modern) mob.set("hover_event", std::move(hover));
+        }
+        mob.set("translate", Tag::string(translation));
+        with.push(std::move(mob));
+    }
     if (harm == Harm::bad_respawn_point) {
         auto hover = Tag::compound();
         hover.set("action", Tag::string("show_text"));
@@ -221,7 +308,8 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     }
     auto text = Tag::compound();
     text.set("with", std::move(with));
-    text.set("translate", Tag::string(fell ? "death.fell.accident.generic" : std::string("death.attack.") + keys[static_cast<unsigned>(harm)]));
+    const auto key = splash ? "indirectMagic" : keys[static_cast<unsigned>(harm)];
+    text.set("translate", Tag::string(fell ? "death.fell.accident.generic" : std::string("death.attack.") + key));
     out.send(p.id, wire_.combat_kill(p.number, text));
     const auto chat = wire_.system_chat(text);
     for (const auto& [id, _] : clients_) out.send(id, chat);
@@ -231,19 +319,21 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     auto& a = AvatarView::of(client.avatar);
     a.use.reset();
     out.send(p.id, wire_.entity_event(p.number, 3));
-    // A thrown last pearl can empty the hand in the same turn as
-    // the fatal landing. Witnesses see death before the pearl retires.
-    if (a.pending_death && harm != Harm::ender_pearl) return;
+    if (const auto duration = a.combat.finish()) out.send(p.id, wire_.combat_end(*duration));
+    // An empty hand can coincide with a fatal pearl or potion impact.
+    // Witnesses see the death before the projectile retires.
+    if (a.pending_death && harm != Harm::ender_pearl && !splash) return;
     a.pending_death = false;
     if (const auto seen = followers_.find(p.id); seen != followers_.end())
         for (const auto viewer : seen->second) out.send(viewer, wire_.entity_event(p.number, 3));
 }
 
-void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, BlockPos cell, net::Outbox& out) {
+void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, BlockPos cell, net::Outbox& out, bool cauldron) {
     const auto harm = static_cast<Harm>(flags & 255);
     if (static_cast<unsigned>(harm) >= gameplay::harm_count) throw std::logic_error("unknown hurt event");
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
     const bool killed = flags & hurt_event::killed;
+    if (!(flags & (hurt_event::sound_only | hurt_event::blocked))) combat_damage(p, out, false);
     if (flags & (hurt_event::fresh | hurt_event::sound_only)) {
         const auto sound = [&](Sound kind) {
             auto audience = nearby(position, 16, p.dimension);
@@ -257,7 +347,7 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, Bloc
             return server::registry_index(registry, "minecraft:damage_type", name).value_or(0);
         };
         const auto index = config_.data ? damage_id(config_.data->registries) :
-            harm == Harm::ender_pearl ? damage_id(*server::synced_registries(bundle_.protocol)) : 0;
+            harm == Harm::ender_pearl || cauldron ? damage_id(*server::synced_registries(bundle_.protocol)) : 0;
         std::optional<Vec3> source;
         if (harm == Harm::bad_respawn_point) source = Vec3{cell.x + 0.5, cell.y + 0.5, cell.z + 0.5};
         const auto packet = wire_.damage_event(p.number, index, -1, -1, source);
@@ -276,13 +366,15 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, Bloc
             if (contact) a.hurt_velocity = true;
             else a.next_velocity = true;
             const bool stopped = harm == Harm::sweet_berry_bush;
-            a.impact_y = stopped ? 0.0 : harm == Harm::lava ? -0.02 : -0.0784;
+            a.impact_y = stopped ? 0.0 : harm == Harm::lava && !cauldron ? -0.02 : -0.0784;
         }
     }
     if (killed) avatar_death(p, harm, flags & hurt_event::long_fall, nullptr, out);
     if (harm == Harm::lava) {
         const auto ids = nearby(position, 16, p.dimension);
-        out.send(ids, out.share(wire_.player_sound(Sound::generic_burn, position, 0.4f, 2.2f, static_cast<std::int64_t>(sound_seed_++))));
+        const auto seed = static_cast<std::int64_t>(sound_seed_++);
+        const auto pitch = cauldron ? 2.f + .4f * gameplay::LevelRandom(seed).next_float() : 2.2f;
+        out.send(ids, out.share(wire_.player_sound(Sound::generic_burn, position, 0.4f, pitch, seed)));
         if (killed && bundle_.protocol >= 772)
             out.send(ids, out.share(wire_.player_sound(Sound::extinguish_fire, position, 0.7f, 1.6f, static_cast<std::int64_t>(sound_seed_++))));
     }

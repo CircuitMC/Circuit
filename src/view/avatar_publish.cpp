@@ -143,7 +143,8 @@ struct EffectUpdates {
 };
 
 void effects_changed(EffectUpdates& updates, const std::vector<effects::Effect>& before,
-                     const std::vector<effects::Effect>& now, bool returning, bool& periodic) {
+                     const std::vector<effects::Effect>& now, bool returning, bool& periodic,
+                     const AvatarView::EffectMask& splash) {
     for (const auto& old : before) {
         if (std::ranges::find(now, old.id, &effects::Effect::id) == now.end()) {
             auto prior = old;
@@ -157,6 +158,13 @@ void effects_changed(EffectUpdates& updates, const std::vector<effects::Effect>&
         }
     }
     for (const auto& e : now) {
+        if (splash.test(e.id)) {
+            // Splash grants follow the player countdown. Each visible
+            // grant is delivered at its recorded position, even if a
+            // second potion replaced it again in the same turn.
+            updates.changed.insert(e.id);
+            continue;
+        }
         const auto it = std::ranges::find(before, e.id, &effects::Effect::id);
         const auto& level = e.levels.front();
         const bool added = it == before.end();
@@ -283,7 +291,7 @@ void Sessions::avatar_finish(Player& p, net::Outbox& out) {
 
 void Sessions::avatar_velocity(Player& p, net::Outbox& out) {
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
-    if (a.arrow_hit && !a.impulse && !a.hurt_velocity) return embedded(p, out);
+    if (a.pending_hit() && !a.impulse && !a.hurt_velocity) return embedded(p, out);
     if (a.impulse || a.hurt_velocity) {
         const auto v = a.impulse.value_or(Vec3{0, a.impact_y, 0});
         const auto dx = v.x - a.told_velocity.x, dy = v.y - a.told_velocity.y, dz = v.z - a.told_velocity.z;
@@ -298,7 +306,7 @@ void Sessions::avatar_velocity(Player& p, net::Outbox& out) {
             nearby();
             a.told_velocity = v;
         }
-        if (a.arrow_hit) embedded(p, out);
+        if (a.pending_hit()) embedded(p, out);
         if (a.hurt_velocity) {
             out.send(p.id, motion);
             nearby();
@@ -316,6 +324,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     const bool credits = a.previous && a.previous->awaiting_credits;
     const bool respawn = a.previous && (a.previous->living.dead || credits) && !life.dead;
     const bool fresh = !a.previous || respawn;
+    if (respawn) a.combat = {};
     const auto viewers = [&](auto send) {
         if (const auto it = followers_.find(p.id); it != followers_.end())
             for (const auto id : it->second) send(id, clients_.at(id).others.at(p.id));
@@ -455,7 +464,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     auto& changes = updates.changed;
     const auto* before = updates.shown ? &*updates.shown : &previous;
     const auto tick = std::exchange(a.events, {});
-    a.hold_health = tick.attacked;
+    a.hold_health = tick.attacked || tick.splash.test(5) || tick.splash.test(22);
     const auto key = p.key();
     const bool died = life.dead && !previous.dead;
     if (died) {
@@ -494,12 +503,13 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         }));
     bool early_lava = false;
     for (const auto& injury : tick.injuries) {
-        early_lava |= cause(injury) == Harm::lava && bundle_.protocol < 772;
+        early_lava |= !injury.cauldron && cause(injury) == Harm::lava && bundle_.protocol < 772;
         if (completing) a.events.injuries.push_back(injury);
-        else if (!after_metadata) avatar_damage(p, avatar.position, injury.flags, injury.cell, out);
+        else if (!after_metadata) avatar_damage(p, avatar.position, injury.flags, injury.cell, out, injury.cauldron);
     }
     if (died && !tick.lethal) avatar_death(p, Harm::kill, false, nullptr, out);
-    if (previous.fire_ticks > 1 && life.fire_ticks <= 0 && !life.dead && survival_like(avatar.game_mode)) {
+    if (!tick.cauldron_extinguished && previous.fire_ticks > 1 && life.fire_ticks <= 0 && !life.dead &&
+        survival_like(avatar.game_mode)) {
         auto audience = nearby(avatar.position, 16, p.dimension);
         if (bundle_.protocol < 772) std::erase(audience, p.id);
         out.send(audience, out.share(wire_.player_sound(Sound::extinguish_fire, avatar.position, 0.7f, 1.6f,
@@ -512,7 +522,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     a.kill_feedback.clear();
     bool periodic{};
     if (!life.dead || before->effects != life.effects)
-        effects_changed(updates, before->effects, life.effects, fresh && a.returning, periodic);
+        effects_changed(updates, before->effects, life.effects, fresh && a.returning, periodic, tick.splash);
     for (const auto& packet : a.beacon_sounds) out.send(p.id, packet);
     a.beacon_sounds.clear();
     // The preceding tick's effect, air and health metadata follows the
@@ -580,7 +590,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     a.data = std::move(data);
     if (after_air) bubbles();
     if (after_metadata)
-        for (const auto& injury : tick.injuries) avatar_damage(p, avatar.position, injury.flags, injury.cell, out);
+        for (const auto& injury : tick.injuries) avatar_damage(p, avatar.position, injury.flags, injury.cell, out, injury.cauldron);
 
     equip slots;
     const ItemStack hidden{};
@@ -600,7 +610,8 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             // Show wear after the strike. Re-evaluate unchanged item
             // modifiers on the following tick, after sprint ends.
             a.worn_slots |= 1u << i;
-            const bool ordered_break = i == 0 && (tick.melee_breaks & (1u << avatar.held));
+            const bool ordered_break = i < 2 &&
+                (tick.ordered_breaks & (1u << (equipment::inventory_slot(slot, avatar.held) - hotbar_first)));
             if (item.empty() && !life.dead && !ordered_break) {
                 const auto event = static_cast<std::int8_t>(47 + (i < 2 ? i : 7 - i));
                 out.send(p.id, wire_.entity_event(p.number, event));
@@ -620,10 +631,16 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         if (!changed) continue;
         if (!fresh && a.previous->game_mode != 3 && !item.empty()) {
             const auto index = equipment::inventory_slot(slot, avatar.held);
-            if (slot == equipment::Slot::offhand && item.item == shield && !tick.hand_swap &&
+            // Ordered delivery plays every accepted swap, even when a
+            // second use restores the starting equipment in this frame.
+            const bool ordered = std::ranges::any_of(a.equipment_uses, [&](const auto& action) {
+                const auto& use = action.second;
+                return use.confirmed && use.target == index && use.worn() == item;
+            });
+            if (!ordered && slot == equipment::Slot::offhand && item.item == shield && !tick.hand_swap &&
                 (item.item != last.item || tick.placed[index])) sound(Sound::equip_generic);
             const auto* piece = equipment::wearable(item.item);
-            if (piece && slot == piece->slot && (last.item != item.item || last.components != item.components || tick.placed[index])) {
+            if (!ordered && piece && slot == piece->slot && (last.item != item.item || last.components != item.components || tick.placed[index])) {
                 const auto effect = static_cast<Sound>(static_cast<unsigned>(Sound::equip_generic) + static_cast<unsigned>(piece->sound));
                 sound(effect);
             }

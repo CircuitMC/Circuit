@@ -59,16 +59,26 @@ void Sessions::score_read(Peer target, net::Outbox& out, const server::ScoreQuer
 }
 
 void Sessions::read_hud(Peer sender, HudQuery query, net::Outbox& out) {
-    if (score_requests_.empty() && bar_requests_.empty()) return reply_hud(sender, query, out);
-    // Reads never predict an earlier command. Attach them to its verdict and
-    // keep their receive order, including multiple reads at the same boundary.
-    const auto prior = std::max(score_requests_.empty() ? 0 : score_requests_.back().admission,
-                                bar_requests_.empty() ? 0 : bar_requests_.back().admission);
+    if (score_requests_.empty() && bar_requests_.empty() && storage_requests_.empty())
+        return reply_hud(sender, query, out);
+    // Attach each reply to the latest global write. Multiple reads at the
+    // same admission boundary retain their original receive order.
+    const auto prior = std::max({score_requests_.empty() ? 0 : score_requests_.back().admission,
+                                 bar_requests_.empty() ? 0 : bar_requests_.back().admission,
+                                 storage_requests_.empty() ? 0 : storage_requests_.back().admission});
     score_requests_.push_back({prior, sender, std::move(query)});
 }
 
 void Sessions::reply_hud(Peer sender, const HudQuery& query, net::Outbox& out) {
     if (const auto* score = std::get_if<server::ScoreQuery>(&query)) return score_read(sender, out, *score);
+    if (const auto* storage = std::get_if<StorageReply>(&query)) {
+        storage_bytes_ -= storage->size();
+        if (sender && players_.contains(*sender)) {
+            out.send(*sender, storage->message);
+            if (!storage->context.empty()) out.send(*sender, storage->context);
+        }
+        return;
+    }
     if (!sender || !players_.contains(*sender)) return;
     if (const auto* read = std::get_if<BossRead>(&query)) return bar_read(*sender, *read, out);
     bar_matches(*sender, std::get<BarCompletion>(query), out);
@@ -112,12 +122,13 @@ void Sessions::score_command(Peer sender, std::string_view command, net::Outbox&
         if (!commands_.admit(std::move(write))) throw std::logic_error("score admission preflight changed");
 }
 
-// Both projections receive their own immutable outcomes. Merge by admission
-// before addressing either HUD or answering a query issued between writes.
+// Merge the projections by admission before addressing the HUD or
+// answering a query issued between two global writes.
 void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool advanced) {
     if (!advanced && (!prefix_ || !prefix_->pending)) return;
     auto scores = advanced ? engine.score_updates() : std::span<const runtime::ScoreUpdate>(prefix_->scores);
     auto bars = advanced ? engine.boss_updates() : std::span<const runtime::BossUpdate>(prefix_->bossbars);
+    auto storage = advanced ? engine.storage_updates() : std::span<const runtime::StorageUpdate>(prefix_->storage);
     if (prefix_) {
         const auto skip = [advanced](auto& updates, const auto& sent, std::size_t count) {
             if (count > updates.size() || (advanced && !std::ranges::equal(updates.first(count), sent)))
@@ -126,25 +137,32 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
         };
         skip(scores, prefix_->scores, prefix_->scores_sent);
         skip(bars, prefix_->bossbars, prefix_->bars_sent);
+        skip(storage, prefix_->storage, prefix_->storage_sent);
     }
 
     // Validate owners and the complete order before sending the first packet.
     const auto ordered = [&](auto visit) {
-        std::size_t i{}, j{};
-        while (i != scores.size() || j != bars.size()) {
-            if (j == bars.size() || (i < scores.size() && scores[i].admission < bars[j].admission))
-                visit(scores[i++]);
-            else visit(bars[j++]);
+        const auto next = [](auto updates, std::size_t index) {
+            return index < updates.size() ? updates[index].admission : UINT64_MAX;
+        };
+        std::size_t i{}, j{}, k{};
+        while (i != scores.size() || j != bars.size() || k != storage.size()) {
+            const auto first = std::min({next(scores, i), next(bars, j), next(storage, k)});
+            if (i < scores.size() && scores[i].admission == first) visit(scores[i++]);
+            else if (j < bars.size() && bars[j].admission == first) visit(bars[j++]);
+            else visit(storage[k++]);
         }
     };
     auto score = score_requests_.begin();
     auto bar = bar_requests_.begin();
+    auto stored = storage_requests_.begin();
     std::uint64_t previous{};
     std::size_t received{};
     ordered([&](const auto& update) {
         const auto id = update.admission;
         if (id <= previous || (score != score_requests_.end() && score->admission < id) ||
-            (bar != bar_requests_.end() && bar->admission < id))
+            (bar != bar_requests_.end() && bar->admission < id) ||
+            (stored != storage_requests_.end() && stored->admission < id))
             throw std::logic_error("out-of-order HUD receipt");
         previous = id;
         if (score != score_requests_.end() && score->receipts > 1 && score->admission - id < score->receipts) {
@@ -158,6 +176,13 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
                 ++bar;
             } else throw std::logic_error("wrong boss bar admission");
         }
+        if (stored != storage_requests_.end() && stored->admission == id) {
+            if constexpr (std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::StorageUpdate>) {
+                if (stored->expected != update.command || !update.result)
+                    throw std::logic_error("wrong storage response");
+                ++stored;
+            } else throw std::logic_error("wrong storage admission");
+        }
         while (score != score_requests_.end() && score->admission == id) {
             if (!score->query && !std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::ScoreUpdate>)
                 throw std::logic_error("wrong scoreboard admission");
@@ -166,7 +191,8 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
         }
     });
     if (received) throw std::logic_error("truncated scoreboard selection");
-    if (advanced && (score != score_requests_.end() || bar != bar_requests_.end()))
+    if (advanced && (score != score_requests_.end() || bar != bar_requests_.end() ||
+                     stored != storage_requests_.end()))
         throw std::logic_error("missing HUD receipt");
 
     std::uint32_t total{};
@@ -175,6 +201,8 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
         constexpr bool board = std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::ScoreUpdate>;
         if constexpr (board)
             scores_->commit({update.admission, update.command, update.result, update.source}, send);
+        else if constexpr (std::is_same_v<std::remove_cvref_t<decltype(update)>, runtime::StorageUpdate>)
+            storage_commit(update);
         else bar_commit(update, out);
         if constexpr (board) {
             if (!score_requests_.empty()) {
@@ -211,6 +239,7 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
     if (prefix_ && !advanced) {
         prefix_->scores_sent += scores.size();
         prefix_->bars_sent += bars.size();
+        prefix_->storage_sent += storage.size();
     }
 }
 } // namespace circuit::view

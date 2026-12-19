@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "watchers.hpp"
+#include <circuit/gameplay/animal_motion.hpp>
 #include <array>
 #include <memory>
 
@@ -72,6 +73,8 @@ public:
         protocol::Bytes metadata;
         bool hatch{};
     };
+    void splash_effect(Target target, contracts::Tick due);
+    void cauldron_fire(Target target, contracts::Tick tick, bool previously_burning);
     void finish_shot(Target target, net::Outbox& out) const;
     void burst_throw(Target target, net::Outbox& out, std::size_t& staged) const;
     void fade_shot(Target target, net::Outbox& out, std::size_t& staged);
@@ -87,6 +90,7 @@ public:
     void stack(Target target, std::uint64_t packed, net::Outbox& out);
     void animal_event(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status,
                       std::optional<std::int32_t> damage_type = {}) const;
+    void animal_animation(Target, std::uint8_t animation, net::Outbox&) const;
     void animal_hit(Target, const contracts::TraceRecord* direct, contracts::Tick, bool guarded, std::int32_t type,
                     const Shooter&, net::Outbox&, std::size_t& staged,
                     std::optional<contracts::Vec3> melee_velocity = {}, bool thrown = false);
@@ -106,7 +110,7 @@ private:
     // Track velocities only for visible animals that move under gravity or walk.
     struct Walk {
         contracts::Vec3 sent{};
-        float yaw{}, head{};
+        float yaw{}, head{}, pitch{};
         contracts::Tick tick{};
     };
     // Only wounded animals or animals with ongoing effects need this
@@ -118,9 +122,11 @@ private:
         // movement pass when a sibling projectile hits a newly hatched chick.
         std::unique_ptr<protocol::Bytes> hatch_repeat{};
         std::vector<gameplay::effects::Particle> particles;
+        gameplay::AnimalMotionEffects motion{};
         std::int32_t count{};
         std::uint8_t flags{};
-        bool ambient{}, direct{}, fresh{}, hit{}, thrown{};
+        bool ambient{}, direct{}, fresh{}, hit{}, thrown{}, refresh_effects{};
+        void track_effects(const std::vector<gameplay::effects::Effect>&, bool fire, server::Wire::PlayerData&);
     };
     struct Flight;
     struct Candidate {
@@ -152,6 +158,7 @@ private:
     void unsubscribe(net::ConnId id, Target target);
     void clear(Observer& observer);
     std::int32_t number_for(Observer& observer, Target target);
+    void display_endermite(Observer&, Candidate&, const gameplay::Entity&, net::Outbox&, bool, std::vector<BirthUpdate>*);
     void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
                  net::Outbox& out, bool born = false, const contracts::Vec3* mate = nullptr,
                  std::vector<BirthUpdate>* family = nullptr, bool defer_updates = false,
@@ -224,6 +231,9 @@ private:
     std::set<std::pair<contracts::Tick, Target>> expiry_;
     std::vector<InitialSpeed> initial_speeds_;
     std::vector<AnimalUpdate> animal_updates_;
+    std::map<Target, contracts::Tick> splash_updates_;
+    struct FireUpdate { contracts::Tick tick; bool previous; };
+    std::map<Target, FireUpdate> cauldron_updates_;
     std::optional<contracts::Tick> published_;
 };
 

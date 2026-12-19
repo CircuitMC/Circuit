@@ -8,9 +8,14 @@
 #include "ignition.hpp"
 #include "avatar.hpp"
 #include <circuit/contracts/animal_health.hpp>
+#include <circuit/contracts/cauldron_contact.hpp>
+#include <circuit/contracts/container_use.hpp>
+#include <circuit/gameplay/level_random.hpp>
+#include <circuit/contracts/equippable.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/throwable.hpp>
 #include <circuit/gameplay/wool.hpp>
+#include <circuit/protocol/components.hpp>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -218,6 +223,7 @@ void Sessions::restore(const gameplay::WorldDump& state) {
     else if (!state.scores.empty()) throw std::invalid_argument("inactive session scoreboard");
     if ((!scores_ && !state.bossbars.empty()) || !bars_.restore(state.bossbars.image()))
         throw std::invalid_argument("inactive or malformed session boss bars");
+    if (!storage_.restore(state.command_storage.image())) throw std::invalid_argument("malformed command storage");
     for (auto world : level_order) {
         if (!projects(world)) continue;
         for (const auto& event : state.level(world).block_events)
@@ -248,9 +254,118 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     struct HandAction {
         ConnId id;
         std::uint8_t slot;
-        bool dropped, pearl;
+        bool dropped, pearl, using_other_hand;
     };
     std::optional<HandAction> hand;
+    std::size_t receipt_end{};
+    const auto equipment_receipt = [&](ConnId id, Client& client, const AvatarView::EquipmentUse& use) {
+        const auto& p = players_.at(id);
+        const auto& item = use.worn();
+        const auto component = equippable(item.components);
+        const auto range = component ? component->equip_sound.range.value_or(16.f) : 16.f;
+        const auto audience = nearby(p.position, range, p.dimension);
+        if (!audience.empty())
+            send(audience, wire_.equipment_sound(item, p.position, static_cast<std::int64_t>(sound_seed_++)));
+
+        // Overflow first spawns the returned item. The ordinary hand
+        // reconciliation then supplies the full menu after its bundle.
+        if (use.overflow || !client.initialized || client.resync || client.window || !client.dirty.empty() ||
+            !client.hidden_slots.empty() || !client.predictions.empty()) return false;
+        for (const auto& change : use.changes)
+            if (client.items[change.slot] != change.before) return false;
+        for (const auto& change : use.changes) client.items[change.slot] = change.after;
+        client.refresh_hands = true;
+        const auto next = [&] { return client.state = (client.state + 1) & 32767; };
+        if (use.full) {
+            std::vector<server::WireStack> slots;
+            slots.reserve(player_slots);
+            for (const auto& stack_item : client.items) slots.push_back(stack(stack_item));
+            out.send(id, wire_.container_content(0, next(), slots, stack(client.cursor)));
+        } else {
+            // Creative copies leave the hand untouched. The server sends
+            // each changed slot in inventory order, including a returned piece.
+            for (std::uint8_t i = 5; i < player_slots; ++i)
+                if (std::ranges::find(use.changes, i, &AvatarView::EquipmentUse::Change::slot) != use.changes.end())
+                    out.send(id, wire_.container_slot(0, next(), i, stack(client.items[i])));
+        }
+        return true;
+    };
+    // An accepted direct fill or pour sends a menu per debit, even if
+    // several glasses are filled before the next tick. Recreate the
+    // typed result from the action, never from a component fingerprint.
+    const auto container_receipt = [&](const TraceRecord& event, std::size_t index) {
+        if (!hand || hand->dropped || hand->using_other_hand || bundle_.rules->id != portal_rules ||
+            config_.chunk_projection != ChunkProjection::current) return;
+        const auto& actor = players_.at(hand->id);
+        if (actor.dimension != event.dimension || actor.key() != PlayerKey{event.a, event.b}) return;
+        const auto use = container_use_data(event);
+        if (!use || use->slot != hand->slot) return;
+        auto& client = clients_.at(hand->id);
+        if (!client.initialized || client.resync || client.window || !client.dirty.empty() ||
+            !client.hidden_slots.empty() || !client.predictions.empty()) return;
+
+        using namespace gameplay::items;
+        auto rest = client.items[hand->slot];
+        if (rest.empty()) return;
+        ItemStack filled{};
+        switch (use->action) {
+        case ContainerUse::bottle_water: {
+            if (rest.item != glass_bottle) return;
+            const auto* codec = protocol::ComponentCodec::for_protocol(bundle_.protocol);
+            if (!codec) return;
+            auto water = codec->with_potion({}, 0, {});
+            if (!water) return;
+            filled = {potion, 1, 0, std::move(*water)};
+            break;
+        }
+        case ContainerUse::take_water: case ContainerUse::take_lava: case ContainerUse::take_snow:
+            if (rest.item != bucket) return;
+            filled = {use->action == ContainerUse::take_water ? water_bucket :
+                      use->action == ContainerUse::take_lava ? lava_bucket : powder_snow_bucket, 1};
+            break;
+        case ContainerUse::pour_water: case ContainerUse::pour_lava: case ContainerUse::evaporate:
+            if (rest.item != (use->action == ContainerUse::pour_lava ? lava_bucket : water_bucket)) return;
+            filled = {bucket, 1};
+            break;
+        default: return;
+        }
+        const bool returns = --rest.count != 0;
+        if (!returns) rest = filled;
+        std::optional<std::uint8_t> received;
+        std::size_t end{};
+        for (auto j = index + 1; j < events.size(); ++j) {
+            const auto& e = events[j];
+            if (e.key.phase != event.key.phase || e.key.root != event.key.root || e.dimension != event.dimension) break;
+            if (e.kind != TraceKind::player_slot_changed) continue;
+            if (e.a != event.a || e.b != event.b) return;
+            const auto slot = e.c >> 48;
+            const auto packed = e.c & ((std::uint64_t{1} << 48) - 1);
+            if (!end) {
+                if (slot != hand->slot || pack_stack(rest) != packed) return;
+            } else {
+                if (!returns || received || slot < 9 || slot >= player_slots || slot == hand->slot) return;
+                const auto& before = client.items[slot];
+                if (!before.empty()) {
+                    if (!before.same_kind(filled) || before.count == 255) return;
+                    filled.count += before.count;
+                }
+                if (pack_stack(filled) != packed) return;
+                received = static_cast<std::uint8_t>(slot);
+            }
+            end = j + 1;
+        }
+        if (!end) return;
+        client.items[hand->slot] = std::move(rest);
+        if (received) client.items[*received] = std::move(filled);
+        client.refresh_hands = true;
+        std::vector<server::WireStack> slots;
+        slots.reserve(player_slots);
+        for (const auto& item : client.items) slots.push_back(stack(item));
+        client.state = (client.state + 1) & 32767;
+        out.send(hand->id, wire_.container_content(0, client.state, slots, stack(client.cursor)));
+        receipt_end = end;
+        hand.reset();
+    };
     // A throw sends one complete window between the projectile bundle
     // and its first movement. Only apply the recorded one-item debit to
     // a known menu image. Mixed or predicted changes use reconciliation.
@@ -275,6 +390,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case TraceKind::pearl_throw_sound:
             if (remaining.item != gameplay::items::ender_pearl) return false;
             break;
+        case TraceKind::splash_throw_sound:
+            if (remaining.item != gameplay::items::splash_potion) return false;
+            break;
         case TraceKind::bottle_throw_sound:
             if (remaining.item != gameplay::items::experience_bottle) return false;
             break;
@@ -282,6 +400,12 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         if (!--remaining.count) remaining = {};
         if (pack_stack(remaining) != (event.c & ((std::uint64_t{1} << 48) - 1))) return false;
+        if (hand->using_other_hand) {
+            // While drinking, the server defers the other hand's change
+            // to the normal slot updates and keeps the active use intact.
+            client.dirty.insert(hand->slot);
+            return true;
+        }
         client.items[hand->slot] = remaining;
         client.refresh_hands = true;
         std::vector<server::WireStack> slots;
@@ -316,9 +440,25 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     // after its item appearances, even when the loot table yielded none.
     std::optional<EntityView::Target> fatal_impact;
     std::uint64_t fatal_root{};
+    bool fatal_mite{};
+    const TraceRecord* fatal_lava{};
+    const auto lava_sound = [&](const TraceRecord& wound) {
+        const auto coord = [](std::uint64_t v) { return std::bit_cast<std::int32_t>(std::uint32_t(v)) / 8.; };
+        const Vec3 point{coord(wound.b >> 32), coord(wound.c >> 32), coord(wound.b)};
+        const auto ids = nearby(point, 16, wound.dimension);
+        if (ids.empty()) return;
+        using Category = server::Wire::SoundCategory;
+        const auto category = (wound.c & 255U) == 0 ? Category::hostile : Category::neutral;
+        const auto seed = static_cast<std::int64_t>(sound_seed_++);
+        const auto pitch = 2.f + .4f * gameplay::LevelRandom(seed).next_float();
+        send(ids, wire_.player_sound(server::Wire::PlayerSound::generic_burn, point, .4f, pitch, seed, category));
+    };
     const auto finish_impact = [&] {
         view_.animal_event(*fatal_impact, out, animal_frames, 3);
+        if (fatal_lava) lava_sound(*fatal_lava);
+        fatal_lava = nullptr;
         fatal_impact.reset();
+        fatal_mite = false;
     };
     const bool spawners = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
     const auto release_swings = [&](const TraceRecord& e) {
@@ -339,6 +479,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     // each victim after its own drops, then the attacker's feedback once.
     std::span<const TraceRecord> melee;
     std::optional<EntityView::Target> melee_death;
+    bool mite_reward{};
     const auto finish_melee = [&](const TraceRecord* next) {
         using enum TraceKind;
         const auto& source = melee.front();
@@ -349,6 +490,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (melee_death) {
             view_.animal_event(*melee_death, out, animal_frames, 3);
             melee_death.reset();
+            mite_reward = false;
         }
         if (same && next->kind == player_attack && next->a == source.a &&
             next->b == source.b && next->c == source.c) return;
@@ -369,7 +511,12 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     for (std::size_t i = 0; i < events.size(); ++i) {
         const auto& e = events[i];
         if (fatal_impact && (e.dimension != fatal_impact->first || e.key.phase != Phase::entities ||
-                             e.key.root != fatal_root || e.kind == TraceKind::arrow_hit_sound))
+                             e.key.root != fatal_root || e.kind == TraceKind::arrow_hit_sound ||
+                             // A splash can kill several animals in one root.
+                             // Finish each victim after its own drops.
+                             e.kind == TraceKind::animal_arrow_sound || e.kind == TraceKind::splash_hit ||
+                             (e.kind == TraceKind::player_splash_source && i + 1 < events.size() &&
+                              events[i + 1].kind == TraceKind::player_hurt)))
             finish_impact();
         if (!grants.empty() && (e.key.phase != Phase::commands || e.kind == TraceKind::entity_removed))
             finish_grants();
@@ -403,6 +550,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 // Drag state can change without a slot event.
                 client.refresh_hands = true;
             }
+            if (client.avatar && !client.avatar->equipment_uses.empty()) {
+                auto use = client.avatar->equipment_uses.extract(e.a);
+                if (!use.empty() && use.mapped().confirmed && players_.at(a.id).dimension == level &&
+                    equipment_receipt(a.id, client, use.mapped())) {
+                    receipt_end = i + 1 + use.mapped().changes.size();
+                    break;
+                }
+            }
             if (a.replace_slot) {
                 // Compare against the last visible stack at execution. A frozen
                 // publication before the verdict must not consume this check.
@@ -434,7 +589,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     (!client.cursor.empty() || client.dirty.contains(player_slots) || client.predictions.contains(player_slots)))
                     client.predictions[player_slots] = server::WireStack{};
             } else if (a.hand) {
-                hand = HandAction{a.id, *a.hand, a.dropped, pearl};
+                hand = HandAction{a.id, *a.hand, a.dropped, pearl, a.using_other_hand};
             } else if (a.collected) {
                 client.collected_orb |= a.orb;
                 for (const auto& [id, other] : clients_) {
@@ -485,12 +640,20 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 throw std::logic_error("incomplete entity spawn");
             if (i == reward) break; // Already delivered, but observe() still visits every record.
             auto entity = appearance(engine, e, unpack(events[i + 1]), unpack(events[i + 2]));
-            if (i < bottle_end) {
+            if (e.kind == entity_spawned && e.c == std::to_underlying(EntityKind::endermite)) {
+                if (!entity || entity->kind != EntityKind::endermite || entity->position != unpack(events[i + 1]) ||
+                    entity->velocity != unpack(events[i + 2]))
+                    throw std::logic_error("inconsistent endermite appearance");
+                view_.announce(level, *entity, out, true, &family);
+                break;
+            }
+            if (i < bottle_end || ((mite_reward || fatal_mite) && e.kind == entity_spawned &&
+                                   e.c == std::to_underlying(EntityKind::experience_orb))) {
                 if (!entity || entity->kind != EntityKind::experience_orb ||
                     gameplay::entity_payload(*entity) != e.b || entity->position != unpack(events[i + 1]))
                     throw std::logic_error("inconsistent experience orb appearance");
                 // The birth snapshot predates launch. The third record
-                // carries the actual impulse, including the impact direction.
+                // carries the actual impulse for both kinds of reward.
                 entity->velocity = unpack(events[i + 2]);
                 view_.announce(level, *entity, out, true, &family);
                 break;
@@ -655,6 +818,28 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             }
             break;
         }
+        case cauldron_contact: {
+            if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
+            using enum cauldron_event::Action;
+            const auto action = cauldron_event::action(e);
+            if (action == neutral_extinguished || action == hostile_extinguished || action == creature_ignited) {
+                if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || e.b)
+                    throw std::logic_error("invalid animal cauldron contact");
+                view_.cauldron_fire({level, {e.a}}, e.key.tick, action != creature_ignited);
+            }
+            if (action != item_destroyed) break;
+            // An ambient burn follows the item's removal. It is absent
+            // when the ordinary fire pulse consumed its last health.
+            const auto at = cauldron_event::origin(e);
+            const auto ids = nearby(at, 16, level);
+            if (!ids.empty()) {
+                const auto seed = static_cast<std::int64_t>(sound_seed_++);
+                const auto pitch = 2.f + .4f * gameplay::LevelRandom(seed).next_float();
+                send(ids, wire_.player_sound(server::Wire::PlayerSound::generic_burn, at, .4f, pitch, seed,
+                                             server::Wire::SoundCategory::ambient));
+            }
+            break;
+        }
         case entity_removed: {
             if (pearl && e.a == pearl->a && pearl_follows(*pearl, e)) {
                 if (landed) {
@@ -667,7 +852,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const bool impact = e.b == static_cast<std::uint64_t>(gameplay::RemovalReason::hurt) &&
                 e.key.phase == Phase::entities && e.key.root == e.a &&
                 (e.c == std::to_underlying(EntityKind::cow) || e.c == std::to_underlying(EntityKind::sheep) ||
-                 e.c == std::to_underlying(EntityKind::pig) || e.c == std::to_underlying(EntityKind::chicken));
+                 e.c == std::to_underlying(EntityKind::pig) || e.c == std::to_underlying(EntityKind::chicken) ||
+                 e.c == std::to_underlying(EntityKind::endermite));
             if ((impact || e.b == static_cast<std::uint64_t>(gameplay::RemovalReason::fell_out_of_world)) &&
                 bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
                 view_.animal_event({level, {e.a}}, out, animal_frames, 60);
@@ -819,15 +1005,22 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case animal_arrow_sound:
             if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
                 animal_arrow_feedback(std::span{events}.subspan(i), shooter, out, animal_frames);
+                // The burn sound also follows a stronger contact during
+                // protection, when there is no second hurt sound.
+                const bool lava = events[i + 1].kind == animal_lava_hurt;
                 if (e.c & 256U) {
                     fatal_impact = EntityView::Target{level, {e.a}};
                     fatal_root = e.key.root;
-                }
+                    fatal_mite = (e.c & 255U) == 0;
+                    if (lava) fatal_lava = &e;
+                } else if (lava) lava_sound(e);
             }
             break;
+        case endermite_attack:
+        case player_splash_source:
         case player_arrow_source:
             if (avatars() && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
-                arrow_feedback(std::span{events}.subspan(i), shooter, out);
+                direct_hit(engine, std::span{events}.subspan(i), shooter, out);
             break;
         case player_bow_broken: {
             if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
@@ -878,6 +1071,54 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (p.dimension == level) avatar_damage(p, unpack(*landed), e.c, pos, out);
             break;
         }
+        case animal_splash_effect:
+            if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
+                const splash_effect::level effect{e.c};
+                if (e.key.phase != Phase::entities || !e.key.root || !e.a || e.a == e.key.root || e.b > 1 ||
+                    effect.id() >= gameplay::effects::count || (e.c & 0xfff00000u))
+                    throw std::logic_error("invalid animal splash effect");
+                view_.splash_effect({level, {e.a}}, e.key.tick + e.b);
+            }
+            break;
+        case player_splash_effect: {
+            if (!avatars() || bundle_.rules->id != portal_rules ||
+                config_.chunk_projection != ChunkProjection::current) break;
+            const auto who = online_.find({e.a, e.b});
+            if (who == online_.end()) break;
+            const auto& p = players_.at(who->second);
+            if (p.dimension != level) break;
+            auto& view = AvatarView::of(clients_.at(p.id).avatar);
+            const splash_effect::level effect{e.c};
+            view.other_hit = true;
+            // Instant health and saturation only change the vitals sent
+            // after projectile removal. Neither occupies an effect slot.
+            if (effect.id() == 5 || effect.id() == 22) break;
+            view.splash_shown.set(effect.id());
+            const auto bits = static_cast<std::uint8_t>((effect.ambient() ? 1 : 0) | (effect.particles() ? 2 : 0) |
+                                                        (effect.icon() ? 4 : 0) | (effect.added() ? 8 : 0));
+            out.send(p.id, wire_.update_mob_effect(p.number, effect.id(), effect.amplifier(), effect.duration(), bits));
+            if (!effect.added()) break;
+            using Sound = server::Wire::PlayerSound;
+            static const auto bad = gameplay::effects::id("bad_omen"), trial = gameplay::effects::id("trial_omen"),
+                              raid = gameplay::effects::id("raid_omen");
+            if (effect.id() == bad || effect.id() == trial || effect.id() == raid) {
+                const auto sound = effect.id() == bad ? Sound::bad_omen :
+                                   effect.id() == trial ? Sound::trial_omen : Sound::raid_omen;
+                send(nearby(p.position, 16, level), wire_.player_sound(sound, p.position, 1, 1,
+                     static_cast<std::int64_t>(sound_seed_++)));
+            }
+            break;
+        }
+        case splash_hit:
+            if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
+                if (e.key.phase != Phase::entities || !e.a || e.a != e.key.root || (e.b != 2002 && e.b != 2007) ||
+                    e.c > UINT32_MAX)
+                    throw std::logic_error("invalid splash impact");
+                const auto color = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(e.c));
+                const Vec3 at{double(pos.x), double(pos.y), double(pos.z)};
+                send(nearby(at, 64, level), wire_.level_event(static_cast<std::int32_t>(e.b), wire_pos(pos), color));
+            }
+            break;
         case bottle_hit:
             if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
                 bottle_end = i + bottle_awards(std::span{events}.subspan(i));
@@ -894,6 +1135,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.burst_throw({level, {e.a}}, out, animal_frames);
             }
             break;
+        case splash_throw_sound:
         case pearl_throw_sound: case bottle_throw_sound: case egg_throw_sound: case snowball_throw_sound:
         case arrow_shot_sound: case arrow_hit_sound: {
             if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
@@ -906,7 +1148,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 const bool egg = e.kind == egg_throw_sound;
                 const bool bottle = e.kind == bottle_throw_sound;
                 const bool pearl = e.kind == pearl_throw_sound;
-                const auto projectile = pearl ? EntityKind::ender_pearl : bottle ? EntityKind::experience_bottle :
+                const bool splash = e.kind == splash_throw_sound;
+                const auto projectile = splash ? EntityKind::splash :
+                                        pearl ? EntityKind::ender_pearl : bottle ? EntityKind::experience_bottle :
                                         egg ? EntityKind::egg : EntityKind::snowball;
                 auto key = e.key;
                 ++key.seq;
@@ -916,7 +1160,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     events[i + 1].c != std::to_underlying(projectile))
                     throw std::logic_error("unlinked projectile throw");
                 const auto seed = static_cast<std::int64_t>(sound_seed_++);
-                if (pearl) send(listeners, wire_.pearl_sound(x, y, z, pitch, seed));
+                if (splash) send(listeners, wire_.splash_sound(x, y, z, pitch, seed));
+                else if (pearl) send(listeners, wire_.pearl_sound(x, y, z, pitch, seed));
                 else if (bottle) send(listeners, wire_.bottle_sound(x, y, z, pitch, seed));
                 else if (egg) send(listeners, wire_.egg_sound(x, y, z, pitch, seed));
                 else send(listeners, wire_.snowball_sound(x, y, z, pitch, seed));
@@ -983,7 +1228,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case player_attack: {
             if (i + 1 >= events.size()) throw std::logic_error("missing strike");
             const auto& target = events[i + 1];
-            if (target.kind == animal_strike) {
+            if (target.kind == animal_strike || target.kind == endermite_hurt) {
                 if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
                 const auto group = std::span{events}.subspan(i);
                 const bool secondary = target.c & strike::secondary;
@@ -991,7 +1236,10 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     throw std::logic_error("unpaired animal sweep");
                 melee_contact(group, shooter, out, animal_frames);
                 if (!secondary) melee = group;
-                if (target.c & strike::killed) melee_death = EntityView::Target{level, {target.a}};
+                if (target.c & strike::killed) {
+                    melee_death = EntityView::Target{level, {target.a}};
+                    mite_reward = target.kind == endermite_hurt;
+                }
                 break;
             }
             if (target.kind != player_strike) throw std::logic_error("missing strike");
@@ -1004,11 +1252,15 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             }
             break;
         }
+        case container_use:
+            container_receipt(e, i);
+            break;
         case player_slot_changed: case player_experience_changed: case player_level_reached: {
             auto owner = online_.find({e.a, e.b});
             if (owner == online_.end()) break;
             auto& client = clients_.at(owner->second);
             if (e.kind == player_slot_changed) {
+                if (i < receipt_end) break;
                 const auto slot = static_cast<int>(e.c >> 48);
                 if (shearing && shearing->dimension == level && shearing->key.phase == e.key.phase &&
                     shearing->key.root == e.key.root && shearing->b == e.a && shearing->c == e.b) {

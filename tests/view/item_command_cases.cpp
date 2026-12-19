@@ -2,6 +2,7 @@
 #include "avatar_fixture.hpp"
 #include "../../src/server/item_predicate.hpp"
 #include "../../src/view/command_help.hpp"
+#include <circuit/contracts/equippable.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
 #include <filesystem>
@@ -851,6 +852,61 @@ CIRCUIT_TEST("give and item replace deliver component stacks to real player inve
         submit("give @s minecraft:spectral_arrow[intangible_projectile={}]", 1);
         require(test.stack(0, 37).item == items::spectral_arrow && test.stack(0, 37).components.added().size() == 1,
                 "special ammunition");
+    }
+}
+
+CIRCUIT_TEST("give and replacement commands preserve equipment slot, sound, swap flag and explicit removal") {
+    for (auto edition : {"java-1.21.4", "java-1.21.8"}) {
+        ItemCommandSession test(edition, true, true, false, true, {}, true, true, true, true, true);
+        const auto submit = [&](std::string_view text) {
+            test.h.command(text);
+            test.process();
+            require(test.h.queue.size() == 1 && test.collect() == ItemCommandSession::Results{}, text);
+            test.advance();
+            const auto replies = test.collect();
+            require(replies[0].size() == 1, "private confirmation");
+            const auto& reply = replies[0].front();
+            const auto bytes = std::string_view(reinterpret_cast<const char*>(reply.data()), reply.size());
+            require(bytes.contains("minecraft:equippable") && bytes.contains("success"), "reply includes the component");
+        };
+        submit(R"(give bob stone[equippable={slot:head,equip_sound:{sound_id:"x:wear",range:3f},swappable:false}] 3)");
+        const auto stack = test.stack(1, 36);
+        const auto gear = contracts::equippable(stack.components).value();
+        require(stack.item == items::stone && stack.count == 3 && gear.slot == contracts::EquipSlot::head &&
+                !gear.swappable && gear.equip_sound.name == "x:wear" && gear.equip_sound.range == 3, "custom stone");
+        submit("item replace entity carol weapon.offhand from entity bob weapon.mainhand");
+        require(test.stack(2, 45) == stack, "copy preserves all component bytes");
+        submit("item replace entity bob weapon.mainhand with iron_helmet[!minecraft:equippable]");
+        require(contracts::removes_equippable(test.stack(1, 36).components), "helmet removal");
+        test.h.command("give bob stone[equippable={slot:invalid}]");
+        test.process();
+        require(!test.h.queue.size() && contracts::removes_equippable(test.stack(1, 36).components),
+                "invalid components never reach simulation");
+    }
+}
+
+CIRCUIT_TEST("giving and copying named splash potions preserve their translation key and scaled contents") {
+    for (auto edition : {"java-1.21.4", "java-1.21.8"}) {
+        const bool modern = std::string_view(edition) == "java-1.21.8";
+        ItemCommandSession test(edition, true, true, false, true, {}, true, true, true, true, true);
+        const auto submit = [&](std::string_view text) {
+            test.h.command(text);
+            test.process();
+            require(test.h.queue.size() == 1 && test.collect() == ItemCommandSession::Results{}, text);
+            test.advance();
+            const auto replies = test.collect();
+            require(replies[0].size() == 1, "one feedback packet");
+            const auto& reply = replies[0].front();
+            const auto bytes = std::string_view(reinterpret_cast<const char*>(reply.data()), reply.size());
+            require(bytes.contains("item.minecraft.splash_potion.effect.test") && bytes.contains("custom_name") &&
+                    bytes.contains("minecraft:potion_duration_scale") == modern, "translated name and hover components");
+        };
+        const std::string give = "give bob splash_potion[potion_contents={potion:swiftness,custom_name:test}";
+        submit(give + (modern ? ",potion_duration_scale=0.5f]" : "]"));
+        const auto stack = test.stack(1, 36);
+        require(stack.item == items::splash_potion && stack.components.added().size() == (modern ? 2U : 1U), "named bottle");
+        submit("item replace entity carol weapon.offhand from entity bob weapon.mainhand");
+        require(test.stack(2, 45) == stack, "component values copied without loss");
     }
 }
 

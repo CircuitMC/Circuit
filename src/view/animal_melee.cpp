@@ -10,6 +10,20 @@
 namespace circuit::view {
 using namespace contracts;
 
+namespace {
+std::optional<AnimalStrike> melee_result(const TraceRecord& result, const TraceRecord& sound) {
+    return result.kind == TraceKind::endermite_hurt ? endermite_strike_data(result, sound)
+                                                    : animal_strike_data(result, sound);
+}
+} // namespace
+
+void EntityView::animal_animation(Target target, std::uint8_t animation, net::Outbox& out) const {
+    const auto audience = subscribers_.find(target);
+    if (audience == subscribers_.end()) return;
+    for (auto viewer : audience->second)
+        if (auto number = network_id(viewer, target)) out.send(viewer, wire_.animate(*number, animation));
+}
+
 void Sessions::melee_contact(std::span<const TraceRecord> records, const EntityView::Shooter& shooter,
                              net::Outbox& out, std::size_t& staged) {
     using enum TraceKind;
@@ -18,7 +32,7 @@ void Sessions::melee_contact(std::span<const TraceRecord> records, const EntityV
     if (key.phase != Phase::commands || key.seq == UINT32_MAX || records.size() < 3)
         throw std::logic_error("missing animal strike");
     ++key.seq;
-    const auto hit = animal_strike_data(records[1], records[2]);
+    const auto hit = melee_result(records[1], records[2]);
     if (!hit || records[1].key != key || records[1].dimension != start.dimension || (hit->flags >> 32) > INT32_MAX)
         throw std::logic_error("invalid animal strike");
     const bool applied = hit->flags & strike::hit;
@@ -61,7 +75,8 @@ void Sessions::melee_finish(std::span<const TraceRecord> group, bool broken, net
     if (from == online_.end()) return;
     const auto& actor = players_.at(from->second);
     if (actor.dimension != level) return;
-    const auto primary = animal_strike_data(group[1], group[2]).value();
+    const auto primary = melee_result(group[1], group[2]).value();
+    const bool mite = group[1].kind == TraceKind::endermite_hurt;
     const bool applied = primary.flags & strike::hit;
     const auto kind = !applied ? Sound::attack_nodamage :
         primary.flags & strike::sweep ? Sound::attack_sweep :
@@ -79,7 +94,10 @@ void Sessions::melee_finish(std::span<const TraceRecord> group, bool broken, net
                                                     {-std::sin(angle), 0, std::cos(angle)}, 0, 0)));
     }
     if (primary.flags & (strike::critical | strike::enchanted)) {
-        if (auto number = view_.network_id(actor.id, {level, primary.target})) {
+        if (mite) {
+            if (primary.flags & strike::critical) view_.animal_animation({level, primary.target}, 4, out);
+            if (primary.flags & strike::enchanted) view_.animal_animation({level, primary.target}, 5, out);
+        } else if (auto number = view_.network_id(actor.id, {level, primary.target})) {
             if (primary.flags & strike::critical) out.send(actor.id, wire_.animate(*number, 4));
             if (primary.flags & strike::enchanted) out.send(actor.id, wire_.animate(*number, 5));
         }
@@ -92,7 +110,9 @@ void Sessions::melee_finish(std::span<const TraceRecord> group, bool broken, net
     }
     if (const auto count = static_cast<int>(primary.flags >> 32); count > 0) {
         auto center = primary.feet;
-        center.y += gameplay::animal::dimensions(primary.species, primary.baby ? -1 : 0)->height * .5;
+        const auto height = mite ? gameplay::entity_descriptor(gameplay::EntityKind::endermite)->height
+                                 : gameplay::animal::dimensions(primary.species, primary.baby ? -1 : 0)->height;
+        center.y += height * .5;
         out.send(nearby(center, 32, level), out.share(wire_.particles(Particle::damage_indicator, center,
                                                      {.1, 0, .1}, .2F, count)));
     }

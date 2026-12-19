@@ -13,7 +13,7 @@ namespace menu_detail {
 // The later parser IDs shift by one between these protocols.
 enum class Parser : std::int32_t {
     literal = -1, boolean = 0, decimal = 1, scale = 2, integer = 3, greedy = 5, entity = 6, position = 8, column = 9, vector = 10, block = 12,
-    stack = 14, predicate = 15, component = 17, message = 19, nbt_path = 22, objective = 23, particle = 26, angle = 27, rotation = 28, scoreboard_slot = 29, item_slot = 33, resource = 35,
+    stack = 14, predicate = 15, component = 17, message = 19, nbt = 20, nbt_tag = 21, nbt_path = 22, objective = 23, particle = 26, angle = 27, rotation = 28, scoreboard_slot = 29, item_slot = 33, resource = 35,
     anchor = 37, mode = 41, time = 42, attribute = 45, recipe = 46
 };
 
@@ -68,6 +68,7 @@ bool default_mode_command_enabled(const CommandHelp& help) { return help.extra.d
 bool clear_command_enabled(const CommandHelp& help) { return help.extra.clear; }
 bool give_command_enabled(const CommandHelp& help) { return help.extra.give; }
 bool data_commands(const CommandHelp& help) { return help.extra.data; }
+bool storage_commands(const CommandHelp& help) { return help.extra.storage; }
 bool player_data_commands(const CommandHelp& help) { return help.extra.player_data; }
 bool block_target_commands(const CommandHelp& help) { return help.extra.block_target; }
 bool block_source_commands(const CommandHelp& help) { return help.extra.block_source; }
@@ -117,6 +118,9 @@ const Node* descend(const CommandHelp& help, const Node& node, std::string_view 
                    (child.parser == Parser::entity || child.parser == Parser::greedy ||
                     child.parser == Parser::message || child.parser == Parser::resource ||
                     child.parser == Parser::predicate || child.parser == Parser::nbt_path ||
+                    child.parser == Parser::nbt || child.parser == Parser::nbt_tag ||
+                    (child.parser == Parser::integer && help.extra.storage &&
+                     (child.name == "index" || child.name == "start" || child.name == "end")) ||
                     child.parser == Parser::stack || child.parser == Parser::item_slot ||
                     child.parser == Parser::attribute || child.parser == Parser::scale ||
                     child.parser == Parser::particle || child.parser == Parser::objective)) {
@@ -167,6 +171,7 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto clear_items = extra.clear ? add(0, "clear", true) : 0;
     extra.data = extra.data && targets && bundle.rules->id == contracts::portal_rules;
     extra.player_data = extra.data && extra.player_data;
+    extra.storage = extra.data && extra.storage && scores;
     const auto data = extra.data ? add(0, "data") : 0;
     extra.default_mode = extra.default_mode && targets && bundle.rules->id == contracts::portal_rules;
     const auto default_mode = extra.default_mode ? add(0, "defaultgamemode") : 0;
@@ -236,7 +241,10 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto update = dynamic ? add(boss, "set") : 0;
     const auto inspect = reads ? add(boss, "get") : 0;
     const auto clearing = clear_items ? entity(clear_items, "targets", true, players) : 0;
+    const auto data_merge = extra.storage ? add(data, "merge") : 0;
     const auto data_get = data ? add(data, "get") : 0;
+    const auto data_remove = extra.storage ? add(data, "remove") : 0;
+    const auto data_modify = extra.storage ? add(data, "modify") : 0;
     if (default_mode) add(default_mode, "gamemode", true, Parser::mode);
     if (difficulty)
         for (auto name : difficulty_names) add(settings, name, true);
@@ -311,8 +319,12 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto target_bar = dynamic ? existing(update, false) : 0;
     const auto source_bar = reads ? existing(inspect, false) : 0;
     const auto predicate = clearing ? add(clearing, "item", true, Parser::predicate) : 0;
+    const auto merge_storage = data_merge ? add(data_merge, "storage") : 0;
     const auto data_entity = extra.player_data ? add(data_get, "entity") : 0;
     const auto data_block = data ? add(data_get, "block") : 0;
+    const auto data_storage = extra.storage ? add(data_get, "storage") : 0;
+    const auto remove_storage = data_remove ? add(data_remove, "storage") : 0;
+    const auto modify_storage = data_modify ? add(data_modify, "storage") : 0;
     const auto recipients = actions ? entity(grant, "target", false, players) : 0;
     const auto assignees = actions ? entity(assign, "target", false, players) : 0;
     const auto measured = actions ? entity(inspect_xp, "target", false, single | players) : 0;
@@ -416,8 +428,17 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     if (predicate) add(predicate, "maxCount", true, Parser::integer, {0});
     // The player branch requires an explicit path. A complete player
     // record includes many fields outside this read-only projection.
+    const auto storage_id = [&](std::int32_t parent, std::string_view name, bool executable) {
+        const auto index = add(parent, name, executable, Parser::resource);
+        nodes[index].flags |= 0x10;
+        return index;
+    };
+    const auto merge_key = merge_storage ? storage_id(merge_storage, "target", false) : 0;
     const auto data_target = data_entity ? entity(data_entity, "target", false, single) : 0;
     const auto data_pos = data ? add(data_block, "targetPos", true, Parser::position) : 0;
+    const auto data_key = data_storage ? storage_id(data_storage, "target", true) : 0;
+    const auto remove_key = remove_storage ? storage_id(remove_storage, "target", false) : 0;
+    const auto modify_key = modify_storage ? storage_id(modify_storage, "target", false) : 0;
     const auto delta = actions ? add(recipients, "amount", true, Parser::integer) : 0;
     const auto amount = actions ? add(assignees, "amount", true, Parser::integer, {0}) : 0;
     if (actions) {
@@ -479,8 +500,12 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         add(visible, "visible", true, Parser::boolean);
         entity(audience, "targets", true, players);
     }
+    if (merge_key) add(merge_key, "nbt", true, Parser::nbt);
     const auto player_path = data_target ? add(data_target, "path", true, Parser::nbt_path) : 0;
     const auto data_path = data ? add(data_pos, "path", true, Parser::nbt_path) : 0;
+    const auto storage_path = data_key ? add(data_key, "path", true, Parser::nbt_path) : 0;
+    if (remove_key) add(remove_key, "path", true, Parser::nbt_path);
+    const auto modify_path = modify_key ? add(modify_key, "targetPath", false, Parser::nbt_path) : 0;
     if (actions && modern) {
         units(delta);
         units(amount);
@@ -504,12 +529,18 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     if (data) {
         // The 769 tree reuses the attribute scale argument here.
         auto data_scale = scale;
-        for (auto path : {player_path, data_path}) {
+        for (auto path : {player_path, data_path, storage_path}) {
             if (!path) continue;
             if (modern || !data_scale) data_scale = add(path, "scale", true, Parser::scale);
             else nodes[path].children.push_back(data_scale);
         }
     }
+    // The operator packet is breadth-first. Insert has one more argument
+    // than the four other operations before their common source branches.
+    const auto insert = modify_path ? add(modify_path, "insert") : 0;
+    std::vector<std::int32_t> operations;
+    if (modify_path)
+        for (auto op : {"prepend", "append", "set", "merge"}) operations.push_back(add(modify_path, op));
     const auto block_with = block_slot ? add(block_slot, "with") : 0;
     const auto block_from = block_slot ? add(block_slot, "from") : 0;
     const auto with_stack = replace ? add(item_slot, "with") : 0;
@@ -532,6 +563,13 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     if (hud) add(stay, "fadeOut", true, Parser::time, {0});
     const auto key = attribute ? add(get_adjustment, "id", true, Parser::resource) : 0;
     if (key) nodes[key].flags |= 0x10;
+    const auto index = insert ? add(insert, "index", false, Parser::integer) : 0;
+    struct Choices { std::int32_t from, string, value; };
+    const auto choices = [&](std::int32_t parent) {
+        return Choices{add(parent, "from"), add(parent, "string"), add(parent, "value")};
+    };
+    std::vector<Choices> inputs;
+    for (auto op : operations) inputs.push_back(choices(op));
     const auto block_stack = block_with ? add(block_with, "item", true, Parser::stack) : 0;
     const auto from_block = block_from ? add(block_from, "block") : 0;
     const auto from_entity = block_from ? add(block_from, "entity") : 0;
@@ -547,6 +585,17 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
         else nodes[key].children.push_back(scale);
     }
 
+    struct Source { std::int32_t entity, block, storage; bool string; };
+    const auto sources = [&](Choices args, std::vector<Source>& result) {
+        for (auto parent : {args.from, args.string}) {
+            const auto player = extra.player_data ? add(parent, "entity") : 0;
+            result.push_back({player, add(parent, "block"), add(parent, "storage"), parent == args.string});
+        }
+        add(args.value, "value", true, Parser::nbt_tag);
+    };
+    const auto indexed = index ? choices(index) : Choices{};
+    std::vector<Source> ordinary;
+    for (auto args : inputs) sources(args, ordinary);
     if (block_stack) add(block_stack, "count", true, Parser::integer, {1, 99});
     const auto source_block = from_block ? add(from_block, "source", false, Parser::position) : 0;
     const auto source_player = from_entity ? entity(from_entity, "source", false, single) : 0;
@@ -561,10 +610,48 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     }
     for (auto source : playing) add(source, "minVolume", true, Parser::decimal, {0, 1});
 
+    const auto arguments = [&](std::vector<Source>& set) {
+        for (auto& origin : set) {
+            // The view can only copy an explicit field from a player.
+            if (origin.entity) origin.entity = entity(origin.entity, "source", false, single);
+            origin.block = add(origin.block, "sourcePos", true, Parser::position);
+            origin.storage = storage_id(origin.storage, "source", true);
+        }
+    };
+    std::vector<Source> indexed_sources;
+    if (index) sources(indexed, indexed_sources);
+    arguments(ordinary);
     if (source_block) add(source_block, "sourceSlot", true, Parser::item_slot);
     if (source_player) add(source_player, "sourceSlot", true, Parser::item_slot);
     if (container) add(container, "sourceSlot", true, Parser::item_slot);
     if (replace) add(item_source, "sourceSlot", true, Parser::item_slot);
+
+    if (extra.storage) {
+        arguments(indexed_sources);
+        std::vector<std::int32_t> strings;
+        const auto paths = [&](const std::vector<Source>& set) {
+            for (const auto& origin : set) {
+                for (auto parent : {origin.entity, origin.block, origin.storage}) {
+                    if (!parent) continue;
+                    const auto path = add(parent, "sourcePath", true, Parser::nbt_path);
+                    if (origin.string) strings.push_back(path);
+                }
+            }
+        };
+        paths(ordinary);
+        // 769 shares the optional substring tail across every source.
+        // Its first occurrence precedes the indexed source paths.
+        const auto shared = modern ? 0 : add(strings.front(), "start", true, Parser::integer);
+        paths(indexed_sources);
+        if (modern) {
+            for (auto& path : strings) path = add(path, "start", true, Parser::integer);
+            for (auto start : strings) add(start, "end", true, Parser::integer);
+        } else {
+            for (auto path : strings)
+                if (path != strings.front()) nodes[path].children.push_back(shared);
+            add(shared, "end", true, Parser::integer);
+        }
+    }
 
     protocol::Writer out;
     out.varint(ids->id(protocol::State::play, protocol::Bound::clientbound, "commands"));

@@ -217,4 +217,47 @@ CIRCUIT_TEST("the spatial biome window agrees with checkerboard cells across bot
         require(rejected, "a window cannot address an invalid centre");
     }
 }
+
+CIRCUIT_TEST("climate ties follow the preceding region in a column and its own window borders") {
+    constexpr auto source = R"({"type":"minecraft:multi_noise","biomes":[
+        {"biome":"minecraft:plains","parameters":{"temperature":-1,"humidity":0,"continentalness":0,
+            "erosion":0,"depth":0,"weirdness":0,"offset":0}},
+        {"biome":"minecraft:desert","parameters":{"temperature":1,"humidity":0,"continentalness":0,
+            "erosion":0,"depth":0,"weirdness":0,"offset":0}}]})";
+    constexpr auto gradient = R"("temperature":{"type":"minecraft:y_clamped_gradient",
+        "from_y":-48,"to_y":48,"from_value":-1,"to_value":1})";
+    constexpr auto falling = R"("temperature":{"type":"minecraft:y_clamped_gradient",
+        "from_y":-40,"to_y":56,"from_value":1,"to_value":-1})";
+    for (auto id : releases) {
+        const auto& b = **contracts::BundleRegistry::select_for_simulation(id);
+        const auto packs = data::DataPacks::load(b, {}, {}).value();
+        const auto compile = [&](std::string_view expr, gameplay::ClimateTies ties = gameplay::ClimateTies::column) {
+            const auto router = substitute(channels, R"("temperature":0)", expr);
+            return server::compile_biomes(b, packs, Json::parse(source).value(), Json::parse(router).value(),
+                                          41, 4, 8, ties).value();
+        };
+        const auto rising = compile(gradient);
+        const auto legacy = compile(gradient, gameplay::ClimateTies::declaration);
+        require(rising.field->climate_ties() == gameplay::ClimateTies::column &&
+                legacy.field->climate_ties() == gameplay::ClimateTies::declaration, "retain the sampler version");
+        const auto first = rising.field->column({-513, 459});
+        for (ChunkPos pos : {ChunkPos{257, 5}, ChunkPos{-512, 460}, ChunkPos{-513, 459}}) {
+            const auto now = rising.field->column(pos), old = legacy.field->column(pos);
+            const auto halo = rising.window(pos);
+            require(now == first && now.size() == 1536 && halo.size() == 3456, "no state between requests");
+            for (int y = 0; y < 96; ++y) for (int z = 0; z < 6; ++z) for (int x = 0; x < 6; ++x) {
+                const int ix = (x + 3) % 4, iz = (z + 3) % 4, i = y * 16 + iz * 4 + ix;
+                const bool desert = y > 16 || (y == 16 && ix != 0);
+                require(now[i] == desert && halo[y * 36 + z * 6 + x] == desert,
+                        "at Y=0 only the first four samples inherit plains from the section below");
+                require(old[i] == (y > 16), "legacy files use the first declaration for the full tied layer");
+            }
+        }
+        const auto descending = compile(falling).field->column({-1, -1});
+        for (int i = 0; i < 1536; ++i)
+            require(descending[i] == (i / 16 <= 18), "tie within a section keeps the preceding positive sample");
+        const auto all = compile(R"("temperature":0)").field->column({-1, 0});
+        require(std::ranges::all_of(all, [](int n) { return n == 0; }), "a leading tie has no shared history");
+    }
+}
 } // namespace

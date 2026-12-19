@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "animal_summon.hpp"
 #include "summon_arguments.hpp"
+#include <circuit/contracts/commands.hpp>
 
 namespace circuit::view {
 using namespace contracts;
@@ -90,9 +91,14 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
             color = true;
         } else if (sheep && name == "Sheared" && !sheared && value == "0b") sheared = true;
         else if (pig && bundle.protocol == 769 && name == "Saddle" && !saddle && value == "0b") saddle = true;
-        else if (bundle.protocol == 772 && !sheep && name == "variant" && !variant &&
-                 value == "\"minecraft:temperate\"") variant = true;
-        else return false;
+        else if (bundle.protocol == 772 && !sheep && name == "variant" && !variant) {
+            if (value == R"("minecraft:temperate")") spawn.variant = AnimalVariant::temperate;
+            else if (!bundle.rules || bundle.rules->id != portal_rules) return false;
+            else if (value == R"("minecraft:warm")") spawn.variant = AnimalVariant::warm;
+            else if (value == R"("minecraft:cold")") spawn.variant = AnimalVariant::cold;
+            else return false;
+            variant = true;
+        } else return false;
         if (comma == std::string_view::npos) break;
         data.remove_prefix(comma + 1);
     }
@@ -121,7 +127,27 @@ bool attributes(SpawnAnimal& spawn, const VersionBundle& bundle, std::string_vie
 } // namespace
 
 std::optional<SpawnAnimal> animal_summon(const VersionBundle& bundle, AnimalSpecies species,
-                                         std::span<const std::string_view> arguments, DimensionId level) {
+                                         std::span<const std::string_view> arguments, DimensionId level,
+                                         std::optional<Vec3> source) {
+    if (arguments.empty() || arguments.size() == 3) {
+        if (!bundle.rules || bundle.rules->id != portal_rules || level != DimensionId::overworld ||
+            species == AnimalSpecies::sheep || (arguments.empty() && !source)) return {};
+        Vec3 point = source.value_or(Vec3{});
+        const auto read = [&](std::string_view part, double& value, bool center) {
+            if (!part.starts_with('~')) return summon_arguments::coordinate(part, value, center);
+            if (!source) return false;
+            part.remove_prefix(1);
+            double delta{};
+            if (!part.empty() && !summon_arguments::coordinate(part, delta, false)) return false;
+            value += delta;
+            return true;
+        };
+        if (!arguments.empty() && (!read(arguments[0], point.x, true) || !read(arguments[1], point.y, false) ||
+                                   !read(arguments[2], point.z, true))) return {};
+        const SpawnAnimal request{.species = species, .position = point, .natural = true};
+        if (!bundle.shape(level).contains_position_y(point.y) || !valid_player_extension(request, level)) return {};
+        return request;
+    }
     const auto input = summon_arguments::parse(bundle, arguments, level);
     if (!input) return {};
     SpawnAnimal spawn{.species = species, .position = input->position};

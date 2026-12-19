@@ -53,7 +53,7 @@ protocol::Writer packet(const server::Wire& wire, std::string_view name) {
 
 protocol::Bytes animal_metadata(const server::Wire& wire, std::int32_t id, const gameplay::AnimalPayload& state,
                                 float health, bool initial, bool age_changed, bool hurt, std::optional<std::uint8_t> coat,
-                                const server::Wire::PlayerData* changes = nullptr, bool chicken = false) {
+                                const server::Wire::PlayerData* changes = nullptr, std::optional<AnimalSpecies> species = {}) {
     auto w = packet(wire, "set_entity_data");
     w.varint(id);
     const bool baby = state.timers.age < 0;
@@ -73,18 +73,47 @@ protocol::Bytes animal_metadata(const server::Wire& wire, std::int32_t id, const
     if (initial ? baby : age_changed) w.u8(16).varint(8).boolean(baby);
     // White is the default color. Both releases use bit four for a shorn sheep.
     if (coat) w.u8(17).varint(0).u8(*coat);
-    if (initial && chicken && wire.protocol() == 772) {
-        using enum gameplay::ChickenVariant;
-        if (state.variant != temperate)
-            w.u8(17).varint(28).varint(state.variant == cold ? 0 : 2);
+    if (initial && species && wire.protocol() == 772 && state.variant != AnimalVariant::temperate) {
+        // All three registries order cold, temperate, warm. Their tracked
+        // data serializers and the pig's field index are distinct.
+        const int variant = state.variant == AnimalVariant::cold ? 0 : 2;
+        switch (*species) {
+        case AnimalSpecies::cow: w.u8(17).varint(23).varint(variant); break;
+        case AnimalSpecies::chicken: w.u8(17).varint(28).varint(variant); break;
+        case AnimalSpecies::pig: w.u8(18).varint(27).varint(variant); break;
+        case AnimalSpecies::sheep: throw std::logic_error("unexpected sheep variant");
+        }
     }
     return w.u8(0xff).take();
 }
 
-protocol::Bytes animal_speed(const server::Wire& wire, std::int32_t id, float speed) {
-    // Same movement_speed IDs as player attributes, with the species base.
-    const int movement_speed = wire.ids().protocol() >= 772 ? 22 : 21;
-    return packet(wire, "update_attributes").varint(id).varint(1).varint(movement_speed).f64(speed).varint(0).take();
+using Motion = gameplay::AnimalMotionEffects;
+bool speed_changed(Motion a, Motion b) {
+    return a.speed != b.speed || a.slowness != b.slowness;
+}
+
+protocol::Bytes animal_speed(const server::Wire& wire, std::int32_t id, float base, Motion now = {},
+                             std::optional<Motion> previous = {}) {
+    // The same registry IDs as the player attributes, but a species or
+    // command-specific base. Reset an expired attribute with zero modifiers.
+    const bool speed = !previous || speed_changed(now, *previous);
+    const bool safe = previous ? now.jump_boost != previous->jump_boost : now.jump_boost != 0;
+    const bool later = wire.ids().protocol() >= 772;
+    auto w = packet(wire, "update_attributes");
+    w.varint(id).varint(speed + safe);
+    const auto write = [&](std::optional<gameplay::attributes::Modifier> m) {
+        if (m) w.string(std::string("minecraft:").append(m->id)).f64(m->amount).u8(static_cast<std::uint8_t>(m->operation));
+    };
+    if (speed) {
+        w.varint(later ? 22 : 21).f64(base).varint((now.speed != 0) + (now.slowness != 0));
+        write(now.speed_modifier());
+        write(now.slowness_modifier());
+    }
+    if (safe) {
+        w.varint(later ? 24 : 23).f64(3.).varint(now.jump_boost != 0);
+        write(now.jump_modifier());
+    }
+    return w.take();
 }
 
 protocol::Bytes vertical_move(const server::Wire& wire, std::int32_t id, std::int16_t dy, bool grounded) {
@@ -123,8 +152,9 @@ bool changed_speed(Vec3 current, Vec3 last) {
 }
 
 protocol::Bytes walk_update(const server::Wire& wire, std::int32_t id, const Entity& e,
-                            Vec3 old, float old_yaw, bool was_grounded) {
-    const auto yaw = e.animal().activity.yaw;
+                            Vec3 old, float old_yaw, bool was_grounded, float old_pitch = 0.f) {
+    const auto yaw = e.kind == EntityKind::endermite ? e.endermite().yaw : e.animal().activity.yaw;
+    const auto pitch = e.kind == EntityKind::endermite ? e.endermite().pitch : 0.f;
     const auto unit = [](double x) { return std::floor(x * 4096 + 0.5); };
     const auto dx = unit(e.position.x) - unit(old.x), dy = unit(e.position.y) - unit(old.y);
     const auto dz = unit(e.position.z) - unit(old.z);
@@ -133,15 +163,15 @@ protocol::Bytes walk_update(const server::Wire& wire, std::int32_t id, const Ent
         return packet(wire, "entity_position_sync").varint(id)
             .f64(e.position.x).f64(e.position.y).f64(e.position.z)
             .f64(e.velocity.x).f64(e.velocity.y).f64(e.velocity.z)
-            .f32(yaw).f32(0.f).boolean(e.on_ground).take();
+            .f32(yaw).f32(pitch).boolean(e.on_ground).take();
     }
     const bool moved = dx != 0 || dy != 0 || dz != 0;
-    const bool turned = packed_angle(yaw) != packed_angle(old_yaw);
+    const bool turned = packed_angle(yaw) != packed_angle(old_yaw) || packed_angle(pitch) != packed_angle(old_pitch);
     if (!moved && !turned) return {};
     auto w = packet(wire, !moved ? "move_entity_rot" : turned ? "move_entity_pos_rot" : "move_entity_pos");
     w.varint(id);
     if (moved) w.i16(static_cast<std::int16_t>(dx)).i16(static_cast<std::int16_t>(dy)).i16(static_cast<std::int16_t>(dz));
-    if (turned) w.angle(yaw).angle(0.f);
+    if (turned) w.angle(yaw).angle(pitch);
     return w.boolean(e.on_ground).take();
 }
 } // namespace
@@ -161,11 +191,14 @@ EntityView::EntityView(const VersionBundle& bundle, std::int32_t first_entity, s
 bool EntityView::in_range(const Camera& camera, const Entity& e) const {
     const auto dx = e.position.x - camera.position.x, dz = e.position.z - camera.position.z;
     double limit = camera.tracking_distance;
-    const bool bottle = portal_view_ && e.kind == EntityKind::experience_bottle;
-    if (bottle || (item_tracking_limits_ && e.kind == EntityKind::item)) {
+    const bool bottle = portal_view_ && (e.kind == EntityKind::experience_bottle || e.kind == EntityKind::splash);
+    if (e.kind == EntityKind::splash && !portal_view_) return false;
+    const bool mite = e.kind == EntityKind::endermite;
+    if (mite && !portal_view_) return false;
+    if (bottle || mite || (item_tracking_limits_ && e.kind == EntityKind::item)) {
         // Tracking uses the horizontal distance, including the boundary.
         // A sent column can extend beyond the effective view distance.
-        limit = std::min(limit, bottle ? 64.0 : 96.0);
+        limit = std::min(limit, bottle ? 64.0 : mite ? 128.0 : 96.0);
         if (camera.view_distance >= 2) limit = std::min(limit, 16.0 * camera.view_distance);
     }
     return dx * dx + dz * dz <= limit * limit;
@@ -292,7 +325,9 @@ void EntityView::display_throw(Observer& observer, Candidate& c, const Entity& e
     if (!c.number) c.number = number_for(observer, target);
     const auto owner = shooter ? shooter(viewer, shot.owner) : std::nullopt;
     const auto plain = gameplay::entity_kind_name(e.kind);
-    const auto type = tables_.entity_type(plain).value();
+    // The original potion projectile was split into two types in 1.21.8.
+    const auto type = tables_.entity_type(e.kind == EntityKind::splash && wire_.protocol() == 769 ?
+                                          "minecraft:potion" : plain).value();
     const auto item = tables_.item_id(shot.projectile.empty() ? plain : mapping_.item_name(shot.projectile.item)).value();
     auto data = wire_.item_metadata(c.number, {item, 1, 0, shot.projectile.components});
     const auto delimiter = packet(wire_, "bundle_delimiter").take();
@@ -485,10 +520,149 @@ void EntityView::finish_shot(Target target, net::Outbox& out) const {
     }
 }
 
+void EntityView::cauldron_fire(Target target, contracts::Tick tick, bool previously_burning) {
+    // The tracked fire bit belongs to the start of this body turn.
+    // Multiple contacts in one turn must retain the original state.
+    if (subscribers_.contains(target)) {
+        auto [it, fresh] = cauldron_updates_.try_emplace(target, tick, previously_burning);
+        if (!fresh && it->second.tick != tick) it->second = {tick, previously_burning};
+    }
+}
+
+void EntityView::splash_effect(Target target, contracts::Tick due) {
+    // Established viewers see particles on the animal's own turn. A new
+    // subscription always receives the complete current state.
+    if (subscribers_.contains(target)) splash_updates_[target] = due;
+}
+
+void EntityView::Wound::track_effects(const std::vector<gameplay::effects::Effect>& effects, bool fire,
+                                     server::Wire::PlayerData& changes) {
+    std::uint8_t next_flags = fire ? 1 : 0;
+    bool next_ambient = !effects.empty();
+    std::vector<gameplay::effects::Particle> visible;
+    for (const auto& effect : effects) {
+        next_flags |= gameplay::effects::shared_flag(effect.id);
+        if (!effect.levels.front().particles) continue;
+        visible.push_back(gameplay::effects::particle(effect.id));
+        next_ambient &= effect.levels.front().ambient;
+    }
+    if (flags != next_flags) changes.flags = flags = next_flags;
+    if (ambient != next_ambient) changes.ambient = ambient = next_ambient;
+    const auto refreshed = std::exchange(refresh_effects, false);
+    if (particles != visible || (refreshed && !visible.empty())) {
+        particles = visible;
+        changes.particles = std::move(visible);
+    }
+}
+
+void EntityView::display_endermite(Observer& observer, Candidate& c, const Entity& e, net::Outbox& out,
+                                    bool born, std::vector<BirthUpdate>* pending) {
+    const auto to = observer.id;
+    const auto& mite = e.endermite();
+    const Target target{observer.camera.dimension, e.id};
+    const auto embedded = embedded_.find(target);
+    const auto count = embedded == embedded_.end() ? 0 : embedded->second.count;
+    const auto fire = mite.activity.arrow_fire;
+    const auto& effects = e.animal_effects();
+    if (!c.wound && (count || fire || !effects.empty())) c.wound = std::make_unique<Wound>();
+    const auto attributes = Motion::read(effects);
+    const auto previous = c.wound ? std::exchange(c.wound->motion, attributes) : Motion{};
+    server::Wire::PlayerData living{};
+    if (!c.visible || c.animal_health != mite.health) {
+        if (mite.health == 0) living.pose = 7;
+        living.health = mite.health;
+    }
+    if (c.wound) {
+        auto& seen = *c.wound;
+        if (seen.count != count) living.arrows = seen.count = count;
+        const auto pot = cauldron_updates_.find(target);
+        // A fresh arrow can light a body after its turn. A longer
+        // fire or another arrow while burning must not clear the flag.
+        const bool burning = c.visible && pot != cauldron_updates_.end() ? pot->second.previous :
+                             fire == 100 ? bool(seen.flags & 1) : fire != 0;
+        if (!c.visible || (seen.refresh_effects || (!seen.direct && !splash_updates_.contains(target))))
+            seen.track_effects(effects, burning, living);
+    }
+    const bool changed = living.health || living.flags || living.arrows || living.particles || living.ambient;
+    if (!c.visible) {
+        if (!c.number) c.number = number_for(observer, target);
+        const auto type = tables_.entity_type(gameplay::entity_kind_name(e.kind)).value();
+        const auto delimiter = packet(wire_, "bundle_delimiter").take();
+        auto data = wire_.player_data(c.number, living);
+        out.send(to, delimiter);
+        out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, mite.pitch, mite.yaw,
+                                        mite.head_yaw, 0, e.velocity));
+        out.send(to, data);
+        // The default movement speed follows the first simulated step.
+        // A returning observer needs it in the initial bundle.
+        constexpr float speed = .25f;
+        const bool defer = born && !speed_changed(attributes, {});
+        c.animal = defer ? AnimalState::awaiting_speed : AnimalState::current;
+        if (defer) {
+            initial_speeds_.push_back({to, target, c.number, speed});
+            if (attributes.jump_boost) out.send(to, animal_speed(wire_, c.number, speed, attributes, Motion{}));
+        } else out.send(to, animal_speed(wire_, c.number, speed, attributes));
+        out.send(to, delimiter);
+        observer.visible.emplace(c.number, e.id);
+        c.visible = true;
+        c.walk = std::make_unique<Walk>(e.velocity, mite.yaw, mite.head_yaw, mite.pitch, e.last_tick);
+        // Only the first appearance repeats the health after the
+        // pearl has landed. A later subscription gets one bundle.
+        if (born) {
+            if (pending) pending->push_back({target, to, c.number, e.on_ground, std::move(data)});
+            else {
+                out.send(to, vertical_move(wire_, c.number, 0, e.on_ground));
+                out.send(to, data);
+            }
+        }
+    } else {
+        auto& walk = *c.walk;
+        const auto contact = c.wound ? c.wound->melee_velocity : std::nullopt;
+        const bool fresh = c.wound && c.wound->fresh;
+        const auto speed = contact.value_or(e.velocity);
+        const bool moved = changed_speed(speed, walk.sent);
+        const auto motion = fresh || moved ? wire_.entity_motion(c.number, speed) : protocol::Bytes{};
+        if (moved || (fresh && c.wound->direct)) out.send(to, motion);
+        walk.sent = speed;
+        if (!contact) {
+            const auto movement = walk_update(wire_, c.number, e, c.position, walk.yaw, c.grounded, walk.pitch);
+            if (!movement.empty()) out.send(to, movement);
+        }
+        if (changed) out.send(to, wire_.player_data(c.number, living));
+        if (previous != attributes) {
+            out.send(to, animal_speed(wire_, c.number, .25f, attributes, previous));
+            if (speed_changed(attributes, previous)) c.animal = AnimalState::current;
+        }
+        if (fresh) out.send(to, motion);
+        if (c.wound) {
+            auto& seen = *c.wound;
+            seen.hit = seen.direct = seen.fresh = seen.thrown = false;
+            seen.melee_velocity.reset();
+            if (!seen.flags && !seen.count && effects.empty() && seen.particles.empty() && !seen.ambient) c.wound.reset();
+        }
+        if (contact) {
+            // The melee impulse precedes the pass that tracks movement
+            // and drag from the contact position.
+            c.animal_health = mite.health;
+            return;
+        }
+        if (packed_angle(mite.head_yaw) != packed_angle(walk.head))
+            out.send(to, wire_.head_rotation(c.number, mite.head_yaw));
+        walk.yaw = mite.yaw;
+        walk.pitch = mite.pitch;
+        walk.head = mite.head_yaw;
+        walk.tick = e.last_tick;
+    }
+    c.animal_health = mite.health;
+    c.position = e.position;
+    c.grounded = e.on_ground;
+}
+
 void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net::Outbox& out,
                          bool born, const Vec3* mate, std::vector<BirthUpdate>* family, bool defer_updates,
                          const Shooter& shooter) {
     if (portal_view_) {
+        if (e.kind == EntityKind::endermite) return display_endermite(observer, c, e, out, born, family);
         if (const auto* shot = player_throw(e))
             return display_throw(observer, c, e, *shot, out, born, family, shooter);
     }
@@ -500,6 +674,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const auto species = gameplay::animal_species(e.kind);
     // The integer injury field can represent several distinct health values.
     // Compare precisely what is sent to observers, including tiny positive HP.
+    const auto attributes = portal_view_ && species ? Motion::read(e.animal_effects()) : Motion{};
     const auto health = !species ? 0.f : portal_view_ ? e.animal_health() : animal_defaults(*species).health;
     const bool hurt = !spawn && species && c.animal_health != health;
     const bool notified = c.wound && c.wound->hit;
@@ -587,7 +762,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             if (species || summon) out.send(to, packet(wire_, "bundle_delimiter").bytes());
             if (moving) {
                 const auto& brain = e.animal().activity;
-                c.walk = std::make_unique<Walk>(e.velocity, brain.yaw, look_at_mate(brain, e.position, mate, {}), e.last_tick);
+                c.walk = std::make_unique<Walk>(e.velocity, brain.yaw, look_at_mate(brain, e.position, mate, {}), 0.f, e.last_tick);
             }
             const bool hatched = portal_view_ && e.kind == EntityKind::chicken && e.animal().hatched;
             const auto yaw = walking ? c.walk->yaw : hatched ? e.animal().activity.yaw : 0.f;
@@ -612,7 +787,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         const auto& brain = e.animal().activity;
         walk.yaw = brain.yaw;
         if (walking && e.last_tick != walk.tick) {
-            if (c.animal == AnimalState::awaiting_speed) {
+            if (c.animal == AnimalState::awaiting_speed && !speed_changed(attributes, {})) {
                 out.send(to, animal_speed(wire_, c.number, animal_defaults(*species).speed));
                 c.animal = AnimalState::current;
             }
@@ -654,6 +829,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             c.coat = coat;
             wool.reset();
         }
+        const bool controlled = e.animal().activity.origin == gameplay::animal::BreedOrigin::controlled;
+        const float base = controlled ? 0.f : animal_defaults(*species).speed;
         server::Wire::PlayerData changes{};
         if (portal_view_) {
             const auto& state = e.animal();
@@ -665,25 +842,22 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 c.wound = std::make_unique<Wound>();
             if (c.wound) {
                 auto& seen = *c.wound;
+                // Attribute changes arrive on the impact step, even when
+                // particles wait until the creature's next turn.
+                const auto previous = std::exchange(seen.motion, attributes);
+                if (!spawn && previous != attributes) {
+                    out.send(to, animal_speed(wire_, c.number, base, attributes, previous));
+                    if (speed_changed(attributes, previous)) c.animal = AnimalState::current;
+                }
                 if (seen.count != count) changes.arrows = seen.count = count;
                 // Effects caused by an arrow enter tracked data on the
                 // following animal turn. New subscriptions see the live state.
-                if (!direct || spawn) {
-                    std::uint8_t flags = state.timers.arrow_fire ? 1 : 0;
-                    bool ambient = !effects.empty();
-                    std::vector<gameplay::effects::Particle> particles;
-                    for (const auto& effect : effects) {
-                        flags |= gameplay::effects::shared_flag(effect.id);
-                        if (!effect.levels.front().particles) continue;
-                        particles.push_back(gameplay::effects::particle(effect.id));
-                        ambient &= effect.levels.front().ambient;
-                    }
-                    if (seen.flags != flags) changes.flags = seen.flags = flags;
-                    if (seen.ambient != ambient) changes.ambient = seen.ambient = ambient;
-                    if (seen.particles != particles) {
-                        seen.particles = particles;
-                        changes.particles = std::move(particles);
-                    }
+                const Target actor{observer.camera.dimension, e.id};
+                if (spawn || seen.refresh_effects || (!direct && !splash_updates_.contains(actor))) {
+                    const auto pot = cauldron_updates_.find(actor);
+                    const auto burning = !spawn && pot != cauldron_updates_.end() ?
+                        pot->second.previous : state.timers.arrow_fire != 0;
+                    seen.track_effects(effects, burning, changes);
                 }
                 // A stationary NoAI body can still have a changing velocity.
                 // Send it before new tracked data or at the end of a step.
@@ -713,7 +887,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             c.coat = coat;
             c.animal_health = health;
             metadata = animal_metadata(wire_, c.number, e.animal(), health, spawn,
-                                      age_changed, hurt, wool, &changes, portal_view_ && e.kind == EntityKind::chicken);
+                                      age_changed, hurt, wool, &changes, portal_view_ ? species : std::nullopt);
             if (impact) {
                 impact->primary = std::move(metadata);
                 return;
@@ -749,14 +923,13 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             return;
         }
         if (!spawn) return;
-        const auto defaults = animal_defaults(*species);
-
         // A zero-speed override is already tracked inside the first
         // bundle and sent again with the initial metadata. Default speeds
         // appear on the next tick. Returning viewers see one complete bundle.
-        const bool controlled = e.animal().activity.origin == gameplay::animal::BreedOrigin::controlled;
-        c.animal = born && !controlled ? AnimalState::awaiting_speed : AnimalState::current;
-        if (!born || controlled) out.send(to, animal_speed(wire_, c.number, controlled ? 0.f : defaults.speed));
+        const bool defer = born && !controlled && !speed_changed(attributes, {});
+        c.animal = defer ? AnimalState::awaiting_speed : AnimalState::current;
+        if (!defer) out.send(to, animal_speed(wire_, c.number, base, attributes));
+        else if (attributes.jump_boost) out.send(to, animal_speed(wire_, c.number, base, attributes, Motion{}));
         out.send(to, packet(wire_, "bundle_delimiter").bytes());
         if (born) {
             if (family) {
@@ -766,8 +939,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 out.send(to, vertical_move(wire_, c.number, 0, e.on_ground));
                 out.send(to, metadata);
             }
-            if (controlled) out.send(to, animal_speed(wire_, c.number, 0));
-            else initial_speeds_.push_back({to, {observer.camera.dimension, e.id}, c.number, defaults.speed});
+            if (controlled) out.send(to, animal_speed(wire_, c.number, 0, attributes));
+            else if (defer) initial_speeds_.push_back({to, {observer.camera.dimension, e.id}, c.number, base});
         }
     } else if (e.kind == EntityKind::item && (spawn || c.stack != e.item().stack)) {
         const auto& s = e.item().stack;
@@ -855,11 +1028,35 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
     if (events) events();
     if (observers_.empty()) {
         animal_updates_.clear();
+        splash_updates_.clear();
+        cauldron_updates_.clear();
         initial_speeds_.clear();
         published_ = engine.time();
         return;
     }
     auto& pending = changes.introduced;
+    std::erase_if(cauldron_updates_, [&](const auto& change) {
+        const auto& [target, fire] = change;
+        if (fire.tick >= engine.time()) return false;
+        if (const auto audience = subscribers_.find(target); audience != subscribers_.end()) {
+            for (auto peer : audience->second) pending[peer].insert(target.second);
+        }
+        return true;
+    });
+    std::erase_if(splash_updates_, [&](const auto& change) {
+        const auto& [target, due_tick] = change;
+        if (due_tick > engine.time()) return false;
+        if (const auto audience = subscribers_.find(target); audience != subscribers_.end()) {
+            for (auto peer : audience->second) {
+                auto& c = observers_.at(slot(peer)).candidates.at(target.second);
+                if (!c.visible) continue;
+                if (!c.wound) c.wound = std::make_unique<Wound>();
+                c.wound->refresh_effects = true;
+                pending[peer].insert(target.second);
+            }
+        }
+        return true;
+    });
     if (coats) {
         for (auto target : coats->changed)
             if (const auto it = subscribers_.find(target); it != subscribers_.end())

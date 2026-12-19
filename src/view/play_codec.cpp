@@ -2,6 +2,8 @@
 #include <circuit/contracts/commands.hpp>
 #include "effect_options.hpp"
 #include "wire_ids.hpp"
+#include <circuit/contracts/equippable.hpp>
+#include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
@@ -73,6 +75,16 @@ Bytes Wire::respawn(const JoinGame& j) const {
     w.u8(j.keep_data);
     return packet(id_->respawn, w);
 }
+Bytes Wire::combat_enter() const {
+    Writer w;
+    return packet(ids().id(State::play, Bound::clientbound, "player_combat_enter"), w);
+}
+Bytes Wire::combat_end(std::int32_t elapsed_ticks) const {
+    if (elapsed_ticks < 0) throw std::invalid_argument("negative combat duration");
+    Writer w;
+    w.varint(elapsed_ticks);
+    return packet(ids().id(State::play, Bound::clientbound, "player_combat_end"), w);
+}
 Bytes Wire::combat_kill(std::int32_t entity_id, const nbt::Tag& message) const {
     Writer w;
     w.varint(entity_id);
@@ -94,9 +106,10 @@ Bytes Wire::particles(Particle particle, Vec3 at, Vec3 offset, float speed, std:
     // Particle type ids of each protocol (PrismarineJS minecraft-data
     // particles.json, MIT; client/combat: damage_indicator and sweep_attack
     // as both official servers send them). Neither long-distance nor always
-    // shown; the two particles carry no options.
+    // shown. The mud splash carries no options either.
     const bool v772 = protocol_ >= 772;
-    const std::int32_t id = particle == Particle::damage_indicator ? 6 : v772 ? 64 : 63;
+    const std::int32_t id = particle == Particle::damage_indicator ? 6 :
+                            particle == Particle::splash ? (v772 ? 67 : 66) : (v772 ? 64 : 63);
     Writer w;
     w.boolean(false).boolean(false).f64(at.x).f64(at.y).f64(at.z).f32(static_cast<float>(offset.x)).f32(static_cast<float>(offset.y))
         .f32(static_cast<float>(offset.z)).f32(speed).i32(count).varint(id);
@@ -556,6 +569,80 @@ Bytes Wire::sound(contracts::SoundEvent sound, contracts::BlockPos at, float pit
     this->sound(w, sound, at, pitch, seed);
     return w.take();
 }
+Bytes Wire::equipment_sound(const contracts::ItemStack& item, Vec3 at, std::int64_t seed) const {
+    if (const auto component = contracts::equippable(item.components)) {
+        const auto fixed = [](double x) { return static_cast<std::int32_t>(x * 8); };
+        Writer w;
+        w.raw(component->equip_sound.bytes).varint(static_cast<std::int32_t>(SoundCategory::player))
+            .i32(fixed(at.x)).i32(fixed(at.y)).i32(fixed(at.z)).f32(1).f32(1).i64(seed);
+        return packet(id_->sound, w);
+    }
+    const auto* piece = gameplay::equipment::wearable(item.item);
+    if (!piece || contracts::has_equippable(item.components) || contracts::removes_equippable(item.components))
+        throw std::invalid_argument("missing equipment sound");
+    const auto id = static_cast<unsigned>(PlayerSound::equip_generic) + static_cast<unsigned>(piece->sound);
+    return player_sound(static_cast<PlayerSound>(id), at, 1, 1, seed);
+}
+Bytes Wire::container_sound(contracts::ContainerUse action, Vec3 at, float pitch, std::int64_t seed) const {
+    using enum contracts::ContainerUse;
+    int holder{}, category = 4;
+    switch (action) {
+    case bottle_water: holder = 185; category = 6; break;
+    case bottle_honey: holder = 185; break;
+    case shear_hive: holder = 154; break;
+    case take_water: holder = 218; category = 7; break;
+    case take_lava: holder = 221; category = 7; break;
+    case take_snow: holder = 222; category = 7; break;
+    case pour_water: holder = 212; break;
+    case pour_lava: holder = 215; break;
+    case place_snow: holder = 216; break;
+    case evaporate: holder = protocol_ == 769 ? 541 : 554; break;
+    }
+    if (!holder) throw std::invalid_argument("unknown container sound");
+    const auto eighths = [](double v) { return static_cast<std::int32_t>(v * 8); };
+    Writer w;
+    w.varint(holder).varint(category).i32(eighths(at.x)).i32(eighths(at.y)).i32(eighths(at.z))
+        .f32(action == evaporate ? .5f : 1.f).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::vessel_sound(contracts::VesselUse action, contracts::BlockPos pos, std::int64_t seed) const {
+    using enum contracts::VesselUse;
+    // One-based sound holders from the two clients' block interactions.
+    int holder{};
+    switch (action) {
+    case fill_bottle: holder = 185; break;
+    case empty_bottle: holder = 184; break;
+    case take_water: holder = 218; break;
+    case take_lava: holder = 221; break;
+    case take_snow: holder = 222; break;
+    case pour_water: holder = 212; break;
+    case pour_lava: holder = 215; break;
+    case pour_snow: holder = 216; break;
+    case mud: holder = protocol_ == 769 ? 607 : 620; break;
+    case wash_dye: case wash_banner: case wash_box: break;
+    }
+    if (!holder) throw std::invalid_argument("action has no vessel sound");
+    Writer w;
+    w.varint(holder).varint(4).i32(pos.x * 8 + 4).i32(pos.y * 8 + 4).i32(pos.z * 8 + 4).f32(1).f32(1).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::tool_sound(contracts::ToolUse action, contracts::BlockPos pos, std::int64_t seed) const {
+    using enum contracts::ToolUse;
+    // The recorded holders include the sound registry's one-based offset.
+    int holder{};
+    switch (action) {
+    case strip: holder = 86; break;
+    case scrape: holder = 87; break;
+    case wax_off: holder = 88; break;
+    case till: holder = protocol_ == 769 ? 714 : 739; break;
+    case flatten: holder = protocol_ == 769 ? 1265 : 1306; break;
+    case wax_on: case extinguish: break;
+    }
+    if (!holder) throw std::invalid_argument("action has no tool sound");
+    Writer w;
+    w.varint(holder).varint(4).i32(pos.x * 8 + 4).i32(pos.y * 8 + 4).i32(pos.z * 8 + 4).f32(1).f32(1).i64(seed);
+    return packet(id_->sound, w);
+}
 Bytes Wire::player_sound(PlayerSound sound, Vec3 at, float volume, float pitch, std::int64_t seed, SoundCategory category) const {
     // Sound event ids of each protocol (PrismarineJS minecraft-data
     // sounds.json, MIT, less one: its lists number from 1), sent plus one.
@@ -627,6 +714,15 @@ Bytes Wire::animal_hurt_sound(contracts::AnimalSpecies species, bool death, std:
     w.varint(holder).varint(6).i32(x8).i32(y8).i32(z8).f32(species == cow ? .4F : 1.F).f32(pitch).i64(seed);
     return packet(id_->sound, w);
 }
+Bytes Wire::endermite_hurt_sound(bool death, std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                                 float pitch, std::int64_t seed) const {
+    if (!std::isfinite(pitch) || pitch <= 0) throw std::invalid_argument("invalid endermite sound pitch");
+    // The captured hostile holders include the one-based offset.
+    const int hurt = protocol_ == 769 ? 507 : 519;
+    Writer w;
+    w.varint(hurt - (death ? 1 : 0)).varint(5).i32(x8).i32(y8).i32(z8).f32(1).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
 Bytes Wire::arrow_sound(bool impact, std::int32_t x8, std::int32_t y8, std::int32_t z8,
                         float pitch, std::int64_t seed) const {
     // Both protocol versions use these holders (registry index plus one).
@@ -654,6 +750,13 @@ Bytes Wire::bottle_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
     if (!std::isfinite(pitch) || pitch <= 0) throw std::invalid_argument("invalid bottle sound pitch");
     Writer w;
     w.varint(protocol_ == 769 ? 522 : 534).varint(6).i32(x8).i32(y8).i32(z8).f32(0.5f).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::splash_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                         float pitch, std::int64_t seed) const {
+    if (!std::isfinite(pitch) || pitch <= 0) throw std::invalid_argument("invalid splash potion sound pitch");
+    Writer w;
+    w.varint(protocol_ == 769 ? 1389 : 1430).varint(7).i32(x8).i32(y8).i32(z8).f32(0.5f).f32(pitch).i64(seed);
     return packet(id_->sound, w);
 }
 Bytes Wire::pearl_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/biome_zoom.hpp"
+#include <circuit/gameplay/biome_zoom.hpp>
 #include "../support/check.hpp"
 #include <algorithm>
 #include <array>
@@ -94,6 +95,36 @@ CIRCUIT_TEST("woodland height sampling agrees with full biome volumes across eve
             try { (void)server::height_biomes(pos, shape, seed, window, heights); }
             catch (const std::invalid_argument&) { rejected = true; }
             require(rejected, "reject a height above the last block");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal biome sampling crosses both sides of chunk and height boundaries") {
+    using gameplay::biome_zoom::Quart;
+    using gameplay::biome_zoom::sample;
+    const auto hash = hashed_world_seed(0);
+    // Paired snowy plains and desert fills in a frozen seed-zero world.
+    // The eight neighboring quart cells can lie on either side of a fill.
+    require(sample(hash, {-4, -60, -7}) == Quart{-2, -15, -2} &&
+            sample(hash, {-5, -60, 0}) == Quart{-1, -15, -1} &&
+            sample(hash, {-7, -60, 6}) == Quart{-2, -16, 1} &&
+            sample(hash, {5, -61, -6}) == Quart{1, -15, -2} &&
+            sample(hash, {0, -60, -4}) == Quart{-1, -15, -2} &&
+            sample(hash, {0, -60, -2}) == Quart{-1, -16, 0},
+            "world-space coordinates and negative-cell rounding");
+    for (auto seed : {hash, hashed_world_seed(UINT64_MAX)}) {
+        constexpr contracts::ChunkPos column{-1, 0};
+        constexpr contracts::WorldShape shape{-64, 20};
+        std::array<std::uint8_t, 36 * 5> slots{};
+        for (unsigned i = 0; i < slots.size(); ++i) slots[i] = static_cast<std::uint8_t>(i);
+        const auto full = block_biomes(column, shape, seed, slots);
+        for (int i = 0; i < 256 * shape.height; ++i) {
+            const auto q = sample(seed, {column.x * 16 + (i & 15), shape.min_y + i / 256,
+                                         column.z * 16 + ((i >> 4) & 15)});
+            const int x = q.x - column.x * 4 + 1, z = q.z - column.z * 4 + 1;
+            const int y = std::clamp(q.y - shape.min_y / 4, 0, shape.height / 4 - 1);
+            require(x >= 0 && x < 6 && z >= 0 && z < 6 && full[i] == y * 36 + z * 6 + x,
+                    "one site agrees with the full biome volume");
         }
     }
 }

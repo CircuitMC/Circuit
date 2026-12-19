@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "bossbar.hpp"
+#include "storage_command.hpp"
 #include "entities.hpp"
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
@@ -18,7 +19,7 @@
 #include <tuple>
 #include <variant>
 
-namespace circuit::server { struct ServerData; }
+namespace circuit::server { struct ServerData; struct CommandSource; }
 
 namespace circuit::view {
 
@@ -222,7 +223,15 @@ private:
         std::string prefix;
         enum class Domain { ids, get_fields, set_fields, recipients } domain{Domain::ids};
     };
-    using HudQuery = std::variant<server::ScoreQuery, BarCompletion, BossRead>;
+    struct StorageReply {
+        net::Bytes message;
+        net::Bytes context{};
+        [[nodiscard]] std::size_t size() const { return message.size() + context.size(); }
+    };
+    using HudQuery = std::variant<server::ScoreQuery, BarCompletion, BossRead, StorageReply>;
+    void data_storage(Player&, std::string_view, std::span<const std::string_view>,
+                      const server::CommandSource&, net::Outbox&);
+    void storage_commit(const runtime::StorageUpdate&);
     void read_hud(std::optional<net::ConnId>, HudQuery, net::Outbox&);
     void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&);
     void complete_command(net::ConnId, const server::Wire::Completion&, net::Outbox&);
@@ -255,12 +264,15 @@ private:
     void animal_pain(contracts::AnimalSpecies, bool death, bool young, contracts::Vec3,
                      contracts::DimensionId, net::Outbox&);
     void avatar_events(const runtime::Engine&, net::Outbox&);
-    void avatar_damage(Player&, contracts::Vec3, std::uint64_t, contracts::BlockPos, net::Outbox&);
-    void arrow_feedback(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&);
+    void avatar_damage(Player&, contracts::Vec3, std::uint64_t, contracts::BlockPos, net::Outbox&, bool cauldron = false);
+    void direct_hit(const runtime::Engine&, std::span<const contracts::TraceRecord>,
+                    const EntityView::Shooter&, net::Outbox&);
     void animal_arrow_feedback(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
                                std::size_t& staged);
     void embedded(Player&, net::Outbox&);
-    void avatar_death(const Player&, gameplay::Harm, bool, const Player*, net::Outbox&);
+    void combat_damage(const Player&, net::Outbox&, bool living_source);
+    void avatar_death(const Player&, gameplay::Harm, bool, const Player*, net::Outbox&,
+                      std::optional<protocol::Uuid> source = {}, bool splash = false);
     void avatar_hide(Player&, bool expired, net::Outbox&);
     void avatar_velocity(Player&, net::Outbox&);
     void send_position(Player& p, net::Outbox& out);
@@ -418,6 +430,7 @@ private:
         bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{}, local_teleport{}, mobile_summon{};
         enum class Closing : std::uint8_t { none, track_returns, empty_cursor } closing{};
         std::uint64_t previous_wear{};
+        bool using_other_hand{};
         std::uint8_t replace_slot{}; // Personal slot, or zero for other actions.
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
@@ -628,6 +641,15 @@ private:
     std::map<std::string, protocol::Uuid, std::less<>> bar_displays_;
     std::deque<BarRequest> bar_requests_;
     std::size_t pending_bar_names_{};
+    struct StorageRequest {
+        std::uint64_t admission;
+        contracts::CommandStorage expected;
+        std::optional<contracts::StorageValue> live;
+    };
+    StorageView storage_;
+    std::optional<StorageView> pending_storage_;
+    std::deque<StorageRequest> storage_requests_;
+    std::size_t storage_bytes_{};
     // The latest durable stacks for one open command phase. A new
     // connection to this world inherits its own inventory by player key.
     using SlotKey = std::pair<contracts::PlayerKey, std::uint8_t>;
@@ -654,6 +676,9 @@ private:
         std::size_t scores_sent{};
         std::vector<runtime::BossUpdate> bossbars;
         std::size_t bars_sent{};
+        std::vector<runtime::StorageUpdate> storage;
+        std::size_t storage_sent{};
+        std::size_t storage_bytes{};
     };
     std::optional<CommittedPrefix> prefix_;
     [[nodiscard]] std::optional<gameplay::PlayerInventory> inventory_at(const runtime::Engine& engine,

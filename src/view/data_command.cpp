@@ -321,6 +321,7 @@ struct Selection {
 // outside this SNBT subset is refused rather than silently shortened.
 struct Display {
     bool avatar{};
+    bool storage{};
     Tag extra = Tag::list(TagType::compound);
     std::size_t budget = 16384;
     void literal(std::string text) { extra.push(wrap(Tag::string(std::move(text)))); }
@@ -371,18 +372,25 @@ struct Display {
             return avatar && floating(static_cast<float>(t.real()), "f");
         case TagType::double_:
             return avatar && floating(t.real(), "d");
-        case TagType::int_array:
-            if (!avatar || t.array().size() != 3) return false;
+        case TagType::byte_array:
+        case TagType::long_array:
+        case TagType::int_array: {
+            const auto type = t.type();
+            if (!storage && (!avatar || type != TagType::int_array || t.array().size() != 3)) return false;
+            if (t.array().size() > 512) return false;
             literal("[");
-            extra.push(label("red", "I"));
+            const auto kind = type == TagType::int_array ? "I" : type == TagType::byte_array ? "B" : "L";
+            extra.push(label("red", kind));
             literal(";");
             for (std::size_t i = 0; i < t.array().size(); ++i) {
                 if (i) literal(",");
                 literal(" ");
                 extra.push(label("gold", std::to_string(t.array()[i])));
+                if (type != TagType::int_array) extra.push(label("red", kind));
             }
             literal("]");
             return true;
+        }
         case TagType::string:
             if (!text(t.text())) return false;
             literal("\"");
@@ -415,7 +423,8 @@ struct Display {
                 extra.push(std::move(name));
                 literal(": ");
             }
-            if (!append(t.items()[i], depth + 1)) return false;
+            const auto& item = t.items()[i];
+            if (!append(storage && list ? server::storage_element(item) : item, depth + 1)) return false;
         }
         literal(list ? "]" : "}");
         return true;
@@ -443,7 +452,45 @@ Tag unsupported(bool player) {
     return protocol::nbt::colored_text(player ? "Unsupported player data query." : "Unsupported block data query.", "red");
 }
 
-enum class Record { block, inventory, avatar };
+enum class Record { block, inventory, avatar, storage };
+
+Tag describe(const Tag& value, std::string_view path, std::optional<std::string_view> multiplier,
+             Tag subject, Record record) {
+    const bool storage = record == Record::storage;
+    const bool player = record != Record::block;
+    const auto unavailable = [&] {
+        return storage ? protocol::nbt::colored_text("Unsupported storage query.", "red") : unsupported(player);
+    };
+    auto values = Tag::list(TagType::compound);
+    if (multiplier) values.push(wrap(Tag::string(std::string(path))));
+    if (player) values.push(std::move(subject));
+    else for (const auto& n : subject.items()) values.push(n);
+    if (multiplier) {
+        const auto number = *multiplier;
+        double scale{};
+        const auto [last, ec] = std::from_chars(number.data(), number.data() + number.size(), scale, std::chars_format::fixed);
+        if (ec != std::errc{} || last != number.data() + number.size() || !std::isfinite(scale))
+            return unavailable();
+        const bool real = (storage || record == Record::avatar) &&
+                          (value.type() == TagType::float_ || value.type() == TagType::double_);
+        if (!real && (value.type() < TagType::byte_ || value.type() > (storage ? TagType::long_ : TagType::int_))) {
+            if (player && value.type() != TagType::long_) return error("commands.data.get.invalid", strings({path}));
+            return unavailable();
+        }
+        const auto result = std::floor(scale * (real ? value.real() : value.integer()));
+        if (!std::isfinite(result) || result < INT32_MIN || result > INT32_MAX || std::abs(scale) > INT32_MAX)
+            return unavailable();
+        values.push(wrap(Tag::string(std::format("{:.2f}", scale))));
+        values.push(wrap(Tag::int_(static_cast<std::int32_t>(result))));
+        if (storage) return reply("commands.data.storage.get", std::move(values));
+        return reply(player ? "commands.data.entity.get" : "commands.data.block.get", std::move(values));
+    }
+    auto rendered = Display{.avatar = storage || record == Record::avatar, .storage = storage}.render(value);
+    if (!rendered) return unavailable();
+    values.push(std::move(*rendered));
+    if (storage) return reply("commands.data.storage.query", std::move(values));
+    return reply(player ? "commands.data.entity.query" : "commands.data.block.query", std::move(values));
+}
 
 Tag query(const Tag& root, std::string_view path, std::optional<std::string_view> multiplier,
           Tag subject, Record record) {
@@ -452,36 +499,43 @@ Tag query(const Tag& root, std::string_view path, std::optional<std::string_view
     if (!selected.select(root, path, player)) return unsupported(player);
     if (!selected.missing.empty()) return error("arguments.nbtpath.nothing_found", strings({selected.missing}));
     if (selected.matches.size() != 1) return error("commands.data.get.multiple");
-    auto values = Tag::list(TagType::compound);
-    if (multiplier) values.push(wrap(Tag::string(std::string(path))));
-    if (player) values.push(std::move(subject));
-    else for (const auto& n : subject.items()) values.push(n);
-    const auto& value = *selected.matches.front();
-    if (multiplier) {
-        const auto number = *multiplier;
-        double scale{};
-        const auto [last, ec] = std::from_chars(number.data(), number.data() + number.size(), scale, std::chars_format::fixed);
-        if (ec != std::errc{} || last != number.data() + number.size() || !std::isfinite(scale))
-            return unsupported(player);
-        const bool real = record == Record::avatar &&
-                          (value.type() == TagType::float_ || value.type() == TagType::double_);
-        if (!real && (value.type() < TagType::byte_ || value.type() > TagType::int_)) {
-            if (player && value.type() != TagType::long_) return error("commands.data.get.invalid", strings({path}));
-            return unsupported(player);
-        }
-        const auto result = std::floor(scale * (real ? value.real() : value.integer()));
-        if (!std::isfinite(result) || result < INT32_MIN || result > INT32_MAX || std::abs(scale) > INT32_MAX)
-            return unsupported(player);
-        values.push(wrap(Tag::string(std::format("{:.2f}", scale))));
-        values.push(wrap(Tag::int_(static_cast<std::int32_t>(result))));
-        return reply(player ? "commands.data.entity.get" : "commands.data.block.get", std::move(values));
-    }
-    auto rendered = Display{.avatar = record == Record::avatar}.render(value);
-    if (!rendered) return unsupported(player);
-    values.push(std::move(*rendered));
-    return reply(player ? "commands.data.entity.query" : "commands.data.block.query", std::move(values));
+    return describe(*selected.matches.front(), path, multiplier, std::move(subject), record);
 }
 } // namespace
+
+Tag storage_data_query(const Tag& value, std::string_view id, std::string_view path,
+                       std::optional<std::string_view> multiplier) {
+    return describe(value, path, multiplier, wrap(Tag::string(std::string(id))), Record::storage);
+}
+
+std::optional<std::string> storage_text(const Tag& tag) {
+    // Diagnostics use compact, key-sorted SNBT. Numeric sources retain
+    // their type suffix even when converted to an ordinary string.
+    Display text{.avatar = true};
+    if (!text.append(protocol::nbt::canonical(tag))) return {};
+    std::string result;
+    for (const auto& part : text.extra.items()) {
+        if (const auto* literal = part.find("")) {
+            auto token = std::string_view(literal->text());
+            if (token.ends_with(' ')) token.remove_suffix(1);
+            result += token;
+        } else if (const auto* field = part.find("text"); field && !part.find("extra")) result += field->text();
+        else return {};
+    }
+    return result;
+}
+
+std::optional<Tag> player_data_source(const gameplay::PlayerInventory& player, std::uint8_t held, bool settled,
+    std::string_view key, const protocol::ContentTables& tables, const server::Wire& wire) {
+    auto root = SavedItems{wire, tables}.player(player, held, key);
+    if (!root && settled) root = player_field(player, key, wire.protocol() == 772);
+    return root;
+}
+
+std::optional<Tag> block_data_source(const gameplay::BlockEntity& box, contracts::BlockPos pos,
+    const protocol::ContentTables& tables, const server::Wire& wire) {
+    return inventory(box, pos, wire, tables);
+}
 
 protocol::nbt::Tag player_data_query(std::span<const std::string_view> args, const gameplay::PlayerInventory& player,
     std::uint8_t held, bool settled, Tag name, const protocol::ContentTables& tables, const server::Wire& wire) {
