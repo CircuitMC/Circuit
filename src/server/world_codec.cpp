@@ -146,7 +146,9 @@ void encode_section(protocol::Writer& w, const std::array<std::int32_t, 4096>& s
     if (length_prefixed) w.varint(0);
 }
 
-const SectionLight& uncomputed_light() {
+const SectionLight& uncomputed_light(bool skylight) {
+    static const SectionLight dark{};
+    if (!skylight) return dark;
     static const SectionLight full = [] {
         SectionLight sample;
         sample.sky.fill(0xff);
@@ -155,10 +157,12 @@ const SectionLight& uncomputed_light() {
     return full;
 }
 
-void write_light(protocol::Writer& w, const ColumnLight* light, WorldShape shape, std::span<const std::int32_t> sections) {
+void write_light(protocol::Writer& w, const ColumnLight* light, WorldShape shape,
+                 std::span<const std::int32_t> sections, bool skylight, bool compact) {
     const auto count = shape.height / 16;
     const auto words = static_cast<std::size_t>((count + 2 + 63) / 64);
-    std::vector<std::uint64_t> sky_mask(words), block_mask(words), sky_empty(words), block_empty(words);
+    const auto sky_words = skylight ? words : 0;
+    std::vector<std::uint64_t> sky_mask(sky_words), block_mask(words), sky_empty(sky_words), block_empty(words);
     std::vector<const std::array<std::uint8_t, 2048>*> sky_arrays, block_arrays;
     const auto bit = [](std::vector<std::uint64_t>& mask, std::int32_t index) {
         mask[static_cast<std::size_t>(index / 64)] |= std::uint64_t{1} << (index % 64);
@@ -168,26 +172,24 @@ void write_light(protocol::Writer& w, const ColumnLight* light, WorldShape shape
     };
     for (const auto s : sections) {
         const auto index = s + 1; // the light sections start one below the world
-        if (s < 0) {
-            bit(sky_empty, index);
-            bit(block_empty, index);
-        } else if (s >= count || !light) {
-            bit(sky_mask, index);
-            sky_arrays.push_back(&uncomputed_light().sky);
-            bit(block_empty, index);
-        } else {
-            const auto& l = (*light)[static_cast<std::size_t>(s)];
-            if (dark(l.sky)) bit(sky_empty, index);
+        const auto* data = light && s >= 0 && static_cast<std::size_t>(s) < light->size()
+                               ? &(*light)[static_cast<std::size_t>(s)] : nullptr;
+        if (skylight) {
+            if (s < 0 || (data && dark(data->sky))) bit(sky_empty, index);
             else {
                 bit(sky_mask, index);
-                sky_arrays.push_back(&l.sky);
-            }
-            if (dark(l.block)) bit(block_empty, index);
-            else {
-                bit(block_mask, index);
-                block_arrays.push_back(&l.block);
+                sky_arrays.push_back(data ? &data->sky : &uncomputed_light().sky);
             }
         }
+        if (!data || dark(data->block)) bit(block_empty, index);
+        else {
+            bit(block_mask, index);
+            block_arrays.push_back(&data->block);
+        }
+    }
+    if (compact) {
+        for (auto* mask : {&sky_mask, &block_mask, &sky_empty, &block_empty})
+            while (!mask->empty() && mask->back() == 0) mask->pop_back();
     }
     w.bitset(sky_mask).bitset(block_mask).bitset(sky_empty).bitset(block_empty);
     for (const auto* arrays : {&sky_arrays, &block_arrays}) {

@@ -537,6 +537,43 @@ CIRCUIT_TEST("Anvil spawn angle keeps every Float bit and rejects numeric narrow
     }
 }
 
+
+CIRCUIT_TEST("Anvil default game mode preserves all four v15 values and rejects malformed data") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_replay(id, circuit::contracts::portal_rules);
+        const auto& legacy = **BundleRegistry::select_for_replay(id, circuit::contracts::player_rules);
+        TemporaryDirectory input, out;
+        write_level(input.path, b, Tag::compound());
+        auto read = anvil::import_world(input.path, b);
+        require(read && !read->state.default_game_mode, "missing GameType uses the server fallback");
+        for (int mode = 0; mode < 4; ++mode) {
+            auto data = Tag::compound();
+            data.set("GameType", Tag::int_(mode));
+            write_level(input.path, b, std::move(data));
+            read = anvil::import_world(input.path, b);
+            require(read && read->state.default_game_mode == mode, "active default");
+            const auto path = out.path / std::to_string(mode);
+            auto saved = anvil::export_world(read->state, b, path);
+            require(saved.has_value(), saved ? "export" : saved.error());
+            const auto again = anvil::import_world(path, b);
+            require(again && again->state.default_game_mode == mode, "export retains mode");
+            const auto old = anvil::import_world(input.path, legacy);
+            require(old && !old->state.default_game_mode, "legacy layout is unchanged");
+            require(!anvil::export_world(read->state, legacy, out.path / "legacy") &&
+                    !fs::exists(out.path / "legacy"), "no implicit loss on downgrade");
+        }
+        read->state.default_game_mode = 4;
+        require(!anvil::export_world(read->state, b, out.path / "bad") && !fs::exists(out.path / "bad"),
+                "no partial output from an invalid state");
+        for (const auto& bad : {Tag::int_(-1), Tag::int_(4), Tag::byte(2), Tag::string("1")}) {
+            auto data = Tag::compound();
+            data.set("GameType", bad);
+            write_level(input.path, b, std::move(data));
+            const auto result = anvil::import_world(input.path, b);
+            require(!result && result.error().contains("GameType"), "reject invalid or mistyped values");
+        }
+    }
+}
 } // namespace
 
 CIRCUIT_TEST("Anvil zero-layer platform data requires a feature-aware reader even in substitute mode") {

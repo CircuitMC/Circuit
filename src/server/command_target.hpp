@@ -34,6 +34,7 @@ struct CommandPlayer {
     std::optional<std::int32_t> pose{0}; // absent when the body is not yet available
     std::optional<std::int32_t> xp_level{}; // last published level, absent while unresolved
     contracts::DimensionId dimension{contracts::DimensionId::overworld};
+    bool adventure{}; // the command source's rules allow adventure selectors
 };
 
 // Client hints cover syntax only. Spelling strings have static lifetime.

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/contracts/ids.hpp>
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace circuit::data { class DataPacks; }
+namespace circuit::gameplay { struct PlayerInventory; }
+namespace circuit::protocol { class ContentTables; struct ComponentContext; }
+
+namespace circuit::server {
+
+struct ItemSlot {
+    int number; // Command number, not a personal menu index.
+    [[nodiscard]] std::optional<std::uint8_t> index(std::uint8_t held) const;
+    [[nodiscard]] bool allows(const contracts::ItemStack&) const;
+    [[nodiscard]] const contracts::ItemStack* read(const gameplay::PlayerInventory&, std::uint8_t held) const;
+};
+
+[[nodiscard]] std::optional<ItemSlot> parse_item_slot(std::string_view word, bool modern);
+
+struct ItemFilter {
+    std::vector<std::pair<std::string, std::uint32_t>> registry;
+    std::function<bool(const contracts::ItemStack&)> accept;
+};
+
+// A bound matcher borrows the selected pack stack for one invocation.
+struct ItemMatcher {
+    std::optional<std::uint16_t> item;
+    std::optional<std::uint8_t> count;
+    const std::vector<std::string>* members{};
+    std::shared_ptr<const ItemFilter> filter{};
+    [[nodiscard]] bool matches(const contracts::ItemStack&) const;
+};
+
+// Compiled commands keep a resource key, never an address in a pack.
+struct ItemPredicate {
+    std::optional<std::uint16_t> item;
+    std::optional<std::uint8_t> count;
+    std::string tag;
+    std::shared_ptr<const ItemFilter> filter{};
+    [[nodiscard]] std::optional<ItemMatcher> bind(const data::DataPacks*,
+                                                  const protocol::ComponentContext* = nullptr) const;
+};
+
+struct ItemPredicateError {
+    std::string_view key;
+    std::size_t offset;
+    std::string name{};
+};
+
+[[nodiscard]] std::expected<ItemPredicate, ItemPredicateError>
+parse_item_predicate(std::string_view word, const protocol::ContentTables& tables);
+
+// The v15 parser starts at the predicate and stops before a following
+// command argument. It never borrows the input string or the context.
+[[nodiscard]] std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
+    std::string_view text, const protocol::ContentTables&, const protocol::ComponentContext*, std::size_t& consumed);
+
+struct ItemSlots {
+    int first, last;
+    [[nodiscard]] std::optional<int> count(const gameplay::PlayerInventory&, std::uint8_t held,
+                                           const ItemMatcher&) const;
+};
+
+[[nodiscard]] std::optional<ItemSlots> parse_item_slots(std::string_view word, bool modern);
+
+} // namespace circuit::server

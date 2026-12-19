@@ -87,6 +87,7 @@ struct RecipeBook {
     std::vector<CriterionRef> on_tick, in_water, occupied;
     std::size_t unsupported{}; // criteria the rules never trigger (other triggers and conditions)
     std::size_t all{};         // every recipe of the packs, special ones too (/recipe ... * names them)
+    std::set<std::string, std::less<>> hidden{}; // valid keys without display numbers
 };
 
 // Reads the recipes and the advancements that reward recipes of `packs`.

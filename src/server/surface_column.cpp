@@ -16,6 +16,19 @@ namespace {
 using namespace density_json;
 constexpr std::size_t max_height = 4096, max_noises = 16;
 
+std::optional<int> interpolate(const PreliminarySurface& corners, int x, int z) {
+    // A missing crossing contributes no height along an edge where
+    // its weight is zero. Everywhere else the condition must fail.
+    const std::array weight{(16 - x) * (16 - z), x * (16 - z), (16 - x) * z, x * z};
+    int sum = 0;
+    for (std::size_t i = 0; i < corners.size(); ++i) {
+        if (!weight[i]) continue;
+        if (!corners[i]) return std::nullopt;
+        sum += *corners[i] * weight[i];
+    }
+    return sum >> 8; // Divide by 16 squared, rounding negative heights down.
+}
+
 void fields(const Json& value, std::size_t size) {
     if (value.kind() != Kind::object || value.members().size() != size) unsupported("surface fields");
 }
@@ -40,10 +53,15 @@ struct Depth {
     int y, floor, ceiling;
     std::optional<int> water;
     std::uint8_t biome;
+    int x, z;
+    int surface;
+    double secondary;
+    bool steep;
+    std::optional<int> preliminary;
 };
 
 using Signals = std::array<double, max_noises>;
-enum class Test { always, floor, ceiling, height, height_with_depth, water, water_with_depth, noise, biome, replace };
+enum class Test { always, floor, ceiling, height, height_with_depth, water, water_with_depth, noise, gradient, biome, steep, hole, preliminary, replace };
 
 struct Step {
     Test test{Test::always};
@@ -52,17 +70,29 @@ struct Step {
     std::size_t skip{};
     double low{}, high{};
     std::bitset<256> selected{};
+    int multiplier{}, secondary_range{};
 
-    bool match(Depth d, const Signals& samples) const {
+    int thickness(const Depth& d) const noexcept {
+        return value + d.surface * multiplier + static_cast<int>(d.secondary * secondary_range);
+    }
+
+    bool match(const Depth& d, const Signals& samples, std::span<const PositionalRandom> gradients) const {
         switch (test) {
         case Test::always: return true;
-        case Test::floor: return d.floor <= value;
-        case Test::ceiling: return d.ceiling <= value;
-        case Test::height: return d.y >= value;
-        case Test::height_with_depth: return d.y + d.floor >= value;
-        case Test::water: return !d.water || d.y >= *d.water + value;
-        case Test::water_with_depth: return !d.water || d.y + d.floor >= *d.water + value;
+        case Test::steep: return d.steep;
+        case Test::hole: return d.surface <= 0;
+        case Test::preliminary: return d.preliminary && d.y >= *d.preliminary + d.surface - 8;
+        case Test::floor: return d.floor <= thickness(d);
+        case Test::ceiling: return d.ceiling <= thickness(d);
+        case Test::height: return d.y >= thickness(d);
+        case Test::height_with_depth: return d.y + d.floor >= thickness(d);
+        case Test::water: return !d.water || d.y >= *d.water + thickness(d);
+        case Test::water_with_depth: return !d.water || d.y + d.floor >= *d.water + thickness(d);
         case Test::noise: return samples[value] >= low && samples[value] <= high;
+        case Test::gradient:
+            if (d.y <= low) return true;
+            if (d.y >= high) return false;
+            return gradients[value].sample(d.x, d.y, d.z) < (high - d.y) / (high - low);
         case Test::biome: return selected[d.biome];
         case Test::replace: break;
         }
@@ -74,8 +104,11 @@ struct Rules {
     contracts::WorldShape shape;
     std::vector<std::string> blocks;
     std::vector<TerrainNoise> noises;
+    std::vector<PositionalRandom> gradients;
     std::vector<Step> steps;
-    bool spatial_biomes{};
+    int primary{-1}, secondary{-1};
+    std::optional<PositionalRandom> jitter;
+    bool spatial_biomes{}, slopes{}, estimate{};
     int sea{}, lava_top{}, upper_fluid{}, lower_fluid{};
 
     void fluids(std::optional<SpatialSurface::Sea> settings) {
@@ -94,11 +127,11 @@ struct Rules {
         if (sea > lava_top) upper_fluid = reserve("minecraft:water");
     }
 
-    int choose(Depth d, const Signals& signals) const {
+    int choose(const Depth& d, const Signals& signals) const {
         for (std::size_t i = 0; i < steps.size();) {
             const auto& step = steps[i];
             if (step.test == Test::replace) return step.value;
-            i = step.match(d, signals) != step.invert ? i + 1 : step.skip;
+            i = step.match(d, signals, gradients) != step.invert ? i + 1 : step.skip;
         }
         return 1; // The original fill material.
     }
@@ -107,11 +140,17 @@ struct Rules {
     // Pass the vertical profile or one X,Z stack of a complete column.
     template<class Emit>
     void visit(std::span<const double> density, int xz, const Signals& signals, Emit emit,
-               std::span<const std::uint8_t> biomes = {}) const {
+               std::span<const std::uint8_t> biomes = {}, contracts::BlockPos origin = {}, bool steep = false,
+               std::optional<int> preliminary = {}) const {
         const auto stride = density.size() / static_cast<std::size_t>(shape.height);
         auto solid = [&](int y) { return density[y * stride + xz] > 0.; };
         // Air clears the water line and the depth from above. Fluid
         // occupies a cavity without counting as another stone block.
+        const int x = origin.x + xz % 16, z = origin.z + xz / 16;
+        // Convert toward zero, including in deep negative excursions.
+        const auto surface = primary < 0 ? 0 :
+            static_cast<int>(signals[primary] * 2.75 + 3. + jitter->column(x, z) * .25);
+        const auto extra = secondary < 0 ? 0. : (signals[secondary] + 1.) * .5;
         int top = shape.height;
         int above = 0;
         std::optional<int> water;
@@ -134,7 +173,8 @@ struct Rules {
                 --top;
                 const auto index = top * stride + xz;
                 const auto slot = biomes.empty() ? std::uint8_t{} : biomes[index];
-                emit(index, choose({shape.min_y + top, ++above, top - bottom + 1, water, slot}, signals));
+                emit(index, choose({shape.min_y + top, ++above, top - bottom + 1, water, slot,
+                                    x, z, surface, extra, steep, preliminary}, signals));
             }
         }
     }
@@ -175,6 +215,20 @@ private:
         if (!gameplay::expand_flat_layers(bundle_, {&test, 1})) unsupported(id);
         out_.blocks.emplace_back(id);
         return static_cast<int>(out_.blocks.size());
+    }
+
+    void need_thickness() {
+        if (out_.primary >= 0) return;
+        out_.primary = noise("minecraft:surface");
+        out_.jitter.emplace(seed_);
+    }
+
+    Step with_depth(Step step, int multiplier, int secondary = 0) {
+        if (multiplier) need_thickness();
+        if (secondary && out_.secondary < 0) out_.secondary = noise("minecraft:surface_secondary");
+        step.multiplier = multiplier;
+        step.secondary_range = secondary;
+        return step;
     }
 
     int noise(const std::string& key) {
@@ -227,26 +281,54 @@ private:
             out_.spatial_biomes = true;
             return step;
         }
+        if (name == "minecraft:above_preliminary_surface") {
+            fields(test, 1);
+            need_thickness();
+            out_.estimate = true;
+            return {Test::preliminary};
+        }
+        if (name == "minecraft:hole") {
+            fields(test, 1);
+            need_thickness();
+            return {Test::hole};
+        }
+        if (name == "minecraft:steep") {
+            fields(test, 1);
+            if (!definitions_) unsupported("steepness on a shared profile");
+            out_.slopes = true;
+            return {Test::steep};
+        }
         if (name == "minecraft:stone_depth") {
             fields(test, 5);
             const auto& side = text(test, "surface_type");
             if (side != "floor" && side != "ceiling") unsupported("surface type");
-            flag(test, "add_surface_depth", false);
-            integer(test, "secondary_depth_range", 0, 0);
-            return {side == "floor" ? Test::floor : Test::ceiling, 1 + integer(test, "offset", -4096, 4096)};
+            const Step step{side == "floor" ? Test::floor : Test::ceiling, 1 + integer(test, "offset", -4096, 4096)};
+            return with_depth(step, boolean(test, "add_surface_depth") ? 1 : 0,
+                              integer(test, "secondary_depth_range", -4096, 4096));
         }
         if (name == "minecraft:y_above") {
             fields(test, 4);
-            integer(test, "surface_depth_multiplier", 0, 0);
+            const int multiplier = integer(test, "surface_depth_multiplier", -20, 20);
             const bool include = boolean(test, "add_stone_depth");
-            return {include ? Test::height_with_depth : Test::height, anchor(test, "anchor", bundle_.world)};
+            return with_depth({include ? Test::height_with_depth : Test::height, anchor(test, "anchor", bundle_.world)},
+                              multiplier);
         }
         if (name == "minecraft:water") {
             fields(test, 4);
-            integer(test, "surface_depth_multiplier", 0, 0);
+            const int multiplier = integer(test, "surface_depth_multiplier", -20, 20);
             const int offset = integer(test, "offset", -4096, 4096);
             const bool depth = boolean(test, "add_stone_depth");
-            return {depth ? Test::water_with_depth : Test::water, offset};
+            return with_depth({depth ? Test::water_with_depth : Test::water, offset}, multiplier);
+        }
+        if (name == "minecraft:vertical_gradient") {
+            fields(test, 4);
+            if (!definitions_) unsupported("random transition on a shared profile");
+            Step step{Test::gradient, static_cast<int>(out_.gradients.size())};
+            step.low = anchor(test, "true_at_and_below", bundle_.world);
+            step.high = anchor(test, "false_at_and_above", bundle_.world);
+            if (step.low >= step.high) unsupported("empty surface gradient");
+            out_.gradients.emplace_back(seed_, text(test, "random_name"));
+            return step;
         }
         if (name == "minecraft:noise_threshold") {
             fields(test, 4);
@@ -340,9 +422,17 @@ std::expected<SpatialSurface, std::string> SpatialSurface::compile(
 }
 
 std::span<const std::string> SpatialSurface::materials() const noexcept { return plan_->blocks; }
-bool SpatialSurface::uses_noise() const noexcept { return !plan_->noises.empty(); }
+bool SpatialSurface::uses_noise() const noexcept { return !plan_->noises.empty() || !plan_->gradients.empty(); }
 
-gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::span<const double> samples) const {
+bool SpatialSurface::needs_preliminary_surface() const noexcept { return plan_->estimate; }
+
+gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::span<const double> samples,
+                                               std::optional<PreliminarySurface> corners) const {
+    if (corners.has_value() != plan_->estimate ||
+        (corners && std::ranges::any_of(*corners, [&](std::optional<int> y) {
+             return y && (*y < plan_->shape.min_y || *y > plan_->shape.min_y + plan_->shape.height);
+         })))
+        throw std::invalid_argument("preliminary surface input mismatch");
     constexpr auto limit = contracts::world_border / 16;
     if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
         throw std::out_of_range("surface column outside world bounds");
@@ -364,12 +454,34 @@ gameplay::Terrain::Cells SpatialSurface::paint(contracts::ChunkPos pos, std::spa
             throw std::invalid_argument("surface biome outside local palette");
         biomes = block_biomes(pos, plan_->shape, plan_->hashed_seed, cells);
     }
+    // The steepness test reads the original surface, including water.
+    // Clamp each neighbour independently to this chunk. Reading the
+    // loaded world here would make a border depend on exploration order.
+    std::bitset<256> steep;
+    if (plan_->slopes) {
+        std::array<int, 256> top{};
+        const int sea = plan_->sea - plan_->shape.min_y;
+        for (int i = 0; i < 256; ++i) {
+            int y = plan_->shape.height;
+            while (y > sea && samples[(y - 1) * 256 + i] <= 0.) --y;
+            top[i] = y;
+        }
+        for (int i = 0; i < 256; ++i) {
+            const auto north = top[i < 16 ? i : i - 16];
+            const auto south = top[i >= 240 ? i : i + 16];
+            const auto west = top[i % 16 ? i - 1 : i];
+            const auto east = top[i % 16 == 15 ? i : i + 1];
+            steep.set(i, south - north >= 4 || west - east >= 4);
+        }
+    }
     const auto origin = contracts::chunk_origin(pos);
     Signals signals{};
     for (int xz = 0; xz < 256; ++xz) {
         for (std::size_t i = 0; i < plan_->noises.size(); ++i)
             signals[i] = plan_->noises[i].sample(origin.x + xz % 16, 0, origin.z + xz / 16);
-        plan_->visit(samples, xz, signals, [&](std::size_t i, int id) { result[i] = static_cast<std::uint8_t>(id); }, biomes);
+        const auto height = corners ? interpolate(*corners, xz % 16, xz / 16) : std::nullopt;
+        plan_->visit(samples, xz, signals, [&](std::size_t i, int id) { result[i] = static_cast<std::uint8_t>(id); },
+                     biomes, origin, steep[xz], height);
     }
     return result;
 }

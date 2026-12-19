@@ -1332,6 +1332,105 @@ int main() {
         }
     });
 
+    suite.run("Anvil never turns an owned or customized snowball into an unowned throw", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, portal_rules);
+            const auto input = rotation_world(selected, false);
+            auto ball = Tag::compound();
+            ball.set("id", Tag::string("minecraft:snowball"));
+            ball.set("UUID", Tag::int_array({1, 2, 3, 4}));
+            ball.set("Pos", double_list(1, 67, 1.5));
+            ball.set("Motion", double_list(1, 0, 0));
+            auto item = Tag::compound();
+            item.set("id", Tag::string("minecraft:snowball"));
+            item.set("count", Tag::int_(1));
+            ball.set("Item", item);
+            const auto write = [&](const Tag& incoming) {
+                write_drop(input / "entities/r.0.0.mca", selected, incoming, {}, {});
+            };
+            const anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
+            write(ball);
+            auto plain = anvil::import_world(input, selected, options).value();
+            auto& actor = plain.state.level(DimensionId::overworld).entities.at(0);
+            require(!actor.snowball().thrown, "a plain native stack has no owner");
+            actor.snowball().thrown = SnowballThrow{{88, 99}, 90, 0, true};
+            const auto target = root / std::format("player-snowball-{}", version);
+            const auto failed = anvil::export_world(plain.state, selected, target,
+                                                     {.expected_entity_namespace = options.entity_namespace});
+            require(!failed && failed.error().contains("player snowball state") &&
+                    !fs::exists(target) && !fs::exists(target.string() + ".partial"), "reject before publication");
+            const auto deny = [&](const char* field, Tag payload) {
+                auto incoming = ball;
+                incoming.set(field, std::move(payload));
+                write(incoming);
+                const auto refused = anvil::import_world(input, selected, options);
+                require(!refused && refused.error().contains("owned or customized snowball (1)"), "no silent import");
+                auto replace = options;
+                replace.unsupported = anvil::Unsupported::substitute;
+                const auto omitted = anvil::import_world(input, selected, replace);
+                require(omitted && omitted->report.unsupported.at("owned or customized snowball") == 1 &&
+                        omitted->state.overworld().entities.empty(), "whole unsupported throw reported");
+            };
+            deny("Owner", Tag::int_array({10, 20, 30, 40}));
+            deny("OwnerUUID", Tag::string("malformed"));
+            deny("owner", Tag::byte(0));
+            deny("item", item);
+            item.set("count", Tag::int_(2));
+            deny("Item", item);
+            item.set("count", Tag::int_(1));
+            item.set("components", Tag::compound());
+            deny("Item", item);
+        }
+    });
+
+    suite.run("Anvil refuses to erase a player arrow profile or silently substitute a plain arrow", [&] {
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, portal_rules);
+            const auto input = rotation_world(selected, false);
+            auto arrow = Tag::compound();
+            arrow.set("id", Tag::string("minecraft:arrow"));
+            arrow.set("UUID", Tag::int_array({1, 2, 3, 4}));
+            arrow.set("Pos", double_list(1, 67, 1.5));
+            arrow.set("Motion", double_list(1, 0, 0));
+            arrow.set("pickup", Tag::byte(0));
+            arrow.set("damage", Tag::double_(2.0));
+            write_drop(input / "entities/r.0.0.mca", selected, arrow, {}, {});
+            const anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
+            auto plain = anvil::import_world(input, selected, options).value();
+            auto& actor = plain.state.level(DimensionId::overworld).entities.at(0);
+            require(!actor.arrow().shot, "no inferred owner");
+            actor.arrow().shot = PlayerArrow{{88, 99}};
+            const auto target = root / std::format("player-arrow-{}", version);
+            const auto failed = anvil::export_world(plain.state, selected, target,
+                                                     {.expected_entity_namespace = options.entity_namespace});
+            require(!failed && failed.error().contains("player arrow state") &&
+                    !fs::exists(target) && !fs::exists(target.string() + ".partial"), "reject before publication");
+            const auto deny = [&](const char* field, Tag tag) {
+                auto incoming = arrow;
+                incoming.set(field, std::move(tag));
+                write_drop(input / "entities/r.0.0.mca", selected, incoming, {}, {});
+                const auto refused = anvil::import_world(input, selected, options);
+                require(!refused && refused.error().contains("owned or customized arrow (1)"), "no silent import");
+                auto replacement = options;
+                replacement.unsupported = anvil::Unsupported::substitute;
+                const auto omitted = anvil::import_world(input, selected, replacement);
+                require(omitted && omitted->report.unsupported.size() == 1 &&
+                        omitted->report.unsupported.at("owned or customized arrow") == 1 &&
+                        omitted->report.entities == 0 && omitted->state.overworld().entities.empty(),
+                        "omit the entire entity only with a report");
+            };
+            deny("Owner", Tag::int_array({10, 20, 30, 40}));
+            deny("owner", Tag::string("broken"));
+            deny("weapon", Tag::compound());
+            deny("pickup", Tag::byte(1));
+            deny("pickup", Tag::string("0"));
+            deny("crit", Tag::boolean(true));
+            deny("PierceLevel", Tag::byte(1));
+            deny("damage", Tag::double_(4.0));
+            deny("item", Tag::compound());
+        }
+    });
+
     suite.run("Anvil item NoGravity is independent of command and portal state at either side of a first load", [&] {
         const anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
         const anvil::ExportOptions output{.expected_entity_namespace = options.entity_namespace};
@@ -1407,6 +1506,54 @@ int main() {
                 state.level(DimensionId::overworld).entities.front().velocity.y = std::numeric_limits<double>::infinity();
                 reject(selected);
             }
+        }
+    });
+
+    suite.run("Anvil preserves a private pickup recipient independently of the item UUID", [&] {
+        const anvil::ImportOptions options{.entity_namespace = circuit::entity::Uuid{3, 4}};
+        const anvil::ExportOptions output{.expected_entity_namespace = options.entity_namespace};
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& selected = **BundleRegistry::select_for_replay(version, portal_rules);
+            const auto& previous = **BundleRegistry::select_for_replay(version, player_rules);
+            const auto input = rotation_world(selected, false);
+            const auto set = [&](Tag value, const char* field = "Owner") {
+                auto drop = stone_drop(15.875);
+                drop.set(field, std::move(value));
+                write_drop(input / "entities/r.0.0.mca", selected, drop, {}, {});
+            };
+            auto relaxed = options;
+            relaxed.unsupported = anvil::Unsupported::substitute;
+            const auto uuid = Tag::int_array({-1909943975, 540293654, -1766219866, 931433275});
+            set(uuid);
+            const auto read = [&](const fs::path& dir) {
+                auto got = anvil::import_world(dir, selected, options);
+                require(got && got->report.entities == 1 && got->report.unsupported.empty(), got ? "one item" : got.error());
+                const auto& e = got->state.overworld().entities.at(0);
+                require(e.uuid == circuit::entity::Uuid{0, 7} &&
+                        e.item_owner() == circuit::contracts::PlayerKey{0x8e28915920343a16ULL, 0x96b99fa637848b3bULL},
+                        "signed words and distinct identities");
+                return std::move(got->state);
+            };
+            auto state = read(input);
+            const auto dir = root / std::format("item-owner-{}", version);
+            require(anvil::export_world(state, selected, dir, output).has_value(), "write native Owner");
+            (void)read(dir);
+            require(!anvil::import_world(dir, previous, options) && !anvil::import_world(dir, selected),
+                    "recipient requires v15 with identities");
+            for (const auto& bad : {Tag::int_array({1, 2}), Tag::int_array({0, 0, 0, 0}), Tag::string("invalid")}) {
+                set(bad);
+                const auto failed = anvil::import_world(input, selected, options);
+                require(!failed && failed.error().contains("Owner"), "malformed recipient");
+                const auto skipped = anvil::import_world(input, selected, relaxed);
+                require(skipped && skipped->state.overworld().entities.empty() && !skipped->report.unsupported.empty(),
+                        "never substitute a public drop");
+            }
+            set(uuid, "Thrower");
+            const auto no = anvil::import_world(input, selected, options);
+            require(!no && no.error().contains("Thrower"), "a thrower is not a pickup restriction");
+            const auto ignored = anvil::import_world(input, selected, relaxed);
+            require(ignored && !ignored->state.overworld().entities.at(0).item_owner() && !ignored->report.unsupported.empty(),
+                    "explicit substitution ignores thrower only");
         }
     });
 
@@ -3004,6 +3151,148 @@ int main() {
         pending.level(circuit::contracts::DimensionId::overworld).block_events.push_back({{0, 0, 0}, BlockType::piston, 0, 0});
         require(!anvil::export_world(pending, bundle(), root / "pending"), "pending block events refused");
         require(!fs::exists(root / "pending") && !fs::exists(root / "pending.partial"), "no partial world");
+    });
+
+    suite.run("configured spawner import needs a compatible reader and destination", [&] {
+        const auto source = hand_made_world(root / "no-spawners", {{{}, chunk({}, {block("minecraft:air")})}});
+        const auto& current = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+        const auto& previous = **BundleRegistry::select_for_replay("java-1.21.8", player_rules);
+        anvil::ImportOptions in{.read_passive_spawners = true};
+        require(!anvil::import_world(source, current, in), "missing namespace");
+        in.entity_namespace = circuit::entity::Uuid{12, 3};
+        require(!anvil::import_world(source, previous, in), "wrong rules");
+        require(anvil::import_world(source, bundle()).has_value(), "ordinary import is unchanged");
+    });
+
+    suite.run("an empty overworld is optional but a second overworld cannot hide a configured spawner", [&] {
+        for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& version = **BundleRegistry::select_for_replay(game, portal_rules);
+            const auto dir = root / std::format("duplicate-overworld-{}", game);
+            WorldDump world;
+            world.entity_namespace = circuit::entity::Uuid{12, 34};
+            world.next_entity_id = 1;
+            anvil::ExportOptions out{.expected_entity_namespace = world.entity_namespace};
+            require(anvil::export_world(world, version, dir / "absent", out).value().chunks == 0, "no level needs no terrain");
+            auto& level = world.level(DimensionId::overworld);
+            require(anvil::export_world(world, version, dir / "empty", out).value().chunks == 0, "empty overworld");
+            const BlockPos pos{1, 0, 0};
+            level.chunks.push_back({.pos = chunk_of(pos)});
+            level.blocks.emplace_back(pos, registry_block("spawner").raw());
+            auto& be = level.block_entities.emplace_back(pos, BlockEntity{}).second;
+            be.kind = BlockType::other;
+            be.spawner = PassiveSpawner{AnimalSpecies::cow};
+            level.next_block_entity_order = 1;
+            require(anvil::export_world(world, version, dir / "valid", out).value().block_entities == 1, "valid cage");
+            world.levels.insert(world.levels.begin(), LevelDump{});
+            const auto target = dir / "duplicate";
+            for (const bool all : {false, true}) {
+                out.write_dimensions = all;
+                require(!anvil::export_world(world, version, target, out) && !fs::exists(target) &&
+                        !fs::exists(dir / "duplicate.partial"), "the first, empty level cannot win");
+            }
+        }
+    });
+
+    suite.run("a configured passive spawner uses one matching species and survives double Anvil conversion", [&] {
+        for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& version = **BundleRegistry::select_for_replay(game, portal_rules);
+            const auto& legacy = **BundleRegistry::select_for_replay(game, player_rules);
+            constexpr circuit::entity::Uuid ns{29, 91};
+            const anvil::ImportOptions active{.entity_namespace = ns, .read_passive_spawners = true};
+            const anvil::ExportOptions out{.expected_entity_namespace = ns};
+            const auto dir = root / std::format("passive-cages-{}", game);
+            const auto create = [&](Tag be, bool present = true, bool hosted = true) {
+                auto column = chunk({}, {block("minecraft:air"), block(hosted ? "minecraft:spawner" : "minecraft:stone")}, 2);
+                column.set("DataVersion", Tag::int_(version.data_version));
+                auto list = Tag::list(TagType::compound);
+                if (present) list.push(std::move(be));
+                column.set("block_entities", std::move(list));
+                return hand_made_world(dir / "src", {{{}, std::move(column)}}, level_dat(version.data_version));
+            };
+            const auto profile = [&](const char* id) {
+                auto entry = Tag::compound();
+                auto animal = Tag::compound();
+                animal.set("id", Tag::string(id));
+                entry.set("entity", std::move(animal));
+                auto choice = Tag::compound();
+                choice.set("weight", Tag::int_(1));
+                choice.set("data", entry);
+                auto choices = Tag::list(TagType::compound);
+                choices.push(std::move(choice));
+                auto be = Tag::compound();
+                be.set("Delay", Tag::short_(31));
+                be.set("SpawnPotentials", std::move(choices));
+                be.set("SpawnData", std::move(entry));
+                be.set("MaxNearbyEntities", Tag::short_(5));
+                be.set("MinSpawnDelay", Tag::short_(17));
+                be.set("MaxSpawnDelay", Tag::short_(200));
+                be.set("SpawnCount", Tag::short_(3));
+                be.set("SpawnRange", Tag::short_(2));
+                be.set("RequiredPlayerRange", Tag::short_(15));
+                be.set("id", Tag::string("minecraft:mob_spawner"));
+                be.set("x", Tag::int_(1));
+                be.set("y", Tag::int_(0));
+                be.set("z", Tag::int_(0));
+                be.set("keepPacked", Tag::byte(0));
+                if (version.protocol == 772) be.set("components", Tag::compound());
+                return be;
+            };
+            for (auto species : {AnimalSpecies::cow, AnimalSpecies::pig, AnimalSpecies::sheep, AnimalSpecies::chicken}) {
+                const std::string id(entity_kind_name(*animal_kind(species)));
+                const auto source = create(profile(id.c_str()));
+                const auto inert = anvil::import_world(source, version, {.entity_namespace = ns}).value();
+                const auto& raw = inert.state.overworld().block_entities.front().second;
+                require(!raw.spawner && !raw.saved.bytes().empty(), "default import keeps raw data");
+                auto live = anvil::import_world(source, version, active).value();
+                const auto& instance = live.state.overworld().block_entities.front().second;
+                require(instance.saved.bytes().empty() &&
+                        instance.spawner == PassiveSpawner{species, 31, 17, 200, 3, 5, 15, 2}, "active clock and bounds");
+                const auto copy = dir / std::format("output-{}", static_cast<int>(species));
+                anvil::export_world(live.state, version, copy, out).value();
+                const auto revived = anvil::import_world(copy, version, active).value();
+                require(revived.state.overworld().block_entities == live.state.overworld().block_entities,
+                        "active values survive export and import");
+                const auto opaque = anvil::import_world(copy, version, {.entity_namespace = ns}).value();
+                require(opaque.state.overworld().block_entities.front().second == raw, "exact canonical block entity");
+                require(!anvil::export_world(live.state, version, copy, out), "no overwrite");
+                const auto bad = dir / "invalid";
+                const auto refuse = [&](const VersionBundle& bundle) {
+                    require(!anvil::export_world(live.state, bundle, bad, out) &&
+                            !fs::exists(bad) && !fs::exists(dir / "invalid.partial"), "no partial output");
+                };
+                refuse(legacy);
+                auto& level = live.state.level(DimensionId::overworld);
+                level.block_entities.front().second.spawner->count = 0;
+                refuse(version);
+                level.block_entities.front().second.spawner->count = 3;
+                level.chunks.clear();
+                refuse(version);
+            }
+            const auto reject = [&](Tag be, bool present = true, bool hosted = true) {
+                const auto source = create(std::move(be), present, hosted);
+                auto substitute = active;
+                substitute.unsupported = anvil::Unsupported::substitute;
+                require(!anvil::import_world(source, version, active) &&
+                        !anvil::import_world(source, version, substitute), "no lossy activation");
+            };
+            const auto cow = profile("minecraft:cow");
+            auto wrong = [&](const char* key, Tag tag) {
+                auto copy = cow;
+                copy.set(key, std::move(tag));
+                reject(std::move(copy));
+            };
+            reject(cow, false);
+            reject(cow, true, false);
+            reject(profile("minecraft:horse"));
+            wrong("SpawnPotentials", *profile("minecraft:sheep").find("SpawnPotentials"));
+            wrong("SpawnPotentials", Tag::list(TagType::compound));
+            wrong("Delay", Tag::int_(31));
+            wrong("Delay", Tag::short_(-2));
+            wrong("SpawnRange", Tag::short_(9));
+            wrong("keepPacked", Tag::byte(1));
+            wrong("x", Tag::short_(1));
+            wrong("CustomName", Tag::string("Cage"));
+        }
     });
 
     suite.run("Anvil preserves pending hopper cooldowns only with player rules", [&] {

@@ -75,6 +75,15 @@ public:
         };
         const auto input = [&](std::string_view name) { return evaluate(field(obj, name), depth + 1); };
         const auto scalar = [&](std::string_view name) { return number(field(obj, name)); };
+        // These presets have no structures or boundary with legacy terrain.
+        if (op == "minecraft:blend_alpha" || op == "minecraft:blend_offset" || op == "minecraft:beardifier") {
+            fields(1);
+            return constant(op == "minecraft:blend_alpha" ? 1. : 0.);
+        }
+        if (op == "minecraft:blend_density") {
+            fields(2);
+            return input("argument");
+        }
         if (op == "minecraft:constant") {
             fields(2);
             return constant(scalar("argument"));

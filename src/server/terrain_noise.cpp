@@ -5,6 +5,7 @@
 #include <circuit/gameplay/random_sequence.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <numeric>
 #include <stdexcept>
@@ -61,6 +62,35 @@ double slope(int id, double x, double y, double z) {
     return (id & 1 ? -u : u) + (id & 2 ? -v : v);
 }
 } // namespace
+
+PositionalRandom::PositionalRandom(std::int64_t seed) {
+    auto source = RandomSequence::create(seed, {}, {});
+    state_ = split(source);
+}
+
+PositionalRandom::PositionalRandom(std::int64_t seed, std::string_view key) {
+    auto source = RandomSequence::create(seed, {}, {});
+    auto stream = branch(split(source), location(key));
+    state_ = split(stream);
+}
+
+double PositionalRandom::column(std::int32_t x, std::int32_t z) const noexcept {
+    return static_cast<double>(word(x, 0, z) >> 11) * 0x1.0p-53;
+}
+
+float PositionalRandom::sample(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept {
+    return static_cast<float>(word(x, y, z) >> 40) * 0x1.0p-24f;
+}
+
+std::uint64_t PositionalRandom::word(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept {
+    // The X term wraps at 32 bits before sign extension. The remaining
+    // operations wrap at 64 bits, with an arithmetic final shift.
+    const auto xword = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(x) * 3129871U);
+    const auto k = static_cast<std::uint64_t>(xword) ^ (static_cast<std::uint64_t>(z) * 116129781U) ^
+                   static_cast<std::uint64_t>(y);
+    const auto mixed = std::bit_cast<std::int64_t>(k * k * 42317861U + k * 11U) >> 16;
+    return RandomSequence(state_[0] ^ static_cast<std::uint64_t>(mixed), state_[1]).next_long();
+}
 
 std::expected<TerrainNoise, std::string> TerrainNoise::compile(
     std::int64_t seed, std::string_view key, const auth::Json& definition) {

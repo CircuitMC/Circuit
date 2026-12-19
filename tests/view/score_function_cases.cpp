@@ -191,11 +191,13 @@ CIRCUIT_TEST("score conditions require a single live operand and do not substitu
             return result && result->reply == Reply::passed;
         };
         require(ok("execute if score @p[distance=1] S > @s S") &&
-                ok("execute positioned 1 0 2 if score @a[name=Bob,limit=1] S matches 8"), "two supported contexts");
+                ok("execute positioned 1 0 2 if score @a[name=Bob,limit=1] S matches 8") &&
+                ok("execute positioned 1 0 2 if score @a[limit=1,sort=nearest] S matches 8"),
+                "exact selector origins resolve after positioning");
         source.moving = true;
         for (auto text : {"execute if score @p[distance=1] S > @s S",
                           "execute unless score @a[name=gone,limit=1] S matches 1",
-                          "execute positioned 1 0 2 if score @a[limit=1,sort=nearest] S matches 8",
+                          "execute positioned 1 ~ 2 if score @a[limit=1,sort=nearest] S matches 8",
                           "execute if score @a S matches 1", "execute if score @s S = @a S",
                           "execute run scoreboard players add @a[distance=0..1] S 1"})
             require(!functions.execute(text, source, h.queue) && !h.queue.size() &&

@@ -283,11 +283,14 @@ CIRCUIT_TEST("player conditions cannot invert invalid syntax, uncertain location
         for (auto line : {"execute unless entity offline run setblock 1 2 3 stone", "execute as Alice",
                           "execute at @a[sort=random] run setblock 1 2 3 stone", "execute at @s run", "execute at",
                           "execute unless entity @e", "execute unless entity @a[limit=0]",
-                          "execute positioned 1 2 3 unless entity @s[distance=1]",
+                          "execute positioned 1 2 3 unless entity @s[distance=bad]",
                           "execute if entity @s[name=offline] at @e run setblock 1 2 3 stone"})
             require(!invoke(line), line);
+        require(invoke("execute positioned 1 2 3 unless entity @s[distance=1]").value().reply == Reply::passed,
+                "an explicit origin is now precise enough for distance tests");
         source.moving = true;
-        require(!invoke("execute as bob run setblock ~ ~ ~ stone") &&
+        require(!invoke("execute positioned 1 ~ 3 unless entity @s[distance=1]") &&
+                !invoke("execute as bob run setblock ~ ~ ~ stone") &&
                 !invoke("execute unless entity @p[name=offline]") &&
                 invoke("execute at bob if entity @s[distance=1]").value().reply == Reply::passed,
                 "only a new confirmed location supplies an origin");

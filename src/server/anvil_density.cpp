@@ -26,7 +26,7 @@ void check_name(std::string_view name) {
 
 // Bound the original input before a standalone load. Outside data/ only
 // the pack metadata affects generation. No overlay or filter is implicit.
-void check_directory(const fs::path& root) {
+std::string check_directory(const fs::path& root, int format) {
     const auto meta = root / "pack.mcmeta";
     if (fs::is_symlink(root) || !fs::is_directory(root) || fs::is_symlink(meta) || !fs::is_regular_file(meta) ||
         fs::is_symlink(root / "data") || !fs::is_directory(root / "data"))
@@ -51,10 +51,23 @@ void check_directory(const fs::path& root) {
         if (!bytes || bytes > 256 * 1024 || bytes > left) unsupported("worldgen pack size");
         left -= bytes;
     }
+
+    // Retain a simple, release-specific manifest verbatim. A pack that
+    // needs a range or a richer description still uses a fresh manifest
+    // for the selected release, as in earlier exports.
+    const auto& pack = *info->find("pack");
+    if (pack.kind() == Kind::object && pack.members().size() == 2) {
+        const auto* version = pack.find("pack_format");
+        const auto* description = pack.find("description");
+        if (version && version->kind() == Kind::number && version->as_number() == format &&
+            description && description->kind() == Kind::string) return text;
+    }
+    return {};
 }
 
-data::DataPacks standalone(const contracts::VersionBundle& bundle, const fs::path& root) {
-    check_directory(root);
+data::DataPacks standalone(const contracts::VersionBundle& bundle, const fs::path& root, std::string* manifest = nullptr) {
+    auto description = check_directory(root, bundle.schema.data_pack_format);
+    if (manifest) *manifest = std::move(description);
     auto packs = data::DataPacks::load(bundle, {{}, {root}}, {});
     if (!packs) unsupported(packs.error());
     return std::move(*packs);
@@ -62,9 +75,9 @@ data::DataPacks standalone(const contracts::VersionBundle& bundle, const fs::pat
 
 Files snapshot(const data::DataPacks& pack, bool trees, const BiomeSource& source) {
     Files result;
-    const bool planted = trees || (source.kind == BiomeSource::Kind::fixed &&
-        source.names.size() == 1 && source.names.front() == "minecraft:plains" &&
-        read_flat_tree(pack, "minecraft:plains").has_value());
+    const bool planted = trees || std::ranges::any_of(source.names, [&](const auto& name) {
+        return read_tree_placement(pack, name).has_value();
+    });
     for (std::string_view group : {"biome", "density_function", "noise", "noise_settings", "world_preset",
                                    "configured_feature", "placed_feature"}) {
         const bool feature = group == "placed_feature" || group == "configured_feature";
@@ -78,7 +91,8 @@ Files snapshot(const data::DataPacks& pack, bool trees, const BiomeSource& sourc
             const auto ns = name.substr(0, colon);
             const bool valid = kind == "worldgen/biome"
                 ? (trees ? name == "minecraft:plains" : std::ranges::find(source.names, name) != source.names.end())
-                : density_preset_name(name);
+                : density_preset_name(name) ||
+                    (kind == "worldgen/noise" && (name == "minecraft:surface" || name == "minecraft:surface_secondary"));
             if (colon == name.npos || ns == "." || ns == ".." || !valid)
                 unsupported("invalid worldgen resource name");
             const auto path = "data/" + ns + "/" + kind + "/" + name.substr(colon + 1) + ".json";
@@ -152,7 +166,8 @@ std::expected<WorldgenSource, std::string> WorldgenSource::select(
             unsupported("select exactly one external worldgen pack");
         const auto& info = active.packs().back();
         check_name(info.name);
-        auto pack = standalone(bundle, options.packs.front());
+        std::string manifest;
+        auto pack = standalone(bundle, options.packs.front(), &manifest);
         const auto& supplied = pack.packs().front();
         if (info.name != supplied.name || info.sha256 != supplied.sha256)
             unsupported("selected pack changed after startup");
@@ -188,8 +203,10 @@ std::expected<WorldgenSource, std::string> WorldgenSource::select(
             result.preset_ = preset;
             result.climate_ = std::make_shared<const data::DataPacks>(std::move(pack));
         }
-        result.files_.emplace("pack.mcmeta", std::format(
-            R"({{"pack":{{"pack_format":{},"description":"Circuit world generation"}}}})", bundle.schema.data_pack_format));
+        if (manifest.empty())
+            manifest = std::format(R"({{"pack":{{"pack_format":{},"description":"Circuit world generation"}}}})",
+                                   bundle.schema.data_pack_format);
+        result.files_.emplace("pack.mcmeta", std::move(manifest));
         return result;
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());

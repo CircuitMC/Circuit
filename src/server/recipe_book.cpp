@@ -334,7 +334,10 @@ RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::Ve
             try {
                 auto recipe = read_recipe(reader, id, *j, registries);
                 ++book.all;
-                if (!recipe) continue;
+                if (!recipe) {
+                    book.hidden.insert(id);
+                    continue;
+                }
                 if (const auto* g = j->string("group"); g && !g->empty() && recipe->in_book)
                     recipe->group = groups.try_emplace(*g, static_cast<std::int32_t>(groups.size()) + 1).first->second;
                 book.by_id.emplace(id, book.recipes.size());

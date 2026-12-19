@@ -10,6 +10,19 @@
 
 namespace circuit::server {
 
+// Independent position samples from the root or a named stream. Coordinates are
+// absolute block positions. Sampling never advances another position.
+class PositionalRandom {
+public:
+    explicit PositionalRandom(std::int64_t seed);
+    PositionalRandom(std::int64_t seed, std::string_view key);
+    [[nodiscard]] double column(std::int32_t x, std::int32_t z) const noexcept;
+    [[nodiscard]] float sample(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept;
+private:
+    [[nodiscard]] std::uint64_t word(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept;
+    std::array<std::uint64_t, 2> state_;
+};
+
 // A named noise definition in a data pack using the modern random source.
 // Coordinates are in noise space, after the density function's scales.
 // The two octave banks are immutable and independent of column visit order.

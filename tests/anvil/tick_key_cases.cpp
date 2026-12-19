@@ -72,7 +72,13 @@ CIRCUIT_TEST("named jobs survive a removed or replaced block and other jobs in t
                         matches_tick_target(l.ticks[1].tick, current) == (current == oak), "matching uses the original name");
             storage::Checkpoint checkpoint{id, std::string(portal_rules), 0, read->state, {}};
             const auto bytes = storage::encode_checkpoint(checkpoint);
-            require(bytes.at(11) == std::byte{66} && storage::decode_checkpoint(bytes) == checkpoint, "persist detached targets");
+            require(checkpoint.state.default_game_mode == 1 && bytes.at(11) == std::byte{89} &&
+                    bytes.at(15) == std::byte{66} && storage::decode_checkpoint(bytes) == checkpoint,
+                    "persist detached targets inside the imported GameType header");
+            checkpoint.state.default_game_mode.reset();
+            const auto legacy = storage::encode_checkpoint(checkpoint);
+            require(legacy.at(11) == std::byte{66} && storage::decode_checkpoint(legacy) == checkpoint,
+                    "persist detached targets without a mode override");
             const auto copy = temp.root / "second";
             require(anvil::export_world(read->state, bundle, copy, {.expected_entity_namespace = world_id}).has_value(),
                     "export the imported queue again");

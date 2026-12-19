@@ -7,6 +7,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/enchantments.hpp>
 #include <circuit/gameplay/equipment.hpp>
+#include "arrow_effects.hpp"
 #include "consumption.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/potions.hpp>
@@ -732,9 +733,26 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
             out.tags.push_back(std::move(numbered));
         }
-        out.functions = Functions::compile(bundle, *packs);
+        const auto predicates = component_context(bundle, out.registries);
+        out.functions = Functions::compile(bundle, *packs, &predicates);
         auto game = std::make_shared<gameplay::GameData>();
         game->fingerprint = packs->fingerprint();
+        // Use the same validated and flattened block tags as the client.
+        // Never derive permissions from the fallback configuration packet.
+        game->block_tag_protocol = bundle.protocol;
+        if (const auto group = packs->tags().find("block"); group != packs->tags().end()) {
+            for (const auto& [name, entries] : group->second) {
+                auto& blocks = game->block_tags[name];
+                blocks.reserve(entries.size());
+                for (const auto& entry : entries) {
+                    const auto block = gameplay::registry::find_block(bundle.schema.content_release, entry);
+                    if (!block) return std::unexpected(std::format("block tag {} has no mapping for {}", name, entry));
+                    blocks.push_back(*block);
+                }
+                std::ranges::sort(blocks);
+                blocks.erase(std::unique(blocks.begin(), blocks.end()), blocks.end());
+            }
+        }
         game->block_tools = block_tools(*packs, bundle.schema.content_release);
         out.loot = compile_block_loot(*packs, bundle, out.registries);
         game->block_loot = std::move(out.loot.tables);
@@ -810,6 +828,9 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             };
         }
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
+            game->arrow_effects_of = [codec](const contracts::ItemStack& stack) {
+                return arrow_effects(*codec, stack);
+            };
             game->item_effects_of = [codec](const contracts::ItemStack& stack) {
                 return consumed_effects(*codec, stack);
             };
@@ -884,6 +905,10 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 const auto json = auth::Json::parse(text);
                 const auto id = ctx.id_of("enchantment", name);
                 if (!json || !id) continue;
+                if (name == "minecraft:infinity") game->bow.infinity = *id;
+                if (name == "minecraft:flame") game->bow.flame = *id;
+                if (name == "minecraft:power") game->bow.power = *id;
+                if (name == "minecraft:punch") game->bow.punch = *id;
                 gameplay::GameData::EnchantmentRules rules;
                 if (const auto* cost = json->find("anvil_cost")) rules.anvil_cost = static_cast<std::int32_t>(cost->as_number());
                 if (const auto* level = json->find("max_level")) rules.max_level = static_cast<std::int32_t>(level->as_number());

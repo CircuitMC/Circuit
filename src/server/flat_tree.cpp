@@ -3,7 +3,10 @@
 #include <circuit/auth/json.hpp>
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
+#include <vector>
+#include <span>
 
 namespace circuit::server {
 namespace {
@@ -54,6 +57,43 @@ const Json& provider(const Json& config, std::string_view name, std::size_t fiel
     return object(provider, "state", fields);
 }
 
+std::int32_t attempts(double value) {
+    if (!(value >= 0. && value <= gameplay::FlatTree::max_attempts && std::trunc(value) == value))
+        unsupported("placement count");
+    return static_cast<std::int32_t>(value);
+}
+
+// Expand a uniform interval into the same ordered representation used
+// for weighted constants. Selection consumes one draw per source column.
+std::int32_t read_count(const Json& modifier, std::vector<gameplay::FlatTree::Count>& choices) {
+    const auto* count = modifier.find("count");
+    if (!count) unsupported("placement count");
+    if (count->kind() == Kind::number) return attempts(count->as_number());
+    if (count->kind() != Kind::object) unsupported("placement count provider");
+    const auto& type = member(*count, "type", Kind::string).as_string();
+    if (type == "minecraft:uniform" && count->members().size() == 3) {
+        const auto lo = attempts(member(*count, "min_inclusive", Kind::number).as_number());
+        const auto hi = attempts(member(*count, "max_inclusive", Kind::number).as_number());
+        if (lo > hi) unsupported("empty count interval");
+        for (auto n = lo; n <= hi; ++n) choices.push_back({n, 1});
+        return hi;
+    }
+    if (type != "minecraft:weighted_list" || count->members().size() != 2) unsupported("placement count provider");
+    const auto& entries = member(*count, "distribution", Kind::array).items();
+    if (entries.empty() || entries.size() > gameplay::FlatTree::max_choices) unsupported("count distribution size");
+    std::int32_t total = 0, maximum = 0;
+    for (const auto& entry : entries) {
+        if (entry.kind() != Kind::object || entry.members().size() != 2) unsupported("weighted count entry");
+        const auto value = attempts(member(entry, "data", Kind::number).as_number());
+        const double weight = member(entry, "weight", Kind::number).as_number();
+        if (!(weight >= 1. && weight <= std::numeric_limits<std::int32_t>::max() - total &&
+              std::trunc(weight) == weight)) unsupported("count distribution weight");
+        total += static_cast<std::int32_t>(weight);
+        choices.push_back({value, static_cast<std::int32_t>(weight)});
+        maximum = std::max(maximum, value);
+    }
+    return maximum;
+}
 gameplay::FlatTree read_feature(const Json& defined) {
     if (defined.members().size() != 2) unsupported("configured feature");
     expect(defined, "type", "minecraft:tree");
@@ -69,7 +109,10 @@ gameplay::FlatTree read_feature(const Json& defined) {
     const auto& trunk = object(config, "trunk_placer", 4);
     expect(trunk, "type", "minecraft:straight_trunk_placer");
     const auto& crown = object(config, "foliage_placer", 4);
-    expect(crown, "type", "minecraft:fancy_foliage_placer");
+    const bool blob = member(crown, "type", Kind::string).as_string() == "minecraft:blob_foliage_placer";
+    if (blob) {
+        if (count(crown, "radius") != 2 || count(crown, "height") != 3) unsupported("blob crown geometry");
+    } else expect(crown, "type", "minecraft:fancy_foliage_placer");
     if (count(crown, "offset")) unsupported("crown offset");
     expect(provider(config, "dirt_provider", 1), "Name", "minecraft:dirt");
     const auto& log = provider(config, "trunk_provider", 2);
@@ -81,11 +124,11 @@ gameplay::FlatTree read_feature(const Json& defined) {
     expect(properties, "waterlogged", "false");
     return {member(log, "Name", Kind::string).as_string(), member(leaf, "Name", Kind::string).as_string(),
             count(trunk, "base_height"), count(crown, "radius"), count(crown, "height"),
-            count(trunk, "height_rand_a"), count(trunk, "height_rand_b")};
+            count(trunk, "height_rand_a"), count(trunk, "height_rand_b"), false, blob};
 }
 } // namespace
 
-std::expected<gameplay::FlatTree, std::string> read_flat_tree(const data::DataPacks& packs, std::string_view biome) {
+std::expected<TreePlacement, std::string> read_tree_placement(const data::DataPacks& packs, std::string_view biome) {
     try {
         const auto definition = resource(packs, "worldgen/biome", biome);
         const auto& steps = member(definition, "features", Kind::array).items();
@@ -98,24 +141,52 @@ std::expected<gameplay::FlatTree, std::string> read_flat_tree(const data::DataPa
         const auto& entry = steps[vegetation].items().front();
         if (entry.kind() != Kind::string) unsupported("placed feature reference");
         const auto placed = resource(packs, "worldgen/placed_feature", entry.as_string());
-        const auto& placement = member(placed, "placement", Kind::array).items();
-        if (placed.members().size() != 2 || placement.empty() || placement.size() > 2 ||
+        std::span<const Json> placement = member(placed, "placement", Kind::array).items();
+        bool filtered = false;
+        if (!placement.empty() && placement.back().kind() == Kind::object && placement.back().members().size() == 1 &&
+            member(placement.back(), "type", Kind::string).as_string() == "minecraft:biome") {
+            filtered = true;
+            placement = placement.first(placement.size() - 1);
+        }
+        if (placed.members().size() != 2 || placement.empty() || placement.size() > 3 ||
             placement.back().kind() != Kind::object || placement.back().members().size() != 2)
             unsupported("placement modifiers");
-        if (placement.size() == 2) {
-            if (placement.front().kind() != Kind::object || placement.front().members().size() != 1)
-                unsupported("horizontal offset");
-            expect(placement.front(), "type", "minecraft:in_square");
+        std::int32_t rarity{}, attempts{1};
+        std::vector<gameplay::FlatTree::Count> choices;
+        bool square = false;
+        for (std::size_t i = 0; i + 1 < placement.size(); ++i) {
+            const auto& modifier = placement[i];
+            if (modifier.kind() != Kind::object) unsupported("placement modifier");
+            const auto& type = member(modifier, "type", Kind::string).as_string();
+            if (type == "minecraft:rarity_filter" && i == 0 && modifier.members().size() == 2) {
+                const double chance = member(modifier, "chance", Kind::number).as_number();
+                if (!(chance >= 1. && chance <= std::numeric_limits<std::int32_t>::max() &&
+                      std::trunc(chance) == chance)) unsupported("rarity filter chance");
+                rarity = static_cast<std::int32_t>(chance);
+            } else if (type == "minecraft:count" && i == 0 && placement.size() == 3 &&
+                       modifier.members().size() == 2) {
+                attempts = read_count(modifier, choices);
+            } else if (type == "minecraft:in_square" && !square && modifier.members().size() == 1) {
+                square = true;
+            } else unsupported("placement order");
         }
         expect(placement.back(), "type", "minecraft:heightmap");
         expect(placement.back(), "heightmap", "WORLD_SURFACE_WG");
         const auto& name = member(placed, "feature", Kind::string).as_string();
         auto tree = read_feature(resource(packs, "worldgen/configured_feature", name));
-        tree.in_square = placement.size() == 2;
-        return tree;
+        tree.in_square = square;
+        tree.rarity = rarity;
+        tree.attempts = attempts;
+        tree.choices = std::move(choices);
+        return TreePlacement{std::move(tree), entry.as_string(), filtered};
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
     }
 }
 
+std::expected<gameplay::FlatTree, std::string> read_flat_tree(const data::DataPacks& packs, std::string_view biome) {
+    auto placement = read_tree_placement(packs, biome);
+    if (!placement) return std::unexpected(placement.error());
+    return std::move(placement->tree);
+}
 } // namespace circuit::server
