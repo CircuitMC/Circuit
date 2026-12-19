@@ -21,6 +21,7 @@ namespace input = server::intent;
 
 std::uint8_t raised_shield(const Sessions::Player& p, const AvatarView& a) {
     if (!a.use || !a.use->shield || a.use->ticks - a.use->left < 5 || a.shield_wait) return 255;
+    if (a.cooldowns.blocks(a.use->stack)) return 255;
     return a.use->slot == offhand_slot || a.use->slot == hotbar_first + p.held ? a.use->slot : 255;
 }
 } // namespace
@@ -131,6 +132,12 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         return true;
     }
     if (const auto* dig = std::get_if<input::Dig>(&intent); dig && dig->status == 5) {
+        if (a.use && a.use->instrument()) {
+            const auto& hand = client.tool(a.use->slot);
+            if (hand.empty() || hand.item != a.use->stack.item) a.cancel_instrument();
+            else stop_instrument(p, false, out);
+            return true;
+        }
         if (a.use && a.use->stack.item == gameplay::items::bow) {
             const auto slot = a.use->slot;
             const auto elapsed = static_cast<std::uint16_t>(a.use->ticks - a.use->left);
@@ -150,7 +157,12 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             const auto seed = static_cast<std::uint64_t>(config_.hashed_seed);
             const auto stream = gameplay::Rng::derive_seed({seed, key.hi, key.lo, commands_.next_admission()});
             const PlayerBow shot{key, slot, elapsed, std::fmod(yaw, 360.0f), std::clamp(pitch, -90.0f, 90.0f), stream};
-            if (!commands_.admit(shot, p.dimension)) throw std::overflow_error("bow release admission failed");
+            if (config_.chunk_projection == ChunkProjection::current && contracts::use_cooldown(held.components)) {
+                Action action{p.id};
+                action.hand = slot;
+                a.cooldowns.reserve(commands_.next_admission(), held, ItemCooldown::Trigger::bow);
+                admit(shot, std::move(action));
+            } else if (!commands_.admit(shot, p.dimension)) throw std::overflow_error("bow release admission failed");
             return true;
         }
         a.use.reset();
@@ -164,6 +176,12 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
     const bool bottle = tool.item == gameplay::items::experience_bottle;
     const bool pearl = tool.item == gameplay::items::ender_pearl;
     const bool modern = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
+    if (modern && a.cooling(tool)) {
+        client.hit.reset();
+        client.acknowledgements.push_back(use->sequence);
+        return true;
+    }
+    const bool instrument = modern && (tool.item == gameplay::items::goat_horn || tool.item == gameplay::items::spyglass);
     const bool splash = modern && tool.item == gameplay::items::splash_potion;
     if (modern && tool.empty() && client.items[slot].item == gameplay::items::splash_potion) {
         // The previous input may already have thrown the last potion.
@@ -171,17 +189,17 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         return true;
     }
     const bool thrown = modern && (egg || bottle || pearl || splash || tool.item == gameplay::items::snowball);
-    const auto& item = thrown ? tool : client.items[slot];
+    const auto& item = thrown || instrument ? tool : client.items[slot];
     if (item.empty()) return false;
     static const auto shield = gameplay::items::by_name("minecraft:shield").value();
     const auto* food = gameplay::food::of(item.item);
     const bool bow = bundle_.rules->id == portal_rules && item.item == gameplay::items::bow;
-    if (!food && item.item != shield && !bow && !thrown) return false;
+    if (!food && item.item != shield && !bow && !thrown && !instrument) return false;
     client.hit.reset();
     client.acknowledgements.push_back(use->sequence);
-    if (p.awaiting_position || p.profile.game_mode == 3 || (a.use && (!splash || a.use->slot == slot))) return true;
-    if (bow || thrown) {
-        if (pearl && (a.pending_pearl || a.pearl_wait)) return true;
+    if (p.awaiting_position || p.profile.game_mode == 3 ||
+        (a.use && !instrument && (!splash || a.use->slot == slot))) return true;
+    if (bow || thrown || instrument) {
         if (client.correction || (a.previous && a.previous->sleeping_at)) return true;
         auto current = inventory_at(engine, p.key());
         if (!current || !current->avatar || current->avatar->living.dead) return true;
@@ -196,6 +214,10 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             request_move(p, input::Move{std::nullopt, std::pair{yaw, pitch}, grounded});
             if (client.correction) return true;
         }
+        if (instrument) {
+            if (current->slots[slot] == item) start_instrument(p, slot, item, out);
+            return true;
+        }
         if (thrown) {
             if (!commands_.can_admit(1)) return true;
             const auto key = p.key();
@@ -203,6 +225,7 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             const auto stream = gameplay::Rng::derive_seed({seed, key.hi, key.lo, commands_.next_admission()});
             Action action{p.id};
             action.hand = slot;
+            a.cooldowns.reserve(commands_.next_admission(), item, ItemCooldown::Trigger::projectile);
             if (splash) {
                 const auto admission = commands_.next_admission();
                 action.using_other_hand = a.use.has_value();
@@ -211,11 +234,8 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
                     auto& remaining = project_hands(p.id, admission).slots[slot];
                     if (remaining && !remaining->empty() && !--remaining->count) *remaining = {};
                 }
-            } else if (pearl) {
-                const auto admission = commands_.next_admission();
-                admit(PlayerPearl{key, slot, yaw, pitch, stream}, std::move(action));
-                a.pending_pearl = admission;
-            } else if (egg) admit(PlayerEgg{key, slot, yaw, pitch, stream}, std::move(action));
+            } else if (pearl) admit(PlayerPearl{key, slot, yaw, pitch, stream}, std::move(action));
+            else if (egg) admit(PlayerEgg{key, slot, yaw, pitch, stream}, std::move(action));
             else if (bottle) admit(PlayerBottle{key, slot, yaw, pitch, stream}, std::move(action));
             else admit(PlayerSnowball{key, slot, yaw, pitch, stream}, std::move(action));
             return true;
@@ -245,7 +265,7 @@ void Sessions::avatar_prepare(Player& p, const runtime::Engine&) {
         throw std::overflow_error("sneak admission failed");
     a.sneak_submitted = false;
     if ((!a.previous || !a.previous->living.dead) && a.charge < INT32_MAX) ++a.charge;
-    if (!a.use || a.use->admission) return;
+    if (!a.use || a.use->admission || a.use->instrument()) return;
     auto& use = *a.use;
     const auto& stack = client.items[use.slot];
     if (p.profile.game_mode == 3 || stack.empty() || stack.item != use.stack.item ||

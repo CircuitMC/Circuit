@@ -5,6 +5,7 @@
 #include <circuit/contracts/animal.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/container_use.hpp>
+#include <circuit/contracts/instrument.hpp>
 #include <circuit/contracts/tool_use.hpp>
 #include <circuit/contracts/vessel_use.hpp>
 #include <circuit/gameplay/attributes.hpp>
@@ -465,11 +466,13 @@ public:
         equip_generic, equip_leather, equip_chain, equip_iron, equip_gold, equip_diamond, equip_netherite, equip_turtle, equip_elytra,
         hurt_on_fire, generic_burn, extinguish_fire, hurt_drown, hurt_freeze, hurt_sweet_berry_bush,
         attack_crit, attack_knockback, attack_nodamage, attack_strong, attack_sweep, attack_weak, shield_block, shield_break, levelup,
-        thorns_hit, item_pickup, pearl_teleport
+        thorns_hit, item_pickup, pearl_teleport, spyglass_start, spyglass_stop
     };
     enum class SoundCategory : std::int32_t { hostile = 5, neutral = 6, player = 7, ambient = 8 };
     Bytes player_sound(PlayerSound sound, Vec3 at, float volume, float pitch, std::int64_t seed,
                        SoundCategory category = SoundCategory::player) const;
+    // The horn plays at the user's entity in the records category.
+    [[nodiscard]] Bytes horn_sound(std::int32_t entity_id, const contracts::Instrument&, std::int64_t seed) const;
     // Right-click equipping uses the stack's registered or inline sound holder.
     [[nodiscard]] Bytes equipment_sound(const contracts::ItemStack&, Vec3 at, std::int64_t seed) const;
     // Waxing and dousing are conveyed entirely by level events.
@@ -477,6 +480,9 @@ public:
     [[nodiscard]] Bytes vessel_sound(contracts::VesselUse, contracts::BlockPos, std::int64_t seed) const;
     [[nodiscard]] Bytes container_sound(contracts::ContainerUse, Vec3 at, float pitch, std::int64_t seed) const;
     // The simulation already encoded the source in signed eighths of a block.
+    // The only hostile spawn egg in this subset is the endermite.
+    [[nodiscard]] Bytes spawn_egg_sound(std::optional<contracts::AnimalSpecies> animal, std::int32_t x8,
+                                        std::int32_t y8, std::int32_t z8, float pitch, std::int64_t seed) const;
     [[nodiscard]] Bytes animal_hurt_sound(contracts::AnimalSpecies species, bool death, std::int32_t x8,
                                           std::int32_t y8, std::int32_t z8, float pitch, std::int64_t seed) const;
     [[nodiscard]] Bytes endermite_hurt_sound(bool death, std::int32_t x8, std::int32_t y8, std::int32_t z8,

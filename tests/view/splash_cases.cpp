@@ -65,6 +65,30 @@ struct Splash : Host {
     }
 };
 
+CIRCUIT_TEST("shared cooldown accepts only validated splash overrides without changing water contents") {
+    for (const auto protocol : {769, 772}) {
+        const auto& codec = *protocol::ComponentCodec::for_protocol(protocol);
+        const auto type = codec.type_id("use_cooldown").value();
+        const auto contents = codec.with_potion({}, potions::id("minecraft:water").value(), {}).value();
+        const auto& water = contents.added().front();
+        const auto inspect = [&](ComponentPatch patch) {
+            return server::splash_effects(codec, {items::splash_potion, 1, 0, std::move(patch)});
+        };
+        const auto timed = [&](float seconds) {
+            auto bytes = protocol::Writer{}.f32(seconds).boolean(true).string("test:hands").take();
+            return inspect(ComponentPatch::make(protocol, {{type, std::move(bytes)}, water}, {}, {}));
+        };
+        const auto plain = inspect(contents).value();
+        const auto positive = timed(.1f).value();
+        const auto removed = inspect(ComponentPatch::make(protocol, {water}, {type}, {})).value();
+        require(plain.water && positive.water && removed.water && positive.effects.empty() && removed.effects.empty() &&
+                positive.color == plain.color && removed.color == plain.color, "same water splash");
+        require(!timed(0.f) && !timed(-1.f) && !timed(std::numeric_limits<float>::infinity()) &&
+                !inspect(ComponentPatch::make(protocol, {water}, {codec.type_id("custom_name").value()}, {})),
+                "invalid durations and unrelated removals are rejected");
+    }
+}
+
 CIRCUIT_TEST("splash potion launches show one complete stack and a versioned projectile to both players") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t mode : {0, 1, 2}) {
         Splash h(version, mode);
@@ -204,6 +228,69 @@ std::vector<int> arrivals(Host& h, std::size_t count) {
     }
     h.tick();
     return result;
+}
+
+CIRCUIT_TEST("splash quenching plays before the break and includes the burning player only on the newer release") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto state = contact(version, {"minecraft:water"});
+        state.players.front().avatar->living.fire_ticks = 97;
+        auto& peer = state.players.emplace_back();
+        peer.player = {2, 9};
+        auto& other = peer.avatar.emplace();
+        other.position = {-.5, 0, .5};
+        other.living.fire_ticks = 97;
+        other.game_mode = 0;
+        Host h(version, portal_rules, &state, 0, false, potions_for(components(version)), false, 2, false, engine_under_test());
+        h.join();
+        auto bob = h.network.connect(h.bundle.protocol);
+        h.network.admit({bob, {protocol::Uuid{2, 9}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob->id(), h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        std::size_t offset{};
+        h.selected({});
+        h.selected(bob->id(), offset, {});
+        h.tick();
+        const std::vector events{h.packet("sound"), h.packet("level_event"), h.packet("remove_entities")};
+        const auto self = h.selected(events);
+        const auto witness = h.selected(bob->id(), offset, events);
+        const bool old = h.bundle.protocol == 769;
+        const auto sound = [&](const Bytes& frame, int x) {
+            auto input = protocol::open_packet(frame).value();
+            auto& in = input.fields;
+            require(input.id == h.packet("sound") && in.varint() == (old ? 604 : 617) && in.varint() == 7 &&
+                    in.i32() == x && in.i32() == 0 && in.i32() == 4 && in.f32() == .7f, "the burning player's feet");
+            const auto pitch = in.f32().value();
+            require(pitch >= 1.2f && pitch <= 2.f && in.remaining() == 8, "pitch and sound seed");
+        };
+        const std::size_t count = old ? 1 : 2;
+        for (const auto* list : {&self, &witness}) {
+            require(list->size() == count + 2 && protocol::open_packet(list->at(count))->id == h.packet("level_event") &&
+                    protocol::open_packet(list->back())->id == h.packet("remove_entities"), "one burst after the sounds");
+        }
+        sound(self.front(), old ? -4 : 4);
+        sound(witness.front(), 4);
+        if (!old) {
+            sound(self[1], -4);
+            require(self == witness, "one shared sound per quench");
+        }
+        h.tick();
+        require(h.selected(events).empty() && h.selected(bob->id(), offset, events).empty(),
+                "ordinary extinguishing does not duplicate the splash");
+    }
+}
+
+CIRCUIT_TEST("splash quenching leaves old player rules free of water projectile feedback") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Splash h(version, 0, player_rules);
+        const auto water = h.potion("minecraft:water");
+        h.equip(water);
+        h.use(1, 0, 90);
+        h.tick();
+        require(h.engine->player(player)->slots[hotbar_first] == water &&
+                of_kind(h.engine->events(), TraceKind::splash_extinguished).empty() &&
+                h.selected({h.packet("sound"), h.packet("add_entity"), h.packet("level_event")}).empty(),
+                "no v15 flight, spend or sound on the historical rules");
+    }
 }
 
 CIRCUIT_TEST("splash effects appear in contact order with the observed duration before each break") {

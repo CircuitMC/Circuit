@@ -360,4 +360,109 @@ CIRCUIT_TEST("woodland ocean floor roots displace only water and keep wet leaves
         require(forest->column({0, 0}) == cells, "the submerged canopy is independent of cache history");
     }
 }
+
+void configure_veins(DensityPack& pack, bool margins) {
+    pack.replace(pack.settings, R"("ore_veins_enabled":false)", R"("ore_veins_enabled":true)");
+    pack.files[pack.gradient] = R"({"type":"minecraft:y_clamped_gradient","from_y":-64,"to_y":319,"from_value":-64,"to_value":319})";
+    pack.files[pack.shape] = R"({"type":"minecraft:range_choice","input":"lab:y","min_inclusive":-1000,
+        "max_exclusive":90,"when_in_range":1,"when_out_of_range":-1})";
+    if (margins) {
+        pack.replace(pack.settings, R"("size_vertical":2)", R"("size_vertical":1)");
+        pack.replace(pack.settings, R"("vein_toggle":0,"vein_ridged":0,"vein_gap":0)", R"(
+            "vein_toggle":{"type":"range_choice","input":"lab:y","min_inclusive":-1000,"max_exclusive":0,
+                "when_in_range":-0.5,"when_out_of_range":0.5},
+            "vein_ridged":{"type":"range_choice","input":"lab:y","min_inclusive":17,"max_exclusive":21,
+                "when_in_range":0,"when_out_of_range":-0.25},
+            "vein_gap":{"type":"range_choice","input":"lab:y","min_inclusive":-1000,"max_exclusive":0,
+                "when_in_range":-0.3,"when_out_of_range":-0.299})");
+    } else {
+        pack.replace(pack.settings, R"("vein_toggle":0,"vein_ridged":0)", R"(
+            "vein_toggle":{"type":"range_choice","input":"lab:y","min_inclusive":-1000,"max_exclusive":0,
+                "when_in_range":-0.8,"when_out_of_range":0.8},"vein_ridged":-1)");
+    }
+}
+
+CIRCUIT_TEST("ore veins retain every iron and copper material in reversed column orders") {
+    constexpr std::array<contracts::ChunkPos, 10> positions{{
+        {-1,-1},{-1,0},{0,-1},{0,0},{1,0},{255,0},{256,0},{256,-1},{-515,457},{-514,457}}};
+    const std::array materials{
+        "minecraft:air","minecraft:stone","minecraft:granite","minecraft:copper_ore",
+        "minecraft:raw_copper_block","minecraft:tuff","minecraft:deepslate_iron_ore","minecraft:raw_iron_block"};
+    using Totals = std::array<unsigned, 8>;
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(release, contracts::portal_rules);
+        for (bool margins : {false, true}) {
+            DensityPack pack;
+            configure_veins(pack, margins);
+            const auto data = read(b, pack);
+            const auto seed = margins ? static_cast<std::uint64_t>(-7294161942382654731LL) : 835017ULL;
+            require(!server::read_density_preset(b, data, "lab:hollow"), "veins require a spatial reader");
+            const auto land = server::read_spatial_preset(b, data, "lab:hollow", seed, true).value();
+            const auto other = server::read_spatial_preset(b, data, "lab:hollow", seed, true).value();
+            require(land->palette().size() == materials.size(), "six vein products and original rock");
+            require(land->palette().front() == gameplay::blocks::air(), "zero remains air");
+            for (std::size_t i = 1; i < materials.size(); ++i) {
+                const std::array rows{gameplay::FlatLayer{materials[i], 1}};
+                require(gameplay::expand_flat_layers(b, rows).value().front() == land->palette()[i], materials[i]);
+            }
+            const auto first = land->column(positions.back());
+            Totals total{};
+            for (auto pos : positions) {
+                const auto cells = land->column(pos);
+                for (std::size_t i = 0; i < cells.size(); ++i) {
+                    ++total.at(cells[i]);
+                    if (cells[i] < 2) continue;
+                    const int y = static_cast<int>(i / 256) - 64;
+                    const int edge = margins ? 11 : 0;
+                    if (cells[i] <= 4)
+                        require(y >= edge && y <= 50 - edge && (!margins || y < 17 || y >= 21), "copper envelope");
+                    else require(y >= -60 + edge && y <= -8 - edge, "iron envelope");
+                }
+            }
+            for (std::size_t i = positions.size(); i > 0; --i) {
+                const auto pos = positions[i - 1];
+                require(other->column(pos) == land->column(pos), "a column has no external random cursor");
+            }
+            const Totals expected = margins ? Totals{588800,293882,35636,8868,190,44476,10951,237}
+                                            : Totals{588800,206803,64694,26915,531,66700,28026,571};
+            require(total == expected && land->column(positions.back()) == first, "ten columns per observed preset");
+        }
+    }
+}
+
+CIRCUIT_TEST("ore veins reject malformed router settings and preserve open cavities and painted defaults") {
+    const auto& b = **contracts::BundleRegistry::select_for_replay("java-1.21.8", contracts::portal_rules);
+    for (int which : {0, 1, 2, 3, 4}) {
+        DensityPack pack;
+        configure_veins(pack, false);
+        switch (which) {
+        case 0: pack.replace(pack.settings, R"("ore_veins_enabled":true)", R"("ore_veins_enabled":1)"); break;
+        case 1: pack.replace(pack.settings, R"("vein_gap":0)", R"("vein_gap":"lab:missing")"); break;
+        case 2: pack.replace(pack.settings, R"("vein_ridged":-1)", R"("vein_ridged":{"type":"unknown"})"); break;
+        case 3: pack.replace(pack.settings, R"("ore_veins_enabled":true)", R"("ore_veins_enabled":false)"); break;
+        case 4: pack.replace(pack.settings, R"("when_out_of_range":0.8)", R"("when_out_of_range":"lab:bad")"); break;
+        }
+        require(!server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true), "bad vein graph");
+    }
+    DensityPack pack;
+    configure_veins(pack, false);
+    pack.replace(pack.settings, R"("vein_gap":0)", R"("vein_gap":-1)");
+    pack.replace(pack.settings, R"("sequence":[])", R"("sequence":[{"type":"minecraft:block",
+        "result_state":{"Name":"minecraft:diorite"}}])");
+    pack.files[pack.shape] = R"({"type":"range_choice","input":"lab:y","min_inclusive":-16.5,"max_exclusive":14.5,
+        "when_in_range":-1,"when_out_of_range":1})";
+    const auto land = server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true).value();
+    const auto cells = land->column({0,0});
+    bool iron{}, copper{}, surface{};
+    for (std::size_t i = 0; i < cells.size(); ++i) {
+        const auto id = cells[i];
+        const int y = static_cast<int>(i / 256) - 64;
+        if (y >= -16 && y < 15) require(!id, "empty space takes precedence");
+        else if (id == 2) surface = true;
+        else if (id == 3 && y >= 15 && y <= 50) copper = true;
+        else if (id == 6 && y >= -60 && y < -16) iron = true;
+        else require(false, "only paint and filler can remain with a closed gap");
+    }
+    require(iron && copper && surface, "the surface cannot overwrite existing vein stone");
+}
 } // namespace

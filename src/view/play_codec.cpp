@@ -569,6 +569,14 @@ Bytes Wire::sound(contracts::SoundEvent sound, contracts::BlockPos at, float pit
     this->sound(w, sound, at, pitch, seed);
     return w.take();
 }
+Bytes Wire::horn_sound(std::int32_t entity_id, const contracts::Instrument& horn, std::int64_t seed) const {
+    auto bytes = horn.sound.bytes;
+    const auto sound = contracts::item_sound(protocol_, bytes);
+    if (!sound || !bytes.empty() || !std::isfinite(horn.range) || horn.range < 0)
+        throw std::invalid_argument("invalid instrument sound");
+    return packet(ids_.id(State::play, Bound::clientbound, "sound_entity"),
+                  Writer().raw(sound->bytes).varint(2).varint(entity_id).f32(horn.range / 16.f).f32(1).i64(seed));
+}
 Bytes Wire::equipment_sound(const contracts::ItemStack& item, Vec3 at, std::int64_t seed) const {
     if (const auto component = contracts::equippable(item.components)) {
         const auto fixed = [](double x) { return static_cast<std::int32_t>(x * 8); };
@@ -678,6 +686,8 @@ Bytes Wire::player_sound(PlayerSound sound, Vec3 at, float volume, float pitch, 
     case PlayerSound::shield_break: id = v772 ? 1299 : 1258; break;
     case PlayerSound::levelup: id = v772 ? 1180 : 1140; break;
     case PlayerSound::thorns_hit: id = v772 ? 1462 : 1421; break;
+    case PlayerSound::spyglass_start: id = v772 ? 1436 : 1395; break;
+    case PlayerSound::spyglass_stop: id = v772 ? 1437 : 1396; break;
     case PlayerSound::pearl_teleport: id = v772 ? 1185 : 1145; break;
     case PlayerSound::item_pickup: id = v772 ? 817 : 786; break;
     // The same on both protocols.
@@ -694,6 +704,25 @@ Bytes Wire::player_sound(PlayerSound sound, Vec3 at, float volume, float pitch, 
     const auto fixed = [](double v) { return static_cast<std::int32_t>(v * 8.0); };
     Writer w;
     w.varint(id + 1).varint(static_cast<std::int32_t>(category)).i32(fixed(at.x)).i32(fixed(at.y)).i32(fixed(at.z)).f32(volume).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::spawn_egg_sound(std::optional<contracts::AnimalSpecies> animal, std::int32_t x8,
+                            std::int32_t y8, std::int32_t z8, float pitch, std::int64_t seed) const {
+    using enum contracts::AnimalSpecies;
+    const bool modern = protocol_ == 772;
+    // Ambient sound holders include the registry offset on the wire.
+    int holder{};
+    if (!animal) holder = modern ? 517 : 505;
+    else switch (*animal) {
+    case chicken: holder = modern ? 308 : 306; break;
+    case cow: holder = modern ? 370 : 368; break;
+    case sheep: holder = modern ? 1293 : 1253; break;
+    case pig: holder = modern ? 1139 : 1099; break;
+    }
+    if (!holder || !std::isfinite(pitch) || pitch <= 0)
+        throw std::invalid_argument("invalid spawn egg sound");
+    Writer w;
+    w.varint(holder).varint(animal ? 6 : 5).i32(x8).i32(y8).i32(z8).f32(animal == cow ? .4F : 1.F).f32(pitch).i64(seed);
     return packet(id_->sound, w);
 }
 Bytes Wire::animal_hurt_sound(contracts::AnimalSpecies species, bool death, std::int32_t x8,

@@ -253,6 +253,10 @@ private:
     [[nodiscard]] Player* command_target(Player& sender, std::string_view name);
     bool request_respawn(Player&, const runtime::Engine&);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
+    void spyglass_sound(const Player&, bool opening, net::Outbox&);
+    void start_instrument(const Player&, std::uint8_t slot, const contracts::ItemStack&, net::Outbox&);
+    void stop_instrument(const Player&, bool complete, net::Outbox&);
+    void frozen_instrument(const Player&, AvatarView&, net::Outbox&);
     void avatar_prepare(Player&, const runtime::Engine&);
     void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
     void avatar_finish(Player&, net::Outbox&);
@@ -261,6 +265,7 @@ private:
     void melee_contact(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
                        std::size_t& staged);
     void melee_finish(std::span<const contracts::TraceRecord>, bool broken, net::Outbox&);
+    void spawn_egg_call_sound(std::optional<contracts::AnimalSpecies>, contracts::Vec3, contracts::DimensionId, net::Outbox&);
     void animal_pain(contracts::AnimalSpecies, bool death, bool young, contracts::Vec3,
                      contracts::DimensionId, net::Outbox&);
     void avatar_events(const runtime::Engine&, net::Outbox&);

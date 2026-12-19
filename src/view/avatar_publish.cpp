@@ -325,6 +325,10 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     const bool respawn = a.previous && (a.previous->living.dead || credits) && !life.dead;
     const bool fresh = !a.previous || respawn;
     if (respawn) a.combat = {};
+    if (respawn && a.previous->living.dead) {
+        a.cooldowns = {};
+        a.fruit_cooldown.reset();
+    }
     const auto viewers = [&](auto send) {
         if (const auto it = followers_.find(p.id); it != followers_.end())
             for (const auto id : it->second) send(id, clients_.at(id).others.at(p.id));
@@ -374,6 +378,11 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         if (client.correction || client.awaiting_resume) a.impact_y = 0;
     }
     if (!a.waiting_for_spawn) a.respawning = false;
+    if (a.use && a.use->instrument() && (life.dead || avatar.game_mode == 3 || avatar.sleeping_at ||
+        (a.use->slot != offhand_slot && a.use->slot != hotbar_first + p.held) ||
+        inventory.slots[a.use->slot].item != a.use->stack.item))
+        a.cancel_instrument();
+    if (life.dead) a.fruit_cooldown.reset();
     if (life.dead || (a.use && a.use->stack.item == items::bow && (avatar.game_mode == 3 || avatar.sleeping_at ||
         inventory.slots[a.use->slot].item != items::bow))) a.use.reset();
     if (a.shield_wait && !--a.shield_wait) out.send(p.id, wire_.cooldown("minecraft:shield", 0));
@@ -382,7 +391,9 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         if (fruit->second == avatar.position) {
             client.awaiting_resume = true;
             a.fruit_origin = fruit->first;
-        } else out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", a.fruit_wait));
+        } else if (auto timer = std::exchange(a.fruit_cooldown, {})) {
+            a.cooldowns.start(p.id, std::move(*timer), wire_, out);
+        } else if (a.fruit_wait) out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", a.fruit_wait));
     }
     const LivingState empty;
     const auto& previous = fresh ? empty : a.previous->living;
@@ -405,7 +416,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         static const auto poison = effects::id("poison"), regeneration = effects::id("regeneration"), decay = effects::id("wither");
         periodic_food |= id == poison || id == regeneration || id == decay;
     };
-    if (a.use && !a.use->shield && a.use->stack.item != items::bow) {
+    if (a.use && !a.use->shield && !a.use->instrument() && a.use->stack.item != items::bow) {
         auto& use = *a.use;
         const auto* c = food::of(use.stack.item);
         if (std::exchange(a.played_use, false)) sound(eating(*c), false, 0.5f);
@@ -446,6 +457,8 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
                         }
                     }
                 }
+                const bool modern = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
+                auto timer = modern ? ItemCooldown::for_use(use.stack) : std::optional<ItemCooldown>{};
                 if (c->special == food::Special::teleport) {
                     const auto destination = chorus_destination(bundle_, engine, p.dimension, avatar.position,
                                                                *use.admission ^ engine.time() ^ p.key().lo);
@@ -453,9 +466,12 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
                         admit(PlayerPresence{p.key(), *destination, false, true, p.held}, {p.id});
                         a.fruit = {avatar.position, *destination};
                     }
-                    a.fruit_wait = destination ? 21 : 20;
-                    if (!destination) out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", 20));
+                    if (!modern) {
+                        a.fruit_wait = destination ? 21 : 20;
+                        if (!destination) out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", 20));
+                    } else if (destination) a.fruit_cooldown = std::exchange(timer, {});
                 }
+                if (timer) a.cooldowns.start(p.id, std::move(*timer), wire_, out);
             }
             a.use.reset();
         }
@@ -508,7 +524,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         else if (!after_metadata) avatar_damage(p, avatar.position, injury.flags, injury.cell, out, injury.cauldron);
     }
     if (died && !tick.lethal) avatar_death(p, Harm::kill, false, nullptr, out);
-    if (!tick.cauldron_extinguished && previous.fire_ticks > 1 && life.fire_ticks <= 0 && !life.dead &&
+    if (!tick.extinguish_feedback && previous.fire_ticks > 1 && life.fire_ticks <= 0 && !life.dead &&
         survival_like(avatar.game_mode)) {
         auto audience = nearby(avatar.position, 16, p.dimension);
         if (bundle_.protocol < 772) std::erase(audience, p.id);

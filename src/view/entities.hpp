@@ -74,7 +74,7 @@ public:
         bool hatch{};
     };
     void splash_effect(Target target, contracts::Tick due);
-    void cauldron_fire(Target target, contracts::Tick tick, bool previously_burning);
+    void defer_fire_flag(Target target, contracts::Tick tick, bool previously_burning);
     void finish_shot(Target target, net::Outbox& out) const;
     void burst_throw(Target target, net::Outbox& out, std::size_t& staged) const;
     void fade_shot(Target target, net::Outbox& out, std::size_t& staged);
@@ -82,7 +82,7 @@ public:
     // A load or a returning viewer receives a complete current snapshot.
     void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out,
                   bool born = true, std::vector<BirthUpdate>* family = nullptr, const gameplay::Entity* reward = nullptr,
-                  const Shooter& shooter = {});
+                  const Shooter& shooter = {}, float first_head = 0);
     // Drop all references now. Return the collector's old network ID
     // for later publication only if the item was still visible.
     using Removal = std::pair<net::ConnId, std::int32_t>;
@@ -162,7 +162,7 @@ private:
     void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
                  net::Outbox& out, bool born = false, const contracts::Vec3* mate = nullptr,
                  std::vector<BirthUpdate>* family = nullptr, bool defer_updates = false,
-                 const Shooter& shooter = {});
+                 const Shooter& shooter = {}, float first_head = 0);
 
     // A tracked shot has one update interval shared by all viewers. Keep
     // each viewer's last transmitted velocity and flags separately.
@@ -233,7 +233,7 @@ private:
     std::vector<AnimalUpdate> animal_updates_;
     std::map<Target, contracts::Tick> splash_updates_;
     struct FireUpdate { contracts::Tick tick; bool previous; };
-    std::map<Target, FireUpdate> cauldron_updates_;
+    std::map<Target, FireUpdate> fire_updates_;
     std::optional<contracts::Tick> published_;
 };
 

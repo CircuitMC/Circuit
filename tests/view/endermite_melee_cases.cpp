@@ -266,5 +266,59 @@ CIRCUIT_TEST("endermite attacks distinguish shield contact, player injury and a 
         }
     }
 }
+
+CIRCUIT_TEST("animal effect profile shows a weakened endermite swing without a player damage packet") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto scene = mite_scene(version, {.5, 0, 1.3});
+        auto& inv = scene.players.emplace_back();
+        inv.player = player;
+        auto& avatar = inv.avatar.emplace();
+        avatar.position = spawn;
+        avatar.game_mode = 0;
+        auto& mob = scene.level(level).entities.front();
+        mob.own_random = 0;
+        mob.endermite().activity.target = player;
+        mob.endermite().activity.attack_delay = 2;
+        require(mob.set_splash_effects({{17, {{0, 200}}}}), "Weakness I");
+        MiteFight h(version, scene);
+        for (bool self : {true, false}) h.observe(self, {});
+        h.tick({PlayerMove{player, spawn, 0, 0, true}});
+        const auto& events = h.engine->events();
+        const auto found = std::ranges::find(events, TraceKind::endermite_attack, &TraceRecord::kind);
+        require(found != events.end() && !found->b && !found->c &&
+                std::ranges::find(events, TraceKind::player_hurt, &TraceRecord::kind) == events.end(),
+                "the swing needs no synthetic victim");
+        const std::vector types{h.packet("animate"), h.packet("damage_event"), h.packet("hurt_animation"),
+                                h.packet("player_combat_enter"), h.packet("set_health")};
+        for (bool self : {true, false}) {
+            const auto packets = h.observe(self, types);
+            require(packets.size() == 1 && packets.front() == h.wire.animate(h.number, 0), "only the attacker swings for both listeners");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal effect profile announces a resisted melee contact to the player and witness") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto scene = mite_scene(version);
+        require(scene.level(level).entities.front().set_splash_effects({{10, {{4, 600}}}}), "complete resistance");
+        MiteFight h(version, scene);
+        const int attacker = h.sessions.find(h.id)->number;
+        const auto weapon = items::by_name("minecraft:wooden_sword").value();
+        h.tick({SetPlayerSlot{player, hotbar_first, {weapon, 1}}});
+        for (bool self : {true, false}) h.observe(self, {});
+        h.tick({PlayerAttackAnimal{player, {1}, 30}});
+        const auto& events = h.engine->events();
+        const auto hit = std::ranges::find(events, TraceKind::endermite_hurt, &TraceRecord::kind);
+        require(hit != events.end() && events.end() - hit >= 3 && hit[2].kind == TraceKind::animal_strike_motion &&
+                (hit->c & strike::resisted) && (hit->c & strike::fresh) && (hit->c & strike::hit) &&
+                !(hit->c >> 32) && h.engine->dump().level(level).entities.front().endermite().health == 8,
+                "a hit with no health loss still imparts motion but never sends damage particles");
+        const auto wound = h.wire.damage_event(h.number, 34, attacker, attacker);
+        for (bool self : {true, false}) {
+            const auto frames = h.observe(self, {h.packet("damage_event"), h.packet("entity_event")});
+            require(frames.size() == 1 && frames.front() == wound, "both viewers see the same single damage source");
+        }
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

@@ -288,10 +288,10 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (inserted) it->second.viewers = old({e.dimension, chunk_of(e.pos)});
             it->second.event = i;
         };
-        // Only 772 can replace a configured cage without a block change.
-        // A countdown later in the same tick can exactly restore the
-        // previous delay. Inspect the command prefix even with no net delta.
-        if (spawners && bundle_.protocol == 772) {
+        // Eggs reselect a configured cage on both versions. Only 772 can
+        // also replace it by command. A countdown in the same tick can
+        // restore the previous delay, so inspect even unchanged cells.
+        if (spawners) {
             for (std::size_t i = 0; i < events.size() && events[i].key.phase == Phase::commands; ++i) {
                 const auto& e = events[i];
                 if (e.kind == TraceKind::spawner_reset && e.b == 2) remember(i);
@@ -887,6 +887,8 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (avatars()) follow(engine, out);
     }
     for (auto& [id, c] : clients_) {
+        if ((advanced || paused) && c.avatar && std::exchange(c.avatar->instrument_dirty, false) && !advanced)
+            frozen_instrument(players_.at(id), *c.avatar, out);
         // A normal sequence acknowledges earlier actions in this publication.
         // Keep existing per-action replies for earlier rules and recordings.
         auto receipts = std::span<const std::int32_t>{c.acknowledgements};
@@ -898,8 +900,12 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         c.acknowledgements.clear();
         // A frozen world still runs player updates. Count the launch
         // itself. Report expiry after any acknowledgements on this turn.
-        if ((advanced || paused) && c.avatar && c.avatar->pearl_wait && !--c.avatar->pearl_wait)
-            out.send(id, wire_.cooldown("minecraft:ender_pearl", 0));
+        if ((advanced || paused) && c.avatar) {
+            auto& a = *c.avatar;
+            if (a.use && a.use->instrument() && a.use->left > 0 && !--a.use->left)
+                stop_instrument(players_.at(id), true, out);
+            a.cooldowns.advance(id, wire_, out);
+        }
         if ((advanced || paused) && c.avatar)
             if (const auto duration = c.avatar->combat.advance()) out.send(id, wire_.combat_end(*duration));
         if (avatars()) avatar_finish(players_.at(id), out);
