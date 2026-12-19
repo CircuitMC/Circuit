@@ -112,5 +112,36 @@ CIRCUIT_TEST("endermite projectile feedback tracks source, guarded arrows, flame
             }
         }
 }
+
+CIRCUIT_TEST("animal effect profile distinguishes a fully resisted arrow from a snowball on an endermite") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (const bool snow : {false, true}) {
+        auto state = range(version, snow ? Contact::snow : Contact::arrow);
+        require(state.level(level).entities.front().set_splash_effects({{10, {{4, 600}}}}), "complete resistance");
+        Host h(version, portal_rules, &state, 1, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        const auto adds = h.selected({h.packet("add_entity")});
+        std::array<int, 3> ids{};
+        for (const auto& frame : adds) {
+            auto fields = protocol::open_packet(frame)->fields;
+            const auto id = fields.varint().value();
+            const auto uuid = fields.uuid().value();
+            require(uuid.high == 99 && uuid.low && uuid.low < ids.size(), "one of the two spawned actors");
+            ids[uuid.low] = id;
+        }
+        require(ids[1] && ids[2], "both identities are visible before contact");
+        const auto owner = h.sessions.find(h.id)->number;
+        h.tick();
+        const auto& events = h.engine->events();
+        const auto hit = std::ranges::find(events, TraceKind::animal_arrow_sound, &TraceRecord::kind);
+        require(hit != events.end() && events.end() - hit >= 3 && hit[2].kind == TraceKind::endermite_projectile_hurt &&
+                hit[2].b == 8 && hit[2].c == 8 && bool(hit->c & animal_arrow_event::resisted) == !snow,
+                "a resisted arrow carries a flag and a snowball retains its existing zero-loss payload");
+        const auto packets = h.selected({h.packet("damage_event"), h.packet("entity_event")});
+        require(std::ranges::count(packets, h.wire.damage_event(ids[1], snow ? 43 : 0, owner, ids[2])) == 1 &&
+                std::ranges::count(packets, h.wire.entity_event(ids[2], 3)) == snow,
+                "only the thrown object bursts");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

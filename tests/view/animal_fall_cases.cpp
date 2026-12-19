@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../oracle/oracle_engine.hpp"
+#include <circuit/contracts/animal_health.hpp>
 #include <algorithm>
 
 namespace circuit::test::avatar {
@@ -35,6 +36,18 @@ struct Fall : Host {
         const auto adds = selected({packet("add_entity")});
         require(adds.size() == 1, "one tracked animal");
         animal = protocol::open_packet(adds[0])->fields.varint().value();
+    }
+
+    void tick() {
+        // A slow reference lighting pass must not expire the witness
+        // between two consecutive world ticks.
+        const auto now = view::Sessions::Clock::time_point{} + std::chrono::milliseconds(50 * engine->time());
+        sessions.process(network, out, *engine, {}, now);
+        sessions.prepare_tick(*engine);
+        engine->advance(queue.drain());
+        sessions.publish(*engine, out);
+        out.flush();
+        require(!network.delivered(id).kicked, "the witness remains connected during the fall");
     }
 
     std::vector<Bytes> frames() {
@@ -176,5 +189,26 @@ CIRCUIT_TEST("landing dust uses the original support, pre-contact distance and a
     }
 }
 
+
+CIRCUIT_TEST("animal effect profile marks a fully resisted landing with the exact amplifier") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (const int amp : {4, 255}) {
+        auto state = ledge(version, EntityKind::cow, 4, false);
+        require(state.level(level).entities.front().set_splash_effects({{10, {{amp, 60}}}}),
+                "apply complete resistance before a four block fall");
+        Fall h(version, state, amp == 4 ? runtime::strict_engine_factory() : oracle::oracle_engine_factory());
+        for (int t = 3; t <= 10; ++t) h.tick();
+        (void)h.frames();
+        h.tick();
+        const auto& events = h.engine->events();
+        const auto hit = std::ranges::find(events, TraceKind::animal_fall_hurt, &TraceRecord::kind);
+        require(hit != events.end() && hit->c == 10 &&
+                hit->b == encode_resisted_fall(10, static_cast<std::uint8_t>(amp)) &&
+                h.engine->dump().level(level).entities.front().animal_health() == 10,
+                "an accepted landing records the active amplifier and cannot lower health");
+        const auto frames = h.frames();
+        require(std::ranges::count(frames, h.wire.damage_event(h.animal, 10)) == 1,
+                "the fall still has a single visible source");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

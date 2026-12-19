@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "../server/wire.hpp"
+#include "item_cooldown.hpp"
+#include <circuit/gameplay/item_ids.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <bitset>
@@ -25,6 +27,9 @@ struct AvatarView {
         std::int32_t ticks, left;
         bool shield, with_components{};
         std::optional<std::uint64_t> admission{};
+        [[nodiscard]] bool instrument() const noexcept {
+            return stack.item == gameplay::items::spyglass || stack.item == gameplay::items::goat_horn;
+        }
     };
     std::vector<contracts::PlayerEffect> effect_commands;
     std::vector<protocol::Bytes> effect_feedback, kill_feedback, beacon_sounds;
@@ -87,15 +92,24 @@ struct AvatarView {
         EffectMask splash;
         std::uint16_t ordered_breaks{}; // Hotbar or offhand breaks published by the action.
         bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{}, relocated{}, pearled{};
-        bool cauldron_extinguished{};
+        bool extinguish_feedback{};
     } events;
     bool returning{}, hold_health{}, pending_death{};
     std::uint8_t dead_ticks{}, worn_slots{};
     std::int32_t charge{};
-    std::int32_t shield_wait{}, fruit_wait{}, pearl_wait{};
-    // Reserve both hands until the command verdict. Only a committed
-    // throw starts a cooldown, and neither state survives disconnect.
-    std::optional<std::uint64_t> pending_pearl;
+    std::int32_t shield_wait{}, fruit_wait{}; // Legacy player rules.
+    ItemCooldowns cooldowns;
+    std::optional<ItemCooldown> fruit_cooldown;
+    [[nodiscard]] bool cooling(const contracts::ItemStack& stack) const {
+        return cooldowns.blocks(stack) || (fruit_cooldown && fruit_cooldown->ticks > 0 &&
+                                            fruit_cooldown->group == ItemCooldown::key(stack));
+    }
+    bool instrument_dirty{};
+    void cancel_instrument() {
+        released = use->slot == contracts::offhand_slot ? 2 : 0;
+        instrument_dirty = true;
+        use.reset();
+    }
     bool flying{};
     struct Flight {
         // Applied client moves between simulation publications.

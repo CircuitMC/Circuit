@@ -826,7 +826,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             const auto sound = wire_.player_sound(server::Wire::PlayerSound::chorus_teleport, *from, 1, 1,
                                                    static_cast<std::int64_t>(sound_seed_++));
             out.send(nearby(*from, 16, p.dimension), out.share(sound));
-            out.send(id, wire_.cooldown("minecraft:chorus_fruit", c.avatar->fruit_wait));
+            if (auto timer = std::exchange(c.avatar->fruit_cooldown, {}))
+                c.avatar->cooldowns.start(id, std::move(*timer), wire_, out);
+            else if (c.avatar->fruit_wait) out.send(id, wire_.cooldown("minecraft:chorus_fruit", c.avatar->fruit_wait));
         }
         for (const auto& packet : c.avatar->respawn_data) out.send(id, packet);
         c.avatar->respawn_data.clear();

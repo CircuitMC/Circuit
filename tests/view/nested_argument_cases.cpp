@@ -141,6 +141,29 @@ CIRCUIT_TEST("nested argument filters compare defaults, removals and registry ho
     }
 }
 
+CIRCUIT_TEST("nested instrument predicates bind their registry and preserve removed and grouped cooldowns") {
+    for (int version : {769, 772}) {
+        const Nested arg(version);
+        const std::string fields =
+            R"([bundle_contents=[{id:goat_horn,components:{instrument:sing_goat_horn,use_cooldown:{seconds:1,cooldown_group:group}}},)"
+            R"({id:ender_pearl,components:{"!use_cooldown":{}}},{id:wind_charge,components:{use_cooldown:{seconds:0.5f}}}]])";
+        const auto stack = arg.parse("bundle" + fields);
+        const auto components = arg.fields(stack);
+        const auto& list = field(components, "minecraft:bundle_contents").items();
+        const auto& horn = field(list.at(0), "components");
+        require(field(horn, "minecraft:instrument") == Tag::string("minecraft:sing_goat_horn") &&
+                field(field(horn, "minecraft:use_cooldown"), "cooldown_group") == Tag::string("minecraft:group") &&
+                field(field(list.at(1), "components"), "!minecraft:use_cooldown") == Tag::compound() &&
+                !list.at(2).find("components"), "canonical nested additions and removal");
+        const auto predicate = arg.predicate("*" + fields);
+        require(predicate.bind(nullptr, &arg.context).value().matches(stack), "exact stack match");
+        auto changed = arg.context;
+        changed.id_of = [](std::string_view, std::string_view) { return std::optional<std::uint32_t>{0}; };
+        require(!predicate.bind(nullptr, &changed) && !predicate.bind(nullptr, nullptr),
+                "never silently rebind the same instrument name to a different registry id");
+    }
+}
+
 CIRCUIT_TEST("custom data arguments retain finite scalars and distinguish legacy numeric arrays from modern lists") {
     for (int version : {769, 772}) {
         const Nested arg(version);

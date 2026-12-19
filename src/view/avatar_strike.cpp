@@ -76,10 +76,15 @@ void Sessions::avatar_strike(std::span<const TraceRecord>& group, net::Outbox& o
     if (blocked) {
         if (disabled) {
             auto& a = AvatarView::of(clients_.at(victim.id).avatar);
-            a.shield_wait = 100;
+            if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
+                auto group = a.use && a.use->shield ? ItemCooldown::key(a.use->stack) : std::string("minecraft:shield");
+                a.cooldowns.start(victim.id, {std::move(group), 100}, wire_, out);
+            } else {
+                a.shield_wait = 100;
+                out.send(victim.id, wire_.cooldown("minecraft:shield", 100));
+            }
             a.use.reset();
             a.released = a.data.living = a.data.living.value_or(0) & 2;
-            out.send(victim.id, wire_.cooldown("minecraft:shield", 100));
         }
         if (bundle_.protocol >= 772) {
             sound(victim, disabled ? Sound::shield_break : Sound::shield_block, true, disabled ? 0.8f : 1);

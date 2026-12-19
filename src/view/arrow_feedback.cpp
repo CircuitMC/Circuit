@@ -74,7 +74,7 @@ void Sessions::animal_arrow_feedback(std::span<const TraceRecord> group, const E
     };
     const bool mite = species == AnimalSpecies{};
     if (key.phase != Phase::entities || !location.a || (mite ? young : species < AnimalSpecies::chicken) ||
-        species > AnimalSpecies::pig || (flags >> 13U) || group.size() < 2 || !adjacent(group[1]) ||
+        species > AnimalSpecies::pig || group.size() < 2 || !adjacent(group[1]) ||
         !animal_arrow_event::valid_source(group[1].kind, flags))
         throw std::logic_error("invalid animal injury origin");
     const bool splash = group[1].kind == player_splash_source;
@@ -84,11 +84,13 @@ void Sessions::animal_arrow_feedback(std::span<const TraceRecord> group, const E
                     mite ? group[2].kind != endermite_projectile_hurt :
                            group[2].kind != animal_arrow_hurt && group[2].kind != animal_snowball_hit)))
         throw std::logic_error("invalid animal projectile source");
-    // An endermite has a single projectile record. Only a zero-loss
-    // contact may be followed by a snowball, egg or pearl impact.
-    const bool thrown = direct && !splash && (mite ? group[2].b == group[2].c : group[2].kind == animal_snowball_hit);
+    // A resisted arrow and a thrown egg can both leave health
+    // unchanged. Only the thrown contact has a separate impact tail.
+    const bool resisted = flags & animal_arrow_event::resisted;
+    const bool thrown = direct && !splash &&
+        (mite ? !resisted && group[2].b == group[2].c : group[2].kind == animal_snowball_hit);
     if (thrown) {
-        if (guarded || death || group.size() < 4 || !adjacent(group[3]))
+        if (resisted || guarded || death || group.size() < 4 || !adjacent(group[3]))
             throw std::logic_error("invalid projectile contact");
         const auto tail = group.subspan(3);
         const auto& hit = tail.front().kind == egg_hatched ? tail[hatch_impact(tail, bundle_.protocol)] : tail.front();
@@ -101,7 +103,8 @@ void Sessions::animal_arrow_feedback(std::span<const TraceRecord> group, const E
     const auto before = read_animal_health(wound.c);
     const auto after = read_animal_health(wound.b);
     if (wound.a != location.a || wound.pos != location.pos || (!direct && key.root != wound.a) ||
-        !before || !after || (thrown ? *after != *before : *after >= *before) || death != (*after == 0))
+        !before || !after || !*before || (thrown || resisted ? *after != *before : *after >= *before) ||
+        death != (*after == 0))
         throw std::logic_error("invalid arrow wound");
     const auto name = splash ? "minecraft:indirect_magic" : thrown ? "minecraft:thrown" : direct ? "minecraft:arrow" :
         wound.kind == animal_lava_hurt ? "minecraft:lava" :
@@ -128,7 +131,7 @@ std::uint64_t sound_random(std::uint64_t& state) {
     return n ^ (n >> 31);
 }
 
-float pain_pitch(std::uint64_t& state, bool young = false) {
+float animal_pitch(std::uint64_t& state, bool young = false) {
     const auto bits = sound_random(state);
     const auto high = static_cast<float>(bits >> 40) * 0x1p-24F;
     const auto low = static_cast<float>(bits & 0xffffffU) * 0x1p-24F;
@@ -136,13 +139,22 @@ float pain_pitch(std::uint64_t& state, bool young = false) {
 }
 } // namespace
 
+void Sessions::spawn_egg_call_sound(std::optional<AnimalSpecies> animal, Vec3 at, DimensionId level, net::Outbox& out) {
+    const auto audience = nearby(at, 16, level);
+    if (audience.empty()) return;
+    const auto pitch = animal_pitch(animal_sound_state_);
+    const auto seed = std::bit_cast<std::int64_t>(sound_random(animal_sound_state_));
+    const auto fixed = [](double value) { return static_cast<std::int32_t>(value * 8); };
+    out.send(audience, out.share(wire_.spawn_egg_sound(animal, fixed(at.x), fixed(at.y), fixed(at.z), pitch, seed)));
+}
+
 void Sessions::animal_pain(AnimalSpecies species, bool death, bool young, Vec3 at, DimensionId level, net::Outbox& out) {
     auto audience = nearby(at, 16, level);
     if (audience.empty()) return;
     const auto x = static_cast<std::int32_t>(at.x * 8);
     const auto y = static_cast<std::int32_t>(at.y * 8);
     const auto z = static_cast<std::int32_t>(at.z * 8);
-    const auto pitch = pain_pitch(animal_sound_state_, young);
+    const auto pitch = animal_pitch(animal_sound_state_, young);
     const auto seed = std::bit_cast<std::int64_t>(sound_random(animal_sound_state_));
     // Only a validated endermite strike has no livestock species.
     const auto sound = species == AnimalSpecies{} ? wire_.endermite_hurt_sound(death, x, y, z, pitch, seed)
@@ -163,6 +175,12 @@ void Sessions::direct_hit(const runtime::Engine& engine, std::span<const TraceRe
     };
     const bool mite = source.kind == endermite_attack;
     const bool splash = source.kind == player_splash_source;
+    if (mite && !source.b && !source.c) {
+        if (!source.a || source.key.phase != Phase::entities || source.key.root != source.a)
+            throw std::logic_error("inconsistent endermite swing");
+        view_.animal_animation({source.dimension, {source.a}}, 0, out);
+        return;
+    }
     if (!mite && group.size() > 1) {
         const auto kind = group[1].kind;
         if (splash ? kind == animal_splash_hurt :
@@ -205,7 +223,7 @@ void Sessions::direct_hit(const runtime::Engine& engine, std::span<const TraceRe
         auto listeners = nearby(victim.position, 16, level_id);
         if (!self) std::erase(listeners, victim.id);
         if (listeners.empty()) return;
-        const auto pitch = mite || splash ? pain_pitch(animal_sound_state_) : 1.f;
+        const auto pitch = mite || splash ? animal_pitch(animal_sound_state_) : 1.f;
         out.send(listeners, out.share(wire_.player_sound(kind, victim.position, 1, pitch, static_cast<std::int64_t>(sound_seed_++))));
     };
     auto& view = AvatarView::of(clients_.at(victim.id).avatar);

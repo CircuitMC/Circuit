@@ -9,9 +9,11 @@
 #include "avatar.hpp"
 #include <circuit/contracts/animal_health.hpp>
 #include <circuit/contracts/cauldron_contact.hpp>
+#include <circuit/contracts/splash_extinguish.hpp>
 #include <circuit/contracts/container_use.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/contracts/equippable.hpp>
+#include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/throwable.hpp>
 #include <circuit/gameplay/wool.hpp>
@@ -19,6 +21,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 #include <utility>
 
@@ -83,7 +86,7 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
 }
 
 void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born,
-                          std::vector<BirthUpdate>* family, const Entity* reward, const Shooter& shooter) {
+                          std::vector<BirthUpdate>* family, const Entity* reward, const Shooter& shooter, float first_head) {
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
         auto& observer = observers_.at(slot(id));
         if (!in_range(observer.camera, entity)) continue;
@@ -97,7 +100,7 @@ void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outb
             if (fresh) subscribers_[{dimension, reward->id}].insert(id);
             display(observer, orb->second, *reward, out, true, nullptr, family);
         }
-        display(observer, it->second, entity, out, born, nullptr, family, false, shooter);
+        display(observer, it->second, entity, out, born, nullptr, family, false, shooter, first_head);
     }
 }
 
@@ -254,11 +257,19 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     struct HandAction {
         ConnId id;
         std::uint8_t slot;
-        bool dropped, pearl, using_other_hand;
+        bool dropped, using_other_hand;
+        std::optional<ItemCooldown> cooldown;
     };
     std::optional<HandAction> hand;
+    std::optional<std::pair<ConnId, ItemCooldown>> shot_timer;
     std::size_t receipt_end{};
-    const auto equipment_receipt = [&](ConnId id, Client& client, const AvatarView::EquipmentUse& use) {
+    const auto start_cooldown = [&](ConnId id, std::optional<ItemCooldown>& timer) {
+        if (!timer) return;
+        clients_.at(id).avatar->cooldowns.start(id, std::move(*timer), wire_, out);
+        timer.reset();
+    };
+    const auto equipment_receipt = [&](ConnId id, Client& client, const AvatarView::EquipmentUse& use,
+                                       std::optional<ItemCooldown>& timer) {
         const auto& p = players_.at(id);
         const auto& item = use.worn();
         const auto component = equippable(item.components);
@@ -267,6 +278,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (!audience.empty())
             send(audience, wire_.equipment_sound(item, p.position, static_cast<std::int64_t>(sound_seed_++)));
 
+        start_cooldown(id, timer);
         // Overflow first spawns the returned item. The ordinary hand
         // reconciliation then supplies the full menu after its bundle.
         if (use.overflow || !client.initialized || client.resync || client.window || !client.dirty.empty() ||
@@ -381,6 +393,15 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         auto remaining = client.items[hand->slot];
         if (remaining.empty()) return false;
         switch (kind) {
+        case TraceKind::entity_spawned: {
+            // Direct source use sends a full hand receipt. An item applied
+            // to a face or a parent keeps the normal slot update instead.
+            const auto group = std::span{events}.subspan(index - 4, 4);
+            const auto egg = gameplay::spawn_egg_kind(remaining.item);
+            if (!egg || !spawn_egg_call(group) || group.front().c != std::to_underlying(*egg) ||
+                group.back().b != event.a || group.back().c != event.b) return false;
+            break;
+        }
         case TraceKind::egg_throw_sound:
             if (!gameplay::throwable_egg(remaining.item, bundle_.protocol)) return false;
             break;
@@ -460,7 +481,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         fatal_impact.reset();
         fatal_mite = false;
     };
-    const bool spawners = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
+    const bool current_projection = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
     const auto release_swings = [&](const TraceRecord& e) {
         // A batch can interleave multiple hits and swings. Only
         // release the swings attached to this complete strike.
@@ -526,6 +547,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             shearing = nullptr;
             clicking.reset();
             hand.reset();
+            shot_timer.reset();
             closing.reset();
             pickup = {};
         }
@@ -542,8 +564,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto& a = action.mapped();
             if (!find(a.id)) break;
             auto& client = clients_.at(a.id);
-            const bool pearl = client.avatar && client.avatar->pending_pearl == e.a;
-            if (pearl) client.avatar->pending_pearl.reset();
+            auto timer = client.avatar ? client.avatar->cooldowns.resolve(e.a) : std::optional<ItemCooldown>{};
+            if (e.kind == command_rejected) timer.reset();
             if (client.pending_wear.through == e.a) client.pending_wear = {};
             if (client.pending_hands && client.pending_hands->through == e.a) {
                 client.pending_hands.reset();
@@ -553,11 +575,15 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (client.avatar && !client.avatar->equipment_uses.empty()) {
                 auto use = client.avatar->equipment_uses.extract(e.a);
                 if (!use.empty() && use.mapped().confirmed && players_.at(a.id).dimension == level &&
-                    equipment_receipt(a.id, client, use.mapped())) {
+                    equipment_receipt(a.id, client, use.mapped(), timer)) {
                     receipt_end = i + 1 + use.mapped().changes.size();
                     break;
                 }
             }
+            if (timer && timer->trigger == ItemCooldown::Trigger::direct &&
+                !(a.hand && current_projection && i + 4 < events.size() &&
+                  spawn_egg_call(std::span{events}.subspan(i + 1, 4))))
+                start_cooldown(a.id, timer);
             if (a.replace_slot) {
                 // Compare against the last visible stack at execution. A frozen
                 // publication before the verdict must not consume this check.
@@ -588,8 +614,12 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 if (a.closing == Action::Closing::empty_cursor &&
                     (!client.cursor.empty() || client.dirty.contains(player_slots) || client.predictions.contains(player_slots)))
                     client.predictions[player_slots] = server::WireStack{};
+            } else if (timer && timer->trigger == ItemCooldown::Trigger::bow) {
+                // Draw durability and ammunition have their own slot updates.
+                // Only a shot sound completes this use.
+                shot_timer.emplace(a.id, std::move(*timer));
             } else if (a.hand) {
-                hand = HandAction{a.id, *a.hand, a.dropped, pearl, a.using_other_hand};
+                hand = HandAction{a.id, *a.hand, a.dropped, a.using_other_hand, std::move(timer)};
             } else if (a.collected) {
                 client.collected_orb |= a.orb;
                 for (const auto& [id, other] : clients_) {
@@ -634,7 +664,52 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 hatch_end = i + hatch_impact(std::span{events}.subspan(i), bundle_.protocol);
             }
             break;
+        case spawn_egg_sound: case spawn_egg_child: {
+            if (!current_projection) break;
+            if (i < 3 || !spawn_egg_appearance(std::span{events}.subspan(i - 3, 4)))
+                throw std::logic_error("unlinked spawn egg feedback");
+            const auto& spawn = events[i - 3];
+            const auto at = unpack(events[i - 2]);
+            const auto velocity = unpack(events[i - 1]);
+            const auto body = appearance(engine, spawn, at, velocity);
+            if (!body || body->id.value != spawn.a || std::to_underlying(body->kind) != spawn.c ||
+                body->position != at || velocity != Vec3{} || body->velocity != velocity ||
+                !within_border(at) || !bundle_.shape(level).contains_position_y(at.y) || block_of(at) != pos)
+                throw std::logic_error("inconsistent spawn egg appearance");
+            const auto species = gameplay::animal_species(body->kind);
+            const PlayerKey key{e.b, e.c};
+            if (e.kind == spawn_egg_sound) {
+                if (species ? body->animal().timers.age != 0 || !body->animal().activity.walking() :
+                              body->kind != EntityKind::endermite)
+                    throw std::logic_error("unsupported spawn egg call");
+                view_.announce(level, *body, out, true, &family);
+                spawn_egg_call_sound(species, at, level, out);
+                if (hand && hand->cooldown && hand->cooldown->trigger == ItemCooldown::Trigger::direct) {
+                    if (players_.at(hand->id).key() != key) throw std::logic_error("foreign spawn egg timer");
+                    start_cooldown(hand->id, hand->cooldown);
+                }
+                break;
+            }
+            if (!species || body->animal().timers.age >= 0 || body->animal().hatched ||
+                body->animal().activity.origin != gameplay::animal::BreedOrigin::born)
+                throw std::logic_error("unsupported spawn egg child");
+            // The child has zero body yaw. Sample the observed small initial
+            // head offset from a copy of its stream, shared by all observers.
+            auto random = gameplay::LevelRandom::from_state(body->own_random);
+            const auto head = random.next_float() * (2.f * std::numbers::pi_v<float>);
+            view_.announce(level, *body, out, true, &family, nullptr, {}, head);
+            const auto owner = online_.find({key.hi, key.lo});
+            if (owner == online_.end() || players_.at(owner->second).dimension != level) break;
+            const auto id = owner->second;
+            const auto swing = wire_.animate(players_.at(id).number, e.a ? 3 : 0);
+            out.send(id, swing);
+            if (const auto seen = followers_.find(id); seen != followers_.end())
+                for (const auto viewer : seen->second) out.send(viewer, swing);
+            break;
+        }
         case entity_spawned: case entity_loaded: {
+            if (current_projection && i + 3 < events.size() &&
+                spawn_egg_appearance(std::span{events}.subspan(i, 4))) break; // Sent with its feedback.
             if (i + 2 >= events.size() || events[i + 1].kind != entity_spawn_position ||
                 events[i + 2].kind != entity_spawn_velocity || events[i + 1].dimension != level || events[i + 2].dimension != level)
                 throw std::logic_error("incomplete entity spawn");
@@ -722,19 +797,16 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     player_throw(*entity) &&
                     bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
                     view_.announce(level, *entity, out, true, &grants, nullptr, shooter);
-                    if (hand && hand->pearl) {
-                        if (entity->kind != EntityKind::ender_pearl ||
-                            entity->ender_pearl().thrown->owner != players_.at(hand->id).key())
-                            throw std::logic_error("unlinked pearl admission");
-                        auto& avatar = *clients_.at(hand->id).avatar;
-                        avatar.pearl_wait = 20;
-                        out.send(hand->id, wire_.cooldown("minecraft:ender_pearl", avatar.pearl_wait));
-                    }
+                    if (hand && entity->kind == EntityKind::ender_pearl &&
+                        entity->ender_pearl().thrown->owner != players_.at(hand->id).key())
+                        throw std::logic_error("unlinked pearl admission");
+                    if (hand && hand->cooldown && hand->cooldown->trigger == ItemCooldown::Trigger::projectile)
+                        start_cooldown(hand->id, hand->cooldown);
                     break;
                 }
                 // A successful cage attempt emits a spawn triple followed
                 // by its own level event. A reload is never an attempt.
-                if (spawners && e.kind == entity_spawned && e.key.phase == Phase::block_entities &&
+                if (current_projection && e.kind == entity_spawned && e.key.phase == Phase::block_entities &&
                     gameplay::animal_species(entity->kind) && entity->animal().activity.from_spawner()) {
                     auto next = e.key;
                     for (std::size_t j = 1; j <= 3; ++j) {
@@ -804,8 +876,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
             const bool impact = e.kind == animal_fall_hurt;
             const auto before = read_animal_health(e.c);
-            const auto after = read_animal_health(e.b);
-            if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || !before || !after || *after >= *before ||
+            const auto after = impact ? read_fall_health(e.b, e.c) : read_animal_health(e.b);
+            if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || !before || !*before || !after ||
                 (!impact && *after != std::max(0.f, *before - 4.f))) throw std::logic_error("invalid animal injury");
             const auto& registry = config_.data ? config_.data->registries : *server::synced_registries(bundle_.protocol);
             const auto type = server::registry_index(registry, "minecraft:damage_type",
@@ -825,7 +897,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (action == neutral_extinguished || action == hostile_extinguished || action == creature_ignited) {
                 if (e.key.phase != Phase::entities || e.key.root != e.a || !e.a || e.b)
                     throw std::logic_error("invalid animal cauldron contact");
-                view_.cauldron_fire({level, {e.a}}, e.key.tick, action != creature_ignited);
+                view_.defer_fire_flag({level, {e.a}}, e.key.tick, action != creature_ignited);
             }
             if (action != item_destroyed) break;
             // An ambient burn follows the item's removal. It is absent
@@ -942,7 +1014,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             view_.stack({level, {e.a}}, e.c, out);
             break;
         case spawner_reset: {
-            if (!spawners) break;
+            if (!current_projection) break;
             if (e.a != 1 || e.c || (e.b == 0 ? e.key.phase != Phase::block_entities :
                 e.b == 1 ? e.key.phase != Phase::block_events : e.b != 2 || e.key.phase != Phase::commands))
                 throw std::logic_error("misplaced spawner action");
@@ -1109,6 +1181,32 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             }
             break;
         }
+        case splash_extinguished: {
+            if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) break;
+            using Subject = splash_extinguish::Subject;
+            using Category = server::Wire::SoundCategory;
+            const auto subject = splash_extinguish::subject(e);
+            if (e.key.phase != Phase::entities || !e.key.root || subject == Subject{})
+                throw std::logic_error("invalid splash quench");
+            if (subject != Subject::player) {
+                view_.defer_fire_flag({level, {e.a}}, e.key.tick, true);
+                if (bundle_.protocol == 769) break;
+            }
+            const auto at = splash_extinguish::origin(e);
+            auto listeners = nearby(at, 16, level);
+            if (bundle_.protocol == 769) {
+                if (auto who = online_.find({e.a, e.b}); who != online_.end()) std::erase(listeners, who->second);
+            }
+            if (listeners.empty()) break;
+            const auto category = subject == Subject::player ? Category::player :
+                                  subject == Subject::hostile ? Category::hostile : Category::neutral;
+            const auto seed = static_cast<std::int64_t>(sound_seed_++);
+            gameplay::LevelRandom draw(seed);
+            const float first = draw.next_float();
+            const float pitch = 1.6f + (first - draw.next_float()) * .4f;
+            send(listeners, wire_.player_sound(server::Wire::PlayerSound::extinguish_fire, at, .7f, pitch, seed, category));
+            break;
+        }
         case splash_hit:
             if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
                 if (e.key.phase != Phase::entities || !e.a || e.a != e.key.root || (e.b != 2002 && e.b != 2007) ||
@@ -1168,7 +1266,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 break;
             }
             send(listeners, wire_.arrow_sound(hit, x, y, z, pitch, static_cast<std::int64_t>(sound_seed_++)));
-            if (!hit) view_.finish_shot({level, {e.a}}, out);
+            if (!hit) {
+                if (shot_timer) {
+                    const auto id = shot_timer->first;
+                    clients_.at(id).avatar->cooldowns.start(id, std::move(shot_timer->second), wire_, out);
+                    shot_timer.reset();
+                }
+                view_.finish_shot({level, {e.a}}, out);
+            }
             break;
         }
         case sound_played: {

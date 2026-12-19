@@ -73,18 +73,28 @@ void Sessions::relocate(const Player& p, std::optional<ChunkKey> next) {
 
 std::vector<ConnId> Sessions::nearby(Vec3 center, double distance, DimensionId dimension) const {
     std::vector<ConnId> result;
+    if (!std::isfinite(distance)) return result;
+    distance = std::abs(distance);
+    const auto collect = [&](const auto& bucket) {
+        for (auto id : bucket) {
+            const auto pos = players_.at(id).position;
+            const double dx = pos.x - center.x, dy = pos.y - center.y, dz = pos.z - center.z;
+            if (dx * dx + dy * dy + dz * dz < distance * distance) result.push_back(id);
+        }
+    };
+    // An inline holder may specify an arbitrarily large finite range.
+    // Bound the scan by the number of active camera columns.
+    if (distance > 256.) {
+        for (const auto& [chunk, bucket] : cameras_)
+            if (chunk.dimension == dimension) collect(bucket);
+        return result;
+    }
     const auto origin = chunk_of(block_of({center.x, 0, center.z}));
     const int radius = static_cast<int>(std::ceil(distance / 16.0));
     for (int x = origin.x - radius; x <= origin.x + radius; ++x) {
         auto it = cameras_.lower_bound({dimension, {x, origin.z - radius}});
         const ChunkKey limit{dimension, {x, origin.z + radius}};
-        for (; it != cameras_.end() && it->first <= limit; ++it) {
-            for (auto id : it->second) {
-                const auto pos = players_.at(id).position;
-                const double dx = pos.x - center.x, dy = pos.y - center.y, dz = pos.z - center.z;
-                if (dx * dx + dy * dy + dz * dz < distance * distance) result.push_back(id);
-            }
-        }
+        for (; it != cameras_.end() && it->first <= limit; ++it) collect(it->second);
     }
     return result;
 }
@@ -307,7 +317,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     const auto cancel_draw = [&](bool both_hands) {
         if (!client.avatar || !client.avatar->use) return;
         auto& use = client.avatar->use;
-        if (use->stack.item == gameplay::items::bow && (both_hands || use->slot != offhand_slot)) use.reset();
+        if (!both_hands && use->slot == offhand_slot) return;
+        if (use->instrument()) client.avatar->cancel_instrument();
+        else if (use->stack.item == gameplay::items::bow) use.reset();
     };
     // Never use a proposed position for a reach check. If the move changes
     // the player's origin, leave the prediction to the correction path until
@@ -496,6 +508,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
                           cursor(use->cursor_y), cursor(use->cursor_z), yaw};
+        if (client.avatar && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+            command.cooling = client.avatar->cooling(client.tool(command.slot));
         if (!avatars())
             client.hit = Client::Hit{engine.time(), command.slot, client.items[command.slot].item,
                                      {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
@@ -521,6 +535,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             // The block packet cannot supply a target for a later use. The
             // current world, pose and held item are resolved in admission order.
             const auto admission = commands_.next_admission();
+            if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
+                AvatarView::of(client.avatar).cooldowns.reserve(admission, client.tool(slot), ItemCooldown::Trigger::direct);
             admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, creative ? 5.0 : 4.5, !creative, {}, true},
                   std::move(action));
             const auto* data = config_.data ? config_.data->game.get() : nullptr;

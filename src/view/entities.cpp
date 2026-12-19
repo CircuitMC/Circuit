@@ -520,11 +520,11 @@ void EntityView::finish_shot(Target target, net::Outbox& out) const {
     }
 }
 
-void EntityView::cauldron_fire(Target target, contracts::Tick tick, bool previously_burning) {
+void EntityView::defer_fire_flag(Target target, contracts::Tick tick, bool previously_burning) {
     // The tracked fire bit belongs to the start of this body turn.
     // Multiple contacts in one turn must retain the original state.
     if (subscribers_.contains(target)) {
-        auto [it, fresh] = cauldron_updates_.try_emplace(target, tick, previously_burning);
+        auto [it, fresh] = fire_updates_.try_emplace(target, tick, previously_burning);
         if (!fresh && it->second.tick != tick) it->second = {tick, previously_burning};
     }
 }
@@ -575,10 +575,10 @@ void EntityView::display_endermite(Observer& observer, Candidate& c, const Entit
     if (c.wound) {
         auto& seen = *c.wound;
         if (seen.count != count) living.arrows = seen.count = count;
-        const auto pot = cauldron_updates_.find(target);
+        const auto pot = fire_updates_.find(target);
         // A fresh arrow can light a body after its turn. A longer
         // fire or another arrow while burning must not clear the flag.
-        const bool burning = c.visible && pot != cauldron_updates_.end() ? pot->second.previous :
+        const bool burning = c.visible && pot != fire_updates_.end() ? pot->second.previous :
                              fire == 100 ? bool(seen.flags & 1) : fire != 0;
         if (!c.visible || (seen.refresh_effects || (!seen.direct && !splash_updates_.contains(target))))
             seen.track_effects(effects, burning, living);
@@ -660,7 +660,7 @@ void EntityView::display_endermite(Observer& observer, Candidate& c, const Entit
 
 void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net::Outbox& out,
                          bool born, const Vec3* mate, std::vector<BirthUpdate>* family, bool defer_updates,
-                         const Shooter& shooter) {
+                         const Shooter& shooter, float first_head) {
     if (portal_view_) {
         if (e.kind == EntityKind::endermite) return display_endermite(observer, c, e, out, born, family);
         if (const auto* shot = player_throw(e))
@@ -674,7 +674,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const auto species = gameplay::animal_species(e.kind);
     // The integer injury field can represent several distinct health values.
     // Compare precisely what is sent to observers, including tiny positive HP.
-    const auto attributes = portal_view_ && species ? Motion::read(e.animal_effects()) : Motion{};
+    const auto attributes = portal_view_ && species
+        ? Motion::read(e.animal_effects(), e.animal_effect_profile().detached) : Motion{};
     const auto health = !species ? 0.f : portal_view_ ? e.animal_health() : animal_defaults(*species).health;
     const bool hurt = !spawn && species && c.animal_health != health;
     const bool notified = c.wound && c.wound->hit;
@@ -763,11 +764,12 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             if (moving) {
                 const auto& brain = e.animal().activity;
                 c.walk = std::make_unique<Walk>(e.velocity, brain.yaw, look_at_mate(brain, e.position, mate, {}), 0.f, e.last_tick);
+                if (!walking && first_head) c.walk->head = first_head;
             }
             const bool hatched = portal_view_ && e.kind == EntityKind::chicken && e.animal().hatched;
             const auto yaw = walking ? c.walk->yaw : hatched ? e.animal().activity.yaw : 0.f;
             out.send(to, wire_.spawn_entity(c.number, display_uuid(e), type, e.position, 0,
-                                            yaw, walking ? c.walk->head : 0, data, e.velocity));
+                                            yaw, walking ? c.walk->head : first_head, data, e.velocity));
         }
         observer.visible.emplace(c.number, e.id);
         c.visible = true;
@@ -795,6 +797,11 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             if (packed_angle(head) != packed_angle(walk.head))
                 out.send(to, wire_.head_rotation(c.number, head));
             walk.head = head;
+            walk.tick = e.last_tick;
+        } else if (!walking && !e.animal().hatched && e.last_tick != walk.tick && walk.head) {
+            // The initial head offset of an egg child clears on its first turn.
+            if (packed_angle(walk.head)) out.send(to, wire_.head_rotation(c.number, 0));
+            walk.head = 0;
             walk.tick = e.last_tick;
         }
     } else if (!displaced && (e.position != c.position || e.on_ground != c.grounded)) {
@@ -854,8 +861,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 // following animal turn. New subscriptions see the live state.
                 const Target actor{observer.camera.dimension, e.id};
                 if (spawn || seen.refresh_effects || (!direct && !splash_updates_.contains(actor))) {
-                    const auto pot = cauldron_updates_.find(actor);
-                    const auto burning = !spawn && pot != cauldron_updates_.end() ?
+                    const auto pot = fire_updates_.find(actor);
+                    const auto burning = !spawn && pot != fire_updates_.end() ?
                         pot->second.previous : state.timers.arrow_fire != 0;
                     seen.track_effects(effects, burning, changes);
                 }
@@ -1029,13 +1036,13 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
     if (observers_.empty()) {
         animal_updates_.clear();
         splash_updates_.clear();
-        cauldron_updates_.clear();
+        fire_updates_.clear();
         initial_speeds_.clear();
         published_ = engine.time();
         return;
     }
     auto& pending = changes.introduced;
-    std::erase_if(cauldron_updates_, [&](const auto& change) {
+    std::erase_if(fire_updates_, [&](const auto& change) {
         const auto& [target, fire] = change;
         if (fire.tick >= engine.time()) return false;
         if (const auto audience = subscribers_.find(target); audience != subscribers_.end()) {

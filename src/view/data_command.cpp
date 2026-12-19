@@ -8,6 +8,7 @@
 #include "../server/container_command.hpp"
 #include "../server/item_argument.hpp"
 #include "../server/item_predicate.hpp"
+#include "../server/storage_order.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <charconv>
 #include <cmath>
@@ -56,6 +57,9 @@ struct SavedItems {
         auto patch = server::item_components(item, tables, wire.components(), wire.component_context());
         if (!patch) return {};
         const bool custom = !patch->keys().empty();
+        // Both releases build the outer component map in a fresh compound.
+        // A legacy copy's smaller table would put cooldown before instrument.
+        if (custom) *patch = server::storage_order(*patch, false, false);
         auto t = Tag::compound();
         // A 769 slotted entry uses a different field order from the bare
         // selected item. In 772 both put the component patch first.
@@ -237,13 +241,13 @@ bool simple(std::string_view name) {
                                == std::string_view::npos;
 }
 
-// Match a field path and at most one list or position selector. Missing
+// Match a field path and list or position selectors. Missing
 // fields prune that branch before checking whether the result is unique.
 struct Selection {
     std::vector<const Tag*> matches;
     std::vector<Tag> position;
     std::string_view missing{};
-    bool select(const Tag& root, std::string_view path, bool player) {
+    bool select(const Tag& root, std::string_view path, bool player, bool stacks, bool modern) {
         matches.push_back(&root);
         const auto original = path;
         const auto checkpoint = [&] {
@@ -251,7 +255,7 @@ struct Selection {
                 missing = original.substr(0, original.size() - path.size());
         };
         for (unsigned depth = 0; !path.empty(); ++depth) {
-            if (depth >= 8) return false;
+            if (depth >= (stacks ? 72u : 8u)) return false;
             std::string_view key;
             if (path.front() == '"') {
                 const auto end = path.find('"', 1);
@@ -268,11 +272,12 @@ struct Selection {
             std::erase(matches, nullptr);
             checkpoint();
             if (path.starts_with('[')) {
-                const bool slots = player ? key == "Inventory" || key == "EnderItems" : key == "Items";
+                const bool slots = !depth && (player ? key == "Inventory" || key == "EnderItems" : key == "Items");
                 const bool vector = player && (key == "Pos" || key == "Rotation");
                 const bool location = player && depth == 1 && key == "pos" &&
                     (original.starts_with("respawn.") || original.starts_with("LastDeathLocation."));
-                if (!location && (depth || (!slots && !vector) || matches.size() != 1)) return false;
+                const bool child = stacks && depth && matches.size() == 1 && matches.front()->type() == TagType::list;
+                if (!location && !child && (depth || (!slots && !vector) || matches.size() != 1)) return false;
                 const auto end = path.find(']');
                 if (end == path.npos) return false;
                 auto index = path.substr(1, end - 1);
@@ -284,8 +289,11 @@ struct Selection {
                 }
                 const auto& list = location ? position : matches.front()->items();
                 matches.clear();
+                const auto element = [&](const Tag& item) {
+                    return modern && child ? &server::storage_element(item) : &item;
+                };
                 if (index.empty()) {
-                    for (const Tag& item : list) matches.push_back(&item);
+                    for (const Tag& item : list) matches.push_back(element(item));
                 } else {
                     const bool byte_slot = index.ends_with("b}");
                     const bool slot = index.starts_with("{Slot:") && (byte_slot || (player && index.ends_with('}')));
@@ -303,7 +311,7 @@ struct Selection {
                             if (slots && byte_slot && item.find("Slot")->integer() == n) matches.push_back(&item);
                     } else {
                         if (n < 0) n += static_cast<int>(list.size());
-                        if (n >= 0 && std::cmp_less(n, list.size())) matches.push_back(&list[n]);
+                        if (n >= 0 && std::cmp_less(n, list.size())) matches.push_back(element(list[n]));
                     }
                 }
                 path.remove_prefix(end + 1);
@@ -322,6 +330,8 @@ struct Selection {
 struct Display {
     bool avatar{};
     bool storage{};
+    bool stacks{};
+    bool modern{};
     Tag extra = Tag::list(TagType::compound);
     std::size_t budget = 16384;
     void literal(std::string text) { extra.push(wrap(Tag::string(std::move(text)))); }
@@ -358,7 +368,9 @@ struct Display {
         return true;
     }
     bool append(const Tag& t, unsigned depth = 0) {
-        if (depth > 8 || extra.items().size() >= 2048) return false;
+        // An indexed child adds a list, a row, an item and a component
+        // compound. Allow all 16 layers plus the surrounding inventory.
+        if (depth > (stacks ? 72u : 8u) || extra.items().size() >= 2048) return false;
         switch (t.type()) {
         case TagType::int_:
         case TagType::byte_:
@@ -369,14 +381,14 @@ struct Display {
                 extra.push(label("red", t.type() == TagType::byte_ ? "b" : t.type() == TagType::short_ ? "s" : "L"));
             return true;
         case TagType::float_:
-            return avatar && floating(static_cast<float>(t.real()), "f");
+            return (stacks || avatar) && floating(static_cast<float>(t.real()), "f");
         case TagType::double_:
-            return avatar && floating(t.real(), "d");
+            return (stacks || avatar) && floating(t.real(), "d");
         case TagType::byte_array:
         case TagType::long_array:
         case TagType::int_array: {
             const auto type = t.type();
-            if (!storage && (!avatar || type != TagType::int_array || t.array().size() != 3)) return false;
+            if (!stacks && !storage && (!avatar || type != TagType::int_array || t.array().size() != 3)) return false;
             if (t.array().size() > 512) return false;
             literal("[");
             const auto kind = type == TagType::int_array ? "I" : type == TagType::byte_array ? "B" : "L";
@@ -392,6 +404,24 @@ struct Display {
             return true;
         }
         case TagType::string:
+            if (stacks) {
+                const auto& value = t.text();
+                if (value.size() > budget) return false;
+                const auto quote = value.find_first_of("'\"");
+                const char delimiter = quote != value.npos && value[quote] == '"' ? '\'' : '"';
+                std::string escaped;
+                for (const unsigned char c : value) {
+                    if (c < 32 || c == 127) return false;
+                    if (c == delimiter || c == '\\') escaped.push_back('\\');
+                    escaped.push_back(static_cast<char>(c));
+                }
+                if (escaped.size() > budget) return false;
+                budget -= escaped.size();
+                literal(std::string(1, delimiter));
+                extra.push(label("green", std::move(escaped)));
+                literal(std::string(1, delimiter));
+                return true;
+            }
             if (!text(t.text())) return false;
             literal("\"");
             extra.push(label("green", t.text()));
@@ -424,7 +454,8 @@ struct Display {
                 literal(": ");
             }
             const auto& item = t.items()[i];
-            if (!append(storage && list ? server::storage_element(item) : item, depth + 1)) return false;
+            const bool mixed = list && (storage || (stacks && modern));
+            if (!append(mixed ? server::storage_element(item) : item, depth + 1)) return false;
         }
         literal(list ? "]" : "}");
         return true;
@@ -433,7 +464,7 @@ struct Display {
     std::optional<Tag> render(const Tag& t) {
         if ((t.type() == TagType::list || t.type() == TagType::compound) && t.items().empty())
             return parts(strings({t.type() == TagType::list ? "[]" : "{}"}));
-        if (!append(t)) return {};
+        if (!append(t) || extra.items().size() > 2048) return {};
         return parts(std::move(extra));
     }
 };
@@ -455,7 +486,7 @@ Tag unsupported(bool player) {
 enum class Record { block, inventory, avatar, storage };
 
 Tag describe(const Tag& value, std::string_view path, std::optional<std::string_view> multiplier,
-             Tag subject, Record record) {
+             Tag subject, Record record, bool modern = false) {
     const bool storage = record == Record::storage;
     const bool player = record != Record::block;
     const auto unavailable = [&] {
@@ -471,8 +502,7 @@ Tag describe(const Tag& value, std::string_view path, std::optional<std::string_
         const auto [last, ec] = std::from_chars(number.data(), number.data() + number.size(), scale, std::chars_format::fixed);
         if (ec != std::errc{} || last != number.data() + number.size() || !std::isfinite(scale))
             return unavailable();
-        const bool real = (storage || record == Record::avatar) &&
-                          (value.type() == TagType::float_ || value.type() == TagType::double_);
+        const bool real = value.type() == TagType::float_ || value.type() == TagType::double_;
         if (!real && (value.type() < TagType::byte_ || value.type() > (storage ? TagType::long_ : TagType::int_))) {
             if (player && value.type() != TagType::long_) return error("commands.data.get.invalid", strings({path}));
             return unavailable();
@@ -485,7 +515,8 @@ Tag describe(const Tag& value, std::string_view path, std::optional<std::string_
         if (storage) return reply("commands.data.storage.get", std::move(values));
         return reply(player ? "commands.data.entity.get" : "commands.data.block.get", std::move(values));
     }
-    auto rendered = Display{.avatar = storage || record == Record::avatar, .storage = storage}.render(value);
+    auto rendered = Display{.avatar = storage || record == Record::avatar, .storage = storage,
+                            .stacks = record == Record::inventory || record == Record::block, .modern = modern}.render(value);
     if (!rendered) return unavailable();
     values.push(std::move(*rendered));
     if (storage) return reply("commands.data.storage.query", std::move(values));
@@ -493,13 +524,14 @@ Tag describe(const Tag& value, std::string_view path, std::optional<std::string_
 }
 
 Tag query(const Tag& root, std::string_view path, std::optional<std::string_view> multiplier,
-          Tag subject, Record record) {
+          Tag subject, Record record, bool modern) {
     const bool player = record != Record::block;
     Selection selected;
-    if (!selected.select(root, path, player)) return unsupported(player);
+    if (!selected.select(root, path, player, record == Record::inventory || record == Record::block, modern))
+        return unsupported(player);
     if (!selected.missing.empty()) return error("arguments.nbtpath.nothing_found", strings({selected.missing}));
     if (selected.matches.size() != 1) return error("commands.data.get.multiple");
-    return describe(*selected.matches.front(), path, multiplier, std::move(subject), record);
+    return describe(*selected.matches.front(), path, multiplier, std::move(subject), record, modern);
 }
 } // namespace
 
@@ -546,7 +578,7 @@ protocol::nbt::Tag player_data_query(std::span<const std::string_view> args, con
     const auto record = root ? Record::inventory : Record::avatar;
     if (!root && settled) root = player_field(player, key, wire.protocol() == 772);
     if (!root) return unsupported(true);
-    return query(*root, path, args.size() == 2 ? std::optional{args[1]} : std::nullopt, std::move(name), record);
+    return query(*root, path, args.size() == 2 ? std::optional{args[1]} : std::nullopt, std::move(name), record, wire.protocol() == 772);
 }
 
 protocol::nbt::Tag block_data_query(std::span<const std::string_view> args, const server::CommandSource& source,
@@ -567,7 +599,7 @@ protocol::nbt::Tag block_data_query(std::span<const std::string_view> args, cons
     const auto path = args.size() > 6 ? args[6] : std::string_view{};
     auto fields = Tag::list(TagType::compound);
     for (auto n : {pos->x, pos->y, pos->z}) fields.push(wrap(Tag::int_(n)));
-    return query(*root, path, args.size() == 8 ? std::optional{args[7]} : std::nullopt, std::move(fields), Record::block);
+    return query(*root, path, args.size() == 8 ? std::optional{args[7]} : std::nullopt, std::move(fields), Record::block, wire.protocol() == 772);
 }
 
 } // namespace circuit::view

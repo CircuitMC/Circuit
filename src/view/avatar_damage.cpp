@@ -2,6 +2,7 @@
 #include "avatar.hpp"
 #include "throwable.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
+#include <circuit/contracts/splash_extinguish.hpp>
 #include <circuit/contracts/container_use.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/contracts/tool_use.hpp>
@@ -165,6 +166,14 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out) {
                 AvatarView::of(clients_.at(who->second).avatar).events.splash.set(effect.id());
             continue;
         }
+        if (projectiles && e.kind == splash_extinguished) {
+            if (splash_extinguish::subject(e) == splash_extinguish::Subject::player) {
+                const auto who = online_.find({e.a, e.b});
+                if (who != online_.end() && players_.at(who->second).dimension == e.dimension)
+                    AvatarView::of(clients_.at(who->second).avatar).events.extinguish_feedback = true;
+            }
+            continue;
+        }
         if (projectiles && e.kind == cauldron_contact) {
             using enum cauldron_event::Action;
             const auto action = cauldron_event::action(e);
@@ -172,7 +181,7 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out) {
             const auto who = online_.find({e.a, e.b});
             if (who == online_.end() || players_.at(who->second).dimension != e.dimension) continue;
             auto& tick = AvatarView::of(clients_.at(who->second).avatar).events;
-            if (action == player_extinguished) tick.cauldron_extinguished = true;
+            if (action == player_extinguished) tick.extinguish_feedback = true;
             else if (!tick.injuries.empty() && tick.injuries.back().cell == e.pos &&
                      static_cast<Harm>(tick.injuries.back().flags & 255) == Harm::lava)
                 tick.injuries.back().cauldron = true;

@@ -316,4 +316,51 @@ CIRCUIT_TEST("new spatial profiles preserve interpolation and noise through name
             !profile(R"({"type":"blend_offset","argument":2})") && !profile(R"({"type":"beardifier","input":2})"),
             "malformed blending nodes never become constants");
 }
+
+CIRCUIT_TEST("old blended noise follows all three fields over seams and negative positions") {
+    // Stone counts in order, from ten air/stone columns in each of three
+    // original data packs. Both target releases agreed on every cell.
+    constexpr std::array<contracts::ChunkPos, 10> positions{{
+        {-1, -1}, {-1, 0}, {0, -1}, {0, 0}, {1, 0}, {255, 0}, {256, 0}, {256, -1}, {-515, 457}, {-514, 457}}};
+    const auto check = [&](std::int64_t seed, int step, const std::string& input, const std::array<int, 10>& expected) {
+        auto shape = unary("squeeze", unary("interpolated", binary("add", input, R"("lab:y")")));
+        const auto field = profile(shape, {{"lab:y", height}}, seed, 4, step).value();
+        require(field.uses_noise(), "requires the spatial reader without a named noise bank");
+        const auto first = field.column(positions.back());
+        for (std::size_t i = 0; i < positions.size(); ++i) {
+            const auto samples = field.column(positions[i]);
+            require(std::ranges::count_if(samples, [](double d) { return d > 0.; }) == expected[i],
+                    "stone count before the surface pass");
+        }
+        require(first == field.column(positions.back()), "sampling does not consume randomness");
+    };
+    check(835017, 8, R"({"type":"old_blended_noise","xz_scale":0.25,"y_scale":0.125,)"
+                     R"("xz_factor":80,"y_factor":160,"smear_scale_multiplier":8})",
+          {56351, 55470, 54489, 53111, 52031, 53632, 57881, 53549, 49544, 51227});
+    check(-7294161942382654731LL, 4, R"({"type":"minecraft:old_blended_noise","xz_scale":1,"y_scale":0.78,)"
+                                      R"("xz_factor":8.55,"y_factor":4.275,"smear_scale_multiplier":1})",
+          {50646, 46190, 48512, 44736, 42242, 46697, 48745, 47418, 41457, 41531});
+    check(-1840961412, 16, R"({"type":"old_blended_noise","xz_scale":0.016,"y_scale":0.018,)"
+                           R"("xz_factor":1.7,"y_factor":13.25,"smear_scale_multiplier":2.5})",
+          {46456, 42945, 44535, 43094, 44748, 47210, 47077, 46915, 57417, 56325});
+}
+
+CIRCUIT_TEST("old blended noise validates scales and cannot be treated as constant in height") {
+    const std::string bounds = R"({"type":"old_blended_noise","xz_scale":0.001,"y_scale":1000,)"
+                               R"("xz_factor":1000,"y_factor":0.001,"smear_scale_multiplier":8})";
+    require(profile(bounds).has_value() && !profile(unary("cache_2d", bounds)), "scale limits and Y dependence");
+    require(!profile(bounds, {}, 0, 4, 12), "the lower edge must align with the vertical grid");
+    const auto bad = [&](std::string_view key, std::string_view replacement) {
+        std::string s = bounds;
+        s.replace(s.find(key), key.size(), replacement);
+        require(!profile(s), "malformed blend rejected before allocation");
+    };
+    bad("0.001", "0.00099");
+    bad("1000", "1001");
+    bad("factor\":1000", "factor\":0");
+    bad("factor\":0.001", "factor\":false");
+    bad("multiplier\":8", "multiplier\":0.99");
+    bad("multiplier\":8", "multiplier\":8.1");
+    bad("multiplier\":8", "multiplier\":1,\"extra\":0");
+}
 } // namespace
