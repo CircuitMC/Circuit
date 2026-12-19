@@ -5,6 +5,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/contracts/animal_health.hpp>
 #include <circuit/contracts/cauldron_contact.hpp>
+#include <circuit/contracts/splash_extinguish.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <algorithm>
 #include <iterator>
@@ -1282,6 +1283,48 @@ CIRCUIT_TEST("splash potion water keeps the same strict four block reach in both
     }
 }
 
+CIRCUIT_TEST("splash quenching measures burning players and animals at the feet and spends fire only once") {
+    using splash_extinguish::Subject;
+    constexpr PlayerKey who{27, 31};
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) for (double distance : {3.99999, 4., 4.00001}) {
+        Range range(game);
+        auto state = splash_floor(range);
+        const Vec3 feet{4.5 + distance, 64, 7.5};
+        auto& inv = state.players.emplace_back();
+        inv.player = who;
+        auto& actor = inv.avatar.emplace();
+        actor.position = feet;
+        actor.game_mode = 0;
+        actor.living.fire_ticks = 97;
+        auto& cow = splash_body(state, EntityKind::cow, {4.5, 64, 7.5 + distance});
+        cow.animal().timers.arrow_fire = 97;
+        add_potion(state);
+        add_potion(state);
+        range.options.data = potion_data(0, 0, 0, true);
+        range.open(state);
+        const auto hit = range.step({PlayerPresence{who, feet}});
+        const auto& life = hit.players.at(0).avatar->living;
+        const auto& animal = hit.level(level).entities.at(0).animal();
+        const auto wet = distance < 4.;
+        require((life.fire_ticks <= 0) == wet && (animal.timers.arrow_fire == 0) == wet &&
+                life.health == 20 && life.effects.empty(), "same open boundary for both versions and both subjects");
+        const auto quenched = of_kind(range.strict->events(), TraceKind::splash_extinguished);
+        const auto splashes = of_kind(range.strict->events(), TraceKind::splash_hit);
+        require(quenched.size() == (wet ? 2u : 0u) && splashes.size() == 2, "the second splash finds both fires out");
+        if (wet) {
+            require(splash_extinguish::subject(quenched[0]) == Subject::player && quenched[0].a == who.hi &&
+                    quenched[0].b == who.lo && splash_extinguish::subject(quenched[1]) == Subject::neutral &&
+                    quenched[1].key.root == splashes[0].key.root && quenched[1].key.seq < splashes[0].key.seq,
+                    "the quench precedes the burst");
+            range.open(hit);
+            const auto next = range.step({PlayerPresence{who, feet}});
+            require(next.players.at(0).avatar->living.fire_ticks <= 0 &&
+                    of_kind(range.strict->events(), TraceKind::splash_extinguished).empty(),
+                    "restoring an extinguished player cannot replay the sound");
+        }
+    }
+}
+
 CIRCUIT_TEST("splash potion water extinguishes the neighboring fire and lit blocks but skips diagonals") {
     for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
         Range range(game);
@@ -2128,13 +2171,75 @@ CIRCUIT_TEST("player kill credit refreshes on zero loss contact and counts only 
             };
             const int count = present ? 100 : 14;
             require(remaining() == count, "a missing owner does not refresh or discard earlier credit");
+            const bool tracked = range.bundle.protocol == 772 && present;
+            const auto source = state.level(level).entities.front().animal_attacker();
+            require(source.player == tracked && source.mob == tracked &&
+                    source.owner == (tracked ? PlayerKey{17, 20} : PlayerKey{}), "versioned player source");
             range.open(state);
             for (int tick = 1; tick <= count + 1; ++tick) {
                 state = range.step();
                 require(remaining() == std::max(0, count - tick), "one countdown, no underflow after expiry");
+                const auto& actor = state.level(level).entities.front();
+                const auto saved = actor.animal_attacker();
+                require(saved.player == (tracked && tick <= count) && saved.mob == saved.player &&
+                        (!tracked || saved.remaining(actor.tick_count) == remaining()),
+                        "a zero timer precedes expiry of the actual reference");
                 if (tick == count - 1) range.open(state);
             }
         }
+    }
+}
+
+CIRCUIT_TEST("animal attacker references outlive logout and expire on separate clocks after cold loading") {
+    for (const auto& [age, credit] : {std::pair{9, 91}, {-9, 91}, {-7, 87}, {100, 0}}) {
+        Range range("java-1.21.8");
+        auto state = splash_floor(range);
+        auto& target = splash_body(state, EntityKind::cow, {4.5, 64, 7.5});
+        require(target.set_animal_health(9, 1), "a previous hit");
+        target.animal().player_credit = static_cast<std::uint8_t>(credit);
+        target.animal().restored_hurt = 1;
+        const AnimalAttacker previous{{17, 20}, credit - 100, age, 17, true, true, true};
+        require(target.set_animal_attacker(previous), "the original player can be absent");
+        range.open(state);
+        const int expire = 101 + age;
+        for (int t = 1; t <= expire + 1; ++t) {
+            state = range.step();
+            const auto& actor = state.level(level).entities.front();
+            const auto source = actor.animal_attacker();
+            require(!source.loading && !source.previous_stamp && !actor.animal().restored_hurt &&
+                    actor.animal().player_credit == std::max(credit - t, 0), "only the reward clock counts down");
+            require(source.player == (t <= credit) && source.mob == (t < expire) &&
+                    source.owner == (t <= credit || t < expire ? PlayerKey{17, 20} : PlayerKey{}),
+                    "retain each reference through its own last turn");
+            require(source.mob_stamp == (t < expire ? age : expire) &&
+                    (!source.mob || source.elapsed(actor.tick_count) == t - age), "signed elapsed clock and expiry stamp");
+            if (t == 1 || t == credit || t == expire - 1) range.open(state);
+        }
+    }
+}
+
+CIRCUIT_TEST("animal attacker records keep the established offline credit for a later fatal pulse") {
+    for (bool credited : {false, true}) {
+        Range range("java-1.21.8");
+        auto state = splash_floor(range);
+        state = range.step({SetGameRule{"doMobLoot", 1}});
+        auto& target = splash_body(state, EntityKind::cow, {4.5, 64, 7.5});
+        require(target.set_animal_health(1, 9), "one health left");
+        target.animal().player_credit = credited ? 2 : 1;
+        require(target.set_animal_attacker({{17, 20}, credited ? -98 : -99, 9, 0, true, true, true}),
+                "saved reference without a connected player");
+        require(target.set_animal_effects({{19, {{0, 40}}}}), "wither acts after credit advances");
+        range.open(state);
+        state = range.step();
+        const auto& entities = state.level(level).entities;
+        const auto& dead = entities.front();
+        require(!dead.animal_health() && !dead.animal().player_credit &&
+                dead.animal_attacker().remaining(dead.tick_count) == (credited ? 1 : 0), "ready to save the corpse");
+        const auto has_xp = std::ranges::any_of(entities, [](const auto& e) { return e.kind == EntityKind::experience_orb; });
+        require(has_xp == credited, "a disconnected player still qualifies until expiry");
+        range.open(state);
+        state = range.step();
+        require(!state.level(level).entities.front().animal_attacker().remaining(2), "no second award after reopening");
     }
 }
 
@@ -2395,6 +2500,212 @@ CIRCUIT_TEST("endermite landings keep the release distance on both sides of eigh
         const bool short_fall = modern && height < 8.;
         require(after.on_ground && !after.fall_distance && after.endermite().health == (short_fall ? 4.f : 3.f),
                 "only the shorter modern fall costs four points");
+    }
+}
+
+CIRCUIT_TEST("animal effect profile expires zero poison once and binds only a changed visible modifier") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        auto seed = splash_floor(range);
+        auto& body = splash_body(seed, EntityKind::cow, {4.5, 64, 7.5});
+        require(body.set_splash_effects({{0, {{1, 1200}}}, {1, {{1, 1200}}}, {7, {{1, 1200}}}}) &&
+                body.set_animal_effect_profile({.detached = 7, .expired_poison = effects::Level{1, 0}}),
+                "raw levels supplied before any movement modifier");
+        range.open(seed);
+        auto state = range.step();
+        const auto& first = state.level(level).entities.front();
+        const auto profile = first.animal_effect_profile();
+        require(first.animal_health() == 10.f && !first.animal().injury.active() && profile.detached == 7 &&
+                profile.speed_base && !profile.expired_poison &&
+                first.animal_effects().at(0).levels.front().duration == 1199,
+                "the first turn materializes only the base and discards the expired level without damage");
+        const auto apply = [&](std::uint8_t id, int amp, int duration) {
+            add_potion(state, {4.5, 66.3, 7.5}, {0, -2.6, 0});
+            range.options.data = potion_data(id, duration, amp);
+            range.open(state);
+            state = range.step();
+            return state.level(level).entities.front();
+        };
+        const auto hidden = apply(1, 0, 2400);
+        require(hidden.animal_effect_profile() == profile &&
+                hidden.animal_effects().at(1).levels.size() == 2, "a weaker fallback has no visible modifier");
+        const auto bound = apply(0, 1, 2400);
+        require(bound.animal_effect_profile().detached == 6 && !bound.animal_effect_profile().speed_base &&
+                bound.animal_effects().at(0).levels.front().duration == 2400, "extending the top level binds speed");
+        const auto raised = apply(7, 2, 1200);
+        require(raised.animal_effect_profile().detached == 2 && raised.animal_effects().at(2).levels.front().amplifier == 2,
+                "a stronger jump level leaves slowness alone");
+        range.open(state);
+    }
+}
+
+CIRCUIT_TEST("animal effect profile compares instantaneous damage before resistance and keeps a raw hit through recovery") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : pot_animals) {
+        for (const int amp : {3, 4, 255}) {
+            Range range(game);
+            auto state = splash_floor(range);
+            auto& target = splash_body(state, kind, {4.5, 64, 7.5});
+            const bool mite = kind == EntityKind::endermite;
+            if (!mite) target.animal().restored_hurt = 8;
+            const float before = mite ? 8.f : target.animal_health();
+            require(target.set_splash_effects({{10, {{amp, 1200}}}}), "a visible resistance level");
+            add_potion(state, {4.5, 66.3, 7.5}, {0, -2.6, 0});
+            range.options.data = potion_data(6, 1, 1);
+            range.open(state);
+            state = range.step();
+            const auto& victim = state.level(level).entities.front();
+            const auto hp = mite ? victim.endermite().health : victim.animal_health();
+            require(hp == before - (amp == 3 ? 2.4f : 0.f) && victim.animal_effect_profile().high_hit == 12.f &&
+                    (mite ? victim.endermite().hurt_time == 10 :
+                            victim.animal().injury.hurt_time == 10 && !victim.animal().restored_hurt) &&
+                    of_kind(range.strict->events(), TraceKind::animal_splash_hurt).size() == 1,
+                    "even complete immunity records a fresh hit and replaces the restored display");
+            require(state.level(level).entities.front().set_splash_effects({}), "remove resistance before the second hit");
+            if (!mite) add_potion(state, {4.5, 66.3, 7.5}, {0, -2.6, 0});
+            range.open(state);
+            for (int tick = 1; tick <= 10; ++tick) {
+                state = range.step();
+                const auto& after = state.level(level).entities.front();
+                require((mite ? after.endermite().health : after.animal_health()) == hp &&
+                        (mite ? after.endermite().hurt_time : after.animal().injury.hurt_time) == 10 - tick &&
+                        after.animal_effect_profile().high_hit == (tick < 10 ? 12.f : 0.f) &&
+                        of_kind(range.strict->events(), TraceKind::animal_splash_hurt).empty(),
+                        "an equal raw hit cannot gain damage after the potion wears off or restart the timer");
+                if (tick == 1 || tick == 9) range.open(state);
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("animal effect profile reduces only the additional damage inside a live protection window") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        auto state = splash_floor(range);
+        auto& body = splash_body(state, EntityKind::cow, {4.5, 64, 7.5});
+        require(body.set_animal_health(10.f, 10.f), "a prior hit with no health loss");
+        body.animal().injury.hurt_time = 9;
+        AnimalEffectProfile prior;
+        prior.high_hit = 20.f;
+        require(body.set_animal_effect_profile(prior) && body.set_splash_effects({{10, {{1, 600}}}}),
+                "a retained twenty point hit under a different resistance level");
+        add_potion(state, {4.5, 66.3, 7.5}, {0, -2.6, 0});
+        range.options.data = potion_data(6, 1, 2);
+        range.open(state);
+        const auto hit = range.step();
+        const auto& victim = hit.level(level).entities.front();
+        require(victim.animal_health() == 7.6f && victim.animal_effect_profile().high_hit == 24.f &&
+                victim.animal().injury.hurt_time == 8 && victim.velocity == Vec3{},
+                "Resistance II reduces the extra four points without a second push");
+        range.open(hit);
+    }
+}
+
+CIRCUIT_TEST("animal effect profile applies resistance to fire and magic while the void bypasses it") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : pot_animals) {
+        const bool mite = kind == EntityKind::endermite;
+        for (int source : {0, 1, 2, 3, 4}) {
+            if (source == 4 && kind != EntityKind::cow) continue;
+            Range range(game);
+            auto state = splash_floor(range);
+            // Only a mobile animal can fall beyond the lower world boundary.
+            auto& target = source == 4 ? walking_target(state, kind, {4.5, -129., 7.5}) :
+                                       splash_body(state, kind, source == 3 ? pot_feet : Vec3{4.5, 64., 7.5});
+            const auto before = mite ? 8.f : target.animal_health();
+            if (source == 0) pot_fire(target) = 100;
+            std::vector<effects::Effect> active{{10, {{1, 1200}}}};
+            if (source == 1 || source == 2)
+                active.push_back({static_cast<std::uint8_t>(source == 1 ? 18 : 19), {{0, 1200}}});
+            require(target.set_splash_effects(std::move(active)), "a protected creature");
+            range.open(state);
+            state = source == 3 ? range.step({place(pot_cell, animal_pot(range, "lava_cauldron"))}) : range.step();
+            const auto& body = state.level(level).entities.front();
+            const auto hp = mite ? body.endermite().health : body.animal_health();
+            require(hp == before - (source == 4 ? 4.f : source == 3 ? 2.4f : .6f),
+                    "separate void, lava, flame, poison and wither paths");
+            range.open(state);
+        }
+    }
+}
+
+CIRCUIT_TEST("animal effect profile combines strength and weakness before scaling an endermite bite") {
+    constexpr PlayerKey victim{17, 20};
+    constexpr Vec3 feet{5.5, 64, 2.5}, enemy{5.5, 64, 3.3};
+    struct Attack {
+        int strength, weakness;
+        std::array<float, 3> damage;
+    };
+    constexpr std::array samples{
+        Attack{-1, -1, {2, 2, 3}}, Attack{-1, 0, {0, 0, 0}}, Attack{0, -1, {3.5f, 5, 7.5f}},
+        Attack{1, -1, {5, 8, 12}}, Attack{0, 0, {1, 1, 1.5f}}, Attack{1, 0, {3, 4, 6}}, Attack{0, 1, {0, 0, 0}}
+    };
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (int difficulty : {1, 2, 3}) {
+        for (const auto& sample : samples) {
+            Range range(game);
+            auto state = range.step({SetDifficulty{static_cast<std::uint8_t>(difficulty)},
+                                     place({5, 63, 2}, blocks::stone()), place({5, 63, 3}, blocks::stone()),
+                                     PlayerPresence{victim, feet}, PlayerMode{victim, 0}});
+            auto& attacker = endermite(state, enemy, victim);
+            std::vector<effects::Effect> active;
+            if (sample.strength >= 0) active.push_back({4, {{sample.strength, 120}}});
+            if (sample.weakness >= 0) active.push_back({17, {{sample.weakness, 240}}});
+            require(attacker.set_splash_effects(std::move(active)), "visible attack modifiers");
+            range.open(state);
+            state = range.step({PlayerMove{victim, feet, 0, 0, true}});
+            const auto damage = sample.damage[difficulty - 1];
+            const auto events = range.strict->events();
+            const auto swings = of_kind(events, TraceKind::endermite_attack);
+            const auto& source = state.level(level).entities.front();
+            const auto target = range.strict->player(victim).value();
+            require(swings.size() == 1 && swings[0].a == source.id.value &&
+                    swings[0].b == (damage ? victim.hi : 0) && swings[0].c == (damage ? victim.lo : 0) &&
+                    source.endermite().activity.attack_delay == 20, "one visible swing starts a full attack cooldown");
+            require(target.avatar->living.health == 20.f - damage &&
+                    of_kind(events, TraceKind::player_hurt).size() == (damage > 0 ? 1u : 0u) &&
+                    of_kind(events, TraceKind::player_impulse).size() == (damage > 0 ? 1u : 0u),
+                    "zero attack damage causes no injury or movement");
+            range.open(state);
+            range.step();
+            require(of_kind(range.strict->events(), TraceKind::endermite_attack).empty(), "a reload cannot repeat the swing");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal effect profile scales shield wear after difficulty and skips zero strength contact") {
+    constexpr PlayerKey victim{17, 20};
+    constexpr Vec3 feet{5.5, 64, 2.5}, enemy{5.5, 64, 3.3};
+    struct Guard {
+        int strength, weakness;
+        std::array<int, 3> wear;
+    };
+    constexpr std::array samples{
+        Guard{-1, -1, {0, 0, 4}}, Guard{-1, 0, {0, 0, 0}}, Guard{0, -1, {4, 6, 8}},
+        Guard{0, 0, {0, 0, 0}}, Guard{1, 0, {4, 5, 7}}
+    };
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (int difficulty : {1, 2, 3}) {
+        for (const auto& sample : samples) {
+            Range range(game);
+            auto state = range.step({SetDifficulty{static_cast<std::uint8_t>(difficulty)},
+                                     place({5, 63, 2}, blocks::stone()), place({5, 63, 3}, blocks::stone()),
+                                     PlayerPresence{victim, feet}, PlayerMode{victim, 0},
+                                     SetPlayerSlot{victim, 45, {items::shield, 1}}});
+            auto& attacker = endermite(state, enemy, victim);
+            std::vector<effects::Effect> active;
+            if (sample.strength >= 0) active.push_back({4, {{sample.strength, 120}}});
+            if (sample.weakness >= 0) active.push_back({17, {{sample.weakness, 240}}});
+            require(attacker.set_splash_effects(std::move(active)), "shield trial");
+            range.open(state);
+            state = range.step({PlayerMove{victim, feet, 0, 0, true}, PlayerShield{victim, 45}});
+            const auto events = range.strict->events();
+            const bool contact = sample.strength >= 0 || sample.weakness < 0;
+            const auto reactions = of_kind(events, TraceKind::player_hurt);
+            const auto target = range.strict->player(victim).value();
+            require(of_kind(events, TraceKind::endermite_attack).size() == 1 &&
+                    reactions.size() == (contact ? 1u : 0u) &&
+                    (!contact || (reactions.front().c & hurt_event::blocked)), "only positive attacks reach the shield");
+            require(target.avatar->living.health == 20 && target.slots[45].damage == sample.wear[difficulty - 1],
+                    "positive amounts under three do not damage the shield");
+            range.open(state);
+        }
     }
 }
 

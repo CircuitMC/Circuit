@@ -2,6 +2,7 @@
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include "cauldron_contact.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "player_internal.hpp"
@@ -270,6 +271,7 @@ bool can_crit(RuleContext& ctx, const PlayerAvatar& p) {
 // Unbreaking spares individual points. Keep a single traced random use
 // per effect even for very large hits.
 std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount) {
+    if (!item_wear::limit(stack)) return 0;
     const auto* data = ctx.data();
     const auto* info = items::info(stack.item);
     if (!data || !data->enchantments_of || !info) return amount;

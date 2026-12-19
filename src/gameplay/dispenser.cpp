@@ -30,6 +30,7 @@
 // facing's index) at itself (client/armor2); its other uses, its minecarts
 // ejected off rails and droppers send none.
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include "shearing.hpp"
 #include <algorithm>
 #include <circuit/gameplay/equipment.hpp>
@@ -317,8 +318,7 @@ void dispense_from(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t
             shear(ctx, *cut, {});
         }
         auto worn = stack;
-        if (const auto* info = items::info(worn.item); info && ++worn.damage >= info->max_damage) worn = {};
-        set_slot(ctx, pos, slot, worn);
+        if (item_wear::one(worn)) set_slot(ctx, pos, slot, worn);
         return;
     }
     case Use::boat: case Use::bottle: case Use::honeycomb: case Use::glowstone: case Use::potion:

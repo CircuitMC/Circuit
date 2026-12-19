@@ -122,8 +122,9 @@ CIRCUIT_TEST("item cooldown expires before portal contact and older player histo
             trial.open(revised);
             const auto current = trial.advance({});
             const auto& observed = only(current, surface);
-            const ItemPortalState expected = cooldown == 1 ? ItemPortalState{true, 0} : ItemPortalState{false, 300};
-            require(observed.item().portal == expected, "positive cooldown blocks the crossing and refreshes");
+            const auto& portal = observed.item().portal;
+            require(portal.pending == (cooldown == 1) && portal.cooldown == (cooldown == 1 ? 0 : 300) &&
+                    !portal.returning && !portal.nether_entry, "positive cooldown blocks the crossing and refreshes");
         }
     }
 }

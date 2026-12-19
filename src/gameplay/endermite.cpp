@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "animal_attacker.hpp"
+#include "animal_resistance.hpp"
 #include "endermite.hpp"
 #include "animal_impact.hpp"
 #include "fall.hpp"
@@ -181,9 +183,9 @@ void advance_magic(RuleContext& ctx, Entity& e) {
             if (it->id == 9) m.health = std::min(8.f, m.health + 1.f);
             else if (it->id == 19 || (it->id == 18 && m.health > 1)) {
                 const auto before = m.health;
-                const auto prior = m.hurt_time ? m.activity.last_hit : 0.f;
+                const auto prior = m.hurt_time ? prior_impact(e) : 0.f;
                 if (prior < 1 && (!m.hurt_time || prior)) {
-                    const auto after = std::max(0.f, before - (1.f - prior));
+                    const auto after = std::max(0.f, before - animal_damage(e, 1.f - prior));
                     const bool drop = !after && m.player_credit && ctx.game_rule("doMobLoot");
                     if (!drop || (ctx.final_ids() && ctx.can_spawn_linked(1))) {
                         m.health = after;
@@ -194,7 +196,7 @@ void advance_magic(RuleContext& ctx, Entity& e) {
                         m.activity.last_hit = 1;
                         if (!prior) m.hurt_time = 10;
                         const auto source = it->id == 19 ? contracts::animal_arrow_event::wither : 0U;
-                        arrow_sound_origin(ctx, e, e.position, !after, prior != 0, source);
+                        arrow_sound_origin(ctx, e, e.position, !after, prior != 0, source | resistance_flag(e));
                         ctx.record(TraceKind::animal_magic_hurt, contracts::block_of(e.position), e.id.value,
                                    contracts::encode_animal_health(after), contracts::encode_animal_health(before));
                         if (drop) award_experience(ctx, e.position, 3);
@@ -225,7 +227,7 @@ void advance_arrow_fire(RuleContext& ctx, Entity& e) {
         std::ranges::find(e.animal_effects(), effects::id("fire_resistance").value(), &effects::Effect::id) !=
             e.animal_effects().end()) return;
     const auto before = m.health;
-    const auto after = std::max(0.f, before - 1.f);
+    const auto after = std::max(0.f, before - animal_damage(e, 1.f));
     const bool drops = !after && m.player_credit && ctx.game_rule("doMobLoot");
     if (drops && (!ctx.final_ids() || !ctx.can_spawn_linked(1))) return;
     m.health = after;
@@ -235,7 +237,7 @@ void advance_arrow_fire(RuleContext& ctx, Entity& e) {
         m.player_credit = 0;
     }
     m.activity.last_hit = 1;
-    arrow_sound_origin(ctx, e, e.position, !after, false);
+    arrow_sound_origin(ctx, e, e.position, !after, false, resistance_flag(e));
     ctx.record(TraceKind::animal_arrow_burn, contracts::block_of(e.position), e.id.value,
                contracts::encode_animal_health(after), contracts::encode_animal_health(before));
     if (drops) award_experience(ctx, e.position, 3);
@@ -252,7 +254,7 @@ void land_endermite(RuleContext& ctx, EntityId id, double distance) {
     const auto points = fall_points(static_cast<float>(distance), safe, last);
     if (points <= 0) return;
     const auto before = m.health;
-    const auto after = std::max(0.f, before - static_cast<float>(points));
+    const auto after = std::max(0.f, before - animal_damage(body, static_cast<float>(points)));
     const bool reward = !after && m.player_credit && ctx.game_rule("doMobLoot");
     if (reward && (!ctx.final_ids() || !ctx.can_spawn_linked(1)))
         throw std::overflow_error("cannot reserve endermite landing experience");
@@ -263,8 +265,9 @@ void land_endermite(RuleContext& ctx, EntityId id, double distance) {
         m.player_credit = 0;
     }
     m.activity.last_hit = static_cast<float>(std::min(8., points));
+    remember_impact(body, static_cast<float>(points));
     ctx.record(TraceKind::animal_fall_hurt, contracts::block_of(body.position), id.value,
-               contracts::encode_animal_health(after), contracts::encode_animal_health(before));
+               fall_health(body, after), contracts::encode_animal_health(before));
     if (reward) award_experience(ctx, body.position, 3);
 }
 
@@ -275,13 +278,13 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     auto body = target;
     auto& m = body.endermite();
     const bool guarded = m.hurt_time != 0;
-    const float prior = guarded ? m.activity.last_hit : 0.f;
+    const float prior = guarded ? prior_impact(body) : 0.f;
     // A thrown egg, snowball or pearl makes a zero-point wound. A later
     // arrow can still add damage during those ten protection ticks.
     const auto loss = static_cast<float>(std::min(amount, 8));
-    if (guarded && loss <= prior) return false;
+    if (guarded && amount <= prior) return false;
     const auto before = m.health;
-    m.health = std::max(0.f, before - (loss - prior));
+    m.health = std::max(0.f, before - animal_damage(body, amount - prior));
     const auto v = projectile.velocity;
     if (!guarded) {
         m.hurt_time = 10;
@@ -315,13 +318,17 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
         }
     }
     m.activity.last_hit = loss;
+    remember_impact(body, static_cast<float>(amount));
+    if (live) remember_attacker(body, owner, ctx.bundle().protocol == 772);
     if (!valid_velocity(body.velocity) || entity_payload_fault(body)) return false;
     const bool drops = !m.health && rewarded && ctx.game_rule("doMobLoot");
     if (drops && (!ctx.final_ids() || !ctx.can_spawn_linked(1))) return false;
     auto& active = *ctx.entity(body.id);
     active.endermite() = m;
+    remember_impact(active, body.animal_effect_profile().high_hit);
+    assign_attacker(active, body.animal_attacker());
     active.velocity = body.velocity;
-    arrow_sound_origin(ctx, body, body.position, !m.health, guarded);
+    arrow_sound_origin(ctx, body, body.position, !m.health, guarded, amount > 0 ? resistance_flag(body) : 0U);
     const bool splash = projectile.kind == EntityKind::splash;
     ctx.record(splash ? TraceKind::player_splash_source : TraceKind::player_arrow_source,
                contracts::block_of(impact), owner.hi, owner.lo, projectile.id.value);

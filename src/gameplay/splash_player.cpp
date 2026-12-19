@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "splash.hpp"
+#include <circuit/contracts/splash_extinguish.hpp>
 #include "entity_bearing.hpp"
 #include "internal.hpp"
 #include "player_internal.hpp"
@@ -60,13 +61,21 @@ void harm_player(RuleContext& ctx, PlayerInventory& inv, const Entity& potion, f
 
 void splash_player(RuleContext& ctx, PlayerKey target, const Entity& potion, double strength,
                    const GameData::SplashEffects& contents) {
-    if (!(strength > 0 && strength <= 1) || contents.effects.empty()) return;
+    if (!(strength > 0 && strength <= 1) || (!contents.water && contents.effects.empty())) return;
     const auto* current = ctx.peek_player(target);
     if (!current || !current->avatar || current->avatar->living.dead ||
         current->avatar->game_mode == 3 || current->avatar->dimension != ctx.dimension() ||
         current->avatar->awaiting_credits) return;
+    if (contents.water && current->avatar->living.fire_ticks <= 0) return;
     auto& inv = ctx.player(target);
     auto& a = *inv.avatar;
+    if (contents.water) {
+        using namespace contracts::splash_extinguish;
+        a.living.fire_ticks = damage::not_burning;
+        ctx.record(TraceKind::splash_extinguished, contracts::block_of(a.position), target.hi, target.lo,
+                   payload(Subject::player, a.position));
+        return;
+    }
     for (auto [id, level] : contents.effects) {
         const auto announce = [&](const effects::Level& applied, bool added) {
             const auto bits = contracts::splash_effect::pack(id, applied.amplifier, applied.duration, applied.ambient,

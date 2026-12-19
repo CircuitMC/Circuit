@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include "block_tools.hpp"
 #include "vessel_use.hpp"
 #include "container_use.hpp"
@@ -330,7 +331,7 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
     };
 }
 
-enum class AnimalAction { milk, feed, shear, dye, inspect_hand };
+enum class AnimalAction { milk, feed, shear, dye, offspring, inspect_hand };
 
 struct AnimalContact {
     const Entity& target;
@@ -368,11 +369,13 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
                       ctx.bundle().rules->id == contracts::portal_rules;
     const bool shear = coat && held.item == items::shears;
     const bool dye = coat && !animal->animal().sheared && wool::dye_color(held.item).has_value();
-    if (!valid_stack(held) || (held.damage && !shear) || !held.components.empty())
+    const bool offspring = requested == AnimalAction::inspect_hand && ctx.bundle().rules->id == contracts::portal_rules &&
+                           spawn_egg_kind(held.item) == animal->kind;
+    if (!valid_stack(held) || (held.damage && !shear) || (!offspring && !held.components.empty()))
         return std::unexpected(ErrorCode::not_usable);
     const bool milk = requested != AnimalAction::feed && adult_cow && held.item == items::bucket;
     const bool feed = requested != AnimalAction::milk && detail::breeding_food(animal->kind, held.item);
-    if (!milk && !feed && !shear && !dye) return std::unexpected(ErrorCode::not_usable);
+    if (!milk && !feed && !shear && !dye && !offspring) return std::unexpected(ErrorCode::not_usable);
 
     // Eye height and actor dimensions are widened from floats. Exact
     // equality at the nearest point is out of reach in both modes.
@@ -382,7 +385,8 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
     if (dx * dx + dy * dy + dz * dz >= (creative ? 64.0 : 36.0)) return std::unexpected(ErrorCode::not_usable);
 
-    const auto action = shear ? AnimalAction::shear : dye ? AnimalAction::dye :
+    const auto action = offspring ? AnimalAction::offspring :
+                        shear ? AnimalAction::shear : dye ? AnimalAction::dye :
                         milk ? AnimalAction::milk : AnimalAction::feed;
     return AnimalContact{*animal, *inv, eye, slot, action};
 }
@@ -394,6 +398,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
     const auto contact = animal_contact(ctx, c, poses, requested);
     if (!contact) return std::unexpected(contact.error());
     if (contact->action == AnimalAction::feed) return feed_animal(ctx, c.player, *contact);
+    if (contact->action == AnimalAction::offspring)
+        return detail::plan_spawn_offspring(ctx, c.player, contact->slot, contact->target);
     const auto* inv = &contact->inventory;
     const auto slot = contact->slot;
     const auto& held = inv->slots[slot];
@@ -426,8 +432,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
             if (creative) return;
             auto& inventory = ctx.player(actor);
             auto& tool = inventory.slots[slot];
-            if (++tool.damage >= items::max_damage(tool)) tool = {};
-            detail::record_slot(ctx, inventory, slot);
+            if (item_wear::one(tool)) detail::record_slot(ctx, inventory, slot);
         };
     }
     const ItemStack milk{items::milk_bucket, 1};
@@ -540,9 +545,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
         if (!charge && (c.spared || (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)))) return;
         if (charge) {
             if (--slot.count == 0) slot = {};
-        } else if (const auto* info = items::info(slot.item); info && ++slot.damage >= info->max_damage) {
-            slot = {};
-        }
+        } else if (!item_wear::one(slot)) return;
         detail::record_slot(ctx, inv, c.slot);
     };
     std::optional<bool> fire_item;
@@ -561,12 +564,15 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
             auto& inv = ctx.player(c.player);
             auto& slot = inv.slots[c.slot];
             if (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)) return;
-            if (const auto* info = items::info(slot.item); info && ++slot.damage >= info->max_damage) slot = {};
-            detail::record_slot(ctx, inv, c.slot);
+            if (item_wear::one(slot)) detail::record_slot(ctx, inv, c.slot);
         };
     // These are interactions with the block, before the placement check.
     if (live) {
         if (auto change = detail::vessel_change(ctx, c, held, clicked)) {
+            // A cauldron responds to its contents even while the stack
+            // is cooling. Turning dirt into mud is the bottle's own action.
+            if (c.cooling && change->action == contracts::VesselUse::mud)
+                return std::unexpected(ErrorCode::not_usable);
             if (!(c.reach & 1)) return std::unexpected(ErrorCode::out_of_reach);
             const auto& avatar = *inventory->avatar;
             const auto presence = ctx.presence_of(c.player);
@@ -694,12 +700,16 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
                 };
         }
     }
+    // Chests, levers, hives and other block responses precede this
+    // check. Item actions such as hoeing and placement need a ready hand.
+    if (c.cooling) return std::unexpected(ErrorCode::not_usable);
     // Block interactions above remain available in adventure. Applying
     // the item to the block is a separate action with its own permissions.
     if (inventory && inventory->avatar && inventory->avatar->game_mode == 2 &&
         !adventure::can_place_on(ctx.bundle(), held, clicked, ctx.data()))
         return std::unexpected(ErrorCode::not_usable);
     if (live) {
+        if (!held.empty() && spawn_egg_kind(held.item)) return detail::plan_spawn_egg(ctx, c, clicked);
         if (!held.empty() && held.item == items::powder_snow_bucket) return detail::plan_powder_snow(ctx, c, clicked);
         if (auto change = detail::block_tool(ctx, c, *inventory, clicked)) {
             if (!(c.reach & 1)) return std::unexpected(ErrorCode::out_of_reach);
@@ -802,12 +812,11 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
 }
 
 Plan plan(RuleContext& ctx, const contracts::PlayerGive& c, const AvatarPoses* poses) {
-    if (ctx.bundle().rules->id != contracts::portal_rules || !valid_stack(c.unit) || c.unit.count != 1 ||
-        !c.count || c.unit.damage > items::max_damage(c.unit) ||
-        (!c.unit.components.empty() && c.unit.components.protocol() != ctx.bundle().protocol))
+    if (ctx.bundle().rules->id != contracts::portal_rules || c.unit.count != 1 || !c.count ||
+        !item_wear::fits(c.unit, ctx.bundle().protocol))
         return std::unexpected(ErrorCode::invalid_argument);
     const int limit = items::max_stack(c.unit);
-    if (c.count > 100 * limit || (c.unit.damage && limit != 1))
+    if (c.count > 100 * limit)
         return std::unexpected(ErrorCode::invalid_argument);
 
     const auto* inv = ctx.peek_player(c.player);
@@ -877,10 +886,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerGive& c, const AvatarPoses* p
 Plan plan(RuleContext& ctx, const contracts::SetPlayerSlot& c) {
     if (c.slot >= contracts::player_slots) return std::unexpected(ErrorCode::invalid_slot);
     const bool clear = c.stack.count == 0;
-    if (!clear) {
-        const auto* info = items::info(c.stack.item);
-        if (!info || c.stack.count > info->max_stack || c.stack.damage > info->max_damage) return std::unexpected(ErrorCode::invalid_argument);
-    }
+    if (!clear && !item_wear::fits(c.stack, ctx.bundle().protocol))
+        return std::unexpected(ErrorCode::invalid_argument);
     return [&ctx, c, clear] {
         auto& inv = ctx.player(c.player);
         inv.slots[c.slot] = clear ? ItemStack{} : c.stack;
@@ -910,12 +917,10 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         const bool shears = tool.item == items::shears;
         if (c.survival && !c.spared && (hardness(s) != 0.0f || shears) && tool.item != 0 &&
             (!c.wear_stream || !spares_durability(tool, ctx.data(), *c.wear_stream))) {
-            // The tool wears by one and breaks at its durability.
-            if (const auto* info = items::info(tool.item); info && info->max_damage > 0) {
+            // Changing a stack's durability does not grant a mining action.
+            if (const auto* info = items::info(tool.item); info && info->max_damage && item_wear::limit(tool)) {
                 auto& inv = ctx.player(c.player);
-                auto& held = inv.slots[c.slot];
-                if (++held.damage >= info->max_damage) held = {};
-                detail::record_slot(ctx, inv, c.slot);
+                if (item_wear::one(inv.slots[c.slot])) detail::record_slot(ctx, inv, c.slot);
             }
         }
         // A shulker box's item takes its contents before it goes; it drops
@@ -1224,7 +1229,7 @@ Plan plan(RuleContext& ctx, const contracts::WearHeld& c) {
         const auto* inventory = ctx.peek_player(c.player);
         if (!inventory) return;
         const auto& stack = inventory->slots[c.slot];
-        const auto most = items::max_damage(stack);
+        const auto most = item_wear::limit(stack);
         if (stack.empty() || stack.item != c.item || most <= 0) return;
         auto& inv = ctx.player(c.player);
         const auto damage = static_cast<std::int64_t>(stack.damage) + c.amount;
