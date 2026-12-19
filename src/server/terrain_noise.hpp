@@ -8,6 +8,8 @@
 #include <string_view>
 #include <vector>
 
+namespace circuit::gameplay { class RandomSequence; }
+
 namespace circuit::server {
 
 // Independent position samples from the root or a named stream. Coordinates are
@@ -18,8 +20,9 @@ public:
     PositionalRandom(std::int64_t seed, std::string_view key);
     [[nodiscard]] double column(std::int32_t x, std::int32_t z) const noexcept;
     [[nodiscard]] float sample(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept;
+    [[nodiscard]] gameplay::RandomSequence sequence(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept;
+
 private:
-    [[nodiscard]] std::uint64_t word(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept;
     std::array<std::uint64_t, 2> state_;
 };
 
@@ -33,11 +36,13 @@ public:
     [[nodiscard]] double sample(double x, double y, double z) const;
 
 private:
+    friend class BlendedNoise;
     TerrainNoise() = default;
     struct Lattice {
         std::array<double, 3> offset;
         std::array<std::uint8_t, 256> permutation;
-        [[nodiscard]] double evaluate(double x, double y, double z) const;
+        void initialize(gameplay::RandomSequence& random);
+        [[nodiscard]] double evaluate(double x, double y, double z, double step = 0.) const;
     };
     struct Octave {
         Lattice left, right;
@@ -45,6 +50,21 @@ private:
     };
     std::vector<Octave> active_;
     double gain_{};
+};
+
+// The legacy terrain blend uses three consecutive banks on a single
+// stream. All uses in a world share the same unscaled lattice samples.
+class BlendedNoise {
+public:
+    struct Parameters {
+        double horizontal, vertical, horizontal_divisor, vertical_divisor, smear;
+    };
+
+    explicit BlendedNoise(std::int64_t seed);
+    [[nodiscard]] double sample(int x, int y, int z, const Parameters& scales) const;
+
+private:
+    std::array<TerrainNoise::Lattice, 40> basis_;
 };
 
 } // namespace circuit::server

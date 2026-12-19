@@ -2,6 +2,7 @@
 // What players wear and hold (client/armor).
 #include <circuit/gameplay/equipment.hpp>
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <array>
@@ -116,7 +117,7 @@ const Wearable* wearable(std::uint16_t item) {
 
 std::optional<contracts::ItemStack> worn_down(const contracts::ItemStack& piece, std::int32_t amount, bool fire) {
     const auto* worn = wearable(piece.item);
-    const auto most = items::max_damage(piece); // the stack's own (its max_damage component)
+    const auto most = item_wear::limit(piece);
     if (piece.empty() || !worn || !worn->wears || most <= 0 || amount < 1) return std::nullopt;
     if (fire && detail::fire_resistant(piece)) return std::nullopt;
     const auto damage = static_cast<std::int64_t>(piece.damage) + amount;

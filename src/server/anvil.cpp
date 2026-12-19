@@ -3,9 +3,12 @@
 #include "anvil_command_storage.hpp"
 #include "anvil_density.hpp"
 #include "anvil_nested.hpp"
+#include "anvil_animals.hpp"
 #include "density_preset.hpp"
 #include "potion_components.hpp"
 #include "stew_components.hpp"
+#include "block_predicate_components.hpp"
+#include "item_metadata.hpp"
 #include "registries.hpp"
 #include "server_data.hpp"
 #include "world_codec.hpp"
@@ -426,13 +429,19 @@ public:
                 const auto layout = nested::layout(codec_->type_name(*type));
                 if (remove) {
                     if ((cursor.depth || layout || key == "minecraft:potion_contents" || key == "minecraft:potion_duration_scale" ||
-                         key == "minecraft:suspicious_stew_effects") &&
+                         key == "minecraft:suspicious_stew_effects" || key == "minecraft:instrument" ||
+                         key == "minecraft:use_cooldown" || block_predicate_key(codec_->type_name(*type)) ||
+                         item_metadata::accepts(codec_->type_name(*type))) &&
                         (raw.type() != TagType::compound || !raw.keys().empty()))
                         return std::unexpected(std::format("item component !{} with an invalid removal", key));
                     removed.push_back(*type);
                 } else if (layout) {
                     auto value = read_nested(*layout, raw, cursor);
                     if (!value) return std::unexpected(std::format("item component {}: {}", key, value.error()));
+                    added.push_back({*type, std::move(*value)});
+                } else if (block_predicate_key(codec_->type_name(*type))) {
+                    auto value = block_predicate_from_tag(*codec_, *type, raw, ctx_, PredicateForm::saved);
+                    if (!value) return std::unexpected(std::format("item component {} with an invalid value", key));
                     added.push_back({*type, std::move(*value)});
                 } else if (key == "minecraft:potion_contents" || key == "minecraft:suspicious_stew_effects") {
                     auto value = key == "minecraft:potion_contents" ? potion_from_tag(raw, PotionForm::saved)
@@ -505,6 +514,12 @@ public:
                         return std::unexpected(std::format("item component minecraft:{} without a lossless save form", key));
                 }
                 c.set(std::format("minecraft:{}", key), std::move(*tag));
+                continue;
+            }
+            if (block_predicate_key(key)) {
+                auto value = block_predicate_to_tag(*codec_, a.type, a.value, ctx_);
+                if (!value) return std::unexpected(std::format("item component minecraft:{} without a lossless save form", key));
+                c.set(std::format("minecraft:{}", key), std::move(*value));
                 continue;
             }
             if (key == "potion_contents" || key == "suspicious_stew_effects") {
@@ -1082,6 +1097,9 @@ public:
             if (!saved) return std::unexpected(saved.error());
             result_.state.command_storage = std::move(*saved);
         }
+        // Animal construction needs the same nonzero logical ID that
+        // finish_level will assign to each accepted record.
+        result_.state.next_entity_id = 1;
         if (auto ok = read_regions(source / "region", false); !ok) return std::unexpected(ok.error());
         if (auto ok = read_regions(source / "entities", true); !ok) return std::unexpected(ok.error());
         if (!options_.read_dimensions) {
@@ -1099,7 +1117,6 @@ public:
             note(storage_enabled ? "saved data other than forced chunks, random sequences, maps and command storage is not imported" :
                  "saved data other than forced chunks, random sequences and maps (raids, scoreboards, world border) is not imported");
         note("light and heightmaps are not imported");
-        result_.state.next_entity_id = 1;
         if (auto done = finish_level(); !done) return std::unexpected(done.error());
         if (options_.read_dimensions) {
             if (auto ok = read_extra_level(source, "DIM-1", contracts::DimensionId::the_nether); !ok) return std::unexpected(ok.error());
@@ -2069,6 +2086,20 @@ private:
             }
             if (e.type() != TagType::compound) continue;
             const auto id = text(e, "id").value_or("");
+            if (const auto species = livestock::kind(id)) {
+                // Account for the entire unsupported actor exactly once.
+                // Filtering an earlier record must not skip the next ID.
+                if (options_.entity_namespace && imported_.contains(c.pos)) {
+                    const contracts::EntityId local{result_.state.next_entity_id + entities_.size()};
+                    if (auto animal = livestock::read(e, *species, out.uuid, local, c.pos, bundle_, dimension_)) {
+                        animal->last_tick = time_;
+                        entities_.push_back(std::move(*animal));
+                        continue;
+                    }
+                }
+                unsupported("entity " + id);
+                continue;
+            }
             const bool falling = id == "minecraft:falling_block";
             const bool tnt = id == "minecraft:tnt";
             const bool arrow = id == "minecraft:arrow", snowball = id == "minecraft:snowball", minecart = id == "minecraft:minecart";
@@ -2496,6 +2527,11 @@ private:
                 return std::unexpected("invalid or inactive InhabitedTime");
         }
         for (const auto& entity : state_.entities) {
+            if (gameplay::animal_species(entity.kind) && bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
+                if (!world_.entity_namespace || !livestock::supported(entity, bundle_, state_.dimension))
+                    return std::unexpected("Anvil cannot preserve this animal");
+                continue;
+            }
             if (entity.kind == gameplay::EntityKind::endermite)
                 return std::unexpected("Anvil cannot preserve an endermite");
             if (entity.kind == gameplay::EntityKind::ender_pearl)
@@ -2508,7 +2544,7 @@ private:
                 return std::unexpected("Anvil cannot preserve player snowball state");
             if (entity.kind == gameplay::EntityKind::arrow && entity.matches_kind() && entity.arrow().shot)
                 return std::unexpected("Anvil cannot preserve player arrow state");
-            // Only the dropped-item writer handles a versioned extension.
+            // Among the remaining kinds only items have versioned extensions.
             const auto rules = entity.kind == gameplay::EntityKind::item && bundle_.rules
                 ? bundle_.rules->id : std::string_view{};
             if (!entity.has_active_kind(rules)) return std::unexpected("cannot export an invalid or inactive entity kind");
@@ -3076,6 +3112,13 @@ private:
                                        static_cast<std::int32_t>(low >> 32), static_cast<std::int32_t>(low)});
             };
             const auto write_uuid = [&] { t.set("UUID", uuid_tag(hi, lo)); };
+            if (gameplay::animal_species(e->kind)) {
+                livestock::write(t, *e, bundle_);
+                write_uuid();
+                list.push(std::move(t));
+                ++report_.entities;
+                continue;
+            }
             if (e->kind == gameplay::EntityKind::minecart || e->kind == gameplay::EntityKind::boat) {
                 // As the target versions save an empty minecart or boat.
                 if (e->kind == gameplay::EntityKind::boat) t.set("id", Tag::string(std::string(gameplay::boat_types.at(e->boat().variant))));

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "container_use.hpp"
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
@@ -91,8 +92,10 @@ ContainerPlan plan_shear_hive(RuleContext& ctx, const contracts::PlayerUse& use,
     if (!(use.reach & 1)) return std::unexpected(ErrorCode::out_of_reach);
     if (!active(ctx, inventory)) return std::unexpected(ErrorCode::not_usable);
     const auto& hand = inventory.slots[use.slot];
-    const bool wear = use.survival && !use.spared && (!use.wear_stream || !spares_durability(hand, ctx.data(), *use.wear_stream));
-    const bool broken = wear && hand.damage >= items::max_damage(hand) - 1;
+    const auto limit = item_wear::limit(hand);
+    const bool wear = limit && use.survival && !use.spared &&
+                      (!use.wear_stream || !spares_durability(hand, ctx.data(), *use.wear_stream));
+    const bool broken = wear && hand.damage >= limit - 1;
     const auto event = ContainerUseEvent{ContainerUse::shear_hive, use.slot, inventory.avatar->position, broken}.payload(use.pos);
     if (!event) return std::unexpected(ErrorCode::out_of_reach);
     const bool combs = ctx.game_rule("doTileDrops");

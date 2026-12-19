@@ -128,16 +128,20 @@ gameplay::FlatTree read_feature(const Json& defined) {
 }
 } // namespace
 
-std::expected<TreePlacement, std::string> read_tree_placement(const data::DataPacks& packs, std::string_view biome) {
+std::expected<TreePlacement, std::string> read_tree_placement(
+    const data::DataPacks& packs, std::string_view biome, bool underground_checked) {
     try {
         const auto definition = resource(packs, "worldgen/biome", biome);
         const auto& steps = member(definition, "features", Kind::array).items();
-        // The only nonempty decoration step must be vegetal decoration.
+        // A spatial caller can validate a separate underground ore list.
+        // Flat worlds still require an otherwise empty decoration stack.
         constexpr std::size_t vegetation = 9;
         if (steps.size() <= vegetation || steps.size() > 11) unsupported("decoration steps");
-        for (std::size_t i = 0; i < steps.size(); ++i)
-            if (steps[i].kind() != Kind::array || steps[i].items().size() != (i == vegetation ? 1u : 0u))
-                unsupported("decoration stack");
+        for (std::size_t i = 0; i < steps.size(); ++i) {
+            if (steps[i].kind() != Kind::array) unsupported("decoration stack");
+            if (i == 6 && underground_checked) continue;
+            if (steps[i].items().size() != (i == vegetation ? 1u : 0u)) unsupported("decoration stack");
+        }
         const auto& entry = steps[vegetation].items().front();
         if (entry.kind() != Kind::string) unsupported("placed feature reference");
         const auto placed = resource(packs, "worldgen/placed_feature", entry.as_string());

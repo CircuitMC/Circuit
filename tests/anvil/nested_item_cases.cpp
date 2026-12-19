@@ -112,6 +112,125 @@ CIRCUIT_TEST("Anvil stacks use sparse Int slots, dense lists and a single remain
     }
 }
 
+CIRCUIT_TEST("Anvil preserves item text, stack overrides and wear limits in chests and nested inventories") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(id);
+        const auto& bundle = items.bundle;
+        const bool legacy = bundle.protocol == 769;
+        const auto parse = [&](std::string_view text) {
+            const auto result = circuit::server::item_argument(text, items.tables, items.codec, items.context);
+            require(result && result->consumed == text.size(), text);
+            return result->stack;
+        };
+        const auto named = parse(legacy ?
+            R"(stone[custom_name='{"text":"Title","color":"blue"}',lore=['"one"','{"text":"two","bold":true}']])" :
+            R"(stone[custom_name={text:Title,color:blue},lore=[one,{text:two,bold:true}]])");
+        auto stack = parse("diamond_pickaxe[!max_damage,max_stack_size=8]");
+        stack.count = 8;
+        const auto tool = parse("diamond_pickaxe[damage=1800,max_damage=1840]");
+        const auto meta = parse("stone[!max_stack_size,rarity=epic,glider={},item_model=paper]");
+        const auto state = chest({named, stack, tool, meta, items.inside("bundle", "bundle_contents", {named, stack, tool})});
+        fixture::Directory directory;
+        const auto path = directory.root / "metadata";
+        const auto out = anvil::export_world(state, bundle, path, {.expected_entity_namespace = space});
+        require(out.has_value(), out ? "" : out.error());
+        const auto saved = fixture::read(path);
+        const auto& rows = field(field(saved, "block_entities").items().at(0), "Items").items();
+        const auto& text = field(rows.at(0), "components");
+        const auto& lore = field(text, "minecraft:lore").items();
+        const auto& title = field(text, "minecraft:custom_name");
+        require(lore.size() == 2, "both lines");
+        if (legacy)
+            require(title.text() == R"({"color":"blue","text":"Title"})" && lore.front().text() == R"("one")" &&
+                    lore.back().text() == R"({"bold":true,"text":"two"})", "JSON text in the old format");
+        else
+            require(field(title, "color").text() == "blue" && field(lore.front(), "").text() == "one" &&
+                    field(lore.back(), "bold") == Tag::boolean(true), "native heterogeneous text list");
+        const auto& limits = field(rows.at(1), "components");
+        const auto& damage = field(rows.at(2), "components");
+        require(field(limits, "!minecraft:max_damage") == Tag::compound() &&
+                field(limits, "minecraft:max_stack_size") == Tag::int_(8) &&
+                field(damage, "minecraft:damage") == Tag::int_(1800) &&
+                field(damage, "minecraft:max_damage") == Tag::int_(1840), "explicit component deltas");
+        const auto back = anvil::import_world(path, bundle, {.entity_namespace = space});
+        require(back.has_value(), back ? "" : back.error());
+        const auto* block = block_entity_at(back->state, origin);
+        require(block && block->slots == block_entity_at(state, origin)->slots, "all component bytes survive import");
+    }
+}
+
+CIRCUIT_TEST("Anvil preserves adventure item predicates in chests and bundles without a loaded tag pack") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Items items(id);
+        const auto& bundle = items.bundle;
+        const bool legacy = bundle.protocol == 769;
+        items.context.has_block_tag = [](std::string_view name) { return name == "minecraft:logs"; };
+        const auto parse = [&](std::string_view text) {
+            const auto result = circuit::server::item_argument(text, items.tables, items.codec, items.context);
+            require(result && result->consumed == text.size(), text);
+            return result->stack;
+        };
+        const auto place = parse(legacy ?
+            R"(stone[can_place_on={predicates:[{blocks:"#logs"},{blocks:barrel,nbt:{mark:1b}}],show_in_tooltip:false}])" :
+            R"(stone[can_place_on=[{blocks:"#logs"},{blocks:barrel,nbt:{mark:1b}}]])");
+        const auto pick = parse(legacy ?
+            R"(diamond_pickaxe[can_break={blocks:composter,state:{level:{min:"4"}}}])" :
+            R"(diamond_pickaxe[can_break={blocks:composter,state:{level:{min:"4"}},predicates:{damage:{damage:{min:3}}}}])");
+        const auto state = chest({place, pick, items.inside("bundle", "bundle_contents", {place, pick})});
+        fixture::Directory directory;
+        const auto path = directory.root / "predicates";
+        const auto out = anvil::export_world(state, bundle, path, {.expected_entity_namespace = space});
+        require(out.has_value(), out ? "" : out.error());
+        const auto saved = fixture::read(path);
+        const auto& rows = field(field(saved, "block_entities").items().at(0), "Items").items();
+        const auto& predicates = field(field(rows.at(0), "components"), "minecraft:can_place_on");
+        const auto& list = legacy ? field(predicates, "predicates") : predicates;
+        if (legacy) require(field(predicates, "show_in_tooltip") == Tag::byte(0), "hidden tooltip");
+        require(field(list.items().at(0), "blocks").text() == "#minecraft:logs" &&
+                field(list.items().at(1), "nbt").text() == "{mark:1b}", "preserved tag name and SNBT predicate");
+        const auto back = anvil::import_world(path, bundle, {.entity_namespace = space});
+        require(back.has_value(), back ? "" : back.error());
+        const auto* block = block_entity_at(back->state, origin);
+        require(block && block->slots == block_entity_at(state, origin)->slots, "predicate bytes survive import");
+    }
+}
+
+CIRCUIT_TEST("Anvil preserves horn holders, cooldown groups and removals in inventory slots and nested items") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(id);
+        const auto& bundle = items.bundle;
+        const auto parse = [&](std::string_view text) {
+            return circuit::server::item_argument(text, items.tables, items.codec, items.context).value().stack;
+        };
+        const auto sing = parse("goat_horn[instrument=sing_goat_horn,use_cooldown={seconds:2f}]");
+        const auto custom = parse(R"(goat_horn[instrument={sound_event:{sound_id:"x:call",range:-1f},use_duration:1.99f,range:19.5f,description:"Bell"},use_cooldown={seconds:2.5f,cooldown_group:"x:group"}])");
+        const auto pearl = parse("ender_pearl[!use_cooldown]");
+        const auto removed = parse("goat_horn[!instrument]");
+        const auto state = chest({sing, custom, pearl, removed,
+            items.inside("stone", "bundle_contents", {sing, custom, pearl, removed})});
+        fixture::Directory directory;
+        const auto path = directory.root / "instruments";
+        const auto out = anvil::export_world(state, bundle, path, {.expected_entity_namespace = space});
+        require(out.has_value(), out ? "" : out.error());
+        const auto saved = fixture::read(path);
+        const auto& rows = field(field(saved, "block_entities").items().at(0), "Items").items();
+        const auto& inline_fields = field(rows.at(1), "components");
+        const auto& holder = field(inline_fields, "minecraft:instrument");
+        require(field(field(rows.at(0), "components"), "minecraft:instrument") == Tag::string("minecraft:sing_goat_horn") &&
+                field(holder, "description") == Tag::string("Bell") &&
+                field(field(holder, "sound_event"), "range") == Tag::float_(-1.f), "instrument save forms");
+        require(field(field(inline_fields, "minecraft:use_cooldown"), "cooldown_group") == Tag::string("x:group") &&
+                field(field(rows.at(2), "components"), "!minecraft:use_cooldown") == Tag::compound(), "group and removal");
+        if (bundle.protocol == 772)
+            require(field(field(rows.at(3), "components"), "!minecraft:instrument") == Tag::compound(), "removed default");
+        else require(!rows.at(3).find("components"), "no instrument default in 769");
+        const auto back = anvil::import_world(path, bundle, {.entity_namespace = space});
+        require(back.has_value(), back ? "" : back.error());
+        const auto* block = block_entity_at(back->state, origin);
+        require(block && block->slots == block_entity_at(state, origin)->slots, "exact component bytes on reimport");
+    }
+}
+
 CIRCUIT_TEST("Anvil rejects ambiguous, malformed and unsupported nested children without importing a partial chest") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const Items items(id);
@@ -165,6 +284,19 @@ CIRCUIT_TEST("Anvil rejects ambiguous, malformed and unsupported nested children
         check(key, list(row(0, Tag::compound())));
         check(key, list(row(0, component("id", Tag::string("minecraft:stone")))), true);
         check("!minecraft:container", Tag::byte(0));
+        check("!minecraft:can_place_on", Tag::byte(0));
+        check("!minecraft:max_damage", component("extra", Tag::int_(3)));
+        check("!minecraft:custom_name", Tag::string("lost"));
+        check("!minecraft:lore", list(Tag::compound()));
+        check("!minecraft:can_break", component("blocks", Tag::string("minecraft:stone")));
+        check("minecraft:can_break", component("blocks", Tag::string("minecraft:not_a_block")));
+        check("minecraft:can_place_on", component("unknown", Tag::int_(3)));
+        check("minecraft:can_place_on", component("state", component("level", Tag::int_(4))));
+        check("minecraft:can_break", component("nbt", Tag::string("{invalid")));
+        check("!minecraft:instrument", Tag::byte(0));
+        check("!minecraft:use_cooldown", component("seconds", Tag::float_(2.f)));
+        check("minecraft:instrument", Tag::string("minecraft:unknown_horn"));
+        check("minecraft:use_cooldown", component("seconds", Tag::int_(2)));
         check("minecraft:use_remainder", list(item()));
         check("minecraft:bundle_contents", list(row(0, item())));
         auto wrong_type = Tag::list(TagType::int_);

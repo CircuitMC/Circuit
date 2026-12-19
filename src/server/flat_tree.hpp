@@ -16,7 +16,7 @@ struct TreePlacement {
     std::optional<std::int32_t> max_water_depth;
 };
 [[nodiscard]] std::expected<TreePlacement, std::string> read_tree_placement(
-    const data::DataPacks&, std::string_view biome);
+    const data::DataPacks&, std::string_view biome, bool underground_checked = false);
 
 // Resolve only the explicitly selected biome and its two feature
 // references. Unsupported decoration stacks must not become bare terrain.

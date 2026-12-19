@@ -131,4 +131,80 @@ CIRCUIT_TEST("give preflights every birth and refuses an item-specific overflow 
         }), "all 100 stacks remain available");
     }
 }
+
+CIRCUIT_TEST("component limits cap direct slot replacement and live give portions before publication") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Grant g(id);
+        const auto protocol = g.bundle.protocol;
+        const auto patch = ComponentPatch::make(protocol, {{1, {std::byte{8}}}}, {2},
+                                                 {.max_stack_size = 8, .max_damage = {}});
+        const ItemStack unit{items::diamond_pickaxe, 1, 0, patch};
+        ItemStack full{items::diamond_pickaxe, 8, 0, patch};
+        auto initial = g.step({SetPlayerSlot{owner, 36, full}, PlayerGive{owner, unit, 9, 6024}});
+        const auto& slots = initial.players.at(0).slots;
+        require(slots[36] == full && slots[37] == full && slots[38] == unit, "split by the effective stack size");
+        g.open(initial);
+        auto wrong = full;
+        ++wrong.count;
+        const auto removed = ComponentPatch::make(protocol, {}, {1}, {});
+        const auto other = ComponentPatch::make(protocol == 769 ? 772 : 769, {}, {1}, {});
+        const auto impossible = ComponentPatch::make(protocol, {{2, {std::byte{3}}}}, {},
+                                                      {.max_stack_size = {}, .max_damage = 3});
+        auto after = g.step({SetPlayerSlot{owner, 36, wrong}, SetPlayerSlot{owner, 36, {items::stone, 2, 0, removed}},
+                             SetPlayerSlot{owner, 36, {items::stone, 1, 0, other}},
+                             SetPlayerSlot{owner, 36, {items::stone, 1, 0, impossible}},
+                             SetPlayerSlot{owner, 36, {items::diamond_pickaxe, 1, 1, patch}}});
+        require(after.players.at(0).slots == slots &&
+                of_kind(g.strict->trace(), TraceKind::command_rejected).size() == 5,
+                "do not write a conflicting, oversized, foreign or already damaged stack");
+    }
+}
+
+CIRCUIT_TEST("component limits cover mining after reload, exhausted tools and suppressed wear") {
+    constexpr BlockPos pos{8, 64, 4};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Grant g(id);
+        const auto protocol = g.bundle.protocol;
+        const auto short_lived = ComponentPatch::make(protocol, {{2, {std::byte{2}}}}, {},
+                                                      {.max_stack_size = {}, .max_damage = 2});
+        const PlayerBreak mine{owner, pos, true, 36};
+        ItemStack tool{items::diamond_pickaxe, 1, 0, short_lived};
+        auto first = g.step({SetPlayerSlot{owner, 36, tool}, place(pos, blocks::stone()), mine});
+        ++tool.damage;
+        require(first.players.at(0).slots[36] == tool, "spent one use");
+        g.open(first);
+        const auto second = g.step({place(pos, blocks::stone()), mine});
+        require(second.players.at(0).slots[36].empty(), "the override survives recovery and breaks at two");
+        for (const auto& patch : {ComponentPatch::make(protocol, {}, {2}, {}),
+                                  ComponentPatch::make(protocol, {{4, protocol == 769 ? std::vector{std::byte{1}} :
+                                                                                       std::vector<std::byte>{}}}, {}, {})}) {
+            const ItemStack preserved{items::diamond_pickaxe, 1, 0, patch};
+            const auto state = g.step({SetPlayerSlot{owner, 36, preserved}, place(pos, blocks::stone()), mine,
+                                       WearHeld{owner, 36, items::diamond_pickaxe, 2}});
+            require(state.players.at(0).slots[36] == preserved &&
+                    of_kind(g.strict->trace(), TraceKind::command_rejected).empty(), "wear without durability is inert");
+            g.open(state);
+        }
+    }
+}
+
+CIRCUIT_TEST("component limits apply to flint and steel without consuming a removed durability component") {
+    constexpr BlockPos pos{6, 64, 6};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Grant g(id);
+        const PlayerUse ignite{owner, 36, pos, Direction::up, Direction::south, Direction::south,
+                               false, true, 3, 3};
+        const ItemStack flint{items::flint_and_steel, 1, 0, ComponentPatch::make(g.bundle.protocol, {}, {2}, {})};
+        auto state = g.step({SetPlayerSlot{owner, 36, flint}, place(pos, blocks::stone()), ignite});
+        require(state.players.at(0).slots[36] == flint && !g.strict->block(level, {6,65,6}).value().is_air(),
+                "action succeeds without a wear write");
+        g.open(state);
+        const auto fragile = ComponentPatch::make(g.bundle.protocol, {{2, {std::byte{1}}}}, {},
+                                                   {.max_stack_size = {}, .max_damage = 1});
+        state = g.step({SetPlayerSlot{owner, 36, {items::flint_and_steel, 1, 0, fragile}},
+                        place({6,65,6}, blocks::air()), ignite});
+        require(state.players.at(0).slots[36].empty() && !g.strict->block(level, {6,65,6}).value().is_air(),
+                "the last use breaks at the configured limit");
+    }
+}
 } // namespace

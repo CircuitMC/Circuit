@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "block_tools.hpp"
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
@@ -54,9 +55,7 @@ void roots(RuleContext& ctx, BlockPos pos, Direction face) {
 }
 
 bool wears(const contracts::PlayerUse& use, const ItemStack& stack, const GameData* data) {
-    if (use.spared || items::max_damage(stack) <= 0) return false;
-    // Both releases encode unbreakable as component 4.
-    for (const auto& entry : stack.components.added()) if (entry.type == 4) return false;
+    if (use.spared || !item_wear::limit(stack)) return false;
     return !use.wear_stream || !spares_durability(stack, data, *use.wear_stream);
 }
 } // namespace

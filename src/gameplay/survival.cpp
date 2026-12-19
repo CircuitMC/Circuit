@@ -8,7 +8,7 @@ namespace circuit::gameplay {
 bool spares_durability(const contracts::ItemStack& held, const GameData* data, std::uint64_t stream) {
     if (held.empty() || held.components.empty() || !data || !data->enchantments_of) return false;
     const auto* info = items::info(held.item);
-    if (!info || !info->max_damage) return false;
+    if (!info || !items::max_damage(held)) return false;
     Rng random(stream);
     for (const auto& [id, level] : data->enchantments_of(held.components, false)) {
         const auto it = data->enchantment_effects.find(id);

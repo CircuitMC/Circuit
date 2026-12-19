@@ -2,6 +2,7 @@
 #include "splash_effects.hpp"
 #include "consumption.hpp"
 #include "potion_color.hpp"
+#include <circuit/contracts/instrument.hpp>
 #include <circuit/gameplay/item_ids.hpp>
 #include <algorithm>
 #include <bit>
@@ -16,7 +17,9 @@ std::optional<gameplay::GameData::SplashEffects> splash_effects(
     const auto& patch = stack.components;
     float scale = 1;
     if (!patch.empty()) {
-        if (patch.protocol() != codec.protocol() || !patch.removed().empty()) return {};
+        if (patch.protocol() != codec.protocol()) return {};
+        const bool removed = contracts::removes_use_cooldown(patch);
+        if (patch.removed().size() != static_cast<std::size_t>(removed)) return {};
         for (const auto& part : patch.added()) {
             const auto name = codec.type_name(part.type);
             if (name == "potion_contents") continue;
@@ -27,7 +30,11 @@ std::optional<gameplay::GameData::SplashEffects> splash_effects(
                 scale = *value;
                 continue;
             }
-            if (name != "custom_data" && name != "custom_name") return {};
+            // The use timer belongs to the thrower. Validate the complete
+            // component but keep it out of the resulting effects and color.
+            if (name == "use_cooldown") {
+                if (removed) return {};
+            } else if (name != "custom_data" && name != "custom_name") return {};
             if (name == "custom_data" && (part.value.empty() || part.value.front() != std::byte{10})) return {};
             const auto canonical = codec.canonical_value(part.type, part.value, {});
             if (!canonical || *canonical != part.value) return {};

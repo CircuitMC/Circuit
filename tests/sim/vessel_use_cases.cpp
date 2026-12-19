@@ -72,6 +72,36 @@ struct Station {
     void none() const { require(of_kind(strict->events(), TraceKind::vessel_use).empty(), "no vessel use"); }
 };
 
+CIRCUIT_TEST("shared cooldown permits cauldron exchanges but suppresses placement, tilling and mud") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Station w(version);
+        auto command = w.click();
+        command.cooling = true;
+        command.wear_stream = 0;
+        const auto dirt = w.state("dirt");
+        for (auto item : {w.water(), ItemStack{items::iron_hoe, 1}, ItemStack{items::stone, 4}}) {
+            const auto result = w.step({place(target, dirt), SetPlayerSlot{owner, 36, item}, command});
+            require(state_at(result, target) == dirt && state_at(result, target.relative(Direction::up)).is_air() &&
+                    result.players.at(0).slots[36] == item &&
+                    of_kind(w.strict->events(), TraceKind::command_rejected).size() == 1, "no item action during cooldown");
+            w.none();
+        }
+        const auto pot = w.state("cauldron");
+        auto fill = w.step({place(target, pot), SetPlayerSlot{owner, 36, {items::water_bucket, 1}}, command});
+        require(state_at(fill, target) == w.state("water_cauldron", 3) &&
+                fill.players.at(0).slots[36] == ItemStack{items::bucket, 1}, "a pot accepts a cooling bucket");
+        command.slot = 45;
+        command.wear_stream.reset();
+        const auto take = w.step({SetPlayerSlot{owner, 45, {items::glass_bottle, 1}}, command});
+        require(state_at(take, target) == w.state("water_cauldron", 2) && take.players.at(0).slots[45] == w.water(),
+                "an offhand bottle can still draw water");
+        command.cooling = false;
+        const auto ready = w.step({place(target, dirt), command});
+        require(state_at(ready, target) == w.state("mud") && ready.players.at(0).slots[45].item == items::glass_bottle,
+                "the first ready click can turn dirt into mud");
+    }
+}
+
 CIRCUIT_TEST("cauldron exchanges cover eight fill states and all six hand containers on both protocols") {
     using enum VesselUse;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {

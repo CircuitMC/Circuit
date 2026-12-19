@@ -5,6 +5,7 @@
 #include "internal.hpp"
 #include "player_internal.hpp"
 #include <circuit/contracts/game_mode.hpp>
+#include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/living.hpp>
@@ -165,11 +166,29 @@ void endermite_bite(RuleContext& ctx, const Entity& attacker, PlayerKey victim) 
     const auto* current = ctx.peek_player(victim);
     if (!presence || !current || !current->avatar || !targetable(ctx, *current->avatar, *presence) ||
         !survival_like(current->avatar->game_mode) || !ctx.difficulty()) return;
+    // The endermite starts at two attack points. Apply the active
+    // modifiers before difficulty, including the attribute's zero floor.
+    float amount = 2.f;
+    if (!attacker.animal_effects().empty()) {
+        constexpr auto attack = Attribute::attack_damage;
+        attributes::Instance strike{attack, {{"base_attack_damage", amount - attributes::base(attack),
+                                             attributes::Operation::add_value}}};
+        for (const auto& effect : attacker.animal_effects()) {
+            const auto entry = attributes::effect_modifier(effect.id, effect.levels.front().amplifier);
+            if (entry && entry->attribute == attack) strike.modifiers.push_back(entry->modifier);
+        }
+        amount = static_cast<float>(attributes::value(strike));
+    }
+    if (!amount) {
+        ctx.record(TraceKind::endermite_attack, contracts::block_of(attacker.position), attacker.id.value, 0, 0);
+        return;
+    }
+    if (ctx.difficulty() == 1) amount = std::min(amount, 1.f + amount * .5f);
+    if (ctx.difficulty() == 3) amount *= 1.5f;
     auto& inv = ctx.player(victim);
     auto& a = *inv.avatar;
     const auto attrs = player::attributes(inv, ctx.data());
     const double scale = std::max(0., 1. - attributes::value(attrs[static_cast<unsigned>(Attribute::knockback_resistance)]));
-    const auto amount = ctx.difficulty() == 3 ? 3 : 2;
     const double dx = a.position.x - attacker.position.x;
     const double dz = a.position.z - attacker.position.z;
     std::uint64_t flags = static_cast<unsigned>(Harm::mob_attack);
@@ -178,7 +197,7 @@ void endermite_bite(RuleContext& ctx, const Entity& attacker, PlayerKey victim) 
     if (const auto slot = shield_at(ctx, inv, attacker.position)) {
         const auto& components = inv.slots[*slot].components;
         if (amount >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
-            player::damage_slot(ctx, inv, *slot, amount + 1);
+            player::damage_slot(ctx, inv, *slot, static_cast<int>(amount) + 1);
         if (a.living.hurt_cooldown <= 10) {
             a.living.hurt_cooldown = 20;
             a.living.last_hurt = 0;
@@ -189,7 +208,7 @@ void endermite_bite(RuleContext& ctx, const Entity& attacker, PlayerKey victim) 
         motion = damage::knock(motion, .5 * scale, -dx, -dz, a.on_ground);
         push = true;
     } else {
-        const auto hit = player::hit(ctx, inv, a, Harm::mob_attack, static_cast<float>(amount), true);
+        const auto hit = player::hit(ctx, inv, a, Harm::mob_attack, amount, true);
         if (!hit.applied) return;
         if (hit.fresh) flags |= contracts::hurt_event::fresh;
         if (hit.lethal) flags |= contracts::hurt_event::killed;

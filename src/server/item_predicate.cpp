@@ -77,6 +77,8 @@ std::optional<ItemMatcher> ItemPredicate::bind(const data::DataPacks* packs,
     if (filter) {
         for (const auto& [registry, name, id] : filter->registry)
             if (!context || !context->id_of || context->id_of(registry, name) != id) return {};
+        for (const auto& key : filter->block_tags)
+            if (!context || !context->has_block_tag || !context->has_block_tag(key)) return {};
         matcher.filter = filter;
     }
     if (!tag.empty()) {

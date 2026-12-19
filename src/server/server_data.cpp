@@ -8,6 +8,7 @@
 #include <circuit/gameplay/enchantments.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include "arrow_effects.hpp"
+#include "instruments.hpp"
 #include "splash_effects.hpp"
 #include "potion_label.hpp"
 #include "consumption.hpp"
@@ -735,7 +736,13 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
             out.tags.push_back(std::move(numbered));
         }
-        const auto predicates = component_context(bundle, out.registries);
+        auto predicates = component_context(bundle, out.registries);
+        // A command context can outlive a reload. Keep the names, including
+        // empty tags, without borrowing a pointer into the old pack stack.
+        auto names = std::make_shared<std::set<std::string, std::less<>>>();
+        if (const auto tags = packs->tags().find("block"); tags != packs->tags().end())
+            for (const auto& entry : tags->second) names->insert(entry.first);
+        predicates.has_block_tag = [keys = std::move(names)](std::string_view key) { return keys->contains(key); };
         out.functions = Functions::compile(bundle, *packs, &predicates);
         auto game = std::make_shared<gameplay::GameData>();
         game->fingerprint = packs->fingerprint();
@@ -834,6 +841,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             };
         }
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
+            bind_instruments(*game, *packs, *codec, predicates);
             game->arrow_effects_of = [codec](const contracts::ItemStack& stack) {
                 return arrow_effects(*codec, stack);
             };
@@ -1200,6 +1208,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         }
         out.game = std::move(game);
         out.packs = std::move(*packs);
+        out.components = std::move(predicates);
     } else {
         // Without data packs: the hand-made tags the registries need.
         for (const auto& r : synced_tags(bundle.schema.registries)) {
@@ -1212,8 +1221,8 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
             out.tags.push_back(std::move(numbered));
         }
+        out.components = component_context(bundle, out.registries);
     }
-    out.components = component_context(bundle, out.registries);
     return out;
 }
 } // namespace

@@ -2308,4 +2308,37 @@ CIRCUIT_TEST("animal movement effects raise safe landing distance after an airbo
     }
 }
 
+CIRCUIT_TEST("restored animal hurt expires once per turn and yields to a fresh protected hit") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool injured : {false, true}) {
+        Pasture herd(game);
+        auto state = herd.step({ticket(2, {}, 1), SetGameRule{"doMobLoot", 0}});
+        auto& body = state.level(primary).entities.emplace_back(EntityKind::cow);
+        body.assign_spawn_id({state.next_entity_id++});
+        body.uuid = {12, 99};
+        body.position = {4.5, 64.5, 3.5};
+        body.animal().no_gravity = body.animal().timers.no_ai = true;
+        if (injured) require(body.set_animal_health(8, 2), "an earlier wound");
+        body.animal().restored_hurt = 10;
+        herd.open(state);
+        for (int i = 1; i <= 11; ++i) {
+            auto now = herd.step();
+            const auto& p = now.level(primary).entities.front().animal();
+            require(p.restored_hurt == std::max(0, 10 - i) && !p.injury.hurt_time, "no invulnerability after import");
+            if (i == 4) herd.open(now);
+        }
+        herd.open(state);
+        const auto id = registry::find_block(herd.bundle.schema.content_release, "lava_cauldron").value();
+        const auto lava = BlockState::registered(registry::block(id).default_state);
+        auto hit = herd.step({place({4, 64, 3}, lava)});
+        const auto& fresh = hit.level(primary).entities.front();
+        require(fresh.animal_health() == (injured ? 4 : 6) && !fresh.animal().restored_hurt &&
+                fresh.animal().injury.hurt_time == 10, "contact starts a new protection window");
+        herd.open(hit);
+        const auto saved = herd.step();
+        const auto& protected_body = saved.level(primary).entities.front();
+        require(protected_body.animal_health() == fresh.animal_health() &&
+                protected_body.animal().injury.hurt_time == 9, "a native checkpoint preserves that protection");
+    }
+}
+
 } // namespace

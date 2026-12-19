@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "splash.hpp"
+#include <circuit/contracts/splash_extinguish.hpp>
 #include "splash_contact.hpp"
 #include "cow_breeding.hpp"
 #include "internal.hpp"
@@ -8,6 +9,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <limits>
 #include <numbers>
 
 namespace circuit::gameplay::detail {
@@ -82,7 +84,9 @@ void apply_to_body(RuleContext& ctx, const Entity& potion, EntityId id, double s
         } else {
             auto source = potion;
             source.velocity = direction(potion, *before);
-            animal::hit_splash_animal(ctx, source, id, static_cast<int>(std::min(limit, amount)));
+            // Keep the raw hit through the immunity comparison and Resistance.
+            const auto raw = std::min<double>(std::numeric_limits<int>::max(), amount);
+            animal::hit_splash_animal(ctx, source, id, static_cast<int>(raw));
         }
     }
 }
@@ -139,7 +143,8 @@ void break_splash(RuleContext& ctx, const Entity& flight, Vec3 at, EntityId dire
             const auto pose = ctx.player_pose(p.player);
             const auto box = physics::box_at(p.position, sleep ? .2f : .6f,
                                              sleep ? .2f : pose == 3 ? .6f : pose == 5 ? 1.5f : 1.8f);
-            const auto strength = splash_strength(protocol, at, p.position, box, p.player == player);
+            const auto strength = splash_strength(contents->water ? 769 : protocol, at, p.position, box,
+                                                   !contents->water && p.player == player);
             if (strength > 0) splash_player(ctx, p.player, potion, strength, *contents);
         }
         for (auto id : ids) {
@@ -151,8 +156,15 @@ void break_splash(RuleContext& ctx, const Entity& flight, Vec3 at, EntityId dire
                                                    entity_box(*body), !contents->water && id == direct);
             if (!(strength > 0)) continue;
             if (contents->water) {
-                if (body->kind == EntityKind::endermite) ctx.entity(id)->endermite().activity.arrow_fire = 0;
+                using namespace contracts::splash_extinguish;
+                const bool mite = body->kind == EntityKind::endermite;
+                const auto fire = mite ? body->endermite().activity.arrow_fire : body->animal().timers.arrow_fire;
+                if (!fire) continue;
+                const auto feet = body->position;
+                if (mite) ctx.entity(id)->endermite().activity.arrow_fire = 0;
                 else ctx.entity(id)->animal().timers.arrow_fire = 0;
+                ctx.record(TraceKind::splash_extinguished, contracts::block_of(feet), id.value, 0,
+                           payload(mite ? Subject::hostile : Subject::neutral, feet));
             }
             apply_to_body(ctx, potion, id, strength, *contents);
         }

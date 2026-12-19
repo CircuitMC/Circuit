@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -34,7 +35,7 @@ double interpolate(double a, double b, double t) {
 }
 
 enum class Op {
-    value, gradient, noise, rarity_one, rarity_two, shifted, offset, offset_a, offset_b, grid, flat, clamp, choice, spline,
+    value, gradient, blended, noise, rarity_one, rarity_two, shifted, offset, offset_a, offset_b, grid, flat, clamp, choice, spline,
     add, multiply, minimum, maximum, abs, square, cube, half, quarter, squeeze
 };
 
@@ -126,6 +127,8 @@ struct SpatialDensity::Plan {
     int width, height;
     std::vector<Step> steps;
     std::vector<TerrainNoise> noises;
+    std::unique_ptr<BlendedNoise> terrain;
+    std::vector<BlendedNoise::Parameters> blends;
     std::vector<Curve> curves;
     std::vector<int> corners, blocks, grids, plane, tiles;
     int root{};
@@ -178,6 +181,7 @@ struct SpatialDensity::Plan {
             if (p.y < e.from) return e.low;
             if (p.y > e.to) return e.high;
             return interpolate(e.low, e.high, (p.y - e.from) / (e.to - e.from));
+        case Op::blended: return terrain->sample(p.x, p.y, p.z, blends[e.resource]);
         case Op::noise: return noises[e.resource].sample(p.x * e.low, p.y * e.high, p.z * e.low);
         case Op::rarity_one:
         case Op::rarity_two: {
@@ -408,6 +412,20 @@ struct SpatialDensity::Plan::Builder {
             step.constant_y = false;
             return emit(step);
         }
+        if (kind == "minecraft:old_blended_noise") {
+            size(6);
+            const BlendedNoise::Parameters scales{
+                number(obj, "xz_scale", .001, 1000.), number(obj, "y_scale", .001, 1000.),
+                number(obj, "xz_factor", .001, 1000.), number(obj, "y_factor", .001, 1000.),
+                number(obj, "smear_scale_multiplier", 1., 8.)};
+            if (!plan.terrain) plan.terrain = std::make_unique<BlendedNoise>(seed);
+            step.op = Op::blended;
+            step.resource = static_cast<int>(plan.blends.size());
+            plan.blends.push_back(scales);
+            step.bound = 3.;
+            step.constant_y = false;
+            return emit(step);
+        }
         if (kind == "minecraft:weird_scaled_sampler") {
             size(4);
             const auto& mapper = text(obj, "rarity_value_mapper");
@@ -535,7 +553,7 @@ std::expected<SpatialDensity, std::string> SpatialDensity::compile(
 }
 
 bool SpatialDensity::uses_noise() const noexcept {
-    return !plan_->noises.empty();
+    return plan_->terrain || !plan_->noises.empty();
 }
 
 PreliminarySurface SpatialDensity::preliminary_surface(contracts::ChunkPos pos) const {

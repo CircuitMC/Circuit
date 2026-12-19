@@ -8,6 +8,7 @@
 #include <circuit/protocol/codec.hpp>
 #include <fstream>
 #include <format>
+#include <set>
 #include <system_error>
 
 namespace circuit::server::anvil {
@@ -75,18 +76,43 @@ data::DataPacks standalone(const contracts::VersionBundle& bundle, const fs::pat
 
 Files snapshot(const data::DataPacks& pack, bool trees, const BiomeSource& source) {
     Files result;
-    const bool planted = trees || std::ranges::any_of(source.names, [&](const auto& name) {
-        return read_tree_placement(pack, name).has_value();
-    });
+    std::set<std::string> placements, features;
+    const auto fetch = [&](std::string_view kind, const std::string& key) {
+        const auto* files = pack.resources(kind);
+        if (!files || !files->contains(key)) unsupported("missing decoration resource");
+        const auto parsed = Json::parse(files->at(key));
+        if (!parsed || parsed->kind() != Kind::object) unsupported("invalid decoration resource");
+        return *parsed;
+    };
+    if (!trees) {
+        for (const auto& name : source.names) {
+            const auto biome = fetch("worldgen/biome", name);
+            for (const auto& step : array(biome, "features", 11)) {
+                if (step.kind() != Kind::array) unsupported("biome feature");
+                for (const auto& id : step.items()) {
+                    if (id.kind() != Kind::string) unsupported("placed feature name");
+                    placements.emplace(id.as_string());
+                }
+            }
+        }
+        for (const auto& key : placements) {
+            const auto placement = fetch("worldgen/placed_feature", key);
+            features.emplace(text(placement, "feature"));
+        }
+    }
     for (std::string_view group : {"biome", "density_function", "noise", "noise_settings", "world_preset",
                                    "configured_feature", "placed_feature"}) {
         const bool feature = group == "placed_feature" || group == "configured_feature";
-        if (feature ? !planted : trees && group != "biome") continue;
+        if (trees && !feature && group != "biome") continue;
         const auto kind = "worldgen/" + std::string(group);
         const auto* entries = pack.resources(kind);
-        if ((feature || trees) && (!entries || entries->size() != 1)) unsupported("expected one tree and one placement");
+        if (trees && (!entries || entries->size() != 1)) unsupported("expected one tree and one placement");
+        const auto& required = group == "placed_feature" ? placements : features;
+        if (!trees && feature && (entries ? entries->size() : 0) != required.size())
+            unsupported("incomplete decoration snapshot");
         if (!entries) continue;
         for (const auto& [name, content] : *entries) {
+            if (!trees && feature && !required.contains(name)) unsupported("unused decoration reference");
             const auto colon = name.find(':');
             const auto ns = name.substr(0, colon);
             const bool valid = kind == "worldgen/biome"

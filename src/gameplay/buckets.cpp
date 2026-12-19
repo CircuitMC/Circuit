@@ -28,6 +28,7 @@
 #include "container_use.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/adventure.hpp>
+#include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <cmath>
@@ -327,8 +328,9 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
     const bool lava = held.item == items::lava_bucket;
     const bool live = c.trace_view && inventory && inventory->avatar && ctx.bundle().rules->id == contracts::portal_rules;
     const bool bottle = live && held.item == items::glass_bottle;
+    const bool egg = live && spawn_egg_kind(held.item).has_value();
     const Collection use{c.player, c.slot, c.survival, c.eye, admission};
-    if (held.empty() || (!bottle && !lava && held.item != items::water_bucket && held.item != items::bucket))
+    if (held.empty() || (!egg && !bottle && !lava && held.item != items::water_bucket && held.item != items::bucket))
         return std::unexpected(ErrorCode::not_usable);
 
     const auto permitted = [&](BlockPos p) {
@@ -347,6 +349,15 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
         }
     } else if (hit) {
         to = {hit->pos.x + hit->cursor_x, hit->pos.y + hit->cursor_y, hit->pos.z + hit->cursor_z};
+    }
+    if (egg) {
+        // The ray can hit water in other blocks, but the egg requires an
+        // actual liquid block. The fluid test already excludes flowing cells.
+        const auto source = fluid_on(ctx, c.eye, to, true);
+        if (!source || !permitted(*source)) return std::unexpected(ErrorCode::not_usable);
+        const auto state = ctx.block(*source);
+        if (!state.is(BlockType::water) && !is_lava_source(state)) return std::unexpected(ErrorCode::not_usable);
+        return plan_spawn_egg(ctx, c, *source);
     }
     if (bottle) {
         // Both protocols allow a glass bottle even without a placement

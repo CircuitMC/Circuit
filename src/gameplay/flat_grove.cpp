@@ -1,37 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "flat_tree.hpp"
-#include <circuit/gameplay/random_sequence.hpp>
+#include <circuit/gameplay/decoration_random.hpp>
 #include <algorithm>
-#include <bit>
 #include <limits>
 
 namespace circuit::gameplay {
-namespace {
-// The seed path is local to decoration. Never draw from any simulation
-// sequence, or advance a neighbour's generator in order to read its tree.
-RandomSequence source(std::uint64_t seed) noexcept {
-    return RandomSequence::create(std::bit_cast<std::int64_t>(seed), {}, {0, true, false});
-}
-
-std::uint64_t weight(RandomSequence& rng) noexcept {
-    const auto high = rng.next_long() & 0xffffffff00000000ull;
-    const auto low = static_cast<std::uint32_t>(rng.next_long() >> 32);
-    // The second word is signed. Addition can borrow from the high word.
-    return (high + static_cast<std::uint64_t>(std::bit_cast<std::int32_t>(low))) | 1;
-}
-
-std::uint32_t draw(RandomSequence& rng, std::uint32_t bound) noexcept {
-    // A bound of one still consumes a draw. Reject the incomplete bucket
-    // at the top of the 31-bit range before reducing non-power-of-two bounds.
-    if (std::has_single_bit(bound))
-        return static_cast<std::uint32_t>(((rng.next_long() >> 33) * bound) >> 31);
-    const auto limit = ((1u << 31) / bound) * bound;
-    for (;;) {
-        const auto value = static_cast<std::uint32_t>(rng.next_long() >> 33);
-        if (value < limit) return value % bound;
-    }
-}
-} // namespace
+using decoration::draw;
 
 std::expected<FlatGrove, std::string> FlatGrove::compile(
     const contracts::VersionBundle& bundle, std::span<const FlatLayer> layers,
@@ -63,9 +37,9 @@ std::expected<FlatGrove, std::string> FlatGrove::compile(
     result.base_ = tree.height;
     result.bound_a_ = static_cast<std::uint32_t>(tree.height_rand_a) + 1;
     result.bound_b_ = static_cast<std::uint32_t>(tree.height_rand_b) + 1;
-    auto sequence = source(seed);
-    result.x_weight_ = weight(sequence);
-    result.z_weight_ = weight(sequence);
+    const auto factors = decoration::weights(seed);
+    result.x_weight_ = factors[0];
+    result.z_weight_ = factors[1];
 
     if (tree.in_square || tree.blob || tree.rarity) {
         auto palette = flat_detail::tree_palette(bundle, tree);
@@ -100,11 +74,8 @@ std::expected<FlatGrove, std::string> FlatGrove::compile(
 }
 
 RandomSequence FlatGrove::stream(std::uint64_t x, std::uint64_t z) const noexcept {
-    // Calibrated on the single vegetation placement in the supported pack.
-    // The offset is specific to this step and feature index.
-    constexpr std::uint64_t offset = 90000;
-    const auto origin = 16 * (x * x_weight_ + z * z_weight_);
-    return source((seed_ ^ origin) + offset);
+    // First and only vegetation placement in a supported grove.
+    return decoration::stream(seed_, {x_weight_, z_weight_}, x, z, 9, 0);
 }
 
 FlatGrove::Site FlatGrove::sample(std::uint64_t x, std::uint64_t z) const noexcept {

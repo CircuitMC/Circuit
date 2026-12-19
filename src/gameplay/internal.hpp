@@ -747,6 +747,11 @@ contracts::Result<std::function<void()>> plan_egg(RuleContext&, const contracts:
 contracts::Result<std::function<void()>> plan_snowball(RuleContext&, const contracts::PlayerSnowball&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_bow(RuleContext&, const contracts::PlayerBow&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_arrow_pickup(RuleContext&, const contracts::PickUp&, const Entity&);
+// An egg can act on a block, a source under the crosshair or a matching parent.
+contracts::Result<std::function<void()>> plan_spawn_egg(RuleContext&, const contracts::PlayerUse&, BlockState);
+contracts::Result<std::function<void()>> plan_spawn_egg(RuleContext&, const contracts::PlayerUseItem&, BlockPos);
+contracts::Result<std::function<void()>> plan_spawn_offspring(RuleContext&, contracts::PlayerKey, std::uint8_t slot,
+                                                            const Entity& parent);
 contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c,
                                                       std::uint64_t admission = 0);
 // An empty map used: a new map and its filled map (cartography.cpp).
