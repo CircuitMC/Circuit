@@ -46,15 +46,48 @@ struct AvatarView {
     double impact_y{-0.0784};
     std::vector<std::pair<std::uint8_t, server::WireStack>> changed_equipment, pending_wear;
     bool swapped{};
+    // Keep only the changing slots until an admitted use is resolved.
+    // Component bytes belong to the known stacks, never to a trace fingerprint.
+    struct EquipmentUse {
+        struct Change {
+            std::uint8_t slot;
+            contracts::ItemStack before, after;
+        };
+        std::vector<Change> changes;
+        std::uint8_t target{};
+        bool full{}, overflow{}, confirmed{};
+
+        [[nodiscard]] const auto& worn() const { return changes.at(full ? 1 : 0).after; }
+        [[nodiscard]] bool matches(std::span<const contracts::TraceRecord> group, contracts::PlayerKey owner) const {
+            if (group.size() <= changes.size()) return false;
+            auto key = group.front().key;
+            for (std::size_t i = 0; i < changes.size(); ++i) {
+                const auto& change = changes[i];
+                const auto& e = group[i + 1];
+                ++key.seq;
+                if (e.kind != contracts::TraceKind::player_slot_changed || e.key != key ||
+                    e.dimension != group.front().dimension || e.a != owner.hi || e.b != owner.lo ||
+                    e.c != ((std::uint64_t{change.slot} << 48) | contracts::pack_stack(change.after))) return false;
+            }
+            return true;
+        }
+    };
+    std::map<std::uint64_t, EquipmentUse> equipment_uses;
+
+    using EffectMask = std::bitset<gameplay::effects::count>;
+    EffectMask splash_shown;
     struct TickEvents {
         struct Injury {
             std::uint64_t flags;
             contracts::BlockPos cell;
+            bool cauldron{};
         };
         std::vector<Injury> injuries;
         std::bitset<contracts::player_slots> placed;
-        std::uint16_t melee_breaks{}; // Hotbar breaks published with the corresponding contact.
+        EffectMask splash;
+        std::uint16_t ordered_breaks{}; // Hotbar or offhand breaks published by the action.
         bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{}, relocated{}, pearled{};
+        bool cauldron_extinguished{};
     } events;
     bool returning{}, hold_health{}, pending_death{};
     std::uint8_t dead_ticks{}, worn_slots{};
@@ -81,7 +114,34 @@ struct AvatarView {
     // impacts publish their velocity with the following metadata update.
     std::vector<protocol::Bytes> respawn_data;
     bool repeat_particles{}, hurt_velocity{}, next_velocity{}, pearl_velocity{}, fresh{}, new_body{};
-    bool arrow_hit{};
+    // Combat uses player turns even while the world is frozen. The first
+    // wound starts the duration and subsequent damage renews only the timeout.
+    struct Combat {
+        std::optional<std::int32_t> elapsed;
+        std::uint16_t quiet{};
+        std::uint8_t phase{};
+        bool hurt(bool living_source) {
+            quiet = 0;
+            if (elapsed || !living_source) return false;
+            elapsed = 0;
+            return true;
+        }
+        std::optional<std::int32_t> finish() {
+            const auto result = elapsed;
+            elapsed.reset();
+            return result;
+        }
+        std::optional<std::int32_t> advance() {
+            const bool check = phase == 0;
+            if (++phase == 20) phase = 0;
+            if (!elapsed) return {};
+            if (*elapsed < INT32_MAX) ++*elapsed;
+            if (++quiet > 300 && check) return finish();
+            return {};
+        }
+    } combat;
+    bool arrow_hit{}, other_hit{};
+    [[nodiscard]] bool pending_hit() const noexcept { return arrow_hit || other_hit; }
     std::uint16_t arrow_delay{};
     // Choose the interval once when a countdown starts. The next one
     // uses the number still embedded after removal. Saturate before the

@@ -17,7 +17,7 @@ struct OperatorMenu {
     std::shared_ptr<const CommandHelp> help;
 };
 
-struct ExtraCommands { bool effects{}, spawnpoint{}, recipes{}, spectate{}, attributes{}, items{}, clear{}, default_mode{}, give{}, block_source{}, block_target{}, data{}, player_data{}; };
+struct ExtraCommands { bool effects{}, spawnpoint{}, recipes{}, spectate{}, attributes{}, items{}, clear{}, default_mode{}, give{}, block_source{}, block_target{}, data{}, player_data{}, storage{}; };
 
 [[nodiscard]] OperatorMenu operator_menu(const contracts::VersionBundle&, std::optional<std::uint8_t> difficulty,
                                          bool players, bool messages = false, ExtraCommands extra = {});
@@ -25,6 +25,7 @@ struct ExtraCommands { bool effects{}, spawnpoint{}, recipes{}, spectate{}, attr
 [[nodiscard]] bool clear_command_enabled(const CommandHelp&);
 [[nodiscard]] bool give_command_enabled(const CommandHelp&);
 [[nodiscard]] bool data_commands(const CommandHelp&);
+[[nodiscard]] bool storage_commands(const CommandHelp&);
 [[nodiscard]] bool player_data_commands(const CommandHelp&);
 [[nodiscard]] bool block_target_commands(const CommandHelp&);
 [[nodiscard]] bool block_source_commands(const CommandHelp&);

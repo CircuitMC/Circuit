@@ -4,6 +4,9 @@
 #include "registries.hpp"
 #include <circuit/contracts/animal.hpp>
 #include <circuit/contracts/trace.hpp>
+#include <circuit/contracts/container_use.hpp>
+#include <circuit/contracts/tool_use.hpp>
+#include <circuit/contracts/vessel_use.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/maps.hpp>
@@ -311,6 +314,10 @@ public:
     Bytes join_game(const JoinGame& j) const;
     // Respawning in the current world or switching worlds.
     Bytes respawn(const JoinGame& j) const;
+    // Combat notifications go to the victim. A fatal first wound
+    // can end the session on the same turn, with elapsed time zero.
+    [[nodiscard]] Bytes combat_enter() const;
+    [[nodiscard]] Bytes combat_end(std::int32_t elapsed_ticks) const;
     // The death screen, with the death message.
     Bytes combat_kill(std::int32_t entity_id, const protocol::nbt::Tag& message) const;
     // An entity was hurt (red flash and sound), with the damage type's
@@ -322,7 +329,7 @@ public:
     Bytes hurt_animation(std::int32_t entity_id, float angle) const;
     // Particles at a place (level_particles): `count` of them spread by
     // `offset` at `speed`, or with a count of 0 one moving along `offset`.
-    enum class Particle : std::uint8_t { damage_indicator, sweep_attack };
+    enum class Particle : std::uint8_t { damage_indicator, sweep_attack, splash };
     Bytes particles(Particle particle, Vec3 at, Vec3 offset, float speed, std::int32_t count) const;
     // State is the protocol block state, after registry mapping.
     Bytes landing_particles(Vec3 at, std::int32_t state, std::int32_t count) const;
@@ -460,12 +467,20 @@ public:
         attack_crit, attack_knockback, attack_nodamage, attack_strong, attack_sweep, attack_weak, shield_block, shield_break, levelup,
         thorns_hit, item_pickup, pearl_teleport
     };
-    enum class SoundCategory : std::int32_t { neutral = 6, player = 7 };
+    enum class SoundCategory : std::int32_t { hostile = 5, neutral = 6, player = 7, ambient = 8 };
     Bytes player_sound(PlayerSound sound, Vec3 at, float volume, float pitch, std::int64_t seed,
                        SoundCategory category = SoundCategory::player) const;
+    // Right-click equipping uses the stack's registered or inline sound holder.
+    [[nodiscard]] Bytes equipment_sound(const contracts::ItemStack&, Vec3 at, std::int64_t seed) const;
+    // Waxing and dousing are conveyed entirely by level events.
+    [[nodiscard]] Bytes tool_sound(contracts::ToolUse, contracts::BlockPos, std::int64_t seed) const;
+    [[nodiscard]] Bytes vessel_sound(contracts::VesselUse, contracts::BlockPos, std::int64_t seed) const;
+    [[nodiscard]] Bytes container_sound(contracts::ContainerUse, Vec3 at, float pitch, std::int64_t seed) const;
     // The simulation already encoded the source in signed eighths of a block.
     [[nodiscard]] Bytes animal_hurt_sound(contracts::AnimalSpecies species, bool death, std::int32_t x8,
                                           std::int32_t y8, std::int32_t z8, float pitch, std::int64_t seed) const;
+    [[nodiscard]] Bytes endermite_hurt_sound(bool death, std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                                             float pitch, std::int64_t seed) const;
     Bytes arrow_sound(bool impact, std::int32_t x8, std::int32_t y8, std::int32_t z8,
                       float pitch, std::int64_t seed) const;
     Bytes snowball_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
@@ -473,6 +488,8 @@ public:
     Bytes egg_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
                     float pitch, std::int64_t seed) const;
     Bytes bottle_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                       float pitch, std::int64_t seed) const;
+    Bytes splash_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
                        float pitch, std::int64_t seed) const;
     Bytes pearl_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
                       float pitch, std::int64_t seed) const;

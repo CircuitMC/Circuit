@@ -174,7 +174,7 @@ CIRCUIT_TEST("ambiguous and unrepresentable cow attributes cannot consume admiss
             require(h.queue.next_admission() == next && !h.queue.size(), text);
         };
         for (auto suffix : {",Age:-1", ",InLove:-1", ",Age:1,InLove:1", ",EggLayTime:20", ",NoAI:1b",
-                            ",NoAI:0b", ",PersistenceRequired:1b", ",NoGravity:1b", R"(,variant:"minecraft:cold")",
+                            ",NoAI:0b", ",PersistenceRequired:1b", ",NoGravity:1b", R"(,variant:"minecraft:unknown")",
                             R"(,attributes:[{id:"minecraft:movement_speed",base:0d}])", ",Age:0,Age:0", ",", "}x"}) {
             reject("summon cow 4 0 4 {" + std::string(controlled) + suffix + "}");
         }
@@ -218,7 +218,7 @@ CIRCUIT_TEST("a walking adult requires explicit gravity and AI without any speed
         expected.age = 10;
         require(parse("{" + std::string(walking) + ",Age:10}") == expected, "adult cool down");
         const auto variant = parse("{" + std::string(walking) + R"(,Age:10,variant:"minecraft:temperate"})");
-        require(bundle.protocol == 772 ? variant == expected : !variant, "only the supported temperate variant");
+        require(bundle.protocol == 772 ? variant == expected : !variant, "the explicit default is version-specific");
         for (auto tail : {",NoAI:0b", ",NoGravity:0b", ",NoGravity:1b", ",PersistenceRequired:1b", ",age:0",
                           ",InLove:-1", ",Age:-1", ",Age:1,InLove:1", ",Age:0,Age:0", ",InLove:0,InLove:0",
                           ",ForcedAge:0,ForcedAge:0", ",ForcedAge:0b", ",ForcedAge:1", ",Age:2147483648",
@@ -418,7 +418,7 @@ CIRCUIT_TEST("a walking flock needs normal gravity and a complete adult profile 
                     !parse(start + ",Color:0b}") && !parse(start + ",Sheared:0b}"), "missing and duplicate fields");
             for (auto tail : {",NoAI:0b", ",NoGravity:1b", ",PersistenceRequired:1b", ",InLove:-1",
                               ",Age:-1", ",Age:1,InLove:1", ",Age:0,Age:0", ",ForcedAge:1", ",EggLayTime:1",
-                              ",Color:3b", ",Sheared:1b", R"(,variant:"minecraft:cold")",
+                              ",Color:3b", ",Sheared:1b", R"(,variant:"minecraft:unknown")",
                               R"(,attributes:[{id:"minecraft:movement_speed",base:0d}])"})
                 require(!parse(animal + tail + "}"), tail);
             for (auto flags : {"{NoAI:0b,PersistenceRequired:1b", "{NoGravity:0b,PersistenceRequired:1b",
@@ -547,7 +547,7 @@ CIRCUIT_TEST("temperate unsaddled pigs preserve all three movement profiles and 
             require(bundle.protocol == 769 ? explicit_state == expected && !variant : !explicit_state && variant == expected,
                     "protocol-specific unsaddled and temperate fields");
             for (auto suffix : {",Saddle:1b", ",Saddle:0", ",Saddle:0b,Saddle:0b", ",EggLayTime:1",
-                                ",Color:0b", ",Sheared:0b", ",ForcedAge:1", R"(,variant:"minecraft:cold")",
+                                ",Color:0b", ",Sheared:0b", ",ForcedAge:1", R"(,variant:"minecraft:unknown")",
                                 R"(,variant:"minecraft:temperate",variant:"minecraft:temperate")",
                                 R"(,Saddle:0b,variant:"minecraft:temperate")"})
                 require(!parse(suffix), "unsupported pig field");
@@ -667,6 +667,50 @@ CIRCUIT_TEST("colored sheep commands need an authorized current v15 connection f
         submit(portal_rules, true, view::ChunkProjection::first_generation);
         submit(player_rules, true, view::ChunkProjection::current);
         submit(portal_rules, false, view::ChunkProjection::current);
+    }
+}
+
+CIRCUIT_TEST("farm animal variants accept one exact climate on the authorized 772 command path") {
+    using enum AnimalSpecies;
+    using enum AnimalVariant;
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto exercise = [&](std::string_view rules, bool permitted, view::ChunkProjection layout) {
+            Host h(version, rules, nullptr, 1, permitted, {}, false, 2, false, runtime::server_engine_factory(),
+                   std::numeric_limits<std::size_t>::max(), layout);
+            h.join();
+            h.tick();
+            const auto next = h.queue.next_admission();
+            std::vector<SpawnAnimal> accepted;
+            for (auto species : {cow, pig, chicken}) for (auto variant : {warm, cold}) {
+                const std::string name = species == cow ? "cow" : species == pig ? "pig" : "chicken";
+                auto profile = std::string(stationary);
+                if (species == chicken) profile += ",EggLayTime:8200";
+                profile += variant == warm ? R"(,variant:"minecraft:warm")" : R"(,variant:"minecraft:cold")";
+                const auto text = "summon " + name + " 4 0 4 {" + profile;
+                h.command(text + "}");
+                h.command(text + R"(,variant:"minecraft:temperate"})");
+                SpawnAnimal expected{.species = species, .position = {4.5, 0, 4.5}, .variant = variant};
+                if (species == chicken) expected.egg_lay_time = 8200;
+                accepted.push_back(expected);
+            }
+            h.command(R"(summon sheep 4 0 4 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,variant:"minecraft:warm"})");
+            h.sessions.process(h.network, h.out, *h.engine);
+            if (h.bundle.protocol != 772 || !permitted || layout != view::ChunkProjection::current || rules != portal_rules) {
+                require(!h.queue.size() && h.queue.next_admission() == next, "no unsupported variant command");
+                return;
+            }
+            const TickInput tick{2, h.queue.drain()};
+            require(tick.commands.size() == accepted.size(), "no sheep or duplicate climate fields");
+            for (std::size_t i = 0; i < accepted.size(); ++i)
+                require(tick.commands.at(i) == Command{next + i, accepted.at(i), level}, "climate in admission order");
+            const ReplayLog log{version, std::string(rules), 7, {tick}, std::string(h.bundle.rules->block_registry)};
+            require(check_replay_rules(log, h.bundle) && decode_replay(encode_replay(log).value()) == log,
+                    "each explicit variant retains its exact input");
+        };
+        exercise(portal_rules, true, view::ChunkProjection::current);
+        exercise(portal_rules, false, view::ChunkProjection::current);
+        exercise(portal_rules, true, view::ChunkProjection::first_generation);
+        exercise(player_rules, true, view::ChunkProjection::current);
     }
 }
 } // namespace

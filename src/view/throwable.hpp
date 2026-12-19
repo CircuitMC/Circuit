@@ -16,6 +16,7 @@ namespace circuit::view {
     case snowball: return entity.snowball().thrown ? &*entity.snowball().thrown : nullptr;
     case egg: return entity.egg().thrown ? &*entity.egg().thrown : nullptr;
     case ender_pearl: return entity.ender_pearl().thrown ? &*entity.ender_pearl().thrown : nullptr;
+    case splash: return entity.splash().thrown ? &*entity.splash().thrown : nullptr;
     case experience_bottle: return entity.experience_bottle().thrown ? &*entity.experience_bottle().thrown : nullptr;
     default: return nullptr;
     }

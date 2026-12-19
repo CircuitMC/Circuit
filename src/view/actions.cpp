@@ -6,6 +6,7 @@
 #include "../server/server_data.hpp"
 #include <circuit/gameplay/adventure.hpp>
 #include <circuit/gameplay/bow.hpp>
+#include <circuit/gameplay/equip_use.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -201,7 +202,10 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
         auto& client = clients_.at(action.id);
         const auto& tool = client.tool(worn);
         const auto* info = gameplay::items::info(tool.item);
-        const bool can_wear = block_use ? wears_on_use(tool.item)
+        const bool block_tool = info && bundle_.rules->id == portal_rules &&
+            config_.chunk_projection == ChunkProjection::current &&
+            (info->name.ends_with("_axe") || info->name.ends_with("_hoe") || info->name.ends_with("_shovel"));
+        const bool can_wear = block_use ? (wears_on_use(tool.item) || block_tool)
             : !avatars() || !mined || tool.item == gameplay::items::shears || gameplay::hardness(*mined) != 0.0f;
         if (info && info->max_damage && can_wear) {
             auto& pending = client.pending_wear.slots[worn - hotbar_first];
@@ -516,8 +520,37 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (avatars()) {
             // The block packet cannot supply a target for a later use. The
             // current world, pose and held item are resolved in admission order.
+            const auto admission = commands_.next_admission();
             admit(PlayerUseItem{p.key(), slot, eye(p), yaw, pitch, creative ? 5.0 : 4.5, !creative, {}, true},
                   std::move(action));
+            const auto* data = config_.data ? config_.data->game.get() : nullptr;
+            if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current ||
+                !gameplay::equipment::on_use(client.tool(slot), data)) return;
+
+            // Mirror admission order, including earlier swaps in this batch.
+            // An unknown hand or bag cell falls back to normal reconciliation.
+            auto& known = project_hands(id, admission).slots;
+            auto slots = client.items;
+            for (std::uint8_t i = 5; i < player_slots; ++i) {
+                if (!known[i]) return;
+                slots[i] = *known[i];
+            }
+            ItemStack overflow;
+            const auto target = gameplay::equipment::swap_on_use(slots, slot, !creative, data, p.held, &overflow);
+            if (!target) return;
+            auto& swap = AvatarView::of(client.avatar).equipment_uses[admission];
+            swap.target = gameplay::equipment::inventory_slot(*target, p.held);
+            swap.full = slots[slot] != *known[slot];
+            swap.overflow = !overflow.empty();
+            const auto change = [&](std::uint8_t i) {
+                if (slots[i] == *known[i]) return;
+                swap.changes.push_back({i, *known[i], slots[i]});
+                known[i] = slots[i];
+                if (i >= hotbar_first) client.pending_wear.slots[i - hotbar_first] = {};
+            };
+            change(slot);
+            change(swap.target);
+            for (std::uint8_t i = 9; i < player_slots; ++i) change(i);
             return;
         }
         std::optional<BlockHit> target;

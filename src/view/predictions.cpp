@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "ignition.hpp"
+#include <circuit/contracts/cauldron_contact.hpp>
+#include <circuit/contracts/container_use.hpp>
+#include <circuit/contracts/tool_use.hpp>
+#include <circuit/contracts/vessel_use.hpp>
+#include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
@@ -238,12 +243,35 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
             if ((group || writes.eye) && e.key.phase == Phase::commands) writes.mark(e);
             continue;
         }
+        if (current && bundle_.rules->id == portal_rules && bundle_.protocol == 772 &&
+            e.kind == TraceKind::cauldron_contact) {
+            using enum cauldron_event::Action;
+            const auto action = cauldron_event::action(e);
+            if (action == player_extinguished || action == neutral_extinguished || action == hostile_extinguished)
+                effects.push_back({&e, {}});
+            continue;
+        }
         if (current && ignition::level_effect(e)) {
             if (small && e.key.phase == Phase::commands) writes.effect(e);
             effects.push_back({&e, {}});
             continue;
         }
         if (e.key.phase != Phase::commands) continue;
+        if (current && bundle_.rules->id == portal_rules && e.kind == TraceKind::vessel_use) {
+            // A full inventory can cause an item to appear immediately
+            // before the interaction. Keep that order in the private reply.
+            if (i >= writes.start + 3 && events[i - 3].kind == TraceKind::entity_spawned &&
+                events[i - 3].dimension == level && events[i - 3].c == static_cast<unsigned>(gameplay::EntityKind::item) &&
+                events[i - 2].kind == TraceKind::entity_spawn_position && events[i - 1].kind == TraceKind::entity_spawn_velocity)
+                effects.push_back({&events[i - 3], {}});
+            effects.push_back({&e, {}});
+            continue;
+        }
+        if (current && bundle_.rules->id == portal_rules &&
+            (e.kind == TraceKind::tool_use || e.kind == TraceKind::container_use)) {
+            effects.push_back({&e, {}});
+            continue;
+        }
         if (current && ignition::sound(e)) {
             effects.push_back({&e, {}});
             if (actor && static_cast<SoundEvent>(e.a & 255) == SoundEvent::flint_and_steel_use &&
@@ -319,6 +347,129 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
         out.send(id, wire_.block_update({pos.x, pos.y, pos.z}, palette().wire(state)));
     };
 
+    const auto broken = [&](net::ConnId owner, std::uint8_t slot) {
+        const auto packet = wire_.entity_event(players_.at(owner).number, slot == offhand_slot ? 48 : 47);
+        reserve();
+        out.send(owner, packet);
+        if (const auto seen = followers_.find(owner); seen != followers_.end())
+            for (auto id : seen->second) {
+                reserve();
+                out.send(id, packet);
+            }
+    };
+    const auto tool = [&](const TraceRecord& e, Vec3 center) {
+        using enum ToolUse;
+        const auto use = tool_use_data(e);
+        if (!use || (use->action == wax_on && use->broken)) throw std::logic_error("invalid tool use");
+        const auto owner = online_.find({e.a, e.b});
+        const auto remove_actor = [&](auto& ids) {
+            if (owner != online_.end()) std::erase(ids, owner->second);
+        };
+        // Clients predict axe, hoe and shovel sounds. Level events use
+        // the block corner, and a doused campfire includes the actor.
+        if (use->action != wax_on && use->action != extinguish) {
+            auto ids = nearby(center, 16, e.dimension);
+            remove_actor(ids);
+            if (!ids.empty()) {
+                reserve();
+                out.send(ids, out.share(wire_.tool_sound(use->action, e.pos, static_cast<std::int64_t>(sound_seed_++))));
+            }
+        }
+        const int effect = use->action == scrape ? 3005 : use->action == wax_off ? 3004 :
+                           use->action == wax_on ? 3003 : use->action == extinguish ? 1009 : 0;
+        if (effect) {
+            const auto p = e.pos;
+            auto ids = nearby({double(p.x), double(p.y), double(p.z)}, 64, e.dimension);
+            if (use->action != extinguish) remove_actor(ids);
+            if (!ids.empty()) {
+                reserve();
+                out.send(ids, out.share(wire_.level_event(effect, {p.x, p.y, p.z}, 0)));
+            }
+        }
+        if (use->broken && owner != online_.end() && players_.at(owner->second).dimension == e.dimension)
+            broken(owner->second, use->slot);
+    };
+
+    const auto vessel = [&](const TraceRecord& e, Vec3 center) {
+        using enum VesselUse;
+        const auto use = vessel_use_data(e);
+        if (!use) throw std::logic_error("invalid vessel use");
+        if (use->action == wash_dye || use->action == wash_banner || use->action == wash_box) return;
+        const auto listeners = nearby(center, 16, e.dimension);
+        const auto play = [&](VesselUse action) {
+            if (listeners.empty()) return;
+            reserve();
+            out.send(listeners, out.share(wire_.vessel_sound(action, e.pos, static_cast<std::int64_t>(sound_seed_++))));
+        };
+        play(use->action);
+        if (use->action != mud) return;
+
+        // Each splash is an independent packet. Its radius is measured
+        // from the center of the receiver's feet block to the sampled point.
+        const auto seed = gameplay::Rng::derive_seed({e.key.tick, e.key.root, e.key.seq, e.a, e.b});
+        gameplay::LevelRandom draw(static_cast<std::int64_t>(seed));
+        const auto candidates = nearby(center, 34, e.dimension);
+        for (int n = 0; n < 5; ++n) {
+            const Vec3 at{e.pos.x + draw.next_double(), center.y + .5, e.pos.z + draw.next_double()};
+            auto audience = candidates;
+            std::erase_if(audience, [&](net::ConnId id) {
+                const auto feet = players_.at(id).position;
+                const double x = std::floor(feet.x) + .5 - at.x;
+                const double y = std::floor(feet.y) + .5 - at.y;
+                const double z = std::floor(feet.z) + .5 - at.z;
+                return x*x + y*y + z*z >= 32 * 32;
+            });
+            if (audience.empty()) continue;
+            reserve();
+            out.send(audience, out.share(wire_.particles(server::Wire::Particle::splash, at, {}, 1, 1)));
+        }
+        play(empty_bottle);
+    };
+
+    const auto container = [&](const TraceRecord& e) {
+        using enum ContainerUse;
+        const auto use = container_use_data(e);
+        if (!use) throw std::logic_error("invalid source or hive interaction");
+        const auto owner = online_.find({e.a, e.b});
+        auto at = use->at;
+        // Prefer the precise location for the radius test while the actor
+        // remains at the recorded origin. A later move cannot drag the sound.
+        if (owner != online_.end() && use->action <= take_snow) {
+            const auto& player = players_.at(owner->second);
+            auto precise = *use;
+            precise.at = player.position;
+            if (player.dimension == e.dimension && precise.payload(e.pos) == e.c) at = precise.at;
+        }
+        auto audience = nearby(at, 16, e.dimension);
+        if (owner != online_.end()) std::erase(audience, owner->second);
+        if (!audience.empty()) {
+            float pitch = use->action == place_snow ? .8f : 1.f;
+            if (use->action == evaporate) {
+                // Match the observed triangular spread independently of
+                // simulation randomness and all other interaction sounds.
+                const auto seed = gameplay::Rng::derive_seed({e.key.tick, e.key.root, e.key.seq, e.a, e.b});
+                gameplay::LevelRandom draw(static_cast<std::int64_t>(seed));
+                const float first = draw.next_float();
+                pitch = 2.6f + (first - draw.next_float()) * .8f;
+            }
+            reserve();
+            out.send(audience, out.share(wire_.container_sound(use->action, at, pitch, static_cast<std::int64_t>(sound_seed_++))));
+        }
+        // The pickup bundle precedes the broken hand and any block reply.
+        // A later item turn still owns movement, merging and removal.
+        const auto index = static_cast<std::size_t>(&e - events.data());
+        for (const auto& entry : std::span{events}.subspan(index + 1)) {
+            if (entry.key.phase != e.key.phase || entry.key.root != e.key.root || entry.dimension != e.dimension) break;
+            if (entry.kind != TraceKind::entity_spawned || entry.c != static_cast<unsigned>(gameplay::EntityKind::item)) continue;
+            if (auto item = engine.appearance(e.dimension, {entry.a})) {
+                reserve();
+                view_.announce(e.dimension, *item, out);
+            }
+        }
+        if (use->broken && owner != online_.end() && players_.at(owner->second).dimension == e.dimension)
+            broken(owner->second, use->slot);
+    };
+
     // Place the effects of each real action before its own corrections.
     // The ordinary event loop still visits every command verdict once.
     std::size_t cursor{};
@@ -355,17 +506,37 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
                 if (ids.empty()) continue;
                 reserve();
                 out.send(ids, out.share(wire_.sound(sound, p, bits ? std::bit_cast<float>(bits) : 1.0f, value)));
-            } else if (effect.broken) {
-                const auto owner = *effect.broken;
-                const auto status = (e.c >> 48) == offhand_slot ? 48 : 47;
-                const auto packet = wire_.entity_event(players_.at(owner).number, status);
+            } else if (e.kind == TraceKind::entity_spawned) {
+                if (auto item = engine.appearance(e.dimension, {e.a})) {
+                    reserve();
+                    view_.announce(e.dimension, *item, out);
+                }
+            } else if (e.kind == TraceKind::cauldron_contact) {
+                // The newer client hears the quench before the level
+                // update. The player who was on fire hears it too.
+                using enum cauldron_event::Action;
+                using Category = server::Wire::SoundCategory;
+                const auto action = cauldron_event::action(e);
+                const auto category = action == neutral_extinguished ? Category::neutral :
+                                      action == hostile_extinguished ? Category::hostile : Category::player;
+                const auto at = cauldron_event::origin(e);
+                const auto audience = nearby(at, 16, e.dimension);
+                if (audience.empty()) continue;
+                const auto seed = static_cast<std::int64_t>(sound_seed_++);
+                gameplay::LevelRandom draw(seed);
+                const float first = draw.next_float();
+                const auto pitch = 1.6f + (first - draw.next_float()) * .4f;
                 reserve();
-                out.send(owner, packet);
-                if (const auto seen = followers_.find(owner); seen != followers_.end())
-                    for (auto id : seen->second) {
-                        reserve();
-                        out.send(id, packet);
-                    }
+                out.send(audience, out.share(wire_.player_sound(server::Wire::PlayerSound::extinguish_fire,
+                                                                at, .7f, pitch, seed, category)));
+            } else if (e.kind == TraceKind::container_use) {
+                container(e);
+            } else if (e.kind == TraceKind::vessel_use) {
+                vessel(e, center);
+            } else if (e.kind == TraceKind::tool_use) {
+                tool(e, center);
+            } else if (effect.broken) {
+                broken(*effect.broken, static_cast<std::uint8_t>(e.c >> 48));
             }
         }
     };

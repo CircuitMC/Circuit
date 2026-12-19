@@ -11,6 +11,7 @@ namespace circuit::view {
 std::optional<contracts::AnimalSpecies> summon_species(std::string_view name);
 std::optional<contracts::SpawnAnimal> animal_summon(const contracts::VersionBundle& bundle,
     contracts::AnimalSpecies species, std::span<const std::string_view> arguments,
-    contracts::DimensionId level = contracts::DimensionId::overworld);
+    contracts::DimensionId level = contracts::DimensionId::overworld,
+    std::optional<contracts::Vec3> source = {});
 
 } // namespace circuit::view

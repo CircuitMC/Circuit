@@ -126,7 +126,7 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         const auto target = view_.resolve(p.id, attack->entity);
         if (!target || target->first != p.dimension) return true;
         const auto entity = engine.entity(p.dimension, target->second);
-        if (entity && gameplay::can_contact_animal(*entity, bundle_.rules->id, p.dimension))
+        if (entity && gameplay::animal::melee_candidate(*entity, bundle_, p.dimension))
             submit(PlayerAttackAnimal{p.key(), target->second, a.charge, client.sprinting});
         return true;
     }
@@ -163,8 +163,14 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
     const bool egg = gameplay::throwable_egg(tool.item, bundle_.protocol);
     const bool bottle = tool.item == gameplay::items::experience_bottle;
     const bool pearl = tool.item == gameplay::items::ender_pearl;
-    const bool thrown = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current &&
-                        (egg || bottle || pearl || tool.item == gameplay::items::snowball);
+    const bool modern = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
+    const bool splash = modern && tool.item == gameplay::items::splash_potion;
+    if (modern && tool.empty() && client.items[slot].item == gameplay::items::splash_potion) {
+        // The previous input may already have thrown the last potion.
+        client.acknowledgements.push_back(use->sequence);
+        return true;
+    }
+    const bool thrown = modern && (egg || bottle || pearl || splash || tool.item == gameplay::items::snowball);
     const auto& item = thrown ? tool : client.items[slot];
     if (item.empty()) return false;
     static const auto shield = gameplay::items::by_name("minecraft:shield").value();
@@ -173,7 +179,7 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
     if (!food && item.item != shield && !bow && !thrown) return false;
     client.hit.reset();
     client.acknowledgements.push_back(use->sequence);
-    if (p.awaiting_position || p.profile.game_mode == 3 || a.use) return true;
+    if (p.awaiting_position || p.profile.game_mode == 3 || (a.use && (!splash || a.use->slot == slot))) return true;
     if (bow || thrown) {
         if (pearl && (a.pending_pearl || a.pearl_wait)) return true;
         if (client.correction || (a.previous && a.previous->sleeping_at)) return true;
@@ -197,7 +203,15 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             const auto stream = gameplay::Rng::derive_seed({seed, key.hi, key.lo, commands_.next_admission()});
             Action action{p.id};
             action.hand = slot;
-            if (pearl) {
+            if (splash) {
+                const auto admission = commands_.next_admission();
+                action.using_other_hand = a.use.has_value();
+                admit(PlayerSplash{key, slot, yaw, pitch, stream}, std::move(action));
+                if (survival_like(p.profile.game_mode)) {
+                    auto& remaining = project_hands(p.id, admission).slots[slot];
+                    if (remaining && !remaining->empty() && !--remaining->count) *remaining = {};
+                }
+            } else if (pearl) {
                 const auto admission = commands_.next_admission();
                 admit(PlayerPearl{key, slot, yaw, pitch, stream}, std::move(action));
                 a.pending_pearl = admission;

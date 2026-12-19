@@ -360,7 +360,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     using Section = std::tuple<std::optional<std::size_t>, std::optional<std::size_t>, std::optional<std::uint64_t>, ChunkKey, std::int32_t>;
     std::map<Section, std::vector<const runtime::ChangeFeed::Block*>> sections;
     const auto& blocks = engine.changes().blocks;
-    // A direct use that replaces a water bucket sends the new inventory
+    // A direct use that replaces a bucket sends the new inventory
     // to its owner before the changed cell. Only the final writer of a
     // cell can claim its delta, even if another root restores its value.
     std::map<ignition::Position, ConnId> replacements;
@@ -382,23 +382,26 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                     if (owner && (owner->dimension != first.dimension || !projects(first.dimension))) owner = nullptr;
                 }
             }
-            const TraceRecord* water{};
+            const TraceRecord* fluid{};
+            const TraceRecord* exchange{};
             bool replaced{};
             for (const auto& entry : root) {
+                if (entry.kind == TraceKind::container_use) exchange = &entry;
                 if (entry.kind == TraceKind::block_changed) {
                     replacements.erase({entry.dimension, entry.pos});
                     if (!owner || entry.dimension != first.dimension) continue;
                     constexpr auto source = gameplay::blocks::water_source().raw();
-                    if (entry.a == source || entry.b == source) water = &entry;
-                    else if (water && water->pos == entry.pos) water = nullptr;
+                    if ((exchange && exchange->pos == entry.pos) || entry.a == source || entry.b == source)
+                        fluid = &entry;
+                    else if (fluid && fluid->pos == entry.pos) fluid = nullptr;
                 } else if (owner && entry.kind == TraceKind::player_slot_changed &&
                            entry.a == owner->key().hi && entry.b == owner->key().lo &&
                            entry.c >> 48 == *use->hand) {
                     replaced = true;
                 }
             }
-            if (water && replaced)
-                replacements.emplace(ignition::Position{water->dimension, water->pos}, owner->id);
+            if (fluid && replaced)
+                replacements.emplace(ignition::Position{fluid->dimension, fluid->pos}, owner->id);
             events = events.subspan(root.size());
         }
     }
@@ -829,7 +832,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         if (avatars()) {
             for (auto& [id, client] : clients_)
-                if (client.avatar && (client.avatar->impulse || client.avatar->arrow_hit))
+                if (client.avatar && (client.avatar->impulse || client.avatar->pending_hit()))
                     avatar_velocity(players_.at(id), out);
             // The sprint flag ends after the knockback impulse.
             for (const auto& [id, client] : clients_) {
@@ -897,6 +900,8 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         // itself. Report expiry after any acknowledgements on this turn.
         if ((advanced || paused) && c.avatar && c.avatar->pearl_wait && !--c.avatar->pearl_wait)
             out.send(id, wire_.cooldown("minecraft:ender_pearl", 0));
+        if ((advanced || paused) && c.avatar)
+            if (const auto duration = c.avatar->combat.advance()) out.send(id, wire_.combat_end(*duration));
         if (avatars()) avatar_finish(players_.at(id), out);
     }
 }

@@ -53,7 +53,8 @@ void serve(const Config& config, bool read_console) {
         ? view::operator_menu(bundle, config.difficulty, config.player_rules, true,
             {.effects = true, .spawnpoint = true,
              .recipes = listener.data && listener.data->game && listener.data->recipe_book, .spectate = true, .attributes = true, .items = true,
-             .clear = true, .default_mode = true, .give = true, .block_source = true, .block_target = true, .data = true, .player_data = true})
+             .clear = true, .default_mode = true, .give = true, .block_source = true, .block_target = true, .data = true,
+             .player_data = true, .storage = true})
         : view::OperatorMenu{};
     Sessions::Config options{
         .max_players = config.players,

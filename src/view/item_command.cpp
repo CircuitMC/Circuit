@@ -12,7 +12,7 @@
 #include "command_help.hpp"
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/rng.hpp>
-#include <circuit/gameplay/potions.hpp>
+#include "../server/potion_label.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <charconv>
@@ -249,15 +249,8 @@ Tag item_label(const ItemStack& stack, bool modern, const protocol::ContentTable
     std::string key = prefix + id.substr(id.find(':') + 1);
     if (wire && (stack.item == items::tipped_arrow || stack.item == items::potion ||
                  stack.item == items::splash_potion || stack.item == items::lingering_potion)) {
-        const auto potion = wire->components().potion_of(stack.components);
-        std::string_view effect = "empty";
-        if (potion && *potion < gameplay::potions::names().size()) {
-            effect = gameplay::potions::names()[*potion].substr(10);
-            if (effect.starts_with("long_")) effect.remove_prefix(5);
-            if (effect.starts_with("strong_")) effect.remove_prefix(7);
-        }
         key += ".effect.";
-        key += effect;
+        key += server::potion_suffix(wire->components(), stack.components);
     }
     extra.push(translated(std::move(key)));
     label.set("extra", std::move(extra));
@@ -527,6 +520,11 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
             sender.dimension, nullptr, {config_.allow_local_commands, sender.profile.name, roster}};
     };
     if (args.front() == "data") {
+        if (args.size() >= 3 && args[2] == "storage" && config_.command_help &&
+            storage_commands(*config_.command_help)) {
+            const auto roster = command_roster();
+            return data_storage(sender, text, args, command_source(roster), out);
+        }
         if (args.size() >= 4 && args[1] == "get" && args[2] == "entity" &&
             config_.command_help && player_data_commands(*config_.command_help)) {
             const auto target = args[3];

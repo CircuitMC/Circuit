@@ -352,4 +352,50 @@ CIRCUIT_TEST("woodland Anvil export keeps a matching plain description and norma
         }
     }
 }
+
+CIRCUIT_TEST("woodland checkerboards export the explicit default scale and accept the older omitted value only") {
+    using protocol::nbt::Tag;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        DensityPack pack;
+        pack.files["data/minecraft/worldgen/biome/desert.json"] = pack.files[pack.plains];
+        pack.forest();
+        pack.replace(pack.preset, R"({"type":"minecraft:fixed","biome":"minecraft:plains"})",
+                     R"({"type":"minecraft:checkerboard","scale":2,
+                         "biomes":["minecraft:plains","minecraft:desert","minecraft:desert"]})");
+        const auto select = [&] {
+            pack.save();
+            const data::PackOptions options{{}, {pack.root}};
+            const auto active = data::DataPacks::load(bundle, options, {}).value();
+            return WorldgenSource::select(bundle, options, active, "lab:hollow").value();
+        };
+        const auto source = select();
+        const auto original = source.generator(41);
+        const auto& dimension = *original.find("dimensions")->find("minecraft:overworld");
+        const auto& generator = *dimension.find("generator");
+        const auto& grid = *generator.find("biome_source");
+        require(grid.find("scale") && *grid.find("scale") == Tag::int_(2) &&
+                grid.find("biomes")->items().size() == 3 && source.matches_generator(41, original),
+                "the external world writes scale 2 and the repeated palette slot");
+        auto modified = [&](Tag value) {
+            auto gen = generator, world = dimension, dims = Tag::compound(), root = original;
+            gen.set("biome_source", std::move(value));
+            world.set("generator", std::move(gen));
+            dims.set("minecraft:overworld", std::move(world));
+            root.set("dimensions", std::move(dims));
+            return root;
+        };
+        auto old = Tag::compound();
+        old.set("type", *grid.find("type"));
+        old.set("biomes", *grid.find("biomes"));
+        const auto omitted = modified(old);
+        require(source.matches_generator(41, omitted) && !source.matches_generator(42, omitted), "exact older profile");
+        for (auto bad : {Tag::int_(1), Tag::byte(2), Tag::string("2")}) {
+            old.set("scale", std::move(bad));
+            require(!source.matches_generator(41, modified(old)), "do not coerce scale");
+        }
+        pack.replace(pack.preset, R"("scale":2)", R"("scale":1)");
+        require(!select().matches_generator(41, omitted), "a nondefault profile requires its scale");
+    }
+}
 } // namespace

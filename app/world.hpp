@@ -82,7 +82,7 @@ public:
 private:
     World(const Config& config, Open mode, const server::ServerData* data);
     AppliedCommands apply_staged(std::uint64_t next_ticket, bool frozen);
-    void select_data();
+    void select_data(gameplay::ClimateTies ties = gameplay::ClimateTies::column);
     std::expected<gameplay::Terrain::Handle, std::string> recover_terrain(const storage::Checkpoint& header);
     void update_metadata(std::uint64_t next_ticket);
     void restore(storage::Recovery& recovery);
