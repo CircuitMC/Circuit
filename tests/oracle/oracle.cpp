@@ -130,7 +130,13 @@ public:
         return lv().chunks.at(chunk).generation;
     }
 
-    std::uint32_t target_at(TickList list, BlockPos pos, BlockType type) {
+    std::uint32_t target_at(TickList list, BlockPos pos, BlockType& type) {
+        if (list == TickList::fluid && o_.identities_ && o_.bundle_.rules->id == contracts::portal_rules) {
+            const auto target = fluid_ticks::target(load_block(pos));
+            if (fluid_ticks::is_water(target)) type = BlockType::water;
+            if (fluid_ticks::is_lava(target)) type = BlockType::other;
+            return target;
+        }
         if (list == TickList::block && type == BlockType::other && o_.bundle_.rules->id == contracts::portal_rules)
             return registry_tick_target(load_block(pos));
         return 0;
@@ -139,9 +145,14 @@ public:
         const TickKey key{pos, type};
         if (list == TickList::block && lv().drained.contains(key)) return true;
         const auto& index = lv().tick_index[static_cast<int>(list)];
-        const auto i = index.find(key);
-        if (i == index.end()) return false;
+        const auto original = type;
         const auto target = target_at(list, pos, type);
+        if (original != type) {
+            const auto coarse = index.find(key);
+            if (coarse != index.end() && coarse->second.contains(0)) return true;
+        }
+        const auto i = index.find({pos, type});
+        if (i == index.end()) return false;
         return !target || i->second.contains(0) || i->second.contains(target);
     }
     void add_tick(TickList list, BlockPos pos, BlockType type, Tick due, std::int8_t priority, std::uint32_t) override {
@@ -534,7 +545,9 @@ void Oracle::restore(const WorldDump& state) {
             if (animal_species(e.kind) && (owner == lv.chunks.end() || !circuit::gameplay::valid_animal_height(e, shape) || e.last_tick > time_))
                 bad("stationary animal host or tick");
             if (!e.supports_animal_variant(bundle_) || !e.supports_animal_attacker(bundle_) ||
-                !e.supports_animal_effect_profile(bundle_) || !e.supports_egg(bundle_) ||
+                !e.supports_animal_effect_profile(bundle_) || !e.supports_animal_traits(bundle_) ||
+                !e.supports_animal_name(bundle_) ||
+                !e.supports_egg(bundle_) ||
                 (e.kind == EntityKind::egg && (!e.seeded || e.last_tick > time_)))
                 bad("invalid player egg");
             if (!e.supports_endermite(bundle_) ||
@@ -593,7 +606,7 @@ void Oracle::restore(const WorldDump& state) {
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(t.dimension)) || !tickets_.restore(t, bundle_.limits)) bad("ticket");
     const auto valid_stack = [](const contracts::ItemStack& s) {
         if (s.item == 0 && s.count == 0 && s.damage == 0 && s.components.empty()) return true;
-        return items::valid(s.item) && s.count >= 1 && s.count <= items::max_stack(s) && s.damage <= items::max_damage(s);
+        return items::valid(s.item) && s.count >= 1 && s.count <= items::max_stack(s) && items::valid_damage(s);
     };
     for (const auto& p : state.players) {
         if (!valid_stack(p.cursor) || !std::ranges::all_of(p.slots, valid_stack) || !std::ranges::all_of(p.table, valid_stack)
@@ -1025,8 +1038,21 @@ void Oracle::apply_levels(DimensionId level) {
                     if (contracts::chunk_of(contracts::block_of(e.position)) == c) e.returns = time_ + gameplay::entity_return;
             } else if (level == DimensionId::overworld) {
                 if (spatial_) {
-                    const auto cells = spatial_->column(c);
+                    Terrain::FluidUpdates updates;
+                    const auto cells = spatial_->column(c, &updates);
                     const auto states = spatial_->palette();
+                    for (const auto& update : updates) {
+                        const auto type = update.state.type();
+                        const Tick delay = type == BlockType::water ? 5 : 30;
+                        if (time_ > UINT64_MAX - delay || lv.next_suborder == UINT64_MAX)
+                            throw std::overflow_error("oracle: exhausted terrain schedule");
+                        const auto target = identities_ && bundle_.rules->id == contracts::portal_rules ?
+                            fluid_ticks::target(update.state) : 0;
+                        const auto index = static_cast<int>(TickList::fluid);
+                        lv.ticks[index].emplace_back(update.pos, type, time_ + delay, 0, lv.next_suborder++, target);
+                        if (!lv.tick_index[index][{update.pos, type}].insert(target).second)
+                            throw std::logic_error("oracle: duplicate aquifer update");
+                    }
                     for (std::size_t i = 0; i < cells.size(); ++i) {
                         if (!cells[i]) continue;
                         const auto state = states[cells[i]];

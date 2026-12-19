@@ -201,4 +201,41 @@ CIRCUIT_TEST("only owners with work remain physical and stale target generations
         require(empty.columns.empty(), "the last job drained and both empty columns compact");
     }
 }
+
+CIRCUIT_TEST("four distinct fluid tick names round trip after the cell becomes stone") {
+    for (auto id : versions) {
+        auto c = snapshot(id);
+        auto& level = c.state.level(target_key.dimension);
+        const auto pos = level.ticks.front().tick.pos;
+        level.ticks.clear();
+        level.next_suborder = 0;
+        level.blocks = {{pos, blocks::stone().raw()}};
+        for (auto key : {fluid_ticks::water, fluid_ticks::flowing_water, fluid_ticks::lava, fluid_ticks::flowing_lava}) {
+            const auto type = fluid_ticks::is_water(key) ? BlockType::water : BlockType::other;
+            level.ticks.push_back({TickList::fluid, {pos, type, 54, -1, level.next_suborder++, key}});
+        }
+        auto detached = level;
+        detached.next_suborder = 0;
+        const auto column = encode_column(level, 55);
+        require(column.at(11) == std::byte{123} && column.at(15) == std::byte{55} &&
+                decode_column(column, target_key, 55) == detached, "detached fluid marker and four independent jobs");
+        const auto bytes = storage::encode_checkpoint(c);
+        require(bytes.at(11) == std::byte{123} && storage::decode_checkpoint(bytes) == c, "complete fluid snapshot");
+        auto hidden = column;
+        hidden.erase(hidden.begin() + 8, hidden.begin() + 12);
+        require(!decode_column(hidden, target_key, 55), "a missing marker cannot hide precise jobs");
+        const auto reject = [&](auto change) {
+            auto copy = c;
+            change(copy, copy.state.level(target_key.dimension).ticks);
+            require(!saving_format(copy), "noncanonical fluid queue");
+        };
+        reject([](auto& copy, auto&) { copy.rules_id = player_rules; });
+        reject([](auto& copy, auto&) { copy.state.entity_namespace.reset(); });
+        reject([](auto&, auto& ticks) { ticks[1].tick.registry_target = fluid_ticks::water; });
+        reject([](auto&, auto& ticks) { ticks[0].tick.registry_target = 0; });
+        reject([](auto&, auto& ticks) { ticks[2].tick.registry_target = fluid_ticks::water; });
+        reject([](auto&, auto& ticks) { ticks[3].tick.registry_target = UINT32_MAX; });
+        reject([](auto&, auto& ticks) { ticks[3].list = TickList::block; });
+    }
+}
 } // namespace

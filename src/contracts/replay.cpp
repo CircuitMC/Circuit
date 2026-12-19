@@ -195,6 +195,7 @@ private:
 // Tag 98 records a no-NBT animal summon with species and position alone.
 // Tag 99 records a cooling hand, using tag 25's fields and an optional
 // wear stream. Tags 25, 47 and 60 never imply a running cooldown.
+// Tag 100 uses tag 42's fields and resolves the stack's consumption data.
 // Each throw has an independent random stream.
 // Tag 90 carries a sheep profile and a nonzero wool color.
 // Tag 89 assigns one container slot, using the same payload as additive tag 2.
@@ -256,7 +257,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<LoseExperience>(body)) return 45;
     if (std::holds_alternative<WearHeld>(body)) return 44;
     if (std::holds_alternative<WearArmor>(body)) return 43;
-    if (const auto* c = std::get_if<ConsumeItem>(&body)) return c->with_components ? 57 : 42;
+    if (const auto* c = std::get_if<ConsumeItem>(&body)) return c->resolved ? 100 : c->with_components ? 57 : 42;
     if (std::holds_alternative<SetBeacon>(body)) return 41;
     if (std::holds_alternative<SwapHands>(body)) return 40;
     if (std::holds_alternative<EditBook>(body)) return 39;
@@ -1372,16 +1373,17 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = b;
         return true;
     }
-    case 42: case 57: {
+    case 42: case 57: case 100: {
         ConsumeItem b;
         b.with_components = tag == 57;
+        b.resolved = tag == 100;
         std::uint8_t creative{};
         if (!r.player(b.player) || !r.get(b.slot) || !(b.slot == offhand_slot || (b.slot >= hotbar_first && b.slot < hotbar_first + 9)))
             return false;
         if (!r.stack(b.stack) || !r.get(creative) || creative > 1 || !r.vec(b.eye)) return false;
         b.creative = creative == 1;
         c.body = b;
-        return true;
+        return valid_extension(c);
     }
     case 40: {
         SwapHands b;

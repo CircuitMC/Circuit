@@ -49,11 +49,12 @@ bool Terrain::matches(const contracts::VersionBundle& bundle, std::uint64_t seed
            shape_.min_y == bundle.world.min_y && shape_.height == bundle.world.height;
 }
 
-Terrain::Cells Terrain::column(contracts::ChunkPos pos) const {
+Terrain::Cells Terrain::column(contracts::ChunkPos pos, FluidUpdates* pending) const {
     constexpr auto limit = contracts::world_border / 16;
     if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
         throw std::out_of_range("terrain outside the overworld border");
-    auto cells = sample_(pos);
+    if (pending) pending->clear();
+    auto cells = contacts_ ? contacts_(pos, pending) : sample_(pos);
     if (cells.size() != static_cast<std::size_t>(shape_.height) * 256 ||
         std::ranges::max(cells) >= palette_.size())
         throw std::invalid_argument("invalid terrain column");

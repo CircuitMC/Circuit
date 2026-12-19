@@ -5,8 +5,10 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/enchantments.hpp>
+#include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/loot.hpp>
 #include <circuit/gameplay/recipes.hpp>
+#include <circuit/gameplay/spawn_eggs.hpp>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -101,6 +103,9 @@ struct GameData {
     // ominous bottles. The codec belongs to the loaded protocol version.
     using ItemEffects = std::vector<std::pair<std::uint8_t, effects::Level>>;
     std::function<ItemEffects(const contracts::ItemStack&)> item_effects_of;
+    // Null when the item has no consumable or its active data cannot be
+    // applied faithfully. The returned use owns the sound and remainder.
+    std::function<std::optional<food::Use>(const contracts::ItemStack&)> consumption_of;
     // A stack's potion (an id of the built-in potion registry, potions.hpp)
     // and its components with the potion set (their other potion contents
     // kept); set by the server, which knows the components' encoding.
@@ -156,6 +161,9 @@ struct GameData {
     std::function<std::int32_t(const contracts::ComponentPatch&)> repair_cost_of;
     std::function<std::optional<std::string>(const contracts::ComponentPatch&)> custom_name_of;
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, const std::optional<std::string>&)> with_custom_name;
+    // A present entity_data override must decode in full. Unsupported
+    // fields or a mismatched item release have no usable projection.
+    std::function<std::optional<EggData>(const contracts::ComponentPatch&)> egg_data_of;
     // Enchanting tables (minecraft.wiki "Enchanting mechanics"): the
     // enchantments of the enchantment tag in_enchanting_table in its order,
     // each with its id, weight, highest level, cost range (base and per
@@ -196,7 +204,10 @@ struct GameData {
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::span<const std::string> pages,
                                                            std::string_view title, std::string_view author)>
         signed_book;
-    // A shulker box item's contents (its container component, slot by slot
+    // At placement, consume block_entity_data after the item container has
+    // been decoded. Unsupported active data must leave the item untouched.
+    std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&)> placed_container;
+    // A container item's contents (its container component, slot by slot
     // up to its last stack), and components with the container set to
     // `stacks` (none: without it); set by the server. Without them a broken
     // shulker box drops its contents beside it.
@@ -204,6 +215,10 @@ struct GameData {
     // must stop placement before the item or any of its contents are lost.
     std::function<std::optional<std::vector<contracts::ItemStack>>(const contracts::ComponentPatch&)> container_of;
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::span<const contracts::ItemStack>)> with_container;
+    // Ordered bundle contents. No empty slots are allowed. A removed
+    // component or an unrepresentable child must leave the item untouched.
+    std::function<std::optional<std::vector<contracts::ItemStack>>(const contracts::ComponentPatch&)> bundle_of;
+    std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::span<const contracts::ItemStack>)> with_bundle;
     // A component holding one integer (map_id, map_post_processing): its
     // value, and components with it set, or removed (nullopt); set by the
     // server. Without them empty maps and cartography tables do nothing.
@@ -243,6 +258,10 @@ struct GameData {
     // Entries are ascending internal block IDs, independent of wire order.
     std::int32_t block_tag_protocol{};
     std::map<std::string, std::vector<std::uint32_t>, std::less<>> block_tags;
+    // Item block_state properties for placement. An absent or removed
+    // component yields no overrides. An invalid patch yields nullopt.
+    using BlockProperties = std::vector<std::pair<std::string, std::string>>;
+    std::function<std::optional<BlockProperties>(const contracts::ComponentPatch&)> block_state_of;
     // Effects in impact order, with durations already scaled for a
     // projectile. An absent color leaves the default arrow appearance.
     struct ArrowEffects {

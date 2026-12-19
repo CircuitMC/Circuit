@@ -146,4 +146,27 @@ CIRCUIT_TEST("scheduled registry targets reject malformed history before either 
         }
     }
 }
+
+CIRCUIT_TEST("precise fluid ticks only execute against the matching fluid variant") {
+    for (auto version : versions) {
+        for (auto current : {blocks::stone(), blocks::water_source(), registry_block("lava"),
+                             registry_block("lava", {{"level", "4"}}), registry_block("oak_leaves", {{"waterlogged", "true"}})}) {
+            Targets sim(version);
+            auto state = sim.start();
+            auto& level = state.level(surface);
+            level.blocks = {{at, current.raw()}};
+            constexpr std::array keys{fluid_ticks::water, fluid_ticks::flowing_water, fluid_ticks::lava, fluid_ticks::flowing_lava};
+            for (const auto key : keys) {
+                const auto type = fluid_ticks::is_water(key) ? BlockType::water : BlockType::other;
+                level.ticks.push_back({TickList::fluid, {at, type, state.time + 1, 0, level.next_suborder++, key}});
+            }
+            sim.open(state);
+            sim.step();
+            const auto trace = of_kind(sim.strict->trace(), TraceKind::tick_executed);
+            require(trace.size() == 4, "each distinct name is drained exactly once");
+            for (std::size_t i = 0; i < keys.size(); ++i)
+                require(trace[i].b == (fluid_ticks::target(current) == keys[i]), "only the held fluid can run");
+        }
+    }
+}
 } // namespace

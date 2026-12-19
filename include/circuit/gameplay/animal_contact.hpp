@@ -27,10 +27,12 @@ namespace circuit::gameplay {
     if (e.returns || !e.matches_kind() || !animal_species(e.kind)) return false;
     const auto& p = e.animal();
     if (p.injury.dead(e.kind)) return false;
-    if (!e.has_breeding_activity()) return p.no_gravity && p.timers.no_ai;
+    if (!e.has_breeding_activity()) return p.timers.no_ai && (p.no_gravity ||
+        (rules == contracts::portal_rules && e.animal_traits().held_motion));
     if (rules != contracts::portal_rules || !breeding_host(e.kind, p.activity.origin, level) || p.timers.no_ai)
         return false;
-    if (p.no_gravity) return p.activity.origin == animal::BreedOrigin::controlled;
+    if (p.no_gravity && !e.animal_traits().floating)
+        return p.activity.origin == animal::BreedOrigin::controlled;
     return p.activity.origin == animal::BreedOrigin::born || p.activity.walking();
 }
 

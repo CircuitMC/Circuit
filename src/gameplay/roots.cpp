@@ -7,11 +7,13 @@ using namespace detail;
 
 void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& tick) {
     const auto s = ctx.block(tick.pos);
-    // A water tick remains valid across a change between a source and a
-    // bubble column. Other registry fluids use their block's type.
-    const bool matches = (list == TickList::fluid && tick.block == BlockType::water && is_bubble_column(s)) ||
-                         (matches_tick_target(tick, s) &&
-                          (list != TickList::fluid || tick.block != BlockType::other || is_lava(s) || waterlogged(s)));
+    // A precise job follows the fluid, including a water source held
+    // inside another block. Coarse jobs retain their original rules.
+    const bool matches = list == TickList::fluid && tick.registry_target
+        ? tick.registry_target == fluid_ticks::target(s)
+        : (list == TickList::fluid && tick.block == BlockType::water && is_bubble_column(s)) ||
+          (matches_tick_target(tick, s) &&
+           (list != TickList::fluid || tick.block != BlockType::other || is_lava(s) || waterlogged(s)));
     ctx.record(TraceKind::tick_executed, tick.pos, tick_code(list, tick.block), matches);
     if (!matches) return;
     if (list == TickList::fluid) {

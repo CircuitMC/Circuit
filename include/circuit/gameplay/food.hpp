@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/contracts/ids.hpp>
+#include <circuit/gameplay/effects.hpp>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
 
 // Eating and drinking: the items players consume by holding use, as both
 // official servers give them by default (client/eat). Nutrition and
@@ -50,6 +55,56 @@ struct Consumable {
     [[nodiscard]] bool drink() const noexcept { return sound != Sound::eat; }
     [[nodiscard]] float saturation() const noexcept { return static_cast<float>(nutrition) * saturation_modifier * 2.0f; }
 };
+
+// Actions of an explicit consumable. Each group draws at most one
+// probability decision for its entire list of levels. The sequence owns
+// the resolved registry ids and complete sound holders for this use.
+struct ApplyEffects {
+    std::vector<std::pair<std::uint8_t, effects::Level>> effects;
+    float probability{1.0f};
+};
+struct RemoveEffects {
+    std::vector<std::uint8_t> effects;
+};
+struct ClearEffects {};
+struct Teleport {
+    float diameter{16.0f};
+};
+struct PlaySound {
+    std::vector<std::byte> sound;
+};
+using Action = std::variant<ApplyEffects, RemoveEffects, ClearEffects, Teleport, PlaySound>;
+
+// Resolved for one use of one stack. Saturation is the amount added.
+// Zero nutrition does not mean the food component was absent. Only the
+// built-in effects borrow storage, from the static item table.
+struct Use {
+    bool modified{};
+    bool food{};
+    std::int32_t nutrition{};
+    float saturation{};
+    bool always{};
+    std::int32_t ticks{};
+    std::uint8_t animation{}; // 0 none, 1 eat, 2 drink
+    bool particles{};
+    std::vector<std::byte> sound; // complete sound holder in the active protocol
+    contracts::ItemStack remainder;
+    std::span<const Chance> effects;
+    Special special{};
+    std::vector<Action> actions;
+};
+
+[[nodiscard]] inline bool modified(const contracts::ComponentPatch& patch) noexcept {
+    // The three consecutive ids are food, consumable and use_remainder.
+    if (patch.empty()) return false;
+    const auto first = patch.protocol() == 769 ? 21 : patch.protocol() == 772 ? 20 : 0;
+    if (!first) return false;
+    for (const auto& entry : patch.added())
+        if (entry.type >= first && entry.type < first + 3) return true;
+    for (auto id : patch.removed())
+        if (id >= first && id < first + 3) return true;
+    return false;
+}
 
 // The consumable an item is, if any.
 const Consumable* of(std::uint16_t item);

@@ -909,7 +909,8 @@ constexpr EntityDescriptor animal_descriptor(EntityKind kind, std::string_view n
             [](const Entity& a, const Entity& b) {
                 return a.animal() == b.animal() && a.animal_fractions() == b.animal_fractions() &&
                        a.animal_effects() == b.animal_effects() && a.animal_attacker() == b.animal_attacker() &&
-                       a.animal_effect_profile() == b.animal_effect_profile();
+                       a.animal_effect_profile() == b.animal_effect_profile() && a.animal_traits() == b.animal_traits() &&
+                       a.animal_display() == b.animal_display();
             }};
 }
 } // namespace
@@ -952,7 +953,8 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
          detail::run_endermite,
          [](const Entity& a, const Entity& b) {
              return a.endermite() == b.endermite() && a.animal_effects() == b.animal_effects() &&
-                    a.animal_attacker() == b.animal_attacker() && a.animal_effect_profile() == b.animal_effect_profile();
+                    a.animal_attacker() == b.animal_attacker() && a.animal_effect_profile() == b.animal_effect_profile() &&
+                    a.animal_display() == b.animal_display();
          }},
         {EntityKind::splash, "minecraft:splash_potion", 1, item_size, item_size,
          detail::run_throwable,

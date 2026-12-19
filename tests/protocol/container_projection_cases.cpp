@@ -24,6 +24,10 @@ CIRCUIT_TEST("container projection rejects damage counters which would wrap in a
         };
         const auto max = project(65535);
         require(max && max->size() == 1 && max->front().damage == 65535, "upper stored counter survives");
+        auto bad = *max;
+        bad.front().components = contracts::ComponentPatch::make(version, {{damage, {std::byte{0}}}}, {}, {});
+        const auto map = [](std::uint16_t) { return std::optional<std::int32_t>{1}; };
+        require(!codec.with_container({}, bad, context, map), "no raw damage without item defaults");
         require(!project(65536) && !project(65537), "neither zero nor one after truncation");
     }
 }
@@ -83,6 +87,42 @@ CIRCUIT_TEST("container projection distinguishes sparse slots and absent compone
                 protocol::Writer{}.varint(1).varint(1).varint(0).take(), protocol::Writer{}.varint(1).varint(1).varint(1).take(),
                 protocol::Writer{}.varint(1).varint(1).varint(2).varint(0).varint(0).take()})
             require(!from_replay(bytes), "malformed or unresolvable content is not an empty projection");
+    }
+}
+
+CIRCUIT_TEST("bundle projection preserves ordered nested stacks beside sparse containers on both releases") {
+    using Stack = contracts::ItemStack;
+    constexpr auto dense = protocol::ComponentCodec::StackList::bundle;
+    for (auto version : {769, 772}) {
+        const auto& codec = *protocol::ComponentCodec::for_protocol(version);
+        const auto& other = *protocol::ComponentCodec::for_protocol(version == 769 ? 772 : 769);
+        const auto type = codec.type_id("bundle_contents").value();
+        const protocol::ComponentContext context{.items = 16};
+        const auto map = [](auto id) { return std::optional<std::uint16_t>(id); };
+        const auto read = [&](const contracts::ComponentPatch& patch) {
+            return codec.container_of(patch, context, map, nullptr, dense);
+        };
+        const auto write = [&](std::vector<Stack> items, const contracts::ComponentPatch& base = {}) {
+            return codec.with_container(base, items, context, map, nullptr, dense);
+        };
+        require(write({})->empty() && read({})->empty(), "plain bundle");
+        const auto full = write({{1, 64}}).value();
+        require(full.added().size() == 1 && full.added().front().type == type &&
+                read(full).value() == std::vector<Stack>{{1, 64}}, "one full stack");
+        require(codec.container_of(full, context, map)->empty(), "the regular container stays empty");
+        const std::vector<Stack> slots{{}, {3, 2}};
+        const auto sparse = codec.with_container({}, slots, context, map).value();
+        const std::vector<Stack> nested{{2, 1, 0, write({{3, 2}}).value()}, {4, 1, 123}, {1, 3}};
+        const auto combined = write(nested, sparse).value();
+        require(read(combined).value() == nested && codec.container_of(combined, context, map).value() == slots,
+                "nested bundle, damaged stack and unrelated sparse list");
+        require(write({}, combined).value() == sparse, "last withdrawal restores the original patch");
+        require(!other.container_of(combined, context, map, nullptr, dense), "no foreign component ids");
+        const auto disabled = contracts::ComponentPatch::make(version, {}, {type}, {});
+        require(!read(disabled) && !write({{1, 1}}, disabled), "explicit removal stays disabled");
+        require(!write({{}, {1, 1}}) && !write({{1, 1}, {}}) && !write({{1, 100}}), "no holes or oversized children");
+        const auto hole = contracts::ComponentPatch::make(version, {{type, {std::byte{1}, std::byte{0}}}}, {}, {});
+        require(!read(hole), "a malformed wire value is never an empty bundle");
     }
 }
 } // namespace

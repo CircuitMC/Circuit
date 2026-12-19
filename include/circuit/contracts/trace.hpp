@@ -128,6 +128,12 @@ enum class TraceKind : std::uint8_t {
     // Lava contact follows animal_arrow_sound with no projectile.
     // pos = feet, a = victim, b/c = health after/before the hit.
     animal_lava_hurt = 87,
+    // Ground and breathing damage share the same victim fields.
+    // The preceding animal_arrow_sound supplies the cause in bits 14 to 17.
+    animal_environment_hurt = 92,
+    // Air reached -20 and reset to zero, independently of protection.
+    // pos = feet, a = animal or endermite ID, b and c = 0.
+    creature_drown = 94,
     animal_magic_hurt = 55,    // same fields for a later potion effect
     animal_snowball_hit = 66, // same victim fields with unchanged health, after 49 and before 65
     // Immediately before a successful 49/48 or 49/66 pair or a delayed 53 or 55.
@@ -160,6 +166,9 @@ enum class TraceKind : std::uint8_t {
     // Successful item transformation. pos = clicked block, a/b =
     // player key, c = ToolUseEvent payload.
     tool_use = 78,
+    // Cake or candle interaction. pos = affected block, a/b = player
+    // key, c = CakeUseEvent payload.
+    cake_use = 93,
     // Completed cauldron or mud interaction. pos = clicked block,
     // a/b = player key, c = VesselUseEvent payload.
     vessel_use = 85,
@@ -187,14 +196,27 @@ enum class TraceKind : std::uint8_t {
     sheep_wool_changed = 63,    // a = sheep ID, b = new color, c = previous color
 };
 
-// In the low word of animal_arrow_sound.c, only the prefix of
-// animal_magic_hurt carries a source. Both bits clear means poison.
+// In the low word of animal_arrow_sound.c only a magic or environment
+// event can carry a cause. Magic with both source bits clear means poison.
 namespace animal_arrow_event {
 inline constexpr std::uint32_t wither = 1U << 11, instant_damage = 1U << 12;
 inline constexpr std::uint32_t resisted = 1U << 13; // a positive hit fully reduced by Resistance
+enum class Environment : std::uint8_t {
+    drown = 1, in_wall = 2, cactus = 3, hot_floor = 4,
+    in_fire = 5, campfire = 6, freeze = 7, sweet_berry_bush = 8,
+};
+[[nodiscard]] constexpr std::uint32_t environment_flags(Environment source) noexcept {
+    return static_cast<std::uint32_t>(source) << 14;
+}
+[[nodiscard]] constexpr Environment environment(std::uint64_t c) noexcept {
+    return static_cast<Environment>((c >> 14) & 15);
+}
 [[nodiscard]] constexpr bool valid_source(TraceKind next, std::uint64_t c) noexcept {
-    if ((static_cast<std::uint32_t>(c) >> 14) || ((c & resisted) && (c & 256))) return false;
+    if ((c & resisted) && (c & 256)) return false;
+    const auto cause = static_cast<std::uint32_t>(c) >> 14;
     const auto source = c & (wither | instant_damage);
+    if (next == TraceKind::animal_environment_hurt) return !source && cause >= 1 && cause <= 8;
+    if (cause) return false;
     if (next == TraceKind::animal_magic_hurt) return source != (wither | instant_damage);
     return !source && (next == TraceKind::animal_arrow_burn || next == TraceKind::animal_lava_hurt ||
                        next == TraceKind::player_arrow_source || next == TraceKind::player_splash_source);

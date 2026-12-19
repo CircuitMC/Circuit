@@ -43,6 +43,38 @@ inline std::int32_t max_damage(const contracts::ItemStack& s) noexcept {
     if (removes_limit(s.components, 2)) return 0;
     return valid(s.item) ? registry()[s.item - 1u].max_damage : 0;
 }
+// Damage and its maximum are independent components. The simulation counter
+// is the effective damage, clamped to the maximum and limited to 16 bits.
+// A missing maximum leaves the counter at zero. A separate component delta
+// keeps a nonnegative raw Int when that counter would lose information.
+[[nodiscard]] bool valid_damage(const contracts::ItemStack&) noexcept;
+[[nodiscard]] std::optional<std::int32_t> raw_damage(const contracts::ItemStack&) noexcept;
+[[nodiscard]] bool has_damage(const contracts::ItemStack&) noexcept;
+
+// Join or split a protocol patch at a stack boundary. The damage delta omits
+// an inherited zero. A removal remains in rest. Assignment requires an empty
+// counter and a patch with damage already split off. The maximum may exceed
+// 65,535 in stored data only when the effective counter still fits.
+struct DamageParts {
+    std::optional<std::int32_t> damage;
+    contracts::ComponentPatch rest;
+};
+[[nodiscard]] bool assign_damage(contracts::ItemStack&, std::int32_t protocol,
+                                 std::optional<std::int32_t> delta) noexcept;
+[[nodiscard]] std::optional<DamageParts> split_damage(const contracts::ItemStack&) noexcept;
+
+// Set the effective wear of an item with damage and a positive 16-bit limit.
+// Clamp to that limit, replacing any exceptional raw value. The caller decides
+// whether to break a worn item. Both setters return success, including a
+// no-op, or false without changing the stack if validation or allocation fails.
+[[nodiscard]] bool set_damage(contracts::ItemStack&, std::int32_t value) noexcept;
+
+// Wear needs an active damage component and a representable limit. It never
+// consumes unbreakable items. A successful charge clears a broken stack and
+// returns true for any slot change, including breakage.
+[[nodiscard]] std::int32_t wear_limit(const contracts::ItemStack&) noexcept;
+[[nodiscard]] bool apply_wear(contracts::ItemStack&, std::int32_t amount) noexcept;
+
 std::optional<std::uint16_t> by_name(std::string_view name) noexcept;
 
 } // namespace circuit::gameplay::items

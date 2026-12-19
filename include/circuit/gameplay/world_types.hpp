@@ -14,6 +14,9 @@
 #include <circuit/entity/uuid.hpp>
 #include <circuit/gameplay/animal.hpp>
 #include <circuit/gameplay/animal_effect_profile.hpp>
+#include <circuit/gameplay/animal_name.hpp>
+#include <circuit/gameplay/animal_traits.hpp>
+#include <circuit/gameplay/endermite_traits.hpp>
 #include <circuit/gameplay/bossbar.hpp>
 #include <circuit/gameplay/command_storage.hpp>
 #include <circuit/gameplay/scoreboard.hpp>
@@ -175,6 +178,8 @@ struct EntityHeader {
     // Ticks the entity has run since it was spawned or loaded; some behavior
     // follows it. A returning entity starts counting again under its new id.
     std::uint32_t tick_count{};
+    // Tracked as an int. A release region narrows Air to a short.
+    std::int32_t air{damage::max_air};
     Tick last_tick{}; // Logical tick of the last basic advancement; prevents double ticking.
     bool on_ground{};
     // How far it has fallen since it was last on the ground (what landing on
@@ -359,6 +364,22 @@ struct EndermitePayload {
     std::uint8_t hurt_time{}, death_time{};
     std::uint8_t player_credit{};
     EndermiteActivity activity{};
+    EndermiteTraits traits{};
+    [[nodiscard]] std::int32_t saved_lifetime() const noexcept { return traits.extended_lifetime.value_or(lifetime); }
+    void set_lifetime(std::int32_t value) noexcept {
+        if (value >= 0 && value < expires) {
+            lifetime = static_cast<std::uint16_t>(value);
+            traits.extended_lifetime.reset();
+        } else {
+            lifetime = 0;
+            traits.extended_lifetime = value;
+        }
+    }
+    [[nodiscard]] bool valid_traits(const EndermiteTraits& t) const noexcept {
+        if (t.extended_lifetime && (lifetime || (*t.extended_lifetime >= 0 && *t.extended_lifetime < expires))) return false;
+        if (t.restored_hurt && (t.restored_hurt > 10 || hurt_time || !health)) return false;
+        return !t.follow_bonus || std::isfinite(*t.follow_bonus);
+    }
     [[nodiscard]] bool active() const noexcept { return activity != EndermiteActivity{}; }
     [[nodiscard]] std::uint16_t extended_fire() const noexcept {
         return activity.arrow_fire > 100 ? activity.arrow_fire : 0;
@@ -601,6 +622,8 @@ struct EntityFields {
     AnimalFractions animal_fractions{};
     AnimalAttacker animal_attacker{};
     AnimalEffectProfile animal_profile{};
+    AnimalTraits animal_traits{};
+    AnimalName animal_name{};
     std::optional<SnowballThrow> player_snowball{};
     std::optional<SnowballThrow> player_egg{};
     std::optional<SnowballThrow> player_bottle{};
@@ -657,6 +680,17 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool set_splash_effects(std::vector<effects::Effect>);
     [[nodiscard]] AnimalFractions animal_fractions() const noexcept;
     [[nodiscard]] AnimalAttacker animal_attacker() const noexcept;
+    [[nodiscard]] const AnimalName& animal_display() const noexcept;
+    [[nodiscard]] const contracts::ComponentPatch& animal_name() const noexcept { return animal_display().text; }
+    [[nodiscard]] bool animal_name_visible() const noexcept { return animal_display().visible; }
+    [[nodiscard]] bool set_animal_name(contracts::ComponentPatch, bool visible, bool persistent = false);
+    [[nodiscard]] bool supports_animal_name(const contracts::VersionBundle&) const noexcept;
+    [[nodiscard]] EndermiteTraits endermite_traits() const noexcept;
+    [[nodiscard]] bool set_endermite_traits(EndermiteTraits);
+    [[nodiscard]] AnimalTraits animal_traits() const noexcept;
+    [[nodiscard]] bool valid_animal_traits(const AnimalTraits&) const noexcept;
+    [[nodiscard]] bool set_animal_traits(AnimalTraits);
+    [[nodiscard]] bool supports_animal_traits(const contracts::VersionBundle&) const noexcept;
     [[nodiscard]] AnimalEffectProfile animal_effect_profile() const noexcept;
     [[nodiscard]] bool valid_animal_effect_profile(const AnimalEffectProfile&) const noexcept;
     [[nodiscard]] bool set_animal_effect_profile(AnimalEffectProfile);
@@ -676,8 +710,12 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool matches_kind() const noexcept { return payload_.index() + 1 == static_cast<unsigned>(kind); }
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
+        if (air != damage::max_air && (rules != contracts::portal_rules ||
+            (!animal_species(kind) && kind != EntityKind::endermite))) return false;
         if (animal_fractions().present() && rules != contracts::portal_rules) return false;
         if (rules != contracts::portal_rules && animal_attacker().present()) return false;
+        if (rules != contracts::portal_rules && animal_display().present()) return false;
+        if (rules != contracts::portal_rules && animal_traits().present()) return false;
         if (rules != contracts::portal_rules && animal_effect_profile().present()) return false;
         if (!animal_effects().empty() && rules != contracts::portal_rules) return false;
         if (kind == EntityKind::arrow && matches_kind() && arrow().shot && rules != contracts::portal_rules) return false;
@@ -757,6 +795,8 @@ private:
     std::variant<ItemPayload, FallingPayload, TntPayload, ArrowPayload, SnowballPayload, MinecartPayload,
                  BoatPayload, OrbPayload, AnimalPayload, AnimalPayload, AnimalPayload, AnimalPayload, EggPayload,
                  ExperienceBottlePayload, EnderPearlPayload, EndermitePayload, SplashPayload> payload_;
+    void install_animal_extra(AnimalFractions, std::vector<effects::Effect>, AnimalAttacker, AnimalEffectProfile,
+                              AnimalTraits, const AnimalName&);
     void keep_animal_extra(AnimalFractions, std::vector<effects::Effect>);
     struct Extra;
     std::shared_ptr<const Extra> extra_; // retained item data, legacy fields or active effects
@@ -919,13 +959,26 @@ struct BlockEvent {
     auto operator<=>(const BlockEvent&) const = default;
 };
 
+// The fluid registry has separate identities for source and flowing
+// variants. Keep these keys disjoint from the block registry. An
+// imported tick must survive replacement of the cell before it fires.
+namespace fluid_ticks {
+inline constexpr std::uint32_t water = 0x40000001;
+inline constexpr std::uint32_t flowing_water = 0x40000002;
+inline constexpr std::uint32_t lava = 0x40000003;
+inline constexpr std::uint32_t flowing_lava = 0x40000004;
+[[nodiscard]] constexpr bool is_water(std::uint32_t id) { return id == water || id == flowing_water; }
+[[nodiscard]] constexpr bool is_lava(std::uint32_t id) { return id == lava || id == flowing_lava; }
+[[nodiscard]] std::uint32_t target(BlockState state);
+} // namespace fluid_ticks
+
 struct ScheduledTick {
     BlockPos pos;
     BlockType block{};
     Tick due{};
     std::int8_t priority{};
-    // The target block's default state in circuit-blocks-1. Zero retains
-    // the historical coarse key. Neither fluid nor typed ticks carry one.
+    // A default registry state for a block, or a fluid_ticks key for a
+    // fluid. Zero preserves the historical block-only identity.
     std::uint32_t registry_target{};
     std::uint64_t suborder{}; // Level-wide counter value assigned in serial order.
 

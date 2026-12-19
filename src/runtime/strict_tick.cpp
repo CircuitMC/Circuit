@@ -249,8 +249,16 @@ void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool a
         }
         const bool decorate = (grove || void_start_platform) && dimension() == DimensionId::overworld &&
                               status != ChunkLevel::unloaded && !lv.store.record(pos);
+        gameplay::Terrain::FluidUpdates fluids;
         lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, live_columns,
-                            dimension() == DimensionId::overworld ? spatial.get() : nullptr);
+                            dimension() == DimensionId::overworld ? spatial.get() : nullptr, &fluids);
+        for (const auto& [at, state] : fluids) {
+            const auto due = header.time + (state.is(BlockType::water) ? 5u : 30u);
+            if (lv.next_tick == UINT64_MAX || due < header.time) throw std::overflow_error("strict: exhausted terrain schedule");
+            const auto key = identities && bundle().rules->id == contracts::portal_rules ? gameplay::fluid_ticks::target(state) : 0;
+            lv.store.schedule(TickList::fluid, {at, state.type(), due, 0, lv.next_tick++, key});
+            lv.scheduled.emplace(TickList::fluid, at, state.type(), key);
+        }
         if (decorate && grove) {
             const auto base = chunk_origin(pos);
             for (const auto& [p, block] : grove->column(pos))

@@ -116,15 +116,21 @@ bool leaf_tick(const LevelDump::PendingTick& job, BlockState state, std::uint32_
 // A waterlogged leaf uses its own block type for the water update.
 bool overlay_tick(const LevelDump::PendingTick& job, BlockState state, std::uint32_t covered, const gameplay::Terrain* spatial) {
     if (job.list != contracts::TickList::fluid) return leaf_tick(job, state, covered);
-    if (!spatial || job.tick.registry_target) return false;
+    if (!spatial) return false;
+    const auto key = job.tick.registry_target;
     if (job.tick.block == gameplay::BlockType::water) {
-        if (state == gameplay::blocks::water_source()) return true;
+        if (key == gameplay::fluid_ticks::flowing_water) return state == gameplay::blocks::water_falling();
+        if (key && key != gameplay::fluid_ticks::water) return false;
+        if (state == gameplay::blocks::water_source() ||
+            (key && gameplay::waterlogged_block(state) && same_leaf(state, state.raw()))) return true;
         try {
             return spatial->displaced_water(job.tick.pos, state);
         } catch (const std::logic_error&) {
             return false;
         }
     }
+    if (key) return key == gameplay::fluid_ticks::lava && job.tick.block == gameplay::BlockType::other &&
+                    gameplay::is_lava_source(state);
     return job.tick.block == gameplay::BlockType::other &&
            (gameplay::is_lava_source(state) || (gameplay::waterlogged_block(state) && same_leaf(state, state.raw())));
 }

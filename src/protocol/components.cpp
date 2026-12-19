@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "component_schema.hpp"
+#include "block_item_data.hpp"
 #include "equippable.hpp"
+#include "food_components.hpp"
 #include "instrument.hpp"
 #include <circuit/contracts/instrument.hpp>
 #include <circuit/contracts/equippable.hpp>
@@ -30,6 +32,19 @@ constexpr std::int32_t max_entries = 1 << 16;
 
 using nbt::canonical;
 
+bool entity_component(std::string_view key) {
+    return key == "entity_data" || key == "block_entity_data" || key == "bucket_entity_data";
+}
+
+// Entity and block entity tags retain the original id string, including
+// unqualified or unknown names. Resolving the id belongs to the consumer.
+bool entity_fields(std::string_view key, const nbt::Tag& tag) {
+    if (tag.type() != nbt::TagType::compound) return false;
+    if (key == "bucket_entity_data") return true;
+    const auto* id = tag.find("id");
+    return id && id->type() == nbt::TagType::string;
+}
+
 const ComponentSchema& schema_of(const void* p) { return *static_cast<const ComponentSchema*>(p); }
 
 // Reads one value of a schema node and writes its canonical form, checking
@@ -38,7 +53,7 @@ class Transcoder {
 public:
     Transcoder(const ComponentSchema& s, const ComponentContext& ctx) : s_(s), ctx_(ctx) {}
 
-    bool node(Reader& r, Writer& w, std::uint32_t index) {
+    bool node(Reader& r, Writer& w, std::uint32_t index, std::string_view component = {}) {
         const auto& n = s_.nodes[index];
         switch (n.op) {
         case SchemaOp::void_: return true;
@@ -82,6 +97,8 @@ public:
         case SchemaOp::nbt_: {
             const auto t = nbt::read_network(r);
             if (!t || t->type() == nbt::TagType::end) return fail("invalid NBT");
+            if (entity_component(component) && !entity_fields(component, *t)) return fail("invalid entity data");
+            if (component == "bees" && t->type() != nbt::TagType::compound) return fail("invalid bee data");
             nbt::write_network(w, canonical(*t));
             return true;
         }
@@ -118,7 +135,7 @@ public:
             if (count < 0 || count > max_entries || static_cast<std::size_t>(count) > r.remaining()) return fail("array length");
             if (n.c == 0) {
                 for (std::int32_t i = 0; i < count; ++i)
-                    if (!node(r, w, n.a)) return false;
+                    if (!node(r, w, n.a, component)) return false;
                 return true;
             }
             // A map or set: elements in byte order.
@@ -137,12 +154,15 @@ public:
             return true;
         }
         case SchemaOp::container_: {
+            // Recursive effect details can be nested without introducing
+            // an item stack. Bound the structure before descending.
+            if (frames_.size() >= 32) return fail("component fields nested too deeply");
             frames_.emplace_back();
             bool ok = true;
             for (std::uint32_t i = 0; i < n.b && ok; ++i) {
                 const auto& f = s_.fields[n.a + i];
                 field_ = f.anon ? "" : schema_string(f.name);
-                ok = node(r, w, f.node);
+                ok = node(r, w, f.node, component);
             }
             frames_.pop_back();
             return ok;
@@ -212,7 +232,7 @@ public:
             w.prefixed_bytes(*b);
             return true;
         }
-        case SchemaOp::ref_: return node(r, w, n.a);
+        case SchemaOp::ref_: return node(r, w, n.a, component);
         }
         return fail("unknown schema node");
     }
@@ -223,9 +243,9 @@ public:
         frames_.emplace_back();
         field_ = "";
         const auto start = w.bytes().size();
-        bool ok = node(r, w, s_.components[type].node);
-        // Validate the same view that simulation and presentation will use.
         const std::string_view name = schema_string(s_.components[type].name);
+        bool ok = node(r, w, s_.components[type].node, name);
+        // Validate the same view that simulation and presentation will use.
         const auto bytes = std::span(w.bytes()).subspan(start);
         if (ok && name == "equippable" && !contracts::equippable_value(s_.protocol, bytes))
             ok = fail("invalid equippable component");
@@ -551,19 +571,16 @@ using auth::Json;
 using nbt::Tag;
 using nbt::TagType;
 
-bool mirrored_nbt_769(std::string_view key, const Tag& value) {
+bool mirrored_nbt(std::int32_t protocol, std::string_view key, const Tag& value) {
+    if (entity_component(key)) return entity_fields(key, value);
+    if (protocol != 769) return true;
     if (key == "recipes") {
         if (value.type() != TagType::list || (value.element() != TagType::string && value.element() != TagType::end)) return false;
         return std::ranges::all_of(value.items(), [](const Tag& id) {
             return valid_identifier(id.text()) && nbt::to_modified_utf8(id.text()).size() <= 65535;
         });
     }
-    if (value.type() != TagType::compound) return false;
-    if (key == "entity_data" || key == "block_entity_data") {
-        const auto* id = value.find("id");
-        return id && id->type() == TagType::string && valid_identifier(id->text());
-    }
-    return true;
+    return value.type() == TagType::compound;
 }
 
 bool text_string(std::string_view key) {
@@ -667,6 +684,16 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
         auto saved = type_name(type) == "instrument" ? detail::save_instrument(protocol(), value, ctx)
                                                       : detail::save_use_cooldown(value);
         if (!saved) return std::unexpected(name + ": invalid or unsupported value");
+        return std::move(*saved);
+    }
+    if (type_name(type) == "food" || type_name(type) == "consumable") {
+        auto saved = type_name(type) == "food" ? detail::save_food(value) : detail::save_consumable(protocol(), value, ctx);
+        if (!saved) return std::unexpected(name + ": invalid or unsupported value");
+        return std::move(*saved);
+    }
+    if (type_name(type) == "block_state" || type_name(type) == "bees") {
+        auto saved = type_name(type) == "block_state" ? detail::save_block_state(value) : detail::save_bees(value);
+        if (!saved) return std::unexpected(name + ": invalid value");
         return std::move(*saved);
     }
     if (type_name(type) == "equippable") {
@@ -775,7 +802,7 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     case SchemaOp::void_: return done(nbt::Tag::compound());
     case SchemaOp::nbt_: {
         auto t = nbt::read_network(r);
-        if (!t || (s.protocol == 769 && !mirrored_nbt_769(type_name(type), *t))) return failed("invalid NBT");
+        if (!t || !mirrored_nbt(s.protocol, type_name(type), *t)) return failed("invalid NBT");
         return done(std::move(*t));
     }
     case SchemaOp::varint_: {
@@ -841,6 +868,16 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     if (type_name(type) == "instrument" || type_name(type) == "use_cooldown") {
         auto encoded = type_name(type) == "instrument" ? detail::load_instrument(protocol(), value, ctx)
                                                         : detail::load_use_cooldown(value);
+        if (!encoded) return bad();
+        return canonical_value(type, *encoded, ctx);
+    }
+    if (type_name(type) == "food" || type_name(type) == "consumable") {
+        auto encoded = type_name(type) == "food" ? detail::load_food(value) : detail::load_consumable(protocol(), value, ctx);
+        if (!encoded) return bad();
+        return canonical_value(type, *encoded, ctx);
+    }
+    if (type_name(type) == "block_state" || type_name(type) == "bees") {
+        auto encoded = type_name(type) == "block_state" ? detail::load_block_state(value) : detail::load_bees(value);
         if (!encoded) return bad();
         return canonical_value(type, *encoded, ctx);
     }
@@ -943,7 +980,7 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
         if (value.type() != nbt::TagType::compound || !value.keys().empty()) return bad();
         break;
     case SchemaOp::nbt_:
-        if (s.protocol == 769 && !mirrored_nbt_769(type_name(type), value)) return bad();
+        if (!mirrored_nbt(s.protocol, type_name(type), value)) return bad();
         nbt::write_network(w, value);
         break;
     case SchemaOp::varint_: case SchemaOp::i32_: {
@@ -1493,11 +1530,14 @@ std::int32_t ComponentCodec::book_pages_of(const contracts::ComponentPatch& patc
 
 std::expected<std::vector<contracts::ItemStack>, std::string> ComponentCodec::container_of(
     const contracts::ComponentPatch& patch, const ComponentContext& ctx,
-    const std::function<std::optional<std::uint16_t>(std::int32_t)>& item_of) const {
-    const auto type = type_id("container");
+    const std::function<std::optional<std::uint16_t>(std::int32_t)>& item_of, JoinDamage join, StackList list) const {
+    const bool dense = list == StackList::bundle;
+    const auto type = type_id(dense ? "bundle_contents" : "container");
     std::vector<contracts::ItemStack> out;
     if (patch.empty()) return out;
     if (!type || patch.protocol() != protocol()) return std::unexpected("container: incompatible patch protocol");
+    if (dense && std::ranges::find(patch.removed(), *type) != patch.removed().end())
+        return std::unexpected("bundle: component removed");
     for (const auto& a : patch.added()) {
         if (a.type != *type) continue;
         // The slots as optional stacks: a count, then (when not 0) the item
@@ -1509,6 +1549,7 @@ std::expected<std::vector<contracts::ItemStack>, std::string> ComponentCodec::co
             const auto count = r.varint();
             if (!count || *count < 0 || *count > 99) return std::unexpected("container: invalid count");
             if (*count == 0) {
+                if (dense) return std::unexpected("bundle: empty stack");
                 out.emplace_back();
                 continue;
             }
@@ -1519,10 +1560,16 @@ std::expected<std::vector<contracts::ItemStack>, std::string> ComponentCodec::co
             if (!item || !*item) return std::unexpected(std::format("container: unknown item {}", *wire));
             auto components = read(r, ctx);
             if (!components) return std::unexpected("container: " + components.error());
-            if (components->damage && (!*components->damage || !std::in_range<std::uint16_t>(*components->damage)))
-                return std::unexpected("container: unrepresentable damage component");
-            out.push_back({*item, static_cast<std::uint8_t>(*count), static_cast<std::uint16_t>(components->damage.value_or(0)),
-                           std::move(components->rest)});
+            contracts::ItemStack stack{*item, static_cast<std::uint8_t>(*count), 0, std::move(components->rest)};
+            if (join) {
+                if (!join(stack, protocol(), components->damage))
+                    return std::unexpected("container: invalid damage component");
+            } else if (components->damage) {
+                if (!*components->damage || !std::in_range<std::uint16_t>(*components->damage))
+                    return std::unexpected("container: unrepresentable damage component");
+                stack.damage = static_cast<std::uint16_t>(*components->damage);
+            }
+            out.push_back(std::move(stack));
         }
         if (r.remaining()) return std::unexpected("container: trailing bytes");
         return out;
@@ -1532,13 +1579,18 @@ std::expected<std::vector<contracts::ItemStack>, std::string> ComponentCodec::co
 
 std::expected<contracts::ComponentPatch, std::string> ComponentCodec::with_container(
     const contracts::ComponentPatch& base, std::span<const contracts::ItemStack> stacks, const ComponentContext& ctx,
-    const std::function<std::optional<std::int32_t>(std::uint16_t)>& wire_of) const {
-    const auto type = type_id("container");
+    const std::function<std::optional<std::int32_t>(std::uint16_t)>& wire_of, SplitDamage split, StackList list) const {
+    const bool dense = list == StackList::bundle;
+    const auto type = type_id(dense ? "bundle_contents" : "container");
     if (!type) return std::unexpected("no container component");
     if (!base.empty() && base.protocol() != protocol()) return std::unexpected("container: incompatible base protocol");
     std::vector<contracts::ComponentPatch::Added> added;
     for (const auto& a : base.added())
         if (a.type != *type) added.push_back(a);
+    if (dense && std::ranges::find(base.removed(), *type) != base.removed().end())
+        return std::unexpected("bundle: component removed");
+    if (dense && std::ranges::any_of(stacks, [](const auto& stack) { return stack.empty() || stack.count > 99; }))
+        return std::unexpected("bundle: invalid stack");
     std::size_t last = stacks.size();
     while (last > 0 && stacks[last - 1].empty()) --last;
     if (last > 256) return std::unexpected("container: too many slots");
@@ -1554,7 +1606,15 @@ std::expected<contracts::ComponentPatch, std::string> ComponentCodec::with_conta
             const auto wire = wire_of ? wire_of(s.item) : std::nullopt;
             if (!wire) return std::unexpected(std::format("container: item {} has no id in this protocol", s.item));
             w.varint(*wire);
-            write(w, s.damage > 0 ? std::optional<std::int32_t>(s.damage) : std::nullopt, s.components);
+            if (split) {
+                const auto parts = split(s);
+                if (!parts) return std::unexpected("container: invalid damage component");
+                write(w, parts->damage, parts->rest);
+            } else {
+                if (std::ranges::any_of(s.components.added(), [this](const auto& a) { return a.type == type_id("damage"); }))
+                    return std::unexpected("container: raw damage requires item defaults");
+                write(w, s.damage ? std::optional<std::int32_t>(s.damage) : std::nullopt, s.components);
+            }
         }
         auto value = canonical_value(*type, w.bytes(), ctx);
         if (!value) return std::unexpected(value.error());

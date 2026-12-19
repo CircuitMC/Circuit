@@ -14,10 +14,27 @@
 #include <vector>
 
 // Checkpoint files: the canonical state of an engine between ticks, with the
-// identity needed to continue it. Read formats 1 to 118. Write base 53, 54
+// identity needed to continue it. Read formats 1 to 123. Write base 53, 54
 // or 55. A stored biome palette requires 75 and v15. Its sorted
 // keys precede the quart indices in each chunk. Zero keys mean use
 // the configured source and one key needs no indices.
+// Fluid targets (123, v15) add a VarInt after the serial of each fluid
+// job when any needs its precise source or flowing name. A zero target
+// retains the original coarse key. Marker 66 only affects block jobs.
+// Creature air (122, v15) requires 58 or 107. When any farm animal
+// or endermite has a nondefault value, append a signed 32-bit air supply
+// to every such body after the optional name and endermite fields.
+// Old records restore 300. Other entities do not carry the extension.
+// Endermite traits (121, v15) require 107. A flags byte follows the
+// optional name on each endermite. It selects AI and gravity settings,
+// persistence, handedness, an optional double follow range bonus, a
+// display-only hurt timer and an exceptional signed lifetime.
+// Animal names (120, v15) retain a farm animal's or endermite's exact
+// custom name component, visibility and forced persistence. Unnamed
+// bodies with default flags continue to use the earlier formats.
+// Animal traits (119, v15) retain the mobile import profile, persistence,
+// handedness, the exact optional follow range modifier, raw angles
+// and the two independent AI and gravity profiles.
 // Effect records (118, v15) retain frozen farm animal attributes,
 // a pending poison expiry or an over-limit hit on livestock or a mite.
 // Animal attacker records (117, v15) append flags and the selected

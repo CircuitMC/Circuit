@@ -63,7 +63,7 @@ struct ImportOptions {
     // Also require read_empty_flat. Older consumers may only know how
     // to retain an empty generator without its optional start platform.
     bool read_void_platform{};
-    // Preserve named registry block jobs even after a replacement. Requires
+    // Preserve named registry block and fluid jobs after replacement. Requires
     // the v15 rules and a persistent namespace for the destination.
     bool read_tick_targets{};
     // Read complete columns in DIM-1 and DIM1, and preserve named
