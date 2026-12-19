@@ -510,4 +510,206 @@ CIRCUIT_TEST("counted woodland keeps a stale leaf tick under a later trunk and r
         require(edit.columns.size() == 1 && edit.columns.contains({primary, chunk_of(pos)}), "an edited trunk stays edited");
     }
 }
+
+CIRCUIT_TEST("woodland depth compares source surfaces with motion blocking ground before selecting a root") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        for (auto fluid : {"minecraft:water", "minecraft:lava"}) {
+            const std::array materials{std::string("minecraft:stone"), std::string(fluid)};
+            const auto terrain = Terrain::create(b, 49, materials, [&](ChunkPos chunk) {
+                Terrain::Cells cells(b.world.height * 256);
+                const int depth = chunk.x & 3;
+                std::fill_n(cells.begin(), (128 - depth) * 256, 1);
+                std::fill_n(cells.begin() + (128 - depth) * 256, depth * 256, 2);
+                return cells;
+            }).value();
+            const circuit::gameplay::FlatTree tree{"minecraft:birch_log", "minecraft:oak_leaves", 5, 2, 3};
+            require(!Terrain::with_trees(b, terrain, tree, {}, -1), "negative limits cannot disable the check");
+            const auto select = [](ChunkPos p, std::span<const std::uint16_t, 256> heights) {
+                require(heights[0] == 128, "the biome test still uses world surface");
+                std::bitset<256> allowed;
+                allowed.set(0, p.z != -1);
+                return allowed;
+            };
+            for (int depth = 0; depth < 4; ++depth) {
+                const auto shore = Terrain::with_trees(b, terrain, tree, select, depth).value();
+                for (int x = -4; x <= 3; ++x) {
+                    for (int z : {0, -1}) {
+                        const auto cells = shore->column({x, z});
+                        const bool grows = (x & 3) <= depth && z == 0;
+                        require((cells[128 * 256] != 0) == grows, "the depth cap is inclusive and combines with the mask");
+                        if (!grows)
+                            require(cells[127 * 256] == ((x & 3) ? 2 : 1), "skipped roots do not replace the substrate");
+                    }
+                }
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("spatial source fluid ticks share verified terrain while edits and mismatched jobs own a file") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        for (bool wooded : {false, true}) {
+            const auto field_with_sources = [&](bool swap = false) {
+                const std::array materials{std::string("minecraft:stone"), std::string("minecraft:water"),
+                                           std::string("minecraft:lava")};
+                auto plain = Terrain::create(b, 49, materials, [swap](ChunkPos) {
+                    Terrain::Cells cells(384 * 256);
+                    std::fill_n(cells.begin() + 64 * 256, 256, 1);
+                    cells[65 * 256 + 255] = swap ? 3 : 2;
+                    cells[65 * 256 + 254] = swap ? 2 : 3;
+                    return cells;
+                }).value();
+                if (!wooded) return plain;
+                return Terrain::with_trees(b, plain, {"minecraft:birch_log", "minecraft:oak_leaves", 5, 2, 3}).value();
+            };
+            FlatColumns policy;
+            policy.terrain = field_with_sources();
+            auto c = forest_sample(id, policy.terrain);
+            auto& level = c.state.level(primary);
+            level.chunks.front().inhabited_time = 1853;
+            level.chunks.back().inhabited_time = 208;
+            constexpr BlockPos water{-1, 1, 15}, lava{14, 1, 15};
+            require(state_at(c.state, water) == blocks::water_source() && circuit::gameplay::is_lava_source(state_at(c.state, lava)),
+                    "a source in each column");
+            level.ticks = {{TickList::fluid, {water, BlockType::water, 7, -2, 3}},
+                           {TickList::fluid, {lava, BlockType::other, 35, 1, 2}}};
+            level.next_suborder = 4;
+            if (wooded) {
+                const auto target = registry_tick_target(registry_block("oak_leaves"));
+                const auto leaf = std::ranges::find_if(level.blocks, [&](const auto& cell) {
+                    return registry_tick_target(BlockState::decode(cell.second).value()) == target;
+                });
+                require(leaf != level.blocks.end(), "a scheduled leaf in the same generation");
+                level.ticks.push_back({TickList::block, {leaf->first, BlockType::other, 8, 0, 1, target}});
+            }
+            canonicalize(c.state);
+            MemoryFilesystem disk;
+            std::set<std::string> damaged;
+            const auto save = [&](const Checkpoint& value) {
+                return stage_columns(disk, root, 1, value, {}, nullptr, damaged, policy).value();
+            };
+            const auto saved = save(c);
+            require(saved.columns.empty() && saved.bytes.at(7) == std::byte{13}, "no redundant cell files");
+            const auto restore = [&](const auto& bytes, bool swap = false) {
+                bool unsupported{};
+                ColumnIndex refs;
+                return load_columns(disk, root, 1, bytes, saving_format(c).value().base, refs, unsupported, damaged,
+                                    [&](const auto&) { return field_with_sources(swap); });
+            };
+            const auto recovered = restore(saved.bytes);
+            require(recovered && *recovered == c && encode_checkpoint(*recovered) == encode_checkpoint(c),
+                    "loaded and unloaded sources retain priorities, suborders and deadlines");
+            require(!restore(saved.bytes, true), "source permutation is not a valid generator");
+            auto old = saved.bytes;
+            old.at(7) = std::byte{11};
+            require(!restore(old), "an older spatial overlay cannot carry fluid ticks");
+
+            auto edited = c;
+            auto& cells = edited.state.level(primary).blocks;
+            for (auto& [p, raw] : cells) if (p == water) raw = blocks::glass().raw();
+            const auto mixed = save(edited);
+            require(mixed.columns.size() == 1 && mixed.columns.contains({primary, {-1, 0}}) &&
+                    restore(mixed.bytes).value() == edited, "the other column still regenerates independently");
+            auto stale = c;
+            for (auto& job : stale.state.level(primary).ticks)
+                if (job.tick.pos == water) job.tick.block = BlockType::other;
+            const auto retained = save(stale);
+            require(retained.columns.size() == 1 && retained.columns.contains({primary, {-1, 0}}) &&
+                    restore(retained.bytes).value() == stale, "wrong kind is retained, never silently rescheduled");
+            std::erase_if(level.ticks, [](const auto& t) { return t.list == TickList::fluid; });
+            auto dry = save(c);
+            require(dry.bytes.at(7) == (wooded ? std::byte{11} : std::byte{7}), "old bytes after the last fluid tick");
+            dry.bytes.at(7) = std::byte{13};
+            require(!restore(dry.bytes), "generation 13 requires at least one pending fluid");
+        }
+    }
+}
+
+CIRCUIT_TEST("spatial waterlogged foliage keeps both update lists at the same position") {
+    for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const std::array materials{std::string("minecraft:stone"), std::string("minecraft:water")};
+        const auto plain = Terrain::create(b, 49, materials, [](ChunkPos) {
+            Terrain::Cells cells(384 * 256);
+            std::fill_n(cells.begin() + 64 * 256, 256, 1);
+            std::fill_n(cells.begin() + 65 * 256, 8 * 256, 2);
+            return cells;
+        }).value();
+        FlatColumns policy;
+        policy.terrain = Terrain::with_trees(b, plain, {"minecraft:birch_log", "minecraft:oak_leaves", 5, 2, 3},
+                                             {}, 8, true).value();
+        auto c = forest_sample(id, policy.terrain);
+        auto& level = c.state.level(primary);
+        const auto leaf = std::ranges::find_if(level.blocks, [](const auto& cell) {
+            return waterlogged_block(BlockState::decode(cell.second).value());
+        });
+        require(leaf != level.blocks.end(), "wet foliage found");
+        const auto pos = leaf->first;
+        const auto target = registry_tick_target(registry_block("oak_leaves"));
+        level.ticks = {{TickList::block, {pos, BlockType::other, 8, 0, 1, target}},
+                       {TickList::fluid, {pos, BlockType::other, 7, -2, 2}}};
+        level.next_suborder = 3;
+        canonicalize(c.state);
+        MemoryFilesystem disk;
+        std::set<std::string> damaged;
+        const auto saved = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+        require(saved.columns.empty() && saved.bytes.at(7) == std::byte{13}, "one cell can be shared by both queues");
+        ColumnIndex refs;
+        bool unsupported{};
+        const auto loaded = load_columns(disk, root, 1, saved.bytes, saving_format(c).value().base, refs,
+                                          unsupported, damaged, [&](const auto&) { return policy.terrain; });
+        require(!unsupported && refs.empty() && loaded && *loaded == c && encode_checkpoint(*loaded) == encode_checkpoint(c),
+                "two distinct tick keys, targets, priorities, deadlines and suborders survive recovery");
+        for (auto& job : level.ticks)
+            if (job.list == TickList::block) job.tick.registry_target = registry_tick_target(registry_block("birch_leaves"));
+        const auto wrong = stage_columns(disk, root, 2, c, {}, nullptr, damaged, policy).value();
+        require(wrong.columns.size() == 1 && wrong.columns.contains({primary, chunk_of(pos)}),
+                "a valid water tick cannot hide the wrong leaf target");
+    }
+}
+
+CIRCUIT_TEST("woodland displaced sources retain their original water updates only on verified replacement cells") {
+    for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        const std::array materials{std::string("minecraft:stone"), std::string("minecraft:water")};
+        const auto ground = Terrain::create(b, 49, materials, [](ChunkPos) {
+            Terrain::Cells cells(384 * 256);
+            std::fill_n(cells.begin() + 64 * 256, 256, 1);
+            std::fill_n(cells.begin() + 65 * 256, 3 * 256, 2);
+            return cells;
+        }).value();
+        for (bool ocean_floor : {false, true}) {
+            FlatColumns policy;
+            policy.terrain = Terrain::with_trees(b, ground, {"minecraft:birch_log", "minecraft:oak_leaves", 5, 2, 3},
+                                                 {}, 3, ocean_floor).value();
+            auto c = forest_sample(id, policy.terrain);
+            const BlockPos submerged{0, ocean_floor ? 1 : 3, 0}, dry{0, 4, 0};
+            const auto replacement = state_at(c.state, submerged);
+            require(replacement != blocks::water_source() && policy.terrain->displaced_water(submerged, replacement) &&
+                    !policy.terrain->displaced_water(dry, state_at(c.state, dry)) &&
+                    !policy.terrain->displaced_water(submerged, blocks::glass()),
+                    "exact soil or trunk on an original water source");
+            auto& level = c.state.level(primary);
+            level.ticks = {{TickList::fluid, {submerged, BlockType::water, 8, -1, 1}}};
+            level.next_suborder = 2;
+            canonicalize(c.state);
+            MemoryFilesystem disk;
+            std::set<std::string> damaged;
+            const auto saved = stage_columns(disk, root, 1, c, {}, nullptr, damaged, policy).value();
+            require(saved.columns.empty() && saved.bytes.at(7) == std::byte{13}, "no file for a displaced source");
+            ColumnIndex refs;
+            bool unsupported{};
+            const auto loaded = load_columns(disk, root, 1, saved.bytes, saving_format(c).value().base, refs, unsupported,
+                                              damaged, [&](const auto&) { return policy.terrain; });
+            require(loaded && *loaded == c && encode_checkpoint(*loaded) == encode_checkpoint(c),
+                    "the water update remains a water update under the replacement");
+            level.ticks.front().tick.pos = dry;
+            const auto stale = stage_columns(disk, root, 2, c, {}, nullptr, damaged, policy).value();
+            require(stale.columns.size() == 1 && stale.columns.contains({primary, chunk_of(dry)}),
+                    "a water update on a dry trunk still requires a file");
+        }
+    }
+}
 } // namespace

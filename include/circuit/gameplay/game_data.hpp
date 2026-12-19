@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/ids.hpp>
+#include <circuit/contracts/instrument.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/enchantments.hpp>
@@ -10,6 +11,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -198,7 +200,9 @@ struct GameData {
     // up to its last stack), and components with the container set to
     // `stacks` (none: without it); set by the server. Without them a broken
     // shulker box drops its contents beside it.
-    std::function<std::vector<contracts::ItemStack>(const contracts::ComponentPatch&)> container_of;
+    // An empty vector denotes an empty container. A failed projection
+    // must stop placement before the item or any of its contents are lost.
+    std::function<std::optional<std::vector<contracts::ItemStack>>(const contracts::ComponentPatch&)> container_of;
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::span<const contracts::ItemStack>)> with_container;
     // A component holding one integer (map_id, map_post_processing): its
     // value, and components with it set, or removed (nullopt); set by the
@@ -249,6 +253,22 @@ struct GameData {
     };
     // No value for invalid ammunition or unsupported components.
     std::function<std::optional<ArrowEffects>(const contracts::ItemStack&)> arrow_effects_of;
+    // Fully qualified entity type tags whose resolved members include the player.
+    std::set<std::string, std::less<>> player_type_tags;
+    // Effects before distance attenuation. Water is distinct from a valid
+    // empty potion. An invalid stack or payload has no projection.
+    struct SplashEffects {
+        ItemEffects effects;
+        std::uint32_t color{};
+        bool water{};
+        bool instant{};
+    };
+    std::function<std::optional<SplashEffects>(const contracts::ItemStack&)> splash_effects_of;
+    // Resolve in the active instrument registry, including inline sounds.
+    std::function<std::optional<contracts::Instrument>(const contracts::ItemStack&)> instrument_of;
+    // Only a water base with no added effects can fill a cauldron or make mud.
+    std::function<bool(const contracts::ComponentPatch&)> water_bottle;
+    std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&)> washed_banner;
 };
 
 // A map's data by its id (null for an id no map has), for map extending:

@@ -887,7 +887,7 @@ CIRCUIT_TEST("cold and warm hatches retain the flight stream and lay the matchin
         const auto born = of_kind(range.strict->events(), TraceKind::egg_hatched);
         auto& p = state.level(level).entities.at(0).animal();
         require(born.size() == 1 && born[0].c == static_cast<unsigned>(variant) && p.hatched &&
-                p.chicken_variant == variant, "the carried egg determines the chick");
+                p.variant == variant, "the carried egg determines the chick");
         p.timers.age = 0;
         p.timers.egg_lay_time = 1;
         range.open(state);

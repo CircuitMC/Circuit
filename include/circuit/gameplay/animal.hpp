@@ -18,7 +18,7 @@ struct Timers {
     std::optional<std::int32_t> egg_lay_time{};
     bool no_ai{}; // changes the age used for the love check
     std::uint8_t grazing{}; // remaining turns after a sheep starts eating
-    std::uint8_t arrow_fire{}; // active turns left on a burning arrow victim
+    std::uint16_t arrow_fire{}; // active burning turns from any supported source
     bool operator==(const Timers&) const = default;
 };
 

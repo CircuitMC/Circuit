@@ -58,7 +58,7 @@ void fill_shulker_box(RuleContext& ctx, BlockPos pos, const ItemStack& item) {
     auto* be = ctx.block_entity(pos);
     const auto* data = ctx.data();
     if (!be || item.components.empty() || !data || !data->container_of || !data->with_container) return;
-    const auto stacks = data->container_of(item.components);
+    const auto stacks = data->container_of(item.components).value_or(std::vector<ItemStack>{});
     for (std::size_t k = 0; k < stacks.size() && k < be->slots.size(); ++k) be->slots[k] = stacks[k];
     // The item's other components (its name) are the box's.
     if (const auto rest = data->with_container(item.components, {})) be->components = *rest;

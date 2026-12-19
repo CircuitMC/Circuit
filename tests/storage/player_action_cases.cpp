@@ -2091,14 +2091,14 @@ CIRCUIT_TEST("a thrown egg recovers in flight then hatches and accepts seeds wit
         for (int i = 0; i < 3 && w.saved.state.level(ow).entities.at(0).kind == EntityKind::egg; ++i) w.step();
         const auto newborn = w.saved.state.level(ow).entities.at(0);
         require(newborn.id.value == 2 && newborn.kind == EntityKind::chicken && newborn.animal().hatched &&
-                newborn.animal().chicken_variant == variant && newborn.animal().timers.age == -24000 &&
+                newborn.animal().variant == variant && newborn.animal().timers.age == -24000 &&
                 w.saved.state.next_entity_id == 3 && storage::encode_checkpoint(w.saved).at(11) == std::byte{102},
                 "the egg becomes one fresh baby with its own identifier");
         w.recover();
         w.step({PlayerUseAnimal{who, newborn.id, 1, true}});
         const auto& fed = w.saved.state.level(ow).entities.at(0);
         require(fed.id == newborn.id && fed.uuid == newborn.uuid && fed.animal().hatched &&
-                fed.animal().chicken_variant == variant && fed.animal().timers.age > -23000 &&
+                fed.animal().variant == variant && fed.animal().timers.age > -23000 &&
                 w.server->player(who)->slots[45] == ItemStack{items::wheat_seeds, 1} &&
                 of_kind(w.server->events(), TraceKind::egg_hatched).empty(), "feed the baby exactly once");
         w.recover();
@@ -2130,7 +2130,7 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
             const auto chick = w.saved.state.level(host).entities.at(0);
             const auto after = storage::encode_checkpoint(w.saved);
             require(chick.kind == EntityKind::chicken && chick.id.value == 2 && chick.animal().hatched &&
-                    chick.animal().chicken_variant == variant && chick.animal().timers.age == -24000 &&
+                    chick.animal().variant == variant && chick.animal().timers.age == -24000 &&
                     after.at(11) == std::byte{103} && after.at(15) == std::byte{102} &&
                     w.saved.state.level(ow).entities.empty(), "one hatch in the correct dimension");
             w.recover();
@@ -2140,7 +2140,7 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
             w.step({feed}, host);
             const auto& fed = w.saved.state.level(host).entities.at(0);
             require(fed.uuid == chick.uuid && fed.animal().timers.age > -23000 && fed.animal().hatched &&
-                    fed.animal().chicken_variant == variant && w.saved.state.next_entity_id == 3 &&
+                    fed.animal().variant == variant && w.saved.state.next_entity_id == 3 &&
                     w.server->player(who)->slots[45] == ItemStack{items::wheat_seeds, 1}, "feed the original chick");
             w.recover();
         }

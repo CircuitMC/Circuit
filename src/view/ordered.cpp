@@ -498,7 +498,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (i < hatch_end) {
                 if (!entity || entity->kind != EntityKind::chicken || !entity->animal().hatched ||
                     entity->animal().timers.age >= 0 ||
-                    std::to_underlying(entity->animal().chicken_variant) != events[hatch].c)
+                    std::to_underlying(entity->animal().variant) != events[hatch].c)
                     throw std::logic_error("inconsistent chick appearance");
                 // Establish the number before another egg can hit this chick.
                 // Defer the repeated metadata until after the egg breaks.

@@ -164,6 +164,7 @@ consteval ThrowSpec throw_spec(contracts::ThrownItem what) {
     case egg: return {EntityKind::egg, TraceKind::egg_throw_sound, items::egg};
     case bottle: return {EntityKind::experience_bottle, TraceKind::bottle_throw_sound, items::experience_bottle, .7f, 20.f};
     case pearl: return {EntityKind::ender_pearl, TraceKind::pearl_throw_sound, items::ender_pearl};
+    case splash: return {EntityKind::splash, TraceKind::splash_throw_sound, items::splash_potion, .5f, 20.f};
     }
     std::unreachable();
 }

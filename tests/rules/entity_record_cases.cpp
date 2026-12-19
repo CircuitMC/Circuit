@@ -36,6 +36,10 @@ Entity of(EntityKind kind) {
         e.seeded = true;
         e.ender_pearl().thrown = SnowballThrow{{17, 23}};
         break;
+    case EntityKind::splash:
+        e.seeded = true;
+        e.splash().thrown = SnowballThrow{{17, 23}, 0, 0, false, {items::splash_potion, 1}};
+        break;
     case EntityKind::experience_bottle:
         e.seeded = true;
         e.experience_bottle().thrown = SnowballThrow{{17, 23}};
@@ -284,20 +288,25 @@ CIRCUIT_TEST("breeding damage and death preserve each species limit and the obse
     }
 }
 
-CIRCUIT_TEST("a burning animal must have a supported injury and at most one hundred turns left") {
+CIRCUIT_TEST("a burning animal retains a signed short timer independently of its injury") {
     for (auto kind : {EntityKind::cow, EntityKind::chicken, EntityKind::sheep, EntityKind::pig}) {
         auto e = of(kind);
         auto& p = e.animal();
         p.timers.arrow_fire = 100;
-        require(entity_payload_fault(e).has_value(), "unavailable on stationary records");
+        auto copy = of(kind);
+        require(!entity_payload_fault(e) && copy.restore_fields(kind, e.fields()) && copy == e,
+                "external ignition does not create a stationary injury");
         p.timers.no_ai = p.no_gravity = false;
         p.activity.origin = animal::BreedOrigin::born;
-        require(entity_payload_fault(e).has_value(), "no underlying damage");
-        p.injury = {3, 10, 0, false, 3};
-        auto copy = of(kind);
-        require(!entity_payload_fault(e) && copy.restore_fields(kind, e.fields()) && copy == e, "projection");
         p.timers.arrow_fire = 101;
-        require(entity_payload_fault(e).has_value() && !copy.restore_fields(kind, e.fields()), "out of range");
+        require(!entity_payload_fault(e) && copy.restore_fields(kind, e.fields()) && copy == e,
+                "an uninjured mobile animal can exceed the arrow timer");
+        p.injury = {3, 10, 0, false, 3};
+        p.timers.arrow_fire = 32767;
+        require(!entity_payload_fault(e) && copy.restore_fields(kind, e.fields()) && copy == e, "projection");
+        p.timers.arrow_fire = 32768;
+        require(entity_payload_fault(e).has_value() && !copy.restore_fields(kind, e.fields()) &&
+                copy.animal().timers.arrow_fire == 32767, "reject overflow without changing the prior body");
         WorldDump state;
         auto& left = state.level(circuit::contracts::DimensionId::overworld).entities.emplace_back(copy).animal().timers.arrow_fire;
         const auto previous = digest(state);
@@ -378,7 +387,11 @@ CIRCUIT_TEST("only a validated fixed arrow wound may retain motion in the new ru
             require(entity_payload_fault(e).has_value(), "finite velocity only");
             e.velocity = {};
             p.injury = {};
-            require(entity_payload_fault(e).has_value(), "no fire without an injury");
+            require(!entity_payload_fault(e) && copy.restore_fields(kind, e.fields()) && !copy.animal().injury.active(),
+                    "fire can outlive the wound");
+            e.velocity.y = .25;
+            require(entity_payload_fault(e).has_value(), "fire alone cannot authorize motion");
+            e.velocity = {};
             p.injury = {3, 10, 0, false, 4};
             require(entity_payload_fault(e).has_value(), "no excess loss");
             p.injury = {2, 10, 0, true};
@@ -874,6 +887,15 @@ CIRCUIT_TEST("an endermite has an independent lifetime and rotation record") {
     invalid([](auto& f) { f.endermite->death_time = 1; });
     invalid([](auto& f) { f.endermite->hurt_time = 11; });
     invalid([](auto& f) { f.endermite->health = 0; f.endermite->death_time = 20; });
+    invalid([](auto& f) { f.endermite->activity.last_hit = 1; });
+    invalid([](auto& f) { f.endermite->activity.last_hit = -0.f; });
+    invalid([](auto& f) { f.endermite->activity.last_hit = std::numeric_limits<float>::quiet_NaN(); });
+    invalid([](auto& f) { f.endermite->activity.unseen = 2; });
+    invalid([](auto& f) { f.endermite->activity.waypoint = 2; });
+    invalid([](auto& f) { f.endermite->activity.attack_delay = 21; });
+    invalid([](auto& f) { f.endermite->activity.search_delay = 11; });
+    invalid([](auto& f) { f.endermite->activity.idle_ticks = 602; });
+    invalid([](auto& f) { f.endermite->activity.arrow_fire = 32768; });
     invalid([](auto& f) { f.last_dy = -0.; });
     require(!e.restore_fields(EntityKind::ender_pearl, original.fields()), "no projectile carrier");
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -896,14 +918,71 @@ CIRCUIT_TEST("an endermite has an independent lifetime and rotation record") {
     altered([](auto& p) { p.health = 4.f; });
     altered([](auto& p) { p.hurt_time = 10; });
     altered([](auto& p) { p.health = 0; p.death_time = 19; });
+    altered([](auto& p) { p.activity.target.hi = 3; });
+    altered([](auto& p) { p.activity.arrow_fire = 100; });
+    altered([](auto& p) { p.activity.arrow_fire = 32767; });
+    altered([](auto& p) { p.activity.target.lo = 4; });
+    altered([](auto& p) { p.activity.search_delay = 7; });
+    altered([](auto& p) { p.activity.idle_ticks = 601; });
+    altered([](auto& p) { p.activity.attack_delay = 20; });
 }
+CIRCUIT_TEST("a splash potion requires one complete component-bearing stack independent of its owner") {
+    static_assert(sizeof(SplashPayload) <= sizeof(AnimalPayload));
+    namespace c = circuit::contracts;
+    const auto original = of(EntityKind::splash);
+    auto e = original;
+    require(!entity_payload_fault(e) && !e.has_active_kind(), "a distinct persisted kind");
+    const auto plain = e.fields();
+    const auto invalid = [&](auto edit) {
+        auto fields = plain;
+        edit(fields);
+        require(!e.restore_fields(e.kind, fields) && e == original, "invalid edit leaves the original intact");
+    };
+    invalid([](auto& f) { f.player_bottle = f.player_splash; });
+    invalid([](auto& f) { f.player_splash.reset(); });
+    invalid([](auto& f) { f.player_splash->owner = {}; });
+    invalid([](auto& f) { f.player_splash->yaw = std::numeric_limits<float>::quiet_NaN(); });
+    invalid([](auto& f) { f.player_splash->pitch = 91; });
+    invalid([](auto& f) { f.player_splash->projectile = {}; });
+    invalid([](auto& f) { f.player_splash->projectile = {items::potion, 1}; });
+    invalid([](auto& f) { f.player_splash->projectile = {items::lingering_potion, 1}; });
+    invalid([](auto& f) { f.player_splash->projectile.count = 2; });
+    invalid([](auto& f) { f.player_splash->projectile.damage = 1; });
+    invalid([](auto& f) { f.yaw = -0.f; });
+    require(!e.restore_fields(EntityKind::experience_bottle, plain), "unrelated stack profile");
+    WorldDump dump;
+    auto& actor = dump.level(c::DimensionId::overworld).entities.emplace_back(original);
+    const auto hash = digest(dump);
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& live = **c::BundleRegistry::select_for_replay(version, c::portal_rules);
+        const auto& old = **c::BundleRegistry::select_for_replay(version, c::player_rules);
+        require(original.supports_splash(live) && !original.supports_splash(old), "only admitted by v15");
+        auto fields = plain;
+        fields.player_splash->projectile.components = c::ComponentPatch::make(
+            772, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+        require(actor.restore_fields(original.kind, fields) && actor.fields() == fields && hash != digest(dump) &&
+                actor.supports_splash(live) == (live.protocol == 772), "the component registry is release-specific");
+        const auto altered = [&](auto edit) {
+            actor = original;
+            edit(actor);
+            require(!entity_payload_fault(actor) && digest(dump) != hash, "each field affects continuation");
+        };
+        altered([](auto& a) { a.splash().thrown->owner.lo++; });
+        altered([](auto& a) { a.splash().thrown->yaw = -0.f; });
+        altered([](auto& a) { a.splash().thrown->pitch = 7.f; });
+        altered([](auto& a) { a.splash().thrown->left_owner = true; });
+        altered([](auto& a) { a.splash().in_water = true; });
+        altered([](auto& a) { a.own_random = 6809; });
+    }
+}
+
 CIRCUIT_TEST("entity descriptors cover all eight typed payloads and the flat checkpoint projection") {
     require(!entity_descriptor(EntityKind{}) && !entity_descriptor(static_cast<EntityKind>(entity_kind_count)), "invalid ids");
     for (std::uint8_t i = 1; i < entity_kind_count; ++i) {
         const auto k = static_cast<EntityKind>(i);
         const auto& d = *entity_descriptor(k);
         auto e = of(k);
-        const auto version = k == EntityKind::item ? 8 : k == EntityKind::arrow ? 3 : k == EntityKind::snowball ? 2 :
+        const auto version = k == EntityKind::item ? 8 : k == EntityKind::arrow ? 3 : k == EntityKind::snowball || k == EntityKind::endermite ? 2 :
                              k == EntityKind::cow ? 15 : k == EntityKind::chicken ? 17 :
                              k == EntityKind::sheep ? 20 : animal_species(k) ? 18 : 1;
         require(d.kind == k && d.payload_version == version && d.tick && d.width > 0 && d.height > 0 &&

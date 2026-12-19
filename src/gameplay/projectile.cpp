@@ -152,7 +152,7 @@ void hatch(RuleContext& ctx, const Entity& egg, Vec3 impact, int face_axis) {
         p.timers = {age, 0, animal::renew_egg_timer(state), false};
         p.activity.origin = animal::BreedOrigin::born;
         p.activity.yaw = heading;
-        p.chicken_variant = color;
+        p.variant = color;
         p.hatched = true;
         const auto child = ctx.spawn_entity(chick);
         record_spawn(ctx, child, *ctx.peek_entity(child));

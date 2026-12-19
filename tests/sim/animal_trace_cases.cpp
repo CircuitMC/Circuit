@@ -113,3 +113,22 @@ CIRCUIT_TEST("a pearl identifies the owner before player damage and retirement")
     require(circuit::runtime::visible_events(std::array{hit, hurt, gone}) == std::vector{hit, hurt, gone},
             "retain both locations and the player identity");
 }
+
+CIRCUIT_TEST("a splash potion burst preserves its signed color bits before removal") {
+    const TraceRecord hit{{7, Phase::entities, 9, 0}, TraceKind::splash_hit, {2, -58, 0}, 9, 2007, 0xff334455U};
+    const TraceRecord gone{{7, Phase::entities, 9, 1}, TraceKind::entity_removed, hit.pos, 9};
+    require(circuit::runtime::visible_events(std::array{hit, gone}) == std::vector{hit, gone},
+            "the observer gets the original impact event and ARGB");
+}
+
+CIRCUIT_TEST("splash potion damage preserves distinct owner, source and victim before the level event") {
+    const TraceRecord sound{{8, Phase::entities, 9, 0}, TraceKind::animal_arrow_sound, {1, -60, 0}, 5};
+    const TraceRecord source{{8, Phase::entities, 9, 1}, TraceKind::player_splash_source, {2, -60, 0}, 4, 7, 9};
+    const TraceRecord harm{{8, Phase::entities, 9, 2}, TraceKind::animal_splash_hurt, sound.pos, 5, 3, 8};
+    const TraceRecord hit{{8, Phase::entities, 9, 3}, TraceKind::splash_hit, source.pos, 9, 2007, 0xff334455U};
+    require(animal_arrow_event::valid_source(source.kind, 0) &&
+            !animal_arrow_event::valid_source(source.kind, animal_arrow_event::wither) &&
+            !animal_arrow_event::valid_source(source.kind, animal_arrow_event::instant_damage), "distinct source");
+    require(circuit::runtime::visible_events(std::array{sound, source, harm, hit}) ==
+            std::vector{sound, source, harm, hit}, "impact feedback in recorded order");
+}

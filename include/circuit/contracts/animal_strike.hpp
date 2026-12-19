@@ -28,9 +28,10 @@ struct AnimalStrike {
     bool operator==(const AnimalStrike&) const = default;
 };
 
+namespace strike {
 [[nodiscard]] inline std::optional<AnimalStrike>
-animal_strike_data(const TraceRecord& result, const TraceRecord& sound) noexcept {
-    if (result.kind != TraceKind::animal_strike || sound.kind != TraceKind::animal_strike_sound ||
+melee_pair(const TraceRecord& result, const TraceRecord& sound, TraceKind kind) noexcept {
+    if (result.kind != kind || sound.kind != TraceKind::animal_strike_sound ||
         result.dimension != sound.dimension || result.pos != sound.pos || !result.a || result.key.seq == UINT32_MAX)
         return std::nullopt;
     auto key = result.key;
@@ -43,8 +44,12 @@ animal_strike_data(const TraceRecord& result, const TraceRecord& sound) noexcept
                               bool(result.c & (1U << 24)), std::bit_cast<float>(std::uint32_t(result.b >> 32)),
                               std::bit_cast<float>(std::uint32_t(result.b)), result.c & flags,
                               {bits_double(sound.a), bits_double(sound.b), bits_double(sound.c)}};
-    if (parsed.species < AnimalSpecies::chicken || parsed.species > AnimalSpecies::pig ||
-        parsed.result_bits() != result.c || !within_border(parsed.feet) ||
+    if (kind == TraceKind::endermite_hurt) {
+        if (parsed.species != AnimalSpecies{} || parsed.baby || parsed.before > 8) return std::nullopt;
+    } else if (parsed.species < AnimalSpecies::chicken || parsed.species > AnimalSpecies::pig) {
+        return std::nullopt;
+    }
+    if (parsed.result_bits() != result.c || !within_border(parsed.feet) ||
         std::floor(parsed.feet.y) != result.pos.y || block_of(parsed.feet) != result.pos ||
         !std::isfinite(parsed.before) || !std::isfinite(parsed.after) ||
         parsed.before <= 0 || std::signbit(parsed.after) || parsed.after > parsed.before ||
@@ -53,6 +58,18 @@ animal_strike_data(const TraceRecord& result, const TraceRecord& sound) noexcept
         (!(parsed.flags & strike::hit) && ((parsed.flags & (strike::fresh | strike::knockback)) || parsed.flags >> 32)))
         return std::nullopt;
     return parsed;
+}
+
+} // namespace strike
+
+[[nodiscard]] inline std::optional<AnimalStrike>
+animal_strike_data(const TraceRecord& result, const TraceRecord& sound) noexcept {
+    return strike::melee_pair(result, sound, TraceKind::animal_strike);
+}
+
+[[nodiscard]] inline std::optional<AnimalStrike>
+endermite_strike_data(const TraceRecord& result, const TraceRecord& sound) noexcept {
+    return strike::melee_pair(result, sound, TraceKind::endermite_hurt);
 }
 
 } // namespace circuit::contracts

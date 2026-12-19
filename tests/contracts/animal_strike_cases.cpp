@@ -60,4 +60,26 @@ CIRCUIT_TEST("animal melee rejects mixed roots, invalid health, foreign flags an
     rejects([](auto& x, auto&) { x.c |= 255U << 16; });
     rejects([](auto& x, auto&) { x.c |= 1U << 25; });
 }
+
+CIRCUIT_TEST("endermite melee uses its own tag and never admits a livestock species") {
+    static_assert(static_cast<unsigned>(TraceKind::endermite_hurt) == 75);
+    static_assert(static_cast<unsigned>(TraceKind::endermite_attack) == 76);
+    const AnimalStrike bite{{UINT64_C(4294967309)}, {}, false, 8, 6.5f, strike::hit | strike::fresh, {.5, 0, .5}};
+    const TraceRecord a{{1, Phase::commands, 1, 1}, TraceKind::endermite_hurt, {}, bite.target.value,
+                        bite.health_bits(), bite.result_bits()};
+    const TraceRecord b{{1, Phase::commands, 1, 2}, TraceKind::animal_strike_sound, {},
+                        double_bits(bite.feet.x), double_bits(bite.feet.y), double_bits(bite.feet.z)};
+    require(endermite_strike_data(a, b) == bite && !animal_strike_data(a, b), "typed contact");
+    const auto rejects = [&](const auto& mutate) {
+        auto first = a, last = b;
+        mutate(first, last);
+        require(!endermite_strike_data(first, last), "not an endermite hit");
+    };
+    rejects([](auto& x, auto&) { x.kind = TraceKind::animal_strike; });
+    rejects([](auto& x, auto&) { x.c |= 1U << 16; });
+    rejects([](auto& x, auto&) { x.c |= 1U << 24; });
+    rejects([](auto& x, auto&) { ++x.b; x.b += UINT64_C(1) << 32; });
+    rejects([](auto& x, auto&) { x.c |= strike::killed; });
+    rejects([](auto&, auto& y) { ++y.key.seq; });
+}
 } // namespace

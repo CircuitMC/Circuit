@@ -9,6 +9,7 @@
 #include <expected>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <vector>
@@ -38,8 +39,12 @@ public:
 
     // Evaluate the supported tree placement on the original surface,
     // including neighbouring attempts. The sampler owns its source.
+    // The optional depth test includes earlier crowns in the same
+    // placement stream. The heightmap still targets the original
+    // surface or the first cell above the original ocean floor.
     [[nodiscard]] static std::expected<Handle, std::string> with_trees(
-        const contracts::VersionBundle& bundle, Handle ground, const FlatTree& tree, TreeMask mask = {});
+        const contracts::VersionBundle& bundle, Handle ground, const FlatTree& tree, TreeMask mask = {},
+        std::optional<std::int32_t> max_water_depth = {}, bool ocean_floor = false);
 
     [[nodiscard]] bool matches(const contracts::VersionBundle& bundle, std::uint64_t seed) const noexcept;
     [[nodiscard]] std::span<const BlockState> palette() const noexcept { return palette_; }
@@ -48,6 +53,11 @@ public:
     // A later trunk can displace a previously scheduled leaf in a
     // counted placement. Preserve the original block tick target.
     [[nodiscard]] std::uint32_t covered_leaf_target() const noexcept { return covered_leaf_target_; }
+    // Only for a cell that already matches the generated tree. A
+    // displaced source can leave a pending water update behind.
+    [[nodiscard]] bool displaced_water(contracts::BlockPos pos, BlockState generated) const {
+        return displaced_water_ && displaced_water_(pos, generated);
+    }
     [[nodiscard]] Cells column(contracts::ChunkPos pos) const;
 
 private:
@@ -59,6 +69,7 @@ private:
     contracts::WorldShape shape_{};
     std::vector<BlockState> palette_;
     Sample sample_;
+    std::function<bool(contracts::BlockPos, BlockState)> displaced_water_;
     BiomeField::Handle biomes_;
 };
 

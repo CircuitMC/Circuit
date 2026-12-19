@@ -5,6 +5,7 @@
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/score.hpp>
 #include <circuit/contracts/bossbar.hpp>
+#include <circuit/contracts/command_storage.hpp>
 #include <circuit/contracts/version.hpp>
 #include <algorithm>
 #include <array>
@@ -677,7 +678,7 @@ struct PlayerBow {
 };
 // An instantaneous throw carries the rotation from the use packet.
 // The simulation resolves the player, hand, position and mode on use.
-enum class ThrownItem : std::uint8_t { snowball, egg, bottle, pearl };
+enum class ThrownItem : std::uint8_t { snowball, egg, bottle, pearl, splash };
 template<ThrownItem Kind>
 struct PlayerThrow {
     PlayerKey player;
@@ -690,6 +691,7 @@ using PlayerSnowball = PlayerThrow<ThrownItem::snowball>;
 using PlayerEgg = PlayerThrow<ThrownItem::egg>;
 using PlayerBottle = PlayerThrow<ThrownItem::bottle>;
 using PlayerPearl = PlayerThrow<ThrownItem::pearl>;
+using PlayerSplash = PlayerThrow<ThrownItem::splash>;
 // Default for later first joins. Existing avatars have their own game mode.
 struct SetDefaultGameMode {
     std::uint8_t mode{};
@@ -726,7 +728,8 @@ using CommandBody = std::variant<SetBlock, UseBlock, InsertItem, SpawnItem, Remo
                                  SetBeacon, ConsumeItem, WearArmor, WearHeld, LoseExperience, PlayerMove, PlayerMode, PlayerHurt, PlayerEffect,
                                  PlayerResume, PlayerRespawn, PlayerAttack, PlayerSneak, SpawnAnimal, PlayerUseAnimal, PlayerFeedAnimal,
                                  ScoreMutation, BossMutation, SetPlayerSpawn, PlayerWake, SetDefaultGameMode, PlayerBow, PlayerShield,
-                                 PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl>;
+                                 PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl, CommandStorage,
+                                 PlayerSplash>;
 
 // Admission order is the recorded decision that orders inputs from different
 // sources. Network arrival timing on a particular thread never orders commands.
@@ -744,7 +747,8 @@ struct Command {
 [[nodiscard]] constexpr bool player_extension(const CommandBody& body) noexcept {
     if (std::holds_alternative<PlayerGive>(body) || std::holds_alternative<PlayerAttackAnimal>(body)) return true;
     if (std::holds_alternative<PlayerSnowball>(body) || std::holds_alternative<PlayerEgg>(body) ||
-        std::holds_alternative<PlayerBottle>(body) || std::holds_alternative<PlayerPearl>(body)) return true;
+        std::holds_alternative<PlayerBottle>(body) || std::holds_alternative<PlayerPearl>(body) ||
+        std::holds_alternative<PlayerSplash>(body)) return true;
     if (std::holds_alternative<PlayerBow>(body) || std::holds_alternative<PlayerShield>(body)) return true;
     if (std::holds_alternative<SetDefaultGameMode>(body)) return true;
     if (std::holds_alternative<PlayerWake>(body) || std::holds_alternative<SetPlayerSpawn>(body)) return true;
@@ -756,6 +760,7 @@ struct Command {
     if (const auto* item = std::get_if<PlayerUseItem>(&body)) return item->trace_view;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
     if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
+    if (std::holds_alternative<CommandStorage>(body)) return true;
     if (std::holds_alternative<ScoreMutation>(body) || std::holds_alternative<BossMutation>(body)) return true;
     return std::holds_alternative<SpawnAnimal>(body) || std::holds_alternative<PlayerUseAnimal>(body) ||
            std::holds_alternative<PlayerFeedAnimal>(body);
@@ -764,6 +769,8 @@ struct Command {
 [[nodiscard]] inline bool valid_player_extension(const CommandBody& body, DimensionId dimension) noexcept {
     if (const auto* mode = std::get_if<SetDefaultGameMode>(&body))
         return dimension == DimensionId::overworld && mode->mode <= 3;
+    if (const auto* storage = std::get_if<CommandStorage>(&body))
+        return dimension == DimensionId::overworld && storage->valid();
     if (const auto* bar = std::get_if<BossMutation>(&body))
         return dimension == DimensionId::overworld && bar->valid();
     if (const auto* score = std::get_if<ScoreMutation>(&body))
@@ -789,6 +796,7 @@ struct Command {
     if (const auto* egg = std::get_if<PlayerEgg>(&body)) return aimed(*egg);
     if (const auto* bottle = std::get_if<PlayerBottle>(&body)) return aimed(*bottle);
     if (const auto* pearl = std::get_if<PlayerPearl>(&body)) return aimed(*pearl);
+    if (const auto* splash = std::get_if<PlayerSplash>(&body)) return aimed(*splash);
     if (const auto* bow = std::get_if<PlayerBow>(&body)) return aimed(*bow);
     if (const auto* mode = std::get_if<PlayerMode>(&body); mode && mode->forced)
         return level && !mode->adventure && mode->mode <= 3 && mode->player != PlayerKey{};
@@ -822,6 +830,16 @@ struct Command {
     if (const auto* use = std::get_if<PlayerUseAnimal>(&body)) return valid_target(*use);
     if (const auto* feed = std::get_if<PlayerFeedAnimal>(&body)) return valid_target(*feed);
     if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
+        if (animal->natural) {
+            const auto species = animal->species;
+            return dimension == DimensionId::overworld && within_border(animal->position) &&
+                   (species == AnimalSpecies::cow || species == AnimalSpecies::pig || species == AnimalSpecies::chicken) &&
+                   !animal->age && !animal->in_love && !animal->egg_lay_time && !animal->wool_color &&
+                   animal->variant == AnimalVariant::temperate && !animal->mobile_cow && !animal->mobile_livestock &&
+                   !animal->controlled_cow && !animal->controlled_livestock;
+        }
+        if (animal->variant > AnimalVariant::cold ||
+            (animal->variant != AnimalVariant::temperate && animal->species == AnimalSpecies::sheep)) return false;
         if (!level || !valid_animal(animal->species, animal->egg_lay_time.has_value()) ||
             !within_border(animal->position)) return false;
         if (animal->wool_color && (animal->species != AnimalSpecies::sheep || animal->wool_color > 15))
@@ -851,7 +869,8 @@ struct Command {
 
 // Check the whole batch before the first identity reservation, clock
 // update or write. Decoding bytes alone does not select a rule set.
-[[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules) noexcept {
+[[nodiscard]] inline bool supports_extension(const Command& command, std::string_view rules,
+                                             std::string_view bundle_id = {}) noexcept {
     if (const auto* mode = std::get_if<PlayerMode>(&command.body); mode && (mode->adventure || mode->forced) && rules != portal_rules)
         return false;
     if (const auto* item = std::get_if<InsertItem>(&command.body); item && item->replace && rules != portal_rules)
@@ -862,6 +881,7 @@ struct Command {
         rules != portal_rules) return false;
     if (std::holds_alternative<PlayerShield>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<PlayerPearl>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<PlayerSplash>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<PlayerBottle>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<PlayerEgg>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<PlayerSnowball>(command.body) && rules != portal_rules) return false;
@@ -870,8 +890,12 @@ struct Command {
     if (std::holds_alternative<PlayerWake>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<SetPlayerSpawn>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<BossMutation>(command.body) && rules != portal_rules) return false;
+    if (std::holds_alternative<CommandStorage>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
     if (const auto* animal = std::get_if<SpawnAnimal>(&command.body)) {
+        if (animal->natural && rules != portal_rules) return false;
+        if (animal->variant != AnimalVariant::temperate &&
+            (rules != portal_rules || bundle_id != "java-1.21.8")) return false;
         if (animal->wool_color && rules != portal_rules) return false;
         if (animal->species == AnimalSpecies::pig && rules != portal_rules) return false;
         if ((animal->mobile_cow || animal->controlled_cow || animal->controlled_livestock ||
@@ -884,8 +908,9 @@ struct Command {
            (has_player_rules(rules) && valid_player_extension(command.body, command.dimension));
 }
 
-[[nodiscard]] inline bool supports_extensions(const std::vector<Command>& commands, std::string_view rules) noexcept {
-    return std::ranges::all_of(commands, [rules](const Command& c) { return supports_extension(c, rules); });
+[[nodiscard]] inline bool supports_extensions(const std::vector<Command>& commands, std::string_view rules,
+                                              std::string_view bundle_id = {}) noexcept {
+    return std::ranges::all_of(commands, [=](const Command& c) { return supports_extension(c, rules, bundle_id); });
 }
 
 // Single-owner (coordinator) queue. Cancellation succeeds only before the

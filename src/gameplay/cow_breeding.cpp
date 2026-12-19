@@ -180,13 +180,13 @@ void calve(CowUpdate& result, const Entity& other, const Calving& event, const G
     // order relative to the orb and a due egg is Circuit's replay policy.
     if (other.kind == EntityKind::chicken) {
         birth.calf.animal().timers.egg_lay_time = renew_egg_timer(result.own_random);
-        const auto a = result.after.chicken_variant;
-        const auto b = other.animal().chicken_variant;
+        const auto a = result.after.variant;
+        const auto b = other.animal().variant;
         if (a == b) {
-            birth.calf.animal().chicken_variant = a;
+            birth.calf.animal().variant = a;
         } else {
             auto random = LevelRandom::from_state(result.own_random);
-            birth.calf.animal().chicken_variant = random.next_int(2) ? a : b;
+            birth.calf.animal().variant = random.next_int(2) ? a : b;
             result.own_random = random.state();
         }
     }
@@ -239,8 +239,8 @@ bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p) noex
     if (p.timers.grazing && (e.kind != EntityKind::sheep || p.timers.grazing > 39 ||
         brain.next == BreedDecision::opening || brain.target != entity::Uuid{} || p.food_follow.active ||
         p.injury.dead(e.kind))) return false;
-    if (p.timers.arrow_fire > 100 || (p.timers.arrow_fire && !p.injury.damage && !p.injury.recovered)) return false;
-    if (!p.valid_chicken_data(e.kind) || !p.injury.valid(e.kind)) return false;
+    if (p.timers.arrow_fire > max_creature_fire) return false;
+    if (!p.valid_variant(e.kind) || !p.injury.valid(e.kind)) return false;
     if (p.hatched && !brain.walking()) {
         if (brain.waypoint_code || !(std::abs(brain.yaw) <= 360)) return false;
     } else if (!brain.valid_steering(e.position)) return false;
@@ -619,7 +619,7 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, const 
         spawn_family(ctx, birth, id);
         ctx.entity(birth.partner)->animal() = birth.partner_after;
     }
-    if (next.laid_egg) detail::lay_egg(ctx, self.position, next.own_random, next.after.chicken_variant);
+    if (next.laid_egg) detail::lay_egg(ctx, self.position, next.own_random, next.after.variant);
     if (self.position != start) ctx.relocate_entity(id, self.position);
     auto& active = *ctx.entity(id);
     active.animal() = next.after;

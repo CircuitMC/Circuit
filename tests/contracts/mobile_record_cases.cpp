@@ -302,4 +302,133 @@ CIRCUIT_TEST("walking spawns cannot inject a saved food target or delay into com
         }
     }
 }
+CIRCUIT_TEST("farm animal variants preserve the old temperate input and select a single 1.21.8 profile") {
+    const auto& modern = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    const auto& older = **BundleRegistry::select_for_replay("java-1.21.4", portal_rules);
+    for (auto kind : {AnimalSpecies::cow, AnimalSpecies::pig, AnimalSpecies::chicken}) for (int mode : {0, 1, 2}) {
+        const bool cow = kind == AnimalSpecies::cow, pig = kind == AnimalSpecies::pig;
+        SpawnAnimal body{.species = kind, .position = {4.5, -60, 7.5}, .age = mode ? 0 : -600,
+                         .in_love = mode ? 600 : 0, .controlled_cow = cow && mode == 1,
+                         .mobile_cow = cow && mode == 2, .controlled_livestock = !cow && mode == 1,
+                         .mobile_livestock = !cow && mode == 2};
+        if (kind == AnimalSpecies::chicken) body.egg_lay_time = 6901;
+        const TickInput old{1, {{1, body}}};
+        auto bytes = encode_tick_input(old);
+        const auto previous = pig ? 78 : mode == 0 ? 59 : cow ? (mode == 1 ? 69 : 73) : (mode == 1 ? 75 : 77);
+        require(bytes.at(20) == static_cast<std::byte>(previous) && decode_tick_input(bytes) == old &&
+                supports_extensions(old.commands, portal_rules, older.id), "old stationary, controlled and mobile forms");
+        bytes.at(20) = std::byte{96};
+        if (!pig) bytes.push_back(static_cast<std::byte>(mode));
+        bytes.push_back(std::byte{});
+        for (auto value : {AnimalVariant::warm, AnimalVariant::cold}) {
+            body.variant = value;
+            const TickInput now{1, {{1, body}}};
+            bytes.back() = static_cast<std::byte>(value);
+            require(encode_tick_input(now) == bytes && decode_tick_input(bytes) == now &&
+                    !decode_tick_input(bytes, {}, true, true, true, false), "same common fields, mode then nonzero variant");
+            require(supports_extensions(now.commands, portal_rules, modern.id) &&
+                    !supports_extensions(now.commands, portal_rules, older.id) &&
+                    !supports_extensions(now.commands, player_rules, modern.id) &&
+                    !supports_extensions(now.commands, portal_rules), "requires the new release and v15");
+            ReplayLog log{std::string(modern.id), std::string(portal_rules), 41, {now},
+                          std::string(modern.rules->block_registry)};
+            auto full = encode_replay(log).value();
+            require(decode_replay(full) == log && check_replay_rules(log, modern).has_value(), "current replay");
+            full.at(8 + log.bundle_id.size() - 1) = std::byte{'4'};
+            log.bundle_id = older.id;
+            log.block_registry_id = older.rules->block_registry;
+            require(!decode_replay(full) && !encode_replay(log) && !check_replay_rules(log, older), "no downgrade");
+            log.bundle_id = modern.id;
+            log.rules_id = player_rules;
+            require(!encode_replay(log), "no earlier rule set");
+        }
+    }
+}
+
+CIRCUIT_TEST("farm animal variant inputs reject redundant, foreign and incomplete bytes") {
+    SpawnAnimal body{.species = AnimalSpecies::cow, .position = {1.5, -60, 4.5}, .variant = AnimalVariant::warm};
+    const auto wire = encode_tick_input(TickInput{1, {{1, body}}});
+    require(wire.size() == 58 && wire.at(56) == std::byte{} && wire.back() == std::byte{1}, "stationary warm cow");
+    for (std::size_t length = 0; length < wire.size(); ++length)
+        require(!decode_tick_input(std::span(wire).first(length)), "no implicit byte on truncation");
+    for (unsigned i = 0; i <= 255; ++i) {
+        auto edited = wire;
+        edited.back() = static_cast<std::byte>(i);
+        require(decode_tick_input(edited).has_value() == (i == 1 || i == 2), "variant domain");
+        edited = wire;
+        edited.at(56) = static_cast<std::byte>(i);
+        require(decode_tick_input(edited).has_value() == (i <= 2), "profile domain");
+    }
+    for (auto kind : {AnimalSpecies::chicken, AnimalSpecies::sheep, AnimalSpecies{}}) {
+        auto edited = wire;
+        edited.at(22) = static_cast<std::byte>(kind);
+        require(!decode_tick_input(edited), "species or timer mismatch");
+    }
+    const auto refuse = [&](SpawnAnimal bad) {
+        require(!encode_tick_input(TickInput{1, {{1, bad}}}, {}), "invalid input before narrowing");
+    };
+    for (auto i : {3, 255}) {
+        auto bad = body;
+        bad.variant = static_cast<AnimalVariant>(i);
+        refuse(bad);
+    }
+    body.species = AnimalSpecies::sheep;
+    refuse(body);
+    body.wool_color = 3;
+    refuse(body);
+    body.species = AnimalSpecies::pig;
+    refuse(body);
+}
+
+
+CIRCUIT_TEST("natural animal summons use a short overworld record with no inferred movement flags") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        for (auto kind : {AnimalSpecies::cow, AnimalSpecies::pig, AnimalSpecies::chicken}) {
+            const SpawnAnimal body{.species = kind, .position = {-4.5, -60, .5}, .natural = true};
+            const TickInput now{1, {{1, body}}};
+            auto bytes = encode_tick_input(now);
+            require(bytes.size() == 47 && bytes[20] == std::byte{98} && bytes[21] == std::byte{} &&
+                    bytes[22] == static_cast<std::byte>(kind) && decode_tick_input(bytes) == now &&
+                    !decode_tick_input(bytes, {}, true, true, true, false), "one species and three coordinates");
+            require(supports_extensions(now.commands, portal_rules, bundle.id) &&
+                    !supports_extensions(now.commands, player_rules, bundle.id), "both current catalogue entries");
+            ReplayLog log{std::string(bundle.id), std::string(portal_rules), 41, {now},
+                          std::string(bundle.rules->block_registry)};
+            require(decode_replay(encode_replay(log).value()) == log, "natural spawn intent survives full replay");
+            for (auto tag : {59, 69, 73, 75, 77, 78, 90, 96}) {
+                auto old = bytes;
+                old[20] = static_cast<std::byte>(tag);
+                require(!decode_tick_input(old), "an older body cannot omit its explicit timers");
+            }
+            auto truncated = bytes;
+            truncated.pop_back();
+            require(!decode_tick_input(truncated), "all three coordinates are required");
+            auto corrupt = bytes;
+            corrupt[21] = std::byte{1};
+            require(!decode_tick_input(corrupt), "the mobile profile needs overworld support");
+            corrupt = bytes;
+            corrupt[22] = std::byte{3};
+            require(!decode_tick_input(corrupt), "sheep need their own color selection");
+            for (int i = 0; i < 10; ++i) {
+                auto mixed = body;
+                switch (i) {
+                case 0: mixed.controlled_cow = true; break;
+                case 1: mixed.controlled_livestock = true; break;
+                case 2: mixed.mobile_cow = true; break;
+                case 3: mixed.mobile_livestock = true; break;
+                case 4: mixed.age = 1; break;
+                case 5: mixed.in_love = 1; break;
+                case 6: mixed.egg_lay_time = 6300; break;
+                case 7: mixed.variant = AnimalVariant::warm; break;
+                case 8: mixed.wool_color = 1; break;
+                default: mixed.position.x = std::numeric_limits<double>::infinity(); break;
+                }
+                log.ticks.front().commands.front().body = mixed;
+                require(!valid_player_extension(mixed, DimensionId::overworld) && !encode_replay(log),
+                        "the compact form never erases supplied profile fields");
+            }
+        }
+    }
+}
 } // namespace

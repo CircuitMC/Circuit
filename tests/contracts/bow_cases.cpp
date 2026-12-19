@@ -193,4 +193,35 @@ CIRCUIT_TEST("ender pearl throws replay the accepted hand and aim with their own
         require(!encode_replay(log) && !supports_extensions(frame.commands, player_rules), "a v15 input only");
     }
 }
+
+CIRCUIT_TEST("splash potion input has a distinct v15 replay tag and leaves other launches unchanged") {
+    const PlayerKey actor{101, 727};
+    CommandQueue queue;
+    for (const auto& invalid : {PlayerSplash{{}, 36}, PlayerSplash{actor, 35}, PlayerSplash{actor, 46},
+                                PlayerSplash{actor, 45, -361}, PlayerSplash{actor, 36, 30, 91},
+                                PlayerSplash{actor, 36, std::numeric_limits<float>::infinity()}})
+        require(!queue.admit(invalid), "invalid aim or hand");
+    const PlayerSplash use{actor, 45, -22.5f, 61.75f, UINT64_MAX};
+    require(queue.admit(use, DimensionId::the_end) == 1, "first accepted throw");
+    const TickInput frame{1, queue.drain()};
+    auto bytes = encode_tick_input(frame);
+    require(bytes.size() == 55 && bytes[20] == std::byte{97} && decode_tick_input(bytes) == frame,
+            "retain offhand, end dimension, aim and random stream");
+    for (std::size_t n = 0; n < bytes.size(); ++n)
+        require(!decode_tick_input(std::span(bytes).first(n)), "incomplete launch");
+    bytes[38] = std::byte{46};
+    require(!decode_tick_input(bytes), "invalid saved hand");
+    bytes[38] = std::byte{45};
+    bytes[20] = std::byte{94};
+    auto old = frame;
+    old.commands.front().body = PlayerPearl{actor, use.slot, use.yaw, use.pitch, use.stream};
+    require(encode_tick_input(old) == bytes && decode_tick_input(bytes) == old, "unchanged pearl layout");
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
+        ReplayLog log{release, std::string(portal_rules), 1, {frame}, std::string(bundle.rules->block_registry)};
+        require(decode_replay(encode_replay(log).value()) == log, "both release histories accept the throw");
+        log.rules_id = player_rules;
+        require(!supports_extensions(frame.commands, player_rules) && !encode_replay(log), "reject before v15");
+    }
+}
 } // namespace

@@ -242,7 +242,7 @@ CIRCUIT_TEST("hatched parents pass one variant to their chick without reusing it
                 p.activity.origin = BreedOrigin::born;
                 p.timers = {0, 541, 600, false};
                 p.hatched = true;
-                p.chicken_variant = e == &a ? first : second;
+                p.variant = e == &a ? first : second;
             }
             a.animal().activity = {b.uuid, BreedOrigin::born, BreedDecision::evaluate, 57, 0, -30.f};
             const std::array<const Entity*, 1> peers{&b};
@@ -257,10 +257,10 @@ CIRCUIT_TEST("hatched parents pass one variant to their chick without reusing it
                 if (first != second) (void)expected.next_int(2);
                 require(plan->own_random == expected.state() && chick.timers.egg_lay_time == timer &&
                         !chick.hatched && chick.activity.yaw_bits() == 0 && chick.timers.age == -24000 &&
-                        (chick.chicken_variant == first || chick.chicken_variant == second),
+                        (chick.variant == first || chick.variant == second),
                         "a shared variant preserves the original draw count");
-                inherited_a |= chick.chicken_variant == first;
-                inherited_b |= chick.chicken_variant == second;
+                inherited_a |= chick.variant == first;
+                inherited_b |= chick.variant == second;
             }
             require(inherited_a && inherited_b, "either parent can supply the variant");
         }

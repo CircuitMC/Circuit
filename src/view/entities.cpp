@@ -75,8 +75,8 @@ protocol::Bytes animal_metadata(const server::Wire& wire, std::int32_t id, const
     if (coat) w.u8(17).varint(0).u8(*coat);
     if (initial && chicken && wire.protocol() == 772) {
         using enum gameplay::ChickenVariant;
-        if (state.chicken_variant != temperate)
-            w.u8(17).varint(28).varint(state.chicken_variant == cold ? 0 : 2);
+        if (state.variant != temperate)
+            w.u8(17).varint(28).varint(state.variant == cold ? 0 : 2);
     }
     return w.u8(0xff).take();
 }
