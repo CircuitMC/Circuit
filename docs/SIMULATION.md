@@ -406,6 +406,14 @@ v10 is v9 with what C2.3 and C2.4 added to the rules: crops that need light, gam
   - **Order:** in each tick, after the commands, the weather, then the day time.
   - **Randomness:** the official servers draw durations from the level's random sequence; Circuit draws them from its own stream for each tick, so durations differ while their ranges are the same. Everything else matched the official servers exactly, level values included. Lightning, snow and ice, filling cauldrons and other effects of rain are not modeled.
 
+## Player arrows under v15
+
+A bow release records the hand, player, elapsed draw, view direction and its own random stream. It rechecks that the same hand holds a usable bow and resolves one current ammunition stack before mutating inventory. The bow can spend the last arrow and break in one action. The projectile owns its launch enchantments, shooter identity and carried item after the owner's inventory changes.
+
+A shot sweeps its path against blocks, other active players and supported animals. It ignores its shooter until leaving the owner's body. Spectators do not obstruct the ray. On 1.21.4, a player's contact box expands by 0.3 blocks. On 1.21.8 the first two turns use the unexpanded box and the margin grows by 0.05 on each following turn up to 0.3. A shield checks the facing direction and current use on the impact turn. A blocked shot bounces and cannot grant a potion effect. A successful shot records its source before reporting damage and the victim's velocity.
+
+A tipped arrow's preset effects use one eighth of their usual duration, with at least one tick. For a custom effect, 1.21.4 retains the given duration and 1.21.8 applies the same shortening as a preset. A spectral arrow grants 200 ticks of glowing. A colored potion loses its payload when both the current loaded age and the uninterrupted time in the ground reach 600 turns. The item's color can be zero. A saved bare arrow, a spectral arrow and an empty tipped stack do not undergo this change.
+
 ## Mechanism footprints
 
 The first generation's region-parallel runtime ran every mechanism under the rules below. The footprints and ordering contracts in the table hold for any executor and are the input to the island design; the fallback column describes the removed runtime.

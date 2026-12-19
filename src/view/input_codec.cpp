@@ -339,6 +339,7 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         (void)boost;
         if (protocol_ < 770 && (*action == 0 || *action == 1)) return done(intent::Sneak{*action == 0});
         const std::int32_t start = protocol_ >= 770 ? 1 : 3;
+        if (*action == start - 1) return done(intent::Wake{});
         if (*action == start) return done(intent::Sprint{true});
         if (*action == start + 1) return done(intent::Sprint{false});
         return std::optional<Intent>{};

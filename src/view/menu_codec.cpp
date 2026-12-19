@@ -200,8 +200,7 @@ Bytes Wire::update_attributes(std::int32_t entity, std::span<const gameplay::att
     }
     return packet(id_->update_attributes, w);
 }
-Bytes Wire::player_data(std::int32_t id, const PlayerData& d) const {
-    const auto& [flags, pose, health, particles, ambient, absorption, skin_parts, main_hand, living, air, frozen] = d;
+void Wire::write_particles(Writer& w, std::span<const gameplay::effects::Particle> particles) const {
     // Particle type ids (PrismarineJS minecraft-data particles.json, MIT):
     // the same on both protocols up to infested, the items' and omens' one
     // higher on 772.
@@ -215,6 +214,15 @@ Bytes Wire::player_data(std::int32_t id, const PlayerData& d) const {
         if (type == "trial_omen") return later ? 111 : 110;
         return 20; // entity_effect
     };
+    if (particles.size() > INT32_MAX) throw std::length_error("too many effect particles");
+    w.u8(10).varint(18).varint(static_cast<std::int32_t>(particles.size()));
+    for (const auto& p : particles) {
+        w.varint(type_id(p.type));
+        if (p.type == "entity_effect") w.i32(static_cast<std::int32_t>(p.color));
+    }
+}
+Bytes Wire::player_data(std::int32_t id, const PlayerData& d) const {
+    const auto& [flags, pose, health, particles, ambient, absorption, skin_parts, main_hand, living, air, frozen, sleeping_at, arrows] = d;
     Writer w;
     w.varint(id);
     if (flags) w.u8(0).varint(0).u8(*flags); // index 0 (shared flags), type Byte
@@ -223,14 +231,16 @@ Bytes Wire::player_data(std::int32_t id, const PlayerData& d) const {
     if (frozen) w.u8(7).varint(1).varint(*frozen); // index 7 (frozen ticks), type VarInt
     if (living) w.u8(8).varint(0).u8(*living); // index 8 (living flags), type Byte
     if (health) w.u8(9).varint(3).f32(*health); // index 9 (health), type Float
-    if (particles) {
-        w.u8(10).varint(18).varint(static_cast<std::int32_t>(particles->size())); // index 10 (effect particles), type Particles
-        for (const auto& p : *particles) {
-            w.varint(type_id(p.type));
-            if (p.type == "entity_effect") w.i32(static_cast<std::int32_t>(p.color));
-        }
-    }
+    if (particles) write_particles(w, *particles);
     if (ambient) w.u8(11).varint(8).boolean(*ambient); // index 11 (ambient effects), type Boolean
+    if (arrows) {
+        if (*arrows < 0) throw std::invalid_argument("negative arrow count");
+        w.u8(12).varint(1).varint(*arrows);
+    }
+    if (sleeping_at) {
+        w.u8(14).varint(11).boolean(sleeping_at->has_value());
+        if (*sleeping_at) w.position(**sleeping_at);
+    }
     if (absorption) w.u8(15).varint(3).f32(*absorption); // index 15 (a player's absorption), type Float
     if (skin_parts) w.u8(17).varint(0).u8(*skin_parts); // index 17 (the skin parts shown), type Byte
     if (main_hand) w.u8(18).varint(0).u8(*main_hand); // index 18 (the main hand), type Byte

@@ -15,6 +15,19 @@ inline Tag translated(std::string key, Tag arguments = {}) {
     return tag;
 }
 
+inline Tag numeric_arguments(std::string key, std::initializer_list<int> args, bool modern) {
+    // 769 uses an int array, 772 a list of integer tags.
+    auto result = Tag::compound();
+    if (!modern) result.set("with", Tag::int_array(args));
+    else {
+        auto list = Tag::list(TagType::int_);
+        for (int n : args) list.push(Tag::int_(n));
+        result.set("with", std::move(list));
+    }
+    result.set("translate", Tag::string(std::move(key)));
+    return result;
+}
+
 inline Tag strings(std::initializer_list<std::string_view> values) {
     auto args = Tag::list(TagType::string);
     for (auto value : values) args.push(Tag::string(std::string(value)));

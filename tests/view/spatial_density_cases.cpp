@@ -194,4 +194,126 @@ CIRCUIT_TEST("spatial splines reject bad shapes, circular coordinates and collap
         R"({"type":"spline","spline":{"coordinate":"lab:recursive","points":[)" + first + "]}}"}}),
         "the coordinate graph must be acyclic");
 }
+
+CIRCUIT_TEST("flat density caches sample the minimum corner of each global quart at height zero") {
+    const auto def = binary("add", under, height);
+    const auto raw = profile(def).value();
+    const auto flat = unary("flat_cache", R"("lab:raw")");
+    const Resources names{{"lab:raw", def}, {"lab:flat", flat}};
+    const auto top = profile(unary("cache_2d", unary("flat_cache", R"("lab:flat")")), names).value();
+    const auto shared = profile(binary("add", R"("lab:raw")", R"("lab:flat")"), names).value();
+    const auto wrapped = profile(unary("cache_all_in_cell", R"("lab:raw")"), names).value();
+    for (contracts::ChunkPos pos : std::array<contracts::ChunkPos, 3>{{{-257, 0}, {-1, -1}, {256, 2}}}) {
+        const auto original = raw.column(pos), cached = top.column(pos), both = shared.column(pos);
+        const auto compact = top.quart_column(pos);
+        require(wrapped.column(pos) == original, "cell caches never flatten a vertical signal");
+        for (int z = 0; z < 16; ++z) for (int x = 0; x < 16; ++x) {
+            const auto value = cell(original, x - x % 4, 0, z - z % 4);
+            for (int y = -64; y < 320; ++y) {
+                require(cell(cached, x, y, z) == value, "use Y=0 even when the first output is below zero");
+                require(cell(both, x, y, z) == cell(original, x, y, z) + value, "keep the uncached path independent");
+                if (x % 4 == 0 && z % 4 == 0 && y % 4 == 0)
+                    require(compact[((y + 64) / 4 * 4 + z / 4) * 4 + x / 4] == value, "same biome samples");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("flat density caches cross interpolation corners and all sides of a biome window") {
+    const Resources names{{"lab:raw", under}, {"lab:tile", unary("flat_cache", R"("lab:raw")")}};
+    const auto base = profile(under).value();
+    const auto combined = binary("add", R"("lab:tile")", unary("interpolated", R"("lab:tile")"));
+    for (int width : {4, 8, 16}) {
+        const auto field = profile(combined, names, 835017, width, 8).value();
+        const auto area = field.quart_window({-1, -1});
+        for (int dz = -1; dz <= 1; ++dz) for (int dx = -1; dx <= 1; ++dx) {
+            const contracts::ChunkPos pos{-1 + dx, -1 + dz};
+            const auto column = field.column(pos);
+            const auto input = base.column(pos);
+            for (int y : {-64, -8, 0, 4, 316}) {
+                require(cell(column, 0, y, 0) == 2 * cell(input, 0, 0, 0), "the tile is shared with the grid");
+                for (int z = 0; z < 4; ++z) for (int x = 0; x < 4; ++x) {
+                    const int u = 1 + dx * 4 + x, v = 1 + dz * 4 + z;
+                    if (u < 0 || u > 5 || v < 0 || v > 5) continue;
+                    require(area[((y + 64) / 4 * 6 + v) * 6 + u] == cell(column, 4 * x, y, 4 * z),
+                            "all interpolation edges use the same cached input");
+                }
+            }
+        }
+    }
+    require(!profile(unary("flat_cache", R"("lab:unknown")")) &&
+            !profile(R"({"type":"flat_cache","argument":0,"size":2})") &&
+            !profile(R"({"type":"cache_all_in_cell","argument":0,"argument":1})"),
+            "caching does not hide invalid resources or options");
+}
+
+std::string rarity_rule(std::string_view mapper, const std::string& selector) {
+    return R"({"type":"minecraft:weird_scaled_sampler","noise":"lab:plates","rarity_value_mapper":")" +
+           std::string(mapper) + R"(","input":)" + selector + "}";
+}
+
+CIRCUIT_TEST("spatial rarity selects the next scale at each inclusive boundary") {
+    const auto source = server::TerrainNoise::compile(835017, "lab:plates",
+                                                       auth::Json::parse(resources.at("lab:plates")).value()).value();
+    const auto check = [&](const char* mode, const std::string& input, double scale) {
+        const auto graph = profile(rarity_rule(mode, input)).value();
+        require(graph.uses_noise(), "not a height field");
+        const auto column = graph.column({-2, 3});
+        for (int y : {-62, 8, 173, 319}) {
+            const auto sample = source.sample(-19 / scale, y / scale, 51 / scale);
+            require(cell(column, 13, y, 3) == std::abs(sample) * scale, "absolute coordinates before scaling");
+        }
+    };
+    check("type_1", "-0.50000001", .75);
+    check("type_1", "-0.5", 1.);
+    check("type_1", "0", 1.5);
+    check("type_1", "0.5", 2.);
+    check("type_2", "-0.75000001", .5);
+    check("type_2", "-0.75", .75);
+    check("type_2", "-0.5", 1.);
+    check("type_2", "0.5", 2.);
+    check("type_2", "0.75", 3.);
+    require(!profile(rarity_rule("type_3", height)) && !profile(rarity_rule("type_1", R"("lab:absent")")),
+            "validate the mapper and its input graph before generating a chunk");
+}
+
+CIRCUIT_TEST("preliminary surface scans grid corners at the configured vertical resolution") {
+    const auto ramp = R"({"type":"y_clamped_gradient","from_y":0,"to_y":64,"from_value":1,"to_value":0})";
+    const auto four = profile(ramp).value().preliminary_surface({-2,3});
+    const auto eight = profile(unary("interpolated", ramp), {}, 1, 8, 8).value().preliminary_surface({-2,3});
+    require(four == server::PreliminarySurface{36,36,36,36} && eight == server::PreliminarySurface{32,32,32,32}, "step down by whole cells");
+    const auto equal = profile("0.390625").value().preliminary_surface({0,0});
+    const auto higher = profile("0.390626").value().preliminary_surface({0,0});
+    require(equal == server::PreliminarySurface{} && higher == server::PreliminarySurface{320,320,320,320}, "strict cutoff and top sample");
+    const auto limit = R"({"type":"y_clamped_gradient","from_y":-64,"to_y":-60,"from_value":1,"to_value":0})";
+    require(profile(limit).value().preliminary_surface({0,0}) == server::PreliminarySurface{-64,-64,-64,-64},
+            "a crossing at the lowest sample is distinct from no crossing");
+    require(profile(unary("flat_cache", ramp)).value().preliminary_surface({1,2}) == higher,
+            "a flat cache is evaluated at zero, not at the first height visited");
+}
+
+CIRCUIT_TEST("adjacent preliminary surface estimates share noise vertices in either traversal order") {
+    const auto graph = profile(binary("add", ridge, R"("lab:y")"), {{"lab:y", height}}, 1121, 4, 4).value();
+    const auto west = graph.preliminary_surface({-1, -1});
+    const auto east = graph.preliminary_surface({0, -1});
+    const auto south = graph.preliminary_surface({-1, 0});
+    require(west[1] == east[0] && west[3] == east[2] && west[2] == south[0] && west[3] == south[1], "shared edges");
+    require(west == graph.preliminary_surface({-1, -1}) && west[0] != west[3], "global samples, no loaded neighbours");
+}
+
+CIRCUIT_TEST("new spatial profiles preserve interpolation and noise through named blending inputs") {
+    const Resources defs{
+        {"lab:field", unary("interpolated", binary("add", ridge, height))},
+        {"lab:mix", R"({"type":"minecraft:blend_density","argument":"lab:field"})"}};
+    const auto offset = binary("add", R"({"type":"blend_offset"})", R"({"type":"beardifier"})");
+    const auto new_chunk = binary("mul", R"({"type":"minecraft:blend_alpha"})", R"("lab:mix")");
+    const auto actual = profile(binary("add", offset, new_chunk), defs).value();
+    const auto expected = profile(R"("lab:field")", defs).value();
+    require(actual.uses_noise() && actual.column({-1, 0}) == expected.column({-1, 0}) &&
+            actual.column({0, 0}) == expected.column({0, 0}), "no old neighbours or structure influence at either edge");
+    require(!profile(R"({"type":"blend_density","input":1})") &&
+            !profile(R"({"type":"blend_density","argument":"lab:missing"})") &&
+            !profile(R"({"type":"blend_offset","argument":2})") && !profile(R"({"type":"beardifier","input":2})"),
+            "malformed blending nodes never become constants");
+}
 } // namespace

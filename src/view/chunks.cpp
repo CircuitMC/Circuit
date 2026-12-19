@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "chunks.hpp"
+#include "spawner.hpp"
 #include <circuit/gameplay/light.hpp>
 #include <algorithm>
 #include <bit>
@@ -52,10 +53,24 @@ std::int32_t minimal_plains(const contracts::VersionBundle& bundle) {
 
 // Keep the exact nibbles only through the last non-default section.
 // In particular, a flat world needs one section per observed column.
-server::ColumnLight retain(server::ColumnLight light) {
-    while (!light.empty() && light.back() == server::uncomputed_light()) light.pop_back();
+server::ColumnLight retain(server::ColumnLight light, bool skylight) {
+    const auto& baseline = server::uncomputed_light(skylight);
+    while (!light.empty() && light.back() == baseline) light.pop_back();
     light.shrink_to_fit();
     return light;
+}
+
+// An omitted light layer has no local emitter. Its sky is reconstructed
+// from the lowest row of the next available layer above it. Check every
+// row against the immediately adjacent layer so a run of omissions still
+// preserves the sample, including shadows on otherwise empty columns.
+bool can_omit(const runtime::SectionLight& current, const runtime::SectionLight& above, bool skylight) {
+    if (std::ranges::any_of(current.block, [](auto byte) { return byte != 0; })) return false;
+    if (!skylight) return true;
+    constexpr auto row = 16 * 16 / 2;
+    for (auto it = current.sky.begin(); it != current.sky.end(); it += row)
+        if (!std::equal(above.sky.begin(), above.sky.begin() + row, it)) return false;
+    return true;
 }
 
 struct Heightmaps {
@@ -83,7 +98,8 @@ struct Heightmaps {
 } // namespace
 
 ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<server::RegistryEntries>* standard,
-                     std::string_view flat_biome, bool void_preset, gameplay::BiomeField::Handle biomes, bool stored_biomes)
+                     std::string_view flat_biome, bool void_preset, gameplay::BiomeField::Handle biomes, bool stored_biomes,
+                     bool current_projection)
     : bundle_(bundle), wire_(bundle.protocol), palette_(make_palette(bundle)),
       direct_bits_(std::bit_width(static_cast<unsigned>(protocol::ContentTables::for_protocol(bundle.protocol)->state_count() - 1))) {
     const auto* canonical = server::synced_registries(bundle.schema.registries);
@@ -112,6 +128,7 @@ ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<s
     if (stored_biomes && !dimensions) throw std::invalid_argument("view: stored biomes require v15");
     if (dimensions) {
         stored_biomes_ = stored_biomes;
+        current_v15_ = current_projection;
         for (std::int32_t i = 0; i < biome_count_; ++i) {
             const auto name = registry->entries[static_cast<std::size_t>(i)];
             if (server::registry_index(*canonical, biome_registry, name)) saved_keys_.emplace(name, i);
@@ -143,8 +160,11 @@ std::optional<ColumnSnapshot> ChunkView::read(const runtime::Engine& engine, con
     const auto shape = bundle_.shape(key.dimension);
     const auto count = static_cast<std::size_t>(shape.sections());
     const auto light = column->light_tick;
+    const bool upper = light && gameplay::has_upper_light(bundle_) && column->light.size() == count + 1;
     if (column->key != key || column->tick != engine.time() || column->min_y != shape.min_y ||
-        column->sections.size() != count || column->light.size() != (light ? count : 0) ||
+        column->sections.size() != count || (!upper && column->light.size() != (light ? count : 0)) ||
+        (column->light_sections && (!light || count > 30 ||
+                                    (static_cast<std::uint64_t>(*column->light_sections) >> (count + 2)))) ||
         (light && *light != column->tick && (column->tick == 0 || *light != column->tick - 1)))
         throw std::logic_error("view: inconsistent column snapshot");
     return column;
@@ -255,17 +275,22 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
     out.i32(column.key.pos.x).i32(column.key.pos.z);
     maps.write(out, static_cast<unsigned>(shape.height), modern);
     out.prefixed_bytes(data.bytes());
-    // Persistent player sessions include existing beacons with the
-    // column. Only a newly placed beacon needs a later block entity packet.
+    // A new watcher receives the current block entity in the column,
+    // without an extra incremental update or a replay of earlier effects.
     if (bundle_.rules && contracts::has_player_rules(bundle_.rules->id) && !column.block_entities.empty()) {
-        const auto count = std::ranges::count_if(column.block_entities, [](const auto& entry) {
-            return entry.second.kind == gameplay::BlockType::beacon;
+        const auto count = std::ranges::count_if(column.block_entities, [&](const auto& entry) {
+            return entry.second.kind == gameplay::BlockType::beacon || (current_v15_ && entry.second.spawner);
         });
         out.varint(static_cast<std::int32_t>(count));
         for (const auto& [pos, block] : column.block_entities) {
-            if (block.kind != gameplay::BlockType::beacon) continue;
+            const bool cage = current_v15_ && block.spawner;
+            if (!cage && block.kind != gameplay::BlockType::beacon) continue;
             const auto local = static_cast<std::uint8_t>(((pos.x & 15) << 4) | (pos.z & 15));
-            out.u8(local).i16(static_cast<std::int16_t>(pos.y)).varint(15);
+            out.u8(local).i16(static_cast<std::int16_t>(pos.y)).varint(cage ? 9 : 15);
+            if (cage) {
+                protocol::nbt::write_network(out, spawner_data(*block.spawner));
+                continue;
+            }
             auto tag = protocol::nbt::Tag::compound();
             tag.set("Levels", protocol::nbt::Tag::int_(block.levels));
             protocol::nbt::write_network(out, tag);
@@ -276,9 +301,26 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
         for (int i = 0; i < 6; ++i) out.varint(0);
         return out.take();
     }
-    std::vector<std::int32_t> all(column.sections.size() + 2);
-    std::iota(all.begin(), all.end(), -1);
-    server::write_light(out, column.light_tick ? &column.light : nullptr, shape, all);
+    const bool skylight = gameplay::has_skylight(bundle_, column.key.dimension);
+    std::vector<std::int32_t> sections;
+    const bool compact = current_v15_ && column.light_tick && column.light_sections;
+    if (compact) {
+        const auto& fallback = server::uncomputed_light(skylight);
+        const auto sample = [&](std::size_t index) -> const auto& {
+            return index < column.light.size() ? column.light[index] : fallback;
+        };
+        const auto mask = *column.light_sections;
+        sections.reserve(std::popcount(mask));
+        if (mask & 1) sections.push_back(-1);
+        for (std::size_t i = 0; i <= column.sections.size(); ++i) {
+            if ((mask & (std::uint32_t{2} << i)) || !can_omit(sample(i), sample(i + 1), skylight))
+                sections.push_back(static_cast<std::int32_t>(i));
+        }
+    } else {
+        sections.resize(column.sections.size() + 2);
+        std::iota(sections.begin(), sections.end(), -1);
+    }
+    server::write_light(out, column.light_tick ? &column.light : nullptr, shape, sections, skylight, compact);
     return out.take();
 }
 
@@ -298,12 +340,14 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
         if (nether_ && key.dimension == contracts::DimensionId::the_nether) encoding = &*nether_;
         if (end_ && key.dimension == contracts::DimensionId::the_end) encoding = &*end_;
     }
-    auto bytes = encode(*column, *encoding, implicit_light(engine, *column));
+    const bool sampled = current_v15_ && column->light_sections.has_value();
+    auto bytes = encode(*column, *encoding, !sampled && implicit_light(engine, *column));
     // Another watcher joining this generation must not advance the
     // baseline of existing watchers, even if light is still pending.
     auto [it, fresh] = sent_.try_emplace(key);
     if (fresh || it->second.generation != column->generation)
-        it->second = {column->generation, column->tick, retain(std::move(column->light))};
+        it->second = {column->generation, column->tick,
+                      retain(std::move(column->light), gameplay::has_skylight(bundle_, key.dimension))};
     ChunkPacket packet{key, column->generation, std::move(bytes)};
     packet.entities.reserve(column->entities.size());
     for (const auto& entity : column->entities) packet.entities.push_back(entity.id);
@@ -326,17 +370,23 @@ std::vector<ChunkPacket> ChunkView::light_updates(const runtime::Engine& engine)
             continue;
         }
         if (!column->light_tick) continue;
+        const auto skylight = gameplay::has_skylight(bundle_, key.dimension);
+        const auto& baseline = server::uncomputed_light(skylight);
         std::vector<std::int32_t> changed;
-        for (std::size_t i = 0; i < column->light.size(); ++i) {
-            const auto& previous = i < sent.sections.size() ? sent.sections[i] : server::uncomputed_light();
-            if (column->light[i] != previous) changed.push_back(static_cast<std::int32_t>(i));
+        // The optional upper section can disappear after the last emitter
+        // goes out. Send a clear even though the new sample ends below it.
+        const auto count = std::max(column->light.size(), sent.sections.size());
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto& previous = i < sent.sections.size() ? sent.sections[i] : baseline;
+            const auto& current = i < column->light.size() ? column->light[i] : baseline;
+            if (current != previous) changed.push_back(static_cast<std::int32_t>(i));
         }
         if (!changed.empty()) {
             Writer out;
             wire_.begin_light(out, key.pos.x, key.pos.z);
-            server::write_light(out, &column->light, bundle_.shape(key.dimension), changed);
+            server::write_light(out, &column->light, bundle_.shape(key.dimension), changed, skylight);
             updates.push_back({key, sent.generation, out.take()});
-            sent.sections = retain(std::move(column->light));
+            sent.sections = retain(std::move(column->light), skylight);
         }
         sent.tick = column->tick;
     }

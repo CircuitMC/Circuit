@@ -28,7 +28,8 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     // Validate the complete receipt before changing a subscription. One
     // command may write the same slot repeatedly or produce no slot at all.
     std::map<SlotKey, std::uint64_t> touched;
-    std::vector<EntityId> love_started;
+    std::vector<AnimalNotice> animals;
+    CoatChanges dyes;
     auto last = prefix_ ? prefix_->admission : 0;
     auto root = receipt.first_root;
     std::size_t index{}, score_index{}, bar_index{};
@@ -79,9 +80,21 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
                 const auto* use = std::get_if<PlayerUseAnimal>(&command.body);
                 if (!may_feed || !use || !event.a || use->target.value != event.a || event.b || event.c)
                     throw std::logic_error("invalid frozen animal feedback");
-                love_started.push_back(use->target);
+                animals.push_back({use->target});
                 may_feed = false;
             }
+            if (event.kind == TraceKind::sheep_dyed) {
+                const auto* use = std::get_if<PlayerUseAnimal>(&command.body);
+                if (!may_feed || !use || use->target.value != event.a || owner != PlayerKey{event.b, event.c} ||
+                    bundle_.rules->id != portal_rules)
+                    throw std::logic_error("invalid frozen dye action");
+                read_dye(std::span{receipt.events}.subspan(index), dyes, prefix_ ? &prefix_->coats.colors : nullptr);
+                animals.push_back({use->target, owner});
+                may_feed = false;
+            }
+            if (event.kind == TraceKind::sheep_wool_changed &&
+                (!index || receipt.events[index - 1].kind != TraceKind::sheep_dyed))
+                throw std::logic_error("orphan frozen sheep color");
             if (event.kind == TraceKind::player_slot_changed && event.c >> 48 <= player_slots) {
                 may_feed = false;
                 if (owner != PlayerKey{event.a, event.b}) throw std::logic_error("foreign frozen slot");
@@ -109,7 +122,11 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     prefix_->records += index;
     prefix_->last = receipt.events.back();
     prefix_->pending = true;
-    prefix_->love_started = std::move(love_started);
+    prefix_->animals = std::move(animals);
+    for (const auto& [target, color] : dyes) {
+        prefix_->coats.colors[target] = color;
+        prefix_->coats.changed.push_back(target);
+    }
     prefix_->scores.insert(prefix_->scores.end(), receipt.scores.begin(), receipt.scores.end());
     prefix_->bossbars.insert(prefix_->bossbars.end(), receipt.bossbars.begin(), receipt.bossbars.end());
     for (const auto& slot : receipt.slots) {

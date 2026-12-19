@@ -638,8 +638,15 @@ std::array<AnimalPackets, 3> animal_packets(const VersionBundle& bundle) {
     }};
 }
 
+std::array<AnimalPackets, 4> active_species(const VersionBundle& bundle) {
+    const auto kinds = animal_packets(bundle);
+    const bool later = bundle.protocol == 772;
+    return {{kinds[0], kinds[1], kinds[2], {EntityKind::pig, later ? 95 : 94, 10, 0.25F, {}, later}}};
+}
+
 struct AnimalView {
-    explicit AnimalView(const VersionBundle& bundle) : scene(bundle), view(bundle, 50), c(bundle) {
+    explicit AnimalView(const VersionBundle& bundle, view::ChunkProjection projection = view::ChunkProjection::current)
+        : scene(bundle), view(bundle, 50, std::numeric_limits<std::size_t>::max(), nullptr, projection), c(bundle) {
         view.allocate_shared();
         view.join(c.connect(), camera(2.5, 5));
         view.allocate_shared();
@@ -1014,10 +1021,36 @@ CIRCUIT_TEST("a controlled cow delivers its zero speed inside the spawn bundle a
     }
 }
 
+CIRCUIT_TEST("a pig leaves its baby state before the initial speed and rejoins without replaying either transition") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto pig = active_species(bundle).back();
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(pig.animal(-1));
+        s.view.announce(world, e, s.c.out);
+        s.both(pig.appearance(e, 3, true));
+        e.animal().timers.age = 0;
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        s.both({pig.adult(3), pig.attributes(3)});
+        s.view.move(b, camera(14.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})} &&
+                !s.view.resolve(b, 3), "the pig is hidden from the departing viewer");
+        s.view.move(b, camera(2.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).empty() && s.c.take(b) == pig.appearance(e, 3, false),
+                "the returning viewer gets one adult pig and its current attributes");
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        s.both({});
+    }
+}
+
 CIRCUIT_TEST("controlled sheep and chickens keep the zero override when a viewer returns") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
-        for (const auto& species : animal_packets(bundle)) {
+        for (const auto& species : active_species(bundle)) {
             if (species.kind == EntityKind::cow) continue;
             AnimalView s(bundle);
             auto& e = s.scene.entities.emplace_back(species.animal(0));
@@ -1086,5 +1119,512 @@ CIRCUIT_TEST("a calf and a following experience orb retain separate identities a
         s.scene.changed({first, xp.id});
         s.view.publish(s.scene, s.c.out);
         s.both({});
+    }
+}
+
+CIRCUIT_TEST("walking flocks use the visible same-species mate for head turns in both registries") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto index : {0, 2, 3}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        const auto packets = active_species(bundle);
+        const auto& type = packets[index];
+        const auto head = protocol::Writer().varint(type.later ? 0x4c : 0x4d).varint(3).i8(-8).take();
+        const auto speed = protocol::Writer().varint(type.later ? 0x5e : 0x5f).varint(3)
+            .i16(0).i16(index == 0 ? -376 : -627).i16(0).take();
+        for (auto origin : {animal::BreedOrigin::walking_flock, animal::BreedOrigin::flock_born}) {
+            for (bool same : {false, true}) {
+                AnimalView s(bundle);
+                s.scene.entities.reserve(2);
+                auto& e = s.scene.entities.emplace_back(type.animal(0));
+                auto& mate = s.scene.entities.emplace_back(packets[same ? index : 1].animal(0));
+                e.animal().no_gravity = false;
+                e.animal().timers.no_ai = false;
+                auto& brain = e.animal().activity;
+                brain.origin = origin;
+                mate.id = {first.value + 1};
+                mate.uuid = {saved.high, saved.low + 1};
+                mate.position.x += 2;
+                s.view.announce(world, e, s.c.out, false);
+                s.view.announce(world, mate, s.c.out, false);
+                const auto initial = s.c.take(a);
+                require(initial.size() == 10 && initial == s.c.take(b) && initial.at(3) == type.attributes(3),
+                        "restored adult gets its own speed in both registries");
+                brain.target = mate.uuid;
+                e.velocity.y = index == 0 ? -0.04704000091552734 : -0.0784000015258789;
+                s.scene.changed({first, mate.id});
+                e.last_tick = s.scene.tick;
+                s.view.publish(s.scene, s.c.out);
+                if (same) s.both({speed, head});
+                else s.both({speed});
+                s.view.publish(s.scene, s.c.out);
+                s.both({});
+
+                s.view.move(b, camera(8.5, 5));
+                s.view.publish(s.scene, s.c.out);
+                require(s.c.take(a).empty() && !s.c.take(b).empty() && !s.view.resolve(b, 3), "hidden walker");
+                e.position.x += 0.1;
+                brain.yaw = 270;
+                s.scene.changed({first, mate.id});
+                e.last_tick = s.scene.tick;
+                s.view.publish(s.scene, s.c.out);
+                require(!s.c.take(a).empty() && s.c.take(b).empty(), "only the visible observer tracks the stride");
+                s.view.move(b, camera(2.5, 5));
+                s.view.publish(s.scene, s.c.out);
+                const auto returned = s.c.take(b);
+                require(returned.size() == 5 && returned[1] != initial[1] && returned[3] == type.attributes(3) &&
+                        s.c.take(a).empty(), "re-entry sends the new pose and speed once");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("newborn momentum precedes speed and landing gives both viewers the current absolute pose") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (const auto& species : active_species(bundle)) {
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(species.animal(-24000));
+            e.animal().no_gravity = false;
+            e.animal().timers.no_ai = false;
+            e.animal().activity.origin = animal::BreedOrigin::born;
+            s.view.announce(world, e, s.c.out);
+            const auto first_view = s.c.take(a);
+            require(first_view.size() == 6 && first_view == s.c.take(b), "both see the birth without a speed override");
+            const auto update = [&](const std::vector<Bytes>& expected) {
+                s.scene.changed({first});
+                e.last_tick = s.scene.tick;
+                s.view.publish(s.scene, s.c.out);
+                s.both(expected);
+                s.view.publish(s.scene, s.c.out);
+                s.both({});
+            };
+            const auto velocity = [&](std::int16_t y) {
+                return protocol::Writer().varint(species.later ? 0x5e : 0x5f).varint(3).i16(0).i16(y).i16(0).take();
+            };
+            const bool chicken = species.kind == EntityKind::chicken;
+            e.velocity.y = chicken ? -0.04704000091552734 : -0.0784000015258789;
+            update({velocity(chicken ? -376 : -627), species.attributes(3)});
+            e.on_ground = true;
+            e.velocity.y = -0.0784000015258789;
+            const auto landed = protocol::Writer().varint(species.later ? 0x1f : 0x20).varint(3)
+                .f64(2.5).f64(-60).f64(1.5).f64(0).f64(e.velocity.y).f64(0).f32(0).f32(0).boolean(true).take();
+            if (chicken) update({velocity(-627), landed});
+            else update({landed});
+            update({});
+            s.view.move(b, camera(8.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})},
+                    "leaving clears only the departing viewer's motion history");
+            s.view.move(b, camera(2.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            const auto again = s.c.take(b);
+            require(s.c.take(a).empty() && again.size() == 5 && again.at(3) == species.attributes(3),
+                    "the new subscription carries the current speed once");
+            update({});
+        }
+    }
+}
+
+CIRCUIT_TEST("first generation cameras and prior rules preserve vertical moves without tracking newborn velocity") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool historical : {false, true}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(version, historical ? portal_rules : player_rules);
+            AnimalView s(bundle, historical ? view::ChunkProjection::first_generation : view::ChunkProjection::current);
+            const auto species = animal_packets(bundle)[1];
+            auto& e = s.scene.entities.emplace_back(species.animal(-24000));
+            e.animal().no_gravity = false;
+            e.animal().timers.no_ai = false;
+            e.animal().activity.origin = animal::BreedOrigin::born;
+            s.view.announce(world, e, s.c.out, false);
+            require(s.c.take(a).size() == 5 && s.c.take(b).size() == 5, "the test supplies an existing snapshot");
+            e.velocity.y = -0.0784000015258789;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+            e.on_ground = true;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({protocol::Writer().varint(species.later ? 0x2e : 0x2f).varint(3).i16(0).i16(0).i16(0).boolean(true).take()});
+        }
+    }
+}
+
+CIRCUIT_TEST("animal arrow counts follow world turns, survive re-entry and clear on retirement") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto cow = animal_packets(bundle)[1];
+        AnimalView s(bundle);
+        const EntityView::Target id{world, first};
+        auto& body = s.scene.entities.emplace_back(cow.animal(0));
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        s.both(cow.appearance(body, 3, false));
+        std::size_t staged{};
+        TraceRecord arrow{};
+        arrow.kind = TraceKind::player_arrow_source;
+        arrow.c = 42;
+        const auto count = [&](int n) {
+            server::Wire::PlayerData data{};
+            data.arrows = n;
+            return s.c.wire.player_data(3, data);
+        };
+        const auto shoot = [&](Tick when, int shots) {
+            s.scene.tick = when - 1;
+            s.scene.changed({first});
+            body.animal().injury.damage += shots;
+            s.view.publish(s.scene, s.c.out, {}, [&] {
+                for (int i = 0; i < shots; ++i)
+                    s.view.animal_hit(id, &arrow, when, i != 0, 0, {}, s.c.out, staged);
+            });
+        };
+        const auto advance = [&](Tick when) {
+            s.scene.tick = when - 1;
+            s.scene.changed({});
+            s.view.publish(s.scene, s.c.out);
+        };
+        // An invisible projectile and its absent owner both use the
+        // unspecified source, rather than an arbitrary live number.
+        const auto motion = s.c.wire.entity_motion(3, {});
+        const auto check = [&](int arrows) {
+            server::Wire::PlayerData data{};
+            data.health = 10 - body.animal().injury.damage;
+            data.arrows = arrows;
+            s.both({s.c.wire.damage_event(3, 0), motion, s.c.wire.player_data(3, data), motion});
+        };
+        shoot(31, 1);
+        check(1);
+        shoot(50, 1);
+        check(2);
+        shoot(69, 1);
+        check(3);
+        s.view.move(b, camera(14.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})},
+                "one witness leaves without retiring the target");
+        advance(611);
+        s.both({});
+        require(s.scene.reads == 0, "no full scan before expiry");
+        for (int i = 0; i < 10; ++i) s.view.publish(s.scene, s.c.out);
+        s.both({});
+        advance(612);
+        require(s.c.take(a) == std::vector<Bytes>{count(2)} && s.c.take(b).empty(), "only the visible witness");
+        s.view.move(b, camera(2.5, 5));
+        s.view.publish(s.scene, s.c.out);
+        auto back = cow.appearance(body, 3, false);
+        back[2] = protocol::Writer().varint(cow.later ? 0x5c : 0x5d).varint(3)
+            .u8(5).u8(8).u8(1).u8(9).u8(3).f32(7).u8(12).u8(1).u8(2).u8(15).u8(0).u8(1).u8(255).take();
+        require(s.c.take(a).empty() && s.c.take(b) == back, "re-entry gives only the remaining arrows");
+        advance(1171);
+        s.both({});
+        advance(1172);
+        s.both({count(1)});
+        advance(1751);
+        s.both({});
+        advance(1752);
+        s.both({count(0)});
+        shoot(1800, 3);
+        check(3);
+        advance(2340);
+        s.both({});
+        advance(2341);
+        s.both({count(2)});
+        require(!s.view.retire(id, s.c.out, {}), "no deferred removal");
+        s.both({s.c.wire.remove_entities({3})});
+        body = cow.animal(0);
+        ++body.uuid.low;
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        s.both(cow.appearance(body, 4, false));
+        advance(2901);
+        s.both({});
+        require(s.scene.reads == 0, "the previous identity left no pending deadline");
+    }
+}
+
+CIRCUIT_TEST("animal arrow pulses follow the viewer clock and use the motion at the wound") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto cow = animal_packets(bundle)[1];
+        enum class Clock { running, stop, final_step, rejoin };
+        for (auto clock : {Clock::running, Clock::stop, Clock::final_step, Clock::rejoin}) {
+            AnimalView s(bundle);
+            const EntityView::Target id{world, first};
+            auto& body = s.scene.entities.emplace_back(cow.animal(0));
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both(cow.appearance(body, 3, false));
+            TraceRecord shot{};
+            shot.kind = TraceKind::player_arrow_source;
+            shot.c = 42;
+            std::size_t staged{};
+            body.velocity = {0, 0, 0.4};
+            body.animal().injury.damage = 1;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out, {}, [&] {
+                s.view.animal_hit(id, &shot, s.scene.time(), false, 0, {}, s.c.out, staged);
+            }, true);
+            const auto v0 = s.c.wire.entity_motion(3, body.velocity);
+            server::Wire::PlayerData first_hit{};
+            first_hit.health = 9;
+            first_hit.arrows = 1;
+            s.both({s.c.wire.damage_event(3, 0), v0, s.c.wire.player_data(3, first_hit), v0});
+
+            // The first poison pulse struck on world turn 84 after a hit
+            // on 71. Only the earlier release damps the NoAI body's speed.
+            s.scene.tick += 12;
+            s.scene.changed({first});
+            body.animal().injury.damage = 2;
+            if (!cow.later) for (int i = 0; i < 13; ++i) body.velocity.z *= 0.98;
+            const auto v1 = s.c.wire.entity_motion(3, body.velocity);
+            server::Wire::PlayerData next{};
+            next.health = 8;
+            s.view.publish(s.scene, s.c.out, {}, [&] {
+                s.view.animal_hit(id, nullptr, s.scene.time(), false, 27, {}, s.c.out, staged);
+            }, clock == Clock::final_step);
+            const auto damage = s.c.wire.damage_event(3, 27);
+            std::vector<Bytes> expected;
+            if (clock != Clock::final_step) {
+                s.both({damage});
+                s.view.publish(s.scene, s.c.out);
+                s.both({});
+                if (clock == Clock::rejoin) {
+                    // Distance can release and then reuse the same entity
+                    // number before the next simulation turn.
+                    s.view.move(b, camera(14.5, 5));
+                    s.view.publish(s.scene, s.c.out);
+                    require(s.c.take(a).empty() && s.c.take(b) == std::vector<Bytes>{s.c.wire.remove_entities({3})},
+                            "only the witness leaves");
+                    s.view.move(b, camera(2.5, 5));
+                    s.view.publish(s.scene, s.c.out);
+                    const auto initial = s.c.take(b);
+                    const auto live = protocol::Writer().varint(cow.later ? 0x5c : 0x5d).varint(3)
+                        .u8(5).u8(8).u8(1).u8(9).u8(3).f32(8).u8(12).u8(1).u8(1).u8(15).u8(0).u8(1).u8(255).take();
+                    require(s.c.take(a).empty() && initial.size() == 5 && initial[2] == live,
+                            "re-entry includes the updated health without old hits");
+                }
+                if (clock == Clock::running || clock == Clock::rejoin) {
+                    s.scene.changed({});
+                    body.velocity = {};
+                }
+                s.view.publish(s.scene, s.c.out, {}, {}, clock == Clock::stop);
+            } else expected.push_back(damage);
+            if (!cow.later) expected.push_back(v1);
+            expected.push_back(s.c.wire.player_data(3, next));
+            expected.push_back(v1);
+            if (clock == Clock::rejoin)
+                require(s.c.take(a) == expected && s.c.take(b).empty(), "only the continuous observer receives the change");
+            else s.both(expected);
+            s.view.publish(s.scene, s.c.out, {}, {}, true);
+            s.both({});
+        }
+    }
+}
+
+CIRCUIT_TEST("animal arrow motion precedes first particles and healing but only if it changed") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto cow = animal_packets(bundle)[1];
+        for (bool regeneration : {false, true}) {
+            AnimalView s(bundle);
+            const EntityView::Target id{world, first};
+            auto& body = s.scene.entities.emplace_back(cow.animal(0));
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both(cow.appearance(body, 3, false));
+            TraceRecord shot{};
+            shot.kind = TraceKind::player_arrow_source;
+            shot.c = 42;
+            std::size_t staged{};
+            body.velocity = {0, 0, 0.4};
+            body.animal().injury = {1, 10, 0, false, 1};
+            if (regeneration) require(body.set_animal_effects({{9, {{0, 112}}}}), "arrow grants regeneration");
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out, {}, [&] {
+                s.view.animal_hit(id, &shot, s.scene.time(), false, 0, {}, s.c.out, staged);
+            }, true);
+            const auto v0 = s.c.wire.entity_motion(3, body.velocity);
+            server::Wire::PlayerData first_hit{};
+            first_hit.health = 9;
+            first_hit.arrows = 1;
+            s.both({s.c.wire.damage_event(3, 0), v0, s.c.wire.player_data(3, first_hit), v0});
+
+            if (!cow.later) body.velocity.z *= 0.98;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out, {}, {}, true);
+            std::vector<Bytes> expected;
+            if (!cow.later) expected.push_back(s.c.wire.entity_motion(3, {0, 0, 3136. / 8000}));
+            if (regeneration) {
+                server::Wire::PlayerData effects{};
+                effects.particles.emplace().push_back({"entity_effect", 0xffcd5cab});
+                expected.push_back(s.c.wire.player_data(3, effects));
+            }
+            s.both(expected);
+            s.view.publish(s.scene, s.c.out, {}, {}, true);
+            s.both({});
+            if (!regeneration) continue;
+
+            s.scene.tick += 11;
+            s.scene.changed({first});
+            if (!cow.later) for (int n = 0; n < 12; ++n) body.velocity.z *= 0.98;
+            body.animal().injury = {};
+            body.animal().injury.recovered = true;
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+            s.scene.changed({});
+            s.view.publish(s.scene, s.c.out);
+            expected.clear();
+            if (!cow.later) expected.push_back(s.c.wire.entity_motion(3, {0, 0, 2460. / 8000}));
+            server::Wire::PlayerData heal{};
+            heal.health = 10;
+            expected.push_back(s.c.wire.player_data(3, heal));
+            s.both(expected);
+        }
+    }
+}
+
+CIRCUIT_TEST("animal arrow notifications are inactive under old rules and the historical view") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        for (bool historical : {false, true}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(version, historical ? portal_rules : player_rules);
+            AnimalView s(bundle, historical ? view::ChunkProjection::first_generation : view::ChunkProjection::current);
+            auto cow = animal_packets(bundle)[1];
+            auto& body = s.scene.entities.emplace_back(cow.animal(0));
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both(cow.appearance(body, 3, false));
+            std::size_t staged{};
+            TraceRecord shot{};
+            shot.kind = TraceKind::player_arrow_source;
+            shot.c = 42;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out, {}, [&] {
+                s.view.animal_hit({world, first}, &shot, s.scene.time(), false, 0, {}, s.c.out, staged);
+            });
+            s.both({});
+            require(!staged, "the older view never allocates an injury notification");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal melee health preserves fractional changes and positive remainders in both registry layouts") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        auto cow = animal_packets(bundle)[1];
+        AnimalView s(bundle);
+        auto& body = s.scene.entities.emplace_back(cow.animal(0));
+        const auto publish = [&] {
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+        };
+        // Two frozen weak hits measured separately. They share one integer
+        // damage code, so the health field must drive the comparison.
+        constexpr float punch = 9.792F, sword = 8.79232F;
+        require(body.set_animal_health(punch, .208F), "fractional health at subscription");
+        const auto original = body.animal().injury.damage;
+        publish();
+        cow.health = punch;
+        s.both(cow.appearance(body, 3, false));
+        const auto metadata = [&](float value) {
+            server::Wire::PlayerData data{};
+            data.health = value;
+            if (!value) data.pose = 7;
+            return s.c.wire.player_data(3, data);
+        };
+        const auto stopped = s.c.wire.entity_motion(3, {});
+        require(body.set_animal_health(sword, 1.20768F) && body.animal().injury.damage == original,
+                "different values in one injury code");
+        publish();
+        s.both({stopped, metadata(sword), stopped});
+        publish();
+        s.both({});
+        require(body.set_animal_health(punch, .208F), "fractional recovery");
+        publish();
+        s.both({metadata(punch)});
+
+        const auto remaining = std::numeric_limits<float>::min();
+        require(body.set_animal_health(remaining, 10), "positive residual health");
+        publish();
+        s.both({stopped, metadata(remaining), stopped});
+        require(body.set_animal_health(0, 10), "only zero is lethal");
+        publish();
+        s.both({stopped, metadata(0), stopped});
+    }
+}
+
+CIRCUIT_TEST("animal melee flushes the first movement at a clock stop and retires delayed observations") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto cow = animal_packets(bundle)[1];
+        for (bool active : {false, true}) for (bool stop : {false, true}) {
+            AnimalView s(bundle);
+            auto& body = s.scene.entities.emplace_back(cow.animal(0));
+            if (active) {
+                body.animal().timers.no_ai = false;
+                body.animal().activity.origin = animal::CowOrigin::controlled;
+            }
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a).size() == 5 && s.c.take(b).size() == 5, "both watch the original body");
+
+            TraceRecord attack{};
+            attack.kind = TraceKind::player_attack;
+            const Vec3 impulse{0, 0, .4F};
+            body.velocity = impulse;
+            if (active) {
+                body.position.z += impulse.z;
+                body.velocity.z *= .91F;
+            } else if (!cow.later) body.velocity.z *= .98;
+            body.animal().injury.damage = 1;
+            body.animal().injury.arrow_damage = 1;
+            std::size_t staged{};
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out, {}, [&] {
+                s.view.animal_hit({world, first}, &attack, s.scene.time(), false, 34, {}, s.c.out, staged, impulse);
+            }, stop);
+            auto health = server::Wire::PlayerData{};
+            health.health = 9;
+            const auto v = s.c.wire.entity_motion(3, impulse);
+            std::vector<Bytes> hit{s.c.wire.damage_event(3, 34), v, s.c.wire.player_data(3, health), v};
+            std::vector<Bytes> step;
+            if (active || !cow.later) step.push_back(protocol::Writer().varint(cow.later ? 0x5e : 0x5f).varint(3)
+                .i16(0).i16(0).i16(active ? 2912 : 3136).take());
+            if (active) step.push_back(protocol::Writer().varint(cow.later ? 0x2e : 0x2f).varint(3)
+                .i16(0).i16(0).i16(1638).boolean(false).take());
+            if (stop) hit.insert(hit.end(), step.begin(), step.end());
+            s.both(hit);
+            s.scene.feed.entities.clear();
+            s.view.move(b, camera(512.5, 1));
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a).empty() && !s.c.take(b).empty(), "a camera change does not advance the tracker");
+            s.view.move(b, camera(2.5, 5));
+            s.view.publish(s.scene, s.c.out);
+            const auto back = s.c.take(b);
+            const auto number = s.view.network_id(b, {world, first}).value();
+            const auto spawn = s.c.wire.spawn_entity(number, {saved.high, saved.low}, 28, body.position,
+                                                     0, 0, 0, 0, body.velocity);
+            require(s.c.take(a).empty() && std::ranges::count(back, spawn) == 1,
+                    "the returning viewer starts at the current feet and velocity");
+            s.scene.changed({});
+            s.view.publish(s.scene, s.c.out);
+            require(s.c.take(a) == (stop ? std::vector<Bytes>{} : step) && s.c.take(b).empty(),
+                    "no older displacement reaches the returning observer");
+            s.scene.changed({});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+            if (!active) continue;
+
+            // A change of ground state requires the full position and
+            // velocity, even if the final relative delta would fit.
+            body.velocity = {};
+            body.on_ground = true;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out, {}, {}, true);
+            const auto landed = protocol::Writer().varint(cow.later ? 0x1f : 0x20).varint(3)
+                .f64(2.5).f64(-60).f64(1.5 + double(.4F)).f64(0).f64(0).f64(0)
+                .f32(0).f32(0).boolean(true).take();
+            s.both({s.c.wire.entity_motion(3, {}), landed});
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out, {}, {}, true);
+            s.both({});
+        }
     }
 }

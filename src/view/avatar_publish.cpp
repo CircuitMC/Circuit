@@ -3,6 +3,7 @@
 #include "sessions.hpp"
 #include "player_level.hpp"
 #include "../server/server_data.hpp"
+#include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
@@ -41,8 +42,14 @@ Data describe(const Sessions::Player& p, const PlayerAvatar& avatar, const Avata
     data.air = life.air;
     data.frozen = life.frozen_ticks;
     data.health = life.health;
+    data.arrows = view.data.arrows;
     data.absorption = life.absorption;
     data.pose = p.sneaking && avatar.game_mode != 3 && !view.flying ? 5 : 0;
+    data.sleeping_at.emplace();
+    if (const auto& head = avatar.sleeping_at) {
+        data.pose = 2;
+        data.sleeping_at->emplace(head->x, head->y, head->z);
+    }
     data.skin_parts = p.skin_parts;
     data.main_hand = p.main_hand;
     // Releasing clears the use bit, preserving which hand was active.
@@ -54,6 +61,7 @@ Data initial() {
     Data data{};
     data.flags = data.skin_parts = data.living = 0;
     data.pose = data.frozen = 0;
+    data.sleeping_at.emplace();
     data.main_hand = 1;
     data.air = damage::max_air;
     data.particles.emplace();
@@ -73,6 +81,7 @@ std::optional<Data> difference(const Data& before, Data now, bool repeat_particl
     visit(&Data::main_hand);
     visit(&Data::living);
     visit(&Data::pose);
+    visit(&Data::sleeping_at);
     visit(&Data::frozen);
     visit(&Data::air);
     if (repeat_particles && now.particles && !now.particles->empty()) changed = true;
@@ -80,6 +89,7 @@ std::optional<Data> difference(const Data& before, Data now, bool repeat_particl
     visit(&Data::ambient);
     visit(&Data::absorption);
     visit(&Data::health);
+    visit(&Data::arrows);
     if (changed) return now;
     return std::nullopt;
 }
@@ -258,11 +268,22 @@ void Sessions::avatar_finish(Player& p, net::Outbox& out) {
     }
     a.observed.clear();
     a.fresh = a.new_body = false;
+    // The pearl's motion follows its vitals and metadata in this publication.
+    if (std::exchange(a.pearl_velocity, false)) {
+        a.hurt_velocity = true;
+        a.impact_y = -0.0784;
+    }
     if (!a.impulse && a.hurt_velocity) avatar_velocity(p, out);
+    // Player turns continue while the world is paused.
+    if (a.data.arrows) {
+        if (!a.arrow_delay) a.arrow_delay = AvatarView::arrow_lifetime(*a.data.arrows);
+        else embedded(p, out);
+    }
 }
 
 void Sessions::avatar_velocity(Player& p, net::Outbox& out) {
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
+    if (a.arrow_hit && !a.impulse && !a.hurt_velocity) return embedded(p, out);
     if (a.impulse || a.hurt_velocity) {
         const auto v = a.impulse.value_or(Vec3{0, a.impact_y, 0});
         const auto dx = v.x - a.told_velocity.x, dy = v.y - a.told_velocity.y, dz = v.z - a.told_velocity.z;
@@ -277,6 +298,7 @@ void Sessions::avatar_velocity(Player& p, net::Outbox& out) {
             nearby();
             a.told_velocity = v;
         }
+        if (a.arrow_hit) embedded(p, out);
         if (a.hurt_velocity) {
             out.send(p.id, motion);
             nearby();
@@ -291,7 +313,8 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     auto& a = AvatarView::of(client.avatar);
     const auto& avatar = *inventory.avatar;
     const auto& life = avatar.living;
-    const bool respawn = a.previous && a.previous->living.dead && !life.dead;
+    const bool credits = a.previous && a.previous->awaiting_credits;
+    const bool respawn = a.previous && (a.previous->living.dead || credits) && !life.dead;
     const bool fresh = !a.previous || respawn;
     const auto viewers = [&](auto send) {
         if (const auto it = followers_.find(p.id); it != followers_.end())
@@ -314,6 +337,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         out.send(p.id, wire_.set_health(old.living.health, old.food, old.saturation));
     }
     if (respawn) {
+        if (a.previous->respawn && !avatar.respawn) out.send(p.id, wire_.game_event(0, 0));
         const auto spawn = a.spawn;
         auto known = std::move(a.known);
         a = AvatarView{};
@@ -329,7 +353,9 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         client.motion.reset();
         p.yaw = p.pitch = 0;
         out.send(p.id, wire_.player_abilities(avatar.game_mode == 1 ? 0x0d : avatar.game_mode == 3 ? 7 : 0, 0.05f, 0.1f));
-        out.send(p.id, wire_.respawn(player_level(bundle_, config_, dimension_type_, p, &avatar)));
+        auto j = player_level(bundle_, config_, dimension_type_, p, &avatar);
+        if (credits) j.keep_data = 1;
+        out.send(p.id, wire_.respawn(j));
     }
     a.fresh = fresh;
     a.new_body = respawn;
@@ -338,8 +364,9 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         a.hurt_velocity = true;
         if (client.correction || client.awaiting_resume) a.impact_y = 0;
     }
-    a.respawning = false;
-    if (life.dead) a.use.reset();
+    if (!a.waiting_for_spawn) a.respawning = false;
+    if (life.dead || (a.use && a.use->stack.item == items::bow && (avatar.game_mode == 3 || avatar.sleeping_at ||
+        inventory.slots[a.use->slot].item != items::bow))) a.use.reset();
     if (a.shield_wait && !--a.shield_wait) out.send(p.id, wire_.cooldown("minecraft:shield", 0));
     if (a.fruit_wait && !--a.fruit_wait) out.send(p.id, wire_.cooldown("minecraft:chorus_fruit", 0));
     if (const auto fruit = std::exchange(a.fruit, std::nullopt); fruit && !life.dead) {
@@ -369,7 +396,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         static const auto poison = effects::id("poison"), regeneration = effects::id("regeneration"), decay = effects::id("wither");
         periodic_food |= id == poison || id == regeneration || id == decay;
     };
-    if (a.use && !a.use->shield) {
+    if (a.use && !a.use->shield && a.use->stack.item != items::bow) {
         auto& use = *a.use;
         const auto* c = food::of(use.stack.item);
         if (std::exchange(a.played_use, false)) sound(eating(*c), false, 0.5f);
@@ -440,10 +467,10 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         admit(CloseContainer{key, eye, {}, true, client.window ? std::optional{client.window->pos} : std::nullopt}, {p.id});
         client.window.reset();
     }
-    const auto cause = [](std::uint64_t flags) { return static_cast<Harm>(flags & 255); };
+    const auto cause = [](const auto& injury) { return static_cast<Harm>(injury.flags & 255); };
     const bool completing = periodic_food && !instant_food && !tick.attacked && !life.dead &&
-                            std::ranges::all_of(tick.injuries, [&](auto flags) {
-                                return cause(flags) == Harm::magic || cause(flags) == Harm::wither;
+                            std::ranges::all_of(tick.injuries, [&](const auto& injury) {
+                                return cause(injury) == Harm::magic || cause(injury) == Harm::wither;
                             });
     if (completing && previous.health != life.health) a.completion_health = previous.health;
     // The last negative air value precedes bubbles and a drowning hit.
@@ -462,17 +489,17 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     // starvation observes the final hunger effect removal. A death still
     // publishes its cause before the death notice and command feedback.
     const bool after_metadata = after_air ||
-        (!died && !tick.injuries.empty() && std::ranges::all_of(tick.injuries, [&](auto flags) {
-            return cause(flags) == Harm::hot_floor || cause(flags) == Harm::starve;
+        (!died && !tick.injuries.empty() && std::ranges::all_of(tick.injuries, [&](const auto& injury) {
+            return cause(injury) == Harm::hot_floor || cause(injury) == Harm::starve;
         }));
     bool early_lava = false;
-    for (const auto flags : tick.injuries) {
-        early_lava |= cause(flags) == Harm::lava && bundle_.protocol < 772;
-        if (completing) a.events.injuries.push_back(flags);
-        else if (!after_metadata) avatar_damage(p, avatar.position, flags, out);
+    for (const auto& injury : tick.injuries) {
+        early_lava |= cause(injury) == Harm::lava && bundle_.protocol < 772;
+        if (completing) a.events.injuries.push_back(injury);
+        else if (!after_metadata) avatar_damage(p, avatar.position, injury.flags, injury.cell, out);
     }
     if (died && !tick.lethal) avatar_death(p, Harm::kill, false, nullptr, out);
-    if (previous.fire_ticks > 1 && life.fire_ticks <= 0 && !life.dead && avatar.game_mode == 0) {
+    if (previous.fire_ticks > 1 && life.fire_ticks <= 0 && !life.dead && survival_like(avatar.game_mode)) {
         auto audience = nearby(avatar.position, 16, p.dimension);
         if (bundle_.protocol < 772) std::erase(audience, p.id);
         out.send(audience, out.share(wire_.player_sound(Sound::extinguish_fire, avatar.position, 0.7f, 1.6f,
@@ -506,7 +533,16 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     if (tick.sprint_hit) client.sprinting = false;
     const bool shown_sprint = a.effects_before_attack ? (a.data.flags.value_or(0) & 8) != 0 : client.sprinting;
     auto data = describe(p, fresh ? avatar : *a.previous, a, shown_sprint);
-    if (avatar.game_mode != 3 && !a.flying && !life.dead) {
+    if (avatar.sleeping_at) {
+        const auto head = *avatar.sleeping_at;
+        data.pose = 2;
+        data.sleeping_at.emplace().emplace(head.x, head.y, head.z);
+        a.forced_pose = 0;
+    } else if (!fresh && a.previous->sleeping_at) {
+        data.pose = 0;
+        data.sleeping_at.emplace();
+        a.forced_pose = 0;
+    } else if (avatar.game_mode != 3 && !a.flying && !life.dead) {
         // A low ceiling detected during this tick changes the next
         // entity update. A shift input can change the pose immediately.
         if (a.forced_pose) data.pose = a.forced_pose;
@@ -529,6 +565,10 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         data.ambient = false;
     }
     const bool repeat = std::exchange(a.repeat_particles, !fresh && (periodic || !changes.empty()));
+    if (bundle_.rules->id == portal_rules && a.released && !a.fruit) {
+        if (a.use || fresh) a.released.reset();
+        else data.living = a.released;
+    }
     // Releasing use comes after vitals and before inventory slots.
     if (!fresh && data.living != a.data.living && !(data.living.value_or(0) & 1))
         a.released = a.data.living = data.living;
@@ -540,7 +580,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
     a.data = std::move(data);
     if (after_air) bubbles();
     if (after_metadata)
-        for (const auto flags : tick.injuries) avatar_damage(p, avatar.position, flags, out);
+        for (const auto& injury : tick.injuries) avatar_damage(p, avatar.position, injury.flags, injury.cell, out);
 
     equip slots;
     const ItemStack hidden{};
@@ -560,7 +600,8 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             // Show wear after the strike. Re-evaluate unchanged item
             // modifiers on the following tick, after sprint ends.
             a.worn_slots |= 1u << i;
-            if (item.empty() && !life.dead) {
+            const bool ordered_break = i == 0 && (tick.melee_breaks & (1u << avatar.held));
+            if (item.empty() && !life.dead && !ordered_break) {
                 const auto event = static_cast<std::int8_t>(47 + (i < 2 ? i : 7 - i));
                 out.send(p.id, wire_.entity_event(p.number, event));
                 viewers([&](auto id, int n) { out.send(id, wire_.entity_event(n, event)); });

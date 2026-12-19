@@ -258,7 +258,8 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "motd") motd = value;
     else if (key == "hide-online-players") hide_online_players = choice(value, {"false", "true"}) == 1;
     else if (key == "online-mode") offline = choice(value, {"true", "false"}) == 1;
-    else if (key == "game-mode") game_mode = choice(value, {"survival", "creative"});
+    else if (key == "force-game-mode") force_game_mode = choice(value, {"false", "true"}) == 1;
+    else if (key == "game-mode") game_mode = choice(value, {"survival", "creative", "adventure", "spectator"});
     else if (key == "difficulty") difficulty = choice(value, {"peaceful", "easy", "normal", "hard"});
     else if (key == "max-players") players = number(value, 1, 10000);
     else if (key == "max-connections") connections = number<std::size_t>(value, 1, 100000);
@@ -270,6 +271,10 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "login-timeout") login_timeout = number(value, 1, 600);
     else if (key == "keep-alive-timeout") keep_alive_timeout = number(value, 1, 600);
     else if (key == "world-directory") world = value;
+    else if (key == "experimental-passive-spawning") {
+        if (passive_spawning) throw std::invalid_argument("duplicate experimental-passive-spawning");
+        passive_spawning = choice(value, {"false", "true"}) == 1;
+    }
     else if (key == "omit-pristine-columns") omit_pristine_columns = choice(value, {"false", "true"}) == 1;
     else if (key == "autosave-ticks") autosave = number(value, 20, 1728000);
     else if (key == "log-sync-ticks") sync = number(value, 1, 1200);
@@ -313,6 +318,14 @@ const contracts::VersionBundle& Config::bundle() const {
         throw std::invalid_argument("allow-local-commands requires offline login and a loopback address");
     if (player_rules && !entity_namespace) throw std::invalid_argument("--player-rules requires --entity-namespace");
     if (use_v15 && !player_rules) throw std::invalid_argument("v15 requires player rules");
+    if (force_game_mode && !use_v15) throw std::invalid_argument("force-game-mode requires --player-rules=v15");
+    if (game_mode > 3) throw std::invalid_argument("unknown game mode");
+    if (game_mode == 3 && !use_v15)
+        throw std::invalid_argument("spectator requires --player-rules=v15");
+    if (game_mode == 2 && !use_v15) throw std::invalid_argument("adventure requires --player-rules=v15");
+    if (passive_spawning.value_or(false) && (!use_v15 || flat_biome != "minecraft:plains" || flat_features ||
+            void_preset || !density_preset.empty() || !builtin_pack.empty() || !packs.packs.empty()))
+        throw std::invalid_argument("experimental-passive-spawning requires plain v15 terrain without custom packs");
     const auto rules_id = use_v15 ? contracts::portal_rules :
                           player_rules ? contracts::player_rules : contracts::identity_rules;
     const auto selected = entity_namespace ? contracts::BundleRegistry::select_for_replay(version, rules_id)

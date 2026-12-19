@@ -50,7 +50,11 @@ void serve(const Config& config, bool read_console) {
     world.start();
     auto& engine = world.engine();
     const auto menu = config.allow_local_commands
-        ? view::operator_menu(bundle, config.difficulty, config.player_rules) : view::OperatorMenu{};
+        ? view::operator_menu(bundle, config.difficulty, config.player_rules, true,
+            {.effects = true, .spawnpoint = true,
+             .recipes = listener.data && listener.data->game && listener.data->recipe_book, .spectate = true, .attributes = true, .items = true,
+             .clear = true, .default_mode = true, .give = true, .block_source = true, .block_target = true, .data = true, .player_data = true})
+        : view::OperatorMenu{};
     Sessions::Config options{
         .max_players = config.players,
         .view_distance = config.view,
@@ -79,6 +83,7 @@ void serve(const Config& config, bool read_console) {
         .motd = config.motd,
         .spawn_angle = world.spawn_angle(),
         .command_help = menu.help,
+        .force_game_mode = config.force_game_mode,
     };
     if (read_console) options.console_reply = [](std::string_view text) { std::cout << text << std::endl; };
     Sessions sessions(bundle, std::move(options), world.commands());
@@ -118,7 +123,7 @@ void serve(const Config& config, bool read_console) {
               << " tick " << engine.time() << std::endl;
     bool delayed_save = false;
     const auto checkpoint = [&] {
-        world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.save_forced_chunks());
+        world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.forced_chunk_saves());
     };
     Console console(read_console ? STDIN_FILENO : -1);
     TickControl control;
@@ -301,7 +306,7 @@ void serve(const Config& config, bool read_console) {
                 checkpoint();
                 delayed_save = false;
                 std::cout << "Saved at tick " << engine.time() << std::endl;
-            } else world.save_if_due(sessions.next_ticket(), sessions.save_forced_chunks());
+            } else world.save_if_due(sessions.next_ticket(), sessions.forced_chunk_saves());
         } else if (control.frozen()) {
             if (auto group = world.apply_frozen(sessions.next_ticket()))
                 sessions.commit_prefix(group->admitted, group->receipt);
@@ -341,7 +346,7 @@ void serve(const Config& config, bool read_console) {
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     publish_listing();
     if (world.pending_commands()) advance();
-    world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.save_forced_chunks());
+    world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.forced_chunk_saves());
     std::cout << "Stopped at tick " << engine.time() << std::endl;
 }
 

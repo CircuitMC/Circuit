@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../../app/world.hpp"
+#include "../../../src/server/arrow_effects.hpp"
+#include "../../../src/storage/columns.hpp"
 #include "../../support/check.hpp"
 #include "../../support/density_pack.hpp"
 #include "../../support/scenario.hpp"
@@ -995,6 +997,58 @@ CIRCUIT_TEST("layer metadata is bounded and cannot silently replace a legacy flo
     }
 }
 
+CIRCUIT_TEST("the saved force-load selection is independent in each dimension and never replaces the live journal") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool clean : {false, true}) {
+        Temp temp;
+        auto c = app::parse_config("allow-local-commands=true\nonline-mode=false\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+        c.version = game;
+        c.set("entity-namespace", ns);
+        c.set("player-rules", "v15");
+        c.world = temp.path;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        const auto nether = DimensionId::the_nether;
+        WorldDump running;
+        Ticket original;
+        {
+            World w(c, data, World::Open::play);
+            std::uint32_t next = 1000;
+            for (auto d : level_order) w.commands().admit(ticket(next++, {}, 0), d).value();
+            w.advance();
+            w.save(next);
+            const auto first = w.engine().dump();
+            require(first.tickets.size() == 3 && first.tickets.at(1).dimension == nether, "one mark per dimension");
+            original = first.tickets.at(1);
+
+            // The last add changed only the Nether list. The other two
+            // worlds ended with a duplicate, which affects 1.21.4 only.
+            for (auto d : level_order) w.commands().admit(ticket(next++, {1, 0}, 0), d).value();
+            w.commands().admit(ticket(next++, {2, 0}, 0), nether).value();
+            w.advance();
+            w.save(next, World::SavePoint::checkpoint, {false, true, false});
+            for (const auto& mark : first.tickets) w.commands().admit(RemoveTicket{mark.id}, mark.dimension).value();
+            w.advance();
+            running = w.engine().dump();
+            require(running.tickets.size() == 4 && next == 1007, "all live removals committed");
+            // The last removal changed both outer lists but was repeated
+            // in the Nether. The selected Nether list must include column 2.
+            if (clean) w.save(next, World::SavePoint::shutdown, {true, false, true});
+            require(w.engine().dump() == running, "the simulation does not inherit a shutdown projection");
+        }
+        auto expected = running;
+        const bool rollback = clean && c.bundle().data_version == 4189;
+        if (rollback) expected.tickets.insert(expected.tickets.begin(), original);
+        {
+            World read(c, data, World::Open::existing);
+            require(read.engine().dump() == expected && read.next_ticket() == 1007,
+                    "only a clean stop can restore the previously saved Nether list");
+        }
+        if (rollback) damage_latest_generation(c.world);
+        World restored(c, data, World::Open::play);
+        require(restored.session_state().tickets == expected.tickets && restored.next_ticket() == 1007,
+                "the fallback and the next startup expose the selected marks");
+    }
+}
+
 CIRCUIT_TEST("forceload clean stop keeps the previous marks without rewinding the journal or ticket IDs") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Temp temp;
@@ -1212,6 +1266,53 @@ bool refuses_start(F&& action) {
     catch (const std::runtime_error&) { return true; }
     catch (const std::invalid_argument&) { return true; }
     return false;
+}
+
+CIRCUIT_TEST("adventure configuration and the active mode survive journal replay and column fallback") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config("game-mode=adventure\nfloor-y=0\nseed=41\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        c.version = id;
+        c.world = temp.path / "world";
+        c.set("entity-namespace", ns);
+        require(refuses_start([&] { (void)c.bundle(); }), "legacy world");
+        c.set("player-rules", "true");
+        require(refuses_start([&] { (void)c.bundle(); }), "v14 world");
+        c.set("player-rules", "v15");
+        const auto& bundle = c.bundle();
+        require(c.game_mode == 2 && bundle.rules->id == portal_rules, "later option selects the rules");
+        const auto data = server::load_server_data(bundle, {}).value();
+        constexpr PlayerKey alex{4, 2};
+        WorldDump expected;
+        {
+            World world(c, data, World::Open::play);
+            world.commands().admit(PlayerPresence{alex, {.5, 1., .5}}).value();
+            world.commands().admit(PlayerMode{alex, 0}).value();
+            world.advance();
+            world.save(1100);
+            world.commands().admit(PlayerMode{alex, 2, true}).value();
+            world.advance();
+            expected = world.engine().dump();
+            require(world.engine().player(alex)->avatar->game_mode == 2, "live switch");
+        }
+        {
+            World replay(c, data, World::Open::existing);
+            require(replay.engine().dump() == expected, "tag 82 recovered on the old snapshot");
+        }
+        {
+            World resumed(c, data, World::Open::play);
+            require(resumed.engine().player(alex)->avatar->game_mode == 2, "disconnect retains mode");
+            resumed.save(1101);
+            expected = resumed.engine().dump();
+        }
+        {
+            World cold(c, data, World::Open::existing);
+            require(cold.engine().dump() == expected, "marked generation");
+        }
+        damage_latest_generation(c.world);
+        World fallback(c, data, World::Open::existing);
+        require(fallback.engine().dump() == expected, "older generation plus journal");
+    }
 }
 
 CIRCUIT_TEST("empty void terrain survives startup, replay, Anvil and later column generation without a floor") {
@@ -2556,6 +2657,202 @@ CIRCUIT_TEST("Anvil conversion omits reproducible flat columns immediately and k
         }
     }
 }
+
+CIRCUIT_TEST("empty secondary columns survive disk recovery, a local edit and disabling omission") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\nomit-pristine-columns=true\n");
+        c.version = game;
+        c.world = temp.path;
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        constexpr auto lower = DimensionId::the_nether;
+        constexpr auto end = DimensionId::the_end;
+        constexpr BlockPos cell{-17, 63, 31};
+        WorldDump expected;
+        {
+            World w(c, data, World::Open::play);
+            for (auto [id, dim] : {std::pair{1001u, level}, {1002u, lower}, {1003u, end}})
+                w.commands().admit(AddTicket{id, chunk_of(cell), 0, TicketType::unknown, 33}, dim).value();
+            w.advance();
+            require(w.engine().block(lower, cell) == blocks::air() && w.engine().block(end, cell) == blocks::air(),
+                    "both empty dimensions are loaded at matching coordinates");
+            w.save(1004);
+            require(terrain_files(c) == 0, "the shared floor and empty columns need no files");
+            w.commands().admit(place(cell, blocks::glass()), lower).value();
+            w.advance();
+            w.save(1004);
+            require(terrain_files(c) == 1 && w.engine().block(lower, cell) == blocks::glass() &&
+                    w.engine().block(end, cell) == blocks::air(), "only the edited Nether column owns a payload");
+            expected = w.engine().dump();
+        }
+        damage_latest_generation(c.world);
+        c.omit_pristine_columns = false;
+        {
+            World w(c, data, World::Open::play);
+            require(w.engine().dump() == expected, "replay the dimension-specific edit on the compact fallback");
+            std::size_t columns{};
+            for (const auto& dimension : expected.levels) columns += dimension.chunks.size();
+            w.save(1004);
+            require(columns >= 3 && terrain_files(c) == columns, "switch back to one file per coordinate and dimension");
+        }
+    }
+}
+
+CIRCUIT_TEST("a world default mode survives recovery and the next startup reasserts configuration") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config("game-mode=spectator\nfloor-y=0\nseed=41\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        c.version = id;
+        c.world = temp.path / "world";
+        c.set("entity-namespace", ns);
+        require(refuses_start([&] { (void)c.bundle(); }), "pre-v15 spectator start");
+        c.set("player-rules", "v15");
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        constexpr PlayerKey alex{4, 2};
+        WorldDump expected;
+        {
+            World world(c, data, World::Open::play);
+            world.commands().admit(PlayerPresence{alex, {.5, 1., .5}}).value();
+            world.commands().admit(PlayerMode{alex, 0}).value();
+            world.advance();
+            world.save(1100);
+            world.commands().admit(SetDefaultGameMode{2}).value();
+            world.advance();
+            expected = world.engine().dump();
+            require(expected.default_game_mode == 2 && world.engine().player(alex)->avatar->game_mode == 0, "live override");
+        }
+        {
+            World replay(c, data, World::Open::existing);
+            require(replay.engine().dump() == expected && replay.engine().globals().default_game_mode == 2, "journal only");
+        }
+        {
+            World world(c, data, World::Open::play);
+            // The join path can see the pending write before this first tick.
+            world.advance();
+            require(world.engine().globals().default_game_mode == 3 &&
+                    world.engine().player(alex)->avatar->game_mode == 0, "startup changes the default only");
+            world.save(1101);
+            expected = world.engine().dump();
+        }
+        {
+            World replay(c, data, World::Open::existing);
+            require(replay.engine().dump() == expected, "new header after startup");
+        }
+        damage_latest_generation(c.world);
+        World fallback(c, data, World::Open::existing);
+        require(fallback.engine().dump() == expected, "fallback retains the configured override");
+    }
+}
+
+CIRCUIT_TEST("cold snowballs reject a version change and malformed components before publication") {
+    for (const auto* release : {"java-1.21.4", "java-1.21.8"}) for (const bool broken : {false, true}) {
+        Temp temp;
+        auto config = app::parse_config("floor-y=0\nseed=41\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        config.version = release;
+        config.world = temp.path / "world";
+        config.set("entity-namespace", ns);
+        config.set("player-rules", "v15");
+        const auto& bundle = config.bundle();
+        const auto data = server::load_server_data(bundle, {}).value();
+        {
+            World initial(config, data, World::Open::play);
+            initial.commands().admit(ticket(1000, {}, 0)).value();
+            initial.advance();
+            initial.save(1001);
+        }
+        storage::PosixFilesystem fs;
+        WorldDump expected;
+        {
+            storage::WorldDirectory dir(fs, config.world, release, std::string(bundle.rules->id), config.entity_namespace);
+            auto snapshot = dir.recover().value().value().checkpoint;
+            auto& state = snapshot.state;
+            auto& ball = state.level(level).entities.emplace_back(EntityKind::snowball);
+            ball.assign_spawn_id({state.next_entity_id++});
+            ball.uuid = {70, 81};
+            ball.position = {4.5, 3, 4.5};
+            ball.velocity = {0, 0, 1.5};
+            ball.last_tick = state.time;
+            const auto patch = ComponentPatch::make(bundle.protocol,
+                {{0, broken ? std::vector{std::byte{10}} : std::vector{std::byte{10}, std::byte{0}}}}, {}, {});
+            ball.snowball().thrown = SnowballThrow{{83, 10}, 0, 0, false, {items::snowball, 1, 0, patch}};
+            expected = state;
+            dir.checkpoint_columns(std::move(snapshot)).value();
+        }
+        const auto files = [&] {
+            std::map<std::filesystem::path, std::string> hashes;
+            for (const auto& file : std::filesystem::recursive_directory_iterator(config.world))
+                if (file.is_regular_file()) hashes[file.path()] = storage::sha256_hex(fs.read_file(file.path()).value());
+            return hashes;
+        };
+        const auto before = files();
+        auto changed = config;
+        changed.version = bundle.protocol == 769 ? "java-1.21.8" : "java-1.21.4";
+        const auto other = server::load_server_data(changed.bundle(), {}).value();
+        require(refuses_start([&] { World wrong(changed, other, World::Open::play); }) && before == files(),
+                "a cross-version restart leaves each file unchanged");
+        if (broken) {
+            require(refuses_start([&] { World wrong(config, data, World::Open::play); }) && before == files(),
+                    "a truncated component fails before the checkpoint or WAL changes");
+        } else {
+            World recovered(config, data, World::Open::existing);
+            require(recovered.engine().dump() == expected, "a valid throw retains metadata and speed");
+        }
+    }
+}
+
+CIRCUIT_TEST("server recovery validates carried arrow components before accepting a world") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Temp temp;
+        auto c = app::parse_config("floor-y=0\nseed=41\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\n");
+        c.version = id;
+        c.world = temp.path / "world";
+        c.set("entity-namespace", ns);
+        c.set("player-rules", "v15");
+        const auto& bundle = c.bundle();
+        auto data = server::load_server_data(bundle, {}).value();
+        auto game = std::make_shared<GameData>();
+        const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
+        game->arrow_effects_of = [codec](const ItemStack& item) { return server::arrow_effects(*codec, item); };
+        data.game = game;
+        const ItemStack special{items::tipped_arrow, 1, 0, codec->with_potion({}, 1, {}).value()};
+        constexpr PlayerKey archer{84, 42};
+        WorldDump expected;
+        {
+            World w(c, data, World::Open::play);
+            w.commands().admit(ticket(1000, {}, 0)).value();
+            w.advance();
+            w.commands().admit(PlayerPresence{archer, {8.5, 1, 8.5}}).value();
+            w.commands().admit(PlayerMode{archer, 0}).value();
+            w.commands().admit(SetPlayerSlot{archer, 36, {items::bow, 1}}).value();
+            w.commands().admit(SetPlayerSlot{archer, 45, special}).value();
+            w.commands().admit(PlayerBow{archer, 36, 20, 0, 90, 9493}).value();
+            w.advance();
+            w.advance();
+            expected = w.engine().dump();
+            const auto& arrows = expected.overworld().entities;
+            require(arrows.size() == 1 && arrows.front().arrow().in_ground && arrows.front().arrow().shot &&
+                    arrows.front().arrow().shot->projectile == special, "a carried potion stack was saved");
+            w.save(1001);
+        }
+        storage::PosixFilesystem fs;
+        const auto manifest = fs.read_file(c.world / "manifest").value();
+        data.game.reset();
+        require(refuses_start([&] { World w(c, data, World::Open::play); }), "no decoder for a carried potion");
+        auto unsupported = std::make_shared<GameData>();
+        unsupported->arrow_effects_of = [](const ItemStack&) -> std::optional<GameData::ArrowEffects> { return {}; };
+        data.game = unsupported;
+        require(refuses_start([&] { World w(c, data, World::Open::play); }), "invalid ammunition payload");
+        unsupported->arrow_effects_of = [](const ItemStack&) -> std::optional<GameData::ArrowEffects> {
+            return GameData::ArrowEffects{{}, {}, true};
+        };
+        require(refuses_start([&] { World w(c, data, World::Open::play); }), "inconsistent pickup flag");
+        require(fs.read_file(c.world / "manifest").value() == manifest, "failed recovery did not publish a new world");
+        data.game = game;
+        World recovered(c, data, World::Open::existing);
+        require(recovered.engine().dump() == expected, "valid carried item is still readable");
+    }
+}
 } // namespace
 
 CIRCUIT_TEST("a zero-layer platform retains its generator and edits across the journal, checkpoints and Anvil") {
@@ -2655,7 +2952,7 @@ struct FlatTreeFixture {
         require(stream.good(), "write tree fixture");
     }
 
-    void make_tree(const std::string& random) {
+    void make_tree(const std::string& random, const std::string& shape = "fancy") {
         file("data/sample/worldgen/configured_feature/straight.json",
              R"({"type":"minecraft:tree","config":{
                 "force_dirt":true,"ignore_vines":true,"decorators":[],
@@ -2664,7 +2961,7 @@ struct FlatTreeFixture {
                                   "state":{"Name":"minecraft:oak_log","Properties":{"axis":"y"}}},
                 "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves",
                                      "Properties":{"distance":"7","persistent":"false","waterlogged":"false"}}},
-                "foliage_placer":{"type":"minecraft:fancy_foliage_placer","radius":2,"offset":0,"height":3},
+                "foliage_placer":{"type":"minecraft:)" + shape + R"(_foliage_placer","radius":2,"offset":0,"height":3},
                 "minimum_size":{"type":"minecraft:two_layers_feature_size","lower_size":0,"limit":1,"upper_size":1},
                 "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":5,"height_rand_b":0,"height_rand_a":)"
              + random + "}}}");
@@ -2690,6 +2987,255 @@ struct FlatTreeFixture {
         return c;
     }
 };
+
+CIRCUIT_TEST("uniform and weighted grove counts bind both the pack and a shared crown through recovery") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        FlatTreeFixture f;
+        auto c = f.config(game);
+        f.make_tree("0", "blob");
+        const auto use = [&](std::string provider) {
+            f.file("data/sample/worldgen/placed_feature/seam.json",
+                   R"({"feature":"sample:straight","placement":[{"type":"minecraft:count","count":)" + provider +
+                   R"(},{"type":"minecraft:in_square"},{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
+        };
+        const auto pool = [](std::string entries) {
+            return R"({"type":"minecraft:weighted_list","distribution":[)" + entries + "]}";
+        };
+        for (auto entries : {"", "null", R"({"data":0,"weight":0})", R"({"data":1,"weight":-1})",
+                             R"({"data":1,"weight":1.5})", R"({"data":257,"weight":1})",
+                             R"({"data":1,"weight":2147483647},{"data":0,"weight":1})",
+                             R"({"data":1,"weight":1,"extra":1})", R"({"data":{},"weight":1})"}) {
+            use(pool(entries));
+            require(refuses_start([&] { World w(c, World::Open::play); }), "invalid weighted placement");
+        }
+        for (auto bad : {R"({"type":"minecraft:uniform","min_inclusive":1,"max_inclusive":0})",
+                         R"({"type":"minecraft:uniform","min_inclusive":0,"max_inclusive":257})",
+                         R"({"type":"minecraft:uniform","min_inclusive":0.5,"max_inclusive":1})",
+                         R"({"type":"minecraft:uniform","min_inclusive":0,"max_inclusive":1,"extra":0})"}) {
+            use(bad);
+            require(refuses_start([&] { World w(c, World::Open::play); }), "invalid count interval");
+        }
+
+        constexpr BlockPos root{4094, -60, 7}, branch{4096, -58, 7};
+        const std::string uniform = R"({"type":"minecraft:uniform","min_inclusive":0,"max_inclusive":6})";
+        const auto weighted = pool(R"({"data":5,"weight":3},{"data":6,"weight":7})");
+        for (const auto& provider : {uniform, weighted}) {
+            c.world = f.tmp.path / (provider == uniform ? "interval" : "weighted");
+            use(provider);
+            WorldDump edited;
+            {
+                World w(c, World::Open::play);
+                w.commands().admit(AddTicket{1200, chunk_of(branch), 0, TicketType::unknown, 33}).value();
+                w.advance();
+                w.save(1201);
+                require(!state_at(w.engine().dump(), branch).is_air() && terrain_files(c) == 0,
+                        "reconstruct the neighbouring second tree without loading its root");
+                w.commands().admit(place(branch, blocks::glass())).value();
+                w.advance();
+                edited = w.engine().dump();
+            }
+            use(pool(R"({"data":6,"weight":7},{"data":5,"weight":3})"));
+            require(refuses_start([&] { World w(c, World::Open::play); }), "the maximum alone cannot identify a pool");
+            use(provider);
+            {
+                World w(c, World::Open::play);
+                require(w.engine().dump() == edited && state_at(edited, branch) == blocks::glass(),
+                        "journal applies after the deterministic baseline");
+                w.commands().admit(AddTicket{1201, chunk_of(root), 0, TicketType::unknown, 33}).value();
+                w.advance();
+                w.save(1202);
+                require(!state_at(w.engine().dump(), root).is_air() && terrain_files(c) == 2,
+                        "the fallback retains the loaded copy of the changed column");
+                storage::PosixFilesystem fs;
+                for (const auto& entry : std::filesystem::directory_iterator(c.world)) {
+                    if (!entry.path().filename().string().starts_with("col-")) continue;
+                    const auto bytes = fs.read_file(entry.path()).value();
+                    const auto body = storage::detail::decode_column(bytes, {level, chunk_of(branch)},
+                                                                     storage::detail::legacy_format);
+                    require(body && std::ranges::any_of(body->blocks, [&](const auto& block) {
+                        return block.first == branch && block.second == blocks::glass().raw();
+                    }), "both generations store the glass and neither stores the unedited source");
+                }
+                w.save(1202);
+                require(terrain_files(c) == 1, "identical checkpoints share the single modified body");
+            }
+            World reopened(c, World::Open::play);
+            require(state_at(reopened.engine().dump(), branch) == blocks::glass(), "reloading never puts the leaf back");
+        }
+    }
+}
+
+CIRCUIT_TEST("counted crowns cross a cold corner and keep one edit through journal replay and Anvil") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        FlatTreeFixture f;
+        auto c = f.config(game);
+        f.make_tree("0", "blob");
+        const auto use = [&](const std::string& prefix) {
+            f.file("data/sample/worldgen/placed_feature/seam.json",
+                   R"({"feature":"sample:straight","placement":[)" + prefix +
+                   R"(,{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
+        };
+        const auto count = [](const std::string& n) {
+            return R"({"type":"minecraft:count","count":)" + n + "}";
+        };
+        const std::string square = R"({"type":"minecraft:in_square"})";
+        for (auto bad : {"-1", "257", "0.5", "false", "{}", "\"4\""}) {
+            use(count(bad) + "," + square);
+            require(refuses_start([&] { World w(c, World::Open::play); }), "reject invalid attempt counts");
+        }
+        for (const auto& bad : {count("1"), square + "," + count("4"), count("4") + "," + count("1"),
+                                count("4") + R"(,{"type":"minecraft:rarity_filter","chance":2})"}) {
+            use(bad);
+            require(refuses_start([&] { World w(c, World::Open::play); }), "require count, square, heightmap");
+        }
+        constexpr BlockPos root{4094, -60, -1}, limb{4096, -58, 0};
+        use(count("0") + "," + square);
+        {
+            auto zero = c;
+            zero.world = f.tmp.path / "bare";
+            World w(zero, World::Open::play);
+            w.commands().admit(AddTicket{1000, chunk_of(root), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            w.save(1001);
+            require(state_at(w.engine().dump(), root).is_air() && terrain_files(zero) == 0, "no attempts");
+        }
+        use(count("4") + "," + square);
+        const auto output = f.tmp.path / "anvil";
+        WorldDump edited;
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(AddTicket{1000, chunk_of(limb), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            w.save(1001);
+            require(!state_at(w.engine().dump(), limb).is_air() && terrain_files(c) == 0,
+                    "the third attempt in a diagonal column reaches this position");
+            w.commands().admit(place(limb, blocks::glass())).value();
+            w.advance();
+            edited = w.engine().dump();
+        }
+        use(count("3") + "," + square);
+        require(refuses_start([&] { World w(c, World::Open::play); }), "reject a different count before replay");
+        use(count("4") + "," + square);
+        {
+            World w(c, World::Open::play);
+            require(w.engine().dump() == edited && state_at(edited, limb) == blocks::glass(),
+                    "rebuild the crown before recovering its edit");
+            w.save(1002);
+            require(terrain_files(c) == 1 && w.export_to(output).chunks == 1, "only the edited column exists");
+        }
+        c.world = f.tmp.path / "recovered";
+        auto data = app::load_world_data(c);
+        const auto report = app::import_from(c, *data, output, false);
+        require(report.seed == 41 && terrain_files(c) == 1, "preserve the seed and the changed column");
+        World w(c, World::Open::play);
+        w.commands().admit(AddTicket{1100, chunk_of(root), 0, TicketType::unknown, 33}).value();
+        w.commands().admit(AddTicket{1101, chunk_of(limb), 0, TicketType::unknown, 33}).value();
+        w.advance();
+        const auto both = w.engine().dump();
+        require(!state_at(both, root).is_air() && state_at(both, limb) == blocks::glass(),
+                "loading the trunk last leaves the changed corner intact");
+    }
+}
+
+CIRCUIT_TEST("the tree rarity filter binds pack identity, spawn height and clipped forests after recovery") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        FlatTreeFixture fixture;
+        auto c = fixture.config(game);
+        fixture.make_tree("0", "blob");
+        const auto use = [&](const std::string& prefix) {
+            fixture.file("data/sample/worldgen/placed_feature/seam.json",
+                R"({"feature":"sample:straight","placement":[)" + prefix +
+                R"(,{"type":"minecraft:heightmap","heightmap":"WORLD_SURFACE_WG"}]})");
+        };
+        const auto filter = [](const std::string& chance) {
+            return R"({"type":"minecraft:rarity_filter","chance":)" + chance + "}";
+        };
+        const std::string spread = R"({"type":"minecraft:in_square"})";
+        for (auto invalid : {"-1", "0", "0.1", "2147483648", "true", "\"2\""}) {
+            use(filter(invalid));
+            require(refuses_start([&] { World w(c, World::Open::play); }), "invalid rarity filter");
+        }
+        for (const auto& bad : {spread + "," + filter("2"), filter("1") + "," + filter("3")}) {
+            use(bad);
+            require(refuses_start([&] { World w(c, World::Open::play); }), "unsupported placement order");
+        }
+        use(filter("3"));
+        WorldDump saved;
+        {
+            World w(c, World::Open::play);
+            require(w.spawn() == Vec3{0.5, -60., 0.5}, "a rejected origin has no crown at spawn");
+            w.commands().admit(AddTicket{1001, {-2, -1}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            w.save(1002);
+            saved = w.engine().dump();
+            require(!state_at(saved, {-32, -60, -16}).is_air() && terrain_files(c) == 0,
+                    "an accepted tree needs no physical column");
+        }
+        {
+            World w(c, World::Open::play);
+            require(w.engine().dump() == saved && w.spawn().y == -60., "the same placement filter reopens");
+        }
+        use(filter("2"));
+        require(refuses_start([&] { World w(c, World::Open::play); }), "a different chance cannot reroll a saved forest");
+        use(filter("3") + "," + spread);
+        c.world = fixture.tmp.path / "scattered";
+        World w(c, World::Open::play);
+        w.commands().admit(AddTicket{1001, {-2, -1}, 0, TicketType::unknown, 33}).value();
+        w.advance();
+        require(!state_at(w.engine().dump(), {-30, -60, -12}).is_air(), "offset draws follow the chance draw");
+    }
+}
+
+CIRCUIT_TEST("a seeded blob pack keeps one edited column and never reuses a fancy crown on restart") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        FlatTreeFixture fixture;
+        auto c = fixture.config(game);
+        fixture.make_tree("0", "blob");
+        constexpr BlockPos edge{4095, -55, 0};
+        constexpr auto level = DimensionId::overworld;
+        {
+            World w(c, World::Open::play);
+            w.commands().admit(AddTicket{1000, chunk_of(edge), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(w.engine().block(level, edge) && !w.engine().block(level, edge)->is_air(),
+                    "top row reaches west before the trunk loads");
+            w.save(1001);
+            require(terrain_files(c) == 0, "a clipped crown is fully reproducible");
+            w.commands().admit(place(edge, blocks::glass())).value();
+            w.advance();
+            w.save(1001);
+            require(terrain_files(c) == 1, "the one changed column has a payload");
+        }
+        {
+            World w(c, World::Open::play);
+            require(state_at(w.engine().dump(), edge) == blocks::glass(), "the checkpoint restores the edited branch");
+            w.commands().admit(AddTicket{1001, {256, 0}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            // Startup drops the previous session's transient ticket.
+            constexpr BlockPos trunk{4096, -56, 0};
+            const auto snapshot = w.engine().dump();
+            require(!state_at(snapshot, trunk).is_air() && state_at(snapshot, edge) == blocks::glass(),
+                    "adjacent trunk generation never overwrites an edit in a cold column");
+            w.commands().admit(AddTicket{1002, chunk_of(edge), 0, TicketType::unknown, 33}).value();
+            w.advance();
+            require(w.engine().block(level, edge) == blocks::glass(), "reloading the branch keeps the edited block");
+            w.save(1003);
+            require(terrain_files(c) == 2, "the fallback still owns the previous lifecycle of the edited branch");
+            w.advance();
+            w.save(1003);
+            require(terrain_files(c) == 1, "after rotation only the edited branch occupies a column file");
+        }
+        damage_latest_generation(c.world);
+        {
+            World w(c, World::Open::play);
+            const auto restored = w.engine().dump();
+            require(state_at(restored, edge) == blocks::glass() && !state_at(restored, {4096, -56, 0}).is_air(),
+                    "the fallback and journal restore the edited branch and the regenerated trunk");
+        }
+        fixture.make_tree("0");
+        require(refuses_start([&] { World w(c, World::Open::play); }), "a changed crown cannot replace its original pack");
+    }
+}
 
 CIRCUIT_TEST("a fixed tree pack survives a cold seam edit and rejects a different generator before replay") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {

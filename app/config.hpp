@@ -45,8 +45,11 @@ struct Config {
     ClientPack client_pack{};
     bool omit_pristine_columns{};
     bool use_v15{};
+    bool force_game_mode{};
 
     std::string density_preset{};
+    // Absent adopts the saved mode. Explicit values must match it.
+    std::optional<bool> passive_spawning{};
 
     void set(std::string_view key, const std::string& value);
     [[nodiscard]] const contracts::VersionBundle& bundle() const;

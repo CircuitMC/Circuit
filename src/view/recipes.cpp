@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_error.hpp"
+#include "command_feedback.hpp"
+#include "command_help.hpp"
+#include "../server/command_target.hpp"
 #include "../server/server_data.hpp"
 #include <algorithm>
 #include <cmath>
@@ -100,47 +104,144 @@ void Sessions::unlocks(const Player& p, const server::Unlocks& results, net::Out
     known(p, ids, true);
 }
 
-void Sessions::recipe_command(const Player& p, const std::vector<std::string_view>& words, net::Outbox& out) {
-    if (!has_book() || words.size() != 4 || (words[1] != "give" && words[1] != "take")) return;
-    const auto* target = words[2] == "@s" || words[2] == "@p" ? &p : nullptr;
-    for (const auto& [_, other] : players_)
-        if (!target && words[2] == other.profile.name) target = &other;
-    if (!target) return;
+void Sessions::recipe_command(const Player& p, std::string_view text, const std::vector<std::string_view>& words,
+                              net::Outbox& out) {
+    using namespace command_feedback;
+    if (!has_book() || !config_.allow_local_commands) return;
+    const bool expanded = config_.command_help && recipe_commands(*config_.command_help);
+    if (expanded && (!offline_roster(p) || illegal_chat_text(text))) return;
+    const auto fail = [&](CommandError error) {
+        if (!expanded) return;
+        const auto reply = diagnostic(text, error, bundle_.protocol == 772);
+        out.send(p.id, wire_.system_chat(reply.message));
+        if (reply.context) out.send(p.id, wire_.system_chat(*reply.context));
+    };
+    const auto at = [&](std::size_t i) -> std::size_t {
+        return i < words.size() ? words[i].data() - text.data() : text.size();
+    };
+    if (words.size() >= 2 && words[1] != "give" && words[1] != "take")
+        return fail({translated("command.unknown.argument"), at(1)});
+    if (words.size() < 4) return fail({translated("command.unknown.command"), text.size()});
+    if (words.size() > 4) return fail({translated("command.unknown.argument"), at(4)});
+
     const auto& book = *config_.data->recipe_book;
     std::vector<std::size_t> ids;
-    if (words[3] == "*") {
+    const bool all = words[3] == "*";
+    if (all) {
         for (std::size_t n = 0; n < book.recipes.size(); ++n)
             if (book.recipes[n].in_book) ids.push_back(n);
     } else {
-        const auto id = (words[3].contains(':') ? "" : "minecraft:") + std::string(words[3]);
-        const auto it = book.by_id.find(id);
-        if (it == book.by_id.end()) return;
-        ids.push_back(it->second);
+        auto key = words[3];
+        if (expanded && !protocol::valid_identifier(key)) {
+            const auto bad = key.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._:/-");
+            if (bad != key.npos) return fail({translated("command.expected.separator"), at(3) + bad});
+            return fail({translated("argument.id.invalid"), at(3)});
+        }
+        if (expanded && key.starts_with(':')) key.remove_prefix(1);
+        const auto id = (key.contains(':') ? "" : "minecraft:") + std::string(key);
+        if (const auto it = book.by_id.find(id); it != book.by_id.end()) ids.push_back(it->second);
+        else if (!expanded || !book.hidden.contains(id))
+            return fail({translated("recipe.notFound", strings({id}))});
     }
-    auto& state = books_.at(target->profile.uuid);
+
+    std::vector<const Player*> targets;
+    if (expanded) {
+        const auto selected = server::select_command_audience(words[2], p.key(), command_roster(words[2]),
+                                                               selector_scores(words[2]));
+        for (const auto key : selected) {
+            const auto& target = players_.at(online_.at({key.hi, key.lo}));
+            if (!offline_roster(target)) return fail({translated("argument.entity.notfound.player")});
+            targets.push_back(&target);
+        }
+    } else {
+        // Earlier recordings targeted one exact name or the sender.
+        if (words[2] == "@s" || words[2] == "@p") targets.push_back(&p);
+        else for (const auto& [_, other] : players_)
+            if (words[2] == other.profile.name) {
+                targets.push_back(&other);
+                break;
+            }
+    }
+    if (targets.empty()) return fail({translated("argument.entity.notfound.player")});
+
+    const bool give = words[1] == "give";
+    // One display can unlock others through recipe criteria, but each
+    // enters a player's book at most once. The crafting projection uses
+    // one admission per changed player, even if several packets are sent.
+    if (!commands_.can_admit(targets.size()) || displays_[0].size() > max_known_recipes) {
+        std::size_t admissions{};
+        for (const auto* target : targets) {
+            auto preview = books_.at(target->profile.uuid);
+            std::size_t count{};
+            const auto account = [&](const auto& group) {
+                for (auto id : group)
+                    if (auto r = rules_.find(id); r != rules_.end() && r->second.first == 0) ++count;
+            };
+            if (give) {
+                for (const auto& group : server::award(book, preview, ids)) account(group);
+            } else account(server::forget(preview, ids));
+            if (count) ++admissions;
+            if (count > max_known_recipes || !commands_.can_admit(admissions)) {
+                out.send(p.id, wire_.system_chat(protocol::nbt::colored_text("Cannot queue all recipe changes.", "red")));
+                return;
+            }
+        }
+    }
+
     bool changed{};
-    if (words[1] == "give") {
-        const auto added = server::award(book, state, ids);
-        changed = !added.empty();
-        unlocks(*target, added, out);
-    } else if (const auto removed = server::forget(state, ids); !removed.empty()) {
-        const std::vector<std::int32_t> numbers(removed.begin(), removed.end());
-        out.send(target->id, wire_.recipe_book_remove(numbers));
-        known(*target, removed, false);
+    for (const auto* target : targets) {
+        auto& state = books_.at(target->profile.uuid);
+        if (give) {
+            const auto added = server::award(book, state, ids);
+            if (added.empty()) continue;
+            unlocks(*target, added, out);
+        } else {
+            const auto removed = server::forget(state, ids);
+            if (removed.empty()) continue;
+            const std::vector<std::int32_t> numbers(removed.begin(), removed.end());
+            out.send(target->id, wire_.recipe_book_remove(numbers));
+            known(*target, removed, false);
+        }
         changed = true;
     }
-    namespace nbt = protocol::nbt;
-    auto message = nbt::Tag::compound();
-    message.set("translate", nbt::Tag::string("commands.recipe." + std::string(words[1]) +
-                                              (changed ? ".success.single" : ".failed")));
-    if (changed) {
-        // This is the number requested, including special recipes for *.
-        auto with = nbt::Tag::list(nbt::TagType::string);
-        with.push(nbt::Tag::string(std::to_string(words[3] == "*" ? book.all : 1)));
-        with.push(nbt::Tag::string(target->profile.name));
-        message.set("with", std::move(with));
+
+    const bool many = targets.size() > 1;
+    const auto operation = "commands.recipe." + std::string(words[1]);
+    if (!changed) {
+        auto error = translated(operation + ".failed");
+        if (expanded) return fail({std::move(error)});
+        out.send(p.id, wire_.system_chat(error));
+        return;
     }
-    out.send(p.id, wire_.system_chat(message));
+
+    // Wildcard feedback includes valid recipes with no display. Count
+    // the entire selection even if some players needed no changes.
+    const auto count = static_cast<std::int32_t>(all ? book.all : 1);
+    const auto key = operation + (many ? ".success.multiple" : ".success.single");
+    if (!expanded) {
+        out.send(p.id, wire_.system_chat(translated(key, strings({std::to_string(count), targets.front()->profile.name}))));
+        return;
+    }
+    Tag with;
+    if (many) {
+        const auto players = static_cast<std::int32_t>(targets.size());
+        with = Tag::int_array({count, players});
+        if (bundle_.protocol == 772) {
+            with = Tag::list(TagType::int_);
+            with.push(Tag::int_(count));
+            with.push(Tag::int_(players));
+        }
+    } else {
+        with = Tag::list(TagType::compound);
+        auto value = Tag::compound();
+        value.set("", Tag::int_(count));
+        with.push(std::move(value));
+        with.push(display_name(*targets.front(), bundle_.protocol == 772));
+    }
+    auto reply = Tag::compound();
+    reply.set("with", std::move(with));
+    reply.set("translate", Tag::string(key));
+    out.send(p.id, wire_.system_chat(reply));
 }
 
 void Sessions::learn_from_book(const Player& p, const ItemStack& used, net::Outbox& out) {

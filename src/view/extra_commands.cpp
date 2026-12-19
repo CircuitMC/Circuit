@@ -155,14 +155,14 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
         return nullptr;
     };
     const auto count = args.size();
-    constexpr auto level = DimensionId::overworld;
+    const auto level = p.dimension;
     if (action == "setblock" || action == "fill")
-        return server::enqueue_placement(args, block_of(p.position), bundle_, commands_);
+        return server::enqueue_placement(args, block_of(p.position), bundle_, commands_, level);
     if (action == "summon") {
         if (count < 2) return false;
         if (args[1] == "item" || args[1] == "minecraft:item") {
             if (!avatars()) return false;
-            auto item = item_summon(bundle_, tables_, std::span(args).subspan(2));
+            auto item = item_summon(bundle_, tables_, std::span(args).subspan(2), level);
             if (!item || !engine.block(level, block_of(item->position))) return false;
             return commands_.admit(std::move(*item), level).has_value();
         }
@@ -175,7 +175,7 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
                 out.send(p.id, wire_.system_chat(command_feedback::red_line(command_feedback::translated(std::move(key)))));
                 return true;
             };
-            auto animal = animal_summon(bundle_, *species, std::span(args).subspan(2));
+            auto animal = animal_summon(bundle_, *species, std::span(args).subspan(2), level);
             if (!animal) {
                 if (!current || *species != AnimalSpecies::cow) return false;
                 Vec3 pos{};
@@ -191,7 +191,7 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
                     const auto close = std::ranges::find_if(args.begin() + 5, args.end() - 1,
                                                            [](auto word) { return word.ends_with('}'); });
                     const auto tail = static_cast<std::size_t>(close - args.begin()) + 1;
-                    if (tail < count && animal_summon(bundle_, *species, std::span(args).subspan(2, tail - 2))) {
+                    if (tail < count && animal_summon(bundle_, *species, std::span(args).subspan(2, tail - 2), level)) {
                         std::string input;
                         std::size_t cursor{};
                         for (std::size_t i = 0; i < count; ++i) {
@@ -204,12 +204,15 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
                 }
                 return true;
             }
-            if ((animal->controlled_cow || animal->mobile_cow || animal->controlled_livestock) &&
+            const bool walking = animal->mobile_cow || animal->mobile_livestock;
+            const bool extended = *species == AnimalSpecies::pig || animal->wool_color || walking ||
+                                  animal->controlled_cow || animal->controlled_livestock;
+            if (extended &&
                 (!current || !supports_extension({0, *animal, level}, bundle_.rules->id))) return false;
             if (!engine.block(level, block_of(animal->position))) return reject("commands.summon.failed");
             const auto admission = commands_.admit(*animal, level);
             if (!admission) return reject("commands.summon.failed");
-            if (animal->mobile_cow) actions_.emplace(*admission, Action{.id = p.id, .mobile_summon = true});
+            if (walking) actions_.emplace(*admission, Action{.id = p.id, .mobile_summon = true});
             return true;
         }
         if (count < 5) return false;
@@ -252,7 +255,8 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
             return true;
         };
         if (!experience_settled() || !commands_.all_pending([](auto, const CommandBody& body, auto) {
-            return !std::holds_alternative<PlayerHurt>(body) && !std::holds_alternative<PlayerAttack>(body);
+            return !std::holds_alternative<PlayerHurt>(body) && !std::holds_alternative<PlayerAttack>(body) &&
+                   !std::holds_alternative<PlayerAttackAnimal>(body);
         })) return unsettled();
         const auto* chosen = command_target(p, args[2]);
         if (!chosen) return error("argument.entity.notfound.player");
@@ -321,7 +325,7 @@ bool Sessions::extra_command(Player& p, std::string_view raw, const Words& args,
     };
     if (action == "kill" && count == 2 && args[1] == "@e[type=item]") {
         const auto world = engine.dump();
-        const auto& entities = world.overworld().entities;
+        const auto& entities = world.level(level).entities;
         const auto items = std::ranges::count(entities, gameplay::EntityKind::item, &gameplay::Entity::kind);
         if (current && !commands_.can_admit(static_cast<std::size_t>(items))) return kill_full();
         for (const auto& entity : entities)

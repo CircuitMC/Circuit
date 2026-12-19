@@ -33,13 +33,13 @@ struct Input {
 };
 
 inline std::optional<Input> parse(const contracts::VersionBundle& bundle,
-                                  std::span<const std::string_view> arguments) {
-    if (arguments.size() < 4) return {};
+                                  std::span<const std::string_view> arguments, contracts::DimensionId level) {
+    if (arguments.size() < 4 || !contracts::valid_dimension(static_cast<std::uint8_t>(level))) return {};
     Input result{};
     auto& pos = result.position;
     if (!coordinate(arguments[0], pos.x, true) || !coordinate(arguments[1], pos.y, false) ||
         !coordinate(arguments[2], pos.z, true) || !contracts::within_border(pos) ||
-        !bundle.world.contains_position_y(pos.y)) return {};
+        !bundle.shape(level).contains_position_y(pos.y)) return {};
     result.data = arguments[3];
     for (auto part : arguments.subspan(4)) {
         result.data += ' ';

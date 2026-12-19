@@ -129,4 +129,60 @@ CIRCUIT_TEST("a dry fixed biome can carry the same complete tree feature on shap
         }
     }
 }
+
+CIRCUIT_TEST("woodland membership belongs to the selected placement at the root height") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        DensityPack pack;
+        pack.files["data/minecraft/worldgen/biome/desert.json"] = pack.files[pack.plains];
+        pack.replace(pack.preset, R"({"type":"minecraft:fixed","biome":"minecraft:plains"})",
+                     R"({"type":"minecraft:checkerboard","scale":0,"biomes":["minecraft:plains","minecraft:desert"]})");
+        pack.files[pack.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":63,"to_y":64,"from_value":1,"to_value":-1})";
+        const auto compile = [&] {
+            return server::read_spatial_preset(b, read(b, pack), "lab:hollow", 41, true);
+        };
+        const auto bare = compile().value();
+        pack.forest();
+        pack.replace(pack.placement, R"([{"type":"minecraft:in_square"})",
+                     R"([{"type":"minecraft:count","count":16},{"type":"minecraft:in_square"})");
+        require(!compile(), "partial biome coverage requires the final filter");
+        pack.replace(pack.placement, R"("WORLD_SURFACE_WG"}])", R"("WORLD_SURFACE_WG"},{"type":"minecraft:biome"}])");
+        const auto woods = compile().value();
+        require(woods->biomes() && woods->has_trees(), "the mask does not replace the biome source");
+        const auto repeated = compile().value();
+        int planted = 0;
+        for (auto pos : {contracts::ChunkPos{0, 0}, contracts::ChunkPos{-1, 0}, contracts::ChunkPos{0, -1},
+                         contracts::ChunkPos{-1, -1}}) {
+            const auto original = bare->column(pos);
+            const auto grown = woods->column(pos);
+            const auto cells = woods->biomes()->column(pos);
+            require(cells == bare->biomes()->column(pos) && cells.size() == 1536, "keep the volume");
+            for (int z = 4; z < 12; ++z) for (int x = 4; x < 12; ++x) {
+                const auto i = 128 * 256 + 16 * z + x;
+                require(!original[i], "first free block");
+                if (grown[i]) {
+                    ++planted;
+                    require(cells[32 * 16 + (z / 4) * 4 + (x / 4)] == 0, "no trunk deep inside the bare biome");
+                }
+            }
+        }
+        require(planted > 0 && woods->column({-1,-1}) == repeated->column({-1,-1}) &&
+                repeated->column({0,0}) == woods->column({0,0}), "independent of column traversal");
+
+        const auto saved = pack.files[pack.placement];
+        pack.replace(pack.placement, R"("type":"minecraft:biome")", R"("type":"minecraft:biome","extra":1)");
+        require(!compile(), "unrecognised filter fields");
+        pack.files[pack.placement] = saved;
+        pack.replace(pack.placement, R"({"type":"minecraft:biome"})",
+                     R"({"type":"minecraft:biome"},{"type":"minecraft:biome"})");
+        require(!compile(), "a duplicate filter cannot hide a malformed placement");
+        pack.files[pack.placement] = saved;
+        auto& other = pack.files["data/minecraft/worldgen/biome/desert.json"];
+        other = pack.files[pack.plains];
+        require(compile().has_value(), "two biomes can reference one shared feature");
+        other.replace(other.find("lab:canopy"), 10, "lab:second");
+        pack.files["data/lab/worldgen/placed_feature/second.json"] = saved;
+        require(!compile(), "two placement identities remain two features");
+    }
+}
 } // namespace

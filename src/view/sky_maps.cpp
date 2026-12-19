@@ -62,12 +62,17 @@ void Sessions::weather(const runtime::Engine& engine, net::Outbox& out) {
     day_time_.reset();
     daylight_.reset();
     const auto current = engine.globals().weather;
-    if (current.rain_level != weather_.rain_level) broadcast(wire_.game_event(7, current.rain_level), out);
-    if (current.thunder_level != weather_.thunder_level) broadcast(wire_.game_event(8, current.thunder_level), out);
+    const auto rain = [&](net::Bytes packet) {
+        const auto frame = out.share(std::move(packet));
+        for (const auto& [id, p] : players_)
+            if (p.dimension == DimensionId::overworld) out.send(id, frame);
+    };
+    if (current.rain_level != weather_.rain_level) rain(wire_.game_event(7, current.rain_level));
+    if (current.thunder_level != weather_.thunder_level) rain(wire_.game_event(8, current.thunder_level));
     if (current.rain_visible() != weather_.rain_visible()) {
-        broadcast(wire_.game_event(current.rain_visible() ? 1 : 2, 0), out);
-        broadcast(wire_.game_event(7, current.rain_level), out);
-        broadcast(wire_.game_event(8, current.thunder_level), out);
+        rain(wire_.game_event(current.rain_visible() ? 1 : 2, 0));
+        rain(wire_.game_event(7, current.rain_level));
+        rain(wire_.game_event(8, current.thunder_level));
     }
     weather_ = current;
 }

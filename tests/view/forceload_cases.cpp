@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "avatar_fixture.hpp"
+#include "dimension_fixture.hpp"
 
 namespace circuit::test::avatar {
 namespace {
@@ -319,6 +319,102 @@ CIRCUIT_TEST("forceload bounds a combined list without capping individual querie
         h.sessions.process(h.network, h.out, *h.engine);
         h.out.flush();
         replies(h, {"local", "commands.forceload.query.success [1062500, 1062500] minecraft:overworld"});
+    }
+}
+
+CIRCUIT_TEST("forced columns, replies and 1.21.4 clean-stop choices follow the sender's dimension") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        connect(h);
+        const auto run = [&](DimensionId dimension, std::initializer_list<const char*> commands) {
+            require(worlds::Probe::notify(h.sessions, h.id, dimension, spawn), "change the operator's view");
+            for (auto text : commands) h.command(std::string("forceload ") + text);
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+        };
+        const auto first = h.sessions.next_ticket();
+        for (auto d : level_order) run(d, {"add 0 0"});
+        replies(h, {"commands.forceload.added.single [0, 0] minecraft:overworld",
+                    "commands.forceload.added.single [0, 0] minecraft:the_nether",
+                    "commands.forceload.added.single [0, 0] minecraft:the_end"});
+        const auto initial = h.queue.drain();
+        require(initial.size() == 3, "the same coordinates name three independent columns");
+        for (std::size_t i = 0; i < initial.size(); ++i)
+            require(initial[i].dimension == level_order[i] && std::get<AddTicket>(initial[i].body).ticket == first + i,
+                    "dimension-local lists share a ticket ID sequence");
+        for (auto d : level_order) run(d, {"add 16 0"});
+        run(level, {"add 16 0"});
+        run(worlds::end, {"add 16 0"});
+        run(worlds::nether, {"add 32 0"});
+        for (auto d : level_order) run(d, {"query"});
+        replies(h, {"commands.forceload.added.single [1, 0] minecraft:overworld",
+                    "commands.forceload.added.single [1, 0] minecraft:the_nether",
+                    "commands.forceload.added.single [1, 0] minecraft:the_end",
+                    "!commands.forceload.added.failure", "!commands.forceload.added.failure",
+                    "commands.forceload.added.single [2, 0] minecraft:the_nether",
+                    "commands.forceload.list.multiple i2 minecraft:overworld [0, 0], [1, 0]",
+                    "commands.forceload.list.multiple i3 minecraft:the_nether [0, 0], [1, 0], [2, 0]",
+                    "commands.forceload.list.multiple i2 minecraft:the_end [0, 0], [1, 0]"});
+        const bool modern = h.bundle.data_version == 4440;
+        require(h.sessions.forced_chunk_saves() == std::array{modern, true, modern} &&
+                h.sessions.next_ticket() == first + 7, "two dimensions ended on a duplicate");
+        for (auto d : level_order) run(d, {"remove 0 0"});
+        run(worlds::nether, {"remove 0 0"});
+        for (auto d : level_order) run(d, {"query"});
+        replies(h, {"commands.forceload.removed.single [0, 0] minecraft:overworld",
+                    "commands.forceload.removed.single [0, 0] minecraft:the_nether",
+                    "commands.forceload.removed.single [0, 0] minecraft:the_end",
+                    "!commands.forceload.removed.failure",
+                    "commands.forceload.list.single minecraft:overworld [1, 0]",
+                    "commands.forceload.list.multiple i2 minecraft:the_nether [1, 0], [2, 0]",
+                    "commands.forceload.list.single minecraft:the_end [1, 0]"});
+        const auto changes = h.queue.drain();
+        require(changes.size() == 7 && h.sessions.forced_chunk_saves() == std::array{true, modern, true},
+                "only the Nether ended on a duplicate");
+        for (std::size_t i = 0; i < 3; ++i)
+            require(changes[i + 4].dimension == level_order[i] &&
+                    std::get<RemoveTicket>(changes[i + 4].body).ticket == first + i,
+                    "remove only the ticket from this dimension");
+    }
+}
+
+CIRCUIT_TEST("a force-load clear after restore removes every matching ID in one dimension or none") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        WorldDump state{};
+        state.entity_namespace = ns;
+        state.next_entity_id = 1;
+        constexpr auto nether = worlds::nether;
+        state.tickets = {{1200, {}, 0, TicketType::forced}, {1201, {}, 0, TicketType::forced, 31, 0, nether},
+                         {1202, {}, 0, TicketType::forced, 31, 0, nether}, {1203, {}, 0, TicketType::portal, 30, 0, nether},
+                         {1204, {}, 0, TicketType::forced, 31, 100, nether},
+                         {1205, {}, 0, TicketType::forced, 31, 0, worlds::end}};
+        Host h(version, portal_rules, &state, 1, true);
+        connect(h);
+        const auto issue = [&](DimensionId d, const char* input) {
+            require(worlds::Probe::notify(h.sessions, h.id, d, spawn), "operator destination");
+            h.command(input);
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+        };
+        const auto first = h.queue.next_admission();
+        h.queue = CommandQueue(1, first);
+        issue(nether, "forceload remove all");
+        issue(nether, "forceload query");
+        replies(h, {"local", "commands.forceload.list.single minecraft:the_nether [0, 0]"});
+        require(!h.queue.size() && h.queue.next_admission() == first, "insufficient space consumes no IDs");
+        h.queue = CommandQueue(2, first);
+        issue(nether, "forceload remove all");
+        issue(nether, "forceload query");
+        issue(level, "forceload query");
+        issue(worlds::end, "forceload query");
+        replies(h, {"commands.forceload.removed.all minecraft:the_nether",
+                    "!commands.forceload.added.none minecraft:the_nether",
+                    "commands.forceload.list.single minecraft:overworld [0, 0]",
+                    "commands.forceload.list.single minecraft:the_end [0, 0]"});
+        const auto batch = h.queue.drain();
+        require(batch.size() == 2 && batch[0].dimension == nether && batch[1].dimension == nether &&
+                std::get<RemoveTicket>(batch[0].body).ticket == 1201 && std::get<RemoveTicket>(batch[1].body).ticket == 1202,
+                "exclude portal and expiring tickets and leave the other dimensions alone");
     }
 }
 

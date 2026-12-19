@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "player_level.hpp"
+#include "respawn.hpp"
 #include "avatar.hpp"
 #include "command_error.hpp"
 #include "command_feedback.hpp"
+#include "command_help.hpp"
 #include "../server/server_data.hpp"
+#include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/protocol/framing.hpp>
@@ -79,7 +82,11 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       next_ticket_(config_.first_ticket) {
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
         (difficulty_ && *difficulty_ > max_difficulty) ||
-        !config_.spawn || config_.initial_game_mode > 1 || config_.max_players < 1 || config_.view_distance < 2 ||
+        !config_.spawn || (config_.initial_game_mode == 3 && (!bundle.rules || bundle.rules->id != portal_rules)) ||
+        (config_.force_game_mode && (!bundle.rules || bundle.rules->id != portal_rules ||
+                                     config_.chunk_projection != ChunkProjection::current)) ||
+        !valid_player_mode(config_.initial_game_mode, bundle.rules && bundle.rules->id == portal_rules) ||
+        config_.max_players < 1 || config_.view_distance < 2 ||
         config_.view_distance > bundle.limits.max_ticket_radius ||
         config_.simulation_distance > bundle.limits.max_simulation_distance ||
         std::max(config_.view_distance, config_.simulation_distance) + 2 > bundle.limits.max_load_radius)
@@ -292,7 +299,18 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         leave(former, out);
     }
     const auto previous = departures_.find(*uuid);
-    const auto mode = previous != departures_.end() ? previous->second.mode : saved ? saved->game_mode : config_.initial_game_mode;
+    auto mode = previous != departures_.end() ? previous->second.mode : saved ? saved->game_mode : config_.initial_game_mode;
+    if (engine && bundle_.rules->id == portal_rules &&
+        (config_.force_game_mode || (!saved && previous == departures_.end()))) {
+        // Login sees earlier writes in this admission batch.
+        // Reading the queue directly also covers cancellation and avoids
+        // retaining an override after the simulation has drained it.
+        mode = engine->globals().default_game_mode.value_or(config_.initial_game_mode);
+        (void)commands_.all_pending([&](auto, const CommandBody& body, auto) {
+            if (const auto* change = std::get_if<SetDefaultGameMode>(&body)) mode = change->mode;
+            return true;
+        });
+    }
     Player p{id, {*uuid, identity.name, {}, mode}, identity.verified, std::move(request.locale), radius,
              request.skin_parts, request.main_hand, request.allow_server_listings, spawn,
              static_cast<std::uint32_t>(next_ticket_)};
@@ -324,10 +342,16 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             p.held = previous->second.held;
             client.awaiting_resume = previous->second.movement;
         }
-        if (!saved || (!saved->living.dead && !saved->awaiting_credits)) {
-            if (saved || previous != departures_.end()) submit(commands_, p.dimension, {PlayerResume{key(p), p.held}});
-            else submit(commands_, p.dimension, {PlayerPresence{key(p), spawn, false, true, p.held}, PlayerMode{key(p), mode}});
-        }
+        const PlayerMode selection{key(p), mode, mode == 2 && !config_.force_game_mode, config_.force_game_mode};
+        if (saved && (saved->living.dead || saved->awaiting_credits)) {
+            // A forced mode takes effect now. Only the client's own respawn
+            // request can put this player back into the world.
+            if (config_.force_game_mode) submit(commands_, p.dimension, {selection});
+        } else if (saved || previous != departures_.end()) {
+            const PlayerResume resume{key(p), p.held};
+            if (config_.force_game_mode) submit(commands_, p.dimension, {resume, selection});
+            else submit(commands_, p.dimension, {resume});
+        } else submit(commands_, p.dimension, {PlayerPresence{key(p), spawn, mode == 3, true, p.held}, selection});
         p.presence_dirty = false;
     }
 
@@ -515,15 +539,111 @@ void Sessions::request_move(Player& p, const server::intent::Move& move, bool re
         c.avatar->sneak_submitted = true;
     } else submit(commands_, p.dimension, {request});
     c.motion = request;
-    if (reported && !config_.allow_flight && c.avatar && p.profile.game_mode == 0) {
+    if (reported && !config_.allow_flight && c.avatar && survival_like(p.profile.game_mode)) {
         const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
         reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose.id()});
     }
 }
 
+void Sessions::teleport_level(Player& p, DimensionId to, Vec3 position, std::optional<std::pair<float, float>> turn,
+                              const runtime::Engine& engine) {
+    auto& c = clients_.at(p.id);
+    if (c.transfer || c.awaiting_resume || !c.avatar || !c.avatar->previous || c.avatar->previous->living.dead ||
+        c.avatar->previous->awaiting_credits || c.avatar->respawning || !projects(to) || !fits_tickets(position, config_)) return;
+    const auto center = chunk_of(block_of(position));
+    const bool orient = turn && engine.column({to, center}).has_value();
+    if (!commands_.can_admit(orient ? 7 : 6)) return;
+
+    // Resolve cursor and grid ownership in the source. Keep the camera
+    // there until the accepted avatar appears in the next publication.
+    const auto [eye, velocity] = throw_from(p);
+    submit(commands_, p.dimension, {CloseContainer{p.key(), eye, velocity, false}});
+    auto destination = p;
+    destination.dimension = to;
+    tickets(destination, center, true);
+    submit(commands_, to, {PlayerPresence{p.key(), position, p.profile.game_mode == 3, true, p.held}});
+    if (orient) {
+        submit(commands_, to, {PlayerMove{p.key(), position, turn->first, turn->second}});
+        turn.reset();
+    }
+    c.pending_camera.reset();
+    c.transfer = Client::Transfer{to, turn};
+    c.moving = true;
+    p.presence_dirty = false;
+}
+
+bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, const runtime::Engine& engine,
+                               net::Outbox& out, bool respawn) {
+    const auto from = p.dimension;
+    if (!projects(avatar.dimension) || !relocate_camera(p, avatar.position, avatar.dimension)) return false;
+    // Ticket IDs are global. Admit both removals and the new pair as
+    // one group even when the destination has the same chunk coordinate.
+    auto& c = clients_.at(p.id);
+    // A pearl can supersede a cross-level command later in this turn.
+    const bool pearl = c.avatar && c.avatar->events.pearled;
+    if (pearl) c.transfer.reset();
+    const auto command = std::exchange(c.transfer, std::nullopt);
+    if (respawn || !command || command->destination != p.dimension) c.pending_camera.reset();
+    if (!command || command->destination != p.dimension) tickets(p, chunk_of(block_of(p.position)), true);
+    p.presence_dirty = false;
+    auto& a = AvatarView::of(c.avatar);
+    if (c.window) out.send(p.id, wire_.close_screen(c.window->id));
+    c.window.reset();
+    c.grid_resends = 0;
+    c.digging.reset();
+    c.hit.reset();
+    c.motion.reset();
+    c.moving = c.correction = c.awaiting_resume = c.committed_position = c.turn_after_load = false;
+    a.flight = {};
+    a.use.reset();
+    a.fruit.reset();
+    a.fruit_origin.reset();
+    a.swing.reset();
+    if (respawn) return true;
+
+    const auto j = player_level(bundle_, config_, dimension_type_, p, &avatar, true);
+    out.send(p.id, wire_.respawn(j));
+    if (c.live_settings && difficulty_) out.send(p.id, difficulty_packet());
+    send_settings(p, c.live_settings, out);
+    if (c.teleport == INT32_MAX) throw std::overflow_error("teleport number exhausted");
+    auto facing = std::fmod(avatar.yaw, 360.f);
+    auto target_pitch = avatar.pitch;
+    if (command && command->turn) {
+        // The destination was cold during the command phase. Its new
+        // tickets have loaded it now, so the turn can be checked there.
+        std::tie(facing, target_pitch) = *command->turn;
+        submit(commands_, p.dimension, {PlayerMove{p.key(), p.position, facing, target_pitch}});
+    }
+    const bool entering = !pearl && !command && from != DimensionId::the_end && avatar.portal.cooldown != 0;
+    // The End fixes yaw. Nether portals rotate it relative to the
+    // current look. Both preserve pitch and rotate the client's motion.
+    const std::uint32_t flags = pearl ? 504 : !entering ? 0 : p.dimension == DimensionId::the_end ? 496 : 504;
+    const auto yaw = flags & 8 ? std::remainder(facing - p.yaw, 360.f) : facing;
+    const auto pitch = flags & 16 ? target_pitch - p.pitch : target_pitch;
+    p.awaiting_position = true;
+    p.yaw = facing;
+    p.pitch = target_pitch;
+    out.send(p.id, wire_.player_position(++c.teleport, p.position, yaw, pitch, flags));
+    view_.send_center(p.id, out);
+    out.send(p.id, wire_.player_abilities(avatar.game_mode == 3 ? 7 : avatar.game_mode == 1 ? 0x0d : 0, .05f, .1f));
+    const auto base = block_of(a.spawn.value_or(p.position));
+    const auto sky = engine.globals();
+    send_respawn_level(wire_, p.id, {{base.x, base.y, base.z}, config_.spawn_angle, static_cast<std::int64_t>(engine.time()),
+                                     sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps}, out);
+    if (p.dimension == level && sky.weather.rain_visible()) {
+        out.send(p.id, wire_.game_event(1, 0));
+        out.send(p.id, wire_.game_event(7, sky.weather.rain_level));
+        out.send(p.id, wire_.game_event(8, sky.weather.thunder_level));
+    }
+    c.health.reset();
+    c.resync = c.experience = c.transfer_slot = true;
+    c.portal_effect = entering;
+    return true;
+}
+
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
     departures_.clear();
-    avatar_events(engine);
+    avatar_events(engine, out);
     std::vector<ConnId> lost, floating;
     for (auto& [id, p] : players_) {
         const auto inventory = engine.player(p.key());
@@ -533,6 +653,14 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
+        bool submitted_respawn{};
+        if (c.avatar && c.avatar->waiting_for_spawn && *c.avatar->waiting_for_spawn < engine.time()) {
+            if (!avatar.living.dead && !avatar.awaiting_credits) c.avatar->waiting_for_spawn.reset();
+            else if (!request_respawn(p, engine)) {
+                lost.push_back(id);
+                continue;
+            } else submitted_respawn = true;
+        }
         c.published_level = inventory->xp_level;
         // Input processing uses the requested slot and mode immediately.
         // An earlier command in this batch may already have killed this
@@ -543,7 +671,53 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         if (p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
         const auto* previous = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
-        const bool respawn = previous && previous->living.dead && !avatar.living.dead;
+        const bool respawn = previous && (previous->living.dead || previous->awaiting_credits) &&
+                             !avatar.living.dead && !avatar.awaiting_credits;
+        if (c.transfer && c.transfer->destination != avatar.dimension) {
+            // A preceding lethal command can invalidate the relocation.
+            // Restore the original pair without exposing a false respawn.
+            c.transfer.reset();
+            c.pending_camera.reset();
+            c.moving = false;
+            tickets(p, chunk_of(block_of(p.position)), true);
+        }
+        if (avatar.awaiting_credits) {
+            auto& a = AvatarView::of(c.avatar);
+            if (!previous || !previous->awaiting_credits) {
+                if (c.window) out.send(id, wire_.close_screen(c.window->id));
+                c.window.reset();
+                c.digging.reset();
+                c.hit.reset();
+                c.motion.reset();
+                c.moving = c.awaiting_resume = c.turn_after_load = c.correction = false;
+                a.flight = {};
+                a.use.reset();
+                avatar_hide(p, false, out);
+                if (c.locator) c.locator->absent = true;
+                out.send(id, wire_.win_game());
+            }
+            a.previous = avatar;
+            continue;
+        }
+        if (avatar.dimension != p.dimension && !transfer_player(p, avatar, engine, out, respawn)) {
+            lost.push_back(id);
+            continue;
+        }
+        const bool pearl = c.avatar && c.avatar->events.pearled;
+        if (pearl && !c.transfer_slot) {
+            // Commit the camera even for a lethal arrival. The ordered
+            // hit publishes the position before damage and removal.
+            if (!relocate_camera(p, avatar.position)) {
+                lost.push_back(id);
+                continue;
+            }
+            p.presence_dirty = false;
+            p.yaw = std::fmod(avatar.yaw, 360.0f);
+            p.pitch = avatar.pitch;
+            c.motion.reset();
+            c.moving = c.correction = c.awaiting_resume = c.committed_position = c.turn_after_load = false;
+            c.avatar->flight = {};
+        }
         const bool died = previous && !previous->living.dead && avatar.living.dead;
         const bool relocating = c.avatar && c.avatar->events.relocated && c.awaiting_resume &&
                                 !c.turn_after_load && !avatar.living.dead && !respawn &&
@@ -553,9 +727,26 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         const bool delivered = std::exchange(c.committed_position, false) && relocating &&
                                std::fmod(avatar.yaw, 360.0f) == p.yaw && avatar.pitch == p.pitch;
         const bool from_floor = relocating && !config_.allow_flight && grounded_departure(engine, *c.avatar);
+        const bool bed_change = previous && previous->sleeping_at != avatar.sleeping_at && !respawn && !avatar.living.dead;
+        if (bed_change) {
+            if (!relocate_camera(p, avatar.position)) {
+                lost.push_back(id);
+                continue;
+            }
+            p.presence_dirty = false;
+            p.yaw = avatar.yaw;
+            p.pitch = avatar.pitch;
+            c.moving = c.correction = c.awaiting_resume = false;
+            c.motion.reset();
+            c.sprinting = false;
+            moved_.insert(id);
+            if (!avatar.sleeping_at) send_position(p, out);
+        }
         avatar_publish(p, *inventory, engine, out);
+        if (bed_change && avatar.sleeping_at) send_position(p, out);
+        if (submitted_respawn) c.avatar->respawning = true;
         if (c.locator) {
-            c.locator->sample(*inventory, relocating);
+            c.locator->sample(*inventory, relocating || pearl);
             c.locator->absent = avatar.living.dead;
         }
         if (c.first_vitals && has_book()) book_tick(p, c, out, engine);
@@ -569,17 +760,13 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             c.health = status;
             // Death clears the dropped stacks before showing zero health.
             // On respawn the new menu precedes health and the second XP update.
-            if (died || respawn) c.health_after_slots = true;
+            if (died || respawn || c.transfer_slot || pearl) c.health_after_slots = true;
             else if (relocating && !c.first_vitals) health_after_position = true;
             else out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));
         }
         if (c.first_vitals) first_vitals(p, c, *inventory, engine, out);
         if (avatar.living.dead) {
             c.avatar->flight = {};
-            continue;
-        }
-        if (avatar.dimension != p.dimension) {
-            lost.push_back(id);
             continue;
         }
         if (c.turn_after_load) {
@@ -620,12 +807,13 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             out.send(id, wire_.set_experience(inventory->xp_progress, inventory->xp_level, inventory->xp_total));
             if (c.live_settings) {
                 const auto sky = engine.globals();
-                out.send(id, wire_.initialize_border());
-                out.send(id, wire_.set_time(engine.time(), sky.day_time, sky.daylight_cycle));
+                send_respawn_level(wire_, id, {{base.x, base.y, base.z}, config_.spawn_angle,
+                                              static_cast<std::int64_t>(engine.time()), sky.day_time,
+                                              sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps}, out);
+            } else {
+                out.send(id, spawn);
+                out.send(id, wire_.game_event(13, 0));
             }
-            out.send(id, spawn);
-            out.send(id, wire_.game_event(13, 0));
-            if (c.live_settings) send_ticking(id, out);
             send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
@@ -647,20 +835,63 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
     // every death announcement, then reply before publishing the drops.
     // A frozen prefix cannot commit these actions. Examine the command
     // records through the last requested verdict on this advance.
+    player_receipts(engine, out, false);
+    for (auto id : floating) {
+        out.kick(id, "translate:multiplayer.disconnect.flying");
+        leave(id, out);
+    }
+    for (auto id : lost) {
+        out.kick(id, "Saved player unavailable in this world");
+        leave(id, out);
+    }
+}
+
+void Sessions::player_receipts(const runtime::Engine& engine, net::Outbox& out, bool after_slots) {
     if (!player_notices_.empty()) {
         for (const auto& e : engine.events()) {
             using enum TraceKind;
             if (e.kind != command_applied && e.kind != command_rejected) continue;
             auto& notice = player_notices_.front();
+            // Item replies follow the changed slots. Keep subsequent
+            // player receipts in admission order, even across this boundary.
+            if (!after_slots && (notice.kind == PlayerNotice::Kind::clear ||
+                                 notice.kind == PlayerNotice::Kind::give || notice.kind == PlayerNotice::Kind::item)) return;
             if (e.a < notice.next) continue;
             if (e.a != notice.next) throw std::logic_error("missing player command verdict");
             notice.applied |= e.kind == command_applied;
+            notice.rejected |= e.kind == command_rejected;
+            // One global write followed by individual forced changes in
+            // login order. Each confirmed target gets its own mode frames.
+            if (!notice.forced.empty() && e.kind == command_applied) {
+                const auto following = notice.last - notice.next;
+                if (following < notice.forced.size()) {
+                    const auto& target = notice.forced[notice.forced.size() - 1 - following];
+                    if (const auto* p = find(target.id)) mode_frames(*p, notice.mode, target.flags, out);
+                }
+            }
             if (notice.next++ != notice.last) continue;
+            if (notice.kind == PlayerNotice::Kind::clear)
+                for (const auto id : notice.results) refresh_result(id, out);
             if (notice.kind == PlayerNotice::Kind::mode) mode_result(notice, out);
             else if (find(notice.sender)) {
                 // Kill counts selected targets even if already dead.
                 // Partial success still reports the original group size.
-                if (notice.kind == PlayerNotice::Kind::kill || notice.applied)
+                if (notice.kind == PlayerNotice::Kind::default_mode && notice.rejected)
+                    out.send(notice.sender, wire_.system_chat(
+                        protocol::nbt::colored_text("Cannot change the default game mode.", "red")));
+                else if (notice.kind == PlayerNotice::Kind::clear && notice.rejected)
+                    out.send(notice.sender, wire_.system_chat(
+                        protocol::nbt::colored_text("Could not clear all selected items.", "red")));
+                else if (notice.kind == PlayerNotice::Kind::give && notice.rejected)
+                    out.send(notice.sender, wire_.system_chat(
+                        protocol::nbt::colored_text("Could not give all selected players their items.", "red")));
+                else if (notice.kind == PlayerNotice::Kind::item && notice.rejected)
+                    out.send(notice.sender, wire_.system_chat(
+                        protocol::nbt::colored_text("Could not replace all items.", "red")));
+                else if (notice.kind == PlayerNotice::Kind::spawnpoint && notice.rejected)
+                    out.send(notice.sender, wire_.system_chat(
+                        protocol::nbt::colored_text("Could not set all personal spawn points.", "red")));
+                else if (notice.kind == PlayerNotice::Kind::kill || notice.applied)
                     out.send(notice.sender, notice.reply);
                 else if (notice.kind == PlayerNotice::Kind::points)
                     out.send(notice.sender, wire_.system_chat(command_feedback::diagnostic("",
@@ -676,17 +907,10 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             }
         }
     }
-    for (auto id : floating) {
-        out.kick(id, "translate:multiplayer.disconnect.flying");
-        leave(id, out);
-    }
-    for (auto id : lost) {
-        out.kick(id, "Saved player unavailable in the overworld");
-        leave(id, out);
-    }
 }
 
-void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch) {
+void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch,
+                      const runtime::Engine* engine) {
     const auto it = players_.find(event.from);
     if (it == players_.end()) return;
     auto& p = it->second;
@@ -704,10 +928,15 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         if (client.challenge == *reply && now_ - client.sent <= config_.keep_alive_timeout) client.challenge.reset();
         return;
     }
-    if (scores_ && wire_.is_completion(packet->id)) {
+    if (wire_.is_completion(packet->id)) {
+        const bool attributes = engine && config_.command_help && attribute_commands(*config_.command_help);
+        if (!scores_ && !attributes) return;
         auto request = wire_.read_completion(fields);
         if (!request) return malformed();
-        return complete_command(event.from, *request, out);
+        if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")))
+            return attribute_matches(p, *request, *engine, out);
+        if (scores_) complete_command(event.from, *request, out);
+        return;
     }
     const auto decoded = wire_.parse_play(packet->id, fields);
     if (!decoded) return malformed();
@@ -778,7 +1007,7 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
     for (auto& event : batch.events) {
         if (auto* request = std::get_if<net::JoinRequest>(&event.payload)) join(event.from, std::move(*request), out, engine);
         else if (std::holds_alternative<net::Leave>(event.payload)) leave(event.from, out);
-        else packet(event, out, dispatch);
+        else packet(event, out, dispatch, engine);
     }
     pulse(out);
     cutoff_ = batch.cutoff;
