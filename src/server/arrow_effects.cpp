@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "arrow_effects.hpp"
+#include "item_metadata.hpp"
+#include <circuit/gameplay/items.hpp>
 #include "potion_color.hpp"
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/gameplay/potions.hpp>
@@ -44,13 +46,20 @@ std::optional<std::int32_t> mixed_potion_color(const gameplay::GameData::ItemEff
 std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::ComponentCodec& codec,
                                                            const contracts::ItemStack& stack) {
     using namespace gameplay;
-    if (stack.empty() || stack.count > 64 || stack.damage ||
+    if (stack.empty() || stack.count > items::max_stack(stack) || stack.damage ||
         (stack.item != items::arrow && stack.item != items::spectral_arrow && stack.item != items::tipped_arrow)) return {};
     GameData::ArrowEffects result;
     const auto& patch = stack.components;
     if (!patch.empty()) {
-        if (patch.protocol() != codec.protocol() || !patch.removed().empty()) return {};
+        if (patch.protocol() != codec.protocol()) return {};
+        for (const auto type : patch.removed())
+            if (!item_metadata::accepts(codec.type_name(type))) return {};
         for (const auto& part : patch.added()) {
+            if (item_metadata::accepts(codec.type_name(part.type))) {
+                const auto tag = codec.to_save(part.type, part.value, {});
+                if (!tag || item_metadata::encode(codec, part.type, *tag, {}) != part.value) return {};
+                continue;
+            }
             if (stack.item == items::tipped_arrow && part.type == codec.type_id("potion_contents")) continue;
             if (part.type == codec.type_id("intangible_projectile")) {
                 // Both editions send this marker as an empty network NBT

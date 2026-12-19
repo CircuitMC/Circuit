@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "item_argument.hpp"
+#include <circuit/protocol/nbt_list.hpp>
 #include "item_predicate.hpp"
+#include "item_metadata.hpp"
+#include "item_text.hpp"
 #include "nested_argument.hpp"
+#include "instrument_argument.hpp"
 #include "potion_components.hpp"
 #include "stew_components.hpp"
+#include "block_predicate_components.hpp"
 #include "arrow_effects.hpp"
 #include "splash_effects.hpp"
 #include "storage_order.hpp"
@@ -58,7 +63,7 @@ public:
     std::string_view resource() {
         return word("abcdefghijklmnopqrstuvwxyz0123456789._:/-");
     }
-    std::optional<Tag> value(bool custom, int depth = 0) {
+    std::optional<Tag> value(bool custom, int depth = 0, bool styled = false) {
         if (depth > 16 || !left) return {};
         --left;
         space();
@@ -69,13 +74,17 @@ public:
             do {
                 space();
                 auto key = string();
-                // Only custom_data accepts repeated keys. Tag::set keeps the
+                // Custom data and predicate NBT accept repeated keys. Keep the
                 // last value, after each input has consumed its parse budget.
                 if (!key || key->empty() || (!custom && out.find(*key))) return {};
                 space();
                 if (!take(':')) return {};
-                const bool child_data = nested_items && (*key == "custom_data" || *key == "minecraft:custom_data");
-                auto item = value(custom || child_data, depth + 1);
+                const bool child_data = nested_items &&
+                    (*key == "nbt" || *key == "custom_data" || *key == "minecraft:custom_data");
+                auto name = std::string_view(*key);
+                if (name.starts_with("minecraft:")) name.remove_prefix(10);
+                const bool child_text = modern && nested_items && item_metadata::text(name);
+                auto item = value(custom || child_data, depth + 1, styled || child_text);
                 if (!item) return {};
                 out.set(std::move(*key), std::move(*item));
                 space();
@@ -99,9 +108,9 @@ public:
             do {
                 space();
                 const auto offset = pos;
-                auto item = value(custom, depth + 1);
+                auto item = value(custom, depth + 1, styled);
                 if (!item) return {};
-                if (storage && modern) elements.push_back(std::move(*item));
+                if ((storage || styled) && modern) elements.push_back(std::move(*item));
                 else {
                     if (!out.items().empty() && out.element() != item->type()) {
                         if (mixed) *mixed = {offset, item->type(), out.element()};
@@ -112,7 +121,7 @@ public:
                 space();
             } while (take(','));
             if (!take(']')) return {};
-            if (storage && modern) return storage_list(std::move(elements));
+            if ((storage || styled) && modern) return storage_list(std::move(elements));
             if (!storage && !modern && custom) {
                 if (out.element() == TagType::byte_) return packed_list(out, Tag::byte_array);
                 if (out.element() == TagType::int_) return packed_list(out, Tag::int_array);
@@ -282,8 +291,17 @@ std::optional<Tag> decoration(std::string_view key, const Tag& value, bool legac
 }
 
 std::optional<Bytes> encode(const ComponentCodec& codec, const ComponentContext& context,
-                            std::uint16_t type, const Tag& value) {
+                            std::uint16_t type, const Tag& value, ItemFilter* filter = nullptr) {
     const auto key = codec.type_name(type);
+    if (item_metadata::accepts(key)) return item_metadata::encode(codec, type, value, context);
+    if (block_predicate_key(key))
+        return block_predicate_from_tag(codec, type, value, context, PredicateForm::command, filter);
+    if (instrument_argument::accepts(key)) {
+        const auto normalized = instrument_argument::normalize(key, value);
+        if (!normalized) return {};
+        if (auto bytes = codec.from_save(type, *normalized, context)) return std::move(*bytes);
+        return {};
+    }
     if (decorative(key)) {
         const auto normalized = decoration(key, value, codec.protocol() == 769);
         if (!normalized) return {};
@@ -385,6 +403,8 @@ bool remember_holders(ItemFilter& filter, const ComponentCodec& codec, const Com
         filter.registry.push_back({registry, name->text(), *id});
         return true;
     };
+    if (codec.type_name(type) == "instrument")
+        return value->type() == TagType::compound || remember("instrument", &*value);
     if (codec.type_name(type) == "trim")
         return remember("trim_material", value->find("material")) && remember("trim_pattern", value->find("pattern"));
     for (const auto& layer : value->items())
@@ -400,6 +420,16 @@ bool check_test(const ComponentTest& test, const ComponentCodec& codec, const co
         return items::max_damage(stack) > 0 && (test.kind == ComponentTest::presence || stack.damage == test.amount);
     const auto parts = patch.added();
     const auto part = std::ranges::find(parts, test.type, &ComponentPatch::Added::type);
+    if (part == parts.end() && item_metadata::accepts(key)) {
+        const auto value = item_metadata::default_value(stack.item, key, codec.protocol());
+        return value && (test.kind == ComponentTest::presence ||
+                         (test.kind == ComponentTest::exact && test.value == *value));
+    }
+    // A modern horn's late-bound default passes a presence test but
+    // is distinct from an explicit holder for the same named instrument.
+    if (part == parts.end() && instrument_argument::has_default(stack.item, key, codec.protocol()))
+        return test.kind == ComponentTest::presence ||
+            (test.kind == ComponentTest::exact && key == "use_cooldown" && instrument_argument::matches_cooldown(stack.item, test.value));
     if (part == parts.end() && nested_argument::has_default(stack.item, key))
         return test.kind == ComponentTest::presence || (test.kind == ComponentTest::exact &&
             nested_argument::matches_default(stack.item, key, test.value, codec.protocol()));
@@ -429,22 +459,11 @@ bool check_test(const ComponentTest& test, const ComponentCodec& codec, const co
 } // namespace
 
 const Tag& storage_element(const Tag& item) {
-    if (item.keys().size() == 1 && item.keys().front().empty()) return item.items().front();
-    return item;
+    return nbt::list_element(item);
 }
 
 Tag storage_list(std::vector<Tag> elements) {
-    const auto type = elements.empty() ? TagType::end : elements.front().type();
-    const bool mixed = std::ranges::any_of(elements, [type](const Tag& item) { return item.type() != type; });
-    auto list = Tag::list(mixed ? TagType::compound : type);
-    for (auto& item : elements) {
-        if (mixed && item.type() != TagType::compound) {
-            auto wrapped = Tag::compound();
-            wrapped.set("", std::move(item));
-            list.push(std::move(wrapped));
-        } else list.push(std::move(item));
-    }
-    return list;
+    return nbt::list_elements(std::move(elements));
 }
 
 std::optional<Tag> storage_literal(std::string_view input, bool modern, MixedList* error) {
@@ -500,16 +519,19 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
         const auto type = codec->type_id(key);
         const auto form = anvil::nested::layout(key);
         if (!type || (partial && key != "custom_data") ||
-            (!form && !decorative(key) && key != "damage" && key != "custom_data" && key != "potion_contents" &&
+            (!form && !decorative(key) && !instrument_argument::accepts(key) && !block_predicate_key(key) &&
+             !item_metadata::accepts(key) &&
+             key != "damage" && key != "custom_data" && key != "potion_contents" &&
              key != "suspicious_stew_effects" &&
              key != "enchantments" && key != "unbreakable" && key != "intangible_projectile"))
             return bad(at);
         test.type = *type;
         if (equal || partial) {
             input.modern = codec->protocol() == 772;
-            input.nested_items = form.has_value();
-            input.fractional = form.has_value() || key == "dyed_color";
-            auto value = input.value(key == "custom_data");
+            input.nested_items = form.has_value() || block_predicate_key(key);
+            input.fractional = form.has_value() || instrument_argument::accepts(key) || item_metadata::accepts(key) ||
+                               key == "dyed_color";
+            auto value = input.value(key == "custom_data", 0, item_metadata::text(key));
             if (!value) return bad(input.pos);
             if (key == "damage") {
                 if (value->type() != TagType::int_ || value->integer() < 0) return bad(at);
@@ -520,7 +542,7 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
                 test.required = std::move(*value);
                 test.kind = ComponentTest::subset;
             } else {
-                auto encoded = form ? nested.encode(*form, *value) : encode(*codec, context ? *context : empty, *type, *value);
+                auto encoded = form ? nested.encode(*form, *value) : encode(*codec, context ? *context : empty, *type, *value, filter.get());
                 if (!encoded) return bad(at);
                 test.kind = ComponentTest::exact;
                 test.value = std::move(*encoded);
@@ -535,7 +557,7 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
                         if (!name) return bad(at);
                         filter->registry.push_back({"enchantment", std::string(*name), id});
                     }
-                } else if (key == "trim" || key == "banner_patterns") {
+                } else if (key == "trim" || key == "banner_patterns" || key == "instrument") {
                     if (!remember_holders(*filter, *codec, context ? *context : empty, *type, test.value)) return bad(at);
                 }
             }
@@ -562,7 +584,8 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
     const auto* info = items::info(stack.item);
     const auto& patch = stack.components;
     if (!info || !tables.item_id(info->name) || tables.protocol() != codec.protocol() || stack.empty() ||
-        stack.count > info->max_stack || stack.damage > info->max_damage ||
+        stack.count > items::max_stack(stack) || stack.damage > items::max_damage(stack) ||
+        (items::max_stack(stack) > 1 && items::max_damage(stack) > 0) ||
         (!patch.empty() && patch.protocol() != codec.protocol()) ||
         patch.value_bytes() > 32767 || patch.added().size() + patch.removed().size() > 6) return {};
     auto result = Tag::compound();
@@ -571,6 +594,12 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
     const auto checked = codec.check(patch, context);
     if (!checked || *checked != patch || (projectile(stack.item) && !arrow_effects(codec, stack))) return {};
     nested_argument::Components nested{tables, codec, context};
+    // Default removals precede added values when their display fields
+    // share a bucket, as with !max_stack_size and max_damage.
+    for (const auto type : patch.removed()) {
+        const auto key = codec.type_name(type);
+        if (item_metadata::accepts(key)) result.set("!" + qualified(key), Tag::compound());
+    }
     for (const auto& part : patch.added()) {
         const auto key = codec.type_name(part.type);
         if (const auto form = anvil::nested::layout(key)) {
@@ -582,10 +611,15 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
             auto saved = potion_to_tag(codec, patch, part, form);
             if (!saved) return {};
             result.set(qualified(key), std::move(*saved));
-        } else if (decorative(key)) {
+        } else if (block_predicate_key(key)) {
+            const auto saved = block_predicate_to_tag(codec, part.type, part.value, context);
+            if (!saved) return {};
+            result.set(qualified(key), storage_order(*saved, codec.protocol() == 769));
+        } else if (decorative(key) || instrument_argument::accepts(key) || item_metadata::accepts(key)) {
             auto saved = codec.to_save(part.type, part.value, context);
             if (!saved || encode(codec, context, part.type, *saved) != part.value) return {};
-            result.set(qualified(key), storage_order(*saved, codec.protocol() == 769));
+            result.set(qualified(key), codec.protocol() == 772 && item_metadata::text(key)
+                ? item_metadata::text_fields(*saved) : storage_order(*saved, codec.protocol() == 769));
         } else if (key == "suspicious_stew_effects") {
             auto saved = stew_to_tag(codec, patch, part);
             if (!saved) return {};
@@ -608,7 +642,9 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
     }
     for (const auto type : patch.removed()) {
         const auto key = codec.type_name(type);
-        if (!nested_argument::has_default(stack.item, key) && key != "equippable" &&
+        if (item_metadata::accepts(key)) continue;
+        if (!nested_argument::has_default(stack.item, key) && !instrument_argument::has_default(stack.item, key, codec.protocol()) &&
+            key != "equippable" && !block_predicate_key(key) &&
             !(key == "suspicious_stew_effects" && stack.item == items::suspicious_stew) &&
             !(key == "banner_patterns" && patterned(stack.item))) return {};
         result.set("!" + qualified(key), Tag::compound());
@@ -643,8 +679,13 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
                 input.space();
                 const auto form = anvil::nested::layout(key);
                 if (remove) {
-                    if (form) {
+                    if (block_predicate_key(key)) continue;
+                    if (item_metadata::accepts(key)) {
+                        if (item_metadata::default_value(*item, key, codec.protocol())) removed.push_back(*type);
+                    } else if (form) {
                         if (nested_argument::has_default(*item, key)) removed.push_back(*type);
+                    } else if (instrument_argument::accepts(key)) {
+                        if (instrument_argument::has_default(*item, key, codec.protocol())) removed.push_back(*type);
                     } else if (key == "suspicious_stew_effects") {
                         if (*item == items::suspicious_stew) removed.push_back(*type);
                     } else if (key == "banner_patterns") {
@@ -657,18 +698,20 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
                 }
                 if (!input.take('=')) return malformed();
                 input.modern = codec.protocol() == 772;
-                input.nested_items = form.has_value();
-                input.fractional = form.has_value() || key == "equippable" || key == "potion_duration_scale" || key == "dyed_color";
-                auto value = input.value(key == "custom_data");
+                input.nested_items = form.has_value() || block_predicate_key(key);
+                input.fractional = form.has_value() || instrument_argument::accepts(key) || item_metadata::accepts(key) ||
+                                   key == "equippable" || key == "potion_duration_scale" || key == "dyed_color";
+                auto value = input.value(key == "custom_data", 0, item_metadata::text(key));
                 if (!value) return malformed();
                 if (key == "damage") {
-                    if (value->type() != TagType::int_ || value->integer() < 0 ||
-                        !items::max_damage(stack) || value->integer() > items::max_damage(stack)) return malformed();
+                    if (value->type() != TagType::int_ || !std::in_range<std::uint16_t>(value->integer())) return malformed();
                     stack.damage = static_cast<std::uint16_t>(value->integer());
                 } else {
                     auto bytes = form ? nested.encode(*form, *value) : encode(codec, context, *type, *value);
                     if (!bytes) return malformed();
-                    if (form && nested_argument::matches_default(*item, key, *bytes, codec.protocol())) {
+                    if ((item_metadata::accepts(key) && item_metadata::default_value(*item, key, codec.protocol()) == bytes) ||
+                        (form && nested_argument::matches_default(*item, key, *bytes, codec.protocol())) ||
+                        (key == "use_cooldown" && instrument_argument::matches_cooldown(*item, *bytes))) {
                         input.space();
                         continue;
                     }
@@ -694,9 +737,20 @@ std::expected<ItemArgument, ItemArgumentError> item_argument(
             } while (input.take(','));
             if (!input.take(']')) return malformed();
         }
-        std::ranges::sort(added, {}, &ComponentPatch::Added::type);
-        std::ranges::sort(removed);
-        stack.components = ComponentPatch::make(codec.protocol(), std::move(added), std::move(removed), {});
+        // Read the complete patch once before testing limits. A custom
+        // maximum may follow damage in the same argument.
+        Writer writer;
+        writer.varint(static_cast<std::int32_t>(added.size())).varint(static_cast<std::int32_t>(removed.size()));
+        for (const auto& part : added) writer.varint(part.type).raw(part.value);
+        for (const auto type : removed) writer.varint(type);
+        Reader reader(writer.bytes());
+        auto patch = codec.read(reader, context);
+        if (!patch || patch->damage || reader.remaining()) return malformed();
+        stack.components = std::move(patch->rest);
+        // A zero counter on a normally non-durable item cannot represent
+        // the presence of an explicit zero damage component.
+        if (std::ranges::contains(seen, *codec.type_id("damage")) &&
+            (!items::max_damage(stack) || (!stack.damage && !items::info(*item)->max_damage))) return malformed();
         if (!item_components(stack, tables, codec, context)) return malformed();
     }
     if (input.pos != text.size() && text[input.pos] != ' ')

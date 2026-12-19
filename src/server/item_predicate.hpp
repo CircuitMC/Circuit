@@ -33,6 +33,7 @@ struct ItemFilter {
         std::uint32_t id{};
     };
     std::vector<Entry> registry;
+    std::vector<std::string> block_tags;
     std::function<bool(const contracts::ItemStack&)> accept;
 };
 

@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "nested_argument.hpp"
+#include "instrument_argument.hpp"
 #include "item_predicate.hpp"
+#include "item_metadata.hpp"
+#include "item_text.hpp"
 #include "potion_components.hpp"
 #include "stew_components.hpp"
+#include "block_predicate_components.hpp"
 #include "storage_order.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
@@ -57,8 +61,8 @@ std::optional<Tag> stack_fields(const Tag& raw) {
 }
 
 bool mirror(std::string_view key) {
-    return key == "custom_data" || key == "custom_name" || key == "max_stack_size" || key == "trim" ||
-           key == "banner_patterns" || key == "base_color";
+    return key == "custom_data" || item_metadata::accepts(key) || key == "trim" ||
+           key == "banner_patterns" || key == "base_color" || instrument_argument::accepts(key);
 }
 } // namespace
 
@@ -169,18 +173,21 @@ std::optional<ItemStack> Components::child(const Tag& tag, Cursor cursor) {
             if (!type || std::ranges::find(seen, *type) != seen.end()) return {};
             seen.push_back(*type);
             if (remove) {
-                if (!nested::layout(key) || value != Tag::compound()) return {};
-                if (has_default(*item, key)) removed.push_back(*type);
+                if ((!nested::layout(key) && !instrument_argument::accepts(key) && !block_predicate_key(key) &&
+                     !item_metadata::accepts(key)) || value != Tag::compound()) return {};
+                if (has_default(*item, key) || instrument_argument::has_default(*item, key, codec.protocol()) ||
+                    (item_metadata::accepts(key) && item_metadata::default_value(*item, key, codec.protocol())))
+                    removed.push_back(*type);
             } else if (key == "damage") {
                 const auto damage = number(&value);
-                if (!damage || !items::max_damage(stack) || !std::in_range<std::uint16_t>(*damage) ||
-                    *damage > items::max_damage(stack)) return {};
+                if (!damage || !std::in_range<std::uint16_t>(*damage)) return {};
                 stack.damage = static_cast<std::uint16_t>(*damage);
             } else {
                 auto bytes = component(*type, value, cursor);
                 if (!bytes) return {};
-                if (matches_default(*item, key, *bytes, codec.protocol())) continue;
-                if (key == "max_stack_size" && number(&value) == items::max_stack(*item)) continue;
+                if (matches_default(*item, key, *bytes, codec.protocol()) ||
+                    (key == "use_cooldown" && instrument_argument::matches_cooldown(*item, *bytes))) continue;
+                if (item_metadata::accepts(key) && item_metadata::default_value(*item, key, codec.protocol()) == bytes) continue;
                 added.push_back({*type, std::move(*bytes)});
             }
         }
@@ -192,6 +199,9 @@ std::optional<ItemStack> Components::child(const Tag& tag, Cursor cursor) {
         auto patch = codec.read(reader, context);
         if (!patch || patch->damage || reader.remaining()) return {};
         stack.components = std::move(patch->rest);
+        if (stack.damage > items::max_damage(stack) || (items::max_stack(stack) > 1 && items::max_damage(stack) > 0) ||
+            (std::ranges::contains(seen, *codec.type_id("damage")) &&
+             (!items::max_damage(stack) || (!stack.damage && !items::info(*item)->max_damage)))) return {};
     }
     if (!cursor.loose_count && stack.count > items::max_stack(stack)) return {};
     return stack;
@@ -200,26 +210,30 @@ std::optional<ItemStack> Components::child(const Tag& tag, Cursor cursor) {
 std::optional<Bytes> Components::component(std::uint16_t type, const Tag& value, Cursor cursor) {
     const auto key = codec.type_name(type);
     if (const auto form = nested::layout(key)) return read(*form, value, cursor);
+    if (block_predicate_key(key))
+        return block_predicate_from_tag(codec, type, value, context, PredicateForm::command, filter);
     if (key == "potion_contents") return potion_from_tag(value, PotionForm::command);
     if (key == "suspicious_stew_effects") return stew_from_tag(value, StewForm::command);
     if (!mirror(key) || (key == "custom_data" && value.type() != TagType::compound)) return {};
-    if (key == "max_stack_size") {
-        const auto amount = number(&value);
-        if (!amount || *amount < 1 || *amount > contracts::max_stack_size) return {};
-        return Writer{}.varint(*amount).take();
-    }
+    if (item_metadata::accepts(key)) return item_metadata::encode(codec, type, value, context);
     auto tracked = context;
-    if (filter && context.id_of && (key == "trim" || key == "banner_patterns")) {
+    if (filter && context.id_of && (key == "trim" || key == "banner_patterns" || key == "instrument")) {
         tracked.id_of = [this](std::string_view registry, std::string_view name) -> std::optional<std::uint32_t> {
             const auto id = context.id_of(registry, name);
             if (!id) return {};
-            for (auto kind : {"banner_pattern", "trim_material", "trim_pattern"}) {
+            for (auto kind : {"banner_pattern", "trim_material", "trim_pattern", "instrument"}) {
                 if (registry != kind) continue;
                 filter->registry.push_back({kind, std::string(name), *id});
                 return id;
             }
             return {};
         };
+    }
+    if (instrument_argument::accepts(key)) {
+        const auto normalized = instrument_argument::normalize(key, value);
+        if (!normalized) return {};
+        if (auto bytes = codec.from_save(type, *normalized, tracked)) return std::move(*bytes);
+        return {};
     }
     if (auto bytes = codec.from_save(type, value, tracked)) return std::move(*bytes);
     return {};
@@ -254,17 +268,21 @@ std::optional<Tag> Components::fields(const ItemStack& stack, Cursor cursor) {
         const auto key = codec.type_name(part.type);
         std::optional<Tag> value;
         if (const auto form = nested::layout(key)) value = write(*form, part.value, cursor);
+        else if (block_predicate_key(key)) value = block_predicate_to_tag(codec, part.type, part.value, context);
         else if (key == "potion_contents") value = potion_to_tag(codec, stack.components, part, PotionForm::saved);
         else if (key == "suspicious_stew_effects") value = stew_to_tag(codec, stack.components, part);
         else if (mirror(key)) {
-            if (auto saved = codec.to_save(part.type, part.value, context)) value = std::move(*saved);
+            if (auto saved = codec.to_save(part.type, part.value, context))
+                value = codec.protocol() == 772 && item_metadata::text(key) ? item_metadata::text_fields(*saved) :
+                    key == "custom_data" ? storage_order(*saved, false) : std::move(*saved);
         }
         if (!value) return {};
         result.set("minecraft:" + std::string(key), std::move(*value));
     }
     for (const auto type : stack.components.removed()) {
         const auto key = codec.type_name(type);
-        if (!has_default(stack.item, key)) return {};
+        if (!has_default(stack.item, key) && !instrument_argument::has_default(stack.item, key, codec.protocol()) &&
+            !block_predicate_key(key) && !item_metadata::accepts(key)) return {};
         result.set("!minecraft:" + std::string(key), Tag::compound());
     }
     return result;

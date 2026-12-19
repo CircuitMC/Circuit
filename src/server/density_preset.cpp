@@ -5,6 +5,8 @@
 #include "density.hpp"
 #include "density_json.hpp"
 #include "flat_tree.hpp"
+#include "ore_deposits.hpp"
+#include "ore_veins.hpp"
 #include "surface_column.hpp"
 #include "spatial_density.hpp"
 #include <bit>
@@ -25,23 +27,38 @@ Json resource(const data::DataPacks& packs, std::string_view kind, std::string_v
     return std::move(*entry);
 }
 
-bool check_biome(const data::DataPacks& packs, std::string_view name,
-                 std::optional<TreePlacement>* trees = nullptr) {
+struct Decoration {
+    std::optional<TreePlacement> trees;
+    std::vector<std::string> ores;
+    bool seen{};
+};
+
+bool check_biome(const data::DataPacks& packs, std::string_view name, Decoration* decoration) {
     const auto biome = resource(packs, "worldgen/biome", name, 8);
     check_dry_plains(biome);
-    for (const auto& step : array(biome, "features", 11)) {
-        if (step.kind() != Kind::array) unsupported("biome feature");
-        if (step.items().empty()) continue;
-        if (!trees) unsupported("biome feature");
-        // This reader checks the complete stack and the named providers,
-        // including the placement step and the prescribed height map.
-        auto feature = read_tree_placement(packs, name);
-        if (!feature) unsupported(feature.error());
-        if (*trees && (*trees)->id != feature->id) unsupported("multiple vegetation placements");
-        *trees = std::move(*feature);
-        return true;
+    const auto& steps = array(biome, "features", 11);
+    std::vector<std::string> ores;
+    for (std::size_t i = 0; i < steps.size(); ++i) {
+        if (steps[i].kind() != Kind::array) unsupported("biome feature");
+        if (steps[i].items().empty()) continue;
+        if (!decoration || (i != 6 && i != 9)) unsupported("biome feature");
+        if (i != 6) continue;
+        if (steps[i].items().size() > 64) unsupported("ore feature count");
+        for (const auto& item : steps[i].items()) {
+            if (item.kind() != Kind::string) unsupported("placed ore identifier");
+            ores.push_back(item.as_string());
+        }
     }
-    return false;
+    if (!decoration) return false;
+    if (decoration->seen && decoration->ores != ores) unsupported("biome-specific ore order");
+    decoration->seen = true;
+    decoration->ores = std::move(ores);
+    if (steps[9].items().empty()) return false;
+    auto feature = read_tree_placement(packs, name, true);
+    if (!feature) unsupported(feature.error());
+    if (decoration->trees && decoration->trees->id != feature->id) unsupported("multiple vegetation placements");
+    decoration->trees = std::move(*feature);
+    return true;
 }
 
 gameplay::Terrain::TreeMask tree_mask(const contracts::VersionBundle& bundle, const BiomeMap& map,
@@ -82,12 +99,14 @@ gameplay::Terrain::TreeMask woodland_origins(const BiomeMap& map, std::bitset<25
 struct NoiseShape {
     int cell;
     SpatialSurface::Sea sea;
+    bool veins;
 };
 
 NoiseShape check_noise(const Json& settings, contracts::WorldShape shape) {
     flag(settings, "disable_mob_generation", true);
     flag(settings, "aquifers_enabled", false);
-    flag(settings, "ore_veins_enabled", false);
+    const auto& veins = field(settings, "ore_veins_enabled");
+    if (veins.kind() != Kind::boolean) unsupported("ore_veins_enabled");
     flag(settings, "legacy_random_source", false);
     const auto level = integer(settings, "sea_level", shape.min_y, shape.min_y + shape.height);
     const auto& noise = object(settings, "noise", 4);
@@ -100,24 +119,25 @@ NoiseShape check_noise(const Json& settings, contracts::WorldShape shape) {
     if (name != "minecraft:water" && name != "minecraft:lava") unsupported("global fluid");
     expect(object(fluid, "Properties", 1), "level", "0");
     array(settings, "spawn_target", 0);
-    return {size * 4, {level, name == "minecraft:lava"}};
+    return {size * 4, {level, name == "minecraft:lava"}, veins.as_bool()};
 }
 
-const Json& expression(const Json& settings, bool climate = false, bool preliminary = false) {
+const Json& expression(const Json& settings, bool climate = false, bool preliminary = false, bool veins = false) {
     const auto& router = object(settings, "noise_router", 15);
     if (!climate) {
         for (auto k : {"temperature", "vegetation", "continents", "erosion", "depth", "ridges"})
             integer(router, k, 0, 0);
     }
     if (!preliminary) integer(router, "initial_density_without_jaggedness", 0, 0);
-    for (auto k : {"barrier", "fluid_level_floodedness", "fluid_level_spread", "lava",
-                   "vein_toggle", "vein_ridged", "vein_gap"})
+    for (auto k : {"barrier", "fluid_level_floodedness", "fluid_level_spread", "lava"})
         integer(router, k, 0, 0);
+    if (!veins)
+        for (auto k : {"vein_toggle", "vein_ridged", "vein_gap"}) integer(router, k, 0, 0);
     return field(router, "final_density");
 }
 
 Json read_settings(const data::DataPacks& packs, std::string_view preset, Json* biomes = nullptr,
-                   std::optional<TreePlacement>* trees = nullptr) {
+                   Decoration* decoration = nullptr) {
     if (!density_preset_name(preset) || !packs.builtin_experiment().empty()) unsupported("world preset name or experiment");
     const auto definition = resource(packs, "worldgen/world_preset", preset, 1);
     const auto& world = object(object(definition, "dimensions", 1), "minecraft:overworld", 2);
@@ -128,7 +148,7 @@ Json read_settings(const data::DataPacks& packs, std::string_view preset, Json* 
     if (source.kind() != Kind::object) unsupported("biome source");
     if (text(source, "type") == "minecraft:fixed" && text(source, "biome") == "minecraft:plains") {
         if (source.members().size() != 2) unsupported("fixed plains source");
-        check_biome(packs, "minecraft:plains", trees);
+        check_biome(packs, "minecraft:plains", decoration);
     } else if (biomes) {
         *biomes = source;
     } else unsupported("biome source requires a spatial biome reader");
@@ -166,7 +186,8 @@ std::expected<gameplay::FlatLayers, std::string> read_density_preset(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset) {
     try {
         const auto settings = read_settings(packs, preset);
-        const auto [cell, sea] = check_noise(settings, bundle.world);
+        const auto [cell, sea, veins] = check_noise(settings, bundle.world);
+        if (veins) unsupported("ore veins require spatial terrain");
         if (sea.level != bundle.world.min_y || sea.lava) unsupported("a fluid profile requires spatial terrain");
         const auto& block = text(field(settings, "default_block"), "Name");
         auto samples = vertical_density(expression(settings), definitions(packs, "worldgen/density_function"),
@@ -184,9 +205,10 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     bool allow_biomes, gameplay::ClimateTies ties) {
     try {
         Json source;
-        std::optional<TreePlacement> trees;
-        const auto settings = read_settings(packs, preset, allow_biomes ? &source : nullptr, &trees);
-        const auto [height, sea] = check_noise(settings, bundle.world);
+        Decoration decoration;
+        const auto settings = read_settings(packs, preset, allow_biomes ? &source : nullptr, &decoration);
+        const auto& trees = decoration.trees;
+        const auto [height, sea, enable_veins] = check_noise(settings, bundle.world);
         const auto width = 4 * integer(field(settings, "noise"), "size_horizontal", 1, 4);
         const auto& functions = definitions(packs, "worldgen/density_function");
         const auto& noises = definitions(packs, "worldgen/noise");
@@ -199,7 +221,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
             const auto names = biomes.field->palette();
             std::bitset<256> eligible;
             for (std::size_t i = 0; i < names.size(); ++i)
-                eligible.set(i, check_biome(packs, names[i], &trees));
+                eligible.set(i, check_biome(packs, names[i], &decoration));
             if (trees && eligible.count() < names.size())
                 mask = trees->biome_filter ? tree_mask(bundle, biomes, seed, eligible)
                                            : woodland_origins(biomes, eligible);
@@ -209,7 +231,8 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
                                                std::bit_cast<std::int64_t>(seed), noises,
                                                biomes.field ? &biomes : nullptr, sea);
         if (!paints) return std::unexpected(paints.error());
-        const auto& density = expression(settings, static_cast<bool>(biomes.field), paints->needs_preliminary_surface());
+        const auto& density = expression(settings, static_cast<bool>(biomes.field), paints->needs_preliminary_surface(),
+                                         enable_veins);
         auto graph = SpatialDensity::compile(density, functions, noises, std::bit_cast<std::int64_t>(seed),
                                              bundle.world, width, height);
         if (!graph) return std::unexpected(graph.error());
@@ -222,14 +245,26 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
             if (!estimate) return std::unexpected(estimate.error());
             initial.emplace(std::move(*estimate));
         }
-        if (!trees && sea.level == bundle.world.min_y && !biomes.field && !graph->uses_noise() && !paints->uses_noise())
+        if (!enable_veins && !trees && decoration.ores.empty() && sea.level == bundle.world.min_y && !biomes.field &&
+            !graph->uses_noise() && !paints->uses_noise())
             unsupported("height-only graph for a spatial preset");
-        auto ground = gameplay::Terrain::create(bundle, seed, paints->materials(),
-            [field = std::move(*graph), surface = *paints, initial = std::move(initial)](contracts::ChunkPos pos) {
+        const auto palette = paints->materials();
+        std::vector<std::string> materials(palette.begin(), palette.end());
+        std::optional<OreVeins> veins;
+        if (enable_veins)
+            veins.emplace(field(settings, "noise_router"), functions, noises, std::bit_cast<std::int64_t>(seed),
+                          bundle.world, width, height, materials);
+        auto deposits = read_ores(bundle, packs, decoration.ores, materials);
+        auto sample = [field = std::move(*graph), surface = *paints, initial = std::move(initial),
+             veins = std::move(veins)](contracts::ChunkPos pos) {
                 const auto samples = field.column(pos);
-                if (initial) return surface.paint(pos, samples, initial->preliminary_surface(pos));
-                return surface.paint(pos, samples);
-            }, std::move(biomes.field));
+                auto result = initial ? surface.paint(pos, samples, initial->preliminary_surface(pos))
+                                      : surface.paint(pos, samples);
+                if (veins) veins->apply(pos, samples, result);
+                return result;
+            };
+        auto ground = gameplay::Terrain::create(bundle, seed, materials,
+            place_ores(std::move(sample), bundle.world, seed, std::move(deposits)), std::move(biomes.field));
         if (!trees || !ground) return ground;
         // A previous crown can satisfy even a zero-depth filter above
         // water. Keep the requested heightmap independent of that test.

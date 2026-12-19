@@ -75,21 +75,21 @@ PositionalRandom::PositionalRandom(std::int64_t seed, std::string_view key) {
 }
 
 double PositionalRandom::column(std::int32_t x, std::int32_t z) const noexcept {
-    return static_cast<double>(word(x, 0, z) >> 11) * 0x1.0p-53;
+    return static_cast<double>(sequence(x, 0, z).next_long() >> 11) * 0x1.0p-53;
 }
 
 float PositionalRandom::sample(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept {
-    return static_cast<float>(word(x, y, z) >> 40) * 0x1.0p-24f;
+    return static_cast<float>(sequence(x, y, z).next_long() >> 40) * 0x1.0p-24f;
 }
 
-std::uint64_t PositionalRandom::word(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept {
+RandomSequence PositionalRandom::sequence(std::int32_t x, std::int32_t y, std::int32_t z) const noexcept {
     // The X term wraps at 32 bits before sign extension. The remaining
     // operations wrap at 64 bits, with an arithmetic final shift.
     const auto xword = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(x) * 3129871U);
     const auto k = static_cast<std::uint64_t>(xword) ^ (static_cast<std::uint64_t>(z) * 116129781U) ^
                    static_cast<std::uint64_t>(y);
     const auto mixed = std::bit_cast<std::int64_t>(k * k * 42317861U + k * 11U) >> 16;
-    return RandomSequence(state_[0] ^ static_cast<std::uint64_t>(mixed), state_[1]).next_long();
+    return {state_[0] ^ static_cast<std::uint64_t>(mixed), state_[1]};
 }
 
 std::expected<TerrainNoise, std::string> TerrainNoise::compile(
@@ -111,10 +111,7 @@ std::expected<TerrainNoise, std::string> TerrainNoise::compile(
         const auto b = split(named);
         const auto make = [](RandomSequence random) {
             Lattice result;
-            for (auto& value : result.offset) value = static_cast<double>(random.next_long() >> 11) * 0x1p-45;
-            auto& perm = result.permutation;
-            std::iota(perm.begin(), perm.end(), 0);
-            for (int i = 0; i < 255; ++i) std::swap(perm[i], perm[i + random.next_int(256 - i)]);
+            result.initialize(random);
             return result;
         };
 
@@ -144,7 +141,15 @@ std::expected<TerrainNoise, std::string> TerrainNoise::compile(
     }
 }
 
-double TerrainNoise::Lattice::evaluate(double x, double y, double z) const {
+void TerrainNoise::Lattice::initialize(RandomSequence& random) {
+    for (auto& value : offset) value = static_cast<double>(random.next_long() >> 11) * 0x1p-45;
+    std::iota(permutation.begin(), permutation.end(), 0);
+    // The final singleton draw fixes the stream position for the next lattice.
+    for (int i = 0; i < 256; ++i)
+        std::swap(permutation[i], permutation[i + random.next_int(256 - i)]);
+}
+
+double TerrainNoise::Lattice::evaluate(double x, double y, double z, double step) const {
     const auto wrap = [](double q) {
         constexpr double period = 0x1p25;
         return q - std::floor(q / period + .5) * period;
@@ -155,10 +160,17 @@ double TerrainNoise::Lattice::evaluate(double x, double y, double z) const {
     const int iz = static_cast<int>(std::floor(pz));
     const double u = px - ix, v = py - iy, w = pz - iz;
     const double tx = ease(u), ty = ease(v);
+    // Only the projection is quantized. The interpolation weights still
+    // follow the continuous Y coordinate, including below the zero plane.
+    double vy = v;
+    if (step > 0.) {
+        const double offset_y = y >= 0. ? std::min(v, y) : v;
+        vy -= std::floor(offset_y / step + 1e-7) * step;
+    }
     const auto perm = [&](int n) { return permutation[static_cast<std::uint8_t>(n)]; };
     const auto at = [&](int dx, int dy, int dz) {
         const int id = perm(perm(perm(ix + dx) + iy + dy) + iz + dz) & 15;
-        return slope(id, u - dx, v - dy, w - dz);
+        return slope(id, u - dx, vy - dy, w - dz);
     };
     const auto slice = [&](int dz) {
         return blend(blend(at(0, 0, dz), at(1, 0, dz), tx), blend(at(0, 1, dz), at(1, 1, dz), tx), ty);
@@ -180,6 +192,38 @@ double TerrainNoise::sample(double x, double y, double z) const {
         b += octave.weight * octave.right.evaluate(rx * f, ry * f, rz * f);
     }
     return gain_ * (a + b);
+}
+
+BlendedNoise::BlendedNoise(std::int64_t seed) {
+    auto root = RandomSequence::create(seed, {}, {});
+    auto field = branch(split(root), "minecraft:terrain");
+    for (auto& lattice : basis_) lattice.initialize(field);
+}
+
+double BlendedNoise::sample(int x, int y, int z, const Parameters& scales) const {
+    // The selector varies at a different rate from the two relief fields.
+    // The spacing of vertical gradient steps follows each field's Y scale.
+    const double horizontal = 684.412 * scales.horizontal;
+    const double vertical = 684.412 * scales.vertical;
+    const double step = vertical * scales.smear;
+    const double sx = x * horizontal, sy = y * vertical, sz = z * horizontal;
+    const auto sum = [&](int start, int count, double px, double py, double pz, double spacing) {
+        double value = 0., frequency = 1.;
+        for (int i = 0; i < count; ++i) {
+            const auto& lattice = basis_[start + i];
+            value += lattice.evaluate(px * frequency, py * frequency, pz * frequency, spacing * frequency) / frequency;
+            frequency *= .5;
+        }
+        return value;
+    };
+    const double selector = sum(32, 8, sx / scales.horizontal_divisor, sy / scales.vertical_divisor,
+                                sz / scales.horizontal_divisor, step / scales.vertical_divisor);
+    const double t = (selector / 10. + 1.) * .5;
+    // Outside the transition, only one bank contributes.
+    const auto relief = [&](int start) { return sum(start, 16, sx, sy, sz, step) * 0x1p-16; };
+    if (t <= 0.) return relief(0);
+    if (t >= 1.) return relief(16);
+    return blend(relief(0), relief(16), t);
 }
 
 } // namespace circuit::server
