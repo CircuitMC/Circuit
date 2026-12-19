@@ -2217,4 +2217,191 @@ CIRCUIT_TEST("creature fire and arrow fire survive a mixed snapshot and independ
     }
 }
 
+CIRCUIT_TEST("restored animal hurt preserves independent display bytes without changing native protection") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::cow, EntityKind::pig,
+                                                                   EntityKind::sheep, EntityKind::chicken}) {
+        auto c = breeding_pair(game, kind);
+        auto& level = c.state.level(ow);
+        auto& body = level.entities.back();
+        const auto original = storage::encode_checkpoint(c);
+        const auto column = encode_column(level, 55);
+        const auto prior = saving_format(c).value();
+        const auto baseline = digest(c.state);
+        body.animal().restored_hurt = 8;
+        const auto marked = saving_format(c).value();
+        require(marked.wire() == 116 && marked.restored_hurt && digest(c.state) != baseline,
+                "an independent animation requests its own marker");
+        const auto row = encode_column(level, 55);
+        require(row.size() == column.size() + 6 && decode_column(row, home, 55) == level &&
+                storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                "one marker plus one field on each of two animals");
+        bool refused{};
+        try { (void)encode_header(c, prior); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "the earlier layout cannot store a separate animation");
+        auto cut = row;
+        cut.erase(cut.begin() + 8, cut.begin() + 12);
+        require(!decode_column(cut, home, 55), "independently loaded columns need the marker");
+        for (auto invalid : {11, 255}) {
+            auto fields = body.fields();
+            fields.animal->restored_hurt = static_cast<std::uint8_t>(invalid);
+            auto trial = body;
+            require(!trial.restore_fields(kind, fields) && trial == body, "bad timer cannot partially replace an animal");
+        }
+        body.animal().restored_hurt = 0;
+        require(storage::encode_checkpoint(c) == original && encode_column(level, 55) == column &&
+                digest(c.state) == baseline, "zero timer preserves earlier bytes and digest");
+        body.animal().timers.in_love = 0;
+        require(body.set_animal_health(static_cast<float>(AnimalInjury::maximum(kind)) - 1, 1), "native wound");
+        body.animal().injury.hurt_time = 9;
+        require(!saving_format(c).value().restored_hurt && storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                "a native wound still retains protection through the previous format");
+        body.animal().restored_hurt = 8;
+        require(!saving_format(c) && entity_payload_fault(body), "a second active clock would be ambiguous");
+    }
+}
+
+CIRCUIT_TEST("animal attacker records preserve typed source clocks and reject impossible combinations") {
+    constexpr contracts::PlayerKey owner{0xd27b84a584c643ceULL, 0xa3c47db46eea655dULL};
+    auto c = breeding_pair("java-1.21.8", EntityKind::sheep);
+    auto& l = c.state.level(ow);
+    auto& body = l.entities.back();
+    body.animal().player_credit = 93;
+    const auto old = storage::encode_checkpoint(c);
+    const auto prior = saving_format(c).value();
+    const auto plain = encode_column(l, 55);
+    const auto hash = digest(c.state);
+    require(!prior.animal_attacker && prior.player_credit && prior.wire() == 114, "legacy anonymous credit");
+    const AnimalAttacker record{owner, -7, 19, -19, true, true, true};
+    require(body.set_animal_attacker(record) && body.fields().animal_attacker == record &&
+            body.animal_attacker() == record && digest(c.state) != hash, "the attribution participates in identity");
+    const auto marked = saving_format(c).value();
+    require(marked.wire() == 117 && marked.animal_attacker && marked.player_credit, "new marker above credit");
+    const auto bytes = encode_column(l, 55);
+    require(bytes.size() == plain.size() + 34 && decode_column(bytes, home, 55) == l &&
+            storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+            "two flags, a source, three timestamps and one marker");
+    bool rejected{};
+    try { (void)encode_header(c, prior); }
+    catch (const std::invalid_argument&) { rejected = true; }
+    require(rejected, "an older layout cannot silently omit the source");
+    auto missing = bytes;
+    missing.erase(missing.begin() + 8, missing.begin() + 12);
+    require(!decode_column(missing, home, 55), "missing attacker marker");
+    auto repeated = bytes;
+    repeated.insert(repeated.begin() + 8, bytes.begin() + 8, bytes.begin() + 12);
+    require(!decode_column(repeated, home, 55), "duplicate attacker marker");
+    const std::array needle{std::byte{15}, std::byte{0xd2}, std::byte{0x7b}, std::byte{0x84}, std::byte{0xa5}};
+    const auto where = std::ranges::search(bytes, needle);
+    require(where.begin() != bytes.end() && bytes.end() - where.begin() >= 29, "attacker payload");
+    const auto offset = where.begin() - bytes.begin();
+    for (const int cursor : {0, 1, 17, 21}) {
+        auto bad = bytes;
+        if (!cursor) bad[offset] = std::byte{16};
+        else std::fill_n(bad.begin() + offset + cursor, cursor == 1 ? 16 : 4, std::byte{0});
+        require(!decode_column(bad, home, 55), "no reserved flags, zero UUID, mismatched credit or empty stamp");
+    }
+    for (const auto bad : {AnimalAttacker{{}, -7, 19, -19, true, true, true},
+                           AnimalAttacker{owner, -8, 19, -19, true, true, true},
+                           AnimalAttacker{owner, -7, 101, -19, true, true, true},
+                           AnimalAttacker{owner, -7, 19, -19, true, true, false},
+                           AnimalAttacker{owner, -7, 19, -19, false, true, true}}) {
+        auto fields = body.fields();
+        fields.animal_attacker = bad;
+        auto trial = body;
+        require(!trial.set_animal_attacker(bad) && !trial.restore_fields(body.kind, fields) && trial == body,
+                "a failed projection cannot replace the original source");
+    }
+    auto legacy = breeding_pair("java-1.21.4", EntityKind::sheep);
+    legacy.state.level(ow).entities.back() = body;
+    require(!saving_format(legacy), "old saves cannot claim a surviving player identifier");
+    require(body.set_animal_attacker({}) && storage::encode_checkpoint(c) == old && encode_column(l, 55) == plain &&
+            digest(c.state) == hash, "clearing the source restores previous bytes");
+}
+
+CIRCUIT_TEST("animal effect profile marker excludes defaults and rejects stray bits and incompatible levels") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::cow);
+        auto& level = c.state.level(ow);
+        auto& body = level.entities.back();
+        require(body.set_splash_effects({{0, {{1, 1200}}}, {13, {{1, 1200}}}}), "active levels");
+        const auto original = storage::encode_checkpoint(c);
+        const auto unmarked = encode_column(level, 55);
+        const auto prior = saving_format(c).value();
+        const auto hash = digest(c.state);
+        AnimalEffectProfile profile{.detached = 1, .speed_base = true, .expired_poison = effects::Level{254, 0, true, false, true}};
+        require(!level.entities.front().set_animal_effect_profile(profile) && body.set_animal_effect_profile(profile),
+                "a pending level belongs to a frozen actor with the specified effects");
+        require(body.fields().animal_profile == profile && digest(c.state) != hash, "profile changes native identity");
+        const auto marked = saving_format(c).value();
+        const auto row = encode_column(level, 55);
+        require(!prior.animal_profile && marked.wire() == 118 && marked.animal_profile &&
+                row.size() == unmarked.size() + 8 && decode_column(row, home, 55) == level &&
+                storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                "one marker, two flags and one pending poison");
+        bool refused{};
+        try { (void)encode_header(c, prior); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "a profile cannot be omitted from the outer header");
+        const std::array pattern{std::byte{49}, std::byte{254}, std::byte{5}};
+        const auto where = std::ranges::search(row, pattern);
+        require(where.begin() != row.end(), "unbound speed and a pending expiry");
+        for (int index : {0, 2}) {
+            auto bad = row;
+            bad[where.begin() - row.begin() + index] |= std::byte{128};
+            require(!decode_column(bad, home, 55), "reject unknown flags before exposing any actor");
+        }
+        auto bad = row;
+        bad.erase(bad.begin() + 8, bad.begin() + 12);
+        require(!decode_column(bad, home, 55), "the column must declare the marker");
+        auto trial = body;
+        for (auto invalid : {AnimalEffectProfile{.detached = 2, .expired_poison = {}}, AnimalEffectProfile{.speed_base = true, .expired_poison = {}},
+                             AnimalEffectProfile{.expired_poison = effects::Level{1, 1}},
+                             AnimalEffectProfile{.expired_poison = {}, .high_hit = 20.f}}) {
+            auto fields = body.fields();
+            fields.animal_profile = invalid;
+            require(!trial.set_animal_effect_profile(invalid) && !trial.restore_fields(body.kind, fields) &&
+                    trial == body, "unrelated or conflicting state cannot partly replace a profile");
+        }
+        profile.detached |= AnimalEffectProfile::invisible;
+        require(body.set_animal_effect_profile(profile) &&
+                saving_format(c).has_value() == (std::string_view(game) == "java-1.21.8"),
+                "unbound waypoint range is a newer attribute");
+        require(body.set_animal_effect_profile({}) && storage::encode_checkpoint(c) == original &&
+                encode_column(level, 55) == unmarked && digest(c.state) == hash,
+                "clearing a profile restores old bytes and the old digest");
+    }
+}
+
+CIRCUIT_TEST("animal effect profile keeps raw high hits independent of credit and detached modifiers") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool mite : {false, true}) {
+        auto c = breeding_pair(game, EntityKind::cow);
+        auto& level = c.state.level(ow);
+        auto& body = level.entities.back();
+        if (mite) {
+            body.set_kind(EntityKind::endermite);
+            body.endermite().hurt_time = 9;
+            body.endermite().activity.last_hit = 8.f;
+        } else {
+            body.animal().timers.in_love = 0;
+            require(body.set_animal_health(7.6f, 10.f), "a twelve point hit under Resistance IV");
+            body.animal().injury.hurt_time = 9;
+        }
+        const auto plain = encode_column(level, 55);
+        require(body.set_animal_effect_profile({.expired_poison = {}, .high_hit = 12.f}), "remember an uncapped impact");
+        const auto layout = saving_format(c).value();
+        const auto row = encode_column(level, 55);
+        require(layout.wire() == 118 && layout.animal_profile && !layout.player_credit &&
+                row.size() == plain.size() + 10 && decode_column(row, home, 55) == level &&
+                storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                "two flags and one float under a single marker");
+        for (float invalid : {-0.f, -1.f, 8.f, 4294967296.f})
+            require(!body.set_animal_effect_profile({.expired_poison = {}, .high_hit = invalid}) &&
+                    body.animal_effect_profile().high_hit == 12.f, "only raw excess damage needs the extension");
+        (mite ? body.endermite().hurt_time : body.animal().injury.hurt_time) = 0;
+        require(!saving_format(c) && !body.valid_animal_effect_profile(body.animal_effect_profile()),
+                "an expired protection window cannot carry a raw high impact");
+    }
+}
+
 } // namespace

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
+#include <circuit/contracts/animal_health.hpp>
 #include <circuit/contracts/animal_strike.hpp>
 #include <limits>
 
@@ -82,4 +83,50 @@ CIRCUIT_TEST("endermite melee uses its own tag and never admits a livestock spec
     rejects([](auto& x, auto&) { x.c |= strike::killed; });
     rejects([](auto&, auto& y) { ++y.key.seq; });
 }
+
+CIRCUIT_TEST("animal effect profile accepts only marked living hits with no health loss") {
+    static_assert(strike::resisted == 16384 && animal_arrow_event::resisted == 8192);
+    const AnimalStrike hit{{2}, AnimalSpecies::cow, false, 10, 10, strike::hit | strike::fresh | strike::resisted,
+                           {0.5, 0, 0.5}};
+    const TraceRecord a{{1, Phase::commands, 1, 1}, TraceKind::animal_strike, {}, 2, hit.health_bits(), hit.result_bits()};
+    const TraceRecord b{{1, Phase::commands, 1, 2}, TraceKind::animal_strike_sound, {},
+                        double_bits(hit.feet.x), double_bits(hit.feet.y), double_bits(hit.feet.z)};
+    require(animal_strike_data(a, b) == hit, "fresh contact can be fully resisted");
+    const auto reject = [&](auto mutate) {
+        auto entry = a;
+        mutate(entry);
+        require(!animal_strike_data(entry, b), "inconsistent resisted contact");
+    };
+    reject([](auto& e) { e.c ^= strike::resisted; });
+    reject([](auto& e) { e.c ^= strike::hit | strike::fresh; });
+    reject([](auto& e) { e.c |= strike::killed; });
+    reject([](auto& e) { e.c |= std::uint64_t{1} << 32; });
+    reject([](auto& e) { --e.b; });
+    using namespace animal_arrow_event;
+    require(valid_source(TraceKind::player_arrow_source, resisted) &&
+            valid_source(TraceKind::player_splash_source, resisted) &&
+            valid_source(TraceKind::animal_magic_hurt, resisted | wither) &&
+            !valid_source(TraceKind::animal_magic_hurt, resisted | wither | instant_damage) &&
+            !valid_source(TraceKind::animal_arrow_burn, resisted | 256) &&
+            !valid_source(TraceKind::animal_lava_hurt, resisted | (1U << 14)), "a living wound with one source");
+}
+
+CIRCUIT_TEST("animal effect profile preserves old fall payloads and rejects forged resistance fields") {
+    const auto previous = encode_animal_health(7.25f);
+    require(read_fall_health(6, previous) == 6 && read_fall_health(0, 4) == 0 &&
+            !read_fall_health(previous, previous) && !read_fall_health(7, 6), "plain falls still require a loss");
+    for (const auto amp : {4, 5, 127, 255}) {
+        const auto after = encode_resisted_fall(7.25f, static_cast<std::uint8_t>(amp));
+        require(read_fall_health(after, previous) == 7.25f && !read_animal_health(after),
+                "only a fall can read its source-specific extension");
+        for (const auto bit : {0, 32, 33, 47, 56, 62, 63})
+            require(!read_fall_health(after ^ (std::uint64_t{1} << bit), previous), "modified life or reserved bit");
+        require(!read_fall_health(after, 7) && !read_fall_health(after, 0) &&
+                !read_fall_health(after, after), "no changed or missing pre-impact life");
+    }
+    require(!read_fall_health(resisted_fall | (std::uint64_t{3} << 48) | 9, 9) &&
+            !read_fall_health(encode_resisted_fall(0, 4), 0) && !read_fall_health(UINT64_MAX, 10),
+            "incomplete resistance and noncanonical encodings do not authorize an equal pair");
+}
+
 } // namespace

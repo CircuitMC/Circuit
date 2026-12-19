@@ -443,6 +443,65 @@ CIRCUIT_TEST("reserved wear streams retain zero and preserve legacy use break an
     require(!decode_tick_input(legacy), "legacy malformed angles still reach the reader");
 }
 
+CIRCUIT_TEST("shared cooldown block inputs retain the old use and wear tags and require the current player rules") {
+    PlayerUse use;
+    use.player = {1, 2};
+    use.slot = 36;
+    use.survival = true;
+    auto plain = record(25, {1,0,0,0,0,0,0,0, 2,0,0,0,0,0,0,0, 36, 0,0,0,0, 0,0,0,0, 0,0,0,0,
+                             0,2,2,0,1,0,0, 0,0,0,63, 0,0,0,63, 0,0,0,63, 0,0,0,0});
+    check_bytes(use, plain);
+    use.spared = true;
+    plain[20] = std::byte{47};
+    check_bytes(use, plain);
+    use.cooling = true;
+    malformed(use);
+    use.spared = false;
+    for (auto stream : std::array<std::optional<std::uint64_t>, 3>{std::nullopt, 0, UINT64_MAX}) {
+        use.wear_stream = stream;
+        auto bytes = plain;
+        bytes[20] = std::byte{99};
+        bytes.push_back(static_cast<std::byte>(stream.has_value()));
+        if (stream) {
+            for (unsigned shift = 0; shift < 64; shift += 8)
+                bytes.push_back(static_cast<std::byte>((*stream >> shift) & 255));
+            auto old = bytes;
+            old[20] = std::byte{60};
+            old.erase(old.begin() + plain.size());
+            auto ordinary = use;
+            ordinary.cooling = false;
+            check_bytes(ordinary, old);
+        }
+        const TickInput one{1, {{1, use}}};
+        require(player_extension(use) && encode_tick_input(one) == bytes && decode_tick_input(bytes) == one,
+                "cooldown and optional stream survive independently");
+        require(!decode_tick_input(bytes, {}, true, true, true, false), "no extension in old tick records");
+        for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+            const auto& current = **BundleRegistry::select_for_replay(version, portal_rules);
+            ReplayLog log{version, std::string(portal_rules), 17, {one}, std::string(current.rules->block_registry)};
+            const auto encoded = encode_replay(log).value();
+            require(decode_replay(encoded) == log && check_replay_rules(log, current), "current player history");
+            log.rules_id = player_rules;
+            const auto& earlier = **BundleRegistry::select_for_replay(version, player_rules);
+            require(encode_replay(log) == std::unexpected(ErrorCode::rules_mismatch) &&
+                    check_replay_rules(log, earlier) == std::unexpected(ErrorCode::unsupported), "no downgrade");
+        }
+        auto invalid = bytes;
+        invalid[plain.size()] = std::byte{2};
+        require(!decode_tick_input(invalid), "wear presence must be boolean");
+        invalid = bytes;
+        invalid[38] = std::byte{35};
+        require(!decode_tick_input(invalid), "not a hand");
+        bytes.pop_back();
+        require(!decode_tick_input(bytes), "missing presence or truncated stream");
+    }
+    use.slot = 46;
+    malformed(use);
+    use.slot = 45;
+    use.player = {};
+    malformed(use);
+}
+
 CIRCUIT_TEST("sneak release uses a distinct player tag with the original UUID payload") {
     constexpr PlayerKey player{7, 19};
     auto bytes = record(66, {7,0,0,0,0,0,0,0, 19,0,0,0,0,0,0,0});

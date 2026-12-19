@@ -40,7 +40,7 @@ std::optional<float> distance(const Tag& tag) {
     case TagType::float_: case TagType::double_: number = tag.real(); break;
     default: return {};
     }
-    if (!std::isfinite(number) || number < 0 || number > std::numeric_limits<float>::max()) return {};
+    if (!std::isfinite(number) || std::abs(number) > std::numeric_limits<float>::max()) return {};
     return static_cast<float>(number);
 }
 
@@ -124,6 +124,14 @@ std::optional<Tag> saved_entities(const ContentTable& table, const contracts::Eq
     return list;
 }
 } // namespace
+
+bool put_item_sound(Writer& out, std::int32_t protocol, const Tag& value) {
+    return put_sound(out, sound_table(protocol), &value, {});
+}
+
+bool save_item_sound(Tag& out, std::int32_t protocol, const contracts::EquipSoundHolder& sound) {
+    return save_sound(out, "sound_event", sound_table(protocol), sound, {});
+}
 
 std::optional<Tag> save_equippable(std::int32_t protocol, std::span<const std::byte> value) {
     const auto fields = contracts::equippable_value(protocol, value);

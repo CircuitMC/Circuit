@@ -252,7 +252,8 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!present.insert(p.player).second) invalid("duplicate presence");
         for (const auto& e : l.entities) {
             validate_entity(e, shape, state);
-            if (!e.supports_animal_variant(bundle()) || !e.supports_egg(bundle()) ||
+            if (!e.supports_animal_variant(bundle()) || !e.supports_animal_attacker(bundle()) ||
+                !e.supports_animal_effect_profile(bundle()) || !e.supports_egg(bundle()) ||
                 (e.kind == gameplay::EntityKind::egg && (!e.seeded || e.last_tick > state.time)))
                 invalid("invalid player egg");
             if (!e.supports_endermite(bundle()) ||

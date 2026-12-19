@@ -241,6 +241,12 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool animal_profile = base == detail::animal_profile_format;
+    if (animal_profile) base = r.i32().value_or(0);
+    const bool animal_attacker = base == detail::animal_attacker_format;
+    if (animal_attacker) base = r.i32().value_or(0);
+    const bool restored_hurt = base == detail::restored_hurt_format;
+    if (restored_hurt) base = r.i32().value_or(0);
     const bool creature_fire = base == detail::creature_fire_format;
     if (creature_fire) base = r.i32().value_or(0);
     const bool player_credit = base == detail::player_credit_format;
@@ -363,7 +369,7 @@ detail::CheckpointFormat read_format(Reader& r) {
     if (rotations) base = r.i32().value_or(0);
     return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding,
             item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard, bossbars,
-            mobile_cows, boss_order, sheep_activity, chicken_activity, nether_items, animal_injuries, column_biomes, walking_injuries, avatar_travel, walking_flock, pigs, food_follow, player_spawn, sheared, grazing, player_sleep, landing, wild, spawners, adventure, default_mode, player_arrows, arrow_injuries, arrow_fire, arrow_ammo, fixed_wounds, animal_effects, item_owners, animal_fractions, wool_colors, snowballs, snow_contact, eggs, chicken_data, animal_levels, bottles, pearls, saved_pearls, endermites, command_storage, endermite_activity, farm_variants, splashes, splash_effects, inhabited_time, player_credit, creature_fire};
+            mobile_cows, boss_order, sheep_activity, chicken_activity, nether_items, animal_injuries, column_biomes, walking_injuries, avatar_travel, walking_flock, pigs, food_follow, player_spawn, sheared, grazing, player_sleep, landing, wild, spawners, adventure, default_mode, player_arrows, arrow_injuries, arrow_fire, arrow_ammo, fixed_wounds, animal_effects, item_owners, animal_fractions, wool_colors, snowballs, snow_contact, eggs, chicken_data, animal_levels, bottles, pearls, saved_pearls, endermites, command_storage, endermite_activity, farm_variants, splashes, splash_effects, inhabited_time, player_credit, creature_fire, restored_hurt, animal_attacker, animal_profile};
 }
 
 bool stores_injury(const auto& format, gameplay::EntityKind kind, const gameplay::AnimalPayload& payload) {
@@ -382,6 +388,9 @@ bool stores_activity(const auto& format, gameplay::EntityKind kind) {
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.animal_profile) w.i32(detail::animal_profile_format);
+    if (format.animal_attacker) w.i32(detail::animal_attacker_format);
+    if (format.restored_hurt) w.i32(detail::restored_hurt_format);
     if (format.creature_fire) w.i32(detail::creature_fire_format);
     if (format.player_credit) w.i32(detail::player_credit_format);
     if (format.inhabited_time) w.i32(detail::inhabited_time_format);
@@ -473,6 +482,8 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
         format.endermites = true;
         format.endermite_activity |= e.endermite().active();
         format.player_credit |= e.endermite().player_credit != 0;
+        format.animal_profile |= e.animal_effect_profile().present();
+        format.animal_attacker |= e.animal_attacker().present();
         format.creature_fire |= e.endermite().extended_fire() != 0;
         format.splash_effects |= !e.animal_effects().empty();
     } else if (e.kind == gameplay::EntityKind::ender_pearl) {
@@ -507,7 +518,10 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
         format.chicken_data |= e.animal().chicken_data(e.kind);
         format.farm_variants |= e.animal().farm_variant(e.kind);
         format.player_credit |= e.animal().player_credit != 0;
+        format.animal_attacker |= e.animal_attacker().present();
         format.creature_fire |= e.animal().extended_fire() != 0;
+        format.restored_hurt |= e.animal().restored_hurt != 0;
+        format.animal_profile |= e.animal_effect_profile().present();
         format.snow_contact |= e.animal().snow_contact.has_value();
         format.sheared |= e.animal().sheared;
         format.grazing |= e.animal().timers.grazing != 0;
@@ -616,6 +630,9 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
 }
 
 Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat expected) {
+    if (actual.animal_profile != expected.animal_profile) return std::unexpected("inconsistent animal profile marker");
+    if (actual.animal_attacker != expected.animal_attacker) return std::unexpected("inconsistent animal attacker marker");
+    if (actual.restored_hurt != expected.restored_hurt) return std::unexpected("inconsistent restored hurt marker");
     if (actual.creature_fire != expected.creature_fire) return std::unexpected("inconsistent creature fire marker");
     if (actual.player_credit != expected.player_credit) return std::unexpected("inconsistent player credit marker");
     if (actual.inhabited_time != expected.inhabited_time) return std::unexpected("inconsistent inhabited time marker");
@@ -735,6 +752,8 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
                 return std::unexpected(be.spawner ? "missing spawner block" : "missing hopper block");
         }
         for (const auto& e : level.entities) {
+            if (!e.supports_animal_effect_profile(**bundle)) return std::unexpected("invalid animal effect profile release");
+            if (!e.supports_animal_attacker(**bundle)) return std::unexpected("invalid animal attacker release");
             if (e.kind == gameplay::EntityKind::endermite) {
                 if (!e.supports_endermite(**bundle) || !e.seeded || !valid_moving_record(e) ||
                     e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
@@ -946,10 +965,11 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
                 throw std::invalid_argument("unmarked sheared sheep");
             if (fields.animal->food_follow.present() && !format.food_follow)
                 throw std::invalid_argument("unmarked food pursuit");
-            if (e.has_breeding_activity() && l.dimension != contracts::DimensionId::overworld &&
-                (!format.animal_levels || !gameplay::breeding_host(e.kind, fields.animal->activity.origin, l.dimension)))
+            if (e.has_breeding_activity() &&
+                ((!format.animal_levels && l.dimension != contracts::DimensionId::overworld) ||
+                 !gameplay::breeding_host(e.kind, fields.animal->activity.origin, l.dimension)))
                 throw std::invalid_argument("invalid animal host");
-            if (pig && (!format.pigs || l.dimension != contracts::DimensionId::overworld))
+            if (pig && (!format.pigs || (l.dimension != contracts::DimensionId::overworld && !e.has_breeding_activity())))
                 throw std::invalid_argument("invalid pig encoding");
             if (!format.animals || !format.valid() || gameplay::entity_payload_fault(e))
                 throw std::invalid_argument("invalid stationary animal encoding");
@@ -1046,6 +1066,31 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
             const auto fire = fields.animal ? fields.animal->extended_fire() : fields.endermite->extended_fire();
             if (format.creature_fire) w.u16(fire);
             else if (fire) throw std::invalid_argument("unmarked creature fire");
+            if (fields.animal) {
+                if (format.restored_hurt) w.u8(fields.animal->restored_hurt);
+                else if (fields.animal->restored_hurt) throw std::invalid_argument("unmarked restored hurt clock");
+            }
+            const auto& source = fields.animal_attacker;
+            if (format.animal_attacker) {
+                const auto flags = (source.player ? 1 : 0) | (source.mob ? 2 : 0) |
+                                   (source.loading ? 4 : 0) | (source.mob_stamp ? 8 : 0);
+                w.u8(static_cast<std::uint8_t>(flags));
+                if (source.player || source.mob) w.uuid({source.owner.hi, source.owner.lo});
+                if (source.player) w.i32(source.player_stamp);
+                if (source.mob_stamp) w.i32(source.mob_stamp);
+                if (source.loading) w.i32(source.previous_stamp);
+            } else if (source.present()) throw std::invalid_argument("unmarked animal attacker");
+            const auto& profile = fields.animal_profile;
+            if (format.animal_profile) {
+                const auto flags = profile.detached | (profile.speed_base ? 16 : 0) |
+                                   (profile.expired_poison ? 32 : 0) | (profile.high_hit ? 64 : 0);
+                w.u8(static_cast<std::uint8_t>(flags));
+                if (const auto& poison = profile.expired_poison) {
+                    const auto display = (poison->ambient ? 1 : 0) | (poison->particles ? 2 : 0) | (poison->icon ? 4 : 0);
+                    w.u8(static_cast<std::uint8_t>(poison->amplifier)).u8(static_cast<std::uint8_t>(display));
+                }
+                if (profile.high_hit) w.f32(profile.high_hit);
+            } else if (profile.present()) throw std::invalid_argument("unmarked animal effect profile");
         }
     }
 }
@@ -1227,6 +1272,12 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
         throw std::invalid_argument("saved pearls require marker 106 and v15");
     if (format.pearls && (!format.valid() || c.rules_id != contracts::portal_rules))
         throw std::invalid_argument("ender pearls require v15");
+    if (format.animal_profile && (!format.valid() || c.rules_id != contracts::portal_rules))
+        throw std::invalid_argument("animal effect profiles require v15");
+    if (format.animal_attacker && (!format.valid() || c.rules_id != contracts::portal_rules))
+        throw std::invalid_argument("animal attackers require v15");
+    if (format.restored_hurt && (!format.valid() || c.rules_id != contracts::portal_rules))
+        throw std::invalid_argument("restored hurt clock requires v15");
     if (format.creature_fire && (!format.valid() || c.rules_id != contracts::portal_rules))
         throw std::invalid_argument("creature fire requires v15");
     if (format.player_credit && (!format.valid() || c.rules_id != contracts::portal_rules))
@@ -1448,6 +1499,9 @@ struct BodyReader {
     bool inhabited_time{};
     bool player_credit{};
     bool creature_fire{};
+    bool restored_hurt{};
+    bool animal_attacker{};
+    bool animal_profile{};
 
     bool stack(contracts::ItemStack& s) {
         if (!get(r.u16(), s.item) || !get(r.u8(), s.count)) return false;
@@ -1959,7 +2013,7 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
             }
         }
         const bool pig = tag == gameplay::EntityKind::pig;
-        if (pig && (!b.pigs || s.dimension != contracts::DimensionId::overworld)) return false;
+        if (pig && (!b.pigs || (s.dimension != contracts::DimensionId::overworld && !b.animal_levels))) return false;
         if (gameplay::animal_species(tag)) {
             if (!b.animals) {
                 b.error = "unmarked stationary animal";
@@ -1998,6 +2052,7 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
                 a.origin = static_cast<gameplay::animal::BreedOrigin>(origin);
                 if (a.from_spawner() && !b.spawners) return false;
                 if (a.wild() && !b.wild) return false;
+                if (pig && !origin && s.dimension != contracts::DimensionId::overworld) return false;
                 if (origin) {
                     bool has_target{};
                     if ((!b.animal_levels && s.dimension != contracts::DimensionId::overworld) ||
@@ -2091,6 +2146,38 @@ bool decode_entities(BodyReader& b, gameplay::LevelDump& s) {
                     if (!(fields.animal ? fields.animal->extended_fire() : fields.endermite->extended_fire())) return false;
                 }
             }
+        }
+        if (b.restored_hurt && fields.animal &&
+            (!b.get(b.r.u8(), fields.animal->restored_hurt) || fields.animal->restored_hurt > 10)) return false;
+        if (b.animal_attacker && (fields.animal || fields.endermite)) {
+            auto& source = fields.animal_attacker;
+            std::uint8_t flags{};
+            if (!b.get(b.r.u8(), flags) || flags > 15) return false;
+            source.player = (flags & 1) != 0;
+            source.mob = (flags & 2) != 0;
+            source.loading = (flags & 4) != 0;
+            if (source.player || source.mob) {
+                protocol::Uuid owner;
+                if (!b.get(b.r.uuid(), owner)) return false;
+                source.owner = {owner.high, owner.low};
+            }
+            if (source.player && !b.get(b.r.i32(), source.player_stamp)) return false;
+            if ((flags & 8) && (!b.get(b.r.i32(), source.mob_stamp) || !source.mob_stamp)) return false;
+            if (source.loading && !b.get(b.r.i32(), source.previous_stamp)) return false;
+        }
+        if (b.animal_profile && (fields.animal || fields.endermite)) {
+            auto& profile = fields.animal_profile;
+            std::uint8_t flags{};
+            if (!b.get(b.r.u8(), flags) || flags > 127) return false;
+            profile.detached = flags & 15;
+            profile.speed_base = (flags & 16) != 0;
+            if (flags & 32) {
+                std::uint8_t amp{}, display{};
+                if (!b.get(b.r.u8(), amp) || !b.get(b.r.u8(), display) || display > 7) return false;
+                profile.expired_poison = gameplay::effects::Level{amp, 0, (display & 1) != 0, (display & 2) != 0,
+                                                                 (display & 4) != 0};
+            }
+            if ((flags & 64) && (!b.get(b.r.f32(), profile.high_hit) || !profile.high_hit)) return false;
         }
         if (fields.experience < -32768 || fields.orbs < 1) {
             b.error = "invalid experience orb";
@@ -2776,7 +2863,7 @@ std::expected<gameplay::LevelDump, std::string> detail::decode_column(std::span<
         BodyReader b{Reader(*payload), {}, format, layout.rotations, layout.animals, layout.summoned_items, layout.pending_hoppers,
                      layout.feeding, layout.item_portals, layout.cow_activity, layout.item_no_gravity, layout.item_return, layout.tick_targets,
                      false, false, layout.mobile_cows, false, layout.sheep_activity, layout.chicken_activity, layout.nether_items,
-                     layout.animal_injuries, layout.column_biomes, layout.walking_injuries, false, layout.walking_flock, layout.pigs, layout.food_follow, false, layout.sheared, layout.grazing, false, layout.landing, layout.wild, layout.spawners, false, layout.player_arrows, layout.arrow_injuries, layout.arrow_fire, layout.arrow_ammo, layout.fixed_wounds, layout.animal_effects, layout.item_owners, layout.animal_fractions, layout.wool_colors, layout.snowballs, layout.snow_contact, layout.eggs, layout.chicken_data, layout.animal_levels, layout.bottles, layout.pearls, layout.saved_pearls, layout.endermites, false, layout.endermite_activity, layout.farm_variants, layout.splashes, layout.splash_effects, layout.inhabited_time, layout.player_credit, layout.creature_fire};
+                     layout.animal_injuries, layout.column_biomes, layout.walking_injuries, false, layout.walking_flock, layout.pigs, layout.food_follow, false, layout.sheared, layout.grazing, false, layout.landing, layout.wild, layout.spawners, false, layout.player_arrows, layout.arrow_injuries, layout.arrow_fire, layout.arrow_ammo, layout.fixed_wounds, layout.animal_effects, layout.item_owners, layout.animal_fractions, layout.wool_colors, layout.snowballs, layout.snow_contact, layout.eggs, layout.chicken_data, layout.animal_levels, layout.bottles, layout.pearls, layout.saved_pearls, layout.endermites, false, layout.endermite_activity, layout.farm_variants, layout.splashes, layout.splash_effects, layout.inhabited_time, layout.player_credit, layout.creature_fire, layout.restored_hurt, layout.animal_attacker, layout.animal_profile};
         if (!it->read(b, column) || b.r.remaining()) return std::unexpected("invalid column field " + *tag);
     }
     if (r.remaining() || column.chunks.size() != 1 || column.chunks.front().pos != key.pos)
@@ -2919,6 +3006,9 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
                         actual.item_portals != format.item_portals || actual.cow_activity != format.cow_activity ||
                         actual.item_no_gravity != format.item_no_gravity || actual.item_return != format.item_return ||
                         actual.tick_targets != format.tick_targets || actual.scoreboard != format.scoreboard ||
+                        actual.animal_profile != format.animal_profile ||
+                        actual.animal_attacker != format.animal_attacker ||
+                        actual.restored_hurt != format.restored_hurt ||
                         actual.creature_fire != format.creature_fire ||
                         actual.player_credit != format.player_credit ||
                         actual.inhabited_time != format.inhabited_time ||
@@ -3043,7 +3133,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
                         format.bossbars || format.mobile_cows || format.boss_order || format.command_storage ||
                         format.sheep_activity || format.chicken_activity || format.nether_items || format.animal_injuries ||
                         format.column_biomes || format.walking_injuries || format.avatar_travel || format.walking_flock || format.pigs ||
-                        format.food_follow || format.player_spawn || format.sheared || format.grazing || format.player_sleep || format.landing || format.wild || format.spawners || format.adventure || format.default_mode || format.player_arrows || format.arrow_injuries || format.arrow_fire || format.arrow_ammo || format.fixed_wounds || format.animal_effects || format.item_owners || format.animal_fractions || format.wool_colors || format.snowballs || format.snow_contact || format.eggs || format.chicken_data || format.animal_levels || format.bottles || format.pearls || format.saved_pearls || format.endermites || format.farm_variants || format.splashes || format.splash_effects || format.inhabited_time || format.player_credit || format.creature_fire))
+                        format.food_follow || format.player_spawn || format.sheared || format.grazing || format.player_sleep || format.landing || format.wild || format.spawners || format.adventure || format.default_mode || format.player_arrows || format.arrow_injuries || format.arrow_fire || format.arrow_ammo || format.fixed_wounds || format.animal_effects || format.item_owners || format.animal_fractions || format.wool_colors || format.snowballs || format.snow_contact || format.eggs || format.chicken_data || format.animal_levels || format.bottles || format.pearls || format.saved_pearls || format.endermites || format.farm_variants || format.splashes || format.splash_effects || format.inhabited_time || format.player_credit || format.creature_fire || format.restored_hurt || format.animal_attacker || format.animal_profile))
         *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
@@ -3083,6 +3173,12 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
         return std::unexpected("saved pearls require v15");
     if (format.pearls && c.rules_id != contracts::portal_rules)
         return std::unexpected("ender pearls require v15");
+    if (format.animal_profile && c.rules_id != contracts::portal_rules)
+        return std::unexpected("animal effect profiles require v15");
+    if (format.animal_attacker && c.rules_id != contracts::portal_rules)
+        return std::unexpected("animal attackers require v15");
+    if (format.restored_hurt && c.rules_id != contracts::portal_rules)
+        return std::unexpected("restored hurt clock requires v15");
     if (format.creature_fire && c.rules_id != contracts::portal_rules)
         return std::unexpected("creature fire requires v15");
     if (format.player_credit && c.rules_id != contracts::portal_rules)
@@ -3150,7 +3246,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
     BodyReader b{Reader(*body), {}, format.base, format.rotations, format.animals, format.summoned_items, format.pending_hoppers,
                  format.feeding, format.item_portals, format.cow_activity, format.item_no_gravity, format.item_return, format.tick_targets, format.scoreboard,
                  format.bossbars, format.mobile_cows, format.boss_order, format.sheep_activity, format.chicken_activity, format.nether_items,
-                 format.animal_injuries, format.column_biomes, format.walking_injuries, format.avatar_travel, format.walking_flock, format.pigs, format.food_follow, format.player_spawn, format.sheared, format.grazing, format.player_sleep, format.landing, format.wild, format.spawners, format.default_mode, format.player_arrows, format.arrow_injuries, format.arrow_fire, format.arrow_ammo, format.fixed_wounds, format.animal_effects, format.item_owners, format.animal_fractions, format.wool_colors, format.snowballs, format.snow_contact, format.eggs, format.chicken_data, format.animal_levels, format.bottles, format.pearls, format.saved_pearls, format.endermites, format.command_storage, format.endermite_activity, format.farm_variants, format.splashes, format.splash_effects, format.inhabited_time, format.player_credit, format.creature_fire};
+                 format.animal_injuries, format.column_biomes, format.walking_injuries, format.avatar_travel, format.walking_flock, format.pigs, format.food_follow, format.player_spawn, format.sheared, format.grazing, format.player_sleep, format.landing, format.wild, format.spawners, format.default_mode, format.player_arrows, format.arrow_injuries, format.arrow_fire, format.arrow_ammo, format.fixed_wounds, format.animal_effects, format.item_owners, format.animal_fractions, format.wool_colors, format.snowballs, format.snow_contact, format.eggs, format.chicken_data, format.animal_levels, format.bottles, format.pearls, format.saved_pearls, format.endermites, format.command_storage, format.endermite_activity, format.farm_variants, format.splashes, format.splash_effects, format.inhabited_time, format.player_credit, format.creature_fire, format.restored_hurt, format.animal_attacker, format.animal_profile};
     if (!decode_body(b, c)) return std::unexpected("checkpoint body: " + b.error);
     if (complete)
         if (auto ok = complete_snapshot(c, format, unsupported); !ok) return std::unexpected(ok.error());
@@ -3167,7 +3263,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
                         format.bossbars || format.mobile_cows || format.boss_order || format.command_storage ||
                         format.sheep_activity || format.chicken_activity || format.nether_items || format.animal_injuries ||
                         format.column_biomes || format.walking_injuries || format.avatar_travel || format.walking_flock || format.pigs ||
-                        format.food_follow || format.player_spawn || format.sheared || format.grazing || format.player_sleep || format.landing || format.wild || format.spawners || format.adventure || format.default_mode || format.player_arrows || format.arrow_injuries || format.arrow_fire || format.arrow_ammo || format.fixed_wounds || format.animal_effects || format.item_owners || format.animal_fractions || format.wool_colors || format.snowballs || format.snow_contact || format.eggs || format.chicken_data || format.animal_levels || format.bottles || format.pearls || format.saved_pearls || format.endermites || format.farm_variants || format.splashes || format.splash_effects || format.inhabited_time || format.player_credit || format.creature_fire)) *unsupported = false;
+                        format.food_follow || format.player_spawn || format.sheared || format.grazing || format.player_sleep || format.landing || format.wild || format.spawners || format.adventure || format.default_mode || format.player_arrows || format.arrow_injuries || format.arrow_fire || format.arrow_ammo || format.fixed_wounds || format.animal_effects || format.item_owners || format.animal_fractions || format.wool_colors || format.snowballs || format.snow_contact || format.eggs || format.chicken_data || format.animal_levels || format.bottles || format.pearls || format.saved_pearls || format.endermites || format.farm_variants || format.splashes || format.splash_effects || format.inhabited_time || format.player_credit || format.creature_fire || format.restored_hurt || format.animal_attacker || format.animal_profile)) *unsupported = false;
     return c;
 }
 

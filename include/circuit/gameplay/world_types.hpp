@@ -13,6 +13,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/entity/uuid.hpp>
 #include <circuit/gameplay/animal.hpp>
+#include <circuit/gameplay/animal_effect_profile.hpp>
 #include <circuit/gameplay/bossbar.hpp>
 #include <circuit/gameplay/command_storage.hpp>
 #include <circuit/gameplay/scoreboard.hpp>
@@ -455,6 +456,10 @@ struct AnimalPayload {
     contracts::AnimalVariant variant{};
     bool hatched{};
     std::uint8_t player_credit{};
+    // Anvil preserves the remaining hurt animation, but a reloaded
+    // animal immediately accepts a new hit. Native wounds keep their
+    // existing protection and never need this extra clock.
+    std::uint8_t restored_hurt{};
     // An explicitly stored all-zero UUID is distinct from an absent cause.
     std::optional<contracts::PlayerKey> love_cause{};
     animal::BreedActivity activity{};
@@ -521,6 +526,31 @@ struct AnimalFractions {
     }
 };
 
+// A single player may be both the last attacker and the source of
+// experience credit. The two references can expire on different turns
+// after an Anvil load. Stamps use the actor's own 32-bit tick counter.
+struct AnimalAttacker {
+    contracts::PlayerKey owner{};
+    std::int32_t player_stamp{}, mob_stamp{};
+    // Keep the original timestamp until this actor takes its first
+    // turn, so an untouched conversion preserves the original record.
+    std::int32_t previous_stamp{};
+    bool player{}, mob{}, loading{};
+    bool operator==(const AnimalAttacker&) const = default;
+    [[nodiscard]] bool present() const noexcept { return *this != AnimalAttacker{}; }
+    [[nodiscard]] std::int32_t elapsed(std::uint32_t tick) const noexcept {
+        return static_cast<std::int32_t>(tick - static_cast<std::uint32_t>(mob_stamp));
+    }
+    [[nodiscard]] std::uint32_t player_age(std::uint32_t tick) const noexcept {
+        return tick - static_cast<std::uint32_t>(player_stamp);
+    }
+    [[nodiscard]] std::uint8_t remaining(std::uint32_t tick) const noexcept {
+        const auto age = player_age(tick);
+        return player && age < player_credit_ticks ? static_cast<std::uint8_t>(player_credit_ticks - age) : 0;
+    }
+    [[nodiscard]] bool valid(std::uint32_t tick, std::uint8_t credit, bool dead) const noexcept;
+};
+
 // The flat checkpoint and digest projection. The versioned body interleaves
 // these fields with the header, even for kinds which do not use them.
 struct EntityFields {
@@ -569,6 +599,8 @@ struct EntityFields {
     // Uninjured livestock and endermites have no arrow-effect slot.
     std::vector<effects::Effect> splash_effects{};
     AnimalFractions animal_fractions{};
+    AnimalAttacker animal_attacker{};
+    AnimalEffectProfile animal_profile{};
     std::optional<SnowballThrow> player_snowball{};
     std::optional<SnowballThrow> player_egg{};
     std::optional<SnowballThrow> player_bottle{};
@@ -624,6 +656,13 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool set_animal_effects(std::vector<effects::Effect>);
     [[nodiscard]] bool set_splash_effects(std::vector<effects::Effect>);
     [[nodiscard]] AnimalFractions animal_fractions() const noexcept;
+    [[nodiscard]] AnimalAttacker animal_attacker() const noexcept;
+    [[nodiscard]] AnimalEffectProfile animal_effect_profile() const noexcept;
+    [[nodiscard]] bool valid_animal_effect_profile(const AnimalEffectProfile&) const noexcept;
+    [[nodiscard]] bool set_animal_effect_profile(AnimalEffectProfile);
+    [[nodiscard]] bool supports_animal_effect_profile(const contracts::VersionBundle&) const noexcept;
+    [[nodiscard]] bool set_animal_attacker(AnimalAttacker);
+    [[nodiscard]] bool supports_animal_attacker(const contracts::VersionBundle&) const noexcept;
     [[nodiscard]] float animal_health() const noexcept;
     [[nodiscard]] float animal_last_hit() const noexcept;
     [[nodiscard]] bool set_animal_health(float remaining, float previous);
@@ -638,6 +677,8 @@ struct Entity : EntityHeader {
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
         if (animal_fractions().present() && rules != contracts::portal_rules) return false;
+        if (rules != contracts::portal_rules && animal_attacker().present()) return false;
+        if (rules != contracts::portal_rules && animal_effect_profile().present()) return false;
         if (!animal_effects().empty() && rules != contracts::portal_rules) return false;
         if (kind == EntityKind::arrow && matches_kind() && arrow().shot && rules != contracts::portal_rules) return false;
         if (kind == EntityKind::endermite)
@@ -652,7 +693,7 @@ struct Entity : EntityHeader {
             return rules == contracts::portal_rules && seeded && matches_kind() && egg().thrown.has_value();
         if (kind == EntityKind::snowball && matches_kind() && snowball().thrown && rules != contracts::portal_rules) return false;
         if (matches_kind() && animal_species(kind) && rules != contracts::portal_rules &&
-            (animal().player_credit || animal().timers.arrow_fire))
+            (animal().player_credit || animal().timers.arrow_fire || animal().restored_hurt))
             return false;
         if (matches_kind() && animal_species(kind) && animal().snow_contact && rules != contracts::portal_rules)
             return false;

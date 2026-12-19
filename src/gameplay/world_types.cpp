@@ -379,6 +379,7 @@ std::string text(const Entity& e) {
                                   fields.animal->hatched);
         if (fields.animal->farm_variant(e.kind))
             result += std::format(" farm_variant={}", static_cast<unsigned>(fields.animal->variant));
+        if (fields.animal->restored_hurt) result += std::format(" restored_hurt={}", fields.animal->restored_hurt);
         if (const auto impact = fields.animal->snow_contact) result += std::format(" snow_contact={}", *impact);
         if (const auto color = fields.animal->wool_color) result += std::format(" wool_color={}", color);
         if (fields.animal->sheared) result += " sheared";
@@ -712,6 +713,34 @@ std::uint64_t digest(const WorldDump& d) {
             if (fields.animal && !fields.animal->injury.active() && fields.animal->timers.arrow_fire) {
                 h.add(0x4372656174466972ULL);
                 h.add(fields.animal->timers.arrow_fire);
+            }
+            if (const auto& profile = fields.animal_profile; profile.present()) {
+                h.add(0x46726f7a656e4661ULL);
+                h.add(profile.detached);
+                h.add(profile.speed_base);
+                if (profile.high_hit) h.add(std::bit_cast<std::uint32_t>(profile.high_hit));
+                h.add(profile.expired_poison.has_value());
+                if (const auto& poison = profile.expired_poison) {
+                    h.add(static_cast<std::uint32_t>(poison->amplifier));
+                    h.add(poison->ambient);
+                    h.add(poison->particles);
+                    h.add(poison->icon);
+                }
+            }
+            if (const auto& source = fields.animal_attacker; source.present()) {
+                h.add(0x4875727453726331ULL);
+                h.add(source.owner.hi);
+                h.add(source.owner.lo);
+                h.add(static_cast<std::uint32_t>(source.player_stamp));
+                h.add(static_cast<std::uint32_t>(source.mob_stamp));
+                h.add(static_cast<std::uint32_t>(source.previous_stamp));
+                h.add(source.player);
+                h.add(source.mob);
+                h.add(source.loading);
+            }
+            if (fields.animal && fields.animal->restored_hurt) {
+                h.add(0x48757274416e766cULL);
+                h.add(fields.animal->restored_hurt);
             }
             const auto credit = fields.animal ? fields.animal->player_credit :
                                 fields.endermite ? fields.endermite->player_credit : 0;
@@ -1113,7 +1142,12 @@ struct Entity::Extra {
         std::optional<contracts::PlayerKey> recipient{};
     };
     using Effects = std::vector<effects::Effect>;
-    struct Animal { Effects effects; AnimalFractions fractions; };
+    struct Animal {
+        Effects effects;
+        AnimalFractions fractions;
+        AnimalAttacker attacker;
+        AnimalEffectProfile profile;
+    };
     std::variant<Retained, Animal> value;
 };
 
@@ -1166,6 +1200,114 @@ const std::vector<effects::Effect>& Entity::animal_effects() const noexcept {
     return data ? data->effects : empty;
 }
 
+bool AnimalEffectProfile::has_speed(std::span<const effects::Effect> list) const noexcept {
+    for (const auto& effect : list)
+        if (attribute(effect.id) & (speed | slowness) & ~detached) return true;
+    return false;
+}
+
+bool AnimalEffectProfile::valid(std::span<const effects::Effect> list) const noexcept {
+    std::uint8_t available{};
+    for (const auto& effect : list) {
+        if (expired_poison && effect.id == 18) return false;
+        available |= attribute(effect.id);
+    }
+    if ((detached & ~available) || (speed_base && (!detached || has_speed(list)))) return false;
+    return !expired_poison || (!expired_poison->duration && expired_poison->amplifier >= 0 &&
+                               expired_poison->amplifier <= 255);
+}
+
+void AnimalEffectProfile::reconcile(std::span<const effects::Effect> before,
+                                    std::span<const effects::Effect> after) noexcept {
+    if (!present()) return;
+    std::uint8_t keep{};
+    for (const auto& effect : after) {
+        if (effect.id == 18) expired_poison.reset();
+        const auto bit = attribute(effect.id);
+        if (!(bit & detached)) continue;
+        const auto prior = std::ranges::find(before, effect.id, &effects::Effect::id);
+        if (prior == before.end()) continue;
+        auto old = prior->levels.front();
+        const auto& next = effect.levels.front();
+        if (old.duration > 0 && old.duration - 1 == next.duration) --old.duration;
+        if (old == next) keep |= bit;
+    }
+    detached = keep;
+    if (!detached || has_speed(after)) speed_base = false;
+}
+
+AnimalEffectProfile Entity::animal_effect_profile() const noexcept {
+    const auto* data = extra_ ? std::get_if<Extra::Animal>(&extra_->value) : nullptr;
+    return data ? data->profile : AnimalEffectProfile{};
+}
+
+bool Entity::valid_animal_effect_profile(const AnimalEffectProfile& profile) const noexcept {
+    const bool mite = kind == EntityKind::endermite;
+    if (!matches_kind() || (!mite && !animal_species(kind))) return false;
+    if (profile.frozen() && (mite || !animal().timers.no_ai || !animal().no_gravity ||
+                             !profile.valid(animal_effects()) || (profile.expired_poison && tick_count))) return false;
+    if (!profile.high_hit) return !std::signbit(profile.high_hit);
+    const auto limit = mite ? 8.f : static_cast<float>(AnimalInjury::maximum(kind));
+    if (!(profile.high_hit > limit && profile.high_hit <= 2147483648.f)) return false;
+    if (mite) return endermite().health && endermite().hurt_time && endermite().activity.last_hit == limit;
+    return animal_health() && animal().injury.hurt_time && animal_last_hit() == limit;
+}
+
+bool Entity::set_animal_effect_profile(AnimalEffectProfile profile) {
+    if (!valid_animal_effect_profile(profile)) return false;
+    if (profile == animal_effect_profile()) return true;
+    const auto source = animal_attacker();
+    if (!profile.present() && !source.present() && !animal_fractions().present() && animal_effects().empty())
+        extra_.reset();
+    else extra_ = std::make_shared<Extra>(Extra::Animal{animal_effects(), animal_fractions(), source, profile});
+    return true;
+}
+
+bool Entity::supports_animal_effect_profile(const contracts::VersionBundle& bundle) const noexcept {
+    const auto profile = animal_effect_profile();
+    if (!profile.present()) return true;
+    return bundle.rules && bundle.rules->id == contracts::portal_rules &&
+           (bundle.protocol == 772 || (bundle.protocol == 769 && !(profile.detached & AnimalEffectProfile::invisible)));
+}
+
+bool AnimalAttacker::valid(std::uint32_t tick, std::uint8_t credit, bool dead) const noexcept {
+    if (!present()) return true; // A legacy credit has no stored source.
+    if ((owner != contracts::PlayerKey{}) != (player || mob)) return false;
+    if (!player && player_stamp) return false;
+    if (player && player_age(tick) > player_credit_ticks) return false;
+    if (credit != (dead ? 0 : remaining(tick))) return false;
+    if (mob && (elapsed(tick) < -player_credit_ticks || elapsed(tick) > player_credit_ticks)) return false;
+    if (loading) {
+        if (tick || (!mob_stamp && !previous_stamp) || (!mob && mob_stamp)) return false;
+    } else if (previous_stamp) return false;
+    return true;
+}
+
+AnimalAttacker Entity::animal_attacker() const noexcept {
+    const auto* data = extra_ ? std::get_if<Extra::Animal>(&extra_->value) : nullptr;
+    return data ? data->attacker : AnimalAttacker{};
+}
+
+bool Entity::set_animal_attacker(AnimalAttacker value) {
+    const bool mite = kind == EntityKind::endermite;
+    if (!matches_kind() || (!mite && !animal_species(kind))) return false;
+    const bool dead = mite ? !endermite().health : animal().injury.dead(kind);
+    if (!value.valid(tick_count, mite ? endermite().player_credit : animal().player_credit, dead)) return false;
+    if (value == animal_attacker()) return true;
+    const auto profile = animal_effect_profile();
+    if (!value.present() && !profile.present() && !animal_fractions().present() && animal_effects().empty()) extra_.reset();
+    else extra_ = std::make_shared<Extra>(Extra::Animal{animal_effects(), animal_fractions(), value, profile});
+    return true;
+}
+
+bool Entity::supports_animal_attacker(const contracts::VersionBundle& bundle) const noexcept {
+    const auto source = animal_attacker();
+    if (!source.present()) return true;
+    if (!matches_kind() || (!animal_species(kind) && kind != EntityKind::endermite) ||
+        !bundle.rules || bundle.rules->id != contracts::portal_rules) return false;
+    return bundle.protocol == 772 || (bundle.protocol == 769 && !source.loading && !source.player && !source.mob);
+}
+
 AnimalFractions Entity::animal_fractions() const noexcept {
     const auto* data = extra_ ? std::get_if<Extra::Animal>(&extra_->value) : nullptr;
     return data ? data->fractions : AnimalFractions{};
@@ -1184,8 +1326,11 @@ float Entity::animal_last_hit() const noexcept {
 }
 
 void Entity::keep_animal_extra(AnimalFractions fractions, std::vector<effects::Effect> list) {
-    if (list.empty() && !fractions.present()) extra_.reset();
-    else extra_ = std::make_shared<Extra>(Extra::Animal{std::move(list), fractions});
+    const auto attacker = animal_attacker();
+    auto profile = animal_effect_profile();
+    profile.reconcile(animal_effects(), list);
+    if (list.empty() && !fractions.present() && !attacker.present() && !profile.present()) extra_.reset();
+    else extra_ = std::make_shared<Extra>(Extra::Animal{std::move(list), fractions, attacker, profile});
 }
 
 bool Entity::set_animal_effects(std::vector<effects::Effect> list) {
@@ -1239,6 +1384,8 @@ auto& animal_payload(EntityKind kind, auto& payload) {
 }
 
 bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& payload) {
+    if (payload.restored_hurt && (payload.restored_hurt > 10 || payload.injury.dead(kind) || payload.injury.hurt_time ||
+                                  payload.snow_contact || payload.activity != animal::BreedActivity{})) return false;
     if (payload.player_credit > player_credit_ticks || (payload.player_credit && payload.injury.dead(kind))) return false;
     if (!payload.valid_variant(kind)) return false;
     if (!payload.valid_snow_contact(kind, e.velocity)) return false;
@@ -1319,6 +1466,8 @@ EntityFields Entity::fields() const {
     if (!matches_kind()) throw std::invalid_argument("entity payload kind");
     EntityFields f;
     f.stack = saved_stack();
+    f.animal_attacker = animal_attacker();
+    f.animal_profile = animal_effect_profile();
     f.last_dy = saved_last_dy();
     f.yaw = saved_yaw();
     switch (kind) {
@@ -1446,6 +1595,14 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
             (next.animal().injury.active() || !next.set_splash_effects(f.splash_effects))) return false;
         break;
     }
+    if (f.animal_profile.present()) {
+        next.tick_count = tick_count;
+        if (!next.set_animal_effect_profile(f.animal_profile)) return false;
+    }
+    if (f.animal_attacker.present()) {
+        next.tick_count = tick_count;
+        if (!next.set_animal_attacker(f.animal_attacker)) return false;
+    }
     // An inactive stack with actual contents or a nonzero foreign field
     // cannot be represented by this kind. Reject it before discarding data.
     auto projected = next.fields();
@@ -1505,6 +1662,15 @@ bool Entity::supports_egg(const contracts::VersionBundle& bundle) const noexcept
 
 std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     if (!e.matches_kind()) return "entity state of another kind";
+    if (const auto profile = e.animal_effect_profile(); profile.present() && !e.valid_animal_effect_profile(profile))
+        return "invalid animal effect profile";
+    if (const auto source = e.animal_attacker(); source.present()) {
+        const bool mite = e.kind == EntityKind::endermite;
+        if ((!mite && !animal_species(e.kind)) ||
+            !source.valid(e.tick_count, mite ? e.endermite().player_credit : e.animal().player_credit,
+                          mite ? !e.endermite().health : e.animal().injury.dead(e.kind)))
+            return "invalid animal attacker";
+    }
     switch (e.kind) {
     case EntityKind::item: {
         const auto& it = e.item();

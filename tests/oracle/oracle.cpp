@@ -533,7 +533,8 @@ void Oracle::restore(const WorldDump& state) {
             const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
             if (animal_species(e.kind) && (owner == lv.chunks.end() || !circuit::gameplay::valid_animal_height(e, shape) || e.last_tick > time_))
                 bad("stationary animal host or tick");
-            if (!e.supports_animal_variant(bundle_) || !e.supports_egg(bundle_) ||
+            if (!e.supports_animal_variant(bundle_) || !e.supports_animal_attacker(bundle_) ||
+                !e.supports_animal_effect_profile(bundle_) || !e.supports_egg(bundle_) ||
                 (e.kind == EntityKind::egg && (!e.seeded || e.last_tick > time_)))
                 bad("invalid player egg");
             if (!e.supports_endermite(bundle_) ||

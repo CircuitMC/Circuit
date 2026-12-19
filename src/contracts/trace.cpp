@@ -36,6 +36,9 @@ std::string_view kind_name(TraceKind kind) {
     case TraceKind::arrow_shot_sound: return "arrow_shot_sound";
     case TraceKind::pearl_hit: return "pearl_hit";
     case TraceKind::animal_splash_hurt: return "animal_splash_hurt";
+    case TraceKind::splash_extinguished: return "splash_extinguished";
+    case TraceKind::spawn_egg_sound: return "spawn_egg_sound";
+    case TraceKind::spawn_egg_child: return "spawn_egg_child";
     case TraceKind::splash_hit: return "splash_hit";
     case TraceKind::bottle_hit: return "bottle_hit";
     case TraceKind::egg_hit: return "egg_hit";

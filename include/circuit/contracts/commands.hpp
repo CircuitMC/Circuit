@@ -214,6 +214,9 @@ struct PlayerUse {
     // Use this stream with the stack at execution. Zero is a stream, and
     // a stream cannot be combined with a precomputed spared result.
     std::optional<std::uint64_t> wear_stream{};
+    // Captured by the session before admission. A running item group
+    // blocks item actions, but the clicked block can still respond.
+    bool cooling{};
     bool operator==(const PlayerUse&) const = default;
 };
 // The block a player's view meets first: the block, the face it enters and
@@ -758,7 +761,7 @@ struct Command {
     if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon || item->no_gravity;
     if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement || set->spawner;
     if (const auto* item = std::get_if<PlayerUseItem>(&body)) return item->trace_view;
-    if (const auto* use = std::get_if<PlayerUse>(&body)) return use->wear_stream.has_value();
+    if (const auto* use = std::get_if<PlayerUse>(&body)) return use->cooling || use->wear_stream.has_value();
     if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
     if (std::holds_alternative<CommandStorage>(body)) return true;
     if (std::holds_alternative<ScoreMutation>(body) || std::holds_alternative<BossMutation>(body)) return true;
@@ -851,7 +854,9 @@ struct Command {
         return modes == 1 && flock == (animal->controlled_livestock || animal->mobile_livestock) && dimension == DimensionId::overworld &&
                animal->age >= 0 && animal->in_love >= 0 && (!animal->age || !animal->in_love);
     }
-    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) {
+    if (const auto* use = std::get_if<PlayerUse>(&body); use && (use->wear_stream || use->cooling)) {
+        if (use->cooling && (use->player == PlayerKey{} || use->slot < hotbar_first || use->slot > offhand_slot))
+            return false;
         const auto inside = [](float v) { return v >= 0.0f && v <= 1.0f; };
         return level && !use->spared && use->face <= Direction::east && use->look <= Direction::east &&
                use->horizontal <= Direction::east && is_horizontal(use->horizontal) && use->reach <= 3 && use->free <= 3 &&
@@ -886,6 +891,8 @@ struct Command {
     if (std::holds_alternative<PlayerEgg>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<PlayerSnowball>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<PlayerBow>(command.body) && rules != portal_rules) return false;
+    if (const auto* use = std::get_if<PlayerUse>(&command.body); use && use->cooling && rules != portal_rules)
+        return false;
     if (std::holds_alternative<SetDefaultGameMode>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<PlayerWake>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<SetPlayerSpawn>(command.body) && rules != portal_rules) return false;

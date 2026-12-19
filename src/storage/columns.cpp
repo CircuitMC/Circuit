@@ -356,7 +356,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     if (!result) return std::unexpected(result.error());
     unsupported = empty_dimensions || shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets ||
                   layout.scoreboard || layout.bossbars || layout.mobile_cows || layout.boss_order || layout.command_storage ||
-                  layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.animal_injuries || layout.column_biomes || layout.inhabited_time || layout.player_credit || layout.creature_fire ||
+                  layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.animal_injuries || layout.column_biomes || layout.inhabited_time || layout.player_credit || layout.creature_fire || layout.restored_hurt || layout.animal_attacker || layout.animal_profile ||
                   layout.walking_injuries || layout.avatar_travel || layout.walking_flock || layout.pigs || layout.food_follow || layout.player_spawn || layout.sheared || layout.grazing || layout.player_sleep || layout.landing || layout.wild || layout.spawners || layout.adventure || layout.default_mode || layout.player_arrows || layout.arrow_injuries || layout.arrow_fire || layout.arrow_ammo || layout.fixed_wounds || layout.animal_effects || layout.item_owners || layout.animal_fractions || layout.wool_colors || layout.snowballs || layout.snow_contact || layout.eggs || layout.chicken_data || layout.animal_levels || layout.bottles || layout.pearls || layout.saved_pearls || layout.endermites || layout.farm_variants || layout.splashes || layout.splash_effects;
     auto& state = result->state;
     std::optional<FlatRows> rows;

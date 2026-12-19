@@ -24,4 +24,24 @@ namespace circuit::contracts {
     return (std::uint64_t{1} << 32) | std::bit_cast<std::uint32_t>(hp);
 }
 
+// A resisted fall uses the ordinary health field in the low 33 bits
+// and a separately validated Resistance amplifier. Void hits cannot use it.
+inline constexpr std::uint64_t resisted_fall = std::uint64_t{1} << 63;
+[[nodiscard]] inline std::uint64_t encode_resisted_fall(float hp, std::uint8_t amplifier) noexcept {
+    if (amplifier < 4 || !(hp > 0)) return UINT64_MAX;
+    return resisted_fall | (std::uint64_t{amplifier} << 48) | encode_animal_health(hp);
+}
+
+[[nodiscard]] inline std::optional<float> read_fall_health(std::uint64_t after, std::uint64_t before) noexcept {
+    const auto life = read_animal_health(before);
+    if (!life || !*life) return std::nullopt;
+    if (after & resisted_fall) {
+        const auto level = static_cast<std::uint8_t>(after >> 48);
+        if (level < 4 || after != encode_resisted_fall(*life, level)) return std::nullopt;
+        return life;
+    }
+    const auto left = read_animal_health(after);
+    return left && *left < *life ? left : std::nullopt;
+}
+
 } // namespace circuit::contracts

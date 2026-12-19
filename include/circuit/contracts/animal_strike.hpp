@@ -39,7 +39,7 @@ melee_pair(const TraceRecord& result, const TraceRecord& sound, TraceKind kind) 
     if (key != sound.key) return std::nullopt;
     constexpr auto flags = strike::hit | strike::fresh | strike::killed | strike::critical | strike::strong |
                            strike::sprint | strike::sweep | strike::secondary | strike::enchanted |
-                           strike::knockback | (std::uint64_t{UINT32_MAX} << 32);
+                           strike::knockback | strike::resisted | (std::uint64_t{UINT32_MAX} << 32);
     const AnimalStrike parsed{{result.a}, static_cast<AnimalSpecies>((result.c >> 16) & 255),
                               bool(result.c & (1U << 24)), std::bit_cast<float>(std::uint32_t(result.b >> 32)),
                               std::bit_cast<float>(std::uint32_t(result.b)), result.c & flags,
@@ -54,7 +54,8 @@ melee_pair(const TraceRecord& result, const TraceRecord& sound, TraceKind kind) 
         !std::isfinite(parsed.before) || !std::isfinite(parsed.after) ||
         parsed.before <= 0 || std::signbit(parsed.after) || parsed.after > parsed.before ||
         bool(parsed.flags & strike::killed) != (parsed.after == 0) ||
-        bool(parsed.flags & strike::hit) != (parsed.after < parsed.before) ||
+        ((parsed.flags & strike::resisted) && (parsed.after != parsed.before || parsed.flags >> 32)) ||
+        bool(parsed.flags & strike::hit) != (parsed.after < parsed.before || (parsed.flags & strike::resisted)) ||
         (!(parsed.flags & strike::hit) && ((parsed.flags & (strike::fresh | strike::knockback)) || parsed.flags >> 32)))
         return std::nullopt;
     return parsed;

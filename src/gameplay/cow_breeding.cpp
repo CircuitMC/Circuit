@@ -4,6 +4,8 @@
 #include "animal_impact.hpp"
 #include "cauldron_contact.hpp"
 #include "entity_turn.hpp"
+#include "animal_attacker.hpp"
+#include "animal_resistance.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "splash_contact.hpp"
 #include "endermite.hpp"
@@ -264,12 +266,14 @@ bool valid_breeding_activity(const EntityHeader& e, const AnimalPayload& p) noex
     case BreedOrigin::walking_born:
     case BreedOrigin::wild_cow:
     case BreedOrigin::cage_cow:
+    case BreedOrigin::egg_cow:
         if (e.kind != EntityKind::cow || p.no_gravity || p.timers.age < 0) return false;
         break;
     case BreedOrigin::walking_flock:
     case BreedOrigin::flock_born:
     case BreedOrigin::wild_flock:
     case BreedOrigin::cage_flock:
+    case BreedOrigin::egg_flock:
         if (e.kind == EntityKind::cow || p.no_gravity || p.timers.age < 0) return false;
         break;
     case BreedOrigin::born:
@@ -335,17 +339,24 @@ struct ArrowTurn {
 };
 
 void apply_health(Entity& body, float remaining, float last) {
-    if (remaining < body.animal_health()) body.animal().snow_contact.reset();
+    // An accepted hit still replaces a restored display or a snowball
+    // wound when Resistance prevents the entire health loss.
+    if (remaining <= body.animal_health()) {
+        body.animal().snow_contact.reset();
+        body.animal().restored_hurt = 0;
+    }
     if (!body.set_animal_health(std::max(0.f, remaining), last))
         throw std::logic_error("invalid animal health transition");
 }
 
 void publish_animal_extra(Entity& out, const Entity& source) {
-    if (out.animal_fractions() == source.animal_fractions() && out.animal_effects() == source.animal_effects()) return;
-    const bool ok = source.animal().injury.active()
-        ? out.set_animal_extra(source.animal_fractions(), source.animal_effects())
-        : out.set_splash_effects(source.animal_effects());
-    if (!ok) throw std::logic_error("invalid animal health or effect transfer");
+    if (out.animal_fractions() != source.animal_fractions() || out.animal_effects() != source.animal_effects()) {
+        const bool ok = source.animal().injury.active()
+            ? out.set_animal_extra(source.animal_fractions(), source.animal_effects())
+            : out.set_splash_effects(source.animal_effects());
+        if (!ok) throw std::logic_error("invalid animal health or effect transfer");
+    }
+    detail::remember_impact(out, source.animal_effect_profile().high_hit);
 }
 
 void apply_ammunition(RuleContext& ctx, Entity& victim, const contracts::ItemStack& stack) {
@@ -380,16 +391,17 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
             const float hp = body.animal_health();
             const auto harm = it->id == 6 ? 6.f * scale :
                 (it->id == 19 || (it->id == 18 && hp > 1)) ? 1.f : 0.f;
-            const float prior = wound.hurt_time ? body.animal_last_hit() : 0.f;
+            const float prior = wound.hurt_time ? detail::prior_impact(body) : 0.f;
             if (heal) {
-                apply_health(body, std::min(limit, hp + heal), body.animal_last_hit());
+                if (hp < limit) apply_health(body, std::min(limit, hp + heal), body.animal_last_hit());
             } else if (harm > prior && (prior || !wound.hurt_time)) {
                 const auto source = it->id == 19 ? contracts::animal_arrow_event::wither :
                                     it->id == 6 ? contracts::animal_arrow_event::instant_damage : 0U;
                 wound.landed = false;
-                apply_health(body, hp - (harm - prior), std::min(limit, harm));
-                turn.magic = {hp, body.animal_health(), prior != 0, source};
+                apply_health(body, hp - detail::animal_damage(body, harm - prior), std::min(limit, harm));
+                turn.magic = {hp, body.animal_health(), prior != 0, source | detail::resistance_flag(body)};
                 if (!prior) wound.hurt_time = 10;
+                detail::remember_impact(body, harm);
                 p.activity.cancel();
                 p.food_follow = {};
                 p.timers.in_love = p.timers.grazing = 0;
@@ -421,8 +433,8 @@ void advance_arrow_fire(RuleContext& ctx, Entity& body, ArrowTurn& turn) {
     const auto hp = body.animal_health();
     wound.hurt_time = 10;
     wound.landed = false;
-    apply_health(body, hp - 1, 1);
-    turn.burn = {hp, body.animal_health(), false};
+    apply_health(body, hp - detail::animal_damage(body, 1), 1);
+    turn.burn = {hp, body.animal_health(), false, detail::resistance_flag(body)};
     p.activity.cancel();
     p.food_follow = {};
     p.timers.in_love = 0;
@@ -537,7 +549,7 @@ void land(RuleContext& ctx, Entity& body, contracts::Vec3 start, AnimalPayload& 
     if (last && start.y > body.position.y) distance += static_cast<float>(start.y - body.position.y);
     // Observed four-block impacts on the newer server retain a double
     // sum just below four, but still cost one point after rounding.
-    const auto safe = AnimalMotionEffects::read(body.animal_effects()).safe_fall_distance();
+    const auto safe = AnimalMotionEffects::read(body.animal_effects(), body.animal_effect_profile().detached).safe_fall_distance();
     const auto points = detail::fall_points(static_cast<float>(distance), safe, last);
     if (points <= 0 || body.position.y != std::floor(body.position.y) ||
         !dry_surface(ctx.block(contracts::block_of(body.position).relative(contracts::Direction::down))))
@@ -545,7 +557,7 @@ void land(RuleContext& ctx, Entity& body, contracts::Vec3 start, AnimalPayload& 
     auto& wound = body.animal().injury;
     wound.hurt_time = 10;
     wound.landed = true;
-    apply_health(body, body.animal_health() - static_cast<float>(points), 0);
+    apply_health(body, body.animal_health() - detail::animal_damage(body, static_cast<float>(points)), 0);
     next.injury = wound;
     next.snow_contact.reset();
     if (wound.dead(body.kind)) {
@@ -585,11 +597,11 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, const 
     if (count && (!ctx.final_ids() || !ctx.can_spawn_linked(count))) return std::unexpected(CowError::exhausted);
     landing_particles(ctx, self);
     // Movement and linked-spawn preflight may decline the turn. Announce
-    // only a committed loss, before any family or death drops in this root.
+    // committed contacts before any family or death drops in this root.
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         const auto& old = *ctx.peek_entity(id);
         const auto report = [&](TraceKind kind, ArrowTurn::Loss change) {
-            if (change.after >= change.before) return;
+            if (!change.before) return;
             detail::arrow_sound_origin(ctx, old, start, change.after == 0, change.guarded, change.source);
             ctx.record(kind, contracts::block_of(start), id.value,
                        contracts::encode_animal_health(change.after), contracts::encode_animal_health(change.before));
@@ -598,11 +610,14 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, const 
         report(TraceKind::animal_magic_hurt, effects.magic);
         const auto before = old.animal_health();
         const auto after = self.animal_health();
-        if (after < before && !effects.burn.before && !effects.magic.before) {
-            const bool landing = next.after.injury.landed && next.after.injury.hurt_time == 10;
+        const bool landing = next.after.injury.landed && next.after.injury.hurt_time == 10;
+        const bool resisted = landing && !old.on_ground && self.on_ground && old.fall_distance > 0 &&
+                              after == before && detail::resistance_flag(self);
+        if ((after < before || resisted) && !effects.burn.before && !effects.magic.before) {
             ctx.record(landing ? TraceKind::animal_fall_hurt : TraceKind::animal_void_hurt,
                        contracts::block_of(landing ? self.position : start), id.value,
-                       contracts::encode_animal_health(after), contracts::encode_animal_health(before));
+                       resisted ? detail::fall_health(self, after) : contracts::encode_animal_health(after),
+                       contracts::encode_animal_health(before));
         }
     }
     if (next.birth) {
@@ -784,8 +799,9 @@ using contracts::ErrorCode;
 
 // Work on owned copies. In particular a failed secondary target, a
 // missing UUID or exhausted sequence must not consume the primary hit.
-contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerAvatar& actor,
+contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerInventory& attacker,
                                            float amount, std::uint64_t flags, bool modern) {
+    const auto& actor = *attacker.avatar;
     namespace hit = contracts::strike;
     auto body = target;
     const bool mite = body.kind == EntityKind::endermite;
@@ -794,13 +810,13 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerAv
     contracts::AnimalStrike event{body.id, species, !mite && body.animal().timers.age < 0, hp, hp, flags, body.position};
     if (!std::isfinite(amount) || amount <= 0) return std::unexpected(ErrorCode::unsupported);
     const bool protected_hit = mite ? body.endermite().hurt_time != 0 : body.animal().injury.hurt_time != 0;
-    const float prior = !protected_hit ? 0.f : mite ? body.endermite().activity.last_hit : body.animal_last_hit();
+    const float prior = protected_hit ? detail::prior_impact(body) : 0.f;
     if (protected_hit && ((!prior && !mite) || amount <= prior)) return MeleeTarget{body, event, {}};
     bool fresh = !protected_hit;
     if (mite) {
         auto& m = body.endermite();
         const auto impact = std::min(amount, 8.f);
-        m.health = event.after = std::max(0.f, hp - (impact - prior));
+        m.health = event.after = std::max(0.f, hp - detail::animal_damage(body, amount - prior));
         m.player_credit = m.health ? player_credit_ticks : 0;
         if (fresh) m.hurt_time = 10;
         if (!m.health) m.activity = {.arrow_fire = m.activity.arrow_fire};
@@ -812,7 +828,7 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerAv
         fresh = !injury.hurt_time;
         const auto impact = std::min(amount, static_cast<float>(AnimalInjury::maximum(body.kind)));
         injury.landed = false;
-        apply_health(body, hp - (impact - prior), impact);
+        apply_health(body, hp - detail::animal_damage(body, amount - prior), impact);
         if (fresh) injury.hurt_time = 10;
         event.after = body.animal_health();
         animal.player_credit = event.after ? player_credit_ticks : 0;
@@ -822,6 +838,7 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerAv
         animal.timers.grazing = 0;
     }
     event.flags |= hit::hit;
+    if (detail::resistance_flag(target)) event.flags |= hit::resisted;
     event.flags |= static_cast<std::uint64_t>(damage::damage_indicators(event.before - event.after)) << 32;
     if (!event.after) event.flags |= hit::killed;
     const auto yaw = actor.yaw * std::numbers::pi / 180;
@@ -840,6 +857,8 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerAv
         push(0.5, -std::sin(yaw), std::cos(yaw));
         event.flags |= hit::knockback;
     }
+    detail::remember_impact(body, amount);
+    detail::remember_attacker(body, attacker.player, modern);
     if (!valid_velocity(body.velocity) || entity_payload_fault(body)) return std::unexpected(ErrorCode::unsupported);
     return MeleeTarget{body, event, {}};
 }
@@ -850,7 +869,7 @@ contracts::Result<bool> strike_animals(RuleContext& ctx, const PlayerInventory& 
     namespace hit = contracts::strike;
     const bool modern = ctx.bundle().protocol >= 772;
     const auto& actor = *attacker.avatar;
-    auto first = melee_target(target, actor, blow.amount, blow.flags, modern);
+    auto first = melee_target(target, attacker, blow.amount, blow.flags, modern);
     if (!first) return std::unexpected(first.error());
     std::vector<MeleeTarget> victims;
     victims.push_back(std::move(*first));
@@ -864,7 +883,7 @@ contracts::Result<bool> strike_animals(RuleContext& ctx, const PlayerInventory& 
             const auto dx = other->position.x - actor.position.x, dy = other->position.y - actor.position.y;
             const auto dz = other->position.z - actor.position.z;
             if (dx * dx + dy * dy + dz * dz >= 9) continue;
-            auto next = melee_target(*other, actor, blow.sweep_amount, hit::secondary, modern);
+            auto next = melee_target(*other, attacker, blow.sweep_amount, hit::secondary, modern);
             if (!next) return std::unexpected(next.error());
             victims.push_back(std::move(*next));
         }
@@ -901,6 +920,7 @@ contracts::Result<bool> strike_animals(RuleContext& ctx, const PlayerInventory& 
             auto& active = *ctx.entity(e.target);
             if (mite) {
                 active.endermite() = v.body.endermite();
+                detail::remember_impact(active, v.body.animal_effect_profile().high_hit);
                 if (e.after && survival_like(actor.game_mode)) {
                     auto& a = active.endermite().activity;
                     a.target = attacker.player;
@@ -910,6 +930,7 @@ contracts::Result<bool> strike_animals(RuleContext& ctx, const PlayerInventory& 
                 active.animal() = v.body.animal();
                 publish_animal_extra(active, v.body);
             }
+            detail::assign_attacker(active, v.body.animal_attacker());
             active.velocity = v.body.velocity;
         }
         const auto cell = contracts::block_of(e.feet);
@@ -961,7 +982,11 @@ void hit_snowball_animal(RuleContext& ctx, const Entity& ball, EntityId id, cont
     const auto force = damage::knock({v.x, v.y, v.z}, 0.4f, ball.velocity.x, ball.velocity.z, body.on_ground);
     body.velocity = {force.x, force.y, force.z};
     p.snow_contact = 10;
-    if (ctx.presence_of(thrown->owner)) p.player_credit = player_credit_ticks;
+    p.restored_hurt = 0;
+    if (ctx.presence_of(thrown->owner)) {
+        p.player_credit = player_credit_ticks;
+        detail::remember_attacker(body, thrown->owner, ctx.bundle().protocol == 772);
+    }
     p.activity.cancel();
     p.food_follow = {};
     p.timers.in_love = 0;
@@ -971,6 +996,7 @@ void hit_snowball_animal(RuleContext& ctx, const Entity& ball, EntityId id, cont
     const auto source = ball.id;
     auto& live = *ctx.entity(id);
     live.animal() = p;
+    detail::assign_attacker(live, body.animal_attacker());
     live.velocity = body.velocity;
     const auto health = contracts::encode_animal_health(body.animal_health());
     detail::arrow_sound_origin(ctx, body, body.position, false, false);
@@ -995,16 +1021,18 @@ bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, con
     auto& wound = p.injury;
     const int limit = static_cast<int>(AnimalInjury::maximum(body.kind));
     const auto before = body.animal_health();
+    const auto resistance = detail::resistance_flag(body);
     // A stronger second arrow adds only the difference during the
     // original window. It starts neither a new countdown nor a new push.
-    const float prior = wound.hurt_time ? body.animal_last_hit() : 0.f;
+    const float prior = wound.hurt_time ? detail::prior_impact(body) : 0.f;
     if (wound.hurt_time && (!prior || damage <= prior)) return false;
     // A stronger hit takes over the remaining window. A snowball
     // represents zero prior loss, even when an older wound is present.
     if (p.snow_contact) wound.hurt_time = *p.snow_contact;
     const bool protected_hit = wound.hurt_time != 0;
     wound.landed = false;
-    apply_health(body, before - (damage - prior), static_cast<float>(std::min(damage, limit)));
+    apply_health(body, before - detail::animal_damage(body, damage - prior),
+                 static_cast<float>(std::min(damage, limit)));
     if (shot) {
         if (projectile.arrow().fire > 0 && p.timers.arrow_fire < 100) p.timers.arrow_fire = 100;
         apply_ammunition(ctx, body, shot->projectile);
@@ -1029,9 +1057,12 @@ bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, con
     p.food_follow = {};
     p.timers.in_love = 0;
     p.timers.grazing = 0;
-    if (ctx.presence_of(owner)) p.player_credit = player_credit_ticks;
+    const bool present = ctx.presence_of(owner).has_value();
+    if (present) p.player_credit = player_credit_ticks;
     const bool rewarded = p.player_credit != 0;
     if (wound.dead(body.kind)) p.player_credit = 0;
+    detail::remember_impact(body, static_cast<float>(damage));
+    if (present) detail::remember_attacker(body, owner, ctx.bundle().protocol == 772);
     if (entity_payload_fault(body)) return false;
     std::optional<DeathDrops> drops;
     if (wound.dead(body.kind) && p.timers.age >= 0 && ctx.game_rule("doMobLoot")) {
@@ -1046,8 +1077,9 @@ bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, con
     auto& active = *ctx.entity(id);
     active.animal() = p;
     publish_animal_extra(active, body);
+    detail::assign_attacker(active, body.animal_attacker());
     active.velocity = body.velocity;
-    detail::arrow_sound_origin(ctx, body, body.position, wound.dead(body.kind), protected_hit);
+    detail::arrow_sound_origin(ctx, body, body.position, wound.dead(body.kind), protected_hit, resistance);
     ctx.record(shot ? TraceKind::player_arrow_source : TraceKind::player_splash_source,
                contracts::block_of(impact), owner.hi, owner.lo, projectile.id.value);
     ctx.record(shot ? TraceKind::animal_arrow_hurt : TraceKind::animal_splash_hurt,
@@ -1307,7 +1339,7 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
     const auto input = ctx.bundle().protocol == 769 ? WalkingInput::damped : WalkingInput::direct;
     const auto terrain = terrain_at(ctx);
     const CowMotion motion{feet, self.velocity, self.on_ground, next.activity.yaw, waypoint,
-                           AnimalMotionEffects::read(self.animal_effects())};
+                           AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached)};
     const auto move = follow_food(terrain, motion, goal, input, species);
     if (!move || !has_walking_floor(terrain, move->position, species)) {
         f = {};
@@ -1421,7 +1453,7 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
     if (activity.target != entity::Uuid{}) prior = Courtship{activity.target, activity.elapsed};
     const CowTurn turn{evaluate(next.after.activity, slot), ctx.game_rule("doMobLoot") != 0};
     const CowMotion body{self.position, self.velocity, self.on_ground, steering.yaw, steering.waypoint,
-                         AnimalMotionEffects::read(self.animal_effects())};
+                         AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached)};
     const auto input = bundle.protocol == 769 ? WalkingInput::damped : WalkingInput::direct;
     const auto move = plan_cow_approach(terrain, pose(self), peers, body, prior, turn, input);
     if (!move) {
@@ -1503,10 +1535,9 @@ void check_cauldron(RuleContext& ctx, EntityId id, contracts::Vec3 opening) {
     if (std::ranges::find(effects, immune, &effects::Effect::id) != effects.end()) return;
     const auto window = mite ? active.endermite().hurt_time :
         active.animal().snow_contact.value_or(active.animal().injury.hurt_time);
-    const float prior = !window ? 0.f : mite ? active.endermite().activity.last_hit :
-        active.animal().snow_contact ? 0.f : active.animal_last_hit();
+    const float prior = !window || (!mite && active.animal().snow_contact) ? 0.f : detail::prior_impact(active);
     if (prior >= 4 || (!mite && window && !prior && !active.animal().snow_contact)) return;
-    const auto after = std::max(0.f, hp - (4.f - prior));
+    const auto after = std::max(0.f, hp - detail::animal_damage(active, 4.f - prior));
     const bool drops = !after && ctx.game_rule("doMobLoot") && (mite || active.animal().timers.age >= 0);
     const bool rewarded = drops && (mite ? active.endermite().player_credit : active.animal().player_credit);
     auto body = active;
@@ -1543,7 +1574,7 @@ void check_cauldron(RuleContext& ctx, EntityId id, contracts::Vec3 opening) {
         active.animal() = body.animal();
         publish_animal_extra(active, body);
     }
-    detail::arrow_sound_origin(ctx, body, body.position, !after, window != 0);
+    detail::arrow_sound_origin(ctx, body, body.position, !after, window != 0, detail::resistance_flag(body));
     ctx.record(TraceKind::animal_lava_hurt, contracts::block_of(body.position), id.value,
                contracts::encode_animal_health(after), contracts::encode_animal_health(hp));
     if (loot) emit_drops(ctx, body, body.position, *loot);
