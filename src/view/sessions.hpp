@@ -7,6 +7,7 @@
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/rng.hpp>
+#include <array>
 #include <chrono>
 #include <deque>
 #include <functional>
@@ -42,7 +43,7 @@ public:
         // Reserve ticket pairs from this ID upwards for the lifetime of this world.
         std::uint32_t first_ticket;
         std::function<contracts::Vec3(const net::Identity&)> spawn;
-        std::uint8_t initial_game_mode{}; // 0 survival, 1 creative
+        std::uint8_t initial_game_mode{}; // 0 survival, 1 creative, v15 also 2 adventure and 3 spectator
         std::size_t soft_limit{std::numeric_limits<std::size_t>::max()};
         std::chrono::milliseconds keep_alive_interval{10000};
         std::chrono::milliseconds keep_alive_timeout{30000};
@@ -82,6 +83,7 @@ public:
         // Only a host with a trusted, attached console supplies a reply sink.
         std::function<void(std::string_view)> console_reply{};
         std::shared_ptr<const CommandHelp> command_help{};
+        bool force_game_mode{};
     };
 
     struct Ticking {
@@ -132,7 +134,8 @@ public:
                           const Dispatch& fallback = {}, Clock::time_point now = Clock::now());
     [[nodiscard]] std::size_t size() const { return players_.size(); }
     [[nodiscard]] std::uint64_t next_ticket() const { return next_ticket_; }
-    [[nodiscard]] bool save_forced_chunks() const { return save_forced_chunks_; }
+    [[nodiscard]] bool save_forced_chunks() const { return save_forced_chunks_.front(); }
+    [[nodiscard]] auto forced_chunk_saves() const { return save_forced_chunks_; }
     [[nodiscard]] const Player* find(net::ConnId id) const;
 
     // Call after publish(), even during a freeze. A null result keeps
@@ -182,6 +185,9 @@ private:
                !player.verified && player.profile.properties.empty();
     }
     void update_avatars(const runtime::Engine& engine, net::Outbox& out);
+    void teleport_level(Player&, contracts::DimensionId, contracts::Vec3,
+                        std::optional<std::pair<float, float>>, const runtime::Engine&);
+    bool transfer_player(Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&, bool respawn);
     struct MotionReport {
         std::uint64_t admission;
         net::ConnId id;
@@ -198,6 +204,11 @@ private:
     // The caller owns the ticket change and the client's respawn packet.
     bool relocate_camera(Player& player, contracts::Vec3 accepted, contracts::DimensionId destination);
     void leave(net::ConnId id, net::Outbox& out);
+    void spawnpoint_command(Player&, std::string_view, std::span<const std::string_view>, contracts::DimensionId,
+                            contracts::Vec3 origin, float yaw, float pitch, net::Outbox&);
+    void effect_command(Player&, std::string_view text, std::span<const std::string_view>,
+                        float yaw, float pitch, net::Outbox&);
+    void message_command(Player&, std::string_view text, net::Outbox&);
     bool chat(Player&, const server::Intent&, net::Outbox&);
     static protocol::nbt::Tag display_name(const Player&, bool modern);
     [[nodiscard]] net::Bytes difficulty_packet() const;
@@ -231,24 +242,35 @@ private:
     [[nodiscard]] const gameplay::Scoreboard* selector_scores(std::string_view text) const;
     [[nodiscard]] std::vector<server::CommandPlayer> command_roster(std::string_view expression = {}) const;
     [[nodiscard]] Player* command_target(Player& sender, std::string_view name);
+    bool request_respawn(Player&, const runtime::Engine&);
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
     void avatar_prepare(Player&, const runtime::Engine&);
     void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&);
     void avatar_finish(Player&, net::Outbox&);
     void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox&);
     void avatar_strike(std::span<const contracts::TraceRecord>&, net::Outbox&);
-    void avatar_events(const runtime::Engine&);
-    void avatar_damage(Player&, contracts::Vec3, std::uint64_t, net::Outbox&);
+    void melee_contact(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
+                       std::size_t& staged);
+    void melee_finish(std::span<const contracts::TraceRecord>, bool broken, net::Outbox&);
+    void animal_pain(contracts::AnimalSpecies, bool death, bool young, contracts::Vec3,
+                     contracts::DimensionId, net::Outbox&);
+    void avatar_events(const runtime::Engine&, net::Outbox&);
+    void avatar_damage(Player&, contracts::Vec3, std::uint64_t, contracts::BlockPos, net::Outbox&);
+    void arrow_feedback(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&);
+    void animal_arrow_feedback(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
+                               std::size_t& staged);
+    void embedded(Player&, net::Outbox&);
     void avatar_death(const Player&, gameplay::Harm, bool, const Player*, net::Outbox&);
     void avatar_hide(Player&, bool expired, net::Outbox&);
     void avatar_velocity(Player&, net::Outbox&);
     void send_position(Player& p, net::Outbox& out);
     [[nodiscard]] bool teleport_ready(const Player&) const;
     [[nodiscard]] bool teleport_group(std::span<const contracts::Command> admitted) const;
+    void default_mode_command(const Player&, std::string_view input, net::Outbox&);
     void mode_command(Player& sender, std::string_view token, std::uint8_t mode, net::Outbox&);
     void mode_frames(const Player&, std::uint8_t mode, std::uint8_t flags, net::Outbox&);
     std::uint8_t publish_mode(Player&, std::uint8_t mode, net::Outbox&, bool deferred = false);
-    void packet(net::InboundEvent& event, net::Outbox& out, const Dispatch& dispatch);
+    void packet(net::InboundEvent&, net::Outbox&, const Dispatch&, const runtime::Engine*);
     void tickets(const Player& player, contracts::ChunkPos center, bool moving);
 
     struct Window {
@@ -286,6 +308,12 @@ private:
     };
     struct Client {
         Clock::time_point sent;
+        bool portal_effect{}, transfer_slot{};
+        struct Transfer {
+            contracts::DimensionId destination;
+            std::optional<std::pair<float, float>> turn;
+        };
+        std::optional<Transfer> transfer{};
         bool live_settings{};
         std::optional<Locator> locator{};
         std::shared_ptr<AvatarView> avatar{};
@@ -313,7 +341,22 @@ private:
         std::size_t grid_resends{};
         std::int32_t next_window{1};
         std::optional<Window> window{};
-        std::optional<net::ConnId> camera{};
+        struct AnimalCamera {
+            EntityView::Target target;
+            protocol::Uuid uuid;
+            std::int32_t number;
+            bool operator==(const AnimalCamera&) const = default;
+        };
+        struct Camera {
+            std::variant<net::ConnId, AnimalCamera> subject;
+            bool command{};
+        };
+        std::optional<Camera> camera{};
+        struct PendingCamera {
+            net::ConnId sender, subject;
+            contracts::DimensionId dimension;
+        };
+        std::optional<PendingCamera> pending_camera{};
         std::optional<std::int32_t> published_level{};
         bool resync{}, experience{}, initialized{};
         bool first_vitals{}, health_after_slots{}, collected_orb{};
@@ -375,6 +418,7 @@ private:
         bool dropped{}, orb{}, experience_command{}, teleport{}, use_on{}, local_teleport{}, mobile_summon{};
         enum class Closing : std::uint8_t { none, track_returns, empty_cursor } closing{};
         std::uint64_t previous_wear{};
+        std::uint8_t replace_slot{}; // Personal slot, or zero for other actions.
     };
     static std::pair<contracts::Vec3, contracts::Vec3> throw_from(const Player&);
     void open_window(const Player&, contracts::BlockPos, const runtime::Engine&, net::Outbox&);
@@ -398,7 +442,23 @@ private:
     void known(const Player&, const std::vector<std::size_t>&, bool add);
     void unlocks(const Player&, const server::Unlocks&, net::Outbox&);
     void learn_from_book(const Player&, const contracts::ItemStack&, net::Outbox&);
-    void recipe_command(const Player&, const std::vector<std::string_view>&, net::Outbox&);
+    [[nodiscard]] bool camera_alive(net::ConnId) const;
+    void reset_camera(Player&, net::Outbox&);
+    void arrive_camera(const Player&, const Player&, std::int32_t, net::Outbox&);
+    void clear_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
+    void refresh_result(net::ConnId, net::Outbox&);
+    void replace_slot(const Player&, std::uint8_t slot, const contracts::ItemStack&);
+    void give_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
+    void item_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
+    [[nodiscard]] std::optional<gameplay::PlayerInventory> command_inventory(const Player&, const runtime::Engine&) const;
+    [[nodiscard]] std::optional<gameplay::attributes::Instance> player_attribute(
+        const Player&, gameplay::attributes::Attribute, const runtime::Engine&) const;
+    void attribute_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
+                           net::Outbox&);
+    void attribute_matches(Player&, const server::Wire::Completion&, const runtime::Engine&, net::Outbox&);
+    void spectate_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&,
+                          net::Outbox&);
+    void recipe_command(const Player&, std::string_view, const std::vector<std::string_view>&, net::Outbox&);
     bool book_action(const Player&, const server::Intent&);
     void recipe_event(const contracts::TraceRecord&, net::Outbox&);
     void book_tick(const Player&, Client&, net::Outbox&, const runtime::Engine&);
@@ -408,7 +468,7 @@ private:
     std::map<protocol::Uuid, server::PlayerBook> books_;
     void broadcast(const net::Bytes& packet, net::Outbox& out) const;
     std::map<std::string, std::int32_t> game_rules_;
-    bool save_forced_chunks_{true};
+    std::array<bool, contracts::dimension_count> save_forced_chunks_{true, true, true};
     void forceload_command(const Player&, std::string_view input, net::Outbox&);
     // Query order is the signed packed column key, with Z in the high half.
     struct ForcedOrder {
@@ -417,7 +477,8 @@ private:
             return static_cast<std::uint32_t>(a.x) < static_cast<std::uint32_t>(b.x);
         }
     };
-    std::map<contracts::ChunkPos, std::vector<std::uint32_t>, ForcedOrder> forced_;
+    using ForcedColumns = std::map<contracts::ChunkPos, std::vector<std::uint32_t>, ForcedOrder>;
+    std::array<ForcedColumns, contracts::dimension_count> forced_;
     void gamerule_command(const Player&, std::string_view input, net::Outbox&);
     void calendar_command(const Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     void clock_sync(const runtime::Engine&, net::Outbox&);
@@ -433,7 +494,9 @@ private:
     contracts::Vec3 spawn_point(contracts::Vec3 home, const runtime::Engine& engine);
 
     Client::Hands& project_hands(net::ConnId id, std::uint64_t admission);
-    float dig_progress(const Player&, gameplay::BlockState, const runtime::Engine&);
+    // No value means the tool cannot mine this block. Zero progress
+    // still represents a permitted attempt on an unbreakable state.
+    std::optional<float> dig_progress(const Player&, gameplay::BlockState, const runtime::Engine&);
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
                 const runtime::Engine& engine, const Dispatch& fallback);
     void admit(contracts::CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined = {});
@@ -456,11 +519,28 @@ private:
         std::uint8_t code;
         std::vector<std::pair<std::vector<net::ConnId>, net::Frame>> after;
     };
+    // A change of delay alone doesn't notify viewers. Only the last
+    // explicit reset for this cell carries the final data for the tick.
+    struct CageUpdate {
+        std::size_t event;
+        std::vector<net::ConnId> viewers;
+    };
+    using CageUpdates = std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, CageUpdate>;
     static void short_pulses(const runtime::Engine&, std::span<PistonAction>);
     void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
-                 std::span<const PistonAction> pistons);
+                 std::span<const PistonAction> pistons, const CageUpdates& cages,
+                 const EntityView::Shooter& shooter);
+    using BucketUpdates = std::vector<std::pair<net::ConnId, net::Frame>>;
     void blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& delivered,
-                std::vector<PistonAction>& pistons);
+                std::vector<PistonAction>& pistons, CageUpdates& cages, BucketUpdates& buckets);
+    // Hold only the public terrain update until the next observer pass.
+    // The world change and the sound/particles already happened.
+    struct Pasture {
+        std::vector<net::ConnId> viewers;
+        std::vector<runtime::ChangeFeed::Block> cells;
+    };
+    std::map<std::pair<contracts::ChunkKey, int>, Pasture> pastures_;
+    void publish_pastures(const runtime::Engine&, net::Outbox&);
     void relocate(const Player&, std::optional<contracts::ChunkKey> next);
     [[nodiscard]] std::vector<net::ConnId> nearby(contracts::Vec3 center, double distance,
         contracts::DimensionId dimension = contracts::DimensionId::overworld) const;
@@ -503,7 +583,7 @@ private:
     // One receipt per consecutive admission range. Only the initiating
     // connection owns the reply, even when a target disconnects.
     struct PlayerNotice {
-        enum class Kind { kill, grant, points, mode };
+        enum class Kind { kill, grant, points, mode, spawnpoint, item, clear, default_mode, give };
         std::uint64_t next{}, last{};
         net::ConnId sender{};
         net::Bytes reply;
@@ -513,7 +593,12 @@ private:
         net::ConnId target{};
         std::uint8_t mode{}, flags{};
         bool deferred{};
+        bool rejected{};
+        std::vector<net::ConnId> results{}; // Menu-zero result refreshes for /clear.
+        struct ForcedMode { net::ConnId id; std::uint8_t flags; };
+        std::vector<ForcedMode> forced{};
     };
+    void player_receipts(const runtime::Engine&, net::Outbox&, bool after_slots);
     void mode_result(const PlayerNotice&, net::Outbox&);
     std::deque<PlayerNotice> player_notices_;
     bool defer_modes_{};
@@ -546,6 +631,14 @@ private:
     // The latest durable stacks for one open command phase. A new
     // connection to this world inherits its own inventory by player key.
     using SlotKey = std::pair<contracts::PlayerKey, std::uint8_t>;
+    struct AnimalNotice {
+        contracts::EntityId target;
+        std::optional<contracts::PlayerKey> dyer{};
+    };
+    using CoatChanges = std::map<EntityView::Target, std::uint8_t>;
+    static void read_dye(std::span<const contracts::TraceRecord> events, CoatChanges& changes,
+                         const CoatChanges* prior = nullptr);
+    void dye_sound(EntityView::Target target, contracts::PlayerKey dyer, net::Outbox& out, std::size_t& staged);
     struct CommittedPrefix {
         contracts::Tick target{};
         std::uint64_t roots{}, admission{};
@@ -555,7 +648,8 @@ private:
         std::map<SlotKey, contracts::ItemStack> slots;
         // Transient effects belong to the next publication only. Store
         // simulation identities and resolve each live audience at delivery.
-        std::vector<contracts::EntityId> love_started;
+        std::vector<AnimalNotice> animals;
+        EntityView::FrozenCoats coats;
         std::vector<runtime::ScoreUpdate> scores;
         std::size_t scores_sent{};
         std::vector<runtime::BossUpdate> bossbars;
@@ -568,6 +662,7 @@ private:
     std::optional<contracts::Tick> published_;
     Clock::time_point now_{};
     std::uint64_t nonce_{}, sound_seed_{};
+    std::uint64_t animal_sound_state_{};
 };
 
 } // namespace circuit::view

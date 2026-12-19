@@ -205,4 +205,149 @@ CIRCUIT_TEST("a v15 Anvil import keeps pending leaf work after replacement and a
         require(back && back->state.overworld().ticks == state.overworld().ticks, "same two names after export");
     }
 }
+
+CIRCUIT_TEST("the native plains mode is a world creation choice and precedes replay") {
+    using namespace circuit::storage;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool enabled : {false, true}) {
+        Directory dir;
+        auto c = settings(game, dir);
+        c.set("experimental-passive-spawning", enabled ? "true" : "false");
+        const auto data = circuit::server::load_server_data(c.bundle(), {}).value();
+        WorldDump state;
+        {
+            World live(c, data, World::Open::play);
+            live.advance();
+            state = live.engine().dump();
+        }
+        {
+            PosixFilesystem files;
+            WorldDirectory reader(files, dir.path, game, std::string(portal_rules), c.entity_namespace);
+            const auto saved = reader.recover().value().value();
+            const auto& meta = saved.checkpoint.extras.at("circuit:server");
+            require(meta.at(0) == (enabled ? std::byte{17} : std::byte{4}) &&
+                    (!enabled || meta.at(1) == std::byte{4}) && !saved.inputs.empty(),
+                    "an empty herd still saves its setting before the WAL");
+        }
+        c.passive_spawning = !enabled;
+        bool refused{};
+        try { World wrong(c, data, World::Open::existing); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "cannot change the replay mode");
+        c.passive_spawning.reset();
+        World reopened(c, data, World::Open::existing);
+        require(reopened.engine().dump() == state, "omitting the option restores the original mode");
+    }
+}
+
+CIRCUIT_TEST("an active plains mode and a blob tree profile cannot wrap each other") {
+    using namespace circuit::storage;
+    Directory source;
+    const auto original = settings("java-1.21.8", source);
+    const auto data = circuit::server::load_server_data(original.bundle(), {}).value();
+    { World live(original, data, World::Open::play); }
+    PosixFilesystem files;
+    WorldDirectory reader(files, source.path, original.version, std::string(portal_rules), original.entity_namespace);
+    const auto saved = reader.recover().value().value().checkpoint;
+    for (bool plains_first : {false, true}) {
+        Directory dir;
+        auto invalid = saved;
+        auto& metadata = invalid.extras.at("circuit:server");
+        require(metadata.at(0) == std::byte{4}, "ordinary typed world");
+        metadata.insert(metadata.begin(), plains_first ? std::byte{18} : std::byte{17});
+        metadata.insert(metadata.begin(), plains_first ? std::byte{17} : std::byte{18});
+        const auto c = settings(original.version, dir);
+        {
+            WorldDirectory writer(files, dir.path, c.version, std::string(portal_rules), c.entity_namespace);
+            writer.checkpoint(invalid).value();
+        }
+        bool refused{};
+        try { World wrong(c, data, World::Open::existing); }
+        catch (const std::runtime_error& e) {
+            const std::string_view reason = e.what();
+            refused = reason.find("invalid saved passive spawning mode") != std::string_view::npos ||
+                      reason.find("invalid server metadata") != std::string_view::npos ||
+                      reason.find("invalid saved seeded tree settings") != std::string_view::npos;
+        }
+        require(refused, "reject the nested metadata before opening a live world");
+    }
+}
+
+CIRCUIT_TEST("natural spawning refuses a legacy ruleset, a custom biome and ambiguous options") {
+    Directory dir;
+    auto c = settings("java-1.21.8", dir);
+    c.set("experimental-passive-spawning", "true");
+    auto rejects = [](auto action) {
+        try { action(); } catch (const std::invalid_argument&) { return true; }
+        return false;
+    };
+    require(rejects([&] { c.set("experimental-passive-spawning", "false"); }), "duplicate");
+    c.passive_spawning.reset();
+    require(rejects([&] { c.set("experimental-passive-spawning", "sometimes"); }), "unknown value");
+    c.passive_spawning = true;
+    c.use_v15 = false;
+    require(rejects([&] { (void)c.bundle(); }), "pre-v15");
+    c.use_v15 = true;
+    c.flat_type = true;
+    c.flat_layers = {{"minecraft:grass_block", 1}};
+    require(c.bundle().rules->id == portal_rules, "explicit grass world");
+    c.flat_biome = "minecraft:desert";
+    require(rejects([&] { (void)c.bundle(); }), "non-plains habitat");
+    require(fs::is_empty(dir.path), "no partial creation");
+}
+
+CIRCUIT_TEST("a v15 spawner import is opt-in, retains its inactive clock on restart and exports without activation flags") {
+    namespace anvil = circuit::server::anvil;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Directory dir;
+        auto c = settings(game, dir);
+        const auto& bundle = c.bundle();
+        const auto data = circuit::server::load_server_data(bundle, {}).value();
+        const auto source = dir.path / "source";
+        const BlockPos here{-2, -59, 6};
+        const PassiveSpawner profile{AnimalSpecies::cow, 31, 17, 200, 3, 5, 15, 2};
+        WorldDump initial;
+        initial.entity_namespace = c.entity_namespace;
+        initial.next_entity_id = 1;
+        initial.time = 45;
+        auto& level = initial.level(DimensionId::overworld);
+        level.chunks.push_back({.pos = chunk_of(here), .saved_at = initial.time});
+        level.blocks.emplace_back(here, registry_block("spawner").raw());
+        auto& cage = level.block_entities.emplace_back(here, BlockEntity{}).second;
+        cage.kind = BlockType::other;
+        cage.spawner = profile;
+        level.next_block_entity_order = 1;
+        anvil::export_world(initial, bundle, source, {.seed = 41, .expected_entity_namespace = c.entity_namespace}).value();
+        c.world = dir.path / "old";
+        c.set("player-rules", "true");
+        bool refused{};
+        try { (void)circuit::app::import_from(c, data, source, false, true); }
+        catch (const std::exception&) { refused = true; }
+        require(refused && !fs::exists(c.world), "no output for an incompatible history");
+        c.set("player-rules", "v15");
+        for (const bool active : {false, true}) {
+            c.world = dir.path / (active ? "active" : "inert");
+            const auto report = circuit::app::import_from(c, data, source, false, active);
+            require(report.block_entities == 1 && report.unsupported.empty(), "one valid spawner");
+            const auto check = [&](World& world) {
+                const auto dump = world.engine().dump();
+                const auto& saved = dump.overworld().block_entities.at(0).second;
+                require(active ? saved.spawner == profile : !saved.spawner && !saved.saved.bytes().empty(),
+                        "select active state or unchanged opaque data");
+            };
+            {
+                World w(c, data, World::Open::play);
+                check(w);
+                w.save(1100, World::SavePoint::shutdown);
+            }
+            World restored(c, World::Open::existing);
+            check(restored);
+            const auto copy = dir.path / (active ? "active-copy" : "inert-copy");
+            restored.export_to(copy);
+            const anvil::ImportOptions opts{.entity_namespace = c.entity_namespace, .read_passive_spawners = true};
+            const auto back = anvil::import_world(copy, bundle, opts);
+            require(back && back->state.overworld().block_entities.at(0).second.spawner == profile,
+                    "both outputs carry the original configuration");
+        }
+    }
+}
 } // namespace

@@ -19,6 +19,103 @@ std::vector<int> mode_packets(const Host& h) {
     return {h.packet("player_abilities"), h.packet("player_info_update"), h.packet("game_event"), h.packet("system_chat")};
 }
 
+CIRCUIT_TEST("adventure mode changes follow the two connected players' individual ability and feedback packets") {
+    constexpr PlayerKey other{0x1316d40ca081306eULL, 0x9e2770f5cb544c20ULL};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, true);
+        const auto a = mode_peer(h, alice_mode, "alice");
+        const auto b = mode_peer(h, other, "Other");
+        h.id = a->id();
+        h.tick();
+        h.command("gamemode creative");
+        h.tick();
+        const std::array ids{h.id, b->id()};
+        std::size_t read[2]{};
+        for (int i = 0; i < 2; ++i) h.selected(ids[i], read[i], {});
+        const auto types = mode_packets(h);
+        // Length-prefixed bodies per command and then per recipient.
+        const auto append = [](Bytes& trace, const auto& frames) {
+            for (const auto& packet : frames) {
+                auto n = static_cast<std::uint32_t>(packet.size());
+                for (int shift : {24, 16, 8, 0}) trace.push_back(static_cast<std::byte>(n >> shift));
+                trace.insert(trace.end(), packet.begin(), packet.end());
+            }
+        };
+        Bytes trace;
+        const auto apply = [&](std::string_view command, int changes, int issuer, int target) {
+            const auto first = h.queue.next_admission();
+            h.command(command);
+            h.tick();
+            require(h.queue.next_admission() == first + changes, command);
+            require(h.engine->player(alice_mode)->avatar->game_mode == issuer &&
+                    h.engine->player(other)->avatar->game_mode == target, "the confirmed player states match the replies");
+            for (int i = 0; i < 2; ++i) {
+                const auto frames = h.selected(ids[i], read[i], types);
+                if (!changes && target == 0 && issuer == 2) require(frames.empty(), "no duplicate reply");
+                append(trace, frames);
+            }
+        };
+        apply("gamemode adventure", 1, 2, 0);
+        apply("gamemode adventure", 0, 2, 0);
+        apply("gamemode adventure Other", 1, 2, 2);
+        apply("gamemode survival @a[gamemode=adventure]", 2, 0, 0);
+        apply("gamemode creative @a[gamemode=!survival]", 0, 0, 0);
+        apply("gamemode creative", 1, 1, 0);
+        constexpr std::string_view hash[]{
+            "e5794eb5c35b3ad87f5ec27522efd074a44e4f33a5c3048c3adf2ec5d2eaa93e",
+            "3cb71cf4a330c483f38be67f8313911f78135490d96f52dd9e80e69cd030b62e"
+        };
+        require(storage::sha256_hex(trace) == hash[h.bundle.protocol == 772], "both recipients in command order");
+
+        Host guest(game, portal_rules);
+        guest.join();
+        guest.tick();
+        guest.selected({});
+        const auto admission = guest.queue.next_admission();
+        guest.command("gamemode adventure");
+        guest.tick();
+        Bytes denied;
+        append(denied, guest.selected(mode_packets(guest)));
+        constexpr std::string_view refused[]{
+            "e1d10e7ffd97655726ba43d230489f6116a161dfe407abef4928cc3a6c7d832e",
+            "d65831280a5742e821190d0654bfc9e139f3da8f6abdbbe783212bad76ee1385"
+        };
+        require(guest.queue.next_admission() == admission && guest.engine->player(player)->avatar->game_mode == 0 &&
+                storage::sha256_hex(denied) == refused[h.bundle.protocol == 772], "hidden mode root and no admission");
+    }
+}
+
+CIRCUIT_TEST("adventure requires v15 and enough room for all selected players") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host legacy(game, player_rules, nullptr, 1, true);
+        legacy.join();
+        legacy.tick();
+        const auto prior = legacy.queue.next_admission();
+        legacy.command("gamemode adventure");
+        legacy.command("gamemode survival @a[gamemode=!adventure]");
+        legacy.tick();
+        require(legacy.queue.next_admission() == prior && legacy.engine->player(player)->avatar->game_mode == 1,
+                "neither the new mode nor its negative filter can change an old player");
+
+        Host current(game, portal_rules, nullptr, 0, true);
+        current.join();
+        const auto bob = mode_peer(current, bob_mode, "bob");
+        current.tick();
+        const auto initial = current.queue.next_admission();
+        current.queue = CommandQueue(1, initial);
+        current.command("gamemode adventure @a");
+        current.sessions.process(current.network, current.out, *current.engine);
+        require(!current.queue.size() && current.queue.next_admission() == initial &&
+                !current.sessions.find(current.id)->profile.game_mode &&
+                !current.sessions.find(bob->id())->profile.game_mode, "preflight the entire group");
+        current.command("gamemode adventure");
+        current.sessions.process(current.network, current.out, *current.engine);
+        const auto entries = current.queue.drain();
+        require(entries.size() == 1 && std::get<PlayerMode>(entries.front().body) == PlayerMode{player, 2, true},
+                "use the distinct v15 operation even when writing only one target");
+    }
+}
+
 CIRCUIT_TEST("game mode groups project each changed player in order and skip unchanged selections") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Host h(game, portal_rules, nullptr, 0, true, {}, false, 3);

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_point.hpp"
+#include "command_help.hpp"
 #include "difficulty.hpp"
 #include "avatar.hpp"
 #include "calendar_feedback.hpp"
@@ -7,12 +9,13 @@
 #include "command_feedback.hpp"
 #include "../server/server_data.hpp"
 #include "../server/command_target.hpp"
-#include <circuit/gameplay/sky.hpp>
+#include "../server/item_predicate.hpp"
+#include "../server/command_geometry.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <format>
-#include <numbers>
+#include <map>
 #include <ranges>
 #include <span>
 #include <stdexcept>
@@ -20,11 +23,20 @@
 namespace circuit::view {
 using namespace contracts;
 namespace {
+std::optional<std::uint8_t> player_mode(std::string_view name) {
+    if (name == "survival") return 0;
+    if (name == "creative") return 1;
+    if (name == "adventure") return 2;
+    if (name == "spectator") return 3;
+    return {};
+}
+
 protocol::nbt::Tag mode_reply(std::string key, std::uint8_t mode, protocol::nbt::Tag name = {}) {
     using namespace protocol::nbt;
     auto fields = Tag::list(TagType::compound);
     if (name.type() != TagType::end) fields.push(std::move(name));
     fields.push(command_feedback::translated(mode == 1 ? "gameMode.creative" :
+                                              mode == 2 ? "gameMode.adventure" :
                                               mode == 3 ? "gameMode.spectator" : "gameMode.survival"));
     auto result = Tag::compound();
     result.set("with", std::move(fields));
@@ -78,6 +90,8 @@ bool coordinate(std::string_view text, double& value, bool center) {
     return true;
 }
 
+} // namespace
+
 bool rotation_axis(std::string_view token, float base, float& out) {
     const bool relative = token.starts_with('~');
     if (relative) token.remove_prefix(1);
@@ -88,7 +102,9 @@ bool rotation_axis(std::string_view token, float base, float& out) {
     return std::isfinite(out);
 }
 
-std::optional<Vec3> command_point(std::span<const std::string_view> args, Vec3 origin, float yaw, float pitch) {
+std::optional<Vec3> command_point(std::span<const std::string_view> args, Vec3 origin, float yaw, float pitch,
+                                  bool center) {
+    if (args.size() < 3) return {};
     Vec3 result;
     if (args[0].starts_with('^')) {
         const auto local = [](std::string_view token, double& value) {
@@ -96,37 +112,23 @@ std::optional<Vec3> command_point(std::span<const std::string_view> args, Vec3 o
         };
         Vec3 offset{};
         if (!local(args[0], offset.x) || !local(args[1], offset.y) || !local(args[2], offset.z)) return {};
-        // Express left, up and forward in the command source's local basis.
-        constexpr float radians = std::numbers::pi_v<float> / 180;
-        const float heading = (yaw + 90) * radians;
-        const auto direction = [heading](float elevation) {
-            const float horizontal = gameplay::table_cos(elevation);
-            return Vec3{gameplay::table_cos(heading) * horizontal, gameplay::table_sin(elevation),
-                        gameplay::table_sin(heading) * horizontal};
-        };
-        const auto forward = direction(-pitch * radians);
-        const auto up = direction((90 - pitch) * radians);
-        const Vec3 left{up.y * forward.z - up.z * forward.y, up.z * forward.x - up.x * forward.z,
-                        up.x * forward.y - up.y * forward.x};
-        const auto axis = [&](double Vec3::*member) {
-            return origin.*member + (forward.*member * offset.z + up.*member * offset.y + left.*member * offset.x);
-        };
-        result = {axis(&Vec3::x), axis(&Vec3::y), axis(&Vec3::z)};
+        result = server::geometry::local_point(origin, offset, yaw, pitch);
     } else {
-        const auto axis = [](std::string_view token, double base, bool center, double& value) {
-            if (!token.starts_with('~')) return coordinate(token, value, center);
+        const auto axis = [](std::string_view token, double base, bool centered, double& value) {
+            if (!token.starts_with('~')) return coordinate(token, value, centered);
             if (token.size() != 1 && !coordinate(token.substr(1), value, false)) return false;
             value += base;
             return true;
         };
-        if (!axis(args[0], origin.x, true, result.x) ||
+        if (!axis(args[0], origin.x, center, result.x) ||
             !axis(args[1], origin.y, false, result.y) ||
-            !axis(args[2], origin.z, true, result.z)) return {};
+            !axis(args[2], origin.z, center, result.z)) return {};
     }
     if (!finite(result)) return {};
     return result;
 }
 
+namespace {
 float eye_height(const Sessions::Player& subject, const AvatarView* view, const runtime::Engine& engine,
                  std::string_view release) {
     if (subject.profile.game_mode == 3) return 1.62f;
@@ -136,24 +138,16 @@ float eye_height(const Sessions::Player& subject, const AvatarView* view, const 
         // Flying suppresses the sneak key and the published pose cache,
         // but a low ceiling still lowers the target's eye anchor.
         const auto shapes = [&](BlockPos cell) -> std::span<const gameplay::registry::Box> {
-            const auto state = engine.block(DimensionId::overworld, cell);
+            const auto state = engine.block(subject.dimension, cell);
             if (!state) return {};
             return gameplay::physics::collision_boxes(*state, release);
         };
         pose = gameplay::player::forced_pose(subject.position, shapes);
     }
-    if (pose == 3) return 0.4f;
-    if (pose == 5 || (subject.sneaking && !flying)) return 1.27f;
-    return 1.62f;
+    return server::geometry::eye_height(pose, subject.sneaking && !flying);
 }
 
-std::pair<float, float> facing_angles(Vec3 from, Vec3 to) {
-    constexpr auto degrees = 180.0 / std::numbers::pi;
-    const double dx = to.x - from.x, dz = to.z - from.z;
-    float yaw = static_cast<float>(std::atan2(dz, dx) * degrees) - 90;
-    if (yaw < -180) yaw += 360;
-    return {yaw, static_cast<float>(-std::atan2(to.y - from.y, std::hypot(dx, dz)) * degrees)};
-}
+using server::geometry::facing_angles;
 } // namespace
 
 void Sessions::send_position(Player& p, net::Outbox& out) {
@@ -185,6 +179,72 @@ void Sessions::mode_result(const PlayerNotice& notice, net::Outbox& out) {
     if (find(notice.sender)) out.send(notice.sender, notice.reply);
 }
 
+void Sessions::default_mode_command(const Player& sender, std::string_view input, net::Outbox& out) {
+    using namespace command_feedback;
+    if (!offline_roster(sender) || illegal_chat_text(input)) return;
+    const auto error = [&](Tag reason, std::size_t at) {
+        const auto reply = diagnostic(input, {std::move(reason), at}, bundle_.protocol == 772);
+        out.send(sender.id, wire_.system_chat(reply.message));
+        out.send(sender.id, wire_.system_chat(*reply.context));
+    };
+    constexpr std::size_t root = std::string_view("defaultgamemode").size();
+    if (input.size() == root) return error(translated("command.unknown.command"), root);
+    if (input.size() == root + 1) return error(translated("command.unknown.argument"), root);
+    const auto tail = input.substr(root + 1);
+    const auto token = tail.substr(0, tail.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.+"));
+    const auto end = root + 1 + token.size();
+    const auto mode = player_mode(token);
+    if (!mode) return error(translated("argument.gamemode.invalid", strings({token})), end);
+    if (end != input.size()) {
+        if (input[end] != ' ') return error(translated("command.expected.separator"), end);
+        return error(translated("command.unknown.argument"), end + (end + 1 < input.size()));
+    }
+    const auto fail = [&] {
+        out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text("Cannot queue a default game mode.", "red")));
+    };
+    std::vector<Player*> changed;
+    if (config_.force_game_mode) {
+        std::optional<std::map<PlayerKey, std::uint8_t>> pending;
+        for (const auto id : listing_order_) {
+            auto& p = players_.at(id);
+            const auto& client = clients_.at(id);
+            if (p.profile.game_mode == *mode) {
+                const auto& a = client.avatar;
+                if (!a || !a->previous || (!a->previous->living.dead && !a->previous->awaiting_credits)) continue;
+                // An ordinary mode request projects a provisional value
+                // even if an absent player cannot accept it. Only forced
+                // changes can replace the saved mode before a respawn.
+                if (!pending) {
+                    pending.emplace();
+                    (void)commands_.all_pending([&](auto, const CommandBody& body, auto) {
+                        if (const auto* m = std::get_if<PlayerMode>(&body); m && m->forced)
+                            pending->insert_or_assign(m->player, m->mode);
+                        return true;
+                    });
+                }
+                const auto it = pending->find(p.key());
+                if ((it == pending->end() ? a->previous->game_mode : it->second) == *mode) continue;
+            }
+            if (!offline_roster(p) || client.transfer || (client.avatar && client.avatar->respawning)) return fail();
+            changed.push_back(&p);
+        }
+    }
+    // The single owner admits the whole validated range before accepting
+    // another request. A repeated default can still reset individual modes.
+    if (!commands_.can_admit(1 + changed.size())) return fail();
+    const auto first = commands_.admit(SetDefaultGameMode{*mode}).value();
+    const auto reply = mode_reply("commands.defaultgamemode.success", *mode);
+    PlayerNotice notice{first, first + changed.size(), sender.id, wire_.system_chat(reply), PlayerNotice::Kind::default_mode};
+    notice.mode = *mode;
+    notice.forced.reserve(changed.size());
+    if (!changed.empty()) defer_modes_ = true;
+    for (auto* p : changed) {
+        commands_.admit(PlayerMode{p->key(), *mode, false, true}, p->dimension).value();
+        notice.forced.push_back({p->id, publish_mode(*p, *mode, out, true)});
+    }
+    player_notices_.push_back(std::move(notice));
+}
+
 void Sessions::mode_command(Player& sender, std::string_view token, std::uint8_t mode, net::Outbox& out) {
     const auto selected = server::select_command_audience(token, sender.key(), command_roster(token), selector_scores(token));
     if (selected.empty()) {
@@ -208,7 +268,7 @@ void Sessions::mode_command(Player& sender, std::string_view token, std::uint8_t
     if (!ticking_.frozen && changed.size() > 1) defer_modes_ = true;
     for (auto* p : changed) {
         const auto ticket = commands_.next_admission();
-        admit(PlayerMode{p->key(), mode}, {p->id});
+        admit(PlayerMode{p->key(), mode, mode == 2}, {p->id});
         // A player already known to be dead might respawn before the
         // command is applied. Wait for its result before sending a mode.
         const auto& avatar = clients_.at(p->id).avatar;
@@ -239,10 +299,9 @@ std::uint8_t Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& o
         if (client.avatar->flying) flags |= 2;
     }
     if (!deferred) mode_frames(p, mode, flags, out);
-    if (mode != 3 && client.camera) {
-        client.camera.reset();
-        out.send(p.id, wire_.set_camera(p.number));
-        send_position(p, out);
+    if (mode != 3) {
+        client.pending_camera.reset();
+        reset_camera(p, out);
     }
     if (!hidden && mode == 3) {
         for (auto& [id, viewer] : clients_) {
@@ -269,6 +328,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
     const auto root = text.substr(0, text.find(' '));
+    if ((root == "say" || root == "me" || root == "msg" || root == "tell" || root == "w") &&
+        config_.command_help && message_commands(*config_.command_help))
+        return message_command(sender, text, out);
     if (config_.command_help && (root == "list" || root == "help")) return directory_command(sender, text, out);
     if (scores_ && root == "scoreboard") return score_command(sender.id, text, out);
     if (scores_ && root == "bossbar") return bar_command(sender, text, out);
@@ -280,8 +342,47 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         for (auto field : std::views::split(text, ' ')) fields.emplace_back(field.begin(), field.end());
         return calendar_command(sender, fields, out, engine);
     }
-    const auto args = server::command_words(text);
+    auto args = server::command_words(text);
+    if (root == "defaultgamemode" && bundle_.rules->id == portal_rules && config_.command_help &&
+        default_mode_command_enabled(*config_.command_help))
+        return default_mode_command(sender, text, out);
+    if (root == "clear" && config_.command_help && clear_command_enabled(*config_.command_help))
+        return clear_command(sender, text, args, engine, out);
+    if (root == "give" && bundle_.rules->id == portal_rules && config_.command_help &&
+        give_command_enabled(*config_.command_help))
+        return give_command(sender, text, args, engine, out);
+    if (config_.command_help && ((root == "item" && item_commands(*config_.command_help)) ||
+                                 (root == "data" && data_commands(*config_.command_help))))
+        return item_command(sender, text, args, engine, out);
+    if (root == "attribute" && config_.command_help && attribute_commands(*config_.command_help))
+        return attribute_command(sender, text, args, engine, out);
+    if (root == "spectate" && config_.command_help && spectate_commands(*config_.command_help))
+        return spectate_command(sender, text, args, engine, out);
+    auto execution_world = sender.dimension;
+    auto origin = sender.position;
+    const bool spawnpoint = bundle_.rules->id == portal_rules && config_.command_help &&
+                            personal_spawn_command(*config_.command_help);
+    // The position command is owned by the session and also migrates
+    // player tickets, menus and the camera after the simulation verdict.
+    if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current &&
+        args.size() >= 5 && (args.size() >= 6 || (spawnpoint && args[4] == "spawnpoint")) &&
+        args[0] == "execute" && args[1] == "in" && args[3] == "run" &&
+        (args[4] == "tp" || args[4] == "teleport" || (spawnpoint && args[4] == "spawnpoint"))) {
+        auto name = std::string(args[2]);
+        if (!name.contains(':')) name.insert(0, "minecraft:");
+        const auto target = dimension_by_name(name);
+        if (!target) return;
+        if (*target != execution_world) {
+            const auto scale = execution_world == DimensionId::the_nether ? 8. :
+                               *target == DimensionId::the_nether ? .125 : 1.;
+            origin.x *= scale;
+            origin.z *= scale;
+            execution_world = *target;
+        }
+        args.erase(args.begin(), args.begin() + 4);
+    }
     if (!args.empty() && (args.front() == "function" || args.front() == "execute" ||
+                          (scores_ && server::geometry::local_placement(args)) ||
                           (args.size() >= 2 && args.front() == "place" && args[1] == "template"))) {
         const auto message = [&](std::string text, std::string_view color = "red") {
             out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(std::move(text), color)));
@@ -292,14 +393,43 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         const auto sky = engine.globals();
         const auto& peer = clients_.at(sender.id);
         const auto roster = scores_ ? command_roster() : std::vector<server::CommandPlayer>{};
-        const server::CommandSource source{
+        server::CommandSource source{
             block_of(sender.position), bundle_, fingerprint, game_rules_, engine, day_time_.value_or(sky.day_time),
             !prefix_ && published_ == engine.time() ? std::optional{settled_admission_} : std::nullopt,
-            peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position, DimensionId::overworld,
+            peer.correction || peer.moving || peer.awaiting_resume || sender.awaiting_position, sender.dimension,
             scores_ ? &scores_->board() : nullptr, {config_.allow_local_commands, sender.profile.name, roster},
             !score_requests_.empty(), score_requests_.size() < score_reply_limit};
+        server::CommandSource::ItemError item_error;
+        if (config_.allow_local_commands && config_.command_help && item_commands(*config_.command_help) &&
+            offline_roster(sender)) {
+            source.item_error = &item_error;
+            source.components = &wire_.component_context();
+            if (config_.data && config_.data->packs) source.packs = &*config_.data->packs;
+            source.inspect = [&](PlayerKey key, const server::ItemSlots& range,
+                                 const server::ItemMatcher& filter) -> std::optional<int> {
+                const auto found = online_.find({key.hi, key.lo});
+                if (found == online_.end()) return {};
+                const auto& target = players_.at(found->second);
+                if (!offline_roster(target) || clients_.at(target.id).window) return {};
+                const auto inventory = command_inventory(target, engine);
+                if (!inventory || inventory->drag_stage || inventory->viewing) return {};
+                return range.count(*inventory, target.held, filter);
+            };
+        }
         const auto result = functions.execute(text, source, commands_);
-        if (!result) return message(result.error());
+        if (!result) {
+            using namespace command_feedback;
+            if (item_error.silent) return;
+            if (item_error.key.empty()) return message(result.error());
+            const auto& at = item_error.position;
+            auto label = at ? numeric_arguments(std::string(item_error.key), {at->x, at->y, at->z}, bundle_.protocol == 772)
+                            : translated(std::string(item_error.key),
+                                         item_error.name.empty() ? Tag{} : strings({item_error.name}));
+            const auto reply = diagnostic(text, {std::move(label), item_error.cursor}, bundle_.protocol == 772);
+            out.send(sender.id, wire_.system_chat(reply.message));
+            if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+            return;
+        }
         if (result->last_score)
             score_requests_.push_back({result->last_score, sender.id, {},
                                        result->reply != server::CommandReport::Reply::score,
@@ -314,6 +444,18 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             }
         }
         using Reply = server::CommandReport::Reply;
+        if (result->items) {
+            using namespace command_feedback;
+            for (const auto count : result->items->counts) {
+                const bool passed = (count != 0) != result->items->unless;
+                std::string key = passed ? "commands.execute.conditional.pass" : "commands.execute.conditional.fail";
+                auto label = count ? numeric_arguments(key + "_count", {count}, bundle_.protocol == 772)
+                                   : translated(std::move(key));
+                if (!passed) label = diagnostic("", {std::move(label)}, bundle_.protocol == 772).message;
+                out.send(sender.id, wire_.system_chat(label));
+            }
+            return;
+        }
         switch (result->reply) {
         case Reply::score_read: return read_hud(sender.id, *result->query, out);
         case Reply::score: return; // report success or failure only when committed
@@ -349,6 +491,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     const auto& motion = clients_.at(sender.id).motion;
     const float base_yaw = motion ? motion->yaw : sender.yaw;
     const float base_pitch = std::clamp(motion ? motion->pitch : sender.pitch, -90.0f, 90.0f);
+    if (spawnpoint && args[0] == "spawnpoint")
+        return spawnpoint_command(sender, text, args, execution_world, origin, base_yaw, base_pitch, out);
+    if ((root == "playsound" || root == "stopsound" || root == "particle") &&
+        config_.command_help && effect_commands(*config_.command_help))
+        return effect_command(sender, text, args, base_yaw, base_pitch, out);
     if (args[0] == "rotate") {
         if (args.size() != 4 && args.size() != 5 && args.size() != 6) return;
         auto* chosen = command_target(sender, args[1]);
@@ -409,7 +556,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return;
     }
     if (args[0] == "recipe") {
-        recipe_command(sender, args, out);
+        recipe_command(sender, text, args, out);
     } else if (args[0] == "tp" || args[0] == "teleport") {
         const bool destination = args.size() == 2 || args.size() == 3;
         const bool explicit_target = args.size() != (destination ? 2u : 4u);
@@ -419,6 +566,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         auto* selected = explicit_target ? command_target(sender, args[1]) : &sender;
         if (!selected) return;
         auto& p = *selected;
+        if (clients_.at(p.id).transfer) return;
         Vec3 to;
         const bool turn = destination || args.size() >= 7;
         float yaw{}, pitch{};
@@ -426,12 +574,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             const auto* other = command_target(sender, args.back());
             if (!other || other == selected) return;
             to = other->position;
+            execution_world = other->dimension;
             yaw = other->yaw;
             pitch = other->pitch;
         } else {
             const auto first = explicit_target ? 2u : 1u;
             if (expanded) {
-                const auto point = command_point(std::span(args).subspan(first, 3), sender.position, base_yaw, base_pitch);
+                const auto point = command_point(std::span(args).subspan(first, 3), origin, base_yaw, base_pitch);
                 if (!point) return;
                 to = *point;
             } else if (!coordinate(args[first], to.x, true) || !coordinate(args[first + 1], to.y, false) ||
@@ -454,7 +603,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     }
                 } else {
                     if (args.size() != 9) return;
-                    const auto point = command_point(std::span(args).subspan(6), sender.position, base_yaw, base_pitch);
+                    const auto point = command_point(std::span(args).subspan(6), origin, base_yaw, base_pitch);
                     if (!point) return;
                     look = *point;
                 }
@@ -464,8 +613,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         // Validate all inputs and reserve room for both ticket pairs, the
         // relocation and any immediate turn before changing view state.
         if (!within_border(to) || std::abs(to.y) > INT32_MAX) return;
+        if (execution_world != p.dimension) {
+            std::optional<std::pair<float, float>> angles;
+            if (turn) angles.emplace(std::fmod(yaw, 360.f), std::clamp(pitch, -90.f, 90.f));
+            return teleport_level(p, execution_world, to, angles, engine);
+        }
         const auto column = chunk_of(block_of(to));
-        const bool turn_here = avatars() && turn && engine.column({DimensionId::overworld, column}).has_value();
+        const bool turn_here = avatars() && turn && engine.column({p.dimension, column}).has_value();
         const auto tickets = column == chunk_of(block_of(p.position)) ? 0u : 4u;
         if (!commands_.can_admit(tickets + (avatars() ? 1u : 0u) + (turn_here ? 1u : 0u))) return;
         const bool stationary = to == p.position;
@@ -475,10 +629,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                            !clients_.at(p.id).awaiting_resume && teleport_ready(p) &&
                            clients_.at(p.id).avatar->previous->position == p.position;
         if (!relocate_camera(p, to)) return;
-        if (stationary) view_.move(p.id, {DimensionId::overworld, to, p.view_distance, config_.tracking_distance});
+        if (stationary) view_.move(p.id, {p.dimension, to, p.view_distance, config_.tracking_distance});
         auto& c = clients_.at(p.id);
         c.digging.reset();
         c.hit.reset();
+        c.pending_camera.reset();
         if (c.camera) {
             c.camera.reset();
             out.send(p.id, wire_.set_camera(p.number));
@@ -506,10 +661,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             c.awaiting_resume = true;
         } else send_position(p, out);
     } else if (args[0] == "gamemode" && (args.size() == 2 || args.size() == 3)) {
-        std::uint8_t mode;
-        if (args[1] == "creative" || args[1] == "survival") mode = args[1] == "creative";
-        else if (args[1] == "spectator" && avatars()) mode = 3;
-        else return;
+        const auto parsed = player_mode(args[1]);
+        if (!parsed || (*parsed == 2 && (!expanded || bundle_.rules->id != portal_rules)) ||
+            (*parsed == 3 && !avatars())) return;
+        const auto mode = *parsed;
         if (expanded) return mode_command(sender, args.size() == 3 ? args[2] : "@s", mode, out);
         auto* player = args.size() == 3 ? command_target(sender, args[2]) : &sender;
         if (!player) return;
@@ -564,7 +719,8 @@ std::vector<server::CommandPlayer> Sessions::command_roster(std::string_view exp
         }
         players.push_back({player.key(), player.profile.name, player.position, player.profile.game_mode,
                            !player.awaiting_position && !client.correction && !client.moving && !client.awaiting_resume,
-                           player.yaw, player.pitch, pose, levels ? client.published_level : std::nullopt});
+                           player.yaw, player.pitch, pose, levels ? client.published_level : std::nullopt, player.dimension,
+                           bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current});
     }
     return players;
 }

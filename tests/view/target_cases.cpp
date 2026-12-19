@@ -19,6 +19,29 @@ constexpr std::array roster{
     CommandPlayer{equal, "Carol", {0.5, 10.0, 5.5}, 0},
 };
 
+CIRCUIT_TEST("adventure selectors are enabled by the actor's rules, never by a candidate") {
+    using circuit::server::match_player_selector;
+    using circuit::server::select_command_audience;
+    auto online = roster;
+    online[1].game_mode = 2;
+    online[1].adventure = true;
+    const auto positive = "@a[gamemode=adventure]";
+    const auto negative = "@a[gamemode=!adventure]";
+    require(!match_player_selector(positive, sender, online, true) &&
+            !match_player_selector(negative, sender, online, true) &&
+            !match_player_selector(negative, {}, online, true) &&
+            !match_player_selector(negative, {}, {}, true), "no mode filter without an eligible source");
+    online[0].adventure = true;
+    require(select_command_audience(positive, sender, online) == std::vector{near} &&
+            select_command_audience(negative, sender, online) == std::vector{sender, far, equal} &&
+            select_command_player("@p[gamemode=adventure]", sender, online) == near &&
+            select_command_audience("@a[gamemode=!adventure,gamemode=!survival]", sender, online) == std::vector{far},
+            "positive, negative and repeated exclusions");
+    require(!match_player_selector("@a[gamemode=adventure,gamemode=survival]", sender, online, true) &&
+            !match_player_selector("@a[gamemode=!creative,gamemode=adventure]", sender, online, true) &&
+            !match_player_selector("@a[gamemode=2]", sender, online, true), "mode syntax stays strict");
+}
+
 CIRCUIT_TEST("single player selectors filter before sorting and include both endpoints") {
     const auto choose = [](std::string_view token) { return select_command_player(token, sender, roster); };
     require(choose("@s") == sender && choose("@p") == sender && choose("Alex") == near && choose("alex") == near,

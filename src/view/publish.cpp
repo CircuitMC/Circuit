@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "spawner.hpp"
+#include "respawn.hpp"
 #include "ignition.hpp"
 #include "avatar.hpp"
 #include <circuit/gameplay/rules.hpp>
@@ -53,6 +55,21 @@ std::optional<Direction> movement(std::span<const TraceRecord> root) {
 
 std::uint32_t local_cell(BlockPos p) {
     return ((p.x & 15) << 8) | ((p.z & 15) << 4) | (p.y & 15);
+}
+
+protocol::Writer section_packet(const server::Wire& wire, const server::BlockPalette& palette, ChunkPos column,
+                                int y, std::span<const runtime::ChangeFeed::Block* const> changes) {
+    // Signed section coordinates use 22, 22 and 20 bits in XZY order.
+    const auto packed = ((std::uint64_t(column.x) & 0x3fffff) << 42) |
+                        ((std::uint64_t(column.z) & 0x3fffff) << 20) | (y & 0xfffff);
+    protocol::Writer packet;
+    packet.varint(wire.ids().id(protocol::State::play, protocol::Bound::clientbound, "section_blocks_update"))
+          .i64(std::bit_cast<std::int64_t>(packed)).varint(static_cast<std::int32_t>(changes.size()));
+    for (const auto* change : changes) {
+        const auto local = local_cell(change->pos);
+        packet.varlong((std::int64_t{palette.wire(change->state)} << 12) | local);
+    }
+    return packet;
 }
 
 void order_slots(std::span<const runtime::ChangeFeed::Block*> cells) {
@@ -199,8 +216,31 @@ void Sessions::short_pulses(const runtime::Engine& engine, std::span<PistonActio
     }
 }
 
+void Sessions::publish_pastures(const runtime::Engine& engine, net::Outbox& out) {
+    for (auto& [section, batch] : pastures_) {
+        const auto& [column, y] = section;
+        if (batch.viewers.empty()) continue;
+        std::vector<const runtime::ChangeFeed::Block*> cells;
+        for (const auto& cell : batch.cells) {
+            // A later edit may have replaced the eaten block. The usual
+            // change stream owns that newer state.
+            if (engine.block(cell.level, cell.pos) == cell.state) cells.push_back(&cell);
+        }
+        if (cells.empty()) continue;
+        if (cells.size() == 1) {
+            const auto& cell = *cells.front();
+            out.send(batch.viewers, out.share(wire_.block_update(wire_pos(cell.pos), palette().wire(cell.state))));
+        } else {
+            order_slots(cells);
+            const auto packet = section_packet(wire_, palette(), column.pos, y, cells);
+            out.send(batch.viewers, out.share(packet.bytes()));
+        }
+    }
+    pastures_.clear();
+}
+
 void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const ChunkWatchers::Changes& batch,
-                      std::vector<PistonAction>& pistons) {
+                      std::vector<PistonAction>& pistons, CageUpdates& cages, BucketUpdates& buckets) {
     ignition::Groups groups;
     InteractionUpdates interactions;
     predictions(engine, out, batch, interactions, groups);
@@ -214,6 +254,18 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         const std::vector<ConnId> ids(delivered.begin(), delivered.end());
         for (const auto& [pos, levels] : beacons) out.send(ids, beacon(pos, levels));
     }
+    if (!pastures_.empty()) {
+        // Rejoining or receiving a new chunk supersedes a queued delta.
+        for (auto& [section, pasture] : pastures_) {
+            const auto column = section.first;
+            const auto fresh = batch.delivered.find(column);
+            std::erase_if(pasture.viewers, [&](ConnId id) {
+                return !view_.columns().watching(id, column) ||
+                       (fresh != batch.delivered.end() && fresh->second.contains(id));
+            });
+        }
+        if (published_ != engine.time() || (ticking_.frozen && !ticking_.steps)) publish_pastures(engine, out);
+    }
     if (published_ == engine.time()) return;
     // Newly introduced columns already contain the final blocks and have
     // just received any separately encoded beacon data.
@@ -225,9 +277,27 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     };
     // Keep only the last writer of each affected cell. The ordered event
     // stream survives even when the initial and final blocks are identical.
+    const bool spawners = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
     std::map<ignition::Position, PistonWrite> writes;
+    std::map<ignition::Position, std::uint64_t> bites;
     if (avatars()) {
         const std::span events{engine.events()};
+        const auto remember = [&](std::size_t i) {
+            const auto& e = events[i];
+            auto [it, inserted] = cages.try_emplace({e.dimension, e.pos});
+            if (inserted) it->second.viewers = old({e.dimension, chunk_of(e.pos)});
+            it->second.event = i;
+        };
+        // Only 772 can replace a configured cage without a block change.
+        // A countdown later in the same tick can exactly restore the
+        // previous delay. Inspect the command prefix even with no net delta.
+        if (spawners && bundle_.protocol == 772) {
+            for (std::size_t i = 0; i < events.size() && events[i].key.phase == Phase::commands; ++i) {
+                const auto& e = events[i];
+                if (e.kind == TraceKind::spawner_reset && e.b == 2) remember(i);
+                else if (!cages.empty() && e.kind == TraceKind::block_changed) cages.erase({e.dimension, e.pos});
+            }
+        }
         const auto begin = std::ranges::lower_bound(events, std::pair{std::uint8_t{0}, Phase::block_events}, {},
             [](const auto& e) { return std::pair{e.key.level, e.key.phase}; });
         for (std::size_t i = begin - events.begin(); i < events.size();) {
@@ -255,7 +325,23 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                     continue;
                 }
             }
+            if (spawners && e.kind == TraceKind::spawner_reset && !e.b) remember(i);
             if (e.kind == TraceKind::block_changed) {
+                if (!cages.empty()) cages.erase({level, e.pos});
+                if (!bites.empty()) bites.erase({level, e.pos});
+                if (i && e.key.phase == Phase::entities && bundle_.rules->id == portal_rules &&
+                    config_.chunk_projection == ChunkProjection::current) {
+                    // A bite destroys the original state immediately before
+                    // writing this cell in the sheep's own turn. Other 2001
+                    // effects (portals, platforms) have no such ownership.
+                    const auto& prior = events[i - 1];
+                    if (prior.kind == TraceKind::level_event && prior.a == 2001 && prior.b == e.a &&
+                        prior.key.phase == e.key.phase && prior.key.root == e.key.root &&
+                        prior.dimension == level && prior.pos == e.pos) {
+                        const auto animal = engine.entity(level, {e.key.root});
+                        if (animal && animal->kind == gameplay::EntityKind::sheep) bites[{level, e.pos}] = e.b;
+                    }
+                }
                 if (e.key.phase == Phase::block_entities && moving(e.a) && !moving(e.b)) writes[{level, e.pos}] = {{}, e.b};
                 else writes.erase({level, e.pos});
             }
@@ -274,11 +360,64 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     using Section = std::tuple<std::optional<std::size_t>, std::optional<std::size_t>, std::optional<std::uint64_t>, ChunkKey, std::int32_t>;
     std::map<Section, std::vector<const runtime::ChangeFeed::Block*>> sections;
     const auto& blocks = engine.changes().blocks;
+    // A direct use that replaces a water bucket sends the new inventory
+    // to its owner before the changed cell. Only the final writer of a
+    // cell can claim its delta, even if another root restores its value.
+    std::map<ignition::Position, ConnId> replacements;
+    if (bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current &&
+        !blocks.empty() && std::ranges::any_of(actions_, [](const auto& entry) {
+            return entry.second.hand && !entry.second.dropped;
+        })) {
+        auto events = std::span{engine.events()};
+        while (!events.empty()) {
+            const auto root = event_root(events);
+            const auto& first = root.front();
+            const Action* use{};
+            const Player* owner{};
+            if (first.key.phase == Phase::commands && first.kind == TraceKind::command_applied) {
+                const auto action = actions_.find(first.a);
+                if (action != actions_.end() && action->second.hand && !action->second.dropped) {
+                    use = &action->second;
+                    owner = find(use->id);
+                    if (owner && (owner->dimension != first.dimension || !projects(first.dimension))) owner = nullptr;
+                }
+            }
+            const TraceRecord* water{};
+            bool replaced{};
+            for (const auto& entry : root) {
+                if (entry.kind == TraceKind::block_changed) {
+                    replacements.erase({entry.dimension, entry.pos});
+                    if (!owner || entry.dimension != first.dimension) continue;
+                    constexpr auto source = gameplay::blocks::water_source().raw();
+                    if (entry.a == source || entry.b == source) water = &entry;
+                    else if (water && water->pos == entry.pos) water = nullptr;
+                } else if (owner && entry.kind == TraceKind::player_slot_changed &&
+                           entry.a == owner->key().hi && entry.b == owner->key().lo &&
+                           entry.c >> 48 == *use->hand) {
+                    replaced = true;
+                }
+            }
+            if (water && replaced)
+                replacements.emplace(ignition::Position{water->dimension, water->pos}, owner->id);
+            events = events.subspan(root.size());
+        }
+    }
     constexpr auto section_volume = 16 * 16 * 16;
     for (const auto& change : blocks) {
         if (!projects(change.level)) continue;
         const ignition::Position at{change.level, change.pos};
         if (!interactions.empty() && interactions.contains(at)) continue;
+        if (!cages.empty() && cages.contains(at)) continue;
+        if (!bites.empty()) {
+            const auto bite = bites.find(at);
+            if (bite != bites.end() && bite->second == change.state.raw()) {
+                const ChunkKey key{change.level, chunk_of(change.pos)};
+                auto [pending, first] = pastures_.try_emplace({key, change.pos.y >> 4});
+                if (first) pending->second.viewers = old(key);
+                if (!pending->second.viewers.empty()) pending->second.cells.push_back(change);
+                continue;
+            }
+        }
         std::optional<std::size_t> action;
         const auto it = writes.find(at);
         const bool affected = it != writes.end() && it->second.state == change.state.raw();
@@ -299,6 +438,15 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         if (ids.empty()) continue;
         protocol::Writer packet;
         wire_.block_update(packet, wire_pos(change.pos), palette().wire(change.state));
+        if (!action && !replacements.empty()) {
+            const auto it = replacements.find(at);
+            if (it != replacements.end() && std::erase(ids, it->second)) {
+                auto frame = out.share(packet.bytes());
+                if (!ids.empty()) out.send(ids, frame);
+                buckets.emplace_back(it->second, std::move(frame));
+                continue;
+            }
+        }
         send(action, std::move(ids), packet);
     }
     // A previously open End portal can be broken and recreated in the
@@ -336,28 +484,24 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (!interactions.at({key.dimension, changes.front()->pos}).first) std::swap(changes.front(), changes.back());
             order_slots(changes);
         }
-        // Signed section coordinates use 22, 22 and 20 bits in XZY order.
-        const auto packed = ((std::uint64_t(column.x) & 0x3fffff) << 42) |
-                            ((std::uint64_t(column.z) & 0x3fffff) << 20) | (y & 0xfffff);
-        protocol::Writer packet;
-        packet.varint(wire_.ids().id(protocol::State::play, protocol::Bound::clientbound, "section_blocks_update"))
-              .i64(std::bit_cast<std::int64_t>(packed)).varint(static_cast<std::int32_t>(changes.size()));
-        for (const auto* change : changes) {
-            const auto local = local_cell(change->pos);
-            packet.varlong((std::int64_t{palette().wire(change->state)} << 12) | local);
-        }
-        send(action, std::move(ids), packet);
+        send(action, std::move(ids), section_packet(wire_, palette(), column, y, changes));
     }
     // Persistent play updates the menu properties when the levels
     // change. The block entity packet accompanies placement and entry.
     if (avatars()) {
         if (engine.changes().block_entities.empty()) return;
         for (const auto& change : engine.changes().blocks) {
-            if (!projects(change.level) || !change.state.is(gameplay::BlockType::beacon)) continue;
+            if (!projects(change.level)) continue;
+            const bool cage = spawners && gameplay::is_passive_spawner(change.state);
+            if (!cage && !change.state.is(gameplay::BlockType::beacon)) continue;
+            if (cage && cages.contains({change.level, change.pos})) continue;
             const auto ids = old({change.level, chunk_of(change.pos)});
             if (ids.empty()) continue;
             const auto entity = engine.block_entity(change.level, change.pos);
-            if (entity && *entity) out.send(ids, beacon(change.pos, (*entity)->levels));
+            if (!entity || !*entity) continue;
+            if (!cage) out.send(ids, beacon(change.pos, (*entity)->levels));
+            else if (const auto& profile = (*entity)->spawner)
+                out.send(ids, out.share(wire_.block_entity_data(wire_pos(change.pos), 9, spawner_data(*profile))));
         }
         return;
     }
@@ -422,7 +566,10 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
         const auto outside = [&](const Player& p, const Client& peer) {
             const auto dx = p.position.x - viewer.position.x, dz = p.position.z - viewer.position.z;
             const double limit = config_.tracking_distance;
-            return p.dimension != viewer.dimension || (peer.avatar && peer.avatar->dead_ticks == 20) ||
+            return p.dimension != viewer.dimension ||
+                   (peer.avatar && peer.avatar->previous && peer.avatar->previous->awaiting_credits) ||
+                   (client.avatar && client.avatar->previous && client.avatar->previous->awaiting_credits) ||
+                   (peer.avatar && peer.avatar->dead_ticks == 20) ||
                    (client.avatar && client.avatar->dead_ticks == 20) ||
                    (p.profile.game_mode == 3 && viewer.profile.game_mode != 3) ||
                    dx * dx + dz * dz > limit * limit || !view_.columns().watching(id, {p.dimension, chunk_of(block_of(p.position))});
@@ -458,6 +605,8 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
             if (it == client.others.end()) {
                 it = client.others.emplace(subject, avatars() ? p.number : view_.allocate(id)).first;
                 followers_[subject].insert(id);
+                if (client.pending_camera && client.pending_camera->subject == subject)
+                    arrive_camera(viewer, p, it->second, out);
                 out.send(id, wire_.spawn_entity(it->second, p.profile.uuid, tables_.entity_type("minecraft:player").value(),
                                                 p.position, p.pitch, p.yaw, p.yaw, 0));
                 if (avatars()) avatar_observe(p, id, it->second, out);
@@ -584,6 +733,10 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
                 else out.send(id, wire_.container_slot(0, next(), static_cast<std::int16_t>(slot), correct));
             }
         }
+        if (std::exchange(c.transfer_slot, false)) {
+            out.send(id, wire_.set_held_slot(players_.at(id).held));
+            if (std::exchange(c.portal_effect, false)) send_portal_effect(wire_, id, out);
+        }
         if (c.avatar && c.avatar->respawn_attributes) {
             out.send(id, *c.avatar->respawn_attributes);
             c.avatar->respawn_attributes.reset();
@@ -603,6 +756,7 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
 
 void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
     const bool advanced = published_ != engine.time();
+    const bool paused = ticking_.frozen && (!ticking_.steps || (advanced && ticking_.steps == 1));
     if (advanced && prefix_) {
         if (prefix_->pending || engine.time() != prefix_->target || engine.events().size() < prefix_->records ||
             engine.events()[prefix_->records - 1] != prefix_->last)
@@ -627,19 +781,32 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
     }
     PickupRemovals after_slots;
     std::vector<PistonAction> pistons;
+    CageUpdates cages;
+    BucketUpdates buckets;
+    const EntityView::Shooter shooter = [&](ConnId viewer, PlayerKey key) -> std::optional<std::int32_t> {
+        const auto source = online_.find({key.hi, key.lo});
+        if (source == online_.end()) return {};
+        if (source->second == viewer) return players_.at(viewer).number;
+        const auto& visible = clients_.at(viewer).others;
+        if (const auto it = visible.find(source->second); it != visible.end()) return it->second;
+        return {};
+    };
     view_.publish(engine, out, [&](const auto& batch) {
-        blocks(engine, out, batch, pistons);
+        blocks(engine, out, batch, pistons, cages, buckets);
         participants(batch, out);
     }, [&] {
         if (!advanced) {
             if (prefix_ && prefix_->pending) {
                 std::size_t staged{};
-                for (auto animal : prefix_->love_started)
-                    view_.love_started({level, animal}, out, staged);
+                for (const auto& notice : prefix_->animals) {
+                    if (notice.dyer) dye_sound({level, notice.target}, *notice.dyer, out, staged);
+                    else view_.love_started({level, notice.target}, out, staged);
+                }
             }
             return;
         }
-        ordered(engine, out, observe, after_slots, pistons);
+        ordered(engine, out, observe, after_slots, pistons, cages, shooter);
+        if (paused && !pastures_.empty()) publish_pastures(engine, out);
         // The arm animation follows the interaction it accompanies, and
         // precedes the next velocity update regardless of client order.
         if (avatars()) {
@@ -662,7 +829,8 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         if (avatars()) {
             for (auto& [id, client] : clients_)
-                if (client.avatar && client.avatar->impulse) avatar_velocity(players_.at(id), out);
+                if (client.avatar && (client.avatar->impulse || client.avatar->arrow_hit))
+                    avatar_velocity(players_.at(id), out);
             // The sprint flag ends after the knockback impulse.
             for (const auto& [id, client] : clients_) {
                 if (!client.avatar) continue;
@@ -694,15 +862,18 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
             }
         }
         published_ = engine.time();
-    });
+    }, paused, shooter, !advanced && prefix_ && !prefix_->coats.colors.empty() ? &prefix_->coats : nullptr);
     if (prefix_) {
         if (advanced) prefix_.reset();
         else {
             prefix_->pending = false;
-            prefix_->love_started.clear();
+            prefix_->animals.clear();
+            prefix_->coats.changed.clear();
         }
     }
     inventories(engine, out);
+    for (const auto& [actor, frame] : buckets) out.send(actor, frame);
+    if (advanced && !player_notices_.empty()) player_receipts(engine, out, true);
     // The old entity number belongs to this connection generation. A
     // replacement can already have been announced under a fresh number.
     for (auto [id, number] : after_slots) out.send(id, wire_.remove_entities({number}));
@@ -722,6 +893,10 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         for (auto sequence : receipts) out.send(id, wire_.block_changed_ack(sequence));
         c.acknowledgements.clear();
+        // A frozen world still runs player updates. Count the launch
+        // itself. Report expiry after any acknowledgements on this turn.
+        if ((advanced || paused) && c.avatar && c.avatar->pearl_wait && !--c.avatar->pearl_wait)
+            out.send(id, wire_.cooldown("minecraft:ender_pearl", 0));
         if (avatars()) avatar_finish(players_.at(id), out);
     }
 }

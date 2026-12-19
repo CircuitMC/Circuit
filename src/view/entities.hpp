@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "watchers.hpp"
+#include <array>
 #include <memory>
 
 namespace circuit::view {
@@ -35,6 +36,7 @@ public:
               net::RegistryLayout layout = net::RegistryLayout::standard);
     // A teleport to the same position also refreshes item tracking.
     void move(net::ConnId id, Camera camera);
+    void send_center(net::ConnId id, net::Outbox& out) { chunks_.send_center(id, out); }
     void resend_chunks(net::ConnId id) { chunks_.resend(id); }
     void leave(net::ConnId id);
 
@@ -43,8 +45,19 @@ public:
     // Blocks follow the chunk batches. The next tick's orb values precede
     // pickup events, including when the orb disappears in that tick.
     using Blocks = std::function<void(const ChunkWatchers::Changes&)>;
+    // Owner identities outlive player numbers. Resolve only during
+    // publication, after the current player visibility pass.
+    using Shooter = std::function<std::optional<std::int32_t>(net::ConnId, contracts::PlayerKey)>;
+    // The public engine still reflects the preceding tick while commands
+    // are committed under a frozen clock. Keep final colors for snapshots
+    // and revisit only viewers of animals changed since the last delivery.
+    struct FrozenCoats {
+        std::map<Target, std::uint8_t> colors;
+        std::vector<Target> changed;
+    };
     void publish(const runtime::Engine& engine, net::Outbox& out, const Blocks& blocks = {},
-                 const std::function<void()>& events = {});
+                 const std::function<void()>& events = {}, bool paused_after_tick = false,
+                 const Shooter& shooter = {}, const FrozenCoats* coats = nullptr);
     [[nodiscard]] const ChunkWatchers& columns() const { return chunks_; }
     [[nodiscard]] std::vector<contracts::EntityId> visible(net::ConnId id) const;
     std::int32_t allocate(net::ConnId id);
@@ -57,11 +70,16 @@ public:
         std::int32_t number;
         bool grounded;
         protocol::Bytes metadata;
+        bool hatch{};
     };
-    void finish_births(const std::vector<BirthUpdate>& updates, net::Outbox& out) const;
+    void finish_shot(Target target, net::Outbox& out) const;
+    void burst_throw(Target target, net::Outbox& out, std::size_t& staged) const;
+    void fade_shot(Target target, net::Outbox& out, std::size_t& staged);
+    void finish_births(std::vector<BirthUpdate>& updates, net::Outbox& out);
     // A load or a returning viewer receives a complete current snapshot.
     void announce(contracts::DimensionId dimension, const gameplay::Entity& entity, net::Outbox& out,
-                  bool born = true, std::vector<BirthUpdate>* family = nullptr, const gameplay::Entity* reward = nullptr);
+                  bool born = true, std::vector<BirthUpdate>* family = nullptr, const gameplay::Entity* reward = nullptr,
+                  const Shooter& shooter = {});
     // Drop all references now. Return the collector's old network ID
     // for later publication only if the item was still visible.
     using Removal = std::pair<net::ConnId, std::int32_t>;
@@ -69,6 +87,11 @@ public:
     void stack(Target target, std::uint64_t packed, net::Outbox& out);
     void animal_event(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status,
                       std::optional<std::int32_t> damage_type = {}) const;
+    void animal_hit(Target, const contracts::TraceRecord* direct, contracts::Tick, bool guarded, std::int32_t type,
+                    const Shooter&, net::Outbox&, std::size_t& staged,
+                    std::optional<contracts::Vec3> melee_velocity = {}, bool thrown = false);
+    void dye_sound(Target target, std::optional<net::ConnId> dyer, std::int64_t seed,
+                   net::Outbox& out, std::size_t& staged) const;
     void love_started(Target target, net::Outbox& out, std::size_t& staged) const {
         animal_event(target, out, staged, 18);
     }
@@ -80,22 +103,38 @@ public:
 
 private:
     enum class AnimalState : std::uint8_t { none, awaiting_speed, current };
-    // Allocate approach history only for visible walking cows.
+    // Track velocities only for visible animals that move under gravity or walk.
     struct Walk {
         contracts::Vec3 sent{};
         float yaw{}, head{};
         contracts::Tick tick{};
     };
+    // Only wounded animals or animals with ongoing effects need this
+    // presentation state. The equipment, timers and health remain authoritative.
+    struct Wound {
+        contracts::Vec3 sent{};
+        std::optional<contracts::Vec3> melee_velocity{};
+        // Only occupied between ordered delivery and the same publication's
+        // movement pass when a sibling projectile hits a newly hatched chick.
+        std::unique_ptr<protocol::Bytes> hatch_repeat{};
+        std::vector<gameplay::effects::Particle> particles;
+        std::int32_t count{};
+        std::uint8_t flags{};
+        bool ambient{}, direct{}, fresh{}, hit{}, thrown{};
+    };
+    struct Flight;
     struct Candidate {
         std::int32_t number{};
-        bool visible{};
+        float animal_health{};
         contracts::Vec3 position{};
         contracts::ItemStack stack{};
         std::int32_t value{};
-        bool grounded{};
+        bool visible{}, grounded{};
+        std::uint8_t coat{};
         AnimalState animal{};
-        std::uint8_t animal_damage{};
+        std::unique_ptr<Wound> wound{};
         std::unique_ptr<Walk> walk{};
+        std::unique_ptr<Flight> flight{};
     };
     struct Observer {
         net::ConnId id;
@@ -115,8 +154,48 @@ private:
     std::int32_t number_for(Observer& observer, Target target);
     void display(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
                  net::Outbox& out, bool born = false, const contracts::Vec3* mate = nullptr,
-                 std::vector<BirthUpdate>* family = nullptr);
+                 std::vector<BirthUpdate>* family = nullptr, bool defer_updates = false,
+                 const Shooter& shooter = {});
 
+    // A tracked shot has one update interval shared by all viewers. Keep
+    // each viewer's last transmitted velocity and flags separately.
+    struct Flight {
+        contracts::Vec3 velocity{};
+        float yaw{}, pitch{};
+        bool burning{}, critical{}, stuck{};
+        std::optional<std::int32_t> color{};
+    };
+    void display_arrow(Observer& observer, Candidate& candidate, const gameplay::Entity& entity,
+                       net::Outbox& out, bool born, const Shooter& shooter);
+    // A thrown item shares its previous completed movement across viewers.
+    // A viewer joining mid-flight starts at the current position instead.
+    struct ThrownItemView {
+        contracts::Vec3 position, velocity;
+        float yaw{}, pitch{};
+        bool grounded{};
+        std::uint64_t start{};
+    };
+    std::map<Target, ThrownItemView> throws_;
+    void display_throw(Observer&, Candidate&, const gameplay::Entity&, const gameplay::SnowballThrow&,
+                       net::Outbox&, bool born, std::vector<BirthUpdate>*, const Shooter&);
+    void move_throws(net::Outbox&);
+    void forget_projectile(Target target);
+    static constexpr std::size_t arrow_interval = 20;
+    std::map<Target, std::uint64_t> arrow_starts_;
+    std::array<std::set<Target>, arrow_interval> arrow_updates_;
+    std::uint64_t publication_{};
+
+    // Hold a committed change for at most one viewer update. The
+    // primary packet can be metadata or a movement. An optional
+    // precursor precedes it, and a wound can bracket both with motion.
+    struct AnimalUpdate {
+        net::ConnId viewer;
+        Target target;
+        std::int32_t number;
+        protocol::Bytes primary;
+        protocol::Bytes motion{}, precursor{};
+        bool lead_motion{true};
+    };
     struct InitialSpeed {
         net::ConnId viewer;
         Target target;
@@ -137,7 +216,14 @@ private:
     // can reveal them even with no engine changes and no new chunk data.
     std::map<Target, std::set<net::ConnId>> subscribers_;
     std::map<Target, std::int32_t> pending_orb_values_;
+    struct Embedded {
+        std::int32_t count{};
+        contracts::Tick started{}, due{};
+    };
+    std::map<Target, Embedded> embedded_;
+    std::set<std::pair<contracts::Tick, Target>> expiry_;
     std::vector<InitialSpeed> initial_speeds_;
+    std::vector<AnimalUpdate> animal_updates_;
     std::optional<contracts::Tick> published_;
 };
 

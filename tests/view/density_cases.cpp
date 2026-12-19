@@ -112,4 +112,18 @@ CIRCUIT_TEST("vertical density references share work but reject cycles and resou
         defs["minecraft:" + std::to_string(i)] = "{\"type\":\"cube\",\"argument\":\"" + std::to_string(i - 1) + "\"}";
     require(!run(R"("9")", defs), "non-finite intermediate samples are never terrain");
 }
+
+CIRCUIT_TEST("new vertical profiles pass densities through without structure or old terrain contributions") {
+    const Functions defs{
+        {"lab:source", ramp},
+        {"lab:profile", R"({"type":"blend_density","argument":"lab:source"})"},
+        {"lab:scale", R"({"type":"mul","argument1":"lab:profile","argument2":{"type":"blend_alpha"}})"},
+        {"lab:extra", R"({"type":"add","argument1":{"type":"beardifier"},"argument2":{"type":"blend_offset"}})"}};
+    const auto sample = run(R"({"type":"add","argument1":"lab:scale","argument2":"lab:extra"})", defs);
+    require(sample && *sample == run(ramp).value(), "all vertical samples including negative heights");
+    require(!run(R"({"type":"blend_density","input":1})") && !run(R"({"type":"blend_alpha","input":0})") &&
+            !run(R"({"type":"blend_density","argument":"lab:loop"})",
+                 {{"lab:loop", R"({"type":"blend_density","argument":"lab:loop"})"}}),
+            "check arity, names and cycles even for a pass-through expression");
+}
 } // namespace

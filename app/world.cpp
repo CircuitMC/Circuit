@@ -105,7 +105,8 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
                               std::string_view biome, std::string_view experiment,
                               std::optional<gameplay::VoidPreset> empty,
                               const std::optional<gameplay::FlatTree>& trees = {}, float angle = 0.f,
-                              std::string_view preset = {}, const gameplay::Terrain::Handle& terrain = {}) {
+                              std::string_view preset = {}, const gameplay::Terrain::Handle& terrain = {},
+                              bool habitat = false) {
     if (admission > INT64_MAX || ticket > INT32_MAX) throw std::overflow_error("world counters exhausted");
     protocol::Writer w;
     if (trees && (!typed || layers.empty() || empty || fingerprint == "none" || !experiment.empty()))
@@ -117,6 +118,13 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
             throw std::logic_error("inconsistent empty world settings");
     } else if (biome != "minecraft:plains" && layers.empty())
         throw std::logic_error("missing flat layers for saved biome");
+    // Keep the spawning phase replayable even when no animal survives.
+    if (habitat) {
+        if (!typed || (version != 4 && version != 5) || !preset.empty() || terrain ||
+            spawn != BlockPos{0, floor, 0} || std::bit_cast<std::uint32_t>(angle))
+            throw std::logic_error("invalid passive spawning generator");
+        w.varint(17);
+    }
     // Version 14 stores a vertical profile with its layers. Version 15
     // identifies a spatial graph and has no single shared layer list.
     // Version 16 requires an explicit biome source in addition to the graph.
@@ -127,6 +135,14 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
             throw std::logic_error("inconsistent density preset");
         w.varint(!terrain ? 14 : terrain->biomes() ? 16 : 15).string(preset, 256);
     }
+    // A flat blob needs the original seed even when the height and
+    // placement are fixed. Earlier readers must reject this profile.
+    // The original pack fingerprint binds the ordered pool. Keep a
+    // prefix even if every source always draws exactly one attempt.
+    if (trees && !trees->choices.empty()) w.varint(21).varint(trees->attempts);
+    else if (trees && trees->attempts != 1) w.varint(20).varint(trees->attempts);
+    if (trees && trees->rarity) w.varint(19).varint(trees->rarity);
+    if (trees && trees->blob) w.varint(18);
     // Version 13 prefixes a present heading to one ordinary live-world
     // record. Positive zero keeps the historical byte representation.
     if (!std::isfinite(angle) || (empty && angle != 0.f)) throw std::logic_error("invalid spawn angle");
@@ -158,7 +174,7 @@ void restore_import_clock(gameplay::WorldDump& state) {
     for (auto& column : level.chunks) column.saved_at = state.time;
 }
 
-void check_items(const server::Wire& wire, const storage::Recovery& recovery) {
+void check_items(const server::Wire& wire, const storage::Recovery& recovery, const gameplay::GameData* game) {
     const auto check = [&](const ComponentPatch& patch) {
         if (patch.empty()) return;
         const auto components = wire.components().check(patch, wire.component_context());
@@ -171,10 +187,31 @@ void check_items(const server::Wire& wire, const storage::Recovery& recovery) {
             check(be.components);
             for (const auto& stack : be.slots) check(stack.components);
         }
-        for (const auto& entity : level.entities) check(entity.saved_stack().components);
+        for (const auto& entity : level.entities) {
+            check(entity.saved_stack().components);
+            if (entity.kind == gameplay::EntityKind::ender_pearl && entity.ender_pearl().thrown)
+                check(entity.ender_pearl().thrown->projectile.components);
+            if (entity.kind == gameplay::EntityKind::experience_bottle && entity.experience_bottle().thrown)
+                check(entity.experience_bottle().thrown->projectile.components);
+            if (entity.kind == gameplay::EntityKind::egg && entity.egg().thrown)
+                check(entity.egg().thrown->projectile.components);
+            if (entity.kind == gameplay::EntityKind::snowball && entity.snowball().thrown)
+                check(entity.snowball().thrown->projectile.components);
+            if (entity.kind != gameplay::EntityKind::arrow || !entity.arrow().shot) continue;
+            // A carried projectile is separate from the legacy item slot.
+            // Check even sleeping arrows before advancing the log.
+            const auto& shot = *entity.arrow().shot;
+            if (shot.projectile.empty()) continue;
+            check(shot.projectile.components);
+            if (!game || !game->arrow_effects_of) throw std::runtime_error("saved arrow requires its ammunition decoder");
+            const auto decoded = game->arrow_effects_of(shot.projectile);
+            if (!decoded || (decoded->intangible && !shot.creative_only))
+                throw std::runtime_error("invalid saved arrow components or pickup rights");
+        }
     }
     for (const auto& player : state.players) {
         check(player.cursor.components);
+        for (const auto& pearl : player.pearls) check(pearl.projectile.components);
         for (const auto& stack : player.slots) check(stack.components);
     }
     for (const auto& input : recovery.inputs)
@@ -205,7 +242,7 @@ static std::int32_t tree_top(const Config& config, const gameplay::FlatTree& tre
     if (!tree.varies()) return config.floor_y + tree.height + 1;
     auto grove = gameplay::FlatGrove::compile(config.bundle(), config.flat_layers, tree, config.seed);
     if (!grove) throw std::invalid_argument(grove.error());
-    if (!tree.in_square) return config.floor_y + grove->height({0, 0}) + 1;
+    if (!tree.in_square && !tree.rarity) return config.floor_y + grove->height({0, 0}) + 1;
     // A nearby tree can reach the origin even if its trunk is elsewhere.
     auto top = config.floor_y;
     for (const auto& [p, state] : grove->column({}))
@@ -298,6 +335,7 @@ runtime::EngineOptions World::options() const {
     runtime::EngineOptions result;
     result.data = data_->game;
     result.flat_tree = flat_tree_;
+    result.native_plains_habitat = config_.passive_spawning.value_or(false);
     // Older histories never use the saved spawn for item transfers.
     // They may still need a read-only export of an unplayable world.
     if (bundle_.rules->id == contracts::portal_rules) {
@@ -377,10 +415,13 @@ void World::restore(storage::Recovery& recovery) {
     for (const auto& note : recovery.notes) std::cerr << "world recovery: " << note << '\n';
     config_.seed = recovery.checkpoint.seed;
     extras_ = std::move(recovery.checkpoint.extras);
+    bool habitat = false;
     std::uint64_t admission = 1;
     std::string fingerprint = "none";
     std::string experiment;
-    bool trees = false, varied = false, scattered = false, spatial = false, sampled_biomes = false;
+    std::int32_t rarity{}, attempts{1};
+    bool weighted_count = false;
+    bool trees = false, blob = false, varied = false, scattered = false, spatial = false, sampled_biomes = false;
     std::string biome = "minecraft:plains";
     gameplay::FlatLayers layers;
     std::optional<gameplay::VoidPreset> empty;
@@ -388,6 +429,23 @@ void World::restore(storage::Recovery& recovery) {
     if (const auto it = extras_.find(metadata); it != extras_.end()) {
         protocol::Reader r(it->second);
         auto v = r.varint();
+        if (v && (*v == 20 || *v == 21)) {
+            weighted_count = *v == 21;
+            const auto n = r.varint();
+            if (!n || *n < 0 || (!weighted_count && *n == 1) || *n > gameplay::FlatTree::max_attempts)
+                throw std::runtime_error("invalid saved tree count");
+            attempts = *n;
+            v = r.varint();
+        } else if (v && *v == 19) {
+            const auto chance = r.varint();
+            if (!chance || *chance < 1) throw std::runtime_error("invalid saved tree rarity");
+            rarity = *chance;
+            v = r.varint();
+        }
+        if (v && *v == 18) {
+            blob = true;
+            v = r.varint();
+        }
         if (v && (*v == 14 || *v == 15 || *v == 16)) {
             sampled_biomes = *v == 16;
             spatial = *v != 14;
@@ -403,6 +461,12 @@ void World::restore(storage::Recovery& recovery) {
                 !v || *v < 4 || *v > 12 || ((*v == 8 || *v == 9) && *angle != 0.f))
                 throw std::runtime_error("invalid saved spawn angle");
             spawn_angle_ = *angle;
+        } else if (v && *v == 17) {
+            habitat = true;
+            v = r.varint();
+            if (!v || (*v != 4 && *v != 5) || bundle_.rules->id != contracts::portal_rules ||
+                !config_.packs.packs.empty())
+                throw std::runtime_error("invalid saved passive spawning mode");
         }
         const auto floor = r.i32(), x = r.i32(), y = r.i32(), z = r.i32();
         const auto counter = r.i64();
@@ -428,9 +492,13 @@ void World::restore(storage::Recovery& recovery) {
             typed_ = *typed;
             lifecycle_ = runtime::ChunkLifecycle::live;
         }
+        if (habitat && (!typed_ || *x || *z || *y != *floor))
+            throw std::runtime_error("invalid saved passive spawning context");
         trees = *v >= 10;
         varied = *v >= 11;
         scattered = *v == 12;
+        if ((weighted_count || attempts != 1) && !scattered) throw std::runtime_error("missing saved count scatter");
+        if ((blob || rarity) && !varied) throw std::runtime_error("invalid saved seeded tree settings");
         if (*v >= 5) {
             const auto count = r.length(bundle_.world.height, 2);
             if (!count || (!*count && (*v < 7 || trees)) || (*count && (*v == 8 || *v == 9)))
@@ -471,6 +539,9 @@ void World::restore(storage::Recovery& recovery) {
         if (*v == 3 && bundle_.data_version == 4440 && admission == 1 && ticket_ == 1000 && recovery.inputs.empty())
             restore_import_clock(recovery.checkpoint.state);
     }
+    if (config_.passive_spawning.value_or(habitat) != habitat)
+        throw std::invalid_argument("experimental-passive-spawning conflicts with the saved world");
+    config_.passive_spawning = habitat;
     // Select the generator before replay, including when the first access
     // to a new column exists only in the write-ahead log.
     if ((!config_.density_preset.empty() && config_.density_preset != density_preset_) ||
@@ -497,19 +568,23 @@ void World::restore(storage::Recovery& recovery) {
         throw std::runtime_error("density world requires its original preset, spawn and data packs");
     if (trees && (fingerprint == "none" || fingerprint != data_->fingerprint()))
         throw std::runtime_error("flat tree generation requires the original data packs");
-    if (trees && (flat_tree_->in_square != scattered || flat_tree_->varies() != varied || spawn_.x || spawn_.z ||
+    if (trees && (flat_tree_->attempts != attempts || flat_tree_->rarity != rarity ||
+                  weighted_count != !flat_tree_->choices.empty() ||
+                  flat_tree_->blob != blob || flat_tree_->in_square != scattered ||
+                  flat_tree_->varies() != varied || spawn_.x || spawn_.z ||
                   spawn_.y != tree_top(config_, *flat_tree_)))
         throw std::runtime_error("invalid saved flat tree spawn");
     if (fingerprint != data_->fingerprint()) {
         if (!config_.builtin_pack.empty()) throw std::runtime_error("saved experiment requires the original data packs");
         if (!recovery.inputs.empty()) throw std::runtime_error("replaying the world log requires the original data packs");
     }
-    check_items(server::Wire(bundle_.protocol, data_->components), recovery);
+    check_items(server::Wire(bundle_.protocol, data_->components), recovery, data_->game.get());
     // A client using a minimal registry cannot switch layouts later.
     // Check even sleeping columns before accepting the first connection.
     for (const auto& level : recovery.checkpoint.state.levels) {
         for (const auto& column : level.chunks) {
             if (!column.biomes) continue;
+            if (habitat) throw std::runtime_error("unexpected stored biome in a fixed plains habitat");
             stored_biomes_ = true;
             for (const auto& key : column.biomes.palette())
                 if (!server::registry_index(data_->registries, "minecraft:worldgen/biome", key))
@@ -569,6 +644,10 @@ void World::start() {
     for (const auto& level : state.levels)
         for (const auto& p : level.presences) enqueue(PlayerPresence{p.player, {}, false, false}, level.dimension);
     enqueue(LevelsStarted{});
+    // Reapply the dedicated server configuration after recovery. A world
+    // with no explicit override already uses the configured fallback.
+    if (state.default_game_mode && *state.default_game_mode != config_.game_mode)
+        enqueue(SetDefaultGameMode{config_.game_mode});
     if (state.difficulty != config_.difficulty) enqueue(SetDifficulty{config_.difficulty});
     spawn_chunk_radius_ = gameplay::game_rule_value(bundle_, state.game_rules, "spawnChunkRadius");
     if (const auto start = start_ticket(bundle_, spawn_, spawn_chunk_radius_)) enqueue(*start);
@@ -580,14 +659,14 @@ void World::start() {
     save(ticket_);
 }
 
-void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
+void World::save_if_due(std::uint64_t next_ticket, ForcedSaves selection) {
     if (has_open_tick()) throw std::logic_error("cannot schedule a save during an open command phase");
     if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("world already stopped");
     if (!directory_ || !engine_->time()) return;
     const auto interval = config_.autosave;
     const auto offset = engine_->time() % interval;
-    if (!offset) return save(next_ticket, SavePoint::checkpoint, save_forced_chunks);
+    if (!offset) return save(next_ticket, SavePoint::checkpoint, selection);
 
     // Give the writer up to 20 seconds at the normal tick rate. For short
     // intervals leave half the window for fresh changes to accumulate.
@@ -601,10 +680,11 @@ void World::save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
 void World::update_metadata(std::uint64_t next_ticket) {
     extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
                                data_->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack,
-                               config_.void_preset, flat_tree_, spawn_angle_, density_preset_, terrain_);
+                               config_.void_preset, flat_tree_, spawn_angle_, density_preset_, terrain_,
+                               config_.passive_spawning.value_or(false));
 }
 
-void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_chunks) {
+void World::save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selection) {
     if (has_open_tick()) throw std::logic_error("cannot checkpoint during an open command phase");
     if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("world already stopped");
@@ -617,23 +697,32 @@ void World::save(std::uint64_t next_ticket, SavePoint point, bool save_forced_ch
     auto state = engine_->dump();
     bool replaced = false;
     if (bundle_.data_version == 4189 && config_.allow_local_commands) {
-        // Recovery always needs the live tickets for later WAL removals.
-        // Project the last saved list only at a clean stop, after the final tick.
-        const auto managed = [this](const gameplay::Ticket& t) { return managed_forced_chunk(t, typed_); };
-        if (save_forced_chunks) {
-            saved_forced_.clear();
-            for (const auto& t : state.tickets)
-                if (managed(t)) saved_forced_.push_back(t);
-        } else if (point == SavePoint::shutdown) {
-            auto& tickets = state.tickets;
-            if (!std::ranges::equal(tickets | std::views::filter(managed), saved_forced_)) {
+        // WAL recovery needs the live tickets, even for a dimension whose
+        // last operation was a duplicate. Restore its previous selection
+        // only at clean shutdown, after the last tick has committed.
+        auto& tickets = state.tickets;
+        for (auto level : level_order) {
+            if (level != overworld && bundle_.rules->id != portal_rules) continue;
+            const auto index = std::to_underlying(level);
+            const auto managed = [&](const gameplay::Ticket& t) {
+                return t.dimension == level && permanent_forced_chunk(t, typed_);
+            };
+            auto& previous = saved_forced_[index];
+            if (selection[index]) {
+                previous.clear();
+                for (const auto& t : tickets)
+                    if (managed(t)) previous.push_back(t);
+            } else if (point == SavePoint::shutdown &&
+                       !std::ranges::equal(tickets | std::views::filter(managed), previous)) {
                 std::erase_if(tickets, managed);
-                tickets.insert(tickets.end(), saved_forced_.begin(), saved_forced_.end());
-                std::ranges::sort(tickets, {}, &gameplay::Ticket::id);
-                if (std::ranges::adjacent_find(tickets, {}, &gameplay::Ticket::id) != tickets.end())
-                    throw std::logic_error("duplicate ticket ID at shutdown");
+                tickets.insert(tickets.end(), previous.begin(), previous.end());
                 replaced = true;
             }
+        }
+        if (replaced) {
+            std::ranges::sort(tickets, {}, &gameplay::Ticket::id);
+            if (std::ranges::adjacent_find(tickets, {}, &gameplay::Ticket::id) != tickets.end())
+                throw std::logic_error("duplicate ticket ID at shutdown");
         }
     }
     if (point == SavePoint::shutdown && bundle_.rules->id == contracts::portal_rules) {
@@ -712,8 +801,11 @@ std::optional<World::AppliedCommands> World::apply_teleports(std::uint64_t next_
     // Inspect in place. A group that has to wait must remain cancellable
     // and keep its original admissions and capacity.
     bool relocation = false;
+    std::optional<DimensionId> world;
     const bool supported = commands_.all_pending([&](std::uint64_t, const CommandBody& body, DimensionId level) {
-        if (level != overworld) return false;
+        if (!world) world = level;
+        if (level != *world || !valid_dimension(static_cast<std::uint8_t>(level)) ||
+            (level != overworld && bundle_.rules->id != portal_rules)) return false;
         if (const auto* player = std::get_if<PlayerPresence>(&body)) {
             relocation = true;
             return player->present && player->player != PlayerKey{} && player->held < 9;
@@ -825,6 +917,8 @@ static std::optional<server::anvil::WorldgenSource> conversion_source(
 
 server::anvil::ExportReport World::export_to(const std::filesystem::path& target) const {
     if (has_open_tick()) throw std::logic_error("cannot export an open command phase");
+    if (config_.passive_spawning.value_or(false))
+        throw std::runtime_error("Anvil cannot preserve the experimental passive spawning mode");
     check_export_paths(config_.world, target);
     server::anvil::ExportOptions out;
     out.level_name = config_.world.filename().string();
@@ -839,7 +933,8 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     if (config_.builtin_pack.empty()) out.components = data_->components;
     out.expected_entity_namespace = config_.entity_namespace;
     out.write_dimensions = bundle_.rules->id == contracts::portal_rules;
-    const auto state = engine_->dump();
+    auto state = engine_->dump();
+    if (bundle_.rules->id == portal_rules && !state.default_game_mode) state.default_game_mode = config_.game_mode;
     bool omitted = false;
     for (const auto& t : state.tickets) {
         if (managed_forced_chunk(t, typed_)) out.forced_chunks.push_back(t.center);
@@ -863,7 +958,9 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
 }
 
 server::anvil::ImportReport import_from(const Config& config, const server::ServerData& data,
-                                        const std::filesystem::path& source, bool substitute) {
+                                        const std::filesystem::path& source, bool substitute, bool activate_spawners) {
+    if (config.passive_spawning.value_or(false))
+        throw std::invalid_argument("experimental-passive-spawning is only available for new native worlds");
     if (config.world.empty()) throw std::invalid_argument("import requires --world");
     const auto& bundle = config.bundle();
     check_selection(config, bundle, data);
@@ -874,6 +971,7 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     in.read_empty_flat = true;
     in.read_void_platform = true;
     in.read_tick_targets = bundle.rules->id == contracts::portal_rules;
+    in.read_passive_spawners = activate_spawners;
     in.read_dimensions = bundle.rules->id == contracts::portal_rules;
     if (config.builtin_pack.empty()) in.components = data.components;
     in.entity_namespace = config.entity_namespace;

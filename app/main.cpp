@@ -15,7 +15,7 @@ namespace {
 constexpr auto usage =
     "usage: circuit-server <command> [options]\n"
     "  --serve --offline [--port N] [--world <dir>] [--console]\n"
-    "  --import-anvil <source> --world <dir> [--substitute-unsupported]\n"
+    "  --import-anvil <source> --world <dir> [--substitute-unsupported] [--activate-passive-spawners]\n"
     "  --export-anvil <new-dir> --world <dir>\n"
     "  --data-report\n"
     "  --check-fixture <file> [--check-fixture <file> ...]\n"
@@ -25,14 +25,14 @@ constexpr auto usage =
     "  --list-versions | --version | --help\n"
     "Options: --game-version java-1.21.8|java-1.21.4, --vanilla-jar <file>, --data-pack <dir-or-zip> ...\n"
     "Use --entity-namespace <uuid> for persistent identity worlds. Keep the same UUID on every open.\n"
-    "Add --player-rules (v14) or --player-rules=v15 with --entity-namespace for persistent overworld players.\n"
+    "Add --player-rules (v14) or --player-rules=v15 with --entity-namespace for persistent players.\n"
     "         --builtin-pack <id> (one built-in experiment for server, Anvil or data report)\n"
     "Use --config <file> for server, Anvil and data commands. Anvil requires the matching world version.\n";
 
 int run(int argc, char** argv) {
     std::string command, anvil, file;
     std::vector<std::pair<std::string, std::string>> settings;
-    bool substitute = false, network = false, console = false;
+    bool substitute = false, activate_spawners = false, network = false, console = false;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const auto value = [&]() -> std::string {
@@ -61,6 +61,7 @@ int run(int argc, char** argv) {
             command = arg;
             if (arg.ends_with("-anvil")) anvil = value();
         } else if (arg == "--substitute-unsupported") substitute = true;
+        else if (arg == "--activate-passive-spawners") activate_spawners = true;
         else if (arg == "--console") console = true;
         else if (arg == "--player-rules") settings.emplace_back("player-rules", "true");
         else if (arg == "--player-rules=v15") settings.emplace_back("player-rules", "v15");
@@ -79,6 +80,8 @@ int run(int argc, char** argv) {
         std::cerr << usage;
         return 2;
     }
+    if (activate_spawners && command != "--import-anvil")
+        throw std::invalid_argument("--activate-passive-spawners requires --import-anvil");
     if (substitute && command != "--import-anvil") throw std::invalid_argument("substitution requires --import-anvil");
     if (network && command != "--serve") throw std::invalid_argument("network options require --serve");
     if (console) {
@@ -104,7 +107,7 @@ int run(int argc, char** argv) {
     }
     if (command == "--serve") serve(config, console);
     else if (command == "--import-anvil") {
-        const auto report = import_from(config, *load_world_data(config), anvil, substitute);
+        const auto report = import_from(config, *load_world_data(config), anvil, substitute, activate_spawners);
         if (report.experiment) std::cout << "Imported built-in pack " << report.experiment->name << '\n';
         std::cout << "Imported " << report.chunks << " chunks, " << report.entities << " entities\n";
         for (const auto& [kind, count] : report.unsupported) std::cout << "Substituted " << count << " " << kind << '\n';

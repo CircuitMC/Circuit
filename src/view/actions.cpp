@@ -4,6 +4,8 @@
 #include "command_feedback.hpp"
 #include "avatar.hpp"
 #include "../server/server_data.hpp"
+#include <circuit/gameplay/adventure.hpp>
+#include <circuit/gameplay/bow.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -21,6 +23,22 @@ namespace {
 BlockPos block(protocol::WirePosition p) { return {p.x, p.y, p.z}; }
 Vec3 eye(const Sessions::Player& p) { return {p.position.x, p.position.y + (p.sneaking ? 1.27 : 1.62), p.position.z}; }
 double reach(const Sessions::Player& p) { return p.profile.game_mode == 1 ? 6.0 : 5.5; }
+
+// A disabled local command has no visible root. Preserve the previous
+// response set for older rules and leave unimplemented roots to the host.
+bool hidden_command(std::string_view root, bool portal, ChunkProjection projection) {
+    static constexpr std::string_view previous[]{
+        "title", "tellraw", "recipe", "spectate", "attribute", "item", "clear"};
+    static constexpr std::string_view extended[]{
+        "execute", "gamemode", "give", "data", "defaultgamemode"};
+    static constexpr std::string_view operators[]{
+        "bossbar", "function", "seed", "difficulty", "forceload", "gamerule", "scoreboard", "time", "weather",
+        "spawnpoint", "rotate", "tp", "teleport", "place", "setblock", "fill", "summon", "xp", "experience",
+        "effect", "kill", "playsound", "stopsound", "particle", "say"};
+    return std::ranges::contains(previous, root) ||
+           (portal && std::ranges::contains(extended, root)) ||
+           (portal && projection == ChunkProjection::current && std::ranges::contains(operators, root));
+}
 
 bool reachable(const Sessions::Player& p, BlockPos at) {
     const auto axis = [](double x, double lo) { return x - std::clamp(x, lo, lo + 1.0); };
@@ -161,10 +179,12 @@ void Sessions::admit(CommandBody body, Action&& action, std::optional<gameplay::
     std::uint8_t worn{};
     if (block_use) worn = using_item->slot;
     else if (digging && digging->survival && !digging->spared) worn = digging->slot;
-    // Death and the return from the End always target the Overworld.
-    // Difficulty is a server setting, independent of the sender's world.
-    const bool global = std::holds_alternative<PlayerRespawn>(body) || std::holds_alternative<SetDifficulty>(body);
-    const auto level = global ? DimensionId::overworld : players_.at(action.id).dimension;
+    auto level = players_.at(action.id).dimension;
+    if (std::holds_alternative<SetDifficulty>(body)) level = DimensionId::overworld;
+    if (std::holds_alternative<PlayerRespawn>(body)) {
+        const auto& point = clients_.at(action.id).avatar->previous->respawn;
+        level = point ? point->dimension : DimensionId::overworld;
+    }
     const auto admission = commands_.admit(std::move(body), level);
     if (!admission) throw std::overflow_error("play command admission failed");
     if (menu) {
@@ -217,13 +237,17 @@ std::uint64_t Sessions::process(net::Inbox& inbox, net::Outbox& out, const runti
     return cutoff;
 }
 
-float Sessions::dig_progress(const Player& p, gameplay::BlockState state, const runtime::Engine& engine) {
+std::optional<float> Sessions::dig_progress(const Player& p, gameplay::BlockState state, const runtime::Engine& engine) {
     bool ground = true, submerged = false;
     const auto* data = config_.data ? config_.data->game.get() : nullptr;
     const auto& client = clients_.at(p.id);
     if (avatars() && client.pending_wear.may_break) project_hands(p.id, client.pending_wear.through);
     const auto slot = static_cast<std::uint8_t>(hotbar_first + p.held);
     const auto& tool = client.tool(slot);
+    // Test the known tool before starting or continuing a dig. The
+    // simulation rechecks the actual stack and block in admission order.
+    if (p.profile.game_mode == 2 && !gameplay::adventure::can_break(bundle_, tool, state, data))
+        return std::nullopt;
     gameplay::DigEffects effects;
     if (avatars()) {
         auto current = inventory_at(engine, p.key());
@@ -251,6 +275,19 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                       net::Outbox& out, const runtime::Engine& engine, const Dispatch& fallback) {
     const auto id = p.id;
     auto& client = clients_.at(id);
+    if (client.transfer) {
+        // Movement and other commands stay blocked during a level change.
+        // A viewer may still withdraw a pending camera on this connection.
+        if (client.pending_camera && config_.allow_local_commands && offline_roster(p)) {
+            const auto* command = std::get_if<input::Command>(&intent);
+            if (command && command->text == "spectate") client.pending_camera.reset();
+        }
+        return;
+    }
+    if (client.avatar && client.avatar->previous && client.avatar->previous->awaiting_credits) {
+        if (std::holds_alternative<input::ClientCommand>(intent)) avatar_action(p, intent, out, engine);
+        return;
+    }
     if (const auto* target = std::get_if<input::Interact>(&intent)) {
         request_animal(p, *target, engine);
         return;
@@ -263,6 +300,11 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     }
     const bool creative = p.profile.game_mode == 1;
     const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
+    const auto cancel_draw = [&](bool both_hands) {
+        if (!client.avatar || !client.avatar->use) return;
+        auto& use = client.avatar->use;
+        if (use->stack.item == gameplay::items::bow && (both_hands || use->slot != offhand_slot)) use.reset();
+    };
     // Never use a proposed position for a reach check. If the move changes
     // the player's origin, leave the prediction to the correction path until
     // the rules have committed a position.
@@ -278,7 +320,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         // unknown root before resolving any target or reading a component.
         const std::string_view text = command->text;
         const auto root = text.substr(0, text.find(' '));
-        if (offline_roster(p) && (root == "title" || root == "tellraw" || (scores_ && root == "bossbar"))) {
+        if (offline_roster(p) && hidden_command(root, bundle_.rules->id == portal_rules, config_.chunk_projection)) {
             using namespace command_feedback;
             if (text.size() > 1024 || illegal_chat_text(text)) return;
             const auto response = diagnostic(text, {translated("command.unknown.command"), 0}, bundle_.protocol == 772);
@@ -317,6 +359,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     } else if (const auto* held = std::get_if<input::HeldSlot>(&intent)) {
         if (held->slot < 0 || held->slot >= 9) out.send(id, wire_.set_held_slot(p.held));
         else if (held->slot != p.held) {
+            // Switching back in the same input batch cannot resume a
+            // main-hand draw. The off hand is independent of the hotbar.
+            cancel_draw(false);
             p.held = static_cast<std::uint8_t>(held->slot);
             if (avatars()) admit(PlayerResume{p.key(), p.held}, {id});
             else p.presence_dirty = true;
@@ -356,6 +401,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (dig->status == 6) {
             const auto admission = commands_.next_admission();
             admit(SwapHands{p.key(), hand}, {id});
+            cancel_draw(true);
             if (config_.tool_seed) {
                 auto& slots = client.hands(admission).slots;
                 std::swap(slots[hand], slots[offhand_slot]);
@@ -394,13 +440,20 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (!creative) {
             mined = engine.block(level, at).value_or(gameplay::blocks::air());
             const auto progress = dig_progress(p, *mined, engine);
+            if (!progress) {
+                client.digging.reset();
+                // A denied start corrects the prediction. Its finish and
+                // cancellation still participate in the sequence ACK.
+                if (dig->status == 0) correct(engine, out, id, at);
+                return;
+            }
             if (dig->status == 0) {
                 client.digging = Client::Dig{level, at, engine.time()};
-                if (progress < 1) return;
+                if (*progress < 1) return;
             } else if (!client.digging || client.digging->dimension != level || client.digging->at != at) {
                 correct(engine, out, id, at);
                 return;
-            } else if (progress * static_cast<float>(engine.time() - client.digging->start + 1) < 0.7f) {
+            } else if (*progress * static_cast<float>(engine.time() - client.digging->start + 1) < 0.7f) {
                 client.digging->delayed = true;
                 return;
             }
@@ -482,12 +535,25 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
     const auto& c = clients_.at(id);
     if (c.correction || c.moving) return false;
     const bool orb = entity.kind == gameplay::EntityKind::experience_orb;
-    if (!orb && (entity.kind != gameplay::EntityKind::item || entity.item().pickup_delay > 0)) return false;
-    const auto pos = entity.position;
-    const double width = orb ? 0.5 : 0.25;
-    if (std::abs(pos.x - p->position.x) >= 1.3 + width / 2 || std::abs(pos.z - p->position.z) >= 1.3 + width / 2 ||
-        pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + 2.3) return false;
-    Action action{id, {}, entity.id, orb ? 1 : entity.item().stack.count};
+    const bool arrow = entity.kind == gameplay::EntityKind::arrow;
+    if (arrow) {
+        const auto& payload = entity.arrow();
+        if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current ||
+            !payload.shot || !payload.in_ground || payload.shot->shake ||
+            (payload.shot->creative_only && p->profile.game_mode != 1)) return false;
+        if (!c.avatar || !c.avatar->previous || c.avatar->respawning) return false;
+        const gameplay::player::Pose pose{c.avatar->forced_pose, p->sneaking};
+        const auto current = c.avatar->previous->sleeping_at ? 2 : pose.id();
+        if (!gameplay::in_arrow_pickup_range(p->position, current, entity.position)) return false;
+    } else {
+        if (!orb && (entity.kind != gameplay::EntityKind::item || entity.item().pickup_delay > 0)) return false;
+        if (const auto owner = entity.item_owner(); owner && *owner != p->key()) return false;
+        const auto pos = entity.position;
+        const double width = orb ? 0.5 : 0.25;
+        if (std::abs(pos.x - p->position.x) >= 1.3 + width / 2 || std::abs(pos.z - p->position.z) >= 1.3 + width / 2 ||
+            pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + 2.3) return false;
+    }
+    Action action{id, {}, entity.id, orb || arrow ? 1 : entity.item().stack.count};
     action.orb = orb;
     admit(PickUp{p->key(), entity.id, static_cast<std::uint8_t>(hotbar_first + p->held), p->profile.game_mode == 1},
           std::move(action));
@@ -498,6 +564,9 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
     std::set<EntityView::Target> taken;
     for (auto& [id, p] : players_) {
         if (avatars()) {
+            if (clients_.at(id).transfer) continue;
+            const auto& prior = clients_.at(id).avatar;
+            if (prior && prior->previous && prior->previous->awaiting_credits) continue;
             avatar_prepare(p, engine);
             const auto& a = *clients_.at(id).avatar;
             if (p.profile.game_mode == 3 || (a.previous && a.previous->living.dead)) continue;
@@ -513,7 +582,9 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
             if (!state || state->is(gameplay::BlockType::air) || !reachable(p, at) || p.awaiting_position ||
                 !view_.columns().watching(id, {level, chunk_of(at)})) {
                 request.reset();
-            } else if (dig_progress(p, *state, engine) * static_cast<float>(engine.time() - request->start + 1) >= 1) {
+            } else if (const auto progress = dig_progress(p, *state, engine); !progress) {
+                request.reset();
+            } else if (*progress * static_cast<float>(engine.time() - request->start + 1) >= 1) {
                 const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
                 admit(PlayerBreak{p.key(), at, true, hand}, {id, {at}}, *state);
                 request.reset();

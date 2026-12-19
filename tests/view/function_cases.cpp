@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../../app/world.hpp"
+#include "../../src/server/item_predicate.hpp"
+#include <circuit/gameplay/block_registry.hpp>
 #include <cstdlib>
 #include <filesystem>
 #include <format>
@@ -42,6 +44,198 @@ struct FunctionPack {
         return std::make_shared<const server::ServerData>(std::move(*result));
     }
 };
+
+CIRCUIT_TEST("nested inventory conditions validate the full chain and use the earlier score preview") {
+    FunctionPack pack;
+    pack.add("inner", "execute if items entity @s weapon.mainhand stick[count=4] run setblock 1 2 3 glass");
+    pack.add("outer", "scoreboard players set bob S 2\nexecute as @a[scores={S=2}] run function probe:inner");
+    pack.add("missing", "setblock 9 2 3 stone\nexecute unless items entity @a[name=none] weapon * run setblock 1 2 3 stone");
+    pack.add("later", "setblock 9 2 3 stone\nexecute unless items entity @a inventory.* stick run setblock 1 2 3 stone");
+    pack.write("data/probe/tags/item/sticks.json", R"({"values":["minecraft:stick"]})");
+    pack.add("check", "execute if items entity @a weapon #probe:sticks run setblock 2 3 4 glass");
+    pack.add("bad", "execute if entity @a[name=none] if items entity bob weapon stick[count=0] run setblock 1 2 3 glass");
+    pack.add("tag", "execute unless items entity @a inventory.* #probe:absent run setblock 1 2 3 glass");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        require(data->functions.size() == 5 && !pack.load(version)->functions.size(), "validate at load under each rule set");
+        Host h(version, portal_rules);
+        const std::array online{server::CommandPlayer{{1, 1}, "Alice", {}, 1}, server::CommandPlayer{{1, 2}, "bob", {}, 0}};
+        const auto fingerprint = data->fingerprint();
+        const std::map<std::string, std::int32_t> rules;
+        server::Scoreboard board;
+        require(board.create("S").has_value(), "create the objective");
+        server::CommandSource source{{}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                     &board, {true, "Alice", online}};
+        const auto invoke = [&](std::string_view text) { return data->functions.execute(text, source, h.queue); };
+        require(!invoke("function probe:later"), "no inventory capability");
+        bool ready{};
+        source.inspect = [&](PlayerKey key, const server::ItemSlots& slots,
+                             const server::ItemMatcher& match) -> std::optional<int> {
+            if (key == online[1].key && !ready) return {};
+            gameplay::PlayerInventory inv{};
+            inv.slots[36] = {items::stick, key == online[1].key ? std::uint8_t{4} : std::uint8_t{3}};
+            return slots.count(inv, 0, match);
+        };
+        require(!invoke("function probe:bad") && !invoke("function probe:tag") && !invoke("function probe:later") &&
+                !invoke("function probe:outer") && !h.queue.size() && h.queue.next_admission() == 1,
+                "neither an inaccessible target nor malformed input can authorize a partial chain");
+        ready = true;
+        source.sender.allowed = false;
+        require(!invoke("function probe:later") && !h.queue.size(), "authority belongs to the source");
+        source.sender.allowed = true;
+        for (const auto text : {"execute unless items entity bob inventory.27 *", "execute if items block 1 2 3 hotbar.0 *",
+                                "execute unless items entity @e weapon *", "execute if items entity @a weapon * extra",
+                                "execute if items entity @a weapon", "execute if items entity @a weapon #probe:absent"})
+            require(!invoke(text), text);
+        require(!invoke("function probe:missing") && !h.queue.size() && h.queue.next_admission() == 1,
+                "an absent target cannot authorize or partly enqueue an inverted chain");
+        const auto result = invoke("execute if items entity @a hotbar.* stick").value();
+        const auto inverted = invoke("execute unless items entity @a weapon stick").value();
+        require(result.items && result.items->counts == std::vector{7} && !result.items->unless &&
+                result.reply == server::CommandReport::Reply::passed && inverted.items &&
+                inverted.items->counts == std::vector{7} && inverted.items->unless && inverted.reply == server::CommandReport::Reply::failed &&
+                !h.queue.size() && !board.size(), "count matching items without creating a command");
+        require(!invoke("function probe:check") && !h.queue.size(), "no borrowed tag survives compilation");
+        source.packs = &data->packs.value();
+        const auto tagged = invoke("execute if items entity @a weapon #probe:sticks").value();
+        const auto admitted = invoke("function probe:check");
+        require(tagged.items && tagged.items->counts == std::vector{7} && admitted && admitted->writes == 1 &&
+                h.queue.size() == 1, "runtime binding of the selected pack in direct and nested conditions");
+        h.queue = CommandQueue{1, 1};
+        require(!invoke("function probe:outer") && !h.queue.size() && h.queue.next_admission() == 1, "capacity preflight");
+        h.queue = CommandQueue{2, 1};
+        const auto report = invoke("function probe:outer").value();
+        const auto changes = h.queue.drain();
+        require(report.admissions == 2 && report.writes == 1 && !report.items &&
+                std::holds_alternative<ScoreMutation>(changes.at(0).body) &&
+                std::get<SetBlock>(changes.at(1).body).pos == BlockPos{1, 2, 3} && !board.size(),
+                "nested reads use the selected actor and never publish the preview");
+    }
+}
+
+CIRCUIT_TEST("the command inventory work limit counts every player in every fork before submission") {
+    Host h("java-1.21.8", portal_rules);
+    const std::map<std::string, std::int32_t> rules;
+    std::vector<std::string> names;
+    std::vector<server::CommandPlayer> roster;
+    names.reserve(69);
+    for (std::size_t i = 0; i < 69; ++i) {
+        names.push_back("p" + std::to_string(i));
+        roster.push_back({{1, i}, names.back(), {}, 0});
+    }
+    server::CommandSource src{{}, h.bundle, {}, rules, *h.engine, 0, 1, false, level,
+                              nullptr, {true, names.front(), roster}};
+    src.inspect = [](auto, const auto&, const auto&) { return 1; };
+    const server::Functions functions;
+    constexpr auto command = "execute as @a if items entity @a inventory.* * run setblock 1 2 3 stone";
+    CommandQueue fits;
+    src.sender.online = std::span{roster}.first(68);
+    const auto ok = functions.execute(command, src, fits);
+    require(ok && fits.size() == 68, "68 squared visits to a selector and 27 slots fit");
+    src.sender.online = roster;
+    const auto result = functions.execute(command, src, h.queue);
+    require(!result && result.error() == "Too many inventory checks." && !h.queue.size() && h.queue.next_admission() == 1,
+            "the full Cartesian product is charged before writes");
+}
+
+CIRCUIT_TEST("configured spawners require a complete single-species command in the v15 overworld") {
+    constexpr auto shape = R"({SpawnData:{entity:{id:"minecraft:cow"}},Delay:1s,MinSpawnDelay:200s,MaxSpawnDelay:200s,SpawnCount:4s,SpawnRange:4s,RequiredPlayerRange:16s,MaxNearbyEntities:6s})";
+    const std::string command = std::string("setblock 14 -59 6 spawner") + shape;
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        const auto reject = [&](const std::string& text, DimensionId dimension = level) {
+            const auto first = h.queue.next_admission();
+            require(!server::enqueue_placement(server::command_words(text), {}, h.bundle, h.queue, dimension) &&
+                    !h.queue.size() && first == h.queue.next_admission(), text);
+        };
+        reject(command, DimensionId::the_nether);
+        reject(command, DimensionId::the_end);
+        reject(std::string("fill 14 -59 6 14 -59 6 spawner") + shape);
+        reject(std::string("setblock 14 -59 6 stone") + shape);
+        reject(command + " replace");
+        reject(command + "}");
+        reject("setblock 14 -59 6 spawner{}");
+        constexpr std::pair<const char*, const char*> rejected[]{
+                 {"cow", "zombie"}, {"cow", "Cow"}, {"cow", "cow\\n"}, {"cow", "cow\",NoAI:1b,id:\"minecraft:cow"},
+                 {"cow", "cow\",Age:1,id:\"minecraft:cow"}, {"SpawnData", "SpawnPotentials"}, {"Delay:1s,", ""},
+                 {"Delay:1s", "Delay:1s,Delay:2s"}, {"Delay:1s", "Delay:32768s"}, {"Delay:1s", "Delay:-2s"},
+                 {"Delay:1s", "Delay:01s"}, {"Delay:1s", "Delay:1"}, {"Delay:1s", "Delay:1s,extra:0b"}, {"Delay:1s", "Delay:1s, "},
+                 {"MinSpawnDelay:200s", "MinSpawnDelay:201s"}, {"SpawnCount:4s", "SpawnCount:17s"},
+                 {"SpawnRange:4s", "SpawnRange:0s"}, {"RequiredPlayerRange:16s", "RequiredPlayerRange:33s"},
+                 {"MaxNearbyEntities:6s", "MaxNearbyEntities:65s"}, {"MaxNearbyEntities:6s", "MaxNearbyEntities:6s,"}};
+        for (const auto& [before, after] : rejected) {
+            auto line = command;
+            reject(line.replace(line.find(before), std::string_view(before).size(), after));
+        }
+        h.command(command);
+        h.command("setblock ~ ~1 ~ minecraft:spawner");
+        h.command("fill 14 -59 6 14 -59 6 spawner");
+        h.sessions.process(h.network, h.out, *h.engine);
+        const auto records = h.queue.drain();
+        require(records.size() == 3, "both plain forms and a configured spawner");
+        const auto& first = std::get<SetBlock>(records[0].body);
+        const auto block = gameplay::registry::find_block(h.bundle.schema.content_release, "spawner").value();
+        const auto state = BlockState::registered(gameplay::registry::block(block).default_state);
+        require(first == SetBlock{{14,-59,6}, state.raw(), {}, true,
+                                 PassiveSpawner{AnimalSpecies::cow, 1, 200, 200, 4, 6, 16, 4}},
+                "the complete observed command, including timing and range");
+        for (auto i : {1, 2}) {
+            const auto& plain = std::get<SetBlock>(records[i].body);
+            require(plain.state == first.state && plain.command_placement && !plain.spawner, "no implicit cage data");
+        }
+        for (const auto rules : {identity_rules, player_rules}) {
+            const auto& bundle = **BundleRegistry::select_for_replay(version, rules);
+            require(!server::enqueue_placement(server::command_words(command), {}, bundle, h.queue) && !h.queue.size(),
+                    "old inputs cannot carry cage data");
+        }
+        Host guest(version, portal_rules);
+        guest.join();
+        guest.tick();
+        guest.command(command);
+        guest.sessions.process(guest.network, guest.out, *guest.engine);
+        require(!guest.queue.size(), "local commands disabled");
+    }
+}
+
+CIRCUIT_TEST("spawner functions preserve properties, reject malformed resources and plan writes atomically") {
+    FunctionPack pack;
+    const auto cage = [](std::string_view name) {
+        return std::string("setblock ~1 ~ ~ minecraft:spawner{MaxNearbyEntities:2s,MinSpawnDelay:2s,MaxSpawnDelay:9s,") +
+               "SpawnData:{entity:{id:\"minecraft:" + std::string(name) +
+               "\"}},Delay:-1s,RequiredPlayerRange:8s,SpawnCount:3s,SpawnRange:5s}";
+    };
+    pack.add("pig", cage("pig"));
+    pack.add("all", "setblock ~ ~ ~ stone\n" + cage("sheep") + "\nfunction probe:pig\n" + cage("chicken"));
+    pack.add("bad", "setblock ~ ~ ~ stone\n" + cage("unknown"));
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const auto data = pack.load(version, portal_rules);
+        require(data->functions.size() == 2 && pack.load(version)->functions.size() == 0, "load-time validation");
+        const auto fingerprint = data->fingerprint();
+        const std::map<std::string, std::int32_t> rules;
+        server::CommandSource src{{3, 5, 2}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level};
+        const auto invoke = [&](std::string_view cmd) { return data->functions.execute(cmd, src, h.queue); };
+        h.queue = CommandQueue{3, 15};
+        require(!invoke("function probe:bad") && !invoke("function probe:all") &&
+                h.queue.next_admission() == 15 && !h.queue.size(), "no partial writes on invalid input or capacity");
+        h.queue = CommandQueue{4, 15};
+        src.level = DimensionId::the_end;
+        require(!invoke("function probe:all") && !h.queue.size() && h.queue.next_admission() == 15,
+                "a late cage cannot leak an earlier plain write in another dimension");
+        src.level = level;
+        const auto report = invoke("function probe:all").value();
+        const auto commands = h.queue.drain();
+        require(report.writes == 4 && report.admissions == 4 && commands.size() == 4, "one command per placement");
+        std::size_t index = 1;
+        for (auto species : {AnimalSpecies::sheep, AnimalSpecies::pig, AnimalSpecies::chicken}) {
+            const auto& set = std::get<SetBlock>(commands[index++].body);
+            require(set.pos == BlockPos{4, 5, 2} && set.command_placement &&
+                    set.spawner == PassiveSpawner{species, -1, 2, 9, 3, 2, 8, 5}, "nested call keeps the typed shape");
+        }
+    }
+}
 
 CIRCUIT_TEST("score predicates in tagged functions share the caller and preserve all-or-nothing admission") {
     FunctionPack pack;
@@ -250,6 +444,115 @@ CIRCUIT_TEST("execute as changes the actor while at changes only the position of
                 board.size() == 0, "admissions own resolved names and never a selector");
         const auto folded = invoke("execute as bob at @s if entity @s[distance=0] run scoreboard players get @s S");
         require(folded && folded->query && folded->query->holder == "bob", "the next modifier observes the previous one");
+    }
+}
+
+CIRCUIT_TEST("execute positions keep fractions until block access and scale after selected axes are floored") {
+    using Reply = server::CommandReport::Reply;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const server::Functions functions;
+        const std::map<std::string, std::int32_t> rules;
+        const std::array online{server::CommandPlayer{{1, 1}, "alice", {8.5, -60, 6.5}, 1},
+                                server::CommandPlayer{{1, 2}, "bob", {9.5, -60, 6.5}, 0},
+                                server::CommandPlayer{{1, 3}, "carol", {5.5, -60, 6.5}, 0}};
+        server::CommandSource source{{8, -60, 6}, h.bundle, {}, rules, *h.engine, 0, 1, false, level,
+                                     nullptr, {true, "alice", online}};
+        const auto run = [&](std::string_view text) { return functions.execute(text, source, h.queue); };
+        // Three stationary players in both releases. Horizontal integer
+        // literals are centered, decimal literals and offsets are exact.
+        for (auto line : {"execute positioned 8 -60 6 if entity @s[distance=0]",
+                          "execute positioned 8.5 -60 6.5 if entity @s[distance=0]",
+                          "execute positioned ~1 ~ ~ if entity @a[name=bob,distance=0]",
+                          "execute positioned ~.75 ~-.5 ~ positioned ~.25 ~.5 ~ if entity @a[name=bob,distance=0]",
+                          "execute align xz positioned ~.5 ~ ~.5 if entity @s[distance=0]",
+                          "execute positioned 8.25 -59.75 6.1 align zyx positioned ~.5 ~ ~.5 if entity @s[distance=0]",
+                          "execute align z positioned ~ ~ ~.5 if entity @s[distance=0]",
+                          "execute positioned as bob if entity @s[name=alice,distance=1]",
+                          "execute as bob positioned as @s if entity @s[name=bob,distance=0]",
+                          "execute positioned as @a if entity @s[distance=0]",
+                          "execute in the_nether positioned as bob if dimension the_nether"})
+            require(run(line).value().reply == Reply::passed, line);
+        require(run("execute positioned 8.0 -60 6.0 if entity @s[distance=0]").value().reply == Reply::failed &&
+                run("execute in the_nether at bob if dimension the_nether").value().reply == Reply::failed &&
+                run("execute positioned as @a[name=absent] if entity @s").value().reply == Reply::skipped,
+                "distinct literal positions, levels and empty groups");
+        const auto placement = [&](std::string_view text, BlockPos expected) {
+            const auto result = run(text);
+            const auto writes = h.queue.drain();
+            require(result && result->writes == 1 && writes.size() == 1 && writes[0].dimension == level &&
+                    std::get<SetBlock>(writes[0].body).pos == expected, text);
+        };
+        placement("execute positioned -1 -58 -2 positioned ~.5 ~ ~.5 run setblock ~ ~ ~ glass", {0, -58, -1});
+        placement("execute positioned -1.25 -58.1 4.8 align xy positioned ~.5 ~.9 ~.5 run setblock ~ ~ ~ glass", {-2, -59, 5});
+        placement("execute positioned -1.25 -58.1 4.8 positioned ~.5 ~.9 ~.5 run setblock ~ ~ ~ glass", {-1, -58, 5});
+        placement("execute in the_nether positioned -1 63 1 in overworld run setblock ~ ~ ~ glass", {-4, 63, 12});
+        placement("execute in the_nether positioned -1 63 1 align xz in overworld run setblock ~ ~ ~ glass", {-8, 63, 8});
+        placement("execute in the_nether positioned as bob in overworld run setblock ~ ~ ~ glass", {76, -60, 52});
+        require(run("execute positioned as @a run setblock ~ ~2 ~ glass").value().writes == 3, "three origins");
+        const auto writes = h.queue.drain();
+        for (std::size_t i = 0; i < online.size(); ++i) {
+            auto expected = block_of(online[i].position);
+            expected.y += 2;
+            require(writes.at(i).dimension == level && std::get<SetBlock>(writes[i].body).pos == expected,
+                    "independent destinations in roster order");
+        }
+    }
+}
+
+CIRCUIT_TEST("execute origin changes retain unresolved axes and cannot authorize or admit a partial group") {
+    FunctionPack pack;
+    pack.add("move", "execute align x positioned ~.75 ~ ~ run setblock ~ ~ ~ stone\nsetblock ~ ~ ~ glass");
+    pack.add("entry", "execute positioned as @a positioned ~.5 ~ ~ run function probe:move");
+    pack.add("bad", "setblock 1 2 3 glass\nexecute unless entity @s align xxx run time set noon");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const auto data = pack.load(version, portal_rules);
+        const auto fingerprint = data->fingerprint();
+        std::map<std::string, std::int32_t> rules;
+        std::array online{server::CommandPlayer{{1, 1}, "alice", {8.5, 2, 6.5}, 1},
+                          server::CommandPlayer{{1, 2}, "bob", {-1.25, 2, 6.5}, 0}};
+        server::CommandSource source{{8, 2, 6}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                     nullptr, {true, "alice", online}};
+        const auto run = [&](std::string_view text) { return data->functions.execute(text, source, h.queue); };
+        for (auto bad : {"execute align xx if entity @s", "execute align Y if entity @s", "execute align",
+                         "execute align xyzz run time set noon", "execute positioned ~.1 ~ nan run time set noon",
+                         "execute positioned as", "execute positioned as @e if entity @s",
+                         "execute positioned 1e4 2 3 run setblock ~ ~ ~ glass", "execute positioned as Nobody if entity @s",
+                         "execute positioned 30000000 2 3 run time set noon",
+                         "execute positioned 1 ~9999999999 2 run setblock ~ ~ ~ glass", "function probe:bad"})
+            require(!run(bad), bad);
+        source.sender.allowed = false;
+        require(!run("function probe:entry"), "positioned as never borrows permission");
+        source.sender.allowed = true;
+        online[1].positioned = false;
+        require(!run("function probe:entry"), "a pending second target cancels earlier writes");
+        online[1].positioned = true;
+        source.moving = true;
+        require(!run("execute align xz positioned ~ 2 ~ run setblock ~ ~ ~ stone") &&
+                !run("execute positioned 1 ~ 1 align y unless entity @s[distance=0]"),
+                "rounding cannot settle unknown axes");
+        source.moving = false;
+        rules["maxCommandForkCount"] = 1;
+        require(!run("function probe:entry") && !h.queue.size() && h.queue.next_admission() == 1,
+                "no side effects on syntax, authority, motion or expansion failure");
+        rules["maxCommandForkCount"] = 2;
+        require(run("function probe:entry").value().writes == 4, "the same group fits at the exact limit");
+        const auto writes = h.queue.drain();
+        require(writes.size() == 4 && std::get<SetBlock>(writes[0].body).pos == BlockPos{9, 2, 6} &&
+                std::get<SetBlock>(writes[1].body).pos == BlockPos{9, 2, 6} &&
+                std::get<SetBlock>(writes[2].body).pos == BlockPos{-1, 2, 6} &&
+                std::get<SetBlock>(writes[3].body).pos == BlockPos{-1, 2, 6}, "each nested line restores its origin");
+        source.moving = true;
+        require(run("execute positioned 8 ~ 6 positioned ~ -60 ~ if entity @s[name=alice]").has_value(),
+                "absolute coordinates resolve independent axes");
+        Host legacy(version, player_rules);
+        const server::Functions old;
+        const server::CommandSource prior{{}, legacy.bundle, {}, rules, *legacy.engine, 0, 1, false, level,
+                                          nullptr, {true, "alice", online}};
+        for (auto line : {"execute positioned as bob run time set noon", "execute align x run time set noon",
+                          "execute positioned 1.5 2 1 run setblock 3 2 1 stone"})
+            require(!old.execute(line, prior, legacy.queue) && !legacy.queue.size(), "legacy grammar stays closed");
     }
 }
 
@@ -1405,6 +1708,331 @@ CIRCUIT_TEST("group execution reports admission once and later reads follow the 
         h.tick();
         require(h.selected({chat}).empty() && h.selected(peer->id(), offset, {chat}).empty(),
                 "a later publication repeats neither the summary nor the result");
+    }
+}
+
+CIRCUIT_TEST("execute local axes use the selected orientation and source and target anchors") {
+    using Reply = server::CommandReport::Reply;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const server::Functions functions;
+        const std::map<std::string, std::int32_t> rules;
+        const std::array online{server::CommandPlayer{{1, 1}, "alice", {8.5, -60, 6.5}, 1},
+                                server::CommandPlayer{{1, 2}, "bob", {9.5, -60, 6.5}, 0, true, 90, -45},
+                                server::CommandPlayer{{1, 3}, "carol", {5.5, -60, 6.5}, 0}};
+        server::CommandSource source{{8, -60, 6}, h.bundle, {}, rules, *h.engine, 0, 1, false, level,
+                                     nullptr, {true, "alice", online}};
+        const auto run = [&](std::string_view text) { return functions.execute(text, source, h.queue); };
+        const auto placement = [&](std::string_view text, BlockPos expected) {
+            const auto result = run(text);
+            const auto writes = h.queue.drain();
+            require(result && result->writes == 1 && writes.size() == 1 && writes[0].dimension == level &&
+                    std::get<SetBlock>(writes[0].body).pos == expected, text);
+        };
+        // Both versions, with the caller facing south and Bob facing up and west.
+        placement("execute positioned ^1 ^2 ^3 run setblock ~ ~ ~ glass", {9, -58, 9});
+        placement("execute rotated 90 0 positioned ^ ^3 ^4 run setblock ~ ~ ~ glass", {4, -57, 6});
+        placement("execute rotated 0 -90 positioned ^ ^ ^4 run setblock ~ ~ ~ glass", {8, -56, 6});
+        placement("execute rotated 90 0 rotated ~90 ~ positioned ^ ^4 ^3 run setblock ~ ~ ~ glass", {8, -56, 3});
+        placement("execute rotated as bob positioned ^ ^ ^5 run setblock ~ ~ ~ stone", {4, -57, 6});
+        placement("execute as bob positioned ^ ^3 ^4 run setblock ~ ~ ~ stone", {8, -57, 10});
+        placement("execute at bob positioned ^ ^ ^5 run setblock ~ ~ ~ glass", {5, -57, 6});
+        placement("execute anchored eyes positioned ^ ^ ^3 run setblock ~ ~ ~ glass", {8, -59, 9});
+        placement("execute anchored eyes anchored feet positioned ^ ^ ^4 run setblock ~ ~ ~ glass", {8, -60, 10});
+        placement("execute anchored eyes positioned ^ ^ ^5 positioned ^ ^ ^1 run setblock ~ ~ ~ glass", {8, -59, 12});
+        placement("execute anchored eyes positioned as bob positioned ^ ^ ^5 run setblock ~ ~ ~ glass", {9, -59, 11});
+        placement("execute anchored eyes positioned 3 -60 5 positioned ^ ^ ^5 run setblock ~ ~ ~ glass", {3, -60, 10});
+        placement("execute facing 12.5 -57 6.5 positioned ^ ^ ^5 run setblock ~ ~ ~ stone", {12, -58, 6});
+        placement("execute facing entity bob eyes positioned ^ ^ ^4 run setblock ~ ~ ~ glass", {10, -57, 6});
+        placement("execute anchored eyes facing entity bob feet positioned ^ ^ ^4 run setblock ~ ~ ~ glass", {10, -62, 6});
+        placement("execute facing ^4 ^3 ^ positioned ^ ^ ^5 run setblock ~ ~ ~ dirt", {12, -58, 6});
+        // The caller and Carol face the same way. Both writes are admitted,
+        // even though the second placement there has no further effect.
+        require(run("execute rotated as @a positioned ^ ^2 ^6 run setblock ~ ~ ~ glass").value().writes == 3,
+                "one plan per rotation");
+        auto writes = h.queue.drain();
+        require(writes.size() == 3 && std::get<SetBlock>(writes[0].body).pos == BlockPos{8, -58, 12} &&
+                std::get<SetBlock>(writes[1].body).pos == BlockPos{5, -55, 6} &&
+                std::get<SetBlock>(writes[2].body).pos == BlockPos{8, -58, 12}, "origin is not rebound");
+        require(run("execute facing entity @a[name=!alice] feet positioned ^ ^3 ^6 run setblock ~ ~ ~ stone")
+                    .value().writes == 2, "two facing branches");
+        writes = h.queue.drain();
+        require(writes.size() == 2 && std::get<SetBlock>(writes[0].body).pos == BlockPos{14, -57, 6} &&
+                std::get<SetBlock>(writes[1].body).pos == BlockPos{2, -57, 6}, "independent look vectors");
+        require(run("execute rotated as @a[name=absent] if entity @s").value().reply == Reply::skipped &&
+                run("execute facing entity @a[name=absent] eyes if entity @s").value().reply == Reply::skipped,
+                "valid empty groups skip");
+    }
+}
+
+CIRCUIT_TEST("execute rotation branches preflight all targets and restore local frames on function return") {
+    FunctionPack pack;
+    pack.add("entry", "setblock ~ ~ ~ glass\nexecute facing entity @a eyes run setblock ~ ~ ~ glass");
+    pack.add("turn", "execute rotated ~90 ~ positioned ^ ^ ^2 run setblock ~ ~ ~ stone\n"
+                     "execute positioned ^ ^ ^2 run setblock ~ ~ ~ glass");
+    pack.add("bad", "setblock ~ ~ ~ glass\nexecute anchored ears run setblock ~ ~ ~ glass");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        const auto data = pack.load(version, portal_rules);
+        const auto fingerprint = data->fingerprint();
+        std::map<std::string, std::int32_t> rules;
+        std::array online{server::CommandPlayer{{1, 1}, "alice", {8.5, 2, 6.5}, 1},
+                          server::CommandPlayer{{1, 2}, "bob", {-1.25, 2, 6.5}, 0}};
+        server::CommandSource source{{8, 2, 6}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                     nullptr, {true, "alice", online}};
+        const auto run = [&](std::string_view text) { return data->functions.execute(text, source, h.queue); };
+        for (auto bad : {"execute positioned ~ ^ ~ if entity @s", "execute facing ^ ^ ~ if entity @s",
+                         "execute facing entity bob if entity @s", "execute rotated as Nobody if entity @s",
+                         "execute facing entity @e feet if entity @s", "execute anchored head if entity @s",
+                         "execute rotated nan 1 if entity @s", "execute rotated 1e4 0 if entity @s",
+                         "execute rotated ^0 ~ if entity @s", "execute rotated ~ if entity @s",
+                         "execute positioned ^ ^ ^30000001 run setblock ~ ~ ~ stone", "function probe:bad"})
+            require(!run(bad), bad);
+        source.sender.allowed = false;
+        require(!run("execute rotated as bob run setblock 1 2 3 stone"), "no borrowed permission");
+        source.sender.allowed = true;
+        source.moving = true;
+        require(!run("execute positioned ^ ^ ^ run setblock ~ ~ ~ stone") &&
+                !run("execute rotated ~ ~ run time set noon") &&
+                !run("execute facing entity bob eyes run time set noon"), "source pending");
+        source.moving = false;
+        online[1].positioned = false;
+        require(!run("execute rotated as @a run setblock ~ ~ ~ glass"), "unsettled rotation");
+        online[1].positioned = true;
+        online[1].pose.reset();
+        require(!run("function probe:entry") &&
+                !run("execute as bob anchored eyes positioned ^ ^ ^ run setblock ~ ~ ~ glass"),
+                "unknown target or execution entity pose");
+        online[1].pose = 5;
+        rules["maxCommandForkCount"] = 1;
+        require(!run("function probe:entry") && !h.queue.size() && h.queue.next_admission() == 1,
+                "no failed branch admits a prefix");
+        rules["maxCommandForkCount"] = 2;
+        require(run("execute rotated 90 0 run function probe:turn").value().writes == 2, "nested rotation");
+        const auto writes = h.queue.drain();
+        require(writes.size() == 2 && std::get<SetBlock>(writes[0].body).pos == BlockPos{8, 2, 4} &&
+                std::get<SetBlock>(writes[1].body).pos == BlockPos{6, 2, 6}, "sibling inherits caller");
+        require(run("execute as bob anchored eyes positioned ^ ^0.6 ^ run setblock ~ ~ ~ glass").value().writes == 1 &&
+                std::get<SetBlock>(h.queue.drain().at(0).body).pos == BlockPos{8, 3, 6}, "execution entity is crouching");
+        Host legacy(version, player_rules);
+        const server::Functions old;
+        const server::CommandSource prior{{}, legacy.bundle, {}, rules, *legacy.engine, 0, 1, false, level,
+                                          nullptr, {true, "alice", online}};
+        for (auto line : {"execute rotated ~ ~ run time set noon", "execute facing entity bob eyes run time set noon",
+                          "execute anchored eyes run time set noon", "execute positioned ^ ^ ^ run time set noon"})
+            require(!old.execute(line, prior, legacy.queue) && !legacy.queue.size(), "legacy grammar stays closed");
+    }
+}
+
+CIRCUIT_TEST("local block arguments apply full rotations and anchor offsets before checking loaded data") {
+    using Reply = server::CommandReport::Reply;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        auto engine = function_engine(bundle);
+        engine->advance({{1, AddTicket{1, {}, 0, TicketType::unknown, 33}}});
+        engine->advance({{2, SetBlock{{1, 2, 1}, blocks::stone().raw(), {}}}});
+        const server::Functions functions;
+        std::map<std::string, std::int32_t> rules;
+        const std::array online{server::CommandPlayer{{1, 1}, "alice", {.5, 2, .5}, 1}};
+        server::CommandSource source{{0, 2, 0}, bundle, {}, rules, *engine, 0, 3, false, level,
+                                     nullptr, {true, "alice", online}};
+        CommandQueue queue(4, 3);
+        const auto run = [&](std::string_view text) { return functions.execute(text, source, queue); };
+        require(run("execute if block ^1 ^ ^1 stone unless block ^ ^ ^ stone").value().reply == Reply::passed &&
+                run("execute anchored eyes if block ^1 ^-1 ^1 stone").value().reply == Reply::passed &&
+                run("execute if loaded ^ ^ ^ unless loaded ^ ^ ^64").value().reply == Reply::passed &&
+                run("execute anchored eyes if block ^1 ^ ^1 stone").value().reply == Reply::failed,
+                "local block and column tests read the resolved block");
+        for (auto bad : {"execute unless block ^ ^ ^64 air", "execute unless loaded ^ ~ ^",
+                         "execute if block ~ ^ ~ stone", "execute if loaded ^ ^ ^1e2",
+                         "execute if loaded ^ ^ ^ run fill ^ ^ ^ ^ ~ ^ stone",
+                         "execute if loaded ^ ^ ^ run setblock ^ ^ ^30000001 glass",
+                         "execute positioned 0 319 0 run setblock ^ ^1 ^ stone",
+                         "execute positioned 0 319 0 run fill 1 2 3 ^ ^1 ^ glass",
+                         "execute positioned 0 319 0 run fill ^ ^1 ^ 1 2 3 glass",
+                         "execute positioned 0 319 0 run fill ^ ^ ^ ^ ^ ^32768 glass"})
+            require(!run(bad), bad);
+        source.moving = true;
+        require(!run("execute if loaded ^ ^ ^") && !run("execute rotated 90 0 run setblock ^ ^ ^ glass") &&
+                !run("execute positioned 1 2 3 run setblock ^ ^ ^ glass"), "unknown origin or rotation");
+        source.moving = false;
+        rules["commandModificationBlockLimit"] = 1;
+        require(!run("execute rotated 90 0 run fill ^ ^ ^ ^ ^ ^1 glass"), "limit applies after rotation");
+        rules.clear();
+        require(!run("execute rotated 90 0 run fill ^ ^ ^ ^ ^ ^4 glass") &&
+                !queue.size() && queue.next_admission() == 3, "no partial queue writes");
+        require(run("execute rotated 90 0 run fill ^ ^ ^1 ^ ^ ^3 glass").value().writes == 3 &&
+                !run("execute if block ^ ^ ^ air"), "pending writes still block reads");
+        const auto rows = queue.drain();
+        for (int i = 0; i < 3; ++i)
+            require(std::get<SetBlock>(rows.at(i).body).pos == BlockPos{-3+i, 2, 0}, "resolved box order");
+    }
+}
+
+CIRCUIT_TEST("local setblock and fill share the authorized live frame and reject unavailable coordinates") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.command("setblock ^-.75 ^2 ^3 stone");
+        h.command("fill 0 1 2 ^1 ^1 ^2 glass");
+        h.command("fill ^-2 ^3 ^1 ~-1 ~3 ~1 stone");
+        h.command("execute rotated 90 0 run setblock ^ ^1 ^3 glass");
+        h.sessions.process(h.network, h.out, *h.engine);
+        const auto rows = h.queue.drain();
+        constexpr std::array<BlockPos, 6> expected{{{-1, 2, 3}, {0, 1, 2}, {1, 1, 2},
+                                                   {-2, 3, 1}, {-1, 3, 1}, {-3, 1, 0}}};
+        require(rows.size() == expected.size(), "local and mixed corner fills");
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            const auto& block = std::get<SetBlock>(rows[i].body);
+            require(block.command_placement && block.pos == expected[i], "exact local block and recorded placement");
+        }
+        for (const auto& [rules, allowed] : {std::pair{player_rules, true}, std::pair{portal_rules, false}}) {
+            Host denied(version, rules, nullptr, 1, allowed);
+            denied.join();
+            denied.tick();
+            const auto before = denied.queue.next_admission();
+            denied.command("setblock ^ ^ ^1 glass");
+            denied.command("fill 1 2 3 ^ ^ ^ glass");
+            denied.command("execute rotated 90 0 run setblock ^ ^ ^1 glass");
+            denied.sessions.process(denied.network, denied.out, *denied.engine);
+            require(!denied.queue.size() && denied.queue.next_admission() == before, "no access from legacy or denied sessions");
+        }
+    }
+}
+
+CIRCUIT_TEST("block item conditions address a single chest and preserve nested reads and rejection boundaries") {
+    using Reply = server::CommandReport::Reply;
+    FunctionPack pack;
+    pack.write("data/probe/tags/item/basic.json", R"({"values":["minecraft:apple"]})");
+    pack.add("chain", "execute if items block ^3 ^ ^ container.0 #probe:basic run setblock 1 2 3 glass");
+    pack.add("stale", "setblock 8 2 1 glass\nexecute unless items block 11 2 6 container.* stick run setblock 1 2 3 stone");
+    pack.add("bad", "setblock 1 2 3 glass\nexecute if items block 11 2 6 container.0 #probe:absent run time set day");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = pack.load(version, portal_rules);
+        require(data->functions.size() == 2 && !pack.load(version)->functions.size(), "validate resources under the selected rules");
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        auto engine = function_engine(bundle);
+        const BlockPos left{11,2,6}, right{12,2,6};
+        engine->advance({{1, AddTicket{1, {}, 0, TicketType::unknown, 33}}});
+        engine->advance({{2, place(left, blocks::chest(Direction::north, blocks::ChestType::left))},
+                         {3, place(right, blocks::chest(Direction::north, blocks::ChestType::right))}});
+        engine->advance({{4, InsertItem{left, 0, {items::apple, 4}}}, {5, InsertItem{left, 26, {items::apple, 7}}},
+                         {6, InsertItem{right, 0, {items::apple, 12}}}});
+        const auto original = engine->dump();
+        const auto fingerprint = data->fingerprint();
+        const std::array online{server::CommandPlayer{{1,1}, "alice", {8.5, 2, 6.5}, 1}};
+        const std::map<std::string, std::int32_t> rules;
+        server::CommandSource source{{8,2,6}, bundle, fingerprint, rules, *engine, 0, 7, false, level,
+                                     nullptr, {true,"alice",online}};
+        source.packs = &*data->packs;
+        server::CommandSource::ItemError error;
+        source.item_error = &error;
+        CommandQueue queue(8, 7);
+        const auto run = [&](std::string_view text) { return data->functions.execute(text, source, queue); };
+        require(!run("function probe:chain"), "a player source needs the item command capability");
+        source.inspect = [](PlayerKey, const server::ItemSlots&, const server::ItemMatcher&) -> std::optional<int> {
+            throw std::logic_error("a block query cannot read a player slot");
+        };
+        const auto count = [&](std::string_view text, int expected, Reply reply = Reply::passed) {
+            const auto result = run(text);
+            require(result && result->items && result->reply == reply && result->items->counts == std::vector{expected}, text);
+        };
+        count("execute if items block 11 2 6 container.* apple", 11);
+        count("execute if items block ^3 ^ ^ container.0 apple[count=4]", 4);
+        count("execute unless items block 11 2 6 container.40 *", 0);
+        count("execute if items block 11 2 6 hotbar.* *", 4);
+        count("execute unless items block 11 2 6 inventory.* apple", 7, Reply::failed);
+        count("execute if items block 12 2 6 container.* apple", 12);
+        count("execute rotated 90 0 if items block ^ ^ ^-3 container.26 apple", 7);
+        require(!run("execute unless items block 11 1 6 container.* apple") && error.position == BlockPos{11,1,6} &&
+                error.key == "commands.item.source.not_a_container" && !error.silent, "non-container diagnostic");
+        require(!run("execute if items block 900000 2 6 container.* apple") && !error.position &&
+                error.key == "argument.pos.unloaded", "unloaded source");
+        require(!run("execute unless items block 11 1 6 container.* apple run setblock 1 2 3 glass") && error.silent,
+                "a missing conditional source cannot authorize an action");
+        for (auto bad : {"function probe:bad", "function probe:stale", "execute if items block 1 2 3 container.*",
+                         "execute if items block ^ ^ 1 hotbar.0 *", "execute if items block 11 2 6 container.54 *",
+                         "execute if items block 11 2 6 hotbar.0 apple[count=0]",
+                         "execute if items block 11 2 6 hotbar.0 apple extra",
+                         "execute in the_nether if items block 11 2 6 hotbar.0 apple"})
+            require(!run(bad), bad);
+        source.sender.allowed = false;
+        require(!run("function probe:chain"), "no borrowed permission");
+        source.sender.allowed = true;
+        source.moving = true;
+        require(!run("function probe:chain"), "no guessed local position");
+        source.moving = false;
+        require(!queue.size() && queue.next_admission() == 7 && engine->dump() == original, "read-only preflight");
+        require(run("function probe:chain").value().writes == 1 && queue.next_admission() == 8 &&
+                !run("execute if items block 11 2 6 container.* apple"), "a submitted block write closes the read window");
+    }
+}
+
+CIRCUIT_TEST("compiled item filters own registry keys and reject changed enchantment mappings before any write") {
+    for (auto edition : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(edition, portal_rules);
+        FunctionPack pack;
+        pack.write("data/probe/tags/item/tools.json", R"({"values":["minecraft:bow"]})");
+        const auto levels = h.bundle.protocol == 769
+            ? R"({levels:{"probe:first":1,"probe:last":2}})" : R"({"probe:first":1,"probe:last":2})";
+        pack.add("match", std::string("execute if items entity bob weapon #probe:tools[enchantments=") +
+                          levels + ",damage=0] run setblock 1 2 3 stone");
+        pack.add("nested", "setblock 4 5 6 glass\nfunction probe:match");
+        pack.add("bad", "setblock 1 2 3 stone\nexecute unless items entity bob weapon *[invalid] run setblock 4 5 6 stone");
+        const auto data = pack.load(edition, portal_rules);
+        const auto registry = [](bool reversed) {
+            protocol::ComponentContext ctx;
+            ctx.synced = [](std::string_view group) -> std::optional<std::uint32_t> {
+                if (group == "enchantment") return 2;
+                return {};
+            };
+            ctx.id_of = [reversed](std::string_view group, std::string_view key) -> std::optional<std::uint32_t> {
+                if (group != "enchantment") return {};
+                if (key == "probe:first") return reversed ? 1 : 0;
+                if (key == "probe:last") return reversed ? 0 : 1;
+                return {};
+            };
+            ctx.name_of = [reversed](std::string_view group, std::uint32_t id) -> std::optional<std::string_view> {
+                if (group != "enchantment" || id >= 2) return {};
+                return (id == 0) != reversed ? "probe:first" : "probe:last";
+            };
+            return ctx;
+        };
+        const auto compile = [&](bool reversed) {
+            const auto temporary = registry(reversed);
+            return server::Functions::compile(h.bundle, *data->packs, &temporary);
+        };
+        const auto functions = compile(false);
+        require(functions.size() == 2, "unknown conditions invalidate the entire containing function");
+        auto current = registry(false);
+        const auto fingerprint = data->fingerprint();
+        const std::array online{server::CommandPlayer{{1,1}, "alice", {}, 1}, server::CommandPlayer{{1,2}, "bob", {}, 0}};
+        const std::map<std::string, std::int32_t> rules;
+        server::CommandSource source{{}, h.bundle, fingerprint, rules, *h.engine, 0, 1, false, level,
+                                     nullptr, {true, "alice", online}};
+        source.packs = &*data->packs;
+        source.components = &current;
+        std::array<std::pair<std::uint32_t, std::int32_t>, 2> values{{{1, 2}, {0, 1}}};
+        source.inspect = [&](PlayerKey, const server::ItemSlots& slots,
+                             const server::ItemMatcher& match) -> std::optional<int> {
+            gameplay::PlayerInventory inventory{};
+            const auto* codec = protocol::ComponentCodec::for_protocol(h.bundle.protocol);
+            inventory.slots[36] = {items::bow, 1, 0, codec->enchanted(values, current).value()};
+            return slots.count(inventory, 0, match);
+        };
+        CommandQueue queue;
+        require(functions.execute("function probe:nested", source, queue).value().writes == 2 && queue.size() == 2,
+                "an owned registry name and reordered enchantment entries still match");
+        queue = CommandQueue{};
+        current = registry(true);
+        require(!functions.execute("function probe:nested", source, queue) &&
+                !functions.execute("function probe:bad", source, queue) && !queue.size() && queue.next_admission() == 1,
+                "an invalid or stale condition cannot leave its parent half-admitted");
+        const auto reloaded = compile(true);
+        values = {{{0, 2}, {1, 1}}};
+        require(reloaded.execute("function probe:nested", source, queue).value().writes == 2,
+                "recompiling resolves the new registry order");
     }
 }
 } // namespace

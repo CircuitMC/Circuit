@@ -221,5 +221,34 @@ CIRCUIT_TEST("place template validates names, versions and deterministic argumen
                 "explicit position fixes the frame before a half turn");
     }
 }
+
+CIRCUIT_TEST("local template anchors preserve the branch frame and reject a missing far column before writing") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        StructurePack pack;
+        pack.model(bundle, "seam");
+        pack.program("stamp", "place template probe:seam ^ ^2 ^3");
+        pack.program("bad", "setblock 2 3 4 glass\nplace template probe:seam ^ ^ ^15");
+        pack.program("mixed", "setblock 2 3 4 glass\nplace template probe:seam ^ ~ ^1");
+        const auto data = pack.load(bundle);
+        Host h(version, portal_rules);
+        h.engine->advance({{1, AddTicket{1, {}, 0, TicketType::unknown, 33}}});
+        const std::map<std::string, std::int32_t> rules;
+        const std::array online{server::CommandPlayer{{1, 1}, "alice", {4.5, 2, .5}, 1}};
+        const auto tag = data->fingerprint();
+        const server::CommandSource source{{4, 2, 0}, bundle, tag, rules, *h.engine, 0, 2, false, level,
+                                           nullptr, {true, "alice", online}};
+        CommandQueue queue(6, 2);
+        const auto run = [&](std::string_view text) { return data->functions.execute(text, source, queue); };
+        require(!run("function probe:mixed") && !run("function probe:bad") &&
+                !queue.size() && queue.next_admission() == 2, "a template cannot leak earlier writes");
+        require(run("execute rotated 90 0 anchored eyes run function probe:stamp").value().writes == 3,
+                "inherited heading and eyes");
+        const auto rows = queue.drain();
+        require(std::get<SetBlock>(rows.at(0).body).pos == BlockPos{1, 5, 0} &&
+                std::get<SetBlock>(rows.at(2).body).pos == BlockPos{4, 6, 2},
+                "rotation positions the origin but does not rotate the template");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

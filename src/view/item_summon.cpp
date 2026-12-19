@@ -110,8 +110,8 @@ struct Fields {
 } // namespace
 
 std::optional<SpawnItem> item_summon(const VersionBundle& bundle, const protocol::ContentTables& tables,
-                                     std::span<const std::string_view> arguments) {
-    const auto input = summon_arguments::parse(bundle, arguments);
+                                     std::span<const std::string_view> arguments, DimensionId level) {
+    const auto input = summon_arguments::parse(bundle, arguments, level);
     if (!input) return {};
     SpawnItem spawn{};
     spawn.position = input->position;

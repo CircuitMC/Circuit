@@ -751,3 +751,225 @@ CIRCUIT_TEST("stored biome palettes override the generator and use the negotiate
         }
     }
 }
+
+CIRCUIT_TEST("v15 Nether and End columns carry block light but no sky masks on entry, updates or reentry") {
+    // Two witnesses across the corner of a section. The light update should
+    // change block nibbles in the diagonal column, including one section below.
+    constexpr BlockPos lamp{527, 208, 527};
+    constexpr ChunkPos center{32, 32}, target{33, 33};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = {3, 5};
+        auto engine = restore_engine(bundle, 17, state);
+        view::ChunkView view(bundle);
+        Admissions admit;
+        auto step = [&](std::vector<CommandBody> inputs = {}) {
+            engine->advance(admit(std::move(inputs), [](auto i) { return level_order[i + 1]; }));
+        };
+        const auto check = [](Reader& in, bool lit) {
+            const auto mask = [&]() {
+                const auto count = in.varint().value();
+                require(count == 0 || count == 1, "block light mask size");
+                return count ? in.i64().value() : 0;
+            };
+            require(in.varint() == 0, "no sky data mask");
+            const auto block = mask();
+            require(in.varint() == 0, "no empty sky mask");
+            const auto empty = mask();
+            require(!(empty & block) && block == (lit ? 0x6000 : 0), "local block light masks");
+            require(in.varint() == 0 && in.varint() == (lit ? 2 : 0), "only block arrays");
+            if (lit) {
+                const auto low = in.prefixed_bytes(2048).value();
+                const auto high = in.prefixed_bytes(2048).value();
+                require(low.size() == 2048 && high.size() == 2048 &&
+                        low[section_local_index({528, 207, 528}) / 2] == std::byte{0xbc} &&
+                        high[section_local_index({528, 208, 528}) / 2] == std::byte{0xcd}, "corner radiance and packing");
+            }
+            require(!in.remaining(), "end of light arrays");
+        };
+        const auto capture = [&](bool lit) {
+            for (auto dim : {DimensionId::the_nether, DimensionId::the_end}) {
+                const auto packet = view.chunk(*engine, {dim, target}, net::RegistryLayout::standard).value();
+                Reader in(packet.bytes);
+                header(in, bundle, target);
+                in.prefixed_bytes(65536).value();
+                require(in.varint() == 0, "no block entities");
+                check(in, lit);
+            }
+        };
+        const auto updates = [&](bool lit) {
+            std::set<DimensionId> expected{DimensionId::the_nether, DimensionId::the_end};
+            for (const auto& packet : view.light_updates(*engine)) {
+                Reader in(packet.bytes);
+                require(packet.key.pos == target && expected.erase(packet.key.dimension) &&
+                        in.varint() == (bundle.protocol == 769 ? 0x2b : 0x2a) && in.varint() == 33 && in.varint() == 33,
+                        "one update per dimension at the observed column");
+                check(in, lit);
+            }
+            require(expected.empty() && view.light_updates(*engine).empty(), "each change is seen once");
+        };
+        step({ticket(1, center, 0), ticket(2, center, 0)});
+        capture(false);
+        step();
+        require(view.light_updates(*engine).empty(), "dark first sample equals the transmitted fallback");
+        const auto glow = registry_block("glowstone");
+        step({place(lamp, glow), place(lamp, glow)});
+        step();
+        capture(true);
+        updates(true);
+        step({place(lamp, blocks::air()), place(lamp, blocks::air())});
+        step();
+        updates(false);
+        capture(false);
+    }
+}
+
+CIRCUIT_TEST("upper block light uses the existing boundary bit and can be explicitly cleared") {
+    for (const auto shape : {WorldShape{-64, 384}, WorldShape{0, 256}}) {
+        const bool sky = shape.min_y < 0;
+        const std::array index{shape.sections()};
+        const auto bit = std::int64_t{1} << (index[0] + 1);
+        server::ColumnLight sample(shape.sections(), server::uncomputed_light(sky));
+        for (bool lit : {true, false}) {
+            if (lit) {
+                sample.push_back(server::uncomputed_light(sky));
+                sample.back().block[0] = 0xbc;
+            } else sample.pop_back();
+            protocol::Writer out;
+            server::write_light(out, &sample, shape, index, sky);
+            Reader in(out.bytes());
+            if (sky) check_masks(in, bit, lit ? bit : 0, 0, lit ? 0 : bit);
+            else require(in.varint() == 0 && in.varint() == 1 && in.i64() == (lit ? bit : 0) &&
+                         in.varint() == 0 && in.varint() == 1 && in.i64() == (lit ? 0 : bit),
+                         "only the block boundary is present without a sky");
+            full_sky(in, sky ? 1 : 0);
+            require(in.varint() == (lit ? 1 : 0), "one array when lit and none on clear");
+            if (lit)
+                require(std::ranges::equal(in.prefixed_bytes(2048).value(), std::as_bytes(std::span{sample.back().block})),
+                        "the upper array is not discarded");
+            require(!in.remaining(), "no extra light payload");
+        }
+    }
+}
+
+CIRCUIT_TEST("a lamp at the build limit lights and clears the diagonal upper section across joins") {
+    constexpr ChunkPos center{32, 32}, target{33, 33};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, rules);
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = {3, 5};
+        auto engine = restore_engine(bundle, 17, state);
+        view::ChunkView view(bundle);
+        Admissions admit;
+        const auto step = [&](std::vector<CommandBody> bodies = {}) {
+            engine->advance(admit(std::move(bodies), [](auto i) { return level_order[i % level_order.size()]; }));
+        };
+        const auto edit = [&](BlockState block) {
+            std::vector<CommandBody> actions(level_order.size(), place({527, 208, 527}, block));
+            for (auto dim : level_order)
+                actions.push_back(place({527, dim == DimensionId::overworld ? 319 : 255, 527}, block));
+            step(std::move(actions));
+            step();
+        };
+        const auto check = [&](Reader& in, DimensionId dim, bool lit, bool full, bool sparse = false) {
+            const bool sky = dim == DimensionId::overworld || rules == player_rules;
+            const bool upper = rules == portal_rules;
+            const auto count = dim == DimensionId::overworld ? 24 : 16;
+            const auto row = dim == DimensionId::overworld ? 17 : 13;
+            const auto all = (1LL << (count + 2)) - 1;
+            const auto changed = (3LL << row) | ((upper ? 3LL : 1LL) << count);
+            const auto selected = full ? all : changed;
+            const auto active = lit ? changed : 0;
+            const auto mask = [&](bool present, std::int64_t expected) {
+                require(in.varint() == (present ? 1 : 0) && (!present || in.i64() == expected), "exact light mask");
+            };
+            if (sparse) {
+                const auto support = lit ? (7LL << row) | (7LL << (count - 1)) : 0;
+                mask(sky && lit, support);
+                mask(lit, active);
+                mask(false, 0);
+                mask(lit, support ^ active);
+                full_sky(in, sky && lit ? 6 : 0);
+            } else {
+                mask(sky, selected & ~1LL);
+                mask(true, active);
+                mask(sky, selected & 1);
+                mask(true, selected ^ active);
+                full_sky(in, sky ? (full ? count + 1 : (upper ? 4 : 3)) : 0);
+            }
+            require(in.varint() == (lit ? (upper ? 4 : 3) : 0), "the high boundary has its own block array");
+            if (lit) {
+                const auto low = in.prefixed_bytes(2048).value();
+                const auto above = in.prefixed_bytes(2048).value();
+                const auto top = in.prefixed_bytes(2048).value();
+                require(low.size() == 2048 && above.size() == 2048 && top.size() == 2048 &&
+                        low[1920] == std::byte{0xbc} && above[0] == std::byte{0xcd} && top[1920] == std::byte{0xcd},
+                        "the ordinary emitter and the topmost visible cell retain their light");
+                if (upper) {
+                    const auto extra = in.prefixed_bytes(2048).value();
+                    require(extra.size() == 2048 && extra[0] == std::byte{0xbc}, "diagonal above the top emitter");
+                }
+            }
+            require(!in.remaining(), "the light packet is complete");
+        };
+        const auto capture = [&](bool lit, bool sampled) {
+            for (auto dim : level_order) {
+                const auto packet = view.chunk(*engine, {dim, target}, net::RegistryLayout::standard).value();
+                Reader in(packet.bytes);
+                header(in, bundle, target);
+                in.prefixed_bytes(65536).value();
+                require(in.varint() == 0, "no block entities");
+                check(in, dim, lit, true, sampled && rules == portal_rules);
+                if (rules != portal_rules) continue;
+
+                // The recorded camera still sends the complete layer range.
+                MemoryNetwork network;
+                MemoryOutbox out(network);
+                auto peer = network.connect(bundle.protocol);
+                network.admit({peer, {protocol::Uuid{1, 9}.text(), "Alice", false, {}}, "en_us", 2, 127, 1});
+                view::ChunkWatchers old(bundle, 100, nullptr, view::ChunkProjection::first_generation);
+                require(old.join(peer, {dim, target}, 0), "historical observer");
+                const auto batch = old.publish(*engine, out);
+                out.flush();
+                require(batch.delivered.size() == 1, "historical camera receives one column");
+                int columns = 0;
+                for (const auto& frame : network.delivered(peer->id()).frames) {
+                    protocol::FrameDecoder decoder;
+                    decoder.set_compression(network.threshold());
+                    decoder.feed(frame).value();
+                    const auto bytes = decoder.next().value().value();
+                    if (protocol::open_packet(bytes)->id != (bundle.protocol == 769 ? 0x28 : 0x27)) continue;
+                    Reader previous(bytes);
+                    header(previous, bundle, target);
+                    previous.prefixed_bytes(65536).value();
+                    require(previous.varint() == 0, "no historical block entities");
+                    check(previous, dim, lit, true);
+                    ++columns;
+                }
+                require(columns == 1, "exactly one full historical packet");
+            }
+        };
+        const auto updates = [&](bool lit) {
+            std::set<DimensionId> pending(level_order.begin(), level_order.end());
+            for (const auto& packet : view.light_updates(*engine)) {
+                Reader in(packet.bytes);
+                require(packet.key.pos == target && pending.erase(packet.key.dimension) &&
+                        in.varint() == (bundle.protocol == 769 ? 0x2b : 0x2a) && in.varint() == 33 && in.varint() == 33,
+                        "one corner update in the correct dimension");
+                check(in, packet.key.dimension, lit, false);
+            }
+            require(pending.empty() && view.light_updates(*engine).empty(), "no duplicate or missing boundary update");
+        };
+        step({ticket(1, center, 0), ticket(2, center, 0), ticket(3, center, 0)});
+        capture(false, false);
+        edit(registry_block("glowstone"));
+        capture(true, true);
+        updates(true);
+        edit(blocks::air());
+        updates(false);
+        capture(false, true);
+    }
+}

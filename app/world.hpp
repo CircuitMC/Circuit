@@ -5,6 +5,7 @@
 #include <circuit/runtime/engine.hpp>
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/world_directory.hpp>
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <optional>
@@ -64,10 +65,18 @@ public:
     void advance();
     // Call once after a live tick. Only the exact scheduled boundary
     // publishes a checkpoint. Earlier column writes are advisory.
-    void save_if_due(std::uint64_t next_ticket, bool save_forced_chunks);
+    using ForcedSaves = std::array<bool, contracts::dimension_count>;
+    void save_if_due(std::uint64_t next_ticket, ForcedSaves selection);
+    void save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
+        save_if_due(next_ticket, ForcedSaves{save_forced_chunks, true, true});
+    }
     // A shutdown checkpoint is terminal. Its ticket list can differ from the live one.
     enum class SavePoint { checkpoint, shutdown };
-    void save(std::uint64_t next_ticket, SavePoint point = SavePoint::checkpoint, bool save_forced_chunks = true);
+    void save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selection);
+    // Existing callers only select the Overworld's list.
+    void save(std::uint64_t next_ticket, SavePoint point = SavePoint::checkpoint, bool save_forced_chunks = true) {
+        save(next_ticket, point, ForcedSaves{save_forced_chunks, true, true});
+    }
     server::anvil::ExportReport export_to(const std::filesystem::path& target) const;
 
 private:
@@ -99,7 +108,8 @@ private:
     std::uint32_t ticket_{1000};
     std::int32_t spawn_chunk_radius_{}; // rebuilt from the recovered rules at startup
     bool typed_{true}, stopped_{}, changed_columns_{};
-    std::vector<gameplay::Ticket> saved_forced_; // last 1.21.4 list selected for clean shutdown
+    // Last selected 1.21.4 ticket lists for a clean shutdown.
+    std::array<std::vector<gameplay::Ticket>, contracts::dimension_count> saved_forced_;
     runtime::ChunkLifecycle lifecycle_{runtime::ChunkLifecycle::live};
     // Work removed from commands_ still counts against its capacity.
     std::vector<contracts::Command> staged_;
@@ -111,5 +121,6 @@ private:
 [[nodiscard]] std::shared_ptr<const server::ServerData> load_world_data(const Config& config);
 void check_export_paths(const std::filesystem::path& world, const std::filesystem::path& target);
 server::anvil::ImportReport import_from(const Config& config, const server::ServerData& data,
-                                        const std::filesystem::path& source, bool substitute);
+                                        const std::filesystem::path& source, bool substitute,
+                                        bool activate_spawners = false);
 } // namespace circuit::app

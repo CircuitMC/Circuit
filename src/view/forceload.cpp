@@ -6,13 +6,12 @@
 #include <cmath>
 #include <expected>
 #include <format>
+#include <utility>
 
 namespace circuit::view {
 namespace {
 using namespace contracts;
 using namespace command_feedback;
-constexpr auto level = DimensionId::overworld;
-constexpr auto world = dimension_name(level);
 constexpr std::int32_t max_area = 256;
 
 std::string name(ChunkPos pos) { return std::format("[{}, {}]", pos.x, pos.z); }
@@ -119,6 +118,10 @@ std::expected<Request, Tag> parse_request(std::string_view input, std::size_t& c
 } // namespace
 
 void Sessions::forceload_command(const Player& sender, std::string_view input, net::Outbox& out) {
+    const auto level = sender.dimension;
+    const auto world = dimension_name(level);
+    auto& forced = forced_.at(std::to_underlying(level));
+    auto& save = save_forced_chunks_.at(std::to_underlying(level));
     const auto send = [&](const Tag& message) { out.send(sender.id, wire_.system_chat(message)); };
     const auto fail = [&](Tag error) { send(red_line(std::move(error))); };
     const auto unavailable = [](std::string reason) { return protocol::nbt::colored_text(std::move(reason), "red"); };
@@ -129,23 +132,23 @@ void Sessions::forceload_command(const Player& sender, std::string_view input, n
         return send(context(input, cursor, bundle_.protocol >= 770, ""));
     }
     if (request->kind == Request::list) {
-        if (forced_.empty()) return fail(translated("commands.forceload.added.none", strings({world})));
+        if (forced.empty()) return fail(translated("commands.forceload.added.none", strings({world})));
         std::string list;
-        for (const auto& [pos, ids] : forced_) {
+        for (const auto& [pos, ids] : forced) {
             if (!list.empty()) list += ", ";
             list += name(pos);
             // Position names are ASCII. An NBT string has a two-byte length.
             if (list.size() > UINT16_MAX)
                 return send(unavailable("Circuit cannot fit this list in a message. Query a single column."));
         }
-        if (forced_.size() == 1) return send(translated("commands.forceload.list.single", strings({world, list})));
-        return send(translated("commands.forceload.list.multiple", mixed({Tag::int_(static_cast<std::int32_t>(forced_.size())),
+        if (forced.size() == 1) return send(translated("commands.forceload.list.single", strings({world, list})));
+        return send(translated("commands.forceload.list.multiple", mixed({Tag::int_(static_cast<std::int32_t>(forced.size())),
             Tag::string(std::string(world)), Tag::string(std::move(list))})));
     }
     const auto a = chunk_of(request->from), b = chunk_of(request->to);
     if (request->kind == Request::query) {
         auto args = strings({name(a), world});
-        if (forced_.contains(a)) return send(translated("commands.forceload.query.success", std::move(args)));
+        if (forced.contains(a)) return send(translated("commands.forceload.query.success", std::move(args)));
         return fail(translated("commands.forceload.query.failure", std::move(args)));
     }
     const bool add = request->kind == Request::add;
@@ -153,7 +156,7 @@ void Sessions::forceload_command(const Player& sender, std::string_view input, n
     const ChunkPos lo{std::min(a.x, b.x), std::min(a.z, b.z)}, hi{std::max(a.x, b.x), std::max(a.z, b.z)};
     std::vector<ChunkPos> changed;
     if (clear) {
-        for (const auto& [pos, ids] : forced_) changed.push_back(pos);
+        for (const auto& [pos, ids] : forced) changed.push_back(pos);
     } else {
         if (!within_border(request->from) || !within_border(request->to)) return fail(translated("argument.pos.outofworld"));
         const auto area = (std::int64_t{hi.x} - lo.x + 1) * (std::int64_t{hi.z} - lo.z + 1);
@@ -161,9 +164,9 @@ void Sessions::forceload_command(const Player& sender, std::string_view input, n
             return fail(translated("commands.forceload.toobig", mixed({Tag::int_(max_area), Tag::long_(area)})));
         for (auto x = lo.x; x <= hi.x; ++x)
             for (auto z = lo.z; z <= hi.z; ++z)
-                if (forced_.contains({x, z}) != add) changed.push_back({x, z});
+                if (forced.contains({x, z}) != add) changed.push_back({x, z});
         if (changed.empty()) {
-            if (bundle_.data_version == 4189) save_forced_chunks_ = false;
+            if (bundle_.data_version == 4189) save = false;
             return fail(translated(add ? "commands.forceload.added.failure" : "commands.forceload.removed.failure"));
         }
     }
@@ -171,7 +174,7 @@ void Sessions::forceload_command(const Player& sender, std::string_view input, n
     // Both counters name the next available number and are signed on disk.
     const auto refused = [&] { send(unavailable("Circuit could not queue the forced chunk changes.")); };
     std::uint64_t count = add ? changed.size() : 0;
-    if (!add) for (const auto pos : changed) count += forced_.at(pos).size();
+    if (!add) for (const auto pos : changed) count += forced.at(pos).size();
     if (count && (commands_.next_admission() > INT64_MAX || count > INT64_MAX - commands_.next_admission())) return refused();
     if (add && (next_ticket_ > INT32_MAX || count > INT32_MAX - next_ticket_)) return refused();
 
@@ -197,19 +200,19 @@ void Sessions::forceload_command(const Player& sender, std::string_view input, n
         if (add) {
             if (!queue.admit(make_ticket(ticket++, pos), level)) return refused();
         } else {
-            for (auto id : forced_.at(pos))
+            for (auto id : forced.at(pos))
                 if (!queue.admit(RemoveTicket{id}, level)) return refused();
         }
     }
     if (batch) commands_ = std::move(*batch);
     // On 1.21.4 the last visited column decides whether the *whole* list
-    // is saved. A partially successful rectangle may end on a duplicate.
+    // for this dimension is saved. A rectangle may end on a duplicate.
     // Queries, empty clears and rejected batches leave that decision alone.
     if (bundle_.data_version == 4189 && !changed.empty())
-        save_forced_chunks_ = clear || changed.back() == hi;
+        save = clear || changed.back() == hi;
     for (auto pos : changed) {
-        if (add) forced_[pos].push_back(static_cast<std::uint32_t>(next_ticket_++));
-        else forced_.erase(pos);
+        if (add) forced[pos].push_back(static_cast<std::uint32_t>(next_ticket_++));
+        else forced.erase(pos);
     }
 
     if (clear) return send(translated("commands.forceload.removed.all", strings({world})));

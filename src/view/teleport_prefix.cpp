@@ -6,10 +6,6 @@
 
 namespace circuit::view {
 using namespace contracts;
-namespace {
-constexpr auto level = DimensionId::overworld;
-}
-
 bool Sessions::teleport_ready(const Player& p) const {
     const auto& c = clients_.at(p.id);
     if (!c.initialized || c.first_vitals || !c.avatar || !c.avatar->previous || c.teleport == INT32_MAX ||
@@ -17,7 +13,7 @@ bool Sessions::teleport_ready(const Player& p) const {
         c.window || c.dragging || c.digging || c.hit || !c.acknowledgements.empty() || c.pending_hands ||
         c.avatar->use || c.avatar->fruit || c.avatar->respawning || c.avatar->pending_death) return false;
     const auto& old = *c.avatar->previous;
-    return !old.living.dead && old.dimension == level && old.game_mode == p.profile.game_mode &&
+    return !old.living.dead && !old.awaiting_credits && old.dimension == p.dimension && old.game_mode == p.profile.game_mode &&
            old.held == p.held && std::fmod(old.yaw, 360.f) == p.yaw && old.pitch == p.pitch;
 }
 
@@ -39,8 +35,11 @@ bool Sessions::teleport_group(std::span<const Command> admitted) const {
     const RemoveTicket* removals[2]{};
     const AddTicket* added[2]{};
     unsigned tickets{};
+    DimensionId ticket_world{};
     const auto check = [&](std::uint64_t id, const CommandBody& body, DimensionId dimension) {
-        if (id != next++ || dimension != level) return false;
+        if (id != next++ || !valid_dimension(static_cast<std::uint8_t>(dimension)) || !projects(dimension)) return false;
+        if (!tickets) ticket_world = dimension;
+        if (dimension != ticket_world) return false;
         if (const auto* remove = std::get_if<RemoveTicket>(&body)) {
             if (tickets >= 2) return false;
             removals[tickets++] = remove;
@@ -56,7 +55,7 @@ bool Sessions::teleport_group(std::span<const Command> admitted) const {
         const auto action = actions_.find(id);
         if (action == actions_.end() || !action->second.teleport || !action->second.local_teleport) return false;
         const auto* p = find(action->second.id);
-        if (!p || !p->awaiting_position || p->presence_dirty || !teleport_ready(*p) ||
+        if (!p || p->dimension != dimension || !p->awaiting_position || p->presence_dirty || !teleport_ready(*p) ||
             *presence != PlayerPresence{p->key(), p->position, p->profile.game_mode == 3, true, p->held}) return false;
         const auto& c = clients_.at(p->id);
         const auto center = chunk_of(block_of(p->position));
@@ -91,7 +90,7 @@ void Sessions::commit_teleports(std::span<const Command> admitted, const runtime
     bool accepted = true;
     for (std::size_t i = 0; i < admitted.size(); ++i) {
         const auto& e = receipt.events[i];
-        if (e.key != OrderKey{receipt.target, Phase::commands, i, 0} || e.dimension != level ||
+        if (e.key != OrderKey{receipt.target, Phase::commands, i, 0} || e.dimension != admitted[i].dimension ||
             e.pos != BlockPos{} || e.a != admitted[i].admission || e.c ||
             (e.kind != TraceKind::command_rejected && (e.kind != TraceKind::command_applied || e.b)))
             throw std::logic_error("invalid teleport verdict");

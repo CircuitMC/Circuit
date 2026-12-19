@@ -209,4 +209,38 @@ CIRCUIT_TEST("item view settings hold existing watchers but births use the new l
     }
 }
 
+CIRCUIT_TEST("experience bottle tracking includes the horizontal boundary and respects a smaller view") {
+    for (auto v : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t radius : {2, 8}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(v, portal_rules);
+        WorldDump state;
+        state.entity_namespace = entity::Uuid{415, 27};
+        state.next_entity_id = 1;
+        auto engine = restore_engine(bundle, 41, state);
+        Admissions admit;
+        const int chunks = radius == 2 ? 2 : 4;
+        engine->advance(admit({AddTicket{1, {chunks, 0}, 0, TicketType::unknown, 33}}));
+        MemoryNetwork network;
+        MemoryOutbox out{network};
+        auto peer = network.connect(bundle.protocol);
+        const auto viewer = peer->id();
+        net::JoinRequest request;
+        request.peer = peer;
+        network.admit(std::move(request));
+        EntityView view(bundle, 30);
+        require(view.join(peer, {ow, {.5, -60, .5}, radius, 128}), "observer");
+        view.publish(*engine, out);
+        out.flush();
+        require(view.columns().watching(viewer, {ow, {chunks, 0}}), "the column covers both positions");
+        gameplay::Entity bottle(gameplay::EntityKind::experience_bottle);
+        bottle.experience_bottle().thrown.emplace().owner = {1, 2};
+        bottle.id = {1};
+        bottle.position = {16. * chunks + .501, 80, .5};
+        view.announce(ow, bottle, out);
+        require(view.visible(viewer).empty() && !out.pending(), "one milliblock outside the viewing radius");
+        bottle.position.x = 16. * chunks + .5;
+        view.announce(ow, bottle, out);
+        require(view.visible(viewer) == std::vector<EntityId>{{1}} && out.pending(), "the boundary includes high shots");
+    }
+}
+
 } // namespace

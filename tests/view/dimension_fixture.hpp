@@ -24,11 +24,14 @@ struct SessionViewProbe {
     static void project(Sessions& sessions, const runtime::Engine& engine, net::Outbox& out) {
         Sessions::PickupRemovals slots;
         std::vector<Sessions::PistonAction> actions;
+        Sessions::CageUpdates cages;
+        Sessions::BucketUpdates buckets;
         sessions.view_.publish(engine, out, [&](const auto& changes) {
-            sessions.blocks(engine, out, changes, actions);
+            sessions.blocks(engine, out, changes, actions, cages, buckets);
         }, [&] {
-            sessions.ordered(engine, out, {}, slots, actions);
+            sessions.ordered(engine, out, {}, slots, actions, cages, {});
         });
+        test::require(cages.empty() && buckets.empty(), "no cage or bucket updates in the fixture");
         test::require(slots.empty(), "no inventory action in this world projection");
     }
     static bool delayed(const Sessions& sessions, net::ConnId id) {

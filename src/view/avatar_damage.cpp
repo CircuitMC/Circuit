@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar.hpp"
+#include "throwable.hpp"
+#include "command_feedback.hpp"
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
 #include <algorithm>
@@ -58,14 +60,72 @@ Sound pain(Harm harm) {
 
 // Capture per-player facts before ordered() consumes action admissions.
 // Resolve each event once, even on a busy tick with many idle observers.
-void Sessions::avatar_events(const runtime::Engine& engine) {
+void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out) {
     std::span<const MotionReport> reports{reports_};
     std::optional<net::ConnId> swapped;
     std::optional<net::ConnId> attacker;
+    const TraceRecord* source{};
+    const TraceRecord* pearl{};
+    const bool projectiles = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
+    bool melee{};
     for (const auto& e : engine.events()) {
         using enum TraceKind;
+        if (projectiles && e.kind == pearl_hit) pearl = &e;
+        if (projectiles && e.kind == pearl_arrival) {
+            const auto key = pearl_owner(pearl, e);
+            const auto who = online_.find({key.hi, key.lo});
+            if (who != online_.end()) AvatarView::of(clients_.at(who->second).avatar).events.pearled = true;
+            continue;
+        }
+        if (e.kind == player_spawn_block) {
+            const auto owner = online_.find({e.a, e.b});
+            if (owner == online_.end() || players_.at(owner->second).dimension != e.dimension) continue;
+            const auto notify = [&](std::string key, bool overlay = true) {
+                out.send(owner->second, wire_.system_chat(command_feedback::translated(std::move(key)), overlay));
+            };
+            if (e.c & spawn_feedback::changed) notify("block.minecraft.set_spawn", false);
+            if (e.c & spawn_feedback::daylight) notify("block.minecraft.bed.no_sleep");
+            if (e.c & spawn_feedback::occupied) notify("block.minecraft.bed.occupied");
+            if (e.c & spawn_feedback::too_far) notify("block.minecraft.bed.too_far_away");
+            if (e.c & spawn_feedback::obstructed) notify("block.minecraft.bed.obstructed");
+            continue;
+        }
+        if (e.kind == player_sleep) {
+            const auto owner = online_.find({e.a, e.b});
+            const bool entering = (e.c & sleep_event::entered) != 0;
+            const auto animate = [&](std::uint8_t kind) {
+                if (owner == online_.end() || players_.at(owner->second).dimension != e.dimension) return;
+                out.send(owner->second, wire_.animate(players_.at(owner->second).number, kind));
+                const auto tracked = followers_.find(owner->second);
+                if (tracked == followers_.end()) return;
+                for (const auto viewer : tracked->second)
+                    out.send(viewer, wire_.animate(clients_.at(viewer).others.at(owner->second), kind));
+            };
+            if (!entering) animate(2);
+            const auto asleep = static_cast<std::int32_t>(e.c & sleep_event::count_mask);
+            const auto needed = static_cast<std::int32_t>((e.c >> 32) & sleep_event::count_mask);
+            if (needed) {
+                auto tag = Tag::compound();
+                if (asleep < needed) {
+                    if (bundle_.protocol < 770) tag.set("with", Tag::int_array({asleep, needed}));
+                    else {
+                        auto pair = Tag::list(protocol::nbt::TagType::int_);
+                        pair.push(Tag::int_(asleep));
+                        pair.push(Tag::int_(needed));
+                        tag.set("with", std::move(pair));
+                    }
+                }
+                tag.set("translate", Tag::string(asleep >= needed ? "sleep.skipping_night" : "sleep.players_sleeping"));
+                const auto packet = wire_.system_chat(tag, true);
+                for (const auto& [id, p] : players_)
+                    if (p.dimension == e.dimension) out.send(id, packet);
+            }
+            if (entering) animate(0);
+            continue;
+        }
         if (e.kind == command_applied || e.kind == command_rejected) {
             swapped.reset();
+            melee = false;
             // Both sequences are in admission order. A report that did not
             // apply must not become the next report's departure position.
             while (!reports.empty() && reports.front().admission < e.a) reports = reports.subspan(1);
@@ -86,24 +146,39 @@ void Sessions::avatar_events(const runtime::Engine& engine) {
             if (info.click && info.click->mode == 2 && info.click->button == 40) swapped = info.id;
             continue;
         }
-        if (e.kind != player_hurt && e.kind != player_attack && e.kind != player_strike && e.kind != player_slot_changed) continue;
+        if (e.kind != player_hurt && e.kind != player_attack && e.kind != player_strike &&
+            e.kind != animal_strike && e.kind != player_slot_changed) continue;
         // Pair a strike with its source before filtering the target. Either
         // endpoint may have disconnected since the input was admitted.
-        if (e.kind == player_attack) attacker.reset();
-        if (e.kind == player_strike && attacker) {
+        if (e.kind == player_attack) {
+            attacker.reset();
+            source = &e;
+            melee = false;
+        }
+        if (e.kind == animal_strike && source) melee = true;
+        if ((e.kind == player_strike || e.kind == animal_strike) && attacker) {
             if (e.c & strike::knockback) clients_.at(*attacker).avatar->events.sprint_hit = true;
             attacker.reset();
         }
+        if (e.kind == animal_strike) continue; // The result names an entity, never a player.
         const auto who = online_.find({e.a, e.b});
         if (who == online_.end()) continue;
         auto& tick = AvatarView::of(clients_.at(who->second).avatar).events;
         if (e.kind == player_hurt) {
-            tick.injuries.push_back(e.c);
+            const auto harm = static_cast<Harm>(e.c & 255);
+            // Ordered impacts deliver the wound after the projectile or
+            // the new position. A lethal one still owns the death message.
+            if (projectiles && harm == Harm::arrow) tick.attacked |= !(e.c & hurt_event::blocked);
+            else if (!projectiles || harm != Harm::ender_pearl) tick.injuries.push_back({e.c, e.pos});
             tick.lethal |= bool(e.c & hurt_event::killed);
         } else if (e.kind == player_slot_changed) {
             const auto slot = e.c >> 48;
             tick.emptied |= slot >= 5 && slot < player_slots && !static_cast<std::uint8_t>(e.c);
             tick.hand_swap |= swapped == who->second && slot == offhand_slot;
+            if (melee && source->key.root == e.key.root && source->dimension == e.dimension &&
+                source->a == e.a && source->b == e.b && !std::uint8_t(e.c) &&
+                slot >= hotbar_first && slot < offhand_slot)
+                tick.melee_breaks |= 1u << (slot - hotbar_first);
         } else {
             tick.wear = true;
             if (e.kind == player_attack) attacker = who->second;
@@ -126,6 +201,24 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     auto with = Tag::list(protocol::nbt::TagType::compound);
     with.push(display_name(p, modern));
     if (attacker) with.push(display_name(*attacker, modern));
+    if (harm == Harm::bad_respawn_point) {
+        auto hover = Tag::compound();
+        hover.set("action", Tag::string("show_text"));
+        hover.set(modern ? "value" : "contents", Tag::string("MCPE-28723"));
+        auto click = Tag::compound();
+        click.set("action", Tag::string("open_url"));
+        click.set(modern ? "url" : "value", Tag::string("https://bugs.mojang.com/browse/MCPE-28723"));
+        auto title = Tag::compound();
+        title.set("translate", Tag::string("death.attack.badRespawnPoint.link"));
+        auto args = Tag::list(protocol::nbt::TagType::compound);
+        args.push(std::move(title));
+        auto link = Tag::compound();
+        link.set("translate", Tag::string("chat.square_brackets"));
+        link.set("with", std::move(args));
+        link.set(modern ? "click_event" : "clickEvent", std::move(click));
+        link.set(modern ? "hover_event" : "hoverEvent", std::move(hover));
+        with.push(std::move(link));
+    }
     auto text = Tag::compound();
     text.set("with", std::move(with));
     text.set("translate", Tag::string(fell ? "death.fell.accident.generic" : std::string("death.attack.") + keys[static_cast<unsigned>(harm)]));
@@ -138,12 +231,15 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     auto& a = AvatarView::of(client.avatar);
     a.use.reset();
     out.send(p.id, wire_.entity_event(p.number, 3));
-    if (a.pending_death) return;
+    // A thrown last pearl can empty the hand in the same turn as
+    // the fatal landing. Witnesses see death before the pearl retires.
+    if (a.pending_death && harm != Harm::ender_pearl) return;
+    a.pending_death = false;
     if (const auto seen = followers_.find(p.id); seen != followers_.end())
         for (const auto viewer : seen->second) out.send(viewer, wire_.entity_event(p.number, 3));
 }
 
-void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, net::Outbox& out) {
+void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, BlockPos cell, net::Outbox& out) {
     const auto harm = static_cast<Harm>(flags & 255);
     if (static_cast<unsigned>(harm) >= gameplay::harm_count) throw std::logic_error("unknown hurt event");
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
@@ -157,8 +253,14 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, net:
         if (harm == Harm::fall) sound(flags & hurt_event::big_fall ? Sound::big_fall : Sound::small_fall);
         if (flags & hurt_event::sound_only) return;
         const auto name = gameplay::player::damage_type(harm);
-        const auto index = config_.data ? server::registry_index(config_.data->registries, "minecraft:damage_type", name).value_or(0) : 0;
-        const auto packet = wire_.damage_event(p.number, index);
+        const auto damage_id = [&](const auto& registry) {
+            return server::registry_index(registry, "minecraft:damage_type", name).value_or(0);
+        };
+        const auto index = config_.data ? damage_id(config_.data->registries) :
+            harm == Harm::ender_pearl ? damage_id(*server::synced_registries(bundle_.protocol)) : 0;
+        std::optional<Vec3> source;
+        if (harm == Harm::bad_respawn_point) source = Vec3{cell.x + 0.5, cell.y + 0.5, cell.z + 0.5};
+        const auto packet = wire_.damage_event(p.number, index, -1, -1, source);
         out.send(p.id, packet);
         if (const auto seen = followers_.find(p.id); seen != followers_.end())
             for (const auto viewer : seen->second) out.send(viewer, packet);
@@ -167,7 +269,9 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, net:
             a.hurt_velocity = true;
             a.hold_health = true;
             a.impact_y = -0.0784;
-        } else if (harm != Harm::drown) {
+        } else if (harm == Harm::ender_pearl) {
+            a.pearl_velocity = true;
+        } else if (harm != Harm::drown && !source) {
             const bool contact = harm == Harm::in_fire || harm == Harm::soul_fire || harm == Harm::hot_floor || harm == Harm::lava;
             if (contact) a.hurt_velocity = true;
             else a.next_velocity = true;

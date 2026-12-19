@@ -2,6 +2,7 @@
 #pragma once
 #include "recipe_book.hpp"
 #include "registries.hpp"
+#include <circuit/contracts/animal.hpp>
 #include <circuit/contracts/trace.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/effects.hpp>
@@ -183,6 +184,7 @@ struct Loaded {};
 struct ClientCommand {
     std::int32_t action{};
 };
+struct Wake {};
 struct Sprint {
     bool sprinting{};
 };
@@ -214,7 +216,7 @@ struct PlaceRecipe {
 using Intent = std::variant<intent::Move, intent::ConfirmTeleport, intent::Dig, intent::UseOn, intent::Use,
                             intent::HeldSlot, intent::CreativeSlot, intent::Command, intent::Chat, intent::Sneak,
                             intent::Flying, intent::Loaded, intent::ContainerClick, intent::ContainerClose,
-                            intent::ClientCommand, intent::Sprint, intent::ContainerButton, intent::SlotState, intent::RenameItem,
+                            intent::ClientCommand, intent::Wake, intent::Sprint, intent::ContainerButton, intent::SlotState, intent::RenameItem,
                             intent::RecipeSeen, intent::RecipeBookSettings, intent::PlaceRecipe, intent::EditBook,
                             intent::SetBeacon, intent::ClientInformation, intent::Attack, intent::TeleportToEntity, intent::Swing,
                             intent::Interact>;
@@ -241,7 +243,7 @@ public:
     void keep_alive(protocol::Writer& out, std::int64_t id) const;
     void take_item_entity(protocol::Writer& out, std::int32_t collected, std::int32_t collector, std::int32_t count) const;
     void block_entity_data(protocol::Writer& out, WirePosition at, std::int32_t type, const protocol::nbt::Tag& tag) const;
-    void explosion(protocol::Writer& out, Vec3 center) const;
+    void explosion(protocol::Writer& out, Vec3 center, std::optional<Vec3> impulse = {}) const;
     void sound(protocol::Writer& out, contracts::SoundEvent sound, contracts::BlockPos at, float pitch, std::int64_t seed) const;
     void spawn_entity(protocol::Writer& out, std::int32_t id, Uuid uuid, std::int32_t type, Vec3 pos, float pitch,
                       float yaw, float head_yaw, std::int32_t data, Vec3 velocity = {}) const;
@@ -313,7 +315,8 @@ public:
     Bytes combat_kill(std::int32_t entity_id, const protocol::nbt::Tag& message) const;
     // An entity was hurt (red flash and sound), with the damage type's
     // registry id and the entities that caused and dealt it (none: -1).
-    Bytes damage_event(std::int32_t entity_id, std::int32_t damage_type, std::int32_t cause = -1, std::int32_t direct = -1) const;
+    Bytes damage_event(std::int32_t entity_id, std::int32_t damage_type, std::int32_t cause = -1, std::int32_t direct = -1,
+                       std::optional<Vec3> source = {}) const;
     // A hurt's animation for the one hurt (hurt_animation): the angle to
     // what hurt them, less their yaw (client/combat).
     Bytes hurt_animation(std::int32_t entity_id, float angle) const;
@@ -321,6 +324,8 @@ public:
     // `offset` at `speed`, or with a count of 0 one moving along `offset`.
     enum class Particle : std::uint8_t { damage_indicator, sweep_attack };
     Bytes particles(Particle particle, Vec3 at, Vec3 offset, float speed, std::int32_t count) const;
+    // State is the protocol block state, after registry mapping.
+    Bytes landing_particles(Vec3 at, std::int32_t state, std::int32_t count) const;
     Bytes game_event(std::uint8_t event, float value) const;
     Bytes win_game() const;
     Bytes player_abilities(std::uint8_t flags, float flying_speed, float fov_modifier) const;
@@ -383,6 +388,18 @@ public:
     // connection's delivery index (only protocol 772 writes that index).
     Bytes player_chat(Uuid sender, std::string_view text, const protocol::nbt::Tag& display_name,
                       std::int64_t timestamp_ms, std::int32_t global_index) const;
+    // A command message has no signing history or delivery index.
+    enum class CommandChat : std::uint8_t { action, incoming, outgoing, announce };
+    Bytes command_chat(CommandChat kind, const protocol::nbt::Tag& text, const protocol::nbt::Tag& sender,
+                       const protocol::nbt::Tag* target = nullptr) const;
+    // Explicit commands use a direct sound holder, including user namespaces.
+    Bytes play_named_sound(std::string_view name, std::uint8_t source, Vec3 at,
+                           float volume, float pitch, std::int64_t seed) const;
+    Bytes stop_sound(std::optional<std::uint8_t> source, std::string_view name = {}) const;
+    // Only particle kinds without extra options are accepted.
+    Bytes simple_particle(std::string_view name, Vec3 at, Vec3 delta, float speed,
+                          std::int32_t count, bool force) const;
+
     // Offline initialization includes an absent chat session and all list fields.
     Bytes player_info_add(const std::vector<PlayerListEntry>& players, bool initialize = false) const;
     Bytes player_info_hat(Uuid player, bool visible) const;
@@ -406,6 +423,16 @@ public:
     Bytes spawn_entity(std::int32_t id, Uuid uuid, std::int32_t type, Vec3 pos, float pitch, float yaw, float head_yaw,
                        std::int32_t data, Vec3 velocity = {}) const;
     Bytes take_item_entity(std::int32_t collected, std::int32_t collector, std::int32_t count) const;
+    // Ammunition is a gameplay item ID. A zero ID is a legacy
+    // ordinary arrow with no additional payload.
+    [[nodiscard]] std::int32_t arrow_type(std::uint16_t ammunition) const;
+    struct ArrowData {
+        std::optional<std::uint8_t> flags{};
+        std::optional<bool> critical{};
+        std::optional<bool> in_ground{};
+        std::optional<std::int32_t> color{};
+    };
+    [[nodiscard]] Bytes arrow_metadata(std::int32_t id, const ArrowData& data) const;
     Bytes item_metadata(std::int32_t id, const WireStack& stack, bool no_gravity = false) const;
     Bytes tnt_metadata(std::int32_t id, std::int32_t fuse) const;
     // An experience orb appearing: on 1.21.4 its own packet, on 1.21.5 and
@@ -415,7 +442,7 @@ public:
     [[nodiscard]] bool orbs_are_entities() const noexcept;
     // A player's experience: the progress toward the next level, the level and the total.
     Bytes set_experience(float progress, std::int32_t level, std::int32_t total) const;
-    Bytes explosion(Vec3 center) const;
+    Bytes explosion(Vec3 center, std::optional<Vec3> impulse = {}) const;
     // A sound the rules played, at a block's center (category block, volume
     // 1, as both official servers send a beacon's, flint and steel's and a
     // pumpkin's carving; the seed varies on them), at `pitch`.
@@ -431,11 +458,27 @@ public:
         equip_generic, equip_leather, equip_chain, equip_iron, equip_gold, equip_diamond, equip_netherite, equip_turtle, equip_elytra,
         hurt_on_fire, generic_burn, extinguish_fire, hurt_drown, hurt_freeze, hurt_sweet_berry_bush,
         attack_crit, attack_knockback, attack_nodamage, attack_strong, attack_sweep, attack_weak, shield_block, shield_break, levelup,
-        thorns_hit
+        thorns_hit, item_pickup, pearl_teleport
     };
     enum class SoundCategory : std::int32_t { neutral = 6, player = 7 };
     Bytes player_sound(PlayerSound sound, Vec3 at, float volume, float pitch, std::int64_t seed,
                        SoundCategory category = SoundCategory::player) const;
+    // The simulation already encoded the source in signed eighths of a block.
+    [[nodiscard]] Bytes animal_hurt_sound(contracts::AnimalSpecies species, bool death, std::int32_t x8,
+                                          std::int32_t y8, std::int32_t z8, float pitch, std::int64_t seed) const;
+    Bytes arrow_sound(bool impact, std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                      float pitch, std::int64_t seed) const;
+    Bytes snowball_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                         float pitch, std::int64_t seed) const;
+    Bytes egg_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                    float pitch, std::int64_t seed) const;
+    Bytes bottle_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                       float pitch, std::int64_t seed) const;
+    Bytes pearl_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                      float pitch, std::int64_t seed) const;
+    // One sound seed per shearing action, with the recipient's current sheep number.
+    Bytes shear_sound(std::int32_t entity_id, bool dispenser, std::int64_t seed) const;
+    Bytes sheep_dye_sound(std::int32_t entity_id, std::int64_t seed) const;
     // An entity event (entity_event): 3 a living entity's death, 9 a player's
     // use of an item finished (to the player alone).
     Bytes entity_event(std::int32_t entity_id, std::int8_t event) const;
@@ -488,11 +531,12 @@ public:
     // A player's entity data, each entry when given, in index order: its
     // shared flags (index 0), its air supply (1), its pose (6), its frozen
     // ticks (7), its living flags (8), its health (9), its effect particles
-    // (10), whether they are ambient (11), its absorption (15), the skin
+    // (10), whether they are ambient (11), the embedded arrow count (12),
+    // its absorption (15), the skin
     // parts it shows (17) and its main hand (18).
     struct PlayerData {
         std::optional<std::uint8_t> flags;
-        std::optional<std::int32_t> pose; // index 6: 0 standing, 3 crawling, 5 crouching
+        std::optional<std::int32_t> pose; // index 6: 0 standing, 2 sleeping, 3 crawling, 5 crouching
         std::optional<float> health;
         std::optional<std::vector<gameplay::effects::Particle>> particles;
         std::optional<bool> ambient;
@@ -502,7 +546,12 @@ public:
         std::optional<std::uint8_t> living; // index 8: 1 using an item, 2 in the off hand
         std::optional<std::int32_t> air;    // index 1
         std::optional<std::int32_t> frozen; // index 7
+        // Absent leaves the field untouched. Present with no position clears it.
+        std::optional<std::optional<WirePosition>> sleeping_at{};
+        std::optional<std::int32_t> arrows{}; // index 12, including an explicit zero to clear it
     };
+    // Append the complete tracked effect list at index 10. An empty list clears it.
+    void write_particles(protocol::Writer& out, std::span<const gameplay::effects::Particle> particles) const;
     Bytes player_data(std::int32_t id, const PlayerData& d) const;
     // The entries status effects decide.
     Bytes effect_metadata(std::int32_t id, std::optional<std::uint8_t> flags,

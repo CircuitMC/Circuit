@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/contracts/commands.hpp>
+#include "effect_options.hpp"
 #include "wire_ids.hpp"
+#include <circuit/gameplay/item_ids.hpp>
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <cmath>
@@ -77,10 +79,13 @@ Bytes Wire::combat_kill(std::int32_t entity_id, const nbt::Tag& message) const {
     nbt::write_network(w, message);
     return packet(id_->combat_kill, w);
 }
-Bytes Wire::damage_event(std::int32_t entity_id, std::int32_t damage_type, std::int32_t cause, std::int32_t direct) const {
-    // The causing and direct entities as ids + 1 (0 for none); no source
-    // position (client/combat: none for an attack).
-    return packet(id_->damage_event, Writer().varint(entity_id).varint(damage_type).varint(cause + 1).varint(direct + 1).boolean(false));
+Bytes Wire::damage_event(std::int32_t entity_id, std::int32_t damage_type, std::int32_t cause, std::int32_t direct,
+                         std::optional<Vec3> source) const {
+    // Entity ids plus one (0 for none). A block source carries its center.
+    Writer w;
+    w.varint(entity_id).varint(damage_type).varint(cause + 1).varint(direct + 1).boolean(source.has_value());
+    if (source) w.f64(source->x).f64(source->y).f64(source->z);
+    return packet(id_->damage_event, w);
 }
 Bytes Wire::hurt_animation(std::int32_t entity_id, float angle) const {
     return packet(id_->hurt_animation, Writer().varint(entity_id).f32(angle));
@@ -95,6 +100,15 @@ Bytes Wire::particles(Particle particle, Vec3 at, Vec3 offset, float speed, std:
     Writer w;
     w.boolean(false).boolean(false).f64(at.x).f64(at.y).f64(at.z).f32(static_cast<float>(offset.x)).f32(static_cast<float>(offset.y))
         .f32(static_cast<float>(offset.z)).f32(speed).i32(count).varint(id);
+    return packet(id_->level_particles, w);
+}
+Bytes Wire::landing_particles(Vec3 at, std::int32_t state, std::int32_t count) const {
+    if (state < 0 || count <= 0 || !std::isfinite(at.x) || !std::isfinite(at.y) || !std::isfinite(at.z))
+        throw std::invalid_argument("invalid landing particles");
+    Writer w;
+    // Both releases use local block particles, zero spread and a state option.
+    w.boolean(false).boolean(false).f64(at.x).f64(at.y).f64(at.z)
+        .f32(0).f32(0).f32(0).f32(.15F).i32(count).varint(1).varint(state);
     return packet(id_->level_particles, w);
 }
 Bytes Wire::game_event(std::uint8_t event, float value) const { return packet(id_->game_event, Writer().u8(event).f32(value)); }
@@ -287,6 +301,62 @@ Bytes Wire::player_chat(Uuid sender, std::string_view text, const nbt::Tag& disp
     w.boolean(false); // no target
     return packet(id_->player_chat, w);
 }
+Bytes Wire::play_named_sound(std::string_view name, std::uint8_t source, Vec3 at,
+                             float volume, float pitch, std::int64_t seed) const {
+    if (!protocol::valid_identifier(name) || source >= effect_data::sources(protocol_).size() ||
+        !std::isfinite(volume) || volume < 0 || !(pitch >= 0 && pitch <= 2))
+        throw std::invalid_argument("invalid sound parameters");
+    const auto fixed = [](double x) {
+        if (!std::isfinite(x)) throw std::invalid_argument("invalid sound position");
+        return static_cast<std::int32_t>(std::clamp(x * 8, double(INT32_MIN), double(INT32_MAX)));
+    };
+    Writer w;
+    w.varint(0).string(name).boolean(false).varint(source)
+        .i32(fixed(at.x)).i32(fixed(at.y)).i32(fixed(at.z)).f32(volume).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+
+Bytes Wire::stop_sound(std::optional<std::uint8_t> source, std::string_view name) const {
+    if ((!name.empty() && !protocol::valid_identifier(name)) ||
+        (source && *source >= effect_data::sources(protocol_).size()))
+        throw std::invalid_argument("invalid sound filter");
+    Writer w;
+    w.u8((source ? 1 : 0) | (name.empty() ? 0 : 2));
+    if (source) w.varint(*source);
+    if (!name.empty()) w.string(name);
+    return packet(ids().id(State::play, Bound::clientbound, "stop_sound"), w);
+}
+
+Bytes Wire::simple_particle(std::string_view name, Vec3 at, Vec3 delta, float speed,
+                            std::int32_t count, bool force) const {
+    const auto id = effect_data::particle(protocol_, name);
+    if (!id || !std::isfinite(speed) || speed < 0 || count < 0 ||
+        !std::isfinite(at.x) || !std::isfinite(at.y) || !std::isfinite(at.z) ||
+        !effect_data::delta_valid(delta)) throw std::invalid_argument("invalid simple particle parameters");
+    Writer w;
+    w.boolean(force).boolean(false).f64(at.x).f64(at.y).f64(at.z)
+        .f32(static_cast<float>(delta.x)).f32(static_cast<float>(delta.y)).f32(static_cast<float>(delta.z))
+        .f32(speed).i32(count).varint(*id);
+    return packet(id_->level_particles, w);
+}
+
+Bytes Wire::command_chat(CommandChat kind, const nbt::Tag& text, const nbt::Tag& sender, const nbt::Tag* target) const {
+    if ((kind == CommandChat::outgoing) != bool(target)) throw std::invalid_argument("command chat recipient");
+    Writer w;
+    nbt::write_network(w, text);
+    // Each holder is one more than the entry in the synchronized chat registry.
+    switch (kind) {
+    case CommandChat::action: w.varint(2); break;
+    case CommandChat::incoming: w.varint(3); break;
+    case CommandChat::outgoing: w.varint(4); break;
+    case CommandChat::announce: w.varint(5); break;
+    default: throw std::invalid_argument("unsupported command chat kind");
+    }
+    nbt::write_network(w, sender);
+    w.boolean(target != nullptr);
+    if (target) nbt::write_network(w, *target);
+    return packet(ids().id(State::play, Bound::clientbound, "disguised_chat"), w);
+}
 Bytes Wire::player_info_add(const std::vector<PlayerListEntry>& players, bool initialize) const {
     Writer w;
     constexpr auto basic = 0x01 | 0x04 | 0x08 | 0x10; // add player, game mode, listed, latency
@@ -382,6 +452,22 @@ Bytes Wire::take_item_entity(std::int32_t collected, std::int32_t collector, std
     take_item_entity(w, collected, collector, count);
     return w.take();
 }
+std::int32_t Wire::arrow_type(std::uint16_t ammunition) const {
+    using namespace gameplay::items;
+    const auto* tables = protocol::ContentTables::for_protocol(protocol_);
+    if (!ammunition || ammunition == arrow || ammunition == tipped_arrow) return tables->entity_type("minecraft:arrow").value();
+    if (ammunition == spectral_arrow) return tables->entity_type("minecraft:spectral_arrow").value();
+    throw std::invalid_argument("not arrow ammunition");
+}
+Bytes Wire::arrow_metadata(std::int32_t id, const ArrowData& data) const {
+    Writer w;
+    w.varint(id);
+    if (data.flags) w.u8(0).varint(0).u8(*data.flags);
+    if (data.critical) w.u8(8).varint(0).u8(*data.critical ? 1 : 0);
+    if (data.in_ground) w.u8(10).varint(8).boolean(*data.in_ground);
+    if (data.color) w.u8(11).varint(1).varint(*data.color);
+    return packet(id_->set_entity_data, w.u8(0xff));
+}
 void Wire::item_metadata(Writer& w, std::int32_t id, const WireStack& stack, bool no_gravity) const {
     w.varint(id_->set_entity_data);
     w.varint(id);
@@ -431,17 +517,19 @@ Bytes Wire::tnt_metadata(std::int32_t id, std::int32_t fuse) const {
     tnt_metadata(w, id, fuse);
     return w.take();
 }
-void Wire::explosion(Writer& w, Vec3 center) const {
+void Wire::explosion(Writer& w, Vec3 center, std::optional<Vec3> impulse) const {
     // The explosion_emitter particle (21 on both protocols) and the sound
     // entity.generic.explode by its registry id plus one (PrismarineJS
-    // minecraft-data, MIT: 602 on 769, 615 on 772); no player knockback.
+    // minecraft-data, MIT: 602 on 769, 615 on 772).
     const std::int32_t sound = protocol_ == 769 ? 602 : 615;
     w.varint(id_->explode);
-    w.f64(center.x).f64(center.y).f64(center.z).boolean(false).varint(21).varint(sound + 1);
+    w.f64(center.x).f64(center.y).f64(center.z).boolean(impulse.has_value());
+    if (impulse) w.f64(impulse->x).f64(impulse->y).f64(impulse->z);
+    w.varint(21).varint(sound + 1);
 }
-Bytes Wire::explosion(Vec3 center) const {
+Bytes Wire::explosion(Vec3 center, std::optional<Vec3> impulse) const {
     Writer w;
-    explosion(w, center);
+    explosion(w, center, impulse);
     return w.take();
 }
 void Wire::sound(Writer& w, contracts::SoundEvent sound, contracts::BlockPos at, float pitch, std::int64_t seed) const {
@@ -503,6 +591,8 @@ Bytes Wire::player_sound(PlayerSound sound, Vec3 at, float volume, float pitch, 
     case PlayerSound::shield_break: id = v772 ? 1299 : 1258; break;
     case PlayerSound::levelup: id = v772 ? 1180 : 1140; break;
     case PlayerSound::thorns_hit: id = v772 ? 1462 : 1421; break;
+    case PlayerSound::pearl_teleport: id = v772 ? 1185 : 1145; break;
+    case PlayerSound::item_pickup: id = v772 ? 817 : 786; break;
     // The same on both protocols.
     case PlayerSound::equip_chain: id = 67; break;
     case PlayerSound::equip_diamond: id = 68; break;
@@ -518,6 +608,72 @@ Bytes Wire::player_sound(PlayerSound sound, Vec3 at, float volume, float pitch, 
     Writer w;
     w.varint(id + 1).varint(static_cast<std::int32_t>(category)).i32(fixed(at.x)).i32(fixed(at.y)).i32(fixed(at.z)).f32(volume).f32(pitch).i64(seed);
     return packet(id_->sound, w);
+}
+Bytes Wire::animal_hurt_sound(contracts::AnimalSpecies species, bool death, std::int32_t x8,
+                              std::int32_t y8, std::int32_t z8, float pitch, std::int64_t seed) const {
+    using enum contracts::AnimalSpecies;
+    // Wire holders include the one-based offset. Chicken uses nonconsecutive holders.
+    const bool modern = protocol_ == 772;
+    int holder{};
+    switch (species) {
+    case chicken: holder = (modern ? 311 : 309) - (death ? 2 : 0); break;
+    case cow: holder = (modern ? 372 : 370) - (death ? 1 : 0); break;
+    case sheep: holder = (modern ? 1295 : 1255) - (death ? 1 : 0); break;
+    case pig: holder = (modern ? 1141 : 1101) - (death ? 1 : 0); break;
+    }
+    if (!holder || !std::isfinite(pitch) || pitch <= 0)
+        throw std::invalid_argument("invalid animal hurt sound");
+    Writer w;
+    w.varint(holder).varint(6).i32(x8).i32(y8).i32(z8).f32(species == cow ? .4F : 1.F).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::arrow_sound(bool impact, std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                        float pitch, std::int64_t seed) const {
+    // Both protocol versions use these holders (registry index plus one).
+    if (!std::isfinite(pitch) || pitch <= 0) throw std::invalid_argument("invalid arrow sound pitch");
+    Writer w;
+    w.varint(impact ? 83 : 85).varint(impact ? 6 : 7).i32(x8).i32(y8).i32(z8).f32(1).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::snowball_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                           float pitch, std::int64_t seed) const {
+    if (!std::isfinite(pitch) || pitch <= 0) throw std::invalid_argument("invalid snowball sound pitch");
+    Writer w;
+    w.varint(protocol_ == 769 ? 1373 : 1414).varint(6).i32(x8).i32(y8).i32(z8).f32(0.5f).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::egg_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                      float pitch, std::int64_t seed) const {
+    if (!std::isfinite(pitch) || pitch <= 0) throw std::invalid_argument("invalid egg sound pitch");
+    Writer w;
+    w.varint(protocol_ == 769 ? 477 : 489).varint(7).i32(x8).i32(y8).i32(z8).f32(0.5f).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::bottle_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                         float pitch, std::int64_t seed) const {
+    if (!std::isfinite(pitch) || pitch <= 0) throw std::invalid_argument("invalid bottle sound pitch");
+    Writer w;
+    w.varint(protocol_ == 769 ? 522 : 534).varint(6).i32(x8).i32(y8).i32(z8).f32(0.5f).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::pearl_sound(std::int32_t x8, std::int32_t y8, std::int32_t z8,
+                        float pitch, std::int64_t seed) const {
+    if (!std::isfinite(pitch) || pitch <= 0) throw std::invalid_argument("invalid pearl sound pitch");
+    Writer w;
+    w.varint(protocol_ == 769 ? 509 : 521).varint(6).i32(x8).i32(y8).i32(z8).f32(0.5f).f32(pitch).i64(seed);
+    return packet(id_->sound, w);
+}
+Bytes Wire::shear_sound(std::int32_t entity_id, bool dispenser, std::int64_t seed) const {
+    // These are wire holders (registry index plus one).
+    const auto sound = protocol_ == 769 ? 1256 : 1296;
+    return packet(ids_.id(State::play, Bound::clientbound, "sound_entity"),
+                  Writer().varint(sound).varint(dispenser ? 4 : 7).varint(entity_id).f32(1).f32(1).i64(seed));
+}
+Bytes Wire::sheep_dye_sound(std::int32_t entity_id, std::int64_t seed) const {
+    // The dye sound follows the sheep, in the players category.
+    const auto sound = protocol_ == 769 ? 476 : 488;
+    return packet(ids_.id(State::play, Bound::clientbound, "sound_entity"),
+                  Writer().varint(sound).varint(7).varint(entity_id).f32(1).f32(1).i64(seed));
 }
 Bytes Wire::entity_event(std::int32_t entity_id, std::int8_t event) const {
     return packet(id_->entity_event, Writer().i32(entity_id).i8(event));

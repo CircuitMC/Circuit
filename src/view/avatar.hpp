@@ -47,14 +47,22 @@ struct AvatarView {
     std::vector<std::pair<std::uint8_t, server::WireStack>> changed_equipment, pending_wear;
     bool swapped{};
     struct TickEvents {
-        std::vector<std::uint64_t> injuries;
+        struct Injury {
+            std::uint64_t flags;
+            contracts::BlockPos cell;
+        };
+        std::vector<Injury> injuries;
         std::bitset<contracts::player_slots> placed;
-        bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{}, relocated{};
+        std::uint16_t melee_breaks{}; // Hotbar breaks published with the corresponding contact.
+        bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{}, relocated{}, pearled{};
     } events;
     bool returning{}, hold_health{}, pending_death{};
     std::uint8_t dead_ticks{}, worn_slots{};
     std::int32_t charge{};
-    std::int32_t shield_wait{}, fruit_wait{};
+    std::int32_t shield_wait{}, fruit_wait{}, pearl_wait{};
+    // Reserve both hands until the command verdict. Only a committed
+    // throw starts a cooldown, and neither state survives disconnect.
+    std::optional<std::uint64_t> pending_pearl;
     bool flying{};
     struct Flight {
         // Applied client moves between simulation publications.
@@ -65,13 +73,23 @@ struct AvatarView {
         std::uint8_t ticks{};
     } flight;
     bool played_use{}, respawning{};
+    std::optional<contracts::Tick> waiting_for_spawn;
     std::optional<std::pair<contracts::Vec3, contracts::Vec3>> fruit;
     std::optional<contracts::Vec3> fruit_origin;
     std::vector<gameplay::attributes::Instance> changed, next_attributes;
     // Respawn metadata follows the position and command tree. Environmental
     // impacts publish their velocity with the following metadata update.
     std::vector<protocol::Bytes> respawn_data;
-    bool repeat_particles{}, hurt_velocity{}, next_velocity{}, fresh{}, new_body{};
+    bool repeat_particles{}, hurt_velocity{}, next_velocity{}, pearl_velocity{}, fresh{}, new_body{};
+    bool arrow_hit{};
+    std::uint16_t arrow_delay{};
+    // Choose the interval once when a countdown starts. The next one
+    // uses the number still embedded after removal. Saturate before the
+    // multiplication to keep even the largest count within one turn.
+    static constexpr std::uint16_t arrow_lifetime(std::int32_t count) noexcept {
+        if (count <= 1) return 580;
+        return count >= 30 ? 1 : static_cast<std::uint16_t>(600 - 20 * count);
+    }
     contracts::Vec3 told_velocity{};
     std::optional<contracts::Vec3> impulse;
     std::set<net::ConnId> observed;

@@ -60,7 +60,9 @@ const std::vector<ChunkPos>& ChunkWatchers::offsets_for(const Observer& observer
 ChunkWatchers::ChunkWatchers(const VersionBundle& bundle, std::size_t soft_limit,
                              const std::vector<server::RegistryEntries>* standard, ChunkProjection projection,
                              std::string_view flat_biome, bool void_preset, gameplay::BiomeField::Handle biomes, bool stored_biomes)
-    : chunks_(bundle, standard, flat_biome, void_preset, std::move(biomes), stored_biomes), wire_(bundle.protocol), protocol_(bundle.protocol), projection_(projection),
+    : chunks_(bundle, standard, flat_biome, void_preset, std::move(biomes), stored_biomes,
+              projection == ChunkProjection::current),
+      wire_(bundle.protocol), protocol_(bundle.protocol), projection_(projection),
       offsets_(bundle.limits.max_ticket_radius + 1), soft_limit_(soft_limit) {
     if (projection_ == ChunkProjection::first_generation && !supports(net::RegistryLayout::minimal))
         throw std::invalid_argument("view: first-generation projection requires a plains world");
@@ -234,14 +236,18 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
     if (count) out.send(id, wire_.chunk_batch_finished(count));
 }
 
+void ChunkWatchers::send_center(net::ConnId id, net::Outbox& out) {
+    auto& observer = observers_.at(id);
+    if (!observer.recenter) return;
+    const auto pos = observer.center.pos;
+    out.send(id, wire_.chunk_center(pos.x, pos.z));
+    observer.recenter = false;
+}
+
 ChunkWatchers::Changes ChunkWatchers::publish(const runtime::Engine& engine, net::Outbox& out) {
     Changes changes;
-    for (auto& [id, observer] : observers_) {
-        if (!observer.recenter) continue;
-        const auto pos = observer.center.pos;
-        out.send(id, wire_.chunk_center(pos.x, pos.z));
-        observer.recenter = false;
-    }
+    for (const auto& [id, observer] : observers_)
+        if (observer.recenter) send_center(id, out);
     if (published_ != engine.time()) {
         refresh(engine, out, changes);
         published_ = engine.time();

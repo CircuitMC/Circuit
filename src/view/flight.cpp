@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "avatar.hpp"
+#include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
 #include <cmath>
@@ -111,7 +112,7 @@ bool Sessions::flight_expired(AvatarView& view, const gameplay::PlayerAvatar& av
     }
     if (!flight.hovering) return false;
     static const auto levitation = gameplay::effects::id("levitation").value();
-    if (avatar.game_mode != 0 || gameplay::living::amplifier(avatar.living, levitation)) {
+    if (!survival_like(avatar.game_mode) || gameplay::living::amplifier(avatar.living, levitation)) {
         flight = {};
         return false;
     }

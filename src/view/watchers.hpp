@@ -25,9 +25,16 @@ public:
                            gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false);
 
     [[nodiscard]] bool supports(net::RegistryLayout layout) const { return chunks_.supports(layout); }
+    [[nodiscard]] bool standard_registry(net::ConnId id) const {
+        const auto observer = observers_.find(id);
+        return observer != observers_.end() && observer->second.layout == net::RegistryLayout::standard;
+    }
     bool join(std::shared_ptr<net::Peer> peer, contracts::ChunkKey center, std::uint8_t radius,
               net::Outbox* initial = nullptr, net::RegistryLayout layout = net::RegistryLayout::standard);
     void move(net::ConnId id, contracts::ChunkKey center, std::uint8_t radius);
+    // A dimension switch puts the new center between the teleport and
+    // the environmental packets, ahead of this tick's normal publish.
+    void send_center(net::ConnId id, net::Outbox& out);
     void resend(net::ConnId id);
     void leave(net::ConnId id);
 

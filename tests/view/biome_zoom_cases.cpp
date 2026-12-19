@@ -70,4 +70,31 @@ CIRCUIT_TEST("block biome decisions reproduce observed material rows on both sid
         }
     }
 }
+
+CIRCUIT_TEST("woodland height sampling agrees with full biome volumes across every quart edge") {
+    for (auto pos : {contracts::ChunkPos{-1,0}, contracts::ChunkPos{0,-1}, contracts::ChunkPos{3219,-7045}}) {
+        for (auto seed : {hashed_world_seed(41), hashed_world_seed(UINT64_MAX)}) {
+            constexpr contracts::WorldShape shape{-64, 384};
+            std::vector<std::uint8_t> window(36 * 96);
+            std::uint32_t state = 41;
+            for (auto& b : window) {
+                state = state * 1664525u + 1013904223u;
+                b = static_cast<std::uint8_t>(state >> 24);
+            }
+            const auto full = block_biomes(pos, shape, seed, window);
+            std::array<std::uint16_t, 256> heights{};
+            for (int base : {0, 1, 15, 118, 127, 193, 298, 367, 383}) {
+                for (int i = 0; i < 256; ++i) heights[i] = (base + 17 * i) % shape.height;
+                const auto at = server::height_biomes(pos, shape, seed, window, heights);
+                for (int i = 0; i < 256; ++i)
+                    require(at[i] == full[256 * heights[i] + i], "nearest site and vertical clamps");
+            }
+            heights.back() = 384;
+            bool rejected = false;
+            try { (void)server::height_biomes(pos, shape, seed, window, heights); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected, "reject a height above the last block");
+        }
+    }
+}
 } // namespace

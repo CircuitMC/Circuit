@@ -38,7 +38,8 @@ public:
     explicit ChunkView(const contracts::VersionBundle& bundle,
                        const std::vector<server::RegistryEntries>* standard = nullptr,
                        std::string_view flat_biome = default_flat_biome, bool void_preset = false,
-                       gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false);
+                       gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false,
+                       bool current_projection = true);
 
     // A connection's layout must allow a later return to the overworld.
     [[nodiscard]] bool supports(net::RegistryLayout layout) const {
@@ -81,6 +82,7 @@ private:
     std::vector<std::int32_t> biome_ids_;
     std::int32_t biome_count_{};
     bool stored_biomes_{};
+    bool current_v15_{};
     std::unordered_map<std::string, std::int32_t> saved_keys_;
     std::optional<Encoding> nether_, end_;
     std::optional<VoidLighting> void_lighting_;
