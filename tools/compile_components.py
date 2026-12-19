@@ -170,6 +170,7 @@ BLOCK_PARTIALS = {f"{component}.predicates[].components.partialMatchers" for com
 class Compiler:
     def __init__(self, types, protocol):
         self.types = types
+        self.protocol = protocol
         self.range_bounds = BLOCK_RANGE_BOUNDS if protocol in (769, 772) else set()
         self.predicate_nbt = BLOCK_PREDICATE_NBT if protocol in (769, 772) else set()
         self.partials = BLOCK_PARTIALS if protocol == 772 else set()
@@ -284,9 +285,16 @@ class Compiler:
             node = self.add("mapper")
             if arg["type"] != "varint":
                 sys.exit(f"mapper over {arg['type']} at {path}")
+            mappings = arg["mappings"]
+            # The pinned 1.21.4 data ends at brush. An official slot for
+            # stone[consumable={animation:bundle}] carries the next id, 10.
+            if self.protocol == 769 and path == "consumable.animation":
+                if mappings.get("9") != "brush" or "10" in mappings or "bundle" in mappings.values():
+                    sys.exit("review the 1.21.4 consumable animation table")
+                mappings = {**mappings, "10": "bundle"}
             self.nodes[node][2] = len(self.mappings)
-            self.nodes[node][3] = len(arg["mappings"])
-            self.mappings.extend((int(k), v) for k, v in arg["mappings"].items())
+            self.nodes[node][3] = len(mappings)
+            self.mappings.extend((int(k), v) for k, v in mappings.items())
             return node
         if kind == "bitfield":
             node = self.add("bitfield")

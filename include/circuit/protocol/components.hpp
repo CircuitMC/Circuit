@@ -206,13 +206,21 @@ public:
     // contents, slot by slot up to its last stack; none without one), their
     // protocol item ids mapped by `item_of`; and the patch with its container
     // holding `stacks` (trailing empty slots left out; all empty: no container
-    // component), the items mapped by `wire_of`.
+    // component), the items mapped by `wire_of`. A caller with access to
+    // item defaults can join and split exceptional raw damage values.
+    // Bundles use the same stack encoding in both releases. Their ordered
+    // list has no empty slots. Removing the component disables the item.
+    enum class StackList { container, bundle };
+    using JoinDamage = bool (*)(contracts::ItemStack&, std::int32_t, std::optional<std::int32_t>) noexcept;
+    using SplitDamage = std::optional<WirePatch> (*)(const contracts::ItemStack&) noexcept;
     [[nodiscard]] std::expected<std::vector<contracts::ItemStack>, std::string> container_of(
         const contracts::ComponentPatch& patch, const ComponentContext& ctx,
-        const std::function<std::optional<std::uint16_t>(std::int32_t)>& item_of) const;
+        const std::function<std::optional<std::uint16_t>(std::int32_t)>& item_of, JoinDamage join = nullptr,
+        StackList list = StackList::container) const;
     [[nodiscard]] std::expected<contracts::ComponentPatch, std::string> with_container(
         const contracts::ComponentPatch& base, std::span<const contracts::ItemStack> stacks, const ComponentContext& ctx,
-        const std::function<std::optional<std::int32_t>(std::uint16_t)>& wire_of) const;
+        const std::function<std::optional<std::int32_t>(std::uint16_t)>& wire_of, SplitDamage split = nullptr,
+        StackList list = StackList::container) const;
     // A component holding one VarInt (map_id, map_post_processing): its value
     // (nullopt when absent), and `base` with it set, or removed (nullopt).
     [[nodiscard]] std::optional<std::int32_t> varint_of(const contracts::ComponentPatch& patch, std::string_view component) const;
