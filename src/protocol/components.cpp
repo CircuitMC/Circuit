@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "component_schema.hpp"
 #include "equippable.hpp"
+#include "instrument.hpp"
+#include <circuit/contracts/instrument.hpp>
 #include <circuit/contracts/equippable.hpp>
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/nbt.hpp>
+#include <circuit/protocol/nbt_list.hpp>
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -222,9 +225,14 @@ public:
         const auto start = w.bytes().size();
         bool ok = node(r, w, s_.components[type].node);
         // Validate the same view that simulation and presentation will use.
-        if (ok && std::string_view(schema_string(s_.components[type].name)) == "equippable" &&
-            !contracts::equippable_value(s_.protocol, std::span(w.bytes()).subspan(start)))
+        const std::string_view name = schema_string(s_.components[type].name);
+        const auto bytes = std::span(w.bytes()).subspan(start);
+        if (ok && name == "equippable" && !contracts::equippable_value(s_.protocol, bytes))
             ok = fail("invalid equippable component");
+        if (ok && name == "instrument" && !detail::instrument_fields(s_.protocol, bytes))
+            ok = fail("invalid instrument component");
+        if (ok && name == "use_cooldown" && !contracts::use_cooldown_value(bytes))
+            ok = fail("invalid cooldown component");
         frames_ = saved;
         if (!ok && component_.empty()) component_ = schema_string(s_.components[type].name);
         return ok;
@@ -342,6 +350,10 @@ private:
     bool in_registry(std::uint32_t registry, std::int64_t id) {
         const std::string_view name = schema_string(registry);
         const auto size = registry_size(name);
+        // The static 1.21.8 predicate registry is absent from the synchronized
+        // tables. Accept the observed damage and custom_data ids only.
+        if (!size && s_.protocol == 772 && name == "data_component_predicate_type" && (id == 0 || id == 4))
+            return true;
         if (!size || *size == 0) return fail(std::format("refers to the {} registry, which this server does not synchronize", name));
         if (id < 0 || id >= *size) return fail(std::format("{} id {} outside the registry", name, id));
         return true;
@@ -555,7 +567,8 @@ bool mirrored_nbt_769(std::string_view key, const Tag& value) {
 }
 
 bool text_string(std::string_view key) {
-    return key == "text" || key == "color" || key == "font" || key == "insertion";
+    return key == "text" || key == "color" || key == "font" || key == "insertion" ||
+           key == "translate" || key == "fallback" || key == "keybind";
 }
 bool text_flag(std::string_view key) {
     return key == "bold" || key == "italic" || key == "underlined" || key == "strikethrough" || key == "obfuscated";
@@ -563,20 +576,22 @@ bool text_flag(std::string_view key) {
 
 std::optional<Tag> parse_text_769(const Json& text) {
     if (text.kind() == Json::Kind::string) return Tag::string(text.as_string());
-    if (text.kind() != Json::Kind::object || !text.string("text")) return std::nullopt;
+    if (text.kind() != Json::Kind::object ||
+        bool(text.string("text")) + bool(text.string("translate")) + bool(text.string("keybind")) != 1)
+        return std::nullopt;
     auto out = Tag::compound();
     for (const auto& [key, value] : text.members()) {
-        if (out.find(key)) return std::nullopt;
+        if (out.find(key) || ((key == "fallback" || key == "with") && !text.string("translate"))) return std::nullopt;
         if (text_string(key) && value.kind() == Json::Kind::string) out.set(key, Tag::string(value.as_string()));
         else if (text_flag(key) && value.kind() == Json::Kind::boolean) out.set(key, Tag::boolean(value.as_bool()));
-        else if (key == "extra" && value.kind() == Json::Kind::array && !value.items().empty()) {
-            auto extra = Tag::list(TagType::end);
+        else if ((key == "extra" || key == "with") && value.kind() == Json::Kind::array && !value.items().empty()) {
+            std::vector<Tag> parts;
             for (const auto& part : value.items()) {
                 auto child = parse_text_769(part);
-                if (!child || (extra.element() != TagType::end && extra.element() != child->type())) return std::nullopt;
-                extra.push(std::move(*child));
+                if (!child) return std::nullopt;
+                parts.push_back(std::move(*child));
             }
-            out.set(key, std::move(extra));
+            out.set(key, nbt::list_elements(std::move(parts)));
         } else return std::nullopt;
     }
     return out;
@@ -598,7 +613,9 @@ bool append_text_769(std::string& out, const Tag& text, int depth = 0) {
         quote_text(out, text.text());
         return true;
     }
-    if (text.type() != TagType::compound || !text.find("text")) return false;
+    if (text.type() != TagType::compound ||
+        bool(text.find("text")) + bool(text.find("translate")) + bool(text.find("keybind")) != 1) return false;
+    if ((text.find("fallback") || text.find("with")) && !text.find("translate")) return false;
     out += '{';
     for (std::size_t i = 0; i < text.keys().size(); ++i) {
         const auto& key = text.keys()[i];
@@ -609,11 +626,11 @@ bool append_text_769(std::string& out, const Tag& text, int depth = 0) {
         if (text_string(key) && value.type() == TagType::string) quote_text(out, value.text());
         else if (text_flag(key) && value.type() == TagType::byte_ && (value.integer() == 0 || value.integer() == 1))
             out += value.integer() ? "true" : "false";
-        else if (key == "extra" && value.type() == TagType::list && !value.items().empty()) {
+        else if ((key == "extra" || key == "with") && value.type() == TagType::list && !value.items().empty()) {
             out += '[';
             for (std::size_t j = 0; j < value.items().size(); ++j) {
                 if (j) out += ',';
-                if (!append_text_769(out, value.items()[j], depth + 1)) return false;
+                if (!append_text_769(out, nbt::list_element(value.items()[j]), depth + 1)) return false;
             }
             out += ']';
         } else return false;
@@ -646,6 +663,12 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     const auto& s = schema_of(schema_);
     if (type >= s.component_count) return std::unexpected("unknown component type");
     const std::string name = std::format("item component minecraft:{}", schema_string(s.components[type].name));
+    if (type_name(type) == "instrument" || type_name(type) == "use_cooldown") {
+        auto saved = type_name(type) == "instrument" ? detail::save_instrument(protocol(), value, ctx)
+                                                      : detail::save_use_cooldown(value);
+        if (!saved) return std::unexpected(name + ": invalid or unsupported value");
+        return std::move(*saved);
+    }
     if (type_name(type) == "equippable") {
         auto saved = detail::save_equippable(protocol(), value);
         if (!saved) return std::unexpected(name + ": invalid value");
@@ -793,14 +816,16 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
         if (n.b != 0 || resolve(s, n.a).op != SchemaOp::nbt_) break;
         const auto count = r.varint();
         if (!count || *count < 0) return std::unexpected(name + ": invalid list");
-        auto list = nbt::Tag::list(nbt::TagType::end);
+        const bool lore = protocol() == 772 && type_name(type) == "lore";
+        std::vector<Tag> entries;
         for (std::int32_t i = 0; i < *count; ++i) {
             auto t = nbt::read_network(r);
             if (!t) return std::unexpected(name + ": invalid NBT");
-            if (list.element() != nbt::TagType::end && t->type() != list.element()) return std::unexpected(name + ": mixed list");
-            list.push(std::move(*t));
+            if (!lore && !entries.empty() && t->type() != entries.front().type()) return std::unexpected(name + ": mixed list");
+            if (lore && &nbt::list_element(*t) != &*t) return std::unexpected(name + ": ambiguous lore entry");
+            entries.push_back(std::move(*t));
         }
-        return done(std::move(list));
+        return done(nbt::list_elements(std::move(entries)));
     }
     default: break;
     }
@@ -813,6 +838,12 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     const std::string name = std::format("item component minecraft:{}", schema_string(s.components[type].name));
     Writer w;
     const auto bad = [&] { return std::unexpected(name + " with an invalid value"); };
+    if (type_name(type) == "instrument" || type_name(type) == "use_cooldown") {
+        auto encoded = type_name(type) == "instrument" ? detail::load_instrument(protocol(), value, ctx)
+                                                        : detail::load_use_cooldown(value);
+        if (!encoded) return bad();
+        return canonical_value(type, *encoded, ctx);
+    }
     if (type_name(type) == "equippable") {
         const auto encoded = detail::load_equippable(protocol(), value);
         if (!encoded) return bad();
@@ -949,7 +980,8 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     case SchemaOp::array_:
         if (value.type() != nbt::TagType::list) return bad();
         w.varint(static_cast<std::int32_t>(value.items().size()));
-        for (const auto& item : value.items()) nbt::write_network(w, item);
+        for (const auto& item : value.items())
+            nbt::write_network(w, protocol() == 772 && type_name(type) == "lore" ? nbt::list_element(item) : item);
         break;
     default: return std::unexpected(name);
     }

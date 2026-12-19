@@ -67,7 +67,17 @@ CIRCUIT_TEST("equippable preserves inline sound bytes and optional resources and
                 !parsed.allowed_entities.allows_player(999), "versioned player id");
         for (std::size_t size = 0; size < body.size(); ++size)
             require(!equippable_value(version, std::span{body}.first(size)), "truncation");
-        for (const int index : {0, 1, 2, 3, 6, 7, 11, 16, 21, 22, 23, 24, 26, 27, 28}) {
+        auto signed_range = body;
+        signed_range[7] = std::byte{0xc1};
+        require(equippable_value(version, signed_range).value().equip_sound.range == -10.f,
+                "finite signed ranges round trip");
+        signed_range[7] = std::byte{0xff};
+        require(equippable_value(version, signed_range).value().equip_sound.range < 0, "large finite negative range");
+        for (auto high : {std::byte{0x80}, std::byte{0xc0}}) {
+            signed_range[8] = high;
+            require(!equippable_value(version, signed_range), "infinite and NaN ranges rejected");
+        }
+        for (const int index : {0, 1, 2, 3, 6, 11, 16, 21, 22, 23, 24, 26, 27, 28}) {
             auto bad = body;
             bad[index] = std::byte{255};
             require(!equippable_value(version, bad), "invalid field");

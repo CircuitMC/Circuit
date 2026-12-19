@@ -72,7 +72,7 @@ bool sound(Bytes& in, unsigned count, EquipSoundHolder& value) noexcept {
             std::uint32_t bits{};
             for (auto b : in.first(4)) bits = (bits << 8) | std::to_integer<std::uint32_t>(b);
             value.range = std::bit_cast<float>(bits);
-            if (!std::isfinite(*value.range) || *value.range < 0) return false;
+            if (!std::isfinite(*value.range)) return false;
             in = in.subspan(4);
         }
     }
@@ -132,6 +132,12 @@ bool has_instrument(const ComponentPatch& patch) noexcept {
 bool removes_instrument(const ComponentPatch& patch) noexcept {
     if (!known(patch.protocol())) return false;
     const auto id = patch.protocol() == 769 ? 50 : 52;
+    return std::ranges::find(patch.removed(), id) != patch.removed().end();
+}
+
+bool removes_use_cooldown(const ComponentPatch& patch) noexcept {
+    if (!known(patch.protocol())) return false;
+    const auto id = patch.protocol() == 769 ? 24 : 23;
     return std::ranges::find(patch.removed(), id) != patch.removed().end();
 }
 

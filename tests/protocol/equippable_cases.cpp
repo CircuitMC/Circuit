@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
+#include <limits>
 #include <circuit/contracts/equippable.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/content.hpp>
@@ -117,7 +118,13 @@ CIRCUIT_TEST("equippable projects item resources and sound registry entries with
         sound.set("sound_id", Tag::string("x:y"));
         sound.set("range", Tag::float_(-1));
         record.set("equip_sound", sound);
-        require(!codec.from_save(type, record, {}), "negative fixed range");
+        const auto negative = codec.from_save(type, record, {}).value();
+        require(codec.to_save(type, negative, {}) == record &&
+                contracts::equippable_value(version, negative).value().equip_sound.range == -1.f,
+                "a signed fixed sound range survives the wire and save round trip");
+        sound.set("range", Tag::float_(std::numeric_limits<float>::infinity()));
+        record.set("equip_sound", sound);
+        require(!codec.from_save(type, record, {}), "non-finite fixed range");
     }
 }
 } // namespace

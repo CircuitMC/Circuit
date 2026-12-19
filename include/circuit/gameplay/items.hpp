@@ -25,14 +25,22 @@ std::span<const ItemInfo> registry() noexcept;
 constexpr bool valid(std::uint16_t id) noexcept { return id >= 1 && id <= max_id; }
 inline const ItemInfo* info(std::uint16_t id) noexcept { return valid(id) ? &registry()[id - 1u] : nullptr; }
 inline std::uint8_t max_stack(std::uint16_t id) noexcept { return valid(id) ? registry()[id - 1u].max_stack : 0; }
-// The stack's own limit: its max_stack_size component, else the item's.
+// Both supported protocols number max_stack_size and max_damage 1 and 2.
+// An explicit removal suppresses the item default even without an override.
+inline bool removes_limit(const contracts::ComponentPatch& patch, std::uint16_t type) noexcept {
+    if (patch.empty() || (patch.protocol() != 769 && patch.protocol() != 772)) return false;
+    for (const auto id : patch.removed())
+        if (id == type) return true;
+    return false;
+}
 inline std::uint8_t max_stack(const contracts::ItemStack& s) noexcept {
     if (const auto m = s.components.typed().max_stack_size) return *m;
+    if (removes_limit(s.components, 1)) return valid(s.item) ? 1 : 0;
     return max_stack(s.item);
 }
-// Durability of the stack: its max_damage component, else the item's.
 inline std::int32_t max_damage(const contracts::ItemStack& s) noexcept {
     if (const auto m = s.components.typed().max_damage) return *m;
+    if (removes_limit(s.components, 2)) return 0;
     return valid(s.item) ? registry()[s.item - 1u].max_damage : 0;
 }
 std::optional<std::uint16_t> by_name(std::string_view name) noexcept;

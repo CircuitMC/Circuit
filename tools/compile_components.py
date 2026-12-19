@@ -162,12 +162,17 @@ BLOCK_RANGE_BOUNDS = {
 # anonOptionalNbt in the pinned tables.
 BLOCK_PREDICATE_NBT = {f"{component}.predicates[].nbt" for component in ("can_place_on", "can_break")}
 
+# 1.21.8 sends a network NBT value after every partial matcher id.
+# The pinned dataset describes the id alone.
+BLOCK_PARTIALS = {f"{component}.predicates[].components.partialMatchers" for component in ("can_place_on", "can_break")}
+
 
 class Compiler:
     def __init__(self, types, protocol):
         self.types = types
         self.range_bounds = BLOCK_RANGE_BOUNDS if protocol in (769, 772) else set()
         self.predicate_nbt = BLOCK_PREDICATE_NBT if protocol in (769, 772) else set()
+        self.partials = BLOCK_PARTIALS if protocol == 772 else set()
         self.nodes = []      # (op, registry, a, b, c, d)
         self.fields = []     # (name, node, anon)
         self.cases = []      # (value, node)
@@ -252,6 +257,13 @@ class Compiler:
                     if field_type != "anonOptionalNbt" or not stack or stack[-1][0] != "ItemBlockPredicate":
                         sys.exit(f"unexpected block predicate NBT at {sub}")
                     field_type = ["option", "anonymousNbt"]
+                    self.used.add(sub)
+                elif sub in self.partials:
+                    if (field_type != ["array", {"countType": "varint", "type": "varint"}]
+                            or not stack or stack[-1][0] != "DataComponentMatchers"):
+                        sys.exit(f"unexpected block predicate partial matcher at {sub}")
+                    entry = ["container", [{"anon": True, "type": "varint"}, {"name": "value", "type": "anonymousNbt"}]]
+                    field_type = ["array", {"countType": "varint", "type": entry}]
                     self.used.add(sub)
                 entries.append((name, self.compile(field_type, sub, stack), 1 if f.get("anon") else 0))
             self.nodes[node][2] = len(self.fields)
@@ -342,6 +354,8 @@ def main():
             sys.exit(f"{release}: missing block property bounds: " + ", ".join(sorted(missing)))
         if missing := comp.predicate_nbt - comp.used:
             sys.exit(f"{release}: missing block predicate NBT: " + ", ".join(sorted(missing)))
+        if missing := comp.partials - comp.used:
+            sys.exit(f"{release}: missing block predicate partial matchers: " + ", ".join(sorted(missing)))
         if comp.unclassified:
             sys.exit(f"{release}: unclassified ids: " + ", ".join(sorted(set(comp.unclassified))))
         used_paths |= comp.used

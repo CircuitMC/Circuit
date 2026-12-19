@@ -33,6 +33,9 @@ struct ComponentContext {
     // save forms that name entries instead of numbering them.
     std::function<std::optional<std::string_view>(std::string_view registry, std::uint32_t id)> name_of{};
     std::function<std::optional<std::uint32_t>(std::string_view registry, std::string_view name)> id_of{};
+    // Command arguments require a known tag. Saved predicates may name a
+    // missing tag and wait for a pack that defines it again.
+    std::function<bool(std::string_view)> has_block_tag{};
 };
 
 // A stack's damage and its other components, as read from the wire.

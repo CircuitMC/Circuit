@@ -58,11 +58,15 @@ CIRCUIT_TEST("equippable item arguments validate nested resources and keep other
             "stone[equippable={}]", "stone[equippable={slot:armor}]", "stone[equippable={slot:head,slot:feet}]",
             "stone[equippable={slot:head,swappable:2b}]", "stone[equippable={slot:head,equip_sound:missing}]",
             "stone[equippable={slot:head,allowed_entities:[player,missing]}]", "stone[equippable={slot:head,allowed_entities:1}]",
-            "stone[equippable={slot:head,equip_sound:{sound_id:missing,range:-1f}}]",
+            "stone[equippable={slot:head,equip_sound:{sound_id:missing,range:1e100f}}]",
             R"(stone[equippable={slot:head,equip_sound:{sound_id:"UP:bad"}}])",
             "stone[equippable={slot:head},custom_data={value:1e100f}]", "stone[!equippable={}]", "iron_helmet[!damage]",
             "iron_helmet[!equippable,!minecraft:equippable]", "iron_helmet[equippable={slot:head},!equippable]"})
             require(!server::item_argument(malformed, tables, codec, {}), malformed);
+        const auto signed_range = server::item_argument(
+            R"(stone[equippable={slot:head,equip_sound:{sound_id:"x:tone",range:-1f}}])", tables, codec, {});
+        require(signed_range && contracts::equippable(signed_range->stack.components).value().equip_sound.range == -1.f,
+                "accepted by the two observed item commands");
         const auto scalar = server::item_argument("stone[equippable={slot:head},custom_data={value:3f}]", tables, codec, {});
         require(scalar && scalar->stack.components.added().size() == 2, "two components from the official item argument");
         const auto fields = server::item_components(scalar->stack, tables, codec, {}).value();

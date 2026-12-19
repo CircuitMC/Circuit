@@ -21,6 +21,7 @@ struct UseCooldown {
 
 [[nodiscard]] bool has_instrument(const ComponentPatch&) noexcept;
 [[nodiscard]] bool removes_instrument(const ComponentPatch&) noexcept;
+[[nodiscard]] bool removes_use_cooldown(const ComponentPatch&) noexcept;
 [[nodiscard]] std::optional<UseCooldown> use_cooldown(const ComponentPatch&);
 [[nodiscard]] std::optional<UseCooldown> use_cooldown_value(std::span<const std::byte>);
 

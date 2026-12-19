@@ -72,6 +72,11 @@ std::optional<std::int32_t> ContentTables::default_state(std::string_view block)
     return table_.blocks[it->second].default_state;
 }
 
+std::optional<std::string_view> ContentTables::block_name(std::int32_t id) const {
+    if (id < 0 || static_cast<std::size_t>(id) >= table_.blocks.size()) return {};
+    return table_.blocks[static_cast<std::size_t>(id)].name;
+}
+
 std::optional<std::int32_t> ContentTables::block_id(std::string_view block) const {
     const auto it = index_->blocks.find(block);
     if (it == index_->blocks.end()) return std::nullopt;
