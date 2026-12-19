@@ -21,4 +21,14 @@ namespace circuit::gameplay {
     return p.activity.origin == animal::BreedOrigin::born || p.activity.walking();
 }
 
+namespace animal {
+// Keep a hostile target out of the feeding, shearing and breeding paths.
+[[nodiscard]] inline bool melee_candidate(const Entity& e, const contracts::VersionBundle& bundle,
+                                           contracts::DimensionId level) {
+    if (e.kind == EntityKind::endermite)
+        return !e.returns && e.has_active_kind(bundle.rules->id) && e.supports_endermite(bundle) && e.endermite().health > 0;
+    return can_contact_animal(e, bundle.rules->id, level);
+}
+} // namespace animal
+
 } // namespace circuit::gameplay

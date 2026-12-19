@@ -45,6 +45,10 @@ public:
             if constexpr (sizeof(T) > 1) bits = static_cast<U>(bits >> 8);
         }
     }
+    void raw(std::span<const std::byte> bytes) {
+        if (remaining) return count(bytes.size());
+        out.insert(out.end(), bytes.begin(), bytes.end());
+    }
     void pos(BlockPos p) { put(p.x); put(p.y); put(p.z); }
     void vec(Vec3 v) {
         put(std::bit_cast<std::uint64_t>(v.x));
@@ -137,6 +141,18 @@ public:
         at_ += n;
         return true;
     }
+    bool storage(Command& command) {
+        std::uint16_t size;
+        std::string id;
+        std::uint32_t length;
+        if (!get(size) || size > max_storage_id_bytes || !bytes(size, id) || !valid_storage_id(id) ||
+            !get(length) || length > in_.size() - at_) return false;
+        auto value = StorageValue::read(in_.subspan(at_, length));
+        if (!value) return false;
+        at_ += length;
+        command.body = CommandStorage{std::move(id), std::move(*value)};
+        return true;
+    }
     [[nodiscard]] bool finished() const { return at_ == in_.size(); }
 
 private:
@@ -172,7 +188,11 @@ private:
 // Reserved tag 62 is command placement with the same payload as direct set (0).
 // Tag 85 records a bow release, including the charge and a dedicated random stream.
 // Tag 87 grants an item to one recipient. Tag 88 strikes a living animal.
+// Tag 96 adds a movement profile and nonzero variant to a cow, chicken or pig.
+// Tag 95 stores a qualified resource id and the complete nameless compound.
 // Tags 91 through 94 record snowball, egg, experience bottle and ender pearl throws.
+// Tag 97 records splash potions using the same hand, rotation and stream layout.
+// Tag 98 records a no-NBT animal summon with species and position alone.
 // Each throw has an independent random stream.
 // Tag 90 carries a sheep profile and a nonzero wool color.
 // Tag 89 assigns one container slot, using the same payload as additive tag 2.
@@ -188,6 +208,7 @@ private:
 std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<ScoreMutation>(body)) return 71;
     if (std::holds_alternative<BossMutation>(body)) return 72;
+    if (std::holds_alternative<CommandStorage>(body)) return 95;
     if (std::holds_alternative<PlayerMove>(body)) return 49;
     if (const auto* mode = std::get_if<PlayerMode>(&body)) return mode->forced ? 84 : mode->adventure ? 82 : 50;
     if (std::holds_alternative<PlayerHurt>(body)) return 51;
@@ -202,6 +223,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerEgg>(body)) return 92;
     if (std::holds_alternative<PlayerBottle>(body)) return 93;
     if (std::holds_alternative<PlayerPearl>(body)) return 94;
+    if (std::holds_alternative<PlayerSplash>(body)) return 97;
     if (std::holds_alternative<PlayerBow>(body)) return 85;
     if (std::holds_alternative<SetDefaultGameMode>(body)) return 83;
     if (std::holds_alternative<PlayerWake>(body)) return 80;
@@ -209,6 +231,8 @@ std::uint8_t tag_of(const CommandBody& body) {
     if (std::holds_alternative<PlayerAttack>(body)) return 55;
     if (const auto* key = std::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
     if (const auto* animal = std::get_if<SpawnAnimal>(&body)) {
+        if (animal->natural) return 98;
+        if (animal->variant != AnimalVariant::temperate) return 96;
         if (animal->wool_color) return 90;
         if (animal->species == AnimalSpecies::pig) return 78;
         if (animal->mobile_livestock) return animal->species == AnimalSpecies::sheep ? 76 : 77;
@@ -498,6 +522,12 @@ void encode_command(Writer& w, const Command& c) {
             encode_score(w, body);
         } else if constexpr (std::is_same_v<T, BossMutation>) {
             encode_boss(w, body);
+        } else if constexpr (std::is_same_v<T, CommandStorage>) {
+            static_assert(max_storage_id_bytes <= UINT16_MAX && StorageValue::max_bytes <= UINT32_MAX);
+            w.put(static_cast<std::uint16_t>(body.id.size()));
+            w.raw(std::as_bytes(std::span(body.id)));
+            w.put(static_cast<std::uint32_t>(body.value.bytes().size()));
+            w.raw(body.value.bytes());
         } else if constexpr (std::is_same_v<T, SetBlock>) {
             w.pos(body.pos);
             w.put(body.state);
@@ -523,13 +553,18 @@ void encode_command(Writer& w, const Command& c) {
         } else if constexpr (std::is_same_v<T, SpawnAnimal>) {
             w.put(static_cast<std::uint8_t>(body.species));
             w.vec(body.position);
+            if (body.natural) return;
             w.put(body.age);
             w.put(body.in_love);
             w.put(static_cast<std::uint8_t>(body.egg_lay_time.has_value()));
             if (body.egg_lay_time) w.put(*body.egg_lay_time);
-            if (body.species == AnimalSpecies::pig || body.wool_color)
-                w.put(static_cast<std::uint8_t>(body.mobile_livestock ? 2 : body.controlled_livestock ? 1 : 0));
+            if (body.species == AnimalSpecies::pig || body.wool_color || body.variant != AnimalVariant::temperate) {
+                const bool mobile = body.mobile_livestock || body.mobile_cow;
+                const bool controlled = body.controlled_livestock || body.controlled_cow;
+                w.put(static_cast<std::uint8_t>(mobile ? 2 : controlled ? 1 : 0));
+            }
             if (body.wool_color) w.put(body.wool_color);
+            if (body.variant != AnimalVariant::temperate) w.put(static_cast<std::uint8_t>(body.variant));
         } else if constexpr (std::is_same_v<T, SpawnItem>) {
             w.vec(body.position);
             w.vec(body.velocity);
@@ -770,7 +805,7 @@ void encode_command(Writer& w, const Command& c) {
             w.put(body.slot);
         } else if constexpr (std::is_same_v<T, PlayerBow> || std::is_same_v<T, PlayerSnowball> ||
                              std::is_same_v<T, PlayerEgg> || std::is_same_v<T, PlayerBottle> ||
-                             std::is_same_v<T, PlayerPearl>) {
+                             std::is_same_v<T, PlayerPearl> || std::is_same_v<T, PlayerSplash>) {
             w.player(body.player);
             w.put(body.slot);
             if constexpr (std::is_same_v<T, PlayerBow>) w.put(body.ticks);
@@ -823,6 +858,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
     switch (tag) {
     case 71: return decode_score(r, c);
     case 72: return decode_boss(r, c);
+    case 95: return r.storage(c) && valid_extension(c);
     case 49: {
         PlayerMove body;
         std::uint32_t yaw{}, pitch{};
@@ -859,7 +895,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         c.body = shield;
         return valid_extension(c);
     }
-    case 91: case 92: case 93: case 94: {
+    case 91: case 92: case 93: case 94: case 97: {
         PlayerKey player;
         std::uint8_t slot{};
         std::uint32_t yaw{}, pitch{};
@@ -869,7 +905,8 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         if (tag == 91) c.body = PlayerSnowball{player, slot, horizontal, vertical, stream};
         else if (tag == 92) c.body = PlayerEgg{player, slot, horizontal, vertical, stream};
         else if (tag == 93) c.body = PlayerBottle{player, slot, horizontal, vertical, stream};
-        else c.body = PlayerPearl{player, slot, horizontal, vertical, stream};
+        else if (tag == 94) c.body = PlayerPearl{player, slot, horizontal, vertical, stream};
+        else c.body = PlayerSplash{player, slot, horizontal, vertical, stream};
         return valid_extension(c);
     }
     case 85: {
@@ -913,7 +950,16 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         else c.body = PlayerUseAnimal{player, target, hand, tag == 68};
         return valid_player_extension(c.body, c.dimension);
     }
-    case 59: case 69: case 73: case 74: case 75: case 76: case 77: case 78: case 90: {
+    case 98: {
+        SpawnAnimal body;
+        std::uint8_t species{};
+        if (!r.get(species) || !r.vec(body.position)) return false;
+        body.species = static_cast<AnimalSpecies>(species);
+        body.natural = true;
+        c.body = body;
+        return valid_extension(c);
+    }
+    case 59: case 69: case 73: case 74: case 75: case 76: case 77: case 78: case 90: case 96: {
         SpawnAnimal body;
         body.controlled_cow = tag == 69;
         body.mobile_cow = tag == 73;
@@ -923,16 +969,26 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         if (!r.get(species) || !r.vec(body.position) || !within_border(body.position) ||
             !r.get(body.age) || !r.get(body.in_love) || !r.get(timer) || timer > 1) return false;
         body.species = static_cast<AnimalSpecies>(species);
-        if ((tag == 78) != (body.species == AnimalSpecies::pig) ||
+        if ((tag != 96 && (tag == 78) != (body.species == AnimalSpecies::pig)) ||
             ((tag == 74 || tag == 76 || tag == 90) && body.species != AnimalSpecies::sheep) ||
             ((tag == 75 || tag == 77) && body.species != AnimalSpecies::chicken) ||
             !valid_animal(body.species, timer != 0)) return false;
         if (timer && !r.get(body.egg_lay_time.emplace())) return false;
-        if (tag == 78 || tag == 90) {
+        if (tag == 78 || tag == 90 || tag == 96) {
             std::uint8_t mode{};
             if (!r.get(mode) || mode > 2) return false;
-            body.controlled_livestock = mode == 1;
-            body.mobile_livestock = mode == 2;
+            if (body.species == AnimalSpecies::cow) {
+                body.controlled_cow = mode == 1;
+                body.mobile_cow = mode == 2;
+            } else {
+                body.controlled_livestock = mode == 1;
+                body.mobile_livestock = mode == 2;
+            }
+        }
+        if (tag == 96) {
+            std::uint8_t variant{};
+            if (!r.get(variant) || !variant) return false;
+            body.variant = static_cast<AnimalVariant>(variant);
         }
         if (tag == 90 && (!r.get(body.wool_color) || !body.wool_color)) return false;
         c.body = body;
@@ -1444,7 +1500,7 @@ Result<void> check_structure(const ReplayLog& log, const ReplayLimits& limits) {
             if (!valid_extension(c)) return std::unexpected(ErrorCode::malformed_record);
             // New extensions use the same rule-set gate as replay and admission.
             // Keep the historical checks above for the original tags.
-            if (tag >= 69 && !supports_extension(c, log.rules_id))
+            if (tag >= 69 && !supports_extension(c, log.rules_id, log.bundle_id))
                 return std::unexpected(ErrorCode::rules_mismatch);
             if (last_admission && c.admission <= *last_admission) return std::unexpected(ErrorCode::malformed_record);
             last_admission = c.admission;
@@ -1557,7 +1613,7 @@ Result<void> check_replay_rules(const ReplayLog& log, const VersionBundle& bundl
     if (log.bundle_id != bundle.id || log.rules_id != bundle.rules->id || log.block_registry_id != bundle.rules->block_registry)
         return std::unexpected(ErrorCode::rules_mismatch);
     for (const auto& tick : log.ticks)
-        if (!supports_extensions(tick.commands, log.rules_id)) return std::unexpected(ErrorCode::unsupported);
+        if (!supports_extensions(tick.commands, log.rules_id, log.bundle_id)) return std::unexpected(ErrorCode::unsupported);
     return {};
 }
 

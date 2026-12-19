@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "columns.hpp"
+#include <algorithm>
 #include <array>
 #include <circuit/protocol/codec.hpp>
 
@@ -8,6 +9,8 @@ namespace circuit::storage::detail {
 
 // Versions 8, 10 and 11 supplement a tree profile with the observed canopy
 // and pending block updates. Absent leaves are explicit air, never inferred.
+// Version 13 also preserves the exact pending source fluid queue of a
+// spatial generator, with or without trees. A fluid tick never edits a cell.
 struct LeafOverlay {
     static constexpr std::size_t limit = std::size_t{1} << 18;
     decltype(gameplay::LevelDump::blocks) blocks;
@@ -15,6 +18,10 @@ struct LeafOverlay {
     std::vector<contracts::BlockPos> missing;
     // At least one change is in a column with no scheduled jobs.
     bool settled{};
+
+    [[nodiscard]] bool has_fluids() const {
+        return std::ranges::any_of(ticks, [](const auto& e) { return e.list == contracts::TickList::fluid; });
+    }
 };
 
 // Generations 3 through 6 are self-contained. Version 7 additionally

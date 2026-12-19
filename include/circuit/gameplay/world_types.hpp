@@ -14,6 +14,7 @@
 #include <circuit/entity/uuid.hpp>
 #include <circuit/gameplay/animal.hpp>
 #include <circuit/gameplay/bossbar.hpp>
+#include <circuit/gameplay/command_storage.hpp>
 #include <circuit/gameplay/scoreboard.hpp>
 #include <circuit/gameplay/cow_activity.hpp>
 #include <circuit/gameplay/block.hpp>
@@ -124,9 +125,9 @@ inline constexpr double max_entity_speed = 64.0;
 enum class EntityKind : std::uint8_t {
     item = 1, falling_block = 2, primed_tnt = 3, arrow = 4, snowball = 5, minecart = 6, boat = 7, experience_orb = 8,
     chicken = 9, cow = 10, sheep = 11, pig = 12, egg = 13, experience_bottle = 14, ender_pearl = 15,
-    endermite = 16,
+    endermite = 16, splash = 17,
 };
-inline constexpr std::uint8_t entity_kind_count = 17; // kinds are 1 to entity_kind_count - 1
+inline constexpr std::uint8_t entity_kind_count = 18; // kinds are 1 to entity_kind_count - 1
 
 [[nodiscard]] constexpr std::optional<contracts::AnimalSpecies> animal_species(EntityKind kind) noexcept {
     switch (kind) {
@@ -316,6 +317,12 @@ struct ExperienceBottlePayload {
     bool in_water{}; // at the end of the preceding turn
     bool operator==(const ExperienceBottlePayload&) const = default;
 };
+struct SplashPayload {
+    // Always retain one complete potion, including an unmodified bottle.
+    std::optional<SnowballThrow> thrown{};
+    bool in_water{};
+    bool operator==(const SplashPayload&) const = default;
+};
 struct EnderPearlPayload {
     // The owner is a persistent player key, even after the player
     // changes levels. An empty item denotes an ordinary pearl.
@@ -326,12 +333,35 @@ struct EnderPearlPayload {
     std::uint8_t ticket_delay{};
     bool operator==(const EnderPearlPayload&) const = default;
 };
+// Successful player contacts can qualify a later environmental death
+// for experience through the 99th completed creature turn.
+inline constexpr std::uint8_t player_credit_ticks = 100;
+
+// The active portion of the release servers' signed short Fire field.
+inline constexpr std::uint16_t max_creature_fire = 32767;
+
+// A target is a player identity, never a session or runtime entity number.
+// A stale target can survive a save and is checked against the live roster.
+struct EndermiteActivity {
+    contracts::PlayerKey target{};
+    float last_hit{};
+    std::uint16_t idle_ticks{};
+    std::uint8_t attack_delay{}, unseen{}, search_delay{}, waypoint{};
+    std::uint16_t arrow_fire{};
+    bool operator==(const EndermiteActivity&) const = default;
+};
 // A pearl-born endermite ages independently of the runtime ID.
 struct EndermitePayload {
     static constexpr std::uint16_t expires = 2400;
     float yaw{}, pitch{}, head_yaw{}, health{8.f};
     std::uint16_t lifetime{};
     std::uint8_t hurt_time{}, death_time{};
+    std::uint8_t player_credit{};
+    EndermiteActivity activity{};
+    [[nodiscard]] bool active() const noexcept { return activity != EndermiteActivity{}; }
+    [[nodiscard]] std::uint16_t extended_fire() const noexcept {
+        return activity.arrow_fire > 100 ? activity.arrow_fire : 0;
+    }
     bool operator==(const EndermitePayload&) const = default;
 };
 struct MinecartPayload {
@@ -405,10 +435,9 @@ struct FoodFollow {
     bool operator==(const FoodFollow&) const = default;
 };
 
-// Kind gives the species. The entity header owns the random stream.
-// Stable save values, independent of the client registry order.
-enum class ChickenVariant : std::uint8_t { temperate, warm, cold };
+using ChickenVariant = contracts::AnimalVariant;
 
+// Kind gives the species. The entity header owns the random stream.
 struct AnimalPayload {
     animal::Timers timers;
     AnimalInjury injury{};
@@ -423,8 +452,9 @@ struct AnimalPayload {
     // A zero-loss impact has its own protection window. When it
     // expires only a fixed body with residual motion needs a record.
     std::optional<std::uint8_t> snow_contact{};
-    ChickenVariant chicken_variant{};
+    contracts::AnimalVariant variant{};
     bool hatched{};
+    std::uint8_t player_credit{};
     // An explicitly stored all-zero UUID is distinct from an absent cause.
     std::optional<contracts::PlayerKey> love_cause{};
     animal::BreedActivity activity{};
@@ -438,16 +468,35 @@ struct AnimalPayload {
         return activity.origin == animal::BreedOrigin::stationary ||
                activity.origin == animal::BreedOrigin::controlled;
     }
+    // Marker 92 attaches a single byte to an injury. A healthy
+    // target, or a longer timer, needs its own marker instead.
+    [[nodiscard]] std::uint16_t extended_fire() const noexcept {
+        return timers.arrow_fire > 100 || (!injury.damage && !injury.recovered) ? timers.arrow_fire : 0;
+    }
     [[nodiscard]] bool fixed_wound() const noexcept { return fixed_profile() && injury.arrow_damage; }
     [[nodiscard]] bool fixed_motion() const noexcept {
         return fixed_profile() && (injury.arrow_damage || snow_contact);
     }
-    [[nodiscard]] bool chicken_data() const noexcept {
-        return hatched || chicken_variant != ChickenVariant::temperate;
+    // Marker 102 owns all chick data, including the adult state of
+    // birds born here. Other chickens, cows and pigs use marker 110.
+    [[nodiscard]] bool chicken_offspring(EntityKind kind) const noexcept {
+        return kind == EntityKind::chicken &&
+               (activity.origin == animal::BreedOrigin::born || activity.origin == animal::BreedOrigin::flock_born);
     }
-    [[nodiscard]] bool valid_chicken_data(EntityKind kind) const noexcept {
-        return !chicken_data() || (kind == EntityKind::chicken && chicken_variant <= ChickenVariant::cold &&
-            (activity.origin == animal::BreedOrigin::born || activity.origin == animal::BreedOrigin::flock_born));
+    [[nodiscard]] bool chicken_data(EntityKind kind) const noexcept {
+        return chicken_offspring(kind) && (hatched || variant != contracts::AnimalVariant::temperate);
+    }
+    [[nodiscard]] bool variant_slot(EntityKind kind) const noexcept {
+        return kind == EntityKind::cow || kind == EntityKind::pig ||
+               (kind == EntityKind::chicken && !chicken_offspring(kind));
+    }
+    [[nodiscard]] bool farm_variant(EntityKind kind) const noexcept {
+        return variant_slot(kind) && variant != contracts::AnimalVariant::temperate;
+    }
+    [[nodiscard]] bool valid_variant(EntityKind kind) const noexcept {
+        return variant <= contracts::AnimalVariant::cold && (!hatched || chicken_offspring(kind)) &&
+               (variant == contracts::AnimalVariant::temperate || kind == EntityKind::chicken ||
+                kind == EntityKind::cow || kind == EntityKind::pig);
     }
     [[nodiscard]] bool valid_snow_contact(EntityKind kind, contracts::Vec3 velocity) const noexcept {
         if (!snow_contact) return true;
@@ -517,10 +566,13 @@ struct EntityFields {
     std::optional<contracts::PlayerKey> item_owner{};
     std::optional<PlayerArrow> player_arrow{};
     std::vector<effects::Effect> animal_effects{};
+    // Uninjured livestock and endermites have no arrow-effect slot.
+    std::vector<effects::Effect> splash_effects{};
     AnimalFractions animal_fractions{};
     std::optional<SnowballThrow> player_snowball{};
     std::optional<SnowballThrow> player_egg{};
     std::optional<SnowballThrow> player_bottle{};
+    std::optional<SnowballThrow> player_splash{};
     std::optional<SnowballThrow> player_pearl{};
     std::uint8_t pearl_ticket_delay{};
     std::optional<EndermitePayload> endermite{};
@@ -556,6 +608,8 @@ struct Entity : EntityHeader {
     const EggPayload& egg() const { return std::get<EggPayload>(payload_); }
     ExperienceBottlePayload& experience_bottle() { return std::get<ExperienceBottlePayload>(payload_); }
     const ExperienceBottlePayload& experience_bottle() const { return std::get<ExperienceBottlePayload>(payload_); }
+    SplashPayload& splash() { return std::get<SplashPayload>(payload_); }
+    const SplashPayload& splash() const { return std::get<SplashPayload>(payload_); }
     EnderPearlPayload& ender_pearl() { return std::get<EnderPearlPayload>(payload_); }
     const EnderPearlPayload& ender_pearl() const { return std::get<EnderPearlPayload>(payload_); }
     EndermitePayload& endermite() { return std::get<EndermitePayload>(payload_); }
@@ -568,6 +622,7 @@ struct Entity : EntityHeader {
     const AnimalPayload& animal() const;
     [[nodiscard]] const std::vector<effects::Effect>& animal_effects() const noexcept;
     [[nodiscard]] bool set_animal_effects(std::vector<effects::Effect>);
+    [[nodiscard]] bool set_splash_effects(std::vector<effects::Effect>);
     [[nodiscard]] AnimalFractions animal_fractions() const noexcept;
     [[nodiscard]] float animal_health() const noexcept;
     [[nodiscard]] float animal_last_hit() const noexcept;
@@ -585,13 +640,20 @@ struct Entity : EntityHeader {
         if (animal_fractions().present() && rules != contracts::portal_rules) return false;
         if (!animal_effects().empty() && rules != contracts::portal_rules) return false;
         if (kind == EntityKind::arrow && matches_kind() && arrow().shot && rules != contracts::portal_rules) return false;
+        if (kind == EntityKind::endermite)
+            return rules == contracts::portal_rules && seeded && matches_kind();
         if (kind == EntityKind::ender_pearl)
             return rules == contracts::portal_rules && seeded && matches_kind() && ender_pearl().thrown.has_value();
+        if (kind == EntityKind::splash)
+            return rules == contracts::portal_rules && seeded && matches_kind() && splash().thrown.has_value();
         if (kind == EntityKind::experience_bottle)
             return rules == contracts::portal_rules && seeded && matches_kind() && experience_bottle().thrown.has_value();
         if (kind == EntityKind::egg)
             return rules == contracts::portal_rules && seeded && matches_kind() && egg().thrown.has_value();
         if (kind == EntityKind::snowball && matches_kind() && snowball().thrown && rules != contracts::portal_rules) return false;
+        if (matches_kind() && animal_species(kind) && rules != contracts::portal_rules &&
+            (animal().player_credit || animal().timers.arrow_fire))
+            return false;
         if (matches_kind() && animal_species(kind) && animal().snow_contact && rules != contracts::portal_rules)
             return false;
         if (matches_kind() && animal_species(kind) && animal().fixed_wound() && rules != contracts::portal_rules)
@@ -621,15 +683,16 @@ struct Entity : EntityHeader {
     }
     [[nodiscard]] bool supports_endermite(const contracts::VersionBundle&) const noexcept;
     [[nodiscard]] bool supports_pearl(const contracts::VersionBundle&) const noexcept;
+    [[nodiscard]] bool supports_splash(const contracts::VersionBundle&) const noexcept;
     [[nodiscard]] bool supports_bottle(const contracts::VersionBundle&) const noexcept;
     [[nodiscard]] bool supports_egg(const contracts::VersionBundle&) const noexcept;
-    [[nodiscard]] bool supports_chicken(const contracts::VersionBundle& bundle) const noexcept {
-        if (kind != EntityKind::chicken) return true;
-        if (!matches_kind()) return false;
-        if (!animal().chicken_data()) return true;
-        return bundle.rules && bundle.rules->id == contracts::portal_rules && animal().valid_chicken_data(kind) &&
+    [[nodiscard]] bool supports_animal_variant(const contracts::VersionBundle& bundle) const noexcept {
+        if (!animal_species(kind)) return true;
+        if (!matches_kind() || !animal().valid_variant(kind)) return false;
+        if (animal().variant == contracts::AnimalVariant::temperate && !animal().hatched) return true;
+        return bundle.rules && bundle.rules->id == contracts::portal_rules &&
                (bundle.protocol == 772 || (bundle.protocol == 769 &&
-                                           animal().chicken_variant == ChickenVariant::temperate));
+                                           animal().variant == contracts::AnimalVariant::temperate));
     }
     [[nodiscard]] bool supports_item_origin(const contracts::VersionBundle& bundle) const noexcept {
         if (gravity_free_item())
@@ -652,7 +715,7 @@ private:
     // share a timer schema. Retagging a payload cannot change its species.
     std::variant<ItemPayload, FallingPayload, TntPayload, ArrowPayload, SnowballPayload, MinecartPayload,
                  BoatPayload, OrbPayload, AnimalPayload, AnimalPayload, AnimalPayload, AnimalPayload, EggPayload,
-                 ExperienceBottlePayload, EnderPearlPayload, EndermitePayload> payload_;
+                 ExperienceBottlePayload, EnderPearlPayload, EndermitePayload, SplashPayload> payload_;
     void keep_animal_extra(AnimalFractions, std::vector<effects::Effect>);
     struct Extra;
     std::shared_ptr<const Extra> extra_; // retained item data, legacy fields or active effects
@@ -1034,6 +1097,8 @@ struct LevelDump {
         Tick saved_at{};
         Tick resumes{};
         ColumnBiomes biomes{};
+        // Nonnegative Anvil InhabitedTime, independent of the save clock.
+        std::int64_t inhabited_time{};
         bool operator==(const Chunk&) const = default;
     };
     struct PendingTick {
@@ -1096,6 +1161,7 @@ struct WorldDump {
     std::vector<MapData> maps; // ascending id
     ScoreSnapshot scores{}; // Global, independent of column residency.
     BossSnapshot bossbars{};
+    StorageSnapshot command_storage{};
     // Unset in histories that have never selected a default. Personal modes
     // stay with the player and are not derived from this field on restore.
     std::optional<std::uint8_t> default_game_mode{};

@@ -69,7 +69,7 @@ bool valid_record(const LevelDump::Chunk& c, contracts::Tick now) {
 }
 
 // A feature-aware generation may keep the actual distance of a
-// nonpersistent, dry leaf. No other leaf property or species may change.
+// nonpersistent leaf. Its species and original water content must match.
 bool same_leaf(BlockState generated, std::uint32_t value) {
     namespace registry = gameplay::registry;
     const auto observed = BlockState::decode(value);
@@ -79,9 +79,17 @@ bool same_leaf(BlockState generated, std::uint32_t value) {
     if (!block || registry::block_of(observed->registry_state()) != block) return false;
     const auto name = registry::game_name(*block);
     if (name != "oak_leaves" && name != "birch_leaves") return false;
-    for (const auto& [key, field] : registry::properties(observed->registry_state()))
-        if (key != "distance" && field != "false") return false;
-    return true;
+    const auto expected = registry::properties(generated.registry_state());
+    auto actual = registry::properties(observed->registry_state());
+    for (auto& [key, field] : actual) {
+        if (key == "persistent" && field != "false") return false;
+        if (key == "distance") {
+            const auto distance = std::ranges::find(expected, key, &registry::Property::first);
+            if (distance == expected.end()) return false;
+            field = distance->second;
+        }
+    }
+    return expected == actual;
 }
 
 // Keep the queues bounded independently of the much larger upper bound
@@ -103,26 +111,44 @@ bool leaf_tick(const LevelDump::PendingTick& job, BlockState state, std::uint32_
     return name == "oak_log" || name == "birch_log";
 }
 
-bool leaf_ticks(const LevelDump& column, int base, std::uint32_t covered) {
+// Preserve the original target even when tree placement displaced a
+// source. Verify both the original water and the exact replacement.
+// A waterlogged leaf uses its own block type for the water update.
+bool overlay_tick(const LevelDump::PendingTick& job, BlockState state, std::uint32_t covered, const gameplay::Terrain* spatial) {
+    if (job.list != contracts::TickList::fluid) return leaf_tick(job, state, covered);
+    if (!spatial || job.tick.registry_target) return false;
+    if (job.tick.block == gameplay::BlockType::water) {
+        if (state == gameplay::blocks::water_source()) return true;
+        try {
+            return spatial->displaced_water(job.tick.pos, state);
+        } catch (const std::logic_error&) {
+            return false;
+        }
+    }
+    return job.tick.block == gameplay::BlockType::other &&
+           (gameplay::is_lava_source(state) || (gameplay::waterlogged_block(state) && same_leaf(state, state.raw())));
+}
+
+bool overlay_ticks(const LevelDump& column, int base, std::uint32_t covered, const gameplay::Terrain* spatial) {
     for (const auto& job : column.ticks) {
         if (job.tick.pos.y < base) return false;
         const auto found = std::ranges::lower_bound(column.blocks, job.tick.pos, {}, &LeafCells::value_type::first);
         if (found == column.blocks.end() || found->first != job.tick.pos) return false;
         const auto state = BlockState::decode(found->second);
-        if (!state || !leaf_tick(job, *state, covered)) return false;
+        if (!state || !overlay_tick(job, *state, covered, spatial)) return false;
     }
     return true;
 }
 
 bool add_leaves(LeafOverlay* leaves, const LevelDump& column, int base,
                 const LeafCells& changed, const std::vector<contracts::BlockPos>& missing,
-                std::uint32_t covered = 0) {
+                std::uint32_t covered = 0, const gameplay::Terrain* spatial = nullptr) {
     const bool pending = !column.ticks.empty();
     // Only commit the overlay after the entire column has matched.
     if (pending || !changed.empty() || !missing.empty()) {
         if (!leaves || leaves->blocks.size() > max_leaf_entries || changed.size() > max_leaf_entries - leaves->blocks.size() ||
             leaves->missing.size() > max_leaf_entries || missing.size() > max_leaf_entries - leaves->missing.size() ||
-            !leaf_ticks(column, base, covered)) return false;
+            !overlay_ticks(column, base, covered, spatial)) return false;
         leaves->settled |= !pending;
         leaves->missing.insert(leaves->missing.end(), missing.begin(), missing.end());
         leaves->blocks.insert(leaves->blocks.end(), changed.begin(), changed.end());
@@ -134,12 +160,13 @@ bool add_leaves(LeafOverlay* leaves, const LevelDump& column, int base,
 // A sparse checkpoint in the generation header is only an overlay.
 // Its ticks cannot target a file-backed column or an ungenerated cell.
 Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafOverlay& overlay,
-                      std::uint32_t covered = 0) {
+                      std::uint32_t covered = 0, const gameplay::Terrain* spatial = nullptr) {
     if ((!overlay.settled && overlay.ticks.empty()) || overlay.ticks.size() > max_leaf_entries ||
         overlay.blocks.size() > max_leaf_entries || overlay.missing.size() > max_leaf_entries)
         return std::unexpected("invalid leaf overlay size");
     struct Change {
-        const LevelDump::PendingTick* job{};
+        const LevelDump::PendingTick* block{};
+        const LevelDump::PendingTick* fluid{};
         std::uint32_t raw{};
         bool missing{};
     };
@@ -147,7 +174,12 @@ Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafO
     std::set<contracts::ChunkPos> owners;
     for (const auto& job : overlay.ticks) {
         const auto pos = job.tick.pos;
-        if (!pending.emplace(pos, Change{&job}).second) return std::unexpected("duplicate leaf update");
+        // Waterlogged foliage can have a distance update and a water
+        // update at the same time. Each list owns its own position key.
+        auto& change = pending[pos];
+        auto& slot = job.list == contracts::TickList::fluid ? change.fluid : change.block;
+        if (slot) return std::unexpected("duplicate leaf update");
+        slot = &job;
         owners.insert(contracts::chunk_of(pos));
     }
     // The version identifies whether any change lies outside the set
@@ -162,7 +194,7 @@ Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafO
     }
     for (const auto& pos : overlay.missing) {
         settled |= !owners.contains(contracts::chunk_of(pos));
-        if (!pending.emplace(pos, Change{nullptr, 0, true}).second)
+        if (!pending.emplace(pos, Change{nullptr, nullptr, 0, true}).second)
             return std::unexpected("invalid or conflicting leaf removal");
     }
     if (settled != overlay.settled) return std::unexpected("leaf overlay disagrees with scheduled columns");
@@ -171,9 +203,11 @@ Status restore_leaves(LevelDump& level, std::size_t first, int base, const LeafO
         if (pos.y < base) continue;
         const auto at = pending.find(pos);
         if (at == pending.end()) continue;
-        const auto [job, saved, missing] = at->second;
+        const auto [block, fluid, saved, missing] = at->second;
         const auto generated = BlockState::decode(raw);
-        if (!generated || (missing && !same_leaf(*generated, raw)) || (job && !leaf_tick(*job, *generated, covered)) ||
+        if (!generated || (missing && !same_leaf(*generated, raw)) ||
+            (block && !overlay_tick(*block, *generated, covered, spatial)) ||
+            (fluid && !overlay_tick(*fluid, *generated, covered, spatial)) ||
             (saved && (raw == saved || !same_leaf(*generated, saved))))
             return std::unexpected("leaf overlay disagrees with generated canopy");
         if (saved || missing) raw = saved;
@@ -613,7 +647,8 @@ bool FlatRows::fits(std::size_t count) const {
 }
 
 bool FlatRows::valid_empty(const LevelDump::Chunk& chunk, contracts::Tick now) {
-    return !chunk.biomes && valid_record(chunk, now);
+    // The inline lifecycle record carries the complete inhabited time.
+    return !chunk.biomes && chunk.inhabited_time >= 0 && valid_record(chunk, now);
 }
 
 bool FlatRows::ordered(const LevelDump& level) const {
@@ -631,15 +666,18 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
     if (column.dimension != DimensionId::overworld || column.chunks.size() != 1 || !valid_record(column.chunks.front(), now_) ||
         !fits(count) || !column.block_entities.empty() || !column.entities.empty() ||
         !column.turn_offs.empty()) return false;
-    // A generator proof covers only the configured biome source. Even a
-    // biome-only edit owns its column until the override is removed.
-    if (column.chunks.front().biomes) return false;
+    // Inhabited time stays in the column record. A custom biome field
+    // still needs a full column.
+    const auto& record = column.chunks.front();
+    if (record.biomes || record.inhabited_time < 0) return false;
     const bool pending = !column.ticks.empty();
     const bool wooded = terrain_ && terrain_->has_trees();
-    if (pending && (!leaves || (!grove_ && tree_.empty() && !wooded) ||
+    if (pending && (!leaves || (!grove_ && tree_.empty() && !terrain_) ||
                     leaves->ticks.size() > max_leaf_entries ||
                     column.ticks.size() > max_leaf_entries - leaves->ticks.size())) return false;
     if (terrain_) {
+        if (!wooded && std::ranges::any_of(column.ticks, [](const auto& e) { return e.list != contracts::TickList::fluid; }))
+            return false;
         const auto pos = column.chunks.front().pos;
         auto current = column.blocks.begin();
         try {
@@ -666,7 +704,7 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
             // Authenticate the entire original field, even the cells
             // replaced or removed by the observed leaf data.
             if (digest) *digest = spatial_digest(*terrain_, cells, pos);
-            if (!add_leaves(leaves, column, min_y_, changed, missing, terrain_->covered_leaf_target())) return false;
+            if (!add_leaves(leaves, column, min_y_, changed, missing, terrain_->covered_leaf_target(), terrain_.get())) return false;
             return true;
         } catch (const std::logic_error&) {
             // An invalid sample is never proof that a column is pristine.
@@ -732,14 +770,17 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
 
 Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& records, ColumnIndex& owners,
                          const LeafOverlay* leaves) const {
-    if (leaves && !grove_ && tree_.empty() && (!terrain_ || !terrain_->has_trees()))
-        return std::unexpected("leaf updates require a tree profile");
+    if (leaves && !grove_ && tree_.empty() && (!terrain_ || !terrain_->has_trees())) {
+        if (!terrain_ || !leaves->blocks.empty() || !leaves->missing.empty() ||
+            std::ranges::any_of(leaves->ticks, [](const auto& e) { return e.list != contracts::TickList::fluid; }))
+            return std::unexpected("leaf updates require a tree profile");
+    }
     const auto first = level.blocks.size();
     if (level.dimension != DimensionId::overworld || records.empty() || !fits(records.size()))
         return std::unexpected("invalid flat column count");
     std::optional<contracts::ChunkPos> previous;
     for (const auto& record : records) {
-        if (record.biomes || !valid_record(record, now_) || (previous && *previous >= record.pos))
+        if (record.biomes || record.inhabited_time < 0 || !valid_record(record, now_) || (previous && *previous >= record.pos))
             return std::unexpected("invalid or unsorted flat column");
         // Reserve ownership for checking waiting entities. No external
         // reference is borrowed or retained for an inline record.
@@ -766,7 +807,7 @@ Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& 
                 return std::unexpected("invalid regenerated spatial column");
             }
         }
-        if (leaves) return restore_leaves(level, first, min_y_, *leaves, terrain_->covered_leaf_target());
+        if (leaves) return restore_leaves(level, first, min_y_, *leaves, terrain_->covered_leaf_target(), terrain_.get());
         return {};
     }
     if (platform_) {

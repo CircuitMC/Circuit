@@ -82,9 +82,9 @@ struct PlayerAvatar {
 
 enum class Harm : std::uint8_t {
     fall, void_, starve, kill, magic, wither, in_fire, soul_fire, on_fire, lava, hot_floor, drown, in_wall, cactus, freeze,
-    sweet_berry_bush, player_attack, thorns, bad_respawn_point, arrow, ender_pearl
+    sweet_berry_bush, player_attack, thorns, bad_respawn_point, arrow, ender_pearl, mob_attack
 };
-inline constexpr std::uint8_t harm_count = 21;
+inline constexpr std::uint8_t harm_count = 22;
 
 namespace living {
 

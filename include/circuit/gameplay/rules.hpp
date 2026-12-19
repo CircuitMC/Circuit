@@ -17,10 +17,9 @@ namespace circuit::gameplay {
 class AvatarPoses;
 
 // Reject inactive inputs before allocating identities or advancing the clock.
-[[nodiscard]] inline bool executable_inputs(const std::vector<contracts::Command>& inputs, std::string_view rules) noexcept {
-    return std::ranges::all_of(inputs, [rules](const auto& command) {
-        return contracts::supports_extension(command, rules);
-    });
+[[nodiscard]] inline bool executable_inputs(const std::vector<contracts::Command>& inputs,
+                                            std::string_view rules, std::string_view bundle_id = {}) noexcept {
+    return contracts::supports_extensions(inputs, rules, bundle_id);
 }
 
 // Applies one non-ticket command and records command_applied or

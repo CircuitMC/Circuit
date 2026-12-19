@@ -9,6 +9,8 @@ namespace circuit::contracts {
 // Tag 59 creates a stationary, persistent animal with NoAI and
 // NoGravity. Keep this separate from the legacy free-form summon intent.
 enum class AnimalSpecies : std::uint8_t { chicken = 1, cow = 2, sheep = 3, pig = 4 };
+// Stable state values, independent of client registry order.
+enum class AnimalVariant : std::uint8_t { temperate, warm, cold };
 
 struct SpawnAnimal {
     AnimalSpecies species{};
@@ -31,6 +33,11 @@ struct SpawnAnimal {
     // Tag 90 carries a nonwhite sheep and its explicit movement profile.
     // Zero retains the original tags and payloads.
     std::uint8_t wool_color{};
+    // Tag 96 carries a nondefault variant and its movement profile.
+    AnimalVariant variant{};
+    // Tag 98 carries only species and position. World rules determine
+    // the mobile profile, variant, and initial chicken egg timer.
+    bool natural{};
     bool operator==(const SpawnAnimal&) const = default;
 };
 

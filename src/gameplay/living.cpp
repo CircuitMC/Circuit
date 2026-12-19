@@ -44,6 +44,7 @@ constexpr DamageType types[] = {
     {{}, true, true, false},             // bad respawn point
     {{}, true, true, false},             // arrow
     {"fallDamage", false, true, false},   // ender pearl
+    {{}, true, true, false},             // mob attack
 };
 static_assert(std::size(types) == harm_count);
 

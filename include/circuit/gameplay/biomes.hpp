@@ -13,6 +13,10 @@
 
 namespace circuit::gameplay {
 
+// An older world resolves all equal-distance climate samples in declaration
+// order. A column-local preference must never leak across chunk boundaries.
+enum class ClimateTies : std::uint8_t { declaration, column };
+
 // Immutable overworld biome source. Entries are local palette indices, not
 // network identifiers. One cell covers 4 by 4 by 4 blocks. Each section
 // holds 64 cells in Y, Z, X order, from the bottom of the column upwards.
@@ -24,10 +28,12 @@ public:
 
     // The caller resolves every name against the selected release.
     [[nodiscard]] static std::expected<Handle, std::string> create(
-        const contracts::VersionBundle& bundle, std::uint64_t seed, std::span<const std::string> names, Sample sample);
+        const contracts::VersionBundle& bundle, std::uint64_t seed, std::span<const std::string> names, Sample sample,
+        ClimateTies ties = ClimateTies::declaration);
     [[nodiscard]] bool matches(const contracts::VersionBundle& bundle, std::uint64_t seed) const noexcept;
     [[nodiscard]] std::span<const std::string> palette() const noexcept { return names_; }
     [[nodiscard]] std::string_view release() const noexcept { return version_; }
+    [[nodiscard]] ClimateTies climate_ties() const noexcept { return ties_; }
     [[nodiscard]] Cells column(contracts::ChunkPos pos) const;
 
 private:
@@ -37,6 +43,7 @@ private:
     contracts::WorldShape shape_{};
     std::vector<std::string> names_;
     Sample sample_;
+    ClimateTies ties_{};
 };
 
 // An imported column may differ from the configured source. Share its

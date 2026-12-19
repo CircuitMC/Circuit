@@ -24,8 +24,12 @@ using gameplay::LevelDump;
 constexpr std::string_view generation_magic = "CIRCGEN";
 constexpr std::uint8_t original = 1, with_awaiting = 2, with_leaves = 8, with_settled_leaves = 10;
 constexpr std::uint8_t with_spatial_leaves = 11, with_empty_dimensions = 12;
+constexpr std::uint8_t with_spatial_fluids = 13;
+bool spatial_overlay(std::uint8_t version) {
+    return version == with_spatial_leaves || version == with_spatial_fluids;
+}
 bool leaf_generation(std::uint8_t version) {
-    return version == with_leaves || version == with_settled_leaves || version == with_spatial_leaves;
+    return version == with_leaves || version == with_settled_leaves || spatial_overlay(version);
 }
 bool shared_generation(std::uint8_t version) {
     if (leaf_generation(version)) return true;
@@ -265,7 +269,8 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
     }
     if (auto ok = writes.flush(); !ok) return std::unexpected(ok.error());
     if (result.leaves.settled || !result.leaves.ticks.empty()) {
-        if (!result.digests.empty()) result.version = with_spatial_leaves;
+        if (!result.digests.empty())
+            result.version = result.leaves.has_fluids() ? with_spatial_fluids : with_spatial_leaves;
         else result.version = result.leaves.settled ? with_settled_leaves : with_leaves;
         auto& level = c.state.level(contracts::DimensionId::overworld);
         level.blocks.swap(result.leaves.blocks);
@@ -299,7 +304,7 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
         w.u8(files->version).varint(static_cast<std::int32_t>(files->empty_columns));
     if (leaf_generation(files->version)) {
         w.u8(static_cast<std::uint8_t>(files->rows->kind()));
-        if (files->version == with_spatial_leaves) w.u8(files->leaves.settled ? 1 : 0);
+        if (spatial_overlay(files->version)) w.u8(files->leaves.settled ? 1 : 0);
         w.varint(static_cast<std::int32_t>(files->leaves.missing.size()));
         for (const auto& pos : files->leaves.missing) w.i32(pos.x).i32(pos.y).i32(pos.z);
     }
@@ -350,9 +355,9 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     auto result = decode_header(*header, {}, false, &unsupported);
     if (!result) return std::unexpected(result.error());
     unsupported = empty_dimensions || shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets ||
-                  layout.scoreboard || layout.bossbars || layout.mobile_cows || layout.boss_order ||
-                  layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.animal_injuries || layout.column_biomes ||
-                  layout.walking_injuries || layout.avatar_travel || layout.walking_flock || layout.pigs || layout.food_follow || layout.player_spawn || layout.sheared || layout.grazing || layout.player_sleep || layout.landing || layout.wild || layout.spawners || layout.adventure || layout.default_mode || layout.player_arrows || layout.arrow_injuries || layout.arrow_fire || layout.arrow_ammo || layout.fixed_wounds || layout.animal_effects || layout.item_owners || layout.animal_fractions || layout.wool_colors || layout.snowballs || layout.snow_contact || layout.eggs || layout.chicken_data || layout.animal_levels || layout.bottles || layout.pearls || layout.saved_pearls || layout.endermites;
+                  layout.scoreboard || layout.bossbars || layout.mobile_cows || layout.boss_order || layout.command_storage ||
+                  layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.animal_injuries || layout.column_biomes || layout.inhabited_time || layout.player_credit || layout.creature_fire ||
+                  layout.walking_injuries || layout.avatar_travel || layout.walking_flock || layout.pigs || layout.food_follow || layout.player_spawn || layout.sheared || layout.grazing || layout.player_sleep || layout.landing || layout.wild || layout.spawners || layout.adventure || layout.default_mode || layout.player_arrows || layout.arrow_injuries || layout.arrow_fire || layout.arrow_ammo || layout.fixed_wounds || layout.animal_effects || layout.item_owners || layout.animal_fractions || layout.wool_colors || layout.snowballs || layout.snow_contact || layout.eggs || layout.chicken_data || layout.animal_levels || layout.bottles || layout.pearls || layout.saved_pearls || layout.endermites || layout.farm_variants || layout.splashes || layout.splash_effects;
     auto& state = result->state;
     std::optional<FlatRows> rows;
     std::vector<LevelDump::Chunk> compact;
@@ -362,13 +367,14 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         if (leaf_generation(*version)) {
             const auto inner = r.u8();
             bool settled = *version == with_settled_leaves;
-            const bool spatial = *version == with_spatial_leaves;
+            const bool spatial = spatial_overlay(*version);
+            const bool fluids = *version == with_spatial_fluids;
             if (spatial) {
                 const auto flag = r.u8();
                 if (!flag || *flag > 1) return std::unexpected("invalid spatial leaf flag");
                 settled = *flag != 0;
             }
-            if (!inner || (!settled && !layout.tick_targets) || layout.base != player_format ||
+            if (!inner || (!settled && !fluids && !layout.tick_targets) || layout.base != player_format ||
                 result->rules_id != contracts::portal_rules || !state.entity_namespace)
                 return std::unexpected("missing leaf profile or incompatible checkpoint");
             kind = static_cast<FlatRows::Kind>(*inner);
@@ -382,6 +388,8 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
             canopy->settled = settled;
             canopy->blocks.swap(level.blocks);
             canopy->ticks.swap(level.ticks);
+            if (canopy->has_fluids() != fluids)
+                return std::unexpected("fluid tick queue disagrees with generation");
             const auto gaps = r.length(LeafOverlay::limit, 12);
             if (!gaps) return std::unexpected("invalid leaf removal count");
             canopy->missing.reserve(*gaps);

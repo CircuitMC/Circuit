@@ -5,6 +5,7 @@
 #include <circuit/contracts/trace.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/bossbar.hpp>
+#include <circuit/gameplay/command_storage.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -17,6 +18,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -65,6 +67,8 @@ struct EngineOptions {
     // Experimental natural animal spawning in fixed plains worlds.
     // The server must persist this choice and restore it before replay.
     bool native_plains_habitat{};
+    // Selected flat world setting, also used when replaying a summon.
+    std::string flat_biome{"minecraft:plains"};
 };
 
 // Small, owned projection of the last completed tick for client updates.
@@ -173,6 +177,13 @@ struct BossUpdate {
     bool operator==(const BossUpdate&) const = default;
 };
 
+struct StorageUpdate {
+    std::uint64_t admission;
+    contracts::CommandStorage command;
+    gameplay::StorageResult result;
+    bool operator==(const StorageUpdate&) const = default;
+};
+
 struct CommandPrefix {
     contracts::Tick target;
     std::uint64_t first_root;
@@ -180,6 +191,7 @@ struct CommandPrefix {
     std::vector<CommandSlot> slots; // unique, ordered by player and slot
     std::vector<ScoreUpdate> scores{};
     std::vector<BossUpdate> bossbars{};
+    std::vector<StorageUpdate> command_storage{};
     bool operator==(const CommandPrefix&) const = default;
 };
 
@@ -229,6 +241,8 @@ public:
     [[nodiscard]] virtual std::span<const ScoreUpdate> score_updates() const { return {}; }
     [[nodiscard]] virtual gameplay::BossSnapshot boss_snapshot() const { return {}; }
     [[nodiscard]] virtual std::span<const BossUpdate> boss_updates() const { return {}; }
+    [[nodiscard]] virtual gameplay::StorageSnapshot storage_snapshot() const { return {}; }
+    [[nodiscard]] virtual std::span<const StorageUpdate> storage_updates() const { return {}; }
     // A missing map returns nullptr. The pointer is valid until the next
     // advance or the destruction of this engine.
     [[nodiscard]] virtual const gameplay::MapData* map(std::int32_t id) const = 0;

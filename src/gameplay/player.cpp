@@ -22,7 +22,7 @@ std::string_view damage_type(Harm harm) noexcept {
         "minecraft:magic", "minecraft:wither", "minecraft:in_fire", "minecraft:in_fire", "minecraft:on_fire",
         "minecraft:lava", "minecraft:hot_floor", "minecraft:drown", "minecraft:in_wall", "minecraft:cactus",
         "minecraft:freeze", "minecraft:sweet_berry_bush", "minecraft:player_attack", "minecraft:thorns",
-        "minecraft:bad_respawn_point", "minecraft:arrow", "minecraft:ender_pearl"};
+        "minecraft:bad_respawn_point", "minecraft:arrow", "minecraft:ender_pearl", "minecraft:mob_attack"};
     static_assert(std::size(names) == harm_count);
     const auto index = static_cast<unsigned>(harm);
     return index < harm_count ? names[index] : std::string_view{};

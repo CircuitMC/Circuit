@@ -14,10 +14,29 @@
 #include <vector>
 
 // Checkpoint files: the canonical state of an engine between ticks, with the
-// identity needed to continue it. Read formats 1 to 107. Write base 53, 54
+// identity needed to continue it. Read formats 1 to 115. Write base 53, 54
 // or 55. A stored biome palette requires 75 and v15. Its sorted
 // keys precede the quart indices in each chunk. Zero keys mean use
 // the configured source and one key needs no indices.
+// Creature fire (115, v15) adds a two-byte counter after player
+// credit for a long burn or fire on an uninjured farm animal.
+// Markers 92 and 109 retain the old short clocks.
+// Player kill credit (114, v15) adds one byte per farm animal and
+// endermite only if some live body has 1 to 100 ticks remaining.
+// Inhabited time (113, v15) adds a nonnegative VarLong after each
+// chunk's reload clocks only when some chunk has a nonzero value.
+// Splash effects (112, v15) follow the other entity fields for
+// endermites and uninjured livestock. Injured livestock keep their
+// original effect slot. A potion in flight is independent.
+// Player splash potions (111) require base 55 and v15. After the
+// saved stream, keep flags, owner UUID, yaw, pitch and the full
+// single-item stack, even for a bottle without custom components.
+// Farm animal variants (110) require 58 on 1.21.8 and v15. Born
+// chickens keep their original marker 102 representation.
+// Endermite activity (109) requires 107. Each such entity in the
+// marked level or column adds a target, last impact, pursuit clocks and arrow fire.
+// Nonempty command storage (108, v15) follows global boss bars in
+// the world header. Each sorted id has one nameless NBT compound.
 // Endermites (107, v15) require 55. The lifetime, body and head
 // angles and injury history belong to the entity's column.
 // Offline player pearls (106, v15) add a list after each avatar

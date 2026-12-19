@@ -110,3 +110,11 @@ CIRCUIT_TEST("the animal impact prefix distinguishes delayed damage sources from
                 !valid_source(kind, flags | instant_damage), "no potion bits on other hits");
     require(!valid_source(TraceKind::animal_arrow_hurt, flags), "a direct shot needs its shooter first");
 }
+
+CIRCUIT_TEST("endermite projectile contacts have a stable name and a full victim identity") {
+    static_assert(static_cast<unsigned>(TraceKind::endermite_projectile_hurt) == 77);
+    const TraceRecord hit{{23, Phase::entities, 13, 9}, TraceKind::endermite_projectile_hurt,
+                          {1, -60, 4}, 4294967297ULL, 8, 8};
+    require(describe(hit) == "t=23 entities root=13 seq=9 endermite_projectile_hurt pos=(1,-60,4) a=4294967297 b=8 c=8",
+            "a zero-damage projectile still connects");
+}

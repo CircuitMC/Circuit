@@ -920,9 +920,14 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
          [](const Entity& a, const Entity& b) { return a.experience_bottle() == b.experience_bottle(); }},
         {EntityKind::ender_pearl, "minecraft:ender_pearl", 1, item_size, item_size, detail::run_throwable,
          [](const Entity& a, const Entity& b) { return a.ender_pearl() == b.ender_pearl(); }},
-        {EntityKind::endermite, "minecraft:endermite", 1, .4f, .3f,
+        {EntityKind::endermite, "minecraft:endermite", 2, .4f, .3f,
          [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive endermite"); },
-         [](const Entity& a, const Entity& b) { return a.endermite() == b.endermite(); }},
+         [](const Entity& a, const Entity& b) {
+             return a.endermite() == b.endermite() && a.animal_effects() == b.animal_effects();
+         }},
+        {EntityKind::splash, "minecraft:splash_potion", 1, item_size, item_size,
+         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive player splash potion"); },
+         [](const Entity& a, const Entity& b) { return a.splash() == b.splash(); }},
     };
     static_assert(std::size(descriptors) == entity_kind_count - 1);
     const auto id = static_cast<unsigned>(k);

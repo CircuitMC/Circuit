@@ -65,6 +65,14 @@ constexpr std::int32_t bottle_format = 104;
 constexpr std::int32_t pearl_format = 105;
 constexpr std::int32_t saved_pearls_format = 106;
 constexpr std::int32_t endermite_format = 107;
+constexpr std::int32_t command_storage_format = 108;
+constexpr std::int32_t endermite_activity_format = 109;
+constexpr std::int32_t farm_variant_format = 110;
+constexpr std::int32_t splash_format = 111;
+constexpr std::int32_t splash_effect_format = 112;
+constexpr std::int32_t inhabited_time_format = 113;
+constexpr std::int32_t player_credit_format = 114;
+constexpr std::int32_t creature_fire_format = 115;
 
 // Version gates use the base beneath the optional markers.
 // Migration proofs must match the outermost version.
@@ -122,12 +130,28 @@ struct CheckpointFormat {
     bool pearls{};
     bool saved_pearls{};
     bool endermites{};
+    bool command_storage{};
+    bool endermite_activity{};
+    bool farm_variants{};
+    bool splashes{};
+    bool splash_effects{};
+    bool inhabited_time{};
+    bool player_credit{};
+    bool creature_fire{};
     [[nodiscard]] bool extended() const {
         return rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding
             || item_portals || cow_activity || item_no_gravity || item_return || tick_targets || scoreboard || bossbars || mobile_cows
-            || boss_order || sheep_activity || chicken_activity || nether_items || animal_injuries || column_biomes || walking_injuries || avatar_travel || walking_flock || pigs || food_follow || player_spawn || sheared || grazing || player_sleep || landing || wild || spawners || adventure || default_mode || player_arrows || arrow_injuries || arrow_fire || arrow_ammo || fixed_wounds || animal_effects || item_owners || animal_fractions || wool_colors || snowballs || snow_contact || eggs || chicken_data || animal_levels || bottles || pearls || saved_pearls || endermites;
+            || boss_order || sheep_activity || chicken_activity || nether_items || animal_injuries || column_biomes || walking_injuries || avatar_travel || walking_flock || pigs || food_follow || player_spawn || sheared || grazing || player_sleep || landing || wild || spawners || adventure || default_mode || player_arrows || arrow_injuries || arrow_fire || arrow_ammo || fixed_wounds || animal_effects || item_owners || animal_fractions || wool_colors || snowballs || snow_contact || eggs || chicken_data || animal_levels || bottles || pearls || saved_pearls || endermites || command_storage || endermite_activity || farm_variants || splashes || splash_effects || inhabited_time || player_credit || creature_fire;
     }
     [[nodiscard]] std::int32_t wire() const {
+        if (creature_fire) return creature_fire_format;
+        if (player_credit) return player_credit_format;
+        if (inhabited_time) return inhabited_time_format;
+        if (splash_effects) return splash_effect_format;
+        if (splashes) return splash_format;
+        if (farm_variants) return farm_variant_format;
+        if (endermite_activity) return endermite_activity_format;
+        if (command_storage) return command_storage_format;
         if (endermites) return endermite_format;
         if (saved_pearls) return saved_pearls_format;
         if (pearls) return pearl_format;
@@ -187,6 +211,8 @@ struct CheckpointFormat {
         if (fixed_wounds && (!animals || !arrow_injuries)) return false;
         const bool moving = animal_injuries || walking_injuries || walking_flock || pigs;
         if (animal_levels && !eggs && !chicken_activity) return false;
+        if ((creature_fire || player_credit || splash_effects) && !animals && !endermites) return false;
+        if (farm_variants && !animals) return false;
         if (chicken_data && !chicken_activity) return false;
         if (snow_contact && !animals) return false;
         if (wool_colors && !animals) return false;
@@ -204,7 +230,8 @@ struct CheckpointFormat {
         if (mobile_cows && !cow_activity) return false;
         if ((item_return || nether_items) && !item_portals) return false;
         if ((feeding || cow_activity || sheep_activity || chicken_activity || pigs) && !animals) return false;
-        if (endermites || saved_pearls || pearls || bottles || eggs || snowballs || item_owners || arrow_fire || arrow_injuries || player_arrows || default_mode || adventure || spawners || avatar_travel || column_biomes || animals || summoned_items || pending_hoppers || item_portals || item_no_gravity || tick_targets || scoreboard || bossbars || boss_order)
+        if (endermite_activity && !endermites) return false;
+        if (creature_fire || player_credit || inhabited_time || splashes || command_storage || endermites || saved_pearls || pearls || bottles || eggs || snowballs || item_owners || arrow_fire || arrow_injuries || player_arrows || default_mode || adventure || spawners || avatar_travel || column_biomes || animals || summoned_items || pending_hoppers || item_portals || item_no_gravity || tick_targets || scoreboard || bossbars || boss_order)
             return base == player_format;
         return base >= (extended() ? legacy_format : 1) && base <= player_format;
     }

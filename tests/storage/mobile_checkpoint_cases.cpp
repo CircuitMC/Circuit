@@ -1719,6 +1719,227 @@ CIRCUIT_TEST("snowball impacts use a dedicated clock after the projectile is gon
     }
 }
 
+CIRCUIT_TEST("farm animal variants cannot cross releases in either world log format") {
+    using namespace circuit::contracts;
+    const storage::Path root = "/farm-log";
+    for (auto mode : {storage::WalMode::ordinary, storage::WalMode::prefixes}) {
+        const bool framed = mode == storage::WalMode::prefixes;
+        const auto file = root / storage::segment_name(39, framed ? 2 : 1);
+        for (auto kind : {AnimalSpecies::cow, AnimalSpecies::pig, AnimalSpecies::chicken}) {
+            SpawnAnimal plain{.species = kind, .position = {-2.5, 61, 4.5}};
+            if (kind == AnimalSpecies::chicken) plain.egg_lay_time = 6100;
+            auto cold = plain;
+            cold.position.x = -7.5;
+            cold.variant = AnimalVariant::cold;
+            const TickInput mixed{40, {{1, plain}, {2, cold}}};
+            std::vector<std::byte> marked;
+            for (const char* game : {"java-1.21.8", "java-1.21.4"}) {
+                const bool modern = std::string_view(game) == "java-1.21.8";
+                const auto c = breeding_pair(game, EntityKind::pig);
+                circuit::test::MemoryFilesystem fs;
+                storage::WorldDirectory writer(fs, root, game, c.rules_id, ns, mode);
+                writer.checkpoint_columns(c).value();
+                if (!modern) {
+                    const auto before = fs.operations();
+                    require(!writer.append(mixed, true) && (!framed || !writer.checkpoint_with_prefix(c, mixed)) &&
+                            writer.logging() && writer.last_tick() == 39 && fs.operations() == before,
+                            "no partial append or prefix generation for an unsupported command");
+                }
+                const TickInput accepted{40, {{1, plain}, {2, modern ? cold : plain}}};
+                if (framed) {
+                    writer.checkpoint_with_prefix(c, {40, {{1, plain}}}).value();
+                    const auto before = fs.operations();
+                    if (!modern)
+                        require(!writer.append_prefix({40, {{2, cold}}}) && fs.operations() == before,
+                                "a failed continuation leaves the admission available");
+                    writer.append_prefix({40, {accepted.commands.back()}}).value();
+                    writer.append({40, {}}, true).value();
+                } else {
+                    writer.append(accepted, true).value();
+                }
+                auto disk = fs.crashed();
+                const auto read = storage::WorldDirectory(disk, root, game, c.rules_id, ns, mode).recover().value().value();
+                require(read.checkpoint == c && read.inputs == std::vector<TickInput>{accepted} && read.notes.empty(),
+                        "both log formats recover the exact admitted commands once");
+                if (modern) {
+                    marked = fs.read_file(file).value();
+                } else {
+                    auto older = fs.crashed();
+                    older.write_file(file, marked).value();
+                    storage::WorldDirectory reader(older, root, game, c.rules_id, ns, mode);
+                    const auto result = reader.recover();
+                    require(!result && result.error().contains("unsupported command") && !reader.logging(),
+                            "a complete checksummed record for another release is not an interrupted write");
+                }
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("splash potion effects follow endermites and healthy animals without claiming an injury") {
+    const std::vector<effects::Effect> data{{0, {{2, 80}, {0, 100, true, false, false}}}};
+    for (const char* game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::chicken, EntityKind::sheep,
+                          EntityKind::endermite}) {
+            auto c = breeding_pair(game, kind == EntityKind::endermite ? EntityKind::pig : kind);
+            auto& level = c.state.level(ow);
+            auto& body = level.entities.front();
+            auto& other = level.entities.back();
+            if (kind == EntityKind::endermite) body.set_kind(kind);
+            const auto original = storage::encode_checkpoint(c);
+            const auto old_column = encode_column(level, 55);
+            const auto before = digest(c.state);
+            const auto prior = body;
+            require(!body.set_animal_effects(data) && body.set_splash_effects(data) &&
+                    body != prior && prior.animal_effects().empty() && body.animal_effects() == data,
+                    "an independent effect slot without a wound");
+            auto f = body.fields();
+            require(f.splash_effects == data && f.animal_effects.empty() && !entity_payload_fault(body) &&
+                    digest(c.state) != before, "no arrow metadata required");
+            f.animal_effects = data;
+            auto copy = body;
+            require(!copy.restore_fields(kind, f) && copy == body, "one effect slot per body");
+            auto invalid = data;
+            invalid.push_back(data.front());
+            require(!copy.set_splash_effects(invalid) && copy == body, "invalid stack cannot replace valid effects");
+            const auto layout = saving_format(c).value();
+            require(layout.splash_effects && !layout.animal_effects && !layout.splashes && layout.wire() == 112,
+                    "effect marker independent of flight and injury");
+            const auto bytes = storage::encode_checkpoint(c);
+            const auto column = encode_column(level, 55);
+            require(storage::decode_checkpoint(bytes) == c && decode_column(column, home, 55) == level &&
+                    column.at(11) == std::byte{112}, "whole and independent columns preserve the effect");
+            auto bad = column;
+            bad.erase(bad.begin() + 8, bad.begin() + 12);
+            require(!decode_column(bad, home, 55), "unmarked effects cannot be discarded");
+            bad = old_column;
+            bad.insert(bad.begin() + 8, column.begin() + 8, column.begin() + 12);
+            require(!decode_column(bad, home, 55), "a marker needs complete effect lists");
+            const auto old = other;
+            auto& wound = other.animal();
+            wound.timers.in_love = 0;
+            wound.injury = {2, 10, 0, false, 2};
+            require(other.set_animal_effects(data), "the other animal has an existing wound");
+            const auto mixed = saving_format(c).value();
+            require(mixed.animal_effects && mixed.splash_effects && storage::decode_checkpoint(storage::encode_checkpoint(c)) == c &&
+                    decode_column(encode_column(level, 55), home, 55) == level, "mixed effect slots remain independent");
+            other = old;
+            require(body.set_splash_effects({}) && body == prior && digest(c.state) == before &&
+                    storage::encode_checkpoint(c) == original && encode_column(level, 55) == old_column,
+                    "last expiry returns to the exact prior encoding");
+        }
+    }
+}
+
+CIRCUIT_TEST("farm animal variants have one canonical slot per eligible animal and refuse older releases") {
+    using contracts::AnimalVariant;
+    for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::chicken}) {
+        for (const char* game : {"java-1.21.4", "java-1.21.8"}) {
+            auto c = breeding_pair(game, kind);
+            auto& level = c.state.level(ow);
+            auto& body = level.entities.back();
+            auto& variant = body.animal().variant;
+            const auto prior = storage::encode_checkpoint(c);
+            const auto column = encode_column(level, 55);
+            const auto stamp = digest(c.state);
+            const auto older = saving_format(c).value();
+            for (const auto selected : {AnimalVariant::cold, AnimalVariant::warm}) {
+                variant = selected;
+                const auto current = saving_format(c);
+                if (std::string_view(game) == "java-1.21.4") {
+                    require(!current, "no climate variants in the older release");
+                    continue;
+                }
+                require(current && current->farm_variants && !current->chicken_data && current->wire() == 110 &&
+                        digest(c.state) != stamp, "the climate is part of the accepted state");
+                const auto full = storage::encode_checkpoint(c);
+                const auto restored = storage::decode_checkpoint(full);
+                require(restored == c && storage::encode_checkpoint(*restored) == full && full.at(11) == std::byte{110},
+                        "the checkpoint round trip preserves the variant");
+                bool rejected{};
+                try { (void)encode_header(c, older); } catch (const std::invalid_argument&) { rejected = true; }
+                require(rejected, "old headers cannot drop a variant");
+                const auto row = encode_column(level, 55);
+                const auto ticks = std::ranges::search(row, circuit::protocol::as_bytes("ticks"));
+                require(!ticks.empty() && ticks.begin() - row.begin() >= 2, "end of animal records");
+                const auto at = static_cast<std::size_t>(ticks.begin() - row.begin()) - 2;
+                require(row.at(11) == std::byte{110} && row.size() == column.size() + 6 &&
+                        row.at(at) == static_cast<std::byte>(selected) && decode_column(row, home, 55) == level,
+                        "two slots in the column including one temperate body");
+                for (int raw : {0, 3, 4, 255}) {
+                    auto damaged = row;
+                    damaged.at(at) = static_cast<std::byte>(raw);
+                    require(!decode_column(damaged, home, 55), "redundant or unknown variant");
+                }
+                auto damaged = row;
+                damaged.erase(damaged.begin() + 8, damaged.begin() + 12);
+                require(!decode_column(damaged, home, 55), "unmarked extra bytes");
+                damaged = row;
+                damaged.at(11) = std::byte{102};
+                require(!decode_column(damaged, home, 55), "the chick record cannot stand in for this slot");
+                damaged = row;
+                damaged.erase(damaged.begin() + at);
+                require(!decode_column(damaged, home, 55), "a missing slot cannot default to temperate");
+            }
+            variant = static_cast<AnimalVariant>(3);
+            require(!saving_format(c) && entity_payload_fault(body), "a future variant is invalid before encoding");
+            variant = {};
+            require(storage::encode_checkpoint(c) == prior && encode_column(level, 55) == column && digest(c.state) == stamp,
+                    "default state restores historical bytes and digest");
+        }
+    }
+    auto sheep = breeding_pair("java-1.21.8", EntityKind::sheep);
+    sheep.state.level(ow).entities.front().animal().variant = AnimalVariant::warm;
+    require(!saving_format(sheep), "wool never uses a farm variant");
+}
+
+CIRCUIT_TEST("farm animal variants and hatched colors keep independent 110 and 102 records across generations") {
+    using contracts::AnimalVariant;
+    auto c = breeding_pair("java-1.21.8", EntityKind::chicken);
+    auto& level = c.state.level(ow);
+    auto& parent = level.entities.front().animal();
+    auto& chick = level.entities.back().animal();
+    chick.activity.origin = CowOrigin::born;
+    chick.timers = {-24000, 0, 6800, false};
+    chick.no_gravity = false;
+    chick.hatched = true;
+    chick.variant = AnimalVariant::cold;
+    chick.activity.yaw = -29.5f;
+    const auto legacy = encode_column(level, 55);
+    require(legacy.at(11) == std::byte{102} && decode_column(legacy, home, 55) == level, "the chick alone writes 102");
+    parent.variant = AnimalVariant::warm;
+    auto mixed = encode_column(level, 55);
+    require(mixed.size() == legacy.size() + 5 && mixed.at(11) == std::byte{110} && mixed.at(15) == std::byte{102} &&
+            decode_column(mixed, home, 55) == level && storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+            "only the adult adds one slot in a mixed column");
+    // Compare equal-length records. Adding a slot to the legacy
+    // column also changes the length prefix of its entities field.
+    parent.variant = AnimalVariant::cold;
+    const auto other = encode_column(level, 55);
+    parent.variant = AnimalVariant::warm;
+    const auto mismatch = std::ranges::mismatch(mixed, other);
+    require(mismatch.in1 != mixed.end() && mismatch.in2 != other.end() && mismatch.in1 != mixed.begin() &&
+            *mismatch.in1 == std::byte{1} && *mismatch.in2 == std::byte{2} && mismatch.in1[-1] == std::byte{} &&
+            std::equal(mismatch.in1 + 1, mixed.end(), mismatch.in2 + 1, other.end()),
+            "old marker still writes a zero placeholder on the adult");
+    auto forged = legacy;
+    const auto old_slot = static_cast<std::size_t>(mismatch.in1 - mixed.begin()) - 4 - 1;
+    require(forged.at(old_slot) == std::byte{}, "unmarked adult in the original column");
+    forged.at(old_slot) = std::byte{1};
+    require(!decode_column(forged, home, 55), "cannot smuggle the adult value through a chick slot");
+    const storage::Path root = "/mixed-variants";
+    circuit::test::MemoryFilesystem fs;
+    storage::WorldDirectory world(fs, root, c.bundle_id, c.rules_id, ns);
+    world.checkpoint_columns(c).value();
+    world.append({40, {}}, true).value();
+    auto disk = fs.crashed();
+    const auto saved = storage::WorldDirectory(disk, root, c.bundle_id, c.rules_id, ns).recover().value().value();
+    require(saved.checkpoint == c && saved.inputs == std::vector<contracts::TickInput>{{40, {}}} && saved.notes.empty(),
+            "world and column decode preserve the same species, variant, hatch and heading");
+    parent.variant = {};
+    require(encode_column(level, 55) == legacy, "removing the adult color restores the exact 102 bytes");
+}
+
 CIRCUIT_TEST("hatched chicken heading and variant survive independently of steering and the lay clock") {
     for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
         auto c = breeding_pair(game, EntityKind::chicken);
@@ -1759,7 +1980,7 @@ CIRCUIT_TEST("hatched chicken heading and variant survive independently of steer
         const auto plain = storage::encode_checkpoint(c);
         require(storage::decode_checkpoint(plain) == c, "keep the hatch flag even at zero yaw");
         for (const auto variant : {ChickenVariant::warm, ChickenVariant::cold}) {
-            p.chicken_variant = variant;
+            p.variant = variant;
             require(saving_format(c).has_value() == variant_game, "colored offspring need the newer protocol");
             if (!variant_game) continue;
             const auto bytes = storage::encode_checkpoint(c);
@@ -1769,7 +1990,7 @@ CIRCUIT_TEST("hatched chicken heading and variant survive independently of steer
                     "bred variant has no launch yaw");
             p.hatched = true;
         }
-        p.chicken_variant = ChickenVariant::temperate;
+        p.variant = ChickenVariant::temperate;
         p.timers.age = 0;
         p.activity.origin = CowOrigin::flock_born;
         p.activity.yaw = 347.25f;
@@ -1857,4 +2078,143 @@ CIRCUIT_TEST("eggs and chicken descendants require their actual host in checkpoi
         require(!saving_format(c), "old rules cannot adopt new records");
     }
 }
+
+CIRCUIT_TEST("player kill credit preserves its own clock in checkpoints and mixed creature columns") {
+    for (const char* game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::chicken, EntityKind::sheep,
+                          EntityKind::endermite}) {
+            const bool mite = kind == EntityKind::endermite;
+            auto c = breeding_pair(game, mite ? EntityKind::pig : kind);
+            auto& level = c.state.level(ow);
+            auto& body = level.entities.front();
+            if (mite) body.set_kind(kind);
+            const auto prior = body;
+            const auto original = storage::encode_checkpoint(c);
+            const auto old_column = encode_column(level, 55);
+            const auto before = digest(c.state);
+            auto& timer = mite ? body.endermite().player_credit : body.animal().player_credit;
+            for (std::uint8_t value : {1, 99, 100}) {
+                timer = value;
+                const auto layout = saving_format(c).value();
+                require(layout.player_credit && layout.wire() == 114 && !layout.splash_effects &&
+                        body != prior && digest(c.state) != before, "independent of injury and effect records");
+                auto fields = body.fields();
+                auto copy = prior;
+                require(copy.restore_fields(kind, fields) && copy == body, "survives a field projection");
+                (mite ? fields.endermite->player_credit : fields.animal->player_credit) = 101;
+                require(!copy.restore_fields(kind, fields) && copy == body, "reject overlong credit before a write");
+                const auto bytes = storage::encode_checkpoint(c);
+                const auto column = encode_column(level, 55);
+                require(storage::decode_checkpoint(bytes) == c && decode_column(column, home, 55) == level &&
+                        column.at(11) == std::byte{114} && column.size() == old_column.size() + 6,
+                        "four marker bytes and a timer for each creature in the column");
+                auto bad = column;
+                bad.erase(bad.begin() + 8, bad.begin() + 12);
+                require(!decode_column(bad, home, 55), "unmarked timers cannot be silently discarded");
+                bad = old_column;
+                bad.insert(bad.begin() + 8, column.begin() + 8, column.begin() + 12);
+                require(!decode_column(bad, home, 55), "the marker requires a complete set of timers");
+            }
+            timer = 101;
+            require(entity_payload_fault(body).has_value(), "the maximum is one hundred creature turns");
+            timer = 0;
+            require(body == prior && digest(c.state) == before &&
+                    storage::encode_checkpoint(c) == original && encode_column(level, 55) == old_column,
+                    "the last expiry restores the exact earlier image");
+            timer = 1;
+            level.chunks.front().inhabited_time = 307;
+            require(body.set_splash_effects({{0, {{1, 58}}}}), "a simultaneous visible level");
+            const auto mixed = saving_format(c).value();
+            require(mixed.player_credit && mixed.inhabited_time && mixed.splash_effects &&
+                    storage::decode_checkpoint(storage::encode_checkpoint(c)) == c &&
+                    decode_column(encode_column(level, 55), home, 55) == level, "114, 113 and 112 can coexist");
+        }
+    }
+}
+
+CIRCUIT_TEST("creature fire keeps long and uninjured clocks separate from older checkpoint fields") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::pig, EntityKind::chicken,
+                          EntityKind::endermite}) {
+            const bool mite = kind == EntityKind::endermite;
+            auto c = breeding_pair(game, mite ? EntityKind::pig : kind);
+            auto& level = c.state.level(ow);
+            auto& body = level.entities.front();
+            if (mite) body.set_kind(kind);
+            const auto zero = storage::encode_checkpoint(c);
+            const auto original = encode_column(level, 55);
+            const auto clean = digest(c.state);
+            const auto old = saving_format(c).value();
+            auto& timer = mite ? body.endermite().activity.arrow_fire : body.animal().timers.arrow_fire;
+            for (std::uint16_t value : std::array<std::uint16_t, 6>{1, 100, 101, 300, 421, 32767}) {
+                timer = value;
+                const bool wide = !mite || value > 100;
+                const auto layout = saving_format(c).value();
+                require(layout.creature_fire == wide && !layout.arrow_fire &&
+                        layout.wire() == (wide ? 115 : 109) && digest(c.state) != clean,
+                        "a healthy farm animal cannot hide a timer inside an absent wound");
+                auto copy = body;
+                auto fields = body.fields();
+                (mite ? fields.endermite->activity.arrow_fire : fields.animal->timers.arrow_fire) = 32768;
+                require(!copy.restore_fields(kind, fields) && copy == body, "reject an out-of-range timer before publication");
+                const auto saved = storage::encode_checkpoint(c);
+                const auto row = encode_column(level, 55);
+                require(storage::decode_checkpoint(saved) == c && decode_column(row, home, 55) == level,
+                        "world and independent column agree");
+                bool refused{};
+                try { (void)encode_header(c, old); }
+                catch (const std::invalid_argument&) { refused = true; }
+                require(refused, "a writer cannot silently truncate a long timer");
+                auto missing = row;
+                missing.erase(missing.begin() + 8, missing.begin() + 12);
+                require(!decode_column(missing, home, 55), "the timer cannot outlive its marker");
+                if (wide) {
+                    require(row.size() == original.size() + 8 + (mite ? 31 : 0),
+                            "one marker, two clocks and the optional endermite activity record");
+                }
+            }
+            timer = 32768;
+            require(!saving_format(c) && entity_payload_fault(body), "the signed short bounds active time");
+            timer = 0;
+            require(storage::encode_checkpoint(c) == zero && encode_column(level, 55) == original &&
+                    digest(c.state) == clean, "expiry restores the previous marker set, bytes and digest");
+        }
+    }
+}
+
+CIRCUIT_TEST("creature fire and arrow fire survive a mixed snapshot and independent column recovery") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        auto c = breeding_pair(game, EntityKind::pig);
+        auto& level = c.state.level(ow);
+        auto& left = level.entities.front();
+        auto& right = level.entities.back();
+        left.animal().activity.cancel();
+        left.animal().timers.in_love = 0;
+        left.animal().injury = {2, 9, 0, false, 2};
+        left.animal().timers.arrow_fire = 79;
+        left.animal().player_credit = 92;
+        right.animal().timers.arrow_fire = 301;
+        const auto format = saving_format(c).value();
+        require(format.creature_fire && format.arrow_fire && format.player_credit && format.fixed_wounds &&
+                storage::decode_checkpoint(storage::encode_checkpoint(c)) == c,
+                "markers 115, 114 and 92 describe disjoint active clocks");
+        const auto row = encode_column(level, 55);
+        const std::array victim{std::byte{2}, std::byte{9}, std::byte{0}, std::byte{2}, std::byte{79}};
+        const auto entry = std::ranges::search(row, victim);
+        require(!entry.empty() && decode_column(row, home, 55) == level, "old one-byte timer remains beside the loss");
+        auto illegal = row;
+        illegal[entry.begin() - row.begin() + 4] = std::byte{101};
+        require(!decode_column(illegal, home, 55), "the outer marker cannot widen an inner one-byte counter");
+        circuit::test::MemoryFilesystem fs;
+        const storage::Path path{"/creature-fire"};
+        storage::WorldDirectory writer(fs, path, game, c.rules_id, ns);
+        writer.checkpoint_columns(c).value();
+        auto disk = fs.crashed();
+        const auto restored = storage::WorldDirectory(disk, path, game, c.rules_id, ns).recover().value().value();
+        require(restored.checkpoint == c && restored.notes.empty(), "cold recovery preserves each independent timer");
+        c.rules_id = contracts::player_rules;
+        require(!saving_format(c), "extended creature fire belongs to the active player rules");
+    }
+}
+
 } // namespace

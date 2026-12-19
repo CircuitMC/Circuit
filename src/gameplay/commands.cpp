@@ -1339,6 +1339,8 @@ Plan plan(RuleContext&, const contracts::SetDayTime&) { return std::unexpected(E
 Plan plan(RuleContext&, const contracts::SetWeather&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetDefaultGameMode&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetDifficulty&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::CommandStorage&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::PlayerSplash&) { return std::unexpected(ErrorCode::unknown_command); }
 } // namespace
 
 void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {

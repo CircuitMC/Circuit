@@ -292,8 +292,10 @@ namespace {
 std::string pos_text(BlockPos p) { return std::format("({},{},{})", p.x, p.y, p.z); }
 std::string chunk_text(ChunkPos c) { return std::format("[{},{}]", c.x, c.z); }
 std::string text(const LevelDump::Chunk& c) {
-    return std::format("chunk {} gen={} status={} load={} simulation={} saved_at={} resumes={}", chunk_text(c.pos), c.generation,
-                       static_cast<int>(c.level), c.load, c.simulation, c.saved_at, c.resumes);
+    auto out = std::format("chunk {} gen={} status={} load={} simulation={} saved_at={} resumes={}", chunk_text(c.pos), c.generation,
+                           static_cast<int>(c.level), c.load, c.simulation, c.saved_at, c.resumes);
+    if (c.inhabited_time) out += std::format(" inhabited_time={}", c.inhabited_time);
+    return out;
 }
 std::string text(const std::pair<BlockPos, std::uint32_t>& b) { return std::format("block {} state={:#x}", pos_text(b.first), b.second); }
 std::string text(const std::pair<BlockPos, BlockEntity>& b) {
@@ -319,10 +321,19 @@ std::string text(const Entity& e) {
     if (const auto& mite = fields.endermite)
         result += std::format(" endermite lifetime={} rotation=({},{},{}) health={} hurt={} death={}",
                               mite->lifetime, mite->yaw, mite->pitch, mite->head_yaw, mite->health, mite->hurt_time, mite->death_time);
+    if (const auto& m = fields.endermite; m && m->active()) {
+        const auto& a = m->activity;
+        result += std::format(" target={}:{} protected={} idle={} bite={} unseen={} search={} step={} arrow_fire={}",
+                              a.target.hi, a.target.lo, a.last_hit, a.idle_ticks, a.attack_delay, a.unseen, a.search_delay, a.waypoint, a.arrow_fire);
+    }
     if (const auto& pearl = fields.player_pearl)
         result += std::format(" pearl={}:{} rotation=({},{}) left_owner={} item={} components={} ticket_delay={}",
                               pearl->owner.hi, pearl->owner.lo, pearl->yaw, pearl->pitch, pearl->left_owner,
                               pearl->projectile.item, pearl->projectile.components.hash(), fields.pearl_ticket_delay);
+    if (const auto& potion = fields.player_splash)
+        result += std::format(" splash={}:{} rotation=({},{}) left_owner={} item={} components={}",
+                              potion->owner.hi, potion->owner.lo, potion->yaw, potion->pitch, potion->left_owner,
+                              potion->projectile.item, potion->projectile.components.hash());
     if (const auto& bottle = fields.player_bottle)
         result += std::format(" bottle={}:{} rotation=({},{}) left_owner={} item={} components={}",
                               bottle->owner.hi, bottle->owner.lo, bottle->yaw, bottle->pitch, bottle->left_owner,
@@ -363,9 +374,11 @@ std::string text(const Entity& e) {
             result += std::format(" yaw_bits={} waypoint_code={}", a.yaw_bits(), a.waypoint_code);
         if (const auto exact = fields.animal_fractions; exact.present())
             result += std::format(" fractional_health={} previous={}", exact.remaining, exact.previous);
-        if (fields.animal->chicken_data())
-            result += std::format(" chicken_variant={} hatched={}", static_cast<unsigned>(fields.animal->chicken_variant),
+        if (fields.animal->chicken_data(e.kind))
+            result += std::format(" chicken_variant={} hatched={}", static_cast<unsigned>(fields.animal->variant),
                                   fields.animal->hatched);
+        if (fields.animal->farm_variant(e.kind))
+            result += std::format(" farm_variant={}", static_cast<unsigned>(fields.animal->variant));
         if (const auto impact = fields.animal->snow_contact) result += std::format(" snow_contact={}", *impact);
         if (const auto color = fields.animal->wool_color) result += std::format(" wool_color={}", color);
         if (fields.animal->sheared) result += " sheared";
@@ -520,6 +533,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.started != b.started) return std::format("started {} != {}", a.started, b.started);
     if (a.scores != b.scores) return "global scoreboard";
     if (a.bossbars != b.bossbars) return "global boss bars";
+    if (a.command_storage != b.command_storage) return "command storage";
     if (a.game_rules != b.game_rules) {
         for (const auto& [name, value] : a.game_rules)
             if (!b.game_rules.contains(name) || b.game_rules.at(name) != value)
@@ -649,6 +663,10 @@ std::uint64_t digest(const WorldDump& d) {
                 }
                 for (auto cell : c.biomes.cells()) h.add(cell);
             }
+            if (c.inhabited_time) {
+                h.add(UINT64_MAX - 1);
+                h.add(static_cast<std::uint64_t>(c.inhabited_time));
+            }
         }
         h.add(l.presences.size());
         for (const auto& p : l.presences) { h.add(p.player.hi); h.add(p.player.lo); h.add(p.position); h.add(p.spectator); h.add(p.held); }
@@ -690,6 +708,21 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(fields.stack.components.hash());
             h.add(e.tick_count); h.add(static_cast<std::uint32_t>(fields.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(fields.pickup_delay);
             h.add(e.returns); h.add(fields.carried.raw()); h.add(fields.fall_time); h.add(static_cast<std::uint32_t>(fields.fuse)); h.add(static_cast<std::uint32_t>(fields.health));
+            // Wounded bodies already include fire in their injury word.
+            if (fields.animal && !fields.animal->injury.active() && fields.animal->timers.arrow_fire) {
+                h.add(0x4372656174466972ULL);
+                h.add(fields.animal->timers.arrow_fire);
+            }
+            const auto credit = fields.animal ? fields.animal->player_credit :
+                                fields.endermite ? fields.endermite->player_credit : 0;
+            if (credit) {
+                h.add(0x506c617965725850ULL);
+                h.add(static_cast<std::uint8_t>(credit));
+            }
+            if (!fields.splash_effects.empty()) {
+                for (int i = 0; i < 11; ++i) h.add(UINT64_MAX);
+                hash_effects(fields.splash_effects);
+            }
             if (const auto& mite = fields.endermite) {
                 h.add(0x456e646d69746501ULL);
                 h.add(mite->lifetime);
@@ -699,11 +732,26 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(std::bit_cast<std::uint32_t>(mite->health));
                 h.add(mite->hurt_time);
                 h.add(mite->death_time);
+                if (mite->active()) {
+                    const auto& a = mite->activity;
+                    h.add(0x456e646d69746502ULL);
+                    h.add(a.target.hi);
+                    h.add(a.target.lo);
+                    h.add(std::bit_cast<std::uint32_t>(a.last_hit));
+                    h.add(a.idle_ticks);
+                    h.add(a.attack_delay);
+                    h.add(a.unseen);
+                    h.add(a.search_delay);
+                    h.add(a.waypoint);
+                    h.add(a.arrow_fire);
+                }
             }
-            if (const auto& ball = fields.player_bottle ? fields.player_bottle :
+            if (const auto& ball = fields.player_splash ? fields.player_splash :
+                                   fields.player_bottle ? fields.player_bottle :
                                    fields.player_pearl ? fields.player_pearl :
                                    fields.player_egg ? fields.player_egg : fields.player_snowball) {
-                h.add(fields.player_bottle ? 0x5870426f74746c65ULL :
+                h.add(fields.player_splash ? 0x53706c6173685074ULL :
+                      fields.player_bottle ? 0x5870426f74746c65ULL :
                       fields.player_pearl ? 0x456e64506561726cULL :
                       fields.player_egg ? 0x5468726f77456767ULL : 0x536e6f7762616c6cULL);
                 h.add(ball->owner.hi);
@@ -843,10 +891,14 @@ std::uint64_t digest(const WorldDump& d) {
                     h.add(std::bit_cast<std::uint32_t>(f.remaining));
                     h.add(std::bit_cast<std::uint32_t>(f.previous));
                 }
-                if (fields.animal->chicken_data()) {
+                if (fields.animal->chicken_data(e.kind)) {
                     for (int i = 0; i < 9; ++i) h.add(UINT64_MAX);
-                    h.add(static_cast<std::uint8_t>(fields.animal->chicken_variant));
+                    h.add(static_cast<std::uint8_t>(fields.animal->variant));
                     h.add(fields.animal->hatched);
+                }
+                if (fields.animal->farm_variant(e.kind)) {
+                    for (int i = 0; i < 10; ++i) h.add(UINT64_MAX);
+                    h.add(static_cast<std::uint8_t>(fields.animal->variant));
                 }
                 if (const auto impact = fields.animal->snow_contact) {
                     h.add(0x536e6f77486974ULL);
@@ -1006,6 +1058,16 @@ std::uint64_t digest(const WorldDump& d) {
             }
         }
     }
+    if (!d.command_storage.empty()) {
+        h.add(0x436d6453746f7265ULL);
+        h.add(d.command_storage.image().size());
+        for (const auto& [id, value] : d.command_storage.image()) {
+            h.add(id.size());
+            for (unsigned char c : id) h.add(c);
+            h.add(value.bytes().size());
+            for (auto byte : value.bytes()) h.add(std::to_integer<std::uint8_t>(byte));
+        }
+    }
     if (!d.bossbars.empty()) {
         const auto& entries = d.bossbars.image().entries;
         const auto text = [&](std::string_view s) {
@@ -1133,6 +1195,14 @@ bool Entity::set_animal_effects(std::vector<effects::Effect> list) {
     return true;
 }
 
+bool Entity::set_splash_effects(std::vector<effects::Effect> list) {
+    if (!matches_kind() || (!animal_species(kind) && kind != EntityKind::endermite) ||
+        !living::valid_effects(list)) return false;
+    const auto fractions = animal_species(kind) && animal().injury.active() ? animal_fractions() : AnimalFractions{};
+    keep_animal_extra(fractions, std::move(list));
+    return true;
+}
+
 bool Entity::set_animal_health(float hp, float last) {
     if (!animal_species(kind) || !matches_kind()) return false;
     const float limit = static_cast<float>(AnimalInjury::maximum(kind));
@@ -1169,11 +1239,12 @@ auto& animal_payload(EntityKind kind, auto& payload) {
 }
 
 bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& payload) {
-    if (!payload.valid_chicken_data(kind)) return false;
+    if (payload.player_credit > player_credit_ticks || (payload.player_credit && payload.injury.dead(kind))) return false;
+    if (!payload.valid_variant(kind)) return false;
     if (!payload.valid_snow_contact(kind, e.velocity)) return false;
     if (payload.fixed_profile()) {
-        if ((payload.injury.active() || payload.timers.arrow_fire) && !payload.fixed_wound()) return false;
-        if (!payload.injury.valid(kind) || payload.timers.arrow_fire > 100) return false;
+        if (payload.injury.active() && !payload.fixed_wound()) return false;
+        if (!payload.injury.valid(kind) || payload.timers.arrow_fire > max_creature_fire) return false;
     }
     if (payload.timers.grazing && payload.activity.origin == animal::BreedOrigin::stationary) return false;
     if (payload.wool_color && (kind != EntityKind::sheep || payload.wool_color > 15)) return false;
@@ -1201,6 +1272,7 @@ void Entity::set_kind(EntityKind k) {
     case EntityKind::arrow: payload_.emplace<ArrowPayload>(); break;
     case EntityKind::snowball: payload_.emplace<SnowballPayload>(); break;
     case EntityKind::egg: payload_.emplace<EggPayload>(); break;
+    case EntityKind::splash: payload_.emplace<SplashPayload>(); break;
     case EntityKind::experience_bottle: payload_.emplace<ExperienceBottlePayload>(); break;
     case EntityKind::ender_pearl: payload_.emplace<EnderPearlPayload>(); break;
     case EntityKind::endermite: payload_.emplace<EndermitePayload>(); break;
@@ -1280,11 +1352,18 @@ EntityFields Entity::fields() const {
         break;
     case EntityKind::snowball: f.player_snowball = snowball().thrown; break;
     case EntityKind::egg: f.player_egg = egg().thrown; break;
-    case EntityKind::endermite: f.endermite = endermite(); break;
+    case EntityKind::endermite:
+        f.endermite = endermite();
+        f.splash_effects = animal_effects();
+        break;
     case EntityKind::ender_pearl:
         f.player_pearl = ender_pearl().thrown;
         f.in_water = ender_pearl().in_water;
         f.pearl_ticket_delay = ender_pearl().ticket_delay;
+        break;
+    case EntityKind::splash:
+        f.player_splash = splash().thrown;
+        f.in_water = splash().in_water;
         break;
     case EntityKind::experience_bottle:
         f.player_bottle = experience_bottle().thrown;
@@ -1300,7 +1379,8 @@ EntityFields Entity::fields() const {
         break;
     case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep: case EntityKind::pig:
         f.animal = animal();
-        f.animal_effects = animal_effects();
+        if (animal().injury.active()) f.animal_effects = animal_effects();
+        else f.splash_effects = animal_effects();
         f.animal_fractions = animal_fractions();
         break;
     }
@@ -1328,13 +1408,19 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     case EntityKind::endermite:
         if (!f.endermite || f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.endermite() = *f.endermite;
-        if (entity_payload_fault(next)) return false;
+        if (!next.set_splash_effects(f.splash_effects) || entity_payload_fault(next)) return false;
         break;
     case EntityKind::ender_pearl:
         if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.ender_pearl().thrown = f.player_pearl;
         next.ender_pearl().in_water = f.in_water;
         next.ender_pearl().ticket_delay = f.pearl_ticket_delay;
+        if (entity_payload_fault(next)) return false;
+        break;
+    case EntityKind::splash:
+        if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
+        next.splash().thrown = f.player_splash;
+        next.splash().in_water = f.in_water;
         if (entity_payload_fault(next)) return false;
         break;
     case EntityKind::experience_bottle:
@@ -1356,6 +1442,8 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
         if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.animal() = *f.animal;
         if (!next.set_animal_extra(f.animal_fractions, f.animal_effects)) return false;
+        if (!f.splash_effects.empty() &&
+            (next.animal().injury.active() || !next.set_splash_effects(f.splash_effects))) return false;
         break;
     }
     // An inactive stack with actual contents or a nonzero foreign field
@@ -1387,6 +1475,14 @@ bool Entity::supports_pearl(const contracts::VersionBundle& bundle) const noexce
     if (!matches_kind() || !ender_pearl().thrown || !bundle.rules || bundle.rules->id != contracts::portal_rules ||
         (bundle.protocol != 769 && bundle.protocol != 772)) return false;
     const auto& patch = ender_pearl().thrown->projectile.components;
+    return patch.empty() || patch.protocol() == bundle.protocol;
+}
+
+bool Entity::supports_splash(const contracts::VersionBundle& bundle) const noexcept {
+    if (kind != EntityKind::splash) return true;
+    if (!matches_kind() || !splash().thrown || !bundle.rules || bundle.rules->id != contracts::portal_rules ||
+        (bundle.protocol != 769 && bundle.protocol != 772)) return false;
+    const auto& patch = splash().thrown->projectile.components;
     return patch.empty() || patch.protocol() == bundle.protocol;
 }
 
@@ -1473,12 +1569,30 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         break;
     case EntityKind::endermite: {
         const auto& m = e.endermite();
+        if (m.player_credit > player_credit_ticks || (m.player_credit && !m.health)) return "endermite player credit";
         if (m.lifetime >= EndermitePayload::expires) return "endermite lifetime";
         if (!std::isfinite(m.yaw) || !std::isfinite(m.head_yaw) || !(std::abs(m.pitch) <= 90.f))
             return "endermite rotation";
         if (!(m.health >= 0.f && m.health <= 8.f) || std::signbit(m.health) ||
             m.hurt_time > 10 || m.death_time >= 20 || (m.death_time && m.health > 0.f))
             return "endermite injury";
+        const auto& a = m.activity;
+        if (!(a.last_hit >= 0.f && a.last_hit <= 8.f) || std::signbit(a.last_hit) ||
+            (a.last_hit && !m.hurt_time) || a.idle_ticks > 601 || a.attack_delay > 20 ||
+            a.unseen > 60 || a.search_delay > 10 || a.waypoint > 9 || a.arrow_fire > max_creature_fire ||
+            (a.target == contracts::PlayerKey{} && (a.unseen || a.waypoint)))
+            return "endermite activity";
+        break;
+    }
+    case EntityKind::splash: {
+        const auto& shot = e.splash().thrown;
+        if (!shot || shot->owner == contracts::PlayerKey{} ||
+            !(std::abs(shot->yaw) <= 360.f && std::abs(shot->pitch) <= 90.f))
+            return "player splash potion state";
+        const auto& stack = shot->projectile;
+        if (stack.item != items::splash_potion || stack.count != 1 || stack.damage ||
+            (!stack.components.empty() && stack.components.protocol() != 769 && stack.components.protocol() != 772))
+            return "thrown splash potion item";
         break;
     }
     case EntityKind::ender_pearl:
@@ -1525,7 +1639,6 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep: case EntityKind::pig:
         if (!valid_animal_record(e, e.kind, e.animal())) return "stationary animal state";
         if (!e.animal_fractions().valid(e.kind, e.animal().injury)) return "fractional animal health";
-        if (!e.animal_effects().empty() && !e.animal().injury.active()) return "unattached animal effects";
         break;
     }
     return std::nullopt;

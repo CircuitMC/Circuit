@@ -9,14 +9,17 @@
 namespace circuit::gameplay {
 
 std::expected<BiomeField::Handle, std::string> BiomeField::create(
-    const contracts::VersionBundle& bundle, std::uint64_t seed, std::span<const std::string> names, Sample sample) {
-    if (!sample || names.empty() || names.size() > 256 ||
+    const contracts::VersionBundle& bundle, std::uint64_t seed, std::span<const std::string> names, Sample sample,
+    ClimateTies ties) {
+    if ((ties != ClimateTies::declaration && ties != ClimateTies::column) ||
+        !sample || names.empty() || names.size() > 256 ||
         bundle.world.height <= 0 || bundle.world.height > 384 ||
         bundle.world.height % 16 || bundle.world.min_y % 16)
         return std::unexpected("invalid overworld biome source");
     std::shared_ptr<BiomeField> field(new BiomeField);
     field->version_ = bundle.id;
     field->seed_ = seed;
+    field->ties_ = ties;
     field->shape_ = bundle.world;
     constexpr std::string_view prefix = "minecraft:";
     for (const auto& name : names) {

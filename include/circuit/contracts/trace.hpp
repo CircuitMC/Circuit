@@ -59,6 +59,14 @@ enum class TraceKind : std::uint8_t {
     // The next record identifies the target. For a player this is
     // player_hurt, followed by player_impulse if indicated.
     player_arrow_source = 49,
+    // Same sequence for indirect magic. The cell is the splash center.
+    // An owner key of zero denotes a projectile without a thrower.
+    player_splash_source = 81,
+    // a/b identify the player, c is the current splash_effect::level.
+    player_splash_effect = 83,
+    // A visible level changed on livestock or an endermite. a = entity
+    // ID, b = whether it has already ticked, c = splash_effect::pack.
+    animal_splash_effect = 84,
     // Arrow sounds retain their sub-block location. a = projectile ID,
     // b = x:z, c = y:pitch, each word high:low. Coordinates are signed
     // eighths of a block, pitch is the bit pattern of a float.
@@ -81,6 +89,12 @@ enum class TraceKind : std::uint8_t {
     // pos = impact cell, a = bottle ID, b = total points, c = target
     // (0 block, 1 animal, 2 player). Precedes orb creation and removal.
     bottle_hit = 71,
+    // pos = impact cell, a = potion ID, b = world event, c = ARGB (low 32 bits).
+    splash_hit = 80,
+    // Follows animal_arrow_sound and player_splash_source. The
+    // victim can be livestock or an endermite. a = entity ID,
+    // b/c = encoded remaining and previous health.
+    animal_splash_hurt = 82,
     // pos = contact cell, a = pearl ID, b/c = thrower's UUID.
     // Owner travel and pearl removal follow this event.
     pearl_hit = 73,
@@ -94,7 +108,7 @@ enum class TraceKind : std::uint8_t {
     animal_love_started = 37,   // pos = block at the animal's feet, a = target entity id, b = c = 0
     animal_bred = 38,           // Immediately before the newborn spawn. pos = birth cell.
                                 // a = initiating parent, b = offspring, c = mate (entity ids).
-    // Use read_animal_health for b/c of 39, 44, 48, 53 and 55.
+    // Use read_animal_health for b/c of 39, 44, 48, 53, 55, 66 and 77.
     animal_void_hurt = 39,      // pos = feet before movement, a = entity, b/c = new/previous health
     player_spawn_block = 40,    // pos = bed head or anchor, a/b = player key, c = spawn_feedback bits
     sheep_sheared = 41,         // pos = feet, a = sheep ID, b/c = player key (zero for a dispenser)
@@ -109,6 +123,9 @@ enum class TraceKind : std::uint8_t {
     animal_landing_particles = 47,
     animal_arrow_hurt = 48,    // pos = victim feet, a = animal ID, b/c = health after/before impact
     animal_arrow_burn = 53,    // same victim fields for a later burn, without a projectile event
+    // Lava contact follows animal_arrow_sound with no projectile.
+    // pos = feet, a = victim, b/c = health after/before the hit.
+    animal_lava_hurt = 87,
     animal_magic_hurt = 55,    // same fields for a later potion effect
     animal_snowball_hit = 66, // same victim fields with unchanged health, after 49 and before 65
     // Immediately before a successful 49/48 or 49/66 pair or a delayed 53 or 55.
@@ -125,6 +142,31 @@ enum class TraceKind : std::uint8_t {
     // Raw x, y and z velocity immediately after a successful hit,
     // before the target's own turn applies gravity or friction.
     animal_strike_motion = 61,
+    // A player_attack against an endermite. Same health and flags as
+    // animal_strike with the species and baby bits clear. The position
+    // and any impulse use animal_strike_sound and animal_strike_motion.
+    endermite_hurt = 75,
+    // A hostile bite. pos = attacker feet, a = endermite ID, b/c =
+    // player key. The following player_hurt contains the defense result.
+    endermite_attack = 76,
+    // After animal_arrow_sound (species and young bits clear) and
+    // player_arrow_source. Same victim fields as animal_arrow_hurt.
+    // Equal health values mark a zero-damage thrown contact.
+    endermite_projectile_hurt = 77,
+    // Successful item transformation. pos = clicked block, a/b =
+    // player key, c = ToolUseEvent payload.
+    tool_use = 78,
+    // Completed cauldron or mud interaction. pos = clicked block,
+    // a/b = player key, c = VesselUseEvent payload.
+    vessel_use = 85,
+    // A source, hive or bucket interaction. pos = source or destination,
+    // a/b = player key, c = ContainerUseEvent payload.
+    container_use = 86,
+    // The contact follows a player injury, a successful extinguish or
+    // a lost item. pos = feet cell, a/b = player key or entity id/0,
+    // c = cauldron_event::payload.
+    cauldron_contact = 88,
+    splash_throw_sound = 79,   // same encoding as arrow_shot_sound
     // One successful dye. The receiver excludes the initiating player.
     sheep_dyed = 62,            // pos = feet, a = sheep ID, b/c = player key
     // The same sheep and root immediately after sheep_dyed. This
@@ -139,7 +181,8 @@ inline constexpr std::uint32_t wither = 1U << 11, instant_damage = 1U << 12;
 [[nodiscard]] constexpr bool valid_source(TraceKind next, std::uint64_t c) noexcept {
     const auto source = c & (wither | instant_damage);
     if (next == TraceKind::animal_magic_hurt) return source != (wither | instant_damage);
-    return !source && (next == TraceKind::animal_arrow_burn || next == TraceKind::player_arrow_source);
+    return !source && (next == TraceKind::animal_arrow_burn || next == TraceKind::animal_lava_hurt ||
+                       next == TraceKind::player_arrow_source || next == TraceKind::player_splash_source);
 }
 }
 
@@ -170,6 +213,30 @@ inline constexpr std::uint64_t sound_only = 1 << 12; // a landing with fallDamag
 inline constexpr std::uint64_t impulse = 1 << 13; // an arrow hit followed by player_impulse
 inline constexpr std::uint64_t blocked = 1 << 14; // shield reflected the incoming arrow
 } // namespace hurt_event
+
+// The visible effect at projectile impact, before any later updates.
+// A signed duration of -1 denotes an unlimited effect.
+namespace splash_effect {
+constexpr std::uint64_t pack(std::uint8_t id, std::int32_t amplifier, std::int32_t duration,
+                             bool ambient, bool particles, bool icon, bool added) noexcept {
+    return id | (static_cast<std::uint64_t>(amplifier) << 8) |
+           (std::uint64_t{ambient} << 16) | (std::uint64_t{particles} << 17) |
+           (std::uint64_t{icon} << 18) | (std::uint64_t{added} << 19) |
+           (static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(duration)) << 32);
+}
+struct level {
+    std::uint64_t bits;
+    constexpr std::uint8_t id() const noexcept { return static_cast<std::uint8_t>(bits); }
+    constexpr std::int32_t amplifier() const noexcept { return (bits >> 8) & 255; }
+    constexpr std::int32_t duration() const noexcept {
+        return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(bits >> 32));
+    }
+    constexpr bool ambient() const noexcept { return bits & (1 << 16); }
+    constexpr bool particles() const noexcept { return bits & (1 << 17); }
+    constexpr bool icon() const noexcept { return bits & (1 << 18); }
+    constexpr bool added() const noexcept { return bits & (1 << 19); }
+};
+} // namespace splash_effect
 
 // Sounds the rules play (sound_played), whatever the protocol's sound ids.
 enum class SoundEvent : std::uint8_t {

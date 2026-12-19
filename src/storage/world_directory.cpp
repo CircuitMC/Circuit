@@ -394,7 +394,7 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
         auto input = contracts::decode_tick_input(payload, framed ? progress.remaining() : wal_limits,
                                                   format >= 1, format >= 2, format >= 7, format >= segment_format);
         if (!input) return std::unexpected(std::format("{}: undecodable record after tick {}: {}", name, tick, contracts::error_name(input.error())));
-        if (!contracts::supports_extensions(input->commands, rules_id_))
+        if (!contracts::supports_extensions(input->commands, rules_id_, bundle_id_))
             return std::unexpected(std::format("{}: unsupported command after tick {}", name, tick));
         if (input->tick != tick + 1)
             return std::unexpected(std::format("{}: record for tick {} after tick {}", name, input->tick, tick));
@@ -911,7 +911,7 @@ Status WorldDirectory::encode_record(const contracts::TickInput& input, bool pre
                                      std::vector<std::byte>& record) const {
     if (input.commands.size() > wal_limits.max_commands_per_tick) return std::unexpected("too many commands for a log record");
     for (const auto& cmd : input.commands) {
-        if (!contracts::supports_extension(cmd, rules_id_)) return std::unexpected("unsupported command in log input");
+        if (!contracts::supports_extension(cmd, rules_id_, bundle_id_)) return std::unexpected("unsupported command in log input");
         if (!framed && mode_ == WalMode::prefixes) next.admission = std::max(next.admission, cmd.admission);
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(cmd.dimension)))
             return std::unexpected("command in unknown dimension");

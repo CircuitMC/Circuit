@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "flat_tree.hpp"
+#include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/world_types.hpp>
@@ -18,7 +19,8 @@ class TerrainTrees {
     using Chunk = contracts::ChunkPos;
     struct Surface {
         Cells cells;
-        std::bitset<256> allowed;
+        std::bitset<256> allowed, deep;
+        std::array<std::uint16_t, 256> roots{};
         int start(int xz) const {
             int y = static_cast<int>(cells.size() / 256);
             while (y && !cells[(y - 1) * 256 + xz]) --y;
@@ -33,8 +35,11 @@ class TerrainTrees {
     Terrain::Handle ground_;
     FlatGrove grove_;
     Terrain::TreeMask mask_;
+    std::optional<std::int32_t> max_water_depth_;
+    bool ocean_floor_;
+    std::bitset<256> fluids_, water_;
     int height_, base_;
-    std::array<std::uint8_t, 8> slots_;
+    std::array<std::uint8_t, 8> slots_, wet_;
     std::uint8_t dirt_;
     BlockState log_;
     // Nearby roots repeatedly inspect the same noise columns. Keep one
@@ -55,17 +60,49 @@ class TerrainTrees {
         }
         auto cells = std::make_shared<Surface>();
         cells->cells = ground_->column(pos);
-        if (mask_) {
-            std::array<std::uint16_t, 256> heights{};
+        if (mask_ || max_water_depth_ || ocean_floor_) {
             for (int i = 0; i < 256; ++i) {
-                const auto h = cells->start(i);
-                if (h < height_) heights[i] = static_cast<std::uint16_t>(h);
+                const int h = cells->start(i);
+                if (!h || h == height_) continue;
+                // The terrain palette is restricted to full blocks, air
+                // and source fluids. Only the full blocks count as floor.
+                int floor = h;
+                if (max_water_depth_ || ocean_floor_) {
+                    while (floor) {
+                        const auto block = cells->cells[(floor - 1) * 256 + i];
+                        if (block && !fluids_[block]) break;
+                        --floor;
+                    }
+                }
+                const int root = ocean_floor_ ? floor : h;
+                cells->roots[i] = static_cast<std::uint16_t>(root);
+                cells->allowed.set(i, root != 0);
+                cells->deep.set(i, max_water_depth_ && h - floor > *max_water_depth_);
             }
-            cells->allowed = mask_(pos, heights);
+            if (mask_) cells->allowed &= mask_(pos, cells->roots);
         }
         const std::lock_guard lock(mutex_);
         entry = {pos, cells};
         return cells;
+    }
+
+    // The water-depth test sees earlier decorations while the placement
+    // height still comes from the original terrain. Keep this mask local
+    // to one placement stream so a newly loaded neighbor cannot change it.
+    void cover(const Surface& origin, const FlatGrove::Site& site, int y, std::bitset<256>& deep) const {
+        for (const auto& part : grove_.variants_[site.variant]) {
+            for (const auto& [cell, state] : part) {
+                const int x = site.x + (cell.x < 8 ? cell.x : cell.x - 16);
+                const int z = site.z + (cell.z < 8 ? cell.z : cell.z - 16);
+                if (x < 0 || z < 0 || x >= 16 || z >= 16) continue;
+                const int index = z * 16 + x;
+                if (!deep[index] || !grove_.keeps(site, cell)) continue;
+                const int py = y + cell.y - base_;
+                const auto block = origin.cells[py * 256 + index];
+                if ((!block || water_[block]) && origin.start(index) - py - 1 <= *max_water_depth_)
+                    deep.reset(index);
+            }
+        }
     }
 
     // One neighbor in each direction covers the widest crown, its
@@ -86,14 +123,16 @@ class TerrainTrees {
         }
         bool solid(int x, int y, int z) {
             const auto* tile = get((x + 16) / 16 - 1, (z + 16) / 16 - 1);
-            return tile && tile->cells[y * 256 + (z & 15) * 16 + (x & 15)] != 0;
+            if (!tile) return false;
+            const auto id = tile->cells[y * 256 + (z & 15) * 16 + (x & 15)];
+            return id && !forest.water_[id];
         }
         std::optional<int> root(int x, int z, int height) {
             const auto* tile = get((x + 16) / 16 - 1, (z + 16) / 16 - 1);
             if (!tile) return {};
             const int index = (z & 15) * 16 + (x & 15);
-            const int start = tile->start(index);
-            if (!start || start + height + 1 >= forest.height_) return {};
+            const int start = forest.ocean_floor_ ? tile->roots[index] : tile->start(index);
+            if (!start || start + height + 1 >= forest.height_ || solid(x, start, z)) return {};
             // The supported two-layer clearance uses just the trunk at
             // the first block and a one-block margin on each higher row.
             for (int y = start + 1; y <= start + height + 1; ++y)
@@ -106,9 +145,25 @@ class TerrainTrees {
 
 public:
     TerrainTrees(Terrain::Handle ground, FlatGrove grove, contracts::WorldShape shape,
-                 std::array<std::uint8_t, 8> slots, std::uint8_t dirt, BlockState log, Terrain::TreeMask mask)
-        : ground_(std::move(ground)), grove_(std::move(grove)), mask_(std::move(mask)), height_(shape.height),
-          base_(shape.min_y + 1), slots_(slots), dirt_(dirt), log_(log) {}
+                 std::array<std::uint8_t, 8> slots, std::array<std::uint8_t, 8> wet,
+                 std::uint8_t dirt, BlockState log, Terrain::TreeMask mask,
+                 std::optional<std::int32_t> max_water_depth, bool ocean_floor)
+        : ground_(std::move(ground)), grove_(std::move(grove)), mask_(std::move(mask)),
+          max_water_depth_(max_water_depth), ocean_floor_(ocean_floor), height_(shape.height), base_(shape.min_y + 1),
+          slots_(slots), wet_(wet), dirt_(dirt), log_(log) {
+        const auto palette = ground_->palette();
+        for (std::size_t i = 0; i < palette.size(); ++i) {
+            fluids_.set(i, palette[i].is(BlockType::water) || is_lava(palette[i]));
+            water_.set(i, ocean_floor && palette[i] == blocks::water_source());
+        }
+    }
+
+    bool was_water(contracts::BlockPos pos) const {
+        if (!contracts::within_border(pos) || pos.y < base_ - 1 || pos.y >= base_ - 1 + height_) return false;
+        const auto original = terrain(contracts::chunk_of(pos));
+        const auto index = (pos.y - (base_ - 1)) * 256 + (pos.z & 15) * 16 + (pos.x & 15);
+        return ground_->palette()[original->cells[index]] == blocks::water_source();
+    }
 
     Cells column(Chunk pos) const {
         Ground ground{*this, pos};
@@ -124,22 +179,30 @@ public:
             for (int dx = -1; dx <= 1; ++dx) {
                 auto sequence = grove_.stream(pos.x + dx, pos.z + dz);
                 const auto count = grove_.draw_count(sequence);
+                const auto* origin = count && (mask_ || max_water_depth_ || ocean_floor_) ? ground.get(dx, dz) : nullptr;
+                if (!origin && (mask_ || max_water_depth_ || ocean_floor_)) continue;
+                auto deep = origin ? origin->deep : std::bitset<256>{};
+                Ground local{*this, {pos.x + dx, pos.z + dz}};
                 for (int attempt = 0; attempt < count; ++attempt) {
                     auto site = grove_.draw_position(sequence);
                     if (site.absent) continue;
                     // The biome check is a placement modifier. A failed
                     // attempt never draws trunk height or crown corners.
                     // A valid tree draws both even if this column clips it.
-                    if (mask_) {
-                        const auto* origin = ground.get(dx, dz);
-                        if (!origin || !origin->allowed[site.z * 16 + site.x]) continue;
-                    }
+                    const auto index = site.z * 16 + site.x;
+                    if (origin && (!origin->allowed[index] || deep[index])) continue;
                     grove_.draw_shape(sequence, site);
                     const int x = 16 * dx + site.x, z = 16 * dz + site.z;
-                    if (!near(x) || !near(z)) continue;
+                    const bool clipped = !near(x) || !near(z);
+                    const bool affects_next = attempt + 1 < count && deep.any();
+                    if (clipped && !affects_next) continue;
                     const int height = grove_.base_ + static_cast<int>(site.variant);
-                    const auto y = ground.root(x, z, height);
+                    // An off-screen crown can admit a later attempt, changing
+                    // the stream even when none of its cells reach this tile.
+                    const auto y = clipped ? local.root(site.x, site.z, height) : ground.root(x, z, height);
                     if (!y) continue;
+                    if (affects_next) cover(*origin, site, *y, deep);
+                    if (clipped) continue;
                     roots.push_back({x, *y, z, site});
                     low = std::min(low, *y);
                     high = std::max(high, *y + height);
@@ -189,7 +252,9 @@ public:
                 const int first = (y - low + 1) * layer + (z + margin) * width + margin;
                 for (int x = 0; x < 16; ++x) {
                     const auto distance = grid[first + x];
-                    if (distance != air) result[y * 256 + z * 16 + x] = slots_[distance];
+                    if (distance == air) continue;
+                    auto& material = result[y * 256 + z * 16 + x];
+                    material = water_[material] ? wet_[distance] : slots_[distance];
                 }
             }
         }
@@ -198,13 +263,13 @@ public:
 };
 
 std::expected<Terrain::Handle, std::string> Terrain::with_trees(
-    const contracts::VersionBundle& bundle, Handle ground, const FlatTree& tree, TreeMask mask) {
+    const contracts::VersionBundle& bundle, Handle ground, const FlatTree& tree, TreeMask mask,
+    std::optional<std::int32_t> max_water_depth, bool ocean_floor) {
     if (!ground || !bundle.rules || bundle.rules->id != contracts::portal_rules ||
         !ground->matches(bundle, ground->seed_) || ground->trees_)
         return std::unexpected("tree features require an undecorated v15 terrain source");
-    for (auto block : ground->palette())
-        if (block.is(BlockType::water) || is_lava(block))
-            return std::unexpected("tree features require dry terrain");
+    if (max_water_depth && *max_water_depth < 0)
+        return std::unexpected("negative tree placement depth");
 
     const std::array soil{FlatLayer{"minecraft:dirt", 1}};
     auto grove = FlatGrove::compile(bundle, soil, tree, ground->seed_);
@@ -240,10 +305,32 @@ std::expected<Terrain::Handle, std::string> Terrain::with_trees(
         if (!at) return std::unexpected("tree palette exceeds the terrain limit");
         slots[i] = *at;
     }
-    result->sample_ = [forest = std::make_shared<TerrainTrees>(
-        std::move(ground), std::move(*grove), bundle.world, slots, *base, blocks->front(), std::move(mask))](contracts::ChunkPos pos) {
-        return forest->column(pos);
-    };
+    // Preserve the complete dry palette when the placement cannot
+    // reach water. Spatial generation checks include its exact order.
+    auto wet = slots;
+    const bool sources = std::ranges::find(ground->palette_, gameplay::blocks::water_source()) != ground->palette_.end();
+    if (ocean_floor && sources) {
+        const auto foliage = registry::block_of((*blocks)[1].registry_state());
+        if (!foliage) return std::unexpected("missing foliage material");
+        for (std::size_t i = 1; i < wet.size(); ++i) {
+            const std::array fields{registry::Property{"distance", std::to_string(i)},
+                                    registry::Property{"persistent", "false"}, registry::Property{"waterlogged", "true"}};
+            const auto leaf = registry::state_of(*foliage, fields);
+            if (!leaf) return std::unexpected("tree foliage cannot retain water");
+            const auto at = slot(BlockState::registered(*leaf));
+            if (!at) return std::unexpected("waterlogged foliage exceeds the terrain limit");
+            wet[i] = *at;
+        }
+    }
+    auto forest = std::make_shared<TerrainTrees>(
+        std::move(ground), std::move(*grove), bundle.world, slots, wet, *base, blocks->front(), std::move(mask),
+        max_water_depth, ocean_floor);
+    result->sample_ = [forest](contracts::ChunkPos pos) { return forest->column(pos); };
+    if (sources) {
+        result->displaced_water_ = [forest, log = blocks->front(), soil = dirt->front()](contracts::BlockPos pos, BlockState state) {
+            return (state == log || state == soil) && forest->was_water(pos);
+        };
+    }
     return result;
 }
 
