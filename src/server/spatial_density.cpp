@@ -34,9 +34,25 @@ double interpolate(double a, double b, double t) {
 }
 
 enum class Op {
-    value, gradient, noise, shifted, offset, offset_a, offset_b, grid, clamp, choice, spline,
+    value, gradient, noise, rarity_one, rarity_two, shifted, offset, offset_a, offset_b, grid, flat, clamp, choice, spline,
     add, multiply, minimum, maximum, abs, square, cube, half, quarter, squeeze
 };
+
+// The input selects a scale, including the lower endpoint of
+// each band. The noise still varies with Y for a constant selector.
+double rarity(Op op, double selector) noexcept {
+    if (op == Op::rarity_one) {
+        if (selector < -.5) return .75;
+        if (selector < 0.) return 1.;
+        if (selector < .5) return 1.5;
+        return 2.;
+    }
+    if (selector < -.75) return .5;
+    if (selector < -.5) return .75;
+    if (selector < .5) return 1.;
+    if (selector < .75) return 2.;
+    return 3.;
+}
 
 struct Step {
     Op op{};
@@ -111,7 +127,7 @@ struct SpatialDensity::Plan {
     std::vector<Step> steps;
     std::vector<TerrainNoise> noises;
     std::vector<Curve> curves;
-    std::vector<int> corners, blocks, grids;
+    std::vector<int> corners, blocks, grids, plane, tiles;
     int root{};
 
     Plan(contracts::WorldShape s, int w, int h) : shape(s), width(w), height(h) {}
@@ -120,10 +136,17 @@ struct SpatialDensity::Plan {
     // block reads an interpolated node from its grid. At grid points the
     // interpolation is the identity, even if another grid is nested in it.
     void schedule() {
-        std::vector<bool> knot(steps.size()), block(steps.size());
+        std::vector<bool> knot(steps.size()), block(steps.size()), flat(steps.size());
         block[root] = true;
         for (int i = root; i >= 0; --i) {
             auto& step = steps[i];
+            if (step.op == Op::flat && (block[i] || knot[i])) {
+                // Both consumers will read the same precomputed tile. The
+                // argument may also be reached directly in either pass.
+                tiles.push_back(i);
+                flat[i] = true;
+                block[i] = knot[i] = false;
+            }
             const bool boundary = block[i] && step.op == Op::grid;
             if (boundary) {
                 if (grids.size() == 16) unsupported("too many interpolated fields");
@@ -133,6 +156,7 @@ struct SpatialDensity::Plan {
             }
             const auto mark = [&](int input) {
                 if (input < 0) return;
+                if (flat[i]) flat[input] = true;
                 if (knot[i]) knot[input] = true;
                 if (block[i] && !boundary) block[input] = true;
             };
@@ -141,6 +165,7 @@ struct SpatialDensity::Plan {
                 for (const auto& point : curves[step.resource].points) mark(point.ordinate);
         }
         for (int i = 0; i <= root; ++i) {
+            if (flat[i]) plane.push_back(i);
             if (knot[i]) corners.push_back(i);
             if (block[i]) blocks.push_back(i);
         }
@@ -154,11 +179,18 @@ struct SpatialDensity::Plan {
             if (p.y > e.to) return e.high;
             return interpolate(e.low, e.high, (p.y - e.from) / (e.to - e.from));
         case Op::noise: return noises[e.resource].sample(p.x * e.low, p.y * e.high, p.z * e.low);
+        case Op::rarity_one:
+        case Op::rarity_two: {
+            const auto scale = rarity(e.op, r[e.a]);
+            const auto value = noises[e.resource].sample(p.x / scale, p.y / scale, p.z / scale);
+            return std::abs(value) * scale;
+        }
         case Op::shifted:
             return noises[e.resource].sample(p.x * e.low + r[e.a], p.y * e.high + r[e.b], p.z * e.low + r[e.c]);
         case Op::offset: return 4. * noises[e.resource].sample(p.x * .25, p.y * .25, p.z * .25);
         case Op::offset_a: return 4. * noises[e.resource].sample(p.x * .25, 0., p.z * .25);
         case Op::offset_b: return 4. * noises[e.resource].sample(p.z * .25, p.x * .25, 0.);
+        case Op::flat:
         case Op::grid: return r[e.a];
         case Op::spline: return curves[e.resource].sample(static_cast<float>(r[e.a]), r);
         case Op::clamp: return std::clamp(r[e.a], e.low, e.high);
@@ -192,9 +224,27 @@ struct SpatialDensity::Plan {
         const int extent = 16 + 2 * pad;
         std::vector<Grid> samples;
         std::vector<double> registers(steps.size());
+        // A flat cache samples the argument at the lower X and Z edge
+        // of every global 4x4 tile at Y=0. Keep this pass independent of
+        // the interpolation grid, whose cell width can exceed four.
+        const int across = extent / 4 + 1;
+        std::vector<double> sheet;
+        if (!tiles.empty()) {
+            sheet.reserve(across * across * tiles.size());
+            for (int z = 0; z <= extent; z += 4) for (int x = 0; x <= extent; x += 4) {
+                const Position at{origin.x + x - pad, 0, origin.z + z - pad};
+                for (int i : plane) registers[i] = value(steps[i], at, registers);
+                for (int i : tiles) sheet.push_back(registers[i]);
+            }
+        }
+        const auto load_tiles = [&](int x, int z) {
+            auto offset = ((z / 4) * across + x / 4) * tiles.size();
+            for (int i : tiles) registers[i] = sheet[offset++];
+        };
         if (!grids.empty()) {
             for (std::size_t i = 0; i < grids.size(); ++i) samples.emplace_back(width, height, shape.height, extent);
             for (int z = 0; z <= extent; z += width) for (int x = 0; x <= extent; x += width) {
+                load_tiles(x, z);
                 for (int y = 0; y <= shape.height; y += height) {
                     const Position at{origin.x + x - pad, origin.y + y, origin.z + z - pad};
                     for (int i : corners) {
@@ -211,6 +261,7 @@ struct SpatialDensity::Plan {
         constexpr int side = (16 + 2 * margin) / stride;
         std::vector<double> out(side * side * (shape.height / stride));
         for (int z = 0; z < side * stride; z += stride) for (int x = 0; x < side * stride; x += stride) {
+            load_tiles(x + pad - margin, z + pad - margin);
             for (int y = 0; y < shape.height; y += stride) {
                 const Position at{origin.x + x - margin, origin.y + y, origin.z + z - margin};
                 for (int i : blocks) {
@@ -261,7 +312,7 @@ struct SpatialDensity::Plan::Builder {
         // The bounds also keep all shifted coordinates in sampling range.
         if (!(step.bound <= 1e10) || plan.steps.size() >= 512) unsupported("density range or size");
         for (int index : {step.a, step.b, step.c})
-            if (index >= 0 && !plan.steps[index].constant_y) step.constant_y = false;
+            if (step.op != Op::flat && index >= 0 && !plan.steps[index].constant_y) step.constant_y = false;
         plan.steps.push_back(step);
         return static_cast<int>(plan.steps.size()) - 1;
     }
@@ -334,6 +385,12 @@ struct SpatialDensity::Plan::Builder {
             size(2);
             return spline(field(obj, "spline"), depth + 1);
         }
+        // The pack reader rejects old blending data and structure terrain.
+        if (kind == "minecraft:blend_alpha" || kind == "minecraft:blend_offset" || kind == "minecraft:beardifier") {
+            size(1);
+            const double value = kind == "minecraft:blend_alpha" ? 1. : 0.;
+            return emit({.op = Op::value, .low = value, .bound = value});
+        }
         if (kind == "minecraft:constant") {
             size(2);
             const auto n = scalar("argument");
@@ -348,6 +405,18 @@ struct SpatialDensity::Plan::Builder {
             step.low = scalar("from_value");
             step.high = scalar("to_value");
             step.bound = std::max(std::abs(step.low), std::abs(step.high));
+            step.constant_y = false;
+            return emit(step);
+        }
+        if (kind == "minecraft:weird_scaled_sampler") {
+            size(4);
+            const auto& mapper = text(obj, "rarity_value_mapper");
+            if (mapper == "type_1") step.op = Op::rarity_one;
+            else if (mapper == "type_2") step.op = Op::rarity_two;
+            else unsupported("rarity mapper");
+            step.a = input("input");
+            step.resource = noise(field(obj, "noise"));
+            step.bound = 128. * (step.op == Op::rarity_one ? 2. : 3.);
             step.constant_y = false;
             return emit(step);
         }
@@ -419,12 +488,15 @@ struct SpatialDensity::Plan::Builder {
         size(2);
         step.a = input("argument");
         step.bound = limit(step.a);
-        if (kind == "minecraft:cache_once" || kind == "minecraft:cache_2d") {
+        if (kind == "minecraft:blend_density") return step.a;
+        if (kind == "minecraft:cache_once" || kind == "minecraft:cache_all_in_cell" ||
+            kind == "minecraft:cache_2d") {
             if (kind == "minecraft:cache_2d" && !plan.steps[step.a].constant_y)
                 unsupported("vertical input to a horizontal cache");
             return step.a;
         }
-        if (kind == "minecraft:interpolated") step.op = Op::grid;
+        if (kind == "minecraft:flat_cache") step.op = Op::flat;
+        else if (kind == "minecraft:interpolated") step.op = Op::grid;
         else if (kind == "minecraft:abs") step.op = Op::abs;
         else if (kind == "minecraft:half_negative") step.op = Op::half;
         else if (kind == "minecraft:quarter_negative") step.op = Op::quarter;
@@ -464,6 +536,34 @@ std::expected<SpatialDensity, std::string> SpatialDensity::compile(
 
 bool SpatialDensity::uses_noise() const noexcept {
     return !plan_->noises.empty();
+}
+
+PreliminarySurface SpatialDensity::preliminary_surface(contracts::ChunkPos pos) const {
+    constexpr auto limit = contracts::world_border / 16;
+    if (pos.x < -limit || pos.x >= limit || pos.z < -limit || pos.z >= limit)
+        throw std::out_of_range("preliminary column outside world bounds");
+    const auto origin = contracts::chunk_origin(pos, plan_->shape.min_y);
+    PreliminarySurface levels{};
+    std::vector<double> values(plan_->steps.size());
+    for (int corner = 0; corner < 4; ++corner) {
+        const int x = origin.x + (corner % 2) * 16;
+        const int z = origin.z + (corner / 2) * 16;
+        // Each corner is shared with three other chunks. Interpolation
+        // is the identity here. Flat caches take their value at Y=0.
+        for (int i = 0; i <= plan_->root; ++i)
+            values[i] = plan_->value(plan_->steps[i], {x, 0, z}, values);
+        for (int y = origin.y + plan_->shape.height; y >= origin.y; y -= plan_->height) {
+            for (int i = 0; i <= plan_->root; ++i) {
+                const auto& step = plan_->steps[i];
+                if (!step.constant_y) values[i] = plan_->value(step, {x, y, z}, values);
+            }
+            if (values[plan_->root] > 25. / 64.) {
+                levels[corner] = y;
+                break;
+            }
+        }
+    }
+    return levels;
 }
 
 std::vector<double> SpatialDensity::column(contracts::ChunkPos pos) const {

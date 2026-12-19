@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "preliminary_surface.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/contracts/ids.hpp>
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <map>
@@ -24,6 +26,10 @@ public:
         std::int64_t seed, contracts::WorldShape shape, int cell_width, int cell_height);
 
     [[nodiscard]] bool uses_noise() const noexcept;
+
+    // Scan the initial density at each chunk corner, west to east
+    // on the north side followed by west to east on the south side.
+    [[nodiscard]] PreliminarySurface preliminary_surface(contracts::ChunkPos pos) const;
 
     // Y-major, bottom first. The horizontal index is z * 16 + x.
     [[nodiscard]] std::vector<double> column(contracts::ChunkPos pos) const;

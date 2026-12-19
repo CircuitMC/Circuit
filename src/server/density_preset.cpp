@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "density_preset.hpp"
 #include "biome_source.hpp"
+#include "biome_zoom.hpp"
 #include "density.hpp"
 #include "density_json.hpp"
 #include "flat_tree.hpp"
@@ -24,8 +25,8 @@ Json resource(const data::DataPacks& packs, std::string_view kind, std::string_v
     return std::move(*entry);
 }
 
-void check_biome(const data::DataPacks& packs, std::string_view name,
-                 std::optional<gameplay::FlatTree>* trees = nullptr) {
+bool check_biome(const data::DataPacks& packs, std::string_view name,
+                 std::optional<TreePlacement>* trees = nullptr) {
     const auto biome = resource(packs, "worldgen/biome", name, 8);
     check_dry_plains(biome);
     for (const auto& step : array(biome, "features", 11)) {
@@ -34,11 +35,28 @@ void check_biome(const data::DataPacks& packs, std::string_view name,
         if (!trees) unsupported("biome feature");
         // This reader checks the complete stack and the named providers,
         // including the placement step and the prescribed height map.
-        auto feature = read_flat_tree(packs, name);
+        auto feature = read_tree_placement(packs, name);
         if (!feature) unsupported(feature.error());
+        if (*trees && (*trees)->id != feature->id) unsupported("multiple vegetation placements");
         *trees = std::move(*feature);
-        return;
+        return true;
     }
+    return false;
+}
+
+gameplay::Terrain::TreeMask tree_mask(const contracts::VersionBundle& bundle, const BiomeMap& map,
+                                      std::uint64_t seed, std::bitset<256> eligible) {
+    if (!map.window || !map.field) unsupported("missing woodland biome window");
+    return [sample = map.window, shape = bundle.world, hash = hashed_world_seed(seed), eligible,
+            count = map.field->palette().size()](contracts::ChunkPos pos, std::span<const std::uint16_t, 256> heights) {
+        const auto at = height_biomes(pos, shape, hash, sample(pos), heights);
+        std::bitset<256> mask;
+        for (std::size_t i = 0; i < at.size(); ++i) {
+            if (at[i] >= count) unsupported("unknown woodland biome");
+            mask.set(i, heights[i] && eligible[at[i]]);
+        }
+        return mask;
+    };
 }
 
 struct NoiseShape {
@@ -65,20 +83,21 @@ NoiseShape check_noise(const Json& settings, contracts::WorldShape shape) {
     return {size * 4, {level, name == "minecraft:lava"}};
 }
 
-const Json& expression(const Json& settings, bool climate = false) {
+const Json& expression(const Json& settings, bool climate = false, bool preliminary = false) {
     const auto& router = object(settings, "noise_router", 15);
     if (!climate) {
         for (auto k : {"temperature", "vegetation", "continents", "erosion", "depth", "ridges"})
             integer(router, k, 0, 0);
     }
-    for (auto k : {"barrier", "fluid_level_floodedness", "fluid_level_spread", "lava", "initial_density_without_jaggedness",
+    if (!preliminary) integer(router, "initial_density_without_jaggedness", 0, 0);
+    for (auto k : {"barrier", "fluid_level_floodedness", "fluid_level_spread", "lava",
                    "vein_toggle", "vein_ridged", "vein_gap"})
         integer(router, k, 0, 0);
     return field(router, "final_density");
 }
 
 Json read_settings(const data::DataPacks& packs, std::string_view preset, Json* biomes = nullptr,
-                   std::optional<gameplay::FlatTree>* trees = nullptr) {
+                   std::optional<TreePlacement>* trees = nullptr) {
     if (!density_preset_name(preset) || !packs.builtin_experiment().empty()) unsupported("world preset name or experiment");
     const auto definition = resource(packs, "worldgen/world_preset", preset, 1);
     const auto& world = object(object(definition, "dimensions", 1), "minecraft:overworld", 2);
@@ -145,37 +164,58 @@ std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     bool allow_biomes) {
     try {
         Json source;
-        std::optional<gameplay::FlatTree> trees;
+        std::optional<TreePlacement> trees;
         const auto settings = read_settings(packs, preset, allow_biomes ? &source : nullptr, &trees);
         const auto [height, sea] = check_noise(settings, bundle.world);
         const auto width = 4 * integer(field(settings, "noise"), "size_horizontal", 1, 4);
         const auto& functions = definitions(packs, "worldgen/density_function");
         const auto& noises = definitions(packs, "worldgen/noise");
         BiomeMap biomes;
+        gameplay::Terrain::TreeMask mask;
         if (source.kind() != Kind::null) {
             auto field = compile_biomes(bundle, packs, source, object(settings, "noise_router", 15), seed, width, height);
             if (!field) return std::unexpected(field.error());
             biomes = std::move(*field);
-            for (const auto& name : biomes.field->palette()) check_biome(packs, name);
+            const auto names = biomes.field->palette();
+            std::bitset<256> eligible;
+            for (std::size_t i = 0; i < names.size(); ++i)
+                eligible.set(i, check_biome(packs, names[i], &trees));
+            if (trees && eligible.count() < names.size()) {
+                // Without an explicit biome modifier, neighbouring biomes
+                // can introduce a feature anywhere in this column.
+                if (!trees->biome_filter) unsupported("unfiltered woodland boundary");
+                mask = tree_mask(bundle, biomes, seed, eligible);
+            }
         }
-        const auto& density = expression(settings, static_cast<bool>(biomes.field));
-        auto graph = SpatialDensity::compile(density, functions, noises, std::bit_cast<std::int64_t>(seed),
-                                             bundle.world, width, height);
-        if (!graph) return std::unexpected(graph.error());
         const auto& fill = text(field(settings, "default_block"), "Name");
         auto paints = SpatialSurface::compile(bundle, field(settings, "surface_rule"), fill,
                                                std::bit_cast<std::int64_t>(seed), noises,
                                                biomes.field ? &biomes : nullptr, sea);
         if (!paints) return std::unexpected(paints.error());
+        const auto& density = expression(settings, static_cast<bool>(biomes.field), paints->needs_preliminary_surface());
+        auto graph = SpatialDensity::compile(density, functions, noises, std::bit_cast<std::int64_t>(seed),
+                                             bundle.world, width, height);
+        if (!graph) return std::unexpected(graph.error());
+        std::optional<SpatialDensity> initial;
+        if (paints->needs_preliminary_surface()) {
+            const auto& router = field(settings, "noise_router");
+            auto estimate = SpatialDensity::compile(field(router, "initial_density_without_jaggedness"),
+                                                    functions, noises, std::bit_cast<std::int64_t>(seed),
+                                                    bundle.world, width, height);
+            if (!estimate) return std::unexpected(estimate.error());
+            initial.emplace(std::move(*estimate));
+        }
         if (trees && sea.level != bundle.world.min_y) unsupported("trees with a global fluid");
         if (!trees && sea.level == bundle.world.min_y && !biomes.field && !graph->uses_noise() && !paints->uses_noise())
             unsupported("height-only graph for a spatial preset");
         auto ground = gameplay::Terrain::create(bundle, seed, paints->materials(),
-            [field = std::move(*graph), surface = *paints](contracts::ChunkPos pos) {
-                return surface.paint(pos, field.column(pos));
+            [field = std::move(*graph), surface = *paints, initial = std::move(initial)](contracts::ChunkPos pos) {
+                const auto samples = field.column(pos);
+                if (initial) return surface.paint(pos, samples, initial->preliminary_surface(pos));
+                return surface.paint(pos, samples);
             }, std::move(biomes.field));
         if (!trees || !ground) return ground;
-        return gameplay::Terrain::with_trees(bundle, std::move(*ground), *trees);
+        return gameplay::Terrain::with_trees(bundle, std::move(*ground), trees->tree, std::move(mask));
     } catch (const std::invalid_argument& error) {
         return std::unexpected(error.what());
     }

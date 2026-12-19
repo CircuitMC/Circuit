@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/contracts/game_mode.hpp>
 #include "internal.hpp"
+#include "animal_melee.hpp"
+#include <circuit/gameplay/animal_contact.hpp>
 #include "player_internal.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -52,20 +55,6 @@ Bonuses bonuses(RuleContext& ctx, const PlayerInventory& inv) {
         apply(effects.knockback, out.knockback);
     });
     return out;
-}
-
-// Resolve durability in command order, including breakage before a later
-// attack in this tick. Unbreaking pays for individual points of damage.
-void damage_slot(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot, std::int32_t amount) {
-    auto& stack = inv.slots[slot];
-    if (!amount || stack.empty() || inv.avatar->game_mode != 0) return;
-    const auto limit = items::max_damage(stack);
-    if (limit <= 0) return;
-    const auto lost = player::wear(ctx, stack, amount);
-    if (!lost) return;
-    if (stack.damage + lost >= limit) stack = {};
-    else stack.damage = static_cast<std::uint16_t>(stack.damage + lost);
-    detail::record_slot(ctx, inv, slot);
 }
 
 // client/combat, shield and ench_combat. Preserve the version-specific
@@ -137,7 +126,7 @@ struct Attack {
                     using enum enchantments::EntityEffect::Kind;
                     const auto amount = step.a.at(d.level);
                     if (step.kind == wear) {
-                        if (amount >= 1) damage_slot(ctx, inv, d.slot,
+                        if (amount >= 1) player::damage_slot(ctx, inv, d.slot,
                             static_cast<std::int32_t>(std::min(amount, static_cast<float>(max_held_wear))));
                     } else if (step.kind == ignite && !other.living.dead) {
                         const auto time = value(player::attributes(target, ctx.data()), Attribute::burning_time);
@@ -165,7 +154,7 @@ struct Attack {
         const double scale = 1 - value(player::attributes(to, ctx.data()), Attribute::knockback_resistance);
         const auto dx = victim.position.x - actor.position.x, dz = victim.position.z - actor.position.z;
         Motion motion;
-        if (shield != 255 && !victim.game_mode && amount > 0) {
+        if (shield != 255 && survival_like(victim.game_mode) && amount > 0) {
             const auto& stack = to.slots[shield];
             static const auto id = items::by_name("minecraft:shield").value();
             if (!stack.empty() && stack.item == id && (shield == offhand_slot || shield == hotbar_first + victim.held)) {
@@ -175,7 +164,7 @@ struct Attack {
                     const auto& held = from.slots[hotbar_first + actor.held];
                     const auto* info = held.empty() ? nullptr : items::info(held.item);
                     if (info && std::string_view(info->name).ends_with("_axe")) flags |= strike::disabled;
-                    if (amount >= 3) damage_slot(ctx, to, shield,
+                    if (amount >= 3) player::damage_slot(ctx, to, shield,
                         static_cast<int>(std::min(1.0f + amount, static_cast<float>(max_held_wear))));
                     if (victim.living.hurt_cooldown <= 10) {
                         victim.living.hurt_cooldown = 20;
@@ -210,7 +199,7 @@ struct Attack {
 void apply_ignitions(RuleContext& ctx, const Ignitions& ignitions) {
     for (const auto& [key, time] : ignitions) {
         auto& p = *ctx.player(key).avatar;
-        if (time > 0 && !p.living.dead && !p.game_mode)
+        if (time > 0 && !p.living.dead && survival_like(p.game_mode))
             p.living.fire_ticks = std::max(p.living.fire_ticks, time);
     }
 }
@@ -259,15 +248,72 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
                 const auto dx = other.position.x - p.position.x, dy = other.position.y - p.position.y, dz = other.position.z - p.position.z;
                 if (dx * dx + dy * dy + dz * dz >= 9.0) continue;
                 auto& nearby = ctx.player(other.player);
-                if (nearby.avatar->game_mode == 0 && action.impact(from, nearby, extra, 0, strike::secondary))
+                if (survival_like(nearby.avatar->game_mode) && action.impact(from, nearby, extra, 0, strike::secondary))
                     action.post_attack(from, nearby);
             }
         }
         action.post_attack(from, to);
         if (p.living.dead) return std::move(action.dead);
-        if (!held.empty()) damage_slot(ctx, from, hand, equipment::attack_wear(held.item));
-        if (!p.game_mode) p.exhaustion = std::min(p.exhaustion + 0.1f, 40.0f);
+        if (!held.empty()) player::damage_slot(ctx, from, hand, equipment::attack_wear(held.item));
+        if (survival_like(p.game_mode)) p.exhaustion = std::min(p.exhaustion + 0.1f, 40.0f);
     }
     return std::move(action.dead);
+}
+
+Result<void> apply_attack_animal(RuleContext& ctx, const PlayerAttackAnimal& attack,
+                                 std::uint64_t admission, const AttackHands& hands, const AvatarPoses& poses) {
+    if (ctx.bundle().rules->id != portal_rules) return std::unexpected(ErrorCode::unknown_command);
+    if (!attack.target.value || attack.target.value == UINT64_MAX || attack.player == PlayerKey{} || attack.charge_ticks < 0)
+        return std::unexpected(ErrorCode::invalid_argument);
+    const auto actor = ctx.presence_of(attack.player);
+    const auto* inventory = ctx.peek_player(attack.player);
+    const auto* target = ctx.peek_entity(attack.target);
+    if (!actor || actor->spectator || !inventory || !inventory->avatar || !target ||
+        !can_contact_animal(*target, portal_rules, ctx.dimension()))
+        return std::unexpected(ErrorCode::not_usable);
+    const auto& p = *inventory->avatar;
+    if (p.living.dead || !(p.living.health > 0) || p.dimension != ctx.dimension() ||
+        !valid_player_mode(p.game_mode, true) || p.game_mode == 3 || p.position != actor->position ||
+        p.held != actor->held || p.held > 8) return std::unexpected(ErrorCode::not_usable);
+    if (!ctx.chunk_generation(chunk_of(block_of(target->position)))) return std::unexpected(ErrorCode::unloaded_chunk);
+    const auto pose = poses.get(attack.player).pose.id();
+    if (pose != 0 && pose != 5) return std::unexpected(ErrorCode::unsupported);
+
+    const auto old = hands.find(attack.player);
+    const auto attrs = player::attributes(*inventory, ctx.data(), old == hands.end() ? nullptr : &old->second);
+    const auto range = value(attrs, Attribute::entity_interaction_range) + 3;
+    const auto box = detail::entity_box(*target);
+    const Vec3 eye{p.position.x, p.position.y + (pose == 5 ? 1.27f : 1.62f), p.position.z};
+    const auto dx = eye.x - std::clamp(eye.x, box.min_x, box.max_x);
+    const auto dy = eye.y - std::clamp(eye.y, box.min_y, box.max_y);
+    const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
+    if (!(dx * dx + dy * dy + dz * dz < range * range)) return std::unexpected(ErrorCode::out_of_reach);
+
+    const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
+    const auto& held = inventory->slots[hand];
+    if (!held.components.empty() || (old != hands.end() && !old->second.components.empty()))
+        return std::unexpected(ErrorCode::unsupported);
+    const auto charge = damage::attack_charge(attack.charge_ticks, value(attrs, Attribute::attack_speed));
+    const auto base = damage::charged_damage(static_cast<float>(value(attrs, Attribute::attack_damage)), charge);
+    const bool strong = charge > damage::strong_charge;
+    const bool sprint = strong && attack.sprinting;
+    const bool critical = strong && !sprint && player::can_crit(ctx, p);
+    const bool sweep = strong && !sprint && p.on_ground && !held.empty() && equipment::sweeps(held.item);
+    std::uint64_t flags = strong ? strike::strong : 0;
+    if (sprint) flags |= strike::sprint;
+    if (critical) flags |= strike::critical;
+    if (sweep) flags |= strike::sweep;
+    const animal::Melee blow{damage::melee_damage(base, 0, charge, critical),
+                             damage::sweep_damage(base, value(attrs, Attribute::sweeping_damage_ratio), 0, charge), flags};
+    const auto result = animal::strike_animals(ctx, *inventory, *target, admission, blow);
+    if (!result) return std::unexpected(result.error());
+    if (*result) {
+        auto& from = ctx.player(attack.player);
+        if (!held.empty()) player::damage_slot(ctx, from, hand, equipment::attack_wear(held.item));
+        if (sprint) from.avatar->sprinting = false;
+        if (survival_like(from.avatar->game_mode))
+            from.avatar->exhaustion = std::min(from.avatar->exhaustion + 0.1f, 40.0f);
+    }
+    return {};
 }
 } // namespace circuit::gameplay

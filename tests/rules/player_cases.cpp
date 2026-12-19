@@ -356,4 +356,24 @@ CIRCUIT_TEST("avatar: falling below the world, including creative and spectator"
         }
     });
 }
+
+CIRCUIT_TEST("arrow damage is an indirect armored hit reserved for a projectile with an owner") {
+    static_assert(static_cast<unsigned>(Harm::bad_respawn_point) == 18 && static_cast<unsigned>(Harm::arrow) == 19);
+    static_assert(static_cast<unsigned>(TraceKind::player_arrow_source) == 49);
+    require(player::damage_type(Harm::arrow) == "minecraft:arrow", "damage registry name");
+    both([](const auto& b) {
+        Scene s(b);
+        const auto before = s.p;
+        require(!s.hurt(Harm::arrow, 3) && s.events.empty() && s.p == before, "a bare hurt request has no projectile");
+        const auto plain = living::hurt(s.p.living, Harm::arrow, 6);
+        require(plain.applied && plain.fresh && !plain.fire && plain.armor_wear == 1 && plain.exhaustion == 0.1f &&
+                s.p.living.health == 14 && !living::hurt(s.p.living, Harm::arrow, 6).applied, "ordinary shot and cooldown");
+        const auto stronger = living::hurt(s.p.living, Harm::arrow, 8);
+        require(stronger.applied && !stronger.fresh && s.p.living.health == 12, "stronger shot applies the excess");
+        s.p = before;
+        s.inv.slots[6] = {items::diamond_chestplate, 1};
+        const auto protected_hit = living::hurt(s.p.living, Harm::arrow, 6, living::equipped(s.inv.slots, 0));
+        require(protected_hit.applied && s.p.living.health > 14 && s.p.living.health < 20, "armor mitigates the impact");
+    });
+}
 } // namespace

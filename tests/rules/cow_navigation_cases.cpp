@@ -435,4 +435,75 @@ CIRCUIT_TEST("walking flocks start a leg on a decision turn regardless of the st
             }
 }
 
+CIRCUIT_TEST("wheat routes climb or drop a single loaded step without routing through a hole") {
+    for (const auto species : {AnimalSpecies::cow, AnimalSpecies::sheep}) {
+        for (const auto input : {WalkingInput::damped, WalkingInput::direct}) {
+            const CowMotion body{{-3.5, -56, 0.5}, {0., -.0784, 0.}, true};
+            for (int rise : {-1, 1}) {
+                const Vec3 goal{3.5, -56. + rise, 0.5};
+                auto terrain = arena(rise);
+                auto motion = body;
+                bool airborne = false;
+                for (int i = 0; i < 55; ++i) {
+                    const auto next = follow_food(terrain, motion, goal, input, species);
+                    require(next.has_value(), "every leg ends over known ground");
+                    if (!next->grounded && !airborne) {
+                        const double first = rise > 0 ? 0.42F : -0.08 * 0.98F;
+                        require(std::abs(next->position.y - motion.position.y - first) < 1e-8,
+                                "measured takeoff or loss of contact");
+                        airborne = true;
+                    }
+                    motion = *next;
+                    if (airborne && motion.grounded && motion.position.x > 0.5) break;
+                }
+                require(airborne && motion.grounded && motion.position.x > 0.5 && motion.position.y == goal.y,
+                        "crossed the column boundary onto the requested level");
+                terrain.available = [](ChunkPos p) { return p.x < 0; };
+                terrain.read = [floor = terrain.read](BlockPos p) {
+                    require(p.x < 0, "no block read on the unloaded side");
+                    return floor(p);
+                };
+                require(!follow_food(terrain, body, goal, input, species), "no route into an unknown column");
+            }
+            auto gap = arena();
+            gap.read = [floor = gap.read](BlockPos p) { return p.x == 0 ? GroundCell::open : floor(p); };
+            require(!follow_food(gap, body, {3.5, -56, 0.5}, input, species), "never steer over missing support");
+            for (int rise : {-2, 2})
+                require(!follow_food(arena(rise), body, {3.5, -56. + rise, 0.5}, input, species),
+                        "no larger food step");
+            auto barrier = arena(1);
+            barrier.read = [floor = barrier.read](BlockPos p) {
+                return p.x == -1 && p.y == -54 ? GroundCell::solid : floor(p);
+            };
+            require(!follow_food(barrier, body, {3.5, -55, 0.5}, input, species), "insufficient headroom");
+            auto detour = arena(1);
+            detour.read = [floor = detour.read](BlockPos p) {
+                return p.x == -2 && !p.z ? GroundCell::solid : floor(p);
+            };
+            require(follow_food(detour, body, {3.5, -55, 0.5}, input, species).has_value(),
+                    "a clear route around a post can still reach the step");
+        }
+    }
+}
+
+CIRCUIT_TEST("a sheep following wheat holds its jump bearing until it resumes ground steering") {
+    for (const auto input : {WalkingInput::damped, WalkingInput::direct}) {
+        const auto terrain = arena(1);
+        const auto next = [&](CowMotion motion) {
+            return follow_food(terrain, motion, {3.5, -55, 0.5}, input, AnimalSpecies::sheep).value();
+        };
+        auto motion = next({{-.49, -56, .52}, {.075, -.0784, 0}, true, 270});
+        require(!motion.grounded && motion.velocity.y > 0 && motion.yaw != 270, "turn toward the higher cell");
+        const auto launch = motion.yaw;
+        for (int i = 0; i < 12 && !motion.grounded; ++i) {
+            motion = next(motion);
+            require(motion.yaw == launch, "no airborne correction");
+        }
+        require(motion.grounded && motion.position.y == -55 && !motion.waypoint,
+                "land with the next ground leg still pending");
+        motion = next(motion);
+        require(motion.yaw == launch && motion.waypoint && next(motion).yaw != launch, "resume ground steering");
+    }
+}
+
 } // namespace

@@ -251,9 +251,10 @@ void drop_contents(RuleContext& ctx, BlockPos pos, const std::vector<ItemStack>&
 // keep after drawing from it.
 LevelRandom own_random(const Entity& e);
 void keep_random(Entity& e, const LevelRandom& r);
-// Experience at a point as experience orbs (entities.cpp). Called in the
-// command phase: a new orb's first motion depends on its id.
-void award_experience(RuleContext& ctx, contracts::Vec3 at, std::int32_t amount);
+void arrow_impact_sound(RuleContext& ctx, const Entity& arrow, contracts::Vec3 at);
+// A nonzero outward direction selects the launch hemisphere for a
+// bottle on 1.21.8. The caller has checked the available identities.
+void award_experience(RuleContext& ctx, contracts::Vec3 at, std::int32_t amount, contracts::Vec3 outward = {});
 // The experience a block a player harvests gives (drops.cpp; drawn from the
 // level random after its drops), dropped as orbs at its center.
 void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool);
@@ -380,7 +381,9 @@ bool shears_carve(BlockState s);
 void carve_pumpkin(RuleContext& ctx, BlockPos pos, Direction face, Direction player_facing);
 // A beehive or bee nest full of honey, which shears empty of three honeycomb.
 bool full_hive(BlockState s);
-void harvest_hive(RuleContext& ctx, BlockPos pos);
+void harvest_hive(RuleContext& ctx, BlockPos pos, bool combs = true);
+void receive_container(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot, bool survival,
+                       contracts::Vec3 eye, ItemStack filled);
 // Tripwire as breaking it with shears leaves it first: disarmed (none when it is not tripwire or already is).
 std::optional<BlockState> disarmed_tripwire(BlockState s);
 // Whether fire or soul fire can stay with `near(offset)` the block at an offset from it.
@@ -626,11 +629,13 @@ void prime_burned(RuleContext& ctx, BlockPos pos);
 bool prime_dispensed(RuleContext& ctx, BlockPos pos);
 // Arrows and snowballs (projectile.cpp).
 void run_arrow(RuleContext& ctx, EntityId id, Entity& e);
-void run_snowball(RuleContext& ctx, EntityId id, Entity& e);
+void run_throwable(RuleContext& ctx, EntityId id, Entity& e);
 void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e);
 
 // Explosions (explosion.cpp): one of `power` centered at `center`.
 void explode(RuleContext& ctx, contracts::Vec3 center, float power);
+void explode_respawn_block(RuleContext& ctx, BlockPos source, bool flooded = false);
+void ignite_blast_cell(RuleContext& ctx, BlockPos pos);
 // Only for forces, in chunk section order and then by entry order.
 // Excludes stationary animals. Use entities_intersecting for read-only queries.
 std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids);
@@ -726,6 +731,12 @@ void tick_bubble_column(RuleContext& ctx, BlockPos pos, BlockState s);
 std::optional<BlockState> with_water(BlockState s, bool wet);
 bool pour_fluid(RuleContext& ctx, BlockPos pos, bool lava);
 std::optional<std::uint16_t> take_fluid(RuleContext& ctx, BlockPos pos);
+contracts::Result<std::function<void()>> plan_pearl(RuleContext&, const contracts::PlayerPearl&, const AvatarPoses*);
+contracts::Result<std::function<void()>> plan_bottle(RuleContext&, const contracts::PlayerBottle&, const AvatarPoses*);
+contracts::Result<std::function<void()>> plan_egg(RuleContext&, const contracts::PlayerEgg&, const AvatarPoses*);
+contracts::Result<std::function<void()>> plan_snowball(RuleContext&, const contracts::PlayerSnowball&, const AvatarPoses*);
+contracts::Result<std::function<void()>> plan_bow(RuleContext&, const contracts::PlayerBow&, const AvatarPoses*);
+contracts::Result<std::function<void()>> plan_arrow_pickup(RuleContext&, const contracts::PickUp&, const Entity&);
 contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c);
 // An empty map used: a new map and its filled map (cartography.cpp).
 contracts::Result<std::function<void()>> plan_use_empty_map(RuleContext& ctx, const contracts::PlayerUseItem& c);

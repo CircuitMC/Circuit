@@ -2,10 +2,18 @@
 #pragma once
 #include <circuit/contracts/animal.hpp>
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/items.hpp>
 
 namespace circuit::gameplay::detail {
+
+[[nodiscard]] inline bool breeding_food(EntityKind kind, std::uint16_t item) noexcept {
+    return (kind == EntityKind::chicken && item == items::wheat_seeds) ||
+           (kind == EntityKind::pig && (item == items::carrot || item == items::potato || item == items::beetroot)) ||
+           ((kind == EntityKind::cow || kind == EntityKind::sheep) && item == items::wheat);
+}
+
 [[nodiscard]] contracts::Vec3 mature_position(RuleContext& ctx, contracts::Vec3 feet, contracts::AnimalSpecies species);
-void lay_egg(RuleContext&, contracts::Vec3, std::uint64_t);
+void lay_egg(RuleContext&, contracts::Vec3, std::uint64_t, ChickenVariant = ChickenVariant::temperate);
 } // namespace circuit::gameplay::detail
 
 namespace circuit::gameplay::animal {

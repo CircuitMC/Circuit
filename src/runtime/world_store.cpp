@@ -335,6 +335,25 @@ const Section* ColumnStore::readable(BlockPos pos) const {
     return &air;
 }
 
+std::optional<std::uint32_t> ColumnStore::light_coverage(ChunkPos pos) const {
+    if (shape_.sections() > 30) return {};
+    std::uint32_t mask = 0;
+    const auto add = [&](const Entry& entry) {
+        const auto index = entry.y - (shape_.min_y >> 4);
+        if (entry.section.has_blocks()) mask |= std::uint32_t{7} << index;
+    };
+    for (int dz = -1; dz <= 1; ++dz)
+        for (int dx = -1; dx <= 1; ++dx) {
+            const auto* column = loaded({pos.x + dx, pos.z + dz});
+            if (!column) return {};
+            for (const auto& entry : column->blocks.entries) add(entry);
+            if (column->generated)
+                for (const auto& entry : flat_.entries)
+                    if (!column->blocks.find(entry.y)) add(entry);
+        }
+    return mask;
+}
+
 std::optional<gameplay::SectionView> ColumnStore::section(BlockPos pos) const {
     if (const auto* s = readable(pos)) return s->view();
     return std::nullopt;
@@ -495,7 +514,7 @@ void ColumnStore::return_entities(Tick now, std::uint64_t& next_id,
         entity.tick_count = 0;
         observe(old, entity);
     }
-    if (!due.empty()) std::erase_if(returning_, [&](ChunkPos pos) {
+    if (!returning_.empty()) std::erase_if(returning_, [&](ChunkPos pos) {
         return std::ranges::none_of(columns_.at(pos).payload->entities, [](const auto& e) { return e->returns; });
     });
 }

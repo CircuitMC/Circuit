@@ -44,15 +44,14 @@ using WorldShape = contracts::WorldShape;
 using SectionLight = runtime::SectionLight;
 using ColumnLight = std::vector<SectionLight>;
 
-// The initial sample used until the engine publishes light for a new column.
-const SectionLight& uncomputed_light();
+// A new column has no block light and only receives light from a sky source.
+const SectionLight& uncomputed_light(bool skylight = true);
 
-// Light data as chunk packets and light updates carry it, for the sections
-// `sections` (from the lowest; -1 and the count are the ones below and above
-// the world): each section's sky and block light, or a mark that it is all
-// dark. Below the world nothing is lit; above it, sky light is full. Without
-// a column's light (not computed), every section has full sky light.
-void write_light(protocol::Writer& w, const ColumnLight* light, WorldShape shape, std::span<const std::int32_t> sections);
+// Section indices -1 and count are the light boundaries below and above
+// the world. A sample can include a final upper section at index count.
+// Dimensions without a sky omit both sky masks and all sky arrays.
+void write_light(protocol::Writer& w, const ColumnLight* light, WorldShape shape,
+                 std::span<const std::int32_t> sections, bool skylight = true, bool compact = false);
 
 // Encode a block container followed by a 4x4x4 biome container. A null
 // block section is empty and can still have any combination of biomes.

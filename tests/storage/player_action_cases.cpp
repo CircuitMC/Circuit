@@ -6,7 +6,10 @@
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include "memory_fs.hpp"
+#include <circuit/contracts/animal_strike.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/wool.hpp>
+#include <circuit/gameplay/bow.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <circuit/runtime/strict.hpp>
@@ -57,8 +60,8 @@ struct Actions {
         step({ticket(1, {}, 0)});
     }
 
-    void step(std::vector<CommandBody> bodies = {}) {
-        const TickInput input{oracle->time() + 1, admit(std::move(bodies))};
+    void step(std::vector<CommandBody> bodies = {}, DimensionId dimension = ow) {
+        const TickInput input{oracle->time() + 1, admit(std::move(bodies), [dimension](std::size_t) { return dimension; })};
         writer.append(input, true).value();
         journal.push_back(input);
         const auto prior = storage::decode_checkpoint(storage::encode_checkpoint(saved), {.expected_entity_namespace = ns}).value();
@@ -488,6 +491,13 @@ CIRCUIT_TEST("animal use refuses unavailable state before applying any effect") 
             require(ctx.rejected && ctx.inv == before, "refusal precedes mutable access or random draws");
         };
         attempt(nullptr);
+        actor.game_mode = 2; // No adventure actions in a v14 world.
+        attempt(&poses);
+        actor.game_mode = 3; // Presence alone cannot override the avatar.
+        attempt(&poses);
+        actor.game_mode = 255;
+        attempt(&poses);
+        actor.game_mode = 0;
         actor.living.dead = true;
         attempt(&poses);
         actor.living.dead = false;
@@ -944,6 +954,1328 @@ CIRCUIT_TEST("an airborne summon keeps its launch motion and its gravity flag th
         require(arrival.size() == 1 && arrival.front().uuid == before.uuid && arrival.front().gravity_free_item() &&
                 !arrival.front().item().portal.pending && arrival.front().item().portal.cooldown > 0 &&
                 arrival.front().velocity.y == 0, "the End transfer carries the flag");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("pig feeding follows the live hand through growth, courtship, cooldown and WAL replay") {
+    constexpr Vec3 feet{8.5, 1, 6.5};
+    constexpr SpawnAnimal fixed{.species = AnimalSpecies::pig, .position = {8.5, 1, 4.5}, .controlled_livestock = true};
+    constexpr SpawnAnimal still{.species = AnimalSpecies::pig, .position = {9.5, 1, 4.5}};
+    constexpr PlayerUseAnimal first{who, {1}, 0, true}, second{who, {2}, 1, true}, piglet{who, {3}, 0, true};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions old(id);
+        const auto initial = old.saved.state;
+        const TickInput rejected{initial.time + 1, old.admit({PlayerPresence{who, feet}, still})};
+        require(!old.writer.append(rejected, true) && old.writer.last_tick() == initial.time,
+                "a stationary pig cannot enter an old log");
+        bool refused = false;
+        try { old.server->advance(rejected.commands); }
+        catch (const std::invalid_argument&) { refused = true; }
+        require(refused && old.server->dump() == initial, "reject the whole batch before mutation");
+        old.recover();
+        Actions w(id, {}, portal_rules);
+        w.step({SetGameRule{"doMobLoot", 0}, PlayerPresence{who, feet}, PlayerMode{who, 0}, fixed, still,
+                SetPlayerSlot{who, 36, {items::wheat, 1}}, first,
+                SetPlayerSlot{who, 36, {items::golden_carrot, 1}}, first,
+                SetPlayerSlot{who, 36, {items::poisonous_potato, 1}}, first,
+                SetPlayerSlot{who, 36, {items::carrot, 3}}, first, first,
+                SetPlayerSlot{who, offhand_slot, {items::potato, 3}}, second});
+        const auto& adults = w.saved.state.overworld().entities;
+        require(adults.size() == 2 && adults[0].animal().activity.target == adults[1].uuid &&
+                adults[0].animal().timers.in_love == 599 && adults[1].animal().timers.in_love == 599 &&
+                adults[0].animal().love_cause == who && adults[1].animal().love_cause == who,
+                "only accepted foods start courtship");
+        require(w.server->player(who)->slots[36] == ItemStack{items::carrot, 2} &&
+                w.server->player(who)->slots[offhand_slot] == ItemStack{items::potato, 2} &&
+                of_kind(w.oracle->trace(), TraceKind::animal_love_started).size() == 2, "one serving per willing adult");
+        w.recover();
+        for (int n = 1; n < 59; ++n) w.step();
+        w.recover();
+        const auto& family = w.saved.state.overworld().entities;
+        require(family.size() == 3 && family[2].kind == EntityKind::pig &&
+                family[2].animal().timers.age == -24000 && family[2].animal().activity.origin == animal::CowOrigin::born,
+                "one piglet and no orb with loot disabled");
+        w.step({SetPlayerSlot{who, 36, {items::beetroot, 3}}, first, second, piglet});
+        const auto& young = w.saved.state.overworld().entities[2].animal();
+        require(young.timers.age == -21599 && young.forced_age == 2400 &&
+                w.server->player(who)->slots[36] == ItemStack{items::beetroot, 2} &&
+                w.server->player(who)->slots[offhand_slot] == ItemStack{items::potato, 2},
+                "only the young animal consumes beetroot while the parents cool down");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("adventure players spend the live hand to milk, feed and shear after recovery") {
+    constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
+    const ItemStack bucket{items::bucket, 1}, milk{items::milk_bucket, 1};
+    constexpr PlayerUseAnimal cow{who, {1}, 0, true}, sheep{who, {2}, 1, true};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(game, {}, portal_rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 2, true}, SpawnAnimal{AnimalSpecies::cow, at},
+                SpawnAnimal{AnimalSpecies::sheep, at}, SpawnAnimal{AnimalSpecies::chicken, at, 0, 0, 6800},
+                SpawnAnimal{AnimalSpecies::pig, at}, SetPlayerSlot{who, hotbar_first, bucket},
+                SetPlayerSlot{who, offhand_slot, {items::shears, 1}}});
+        w.recover();
+        w.step({cow, sheep, sheep});
+        const auto used = w.server->player(who).value();
+        require(used.avatar->game_mode == 2 && used.slots[hotbar_first] == milk &&
+                used.slots[offhand_slot] == ItemStack{items::shears, 1, 1} &&
+                w.saved.state.overworld().entities.at(1).animal().sheared &&
+                of_kind(w.server->events(), TraceKind::sheep_sheared).size() == 1,
+                "one bucket exchanged and one point of wear across two shearing attempts");
+        w.recover();
+        w.step({SetPlayerSlot{who, hotbar_first, {items::wheat, 3}}, cow,
+                SetPlayerSlot{who, offhand_slot, {items::wheat_seeds, 1}}, PlayerFeedAnimal{who, {3}, 1}});
+        const auto fed = w.server->player(who).value();
+        require(fed.slots[hotbar_first] == ItemStack{items::wheat, 2} && fed.slots[offhand_slot].empty() &&
+                of_kind(w.server->events(), TraceKind::animal_love_started).size() == 2,
+                "both the hand-aware command and the direct feeding action consume one item");
+        w.recover();
+        const PlayerUseAnimal pig{who, {4}, 0, true};
+        w.step({SetPlayerSlot{who, hotbar_first, {items::carrot, 2}}, PlayerMode{who, 3}, pig,
+                PlayerMode{who, 2, true}, pig, pig});
+        require(w.server->player(who)->slots[hotbar_first] == ItemStack{items::carrot, 1} &&
+                of_kind(w.server->events(), TraceKind::animal_love_started).size() == 1 &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 2,
+                "a spectator cannot act and a second serving is refused");
+        w.step({PlayerPresence{who, {8.5, 1, 11.5}}, SetPlayerSlot{who, hotbar_first, bucket}, cow});
+        require(w.server->player(who)->slots[hotbar_first] == bucket &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 1,
+                "adventure uses the shorter reach");
+        w.step({PlayerMode{who, 1}, cow});
+        require(w.server->player(who)->slots[hotbar_first] == bucket &&
+                of_kind(w.oracle->trace(), TraceKind::command_rejected).empty(), "creative retains the longer reach");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a sheep takes dye once from the selected hand and yields matching wool after recovery") {
+    constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
+    constexpr PlayerUseAnimal main{who, {1}, 0, true}, off{who, {1}, 1, true};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(game, {}, portal_rules);
+        SpawnAnimal sheep{AnimalSpecies::sheep, at};
+        sheep.wool_color = 1;
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, sheep, SetPlayerSlot{who, 36, {items::red_dye, 3}},
+                SetPlayerSlot{who, 45, {items::blue_dye, 1}}});
+        require(w.server->entity(ow, {1})->animal().wool_color == 1, "initial orange coat");
+        w.recover();
+        auto split = runtime::server_engine_factory()(w.bundle, 13, w.options, &w.saved.state);
+        w.step({main, main, off});
+        const auto& inputs = w.journal.back().commands;
+        const auto first = split->apply_command_prefix({inputs.at(0)});
+        const auto repeated = split->apply_command_prefix({inputs.at(1)});
+        const auto changed = split->apply_command_prefix({inputs.at(2)});
+        require(first.events.size() == 4 && first.events[1].kind == TraceKind::sheep_dyed &&
+                first.events[1].a == 1 && first.events[1].b == who.hi && first.events[1].c == who.lo &&
+                first.events[1].pos == block_of(at) && first.events[2].kind == TraceKind::sheep_wool_changed &&
+                first.events[2].a == 1 && first.events[2].b == 14 && first.events[2].c == 1 &&
+                first.events[3].kind == TraceKind::player_slot_changed && changed.events.size() == 4 &&
+                changed.events[1].kind == TraceKind::sheep_dyed && changed.events[2].kind == TraceKind::sheep_wool_changed &&
+                changed.events[2].b == 11 && changed.events[2].c == 14, "two successful dyes");
+        require(repeated.events.size() == 1 && repeated.events[0].kind == TraceKind::command_rejected &&
+                repeated.slots.empty(), "no duplicated sound or cost");
+        split->advance({});
+        require(split->dump() == w.saved.state && w.server->entity(ow, {1})->animal().wool_color == 11 &&
+                w.server->player(who)->slots[36] == ItemStack{items::red_dye, 2} &&
+                w.server->player(who)->slots[45].empty(), "blue from the last offhand item");
+        w.recover();
+        w.step({SetPlayerSlot{who, 45, {items::shears, 1}}, off, main});
+        const auto& actors = w.saved.state.overworld().entities;
+        require(actors.size() >= 2 && actors[0].animal().sheared && actors[0].animal().wool_color == 11 &&
+                actors[1].item().stack == ItemStack{items::blue_wool, 1} &&
+                of_kind(w.server->events(), TraceKind::sheep_dyed).empty() &&
+                w.server->player(who)->slots[36] == ItemStack{items::red_dye, 2}, "cannot dye a shorn coat");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("dyes respect age-independent color changes, mode, reach and the original hand contract") {
+    constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
+    constexpr PlayerUseAnimal main{who, {1}, 0, true};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {portal_rules, player_rules}) {
+        Actions w(game, {}, rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SpawnAnimal{AnimalSpecies::sheep, at, -200},
+                SpawnAnimal{AnimalSpecies::cow, at}, SpawnAnimal{AnimalSpecies::sheep, {0.5, 1, 0.5}},
+                SetPlayerSlot{who, 36, {items::purple_dye, 3}}});
+        w.step({PlayerUseAnimal{who, {1}}, PlayerFeedAnimal{who, {1}}, PlayerUseAnimal{who, {2}, 0, true},
+                PlayerUseAnimal{who, {3}, 0, true}});
+        require(of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 4 &&
+                w.server->player(who)->slots[36].count == 3, "not milk, food, cattle or remote");
+        w.step({main});
+        const bool enabled = rules == portal_rules;
+        require(w.server->entity(ow, {1})->animal().wool_color == (enabled ? 10 : 0) &&
+                w.server->player(who)->slots[36].count == (enabled ? 2 : 3), "juvenile profile and history");
+        w.recover();
+        if (!enabled) continue;
+        w.step({PlayerMode{who, 1}, SetPlayerSlot{who, 36, {items::pink_dye, 1}}, main});
+        require(w.server->entity(ow, {1})->animal().wool_color == 6 &&
+                w.server->player(who)->slots[36] == ItemStack{items::pink_dye, 1}, "creative keeps the dye");
+        w.step({PlayerMode{who, 2, true}, SetPlayerSlot{who, 36, {items::white_dye, 1}}, main});
+        require(!w.server->entity(ow, {1})->animal().wool_color && w.server->player(who)->slots[36].empty(),
+                "adventure consumes white dye");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a dispenser shears a colored adult without changing the underlying coat") {
+    constexpr BlockPos device{7, 1, 4};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(game, {}, portal_rules);
+        SpawnAnimal sheep{AnimalSpecies::sheep, {8.5, 1, 4.5}};
+        sheep.wool_color = 13;
+        w.step({place(device, blocks::dispenser(Direction::east)), InsertItem{device, 0, {items::shears, 1}},
+                sheep, place({6, 1, 4}, blocks::redstone_block())});
+        w.step();
+        w.step();
+        w.recover();
+        w.step();
+        const auto& actors = w.saved.state.overworld().entities;
+        require(actors.size() >= 2 && actors[0].animal().sheared && actors[0].animal().wool_color == 13 &&
+                actors[1].item().stack == ItemStack{items::green_wool, 1} &&
+                block_entity_at(w.saved.state, device)->slots[0] == ItemStack{items::shears, 1, 1}, "green on pulse four");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("only the current v15 hand can shear a live adult, once, even across a prefix and recovery") {
+    constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
+    constexpr PlayerUseAnimal cut{who, {1}, 0, true};
+    const ItemStack tool{items::shears, 1};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules}) {
+        Actions w(id, {}, rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SpawnAnimal{AnimalSpecies::sheep, at},
+                SpawnAnimal{AnimalSpecies::sheep, at, -200}, SpawnAnimal{AnimalSpecies::cow, at},
+                SetPlayerSlot{who, 36, tool}});
+        w.step({PlayerUseAnimal{who, {1}}, PlayerFeedAnimal{who, {1}}, PlayerUseAnimal{who, {1}, 1, true},
+                PlayerUseAnimal{who, {2}, 0, true}, PlayerUseAnimal{who, {3}, 0, true}});
+        require(of_kind(w.oracle->trace(), TraceKind::command_rejected).size() == 5 &&
+                w.saved.state.overworld().sequences.empty() && w.server->player(who)->slots[36] == tool,
+                "no legacy, empty, juvenile or wrong-species cut");
+        w.recover();
+        auto split = runtime::server_engine_factory()(w.bundle, 13, w.options, &w.saved.state);
+        w.step({cut, cut});
+        const auto& inputs = w.journal.back().commands;
+        const auto first = split->apply_command_prefix({inputs[0]});
+        const auto repeat = split->apply_command_prefix({inputs[1]});
+        require(repeat.events.size() == 1 && repeat.events.front().kind == TraceKind::command_rejected &&
+                repeat.slots.empty(), "no duplicate delivery or wear");
+        split->advance({});
+        require(split->dump() == w.saved.state, "split and continuous shearing agree");
+        if (rules == player_rules) {
+            require(first.events.size() == 1 && first.events.front().kind == TraceKind::command_rejected &&
+                    !w.saved.state.overworld().entities.front().animal().sheared &&
+                    w.saved.state.overworld().sequences.empty(), "v14 histories keep their original meaning");
+            continue;
+        }
+        require(first.events.size() >= 4 && first.events[1].kind == TraceKind::sheep_sheared &&
+                first.events[1].a == 1 && first.events[1].b == who.hi && first.events[1].c == who.lo &&
+                first.events[2].kind == TraceKind::entity_spawned &&
+                first.events.back().kind == TraceKind::player_slot_changed && first.slots.size() == 1,
+                "actor before wool, then the changed slot");
+        const auto& group = w.saved.state.overworld().entities;
+        require(group.size() == 4 && group.front().animal().sheared && group[3].kind == EntityKind::item &&
+                group[3].item().stack == ItemStack{items::white_wool, 1} &&
+                group[3].item().age == 1 && group[3].item().pickup_delay == 9, "one post-command wool turn");
+        w.recover();
+        w.step({cut});
+        require(w.server->player(who)->slots[36] == ItemStack{items::shears, 1, 1} &&
+                of_kind(w.oracle->trace(), TraceKind::sheep_sheared).empty(), "the coat stays cut after reload");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("worn offhand shears break in survival and creative does not consume them") {
+    constexpr Vec3 feet{8.5, 1, 6.5}, at{8.5, 1, 4.5};
+    constexpr PlayerUseAnimal use{who, {1}, 1, true};
+    const ItemStack tool{items::shears, 1, 237};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (bool creative : {false, true}) {
+        Actions w(id, {}, portal_rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 3}, SetGameRule{"doMobLoot", 0},
+                SpawnAnimal{AnimalSpecies::sheep, at, 300}, SetPlayerSlot{who, offhand_slot, tool}, use});
+        require(w.saved.state.overworld().sequences.empty(), "spectator does not roll");
+        w.step({PlayerMode{who, static_cast<std::uint8_t>(creative)}, SetPlayerSlot{who, offhand_slot, tool}, use});
+        const auto& l = w.saved.state.overworld();
+        require(l.entities.size() == 2 && l.entities.front().animal().sheared &&
+                l.entities.back().item().stack == ItemStack{items::white_wool, 1} && l.sequences.size() == 1,
+                "breeding cooldown and disabled death loot still permit shearing");
+        require(w.server->player(who)->slots[offhand_slot] == (creative ? tool : ItemStack{}), "tool survival");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a powered dispenser shears one adult after four ticks or leaves the tool alone") {
+    constexpr BlockPos device{7, 1, 4};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules})
+        for (int age : {-20, 0}) {
+            Actions w(id, {}, rules);
+            const ItemStack tool{items::shears, 1, 237};
+            const auto start = w.saved.state.time;
+            w.step({place(device, blocks::dispenser(Direction::east)), InsertItem{device, 0, tool},
+                    SpawnAnimal{AnimalSpecies::sheep, {8.5, 1, 4.5}, age}, place({6, 1, 4}, blocks::redstone_block())});
+            // The command batch closes the first powered tick.
+            w.step();
+            w.step();
+            require(w.saved.state.time == start + 3 && block_entity_at(w.saved.state, device)->slots[0] == tool &&
+                    w.saved.state.overworld().sequences.empty(), "the pending pulse preserves the tool and roll");
+            w.recover();
+            w.step();
+            const auto& level = w.saved.state.overworld();
+            const auto event = of_kind(w.server->events(), TraceKind::sheep_sheared);
+            const bool cuts = rules == portal_rules && age == 0;
+            require(w.saved.state.time == start + 4 && level.entities.front().animal().sheared == cuts &&
+                    block_entity_at(w.saved.state, device)->slots[0] == (cuts ? ItemStack{} : tool), "one wear on success");
+            if (cuts) {
+                require(event.size() == 1 && event[0].a == 1 && !event[0].b && !event[0].c &&
+                        level.entities.size() == 2 && level.entities[1].item().pickup_delay == 9 &&
+                        level.entities[1].item().age == 1, "a dispenser has no player key");
+            } else require(event.empty() && level.sequences.empty(), "legacy or immature sheep are untouched");
+            w.recover();
+        }
+}
+
+CIRCUIT_TEST("adventure checks the source for an empty bucket and the support for pouring") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    constexpr BlockPos stone{8, 2, 7}, water{8, 2, 6};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t slot : {36, 45}) {
+        Actions w(id, {}, portal_rules);
+        const auto hand = [&] { return w.server->player(who)->slots[slot]; };
+        const auto equip = [&](std::uint16_t item, std::uint8_t block) {
+            std::vector<std::byte> value{std::byte{1}, std::byte{1}, std::byte{2}, std::byte{block}, std::byte{0}, std::byte{0}};
+            if (w.bundle.protocol == 769) value.push_back(std::byte{1});
+            else value.resize(8);
+            ItemStack s{item, 1};
+            if (block) s.components = ComponentPatch::make(w.bundle.protocol, {{11, std::move(value)}}, {}, {});
+            return SetPlayerSlot{who, slot, s};
+        };
+        const PlayerUseItem use{who, slot, feet, 0, 0, 4.5, true, {}, true};
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 2, true}, command(stone, blocks::stone())});
+        for (auto block : {0, 35}) {
+            w.step({equip(items::water_bucket, block), use});
+            require(hand().item == items::water_bucket && w.server->block(ow, water) == blocks::air() &&
+                    of_kind(w.server->events(), TraceKind::command_rejected).size() == 1, "missing or unrelated support");
+        }
+        w.step({equip(items::water_bucket, 1), use});
+        require(hand() == ItemStack{items::bucket, 1} && w.server->block(ow, water) == blocks::water_source(),
+                "pour beside the authorized block");
+        w.recover();
+        for (auto block : {0, 1}) {
+            w.step({equip(items::bucket, block), use});
+            require(hand().item == items::bucket && w.server->block(ow, water) == blocks::water_source() &&
+                    of_kind(w.server->events(), TraceKind::command_rejected).size() == 1, "wrong source");
+        }
+        w.step({equip(items::glass_bottle, 1), use});
+        const std::uint16_t type = w.bundle.protocol == 769 ? 41 : 42;
+        std::vector<std::byte> value(5);
+        value[0] = std::byte{1};
+        const ItemStack bottle{items::potion, 1, 0, ComponentPatch::make(w.bundle.protocol, {{type, value}}, {}, {})};
+        require(hand() == bottle && w.server->block(ow, water) == blocks::water_source(), "water bottle ignores can_place_on");
+        w.step({equip(items::bucket, 35), use});
+        require(hand() == ItemStack{items::water_bucket, 1} && w.server->block(ow, water) == blocks::air(), "take from authorized source");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("adventure glass bottles preserve a water source and reset a full hive without combs") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    constexpr BlockPos source{8, 2, 6}, target{8, 2, 5};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id, {}, portal_rules);
+        const PlayerUseItem use{who, 36, feet, 0, 0, 4.5, true, {}, true};
+        const PlayerUse collect{who, 45, target, Direction::north, Direction::north, Direction::north, false, true, 3, 3};
+        const auto hive = [](const char* level) {
+            return registry_block("beehive", {{"facing", "north"}, {"honey_level", level}});
+        };
+        const ItemStack empty{items::glass_bottle, 2};
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 2, true}, command(target, hive("5")),
+                command(source, blocks::water_source()), SetPlayerSlot{who, 36, empty}, SetPlayerSlot{who, 45, empty}, use});
+        require(w.server->player(who)->slots[36] == empty, "solid first collision");
+        w.step({collect});
+        require(w.server->player(who)->slots[45] == ItemStack{items::glass_bottle, 1} && w.server->block(ow, target) == hive("0") &&
+                w.saved.state.next_entity_id == 1, "partial stack consumed in off hand without a drop");
+        const auto has = [&](std::uint16_t item) {
+            const auto inv = w.server->player(who).value();
+            return std::ranges::count_if(inv.slots, [&](const ItemStack& s) { return s.item == item && s.count == 1; });
+        };
+        require(has(items::honey_bottle) == 1, "one honey bottle");
+        w.step({command(target, blocks::air()), use});
+        require(w.server->player(who)->slots[36] == ItemStack{items::glass_bottle, 1} &&
+                has(items::potion) == 1 && w.server->block(ow, source) == blocks::water_source(), "single bottle inserted");
+        w.step({PlayerMode{who, 1}, PlayerUseItem{who, 36, feet, 0, 0, 5.0, false, {}, true}});
+        require(w.server->player(who)->slots[36] == ItemStack{items::glass_bottle, 1} && has(items::potion) == 1,
+                "creative does not duplicate water bottles");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a world default mode is global and independent of player modes across checkpoint and WAL recovery") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id, {}, portal_rules);
+        const auto unset = w.saved;
+        require(!w.server->globals().default_game_mode && storage::encode_checkpoint(unset).at(11) == std::byte{55},
+                "original layout");
+        w.step({SetDefaultGameMode{0}});
+        auto no_default = w.saved.state;
+        no_default.default_game_mode.reset();
+        require(w.server->globals().default_game_mode == 0 && w.oracle->globals().default_game_mode == 0 &&
+                digest(w.saved.state) != digest(no_default) && !first_difference(w.saved.state, no_default).empty(),
+                "explicit survival differs from fallback");
+        require(storage::encode_checkpoint(w.saved).at(11) == std::byte{89}, "marked header");
+        w.recover();
+        w.step({PlayerPresence{who, {8.5, 1, 3.5}}, PlayerMode{who, 2, true}, SetDefaultGameMode{3}, SetDefaultGameMode{1}});
+        const auto both = storage::encode_checkpoint(w.saved);
+        require(w.server->globals().default_game_mode == 1 && w.server->player(who)->avatar->game_mode == 2 &&
+                both.at(11) == std::byte{89} && both.at(15) == std::byte{88}, "last command wins without touching an avatar");
+        w.recover();
+        w.step({SetDefaultGameMode{2}});
+        w.recover();
+        for (bool legacy : {false, true}) {
+            auto invalid = unset;
+            if (legacy) invalid.rules_id = player_rules;
+            invalid.state.default_game_mode = legacy ? 2 : 4;
+            const auto& b = **BundleRegistry::select_for_replay(id, invalid.rules_id);
+            const auto rejects = [](auto f) {
+                try { f(); }
+                catch (const std::invalid_argument&) { return true; }
+                return false;
+            };
+            require(rejects([&] { (void)storage::encode_checkpoint(invalid); }) &&
+                    rejects([&] { (void)runtime::server_engine_factory()(b, 13, w.options, &invalid.state); }) &&
+                    rejects([&] { (void)circuit::oracle::oracle_engine_factory()(b, 13, w.options, &invalid.state); }),
+                    "default game mode is v15 only and has four values");
+        }
+    }
+}
+
+CIRCUIT_TEST("a forced mode can change on the death screen without creating a presence or replaying drops") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id, {}, portal_rules);
+        constexpr Vec3 feet{8.5, 1, 3.5};
+        const auto changed = [](std::uint8_t mode) { return PlayerMode{who, mode, false, true}; };
+        const auto avatar = [&] { return *w.server->player(who)->avatar; };
+        w.step({changed(3)});
+        require(!w.server->player(who) && of_kind(w.server->events(), TraceKind::command_rejected).size() == 1,
+                "no fabricated player");
+        w.step({PlayerPresence{who, feet}, changed(2), SetPlayerSlot{who, 36, {items::stone, 2}}});
+        require(avatar().game_mode == 2 && !avatar().living.dead, "online override");
+        w.step({PlayerHurt{who, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+        const auto after_death = w.saved.state.next_entity_id;
+        require(avatar().living.dead && after_death > 1 && w.saved.state.overworld().presences.empty(), "death and drop");
+        w.step({PlayerMode{who, 0}});
+        require(avatar().game_mode == 2 && of_kind(w.server->events(), TraceKind::command_rejected).size() == 1,
+                "ordinary command still needs a presence");
+        w.step({changed(3), changed(1)});
+        require(avatar().game_mode == 1 && avatar().living.dead && avatar().living.health == 0 &&
+                w.saved.state.next_entity_id == after_death && w.saved.state.overworld().presences.empty(),
+                "last override wins without another drop");
+        w.recover();
+        w.step({PlayerRespawn{who, feet}});
+        require(avatar().game_mode == 1 && !avatar().living.dead && w.saved.state.overworld().presences.size() == 1,
+                "manual respawn inherits the override");
+        w.step({PlayerPresence{who, feet, false, false}, changed(2)});
+        require(avatar().game_mode == 1 && of_kind(w.server->events(), TraceKind::command_rejected).size() == 1,
+                "an ordinary disconnection is not a death screen");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a released bow consumes the live arrow and wear once and preserves the shot through the journal") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    const ItemStack bow{items::bow, 1}, arrows{items::arrow, 2};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t hand : {36, 45}) {
+        Actions w(id, {}, portal_rules);
+        const auto other = static_cast<std::uint8_t>(hand == 36 ? 45 : 36);
+        const auto release = [&](std::uint16_t ticks) { return PlayerBow{who, hand, ticks, 0, 0, 4198}; };
+        const auto slot = [&](std::uint8_t idx) { return w.server->player(who)->slots[idx]; };
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, hand, bow}, SetPlayerSlot{who, other, arrows},
+                SetPlayerSlot{who, 9, arrows}, release(0), release(2)});
+        require(w.saved.state.next_entity_id == 1 && slot(hand) == bow && slot(other) == arrows,
+                "short draw leaves the inventory and entity sequence alone");
+        w.step({release(3)});
+        const auto partial = w.server->appearance(ow, {1}).value();
+        require(partial.kind == EntityKind::arrow && partial.seeded && partial.arrow().shot &&
+                partial.arrow().shot->owner == who && !partial.arrow().shot->critical && !partial.arrow().shot->creative_only &&
+                partial.velocity.z > .31 && partial.velocity.z < .33 && partial.position.x == feet.x &&
+                partial.position.z == feet.z && partial.position.y == feet.y + static_cast<double>(1.62f) - 0.1f,
+                "the shortest useful pull starts at the eye with a small forward component");
+        const auto sound = of_kind(w.server->events(), TraceKind::arrow_shot_sound);
+        require(sound.size() == 1 && sound[0].a == 1 && sound[0].b == ((68ull << 32) | 28) &&
+                sound[0].c >> 32 == 8 && of_kind(w.server->events(), TraceKind::player_bow_broken).empty(),
+                "a single sound originates at the shooter, not the projectile");
+        const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(sound[0].c));
+        require(pitch >= 0.67f && pitch <= 0.89f, "short pull pitch");
+        require(slot(hand) == ItemStack{items::bow, 1, 1} && slot(other) == ItemStack{items::arrow, 1} && slot(9) == arrows,
+                "ready hand before the backpack");
+        w.recover();
+        w.step({PlayerMode{who, 2, true}, PlayerSneak{who}, release(20)});
+        const auto full = w.server->appearance(ow, {2}).value();
+        require(full.arrow().shot && full.arrow().shot->critical && !full.arrow().shot->creative_only &&
+                full.velocity.z > 2.94 && full.velocity.z < 3.06 && std::abs(full.position.y - 2.17) < 1e-6 &&
+                slot(hand).damage == 2 && slot(other).empty() && slot(9) == arrows, "adventure uses the crouched eye and last arrow");
+        require(storage::encode_checkpoint(w.saved).at(11) == std::byte{90}, "arrow header wraps the adventure player");
+        w.step({SetPlayerSlot{who, hand, {items::bow, 1, 383}}, release(65535), release(20)});
+        const auto broken = of_kind(w.server->events(), TraceKind::player_bow_broken);
+        require(broken.size() == 1 && broken[0].a == who.hi && broken[0].b == who.lo && broken[0].c == hand &&
+                of_kind(w.server->events(), TraceKind::arrow_shot_sound).size() == 1,
+                "only the hand holding the broken bow reports a break and only one shot sounds");
+        require(w.saved.state.next_entity_id == 4 && slot(hand).empty() && slot(9) == ItemStack{items::arrow, 1} &&
+                w.server->appearance(ow, {3})->velocity == full.velocity,
+                "long draw saturates, a broken bow cannot release another arrow");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a bow release rechecks the current mode, ammunition, slot and selected hand") {
+    constexpr Vec3 feet{7.5, 1, 3.5};
+    const ItemStack bow{items::bow, 1}, arrows{items::arrow, 12};
+    const PlayerBow use{who, 36, 20, -90, 0, 9190};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(id, {}, portal_rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, bow}, use,
+                SetPlayerSlot{who, 9, arrows}, PlayerResume{who, 1}, use, PlayerResume{who, 0},
+                SetPlayerSlot{who, 45, {items::tipped_arrow, 1}}, use,
+                SetPlayerSlot{who, 45, {}}, SetPlayerSlot{who, 36, {items::stick, 1}}, use});
+        require(of_kind(w.server->events(), TraceKind::command_rejected).size() == 4 && w.saved.state.next_entity_id == 1 &&
+                w.server->player(who)->slots[9] == arrows, "no effect for four stale uses");
+        w.step({SetPlayerSlot{who, 36, bow}, SetPlayerSlot{who, 9, {}}, PlayerMode{who, 1}, use});
+        const auto shot = w.server->appearance(ow, {1}).value();
+        require(shot.velocity.x > 2.94 && std::abs(shot.velocity.z) < .06 && shot.arrow().shot->creative_only &&
+                w.server->player(who)->slots[36] == bow, "creative fires without arrows and wear");
+        w.step({PlayerMode{who, 3}, use, PlayerMode{who, 1}, PlayerPresence{who, feet, false, false}, use});
+        require(of_kind(w.server->events(), TraceKind::command_rejected).size() == 2 && w.saved.state.next_entity_id == 2,
+                "spectator and absent players are rejected");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("an enchanted bow needs an arrow for infinity and records only launch effects on the projectile") {
+    const PlayerBow use{who, 45, 10, 0, -30, 781};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        auto data = std::make_shared<GameData>();
+        data->bow = {21, 17, 35, 36};
+        data->enchantments_of = [](const ComponentPatch&, bool stored) {
+            require(!stored, "worn bow does not use a book");
+            return std::vector<std::pair<std::uint32_t, std::int32_t>>{{21, 1}, {35, 3}, {36, 2}, {17, 1}};
+        };
+        Actions w(id, data, portal_rules);
+        constexpr std::uint16_t type = 10;
+        std::vector<std::byte> raw{std::byte{4}, std::byte{17}, std::byte{1}, std::byte{21}, std::byte{1},
+                                   std::byte{35}, std::byte{3}, std::byte{36}, std::byte{2}};
+        if (w.bundle.protocol == 769) raw.push_back(std::byte{1});
+        const ItemStack bow{items::bow, 1, 0, ComponentPatch::make(w.bundle.protocol, {{type, raw}}, {}, {})};
+        const ItemStack one{items::arrow, 1};
+        w.step({PlayerPresence{who, {7.5, 1, 3.5}}, PlayerMode{who, 0}, SetPlayerSlot{who, 45, bow}, use});
+        require(w.saved.state.next_entity_id == 1, "infinity needs ammunition");
+        w.step({SetPlayerSlot{who, 36, one}, use});
+        const auto e = w.server->appearance(ow, {1}).value();
+        require(e.arrow().shot && e.arrow().shot->creative_only && e.arrow().shot->power == 3 && e.arrow().shot->punch == 2 &&
+                !e.arrow().shot->critical && e.arrow().fire > 0 && e.velocity.y > .59 && e.velocity.y < .66 &&
+                w.server->player(who)->slots[36] == one && w.server->player(who)->slots[45].damage == 1,
+                "infinity preserves the arrow while the other effects accompany the projectile");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a player arrow can only be picked up once after impact with space and the right game mode") {
+    constexpr Vec3 feet{8.5, 1, 8.5};
+    constexpr PlayerBow down{who, 36, 20, 0, 90, 9493};
+    const ItemStack bow{items::bow, 1}, one{items::arrow, 1};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (const bool creative : {false, true}) {
+        Actions w(version, {}, portal_rules);
+        const PickUp take{who, {1}, 36, creative};
+        const auto shot = [&] { return w.server->entity(ow, {1}); };
+        const auto slot = [&](std::uint8_t i) { return w.server->player(who)->slots[i]; };
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, static_cast<std::uint8_t>(creative)},
+                SetPlayerSlot{who, 36, bow}, SetPlayerSlot{who, 37, one}, down, take});
+        require(shot() && slot(37) == (creative ? one : ItemStack{}) &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1, "no pickup before impact");
+        // The command phase precedes entity movement. Let the impact
+        // and the whole recovery delay elapse with no further requests.
+        for (int step = 0; step < 8; ++step) w.step();
+        require(shot() && shot()->arrow().in_ground && shot()->arrow().shot && !shot()->arrow().shot->shake,
+                "settled shot above the floor");
+        w.step({PickUp{who, {1}, 37, creative}, PickUp{who, {1}, 36, !creative}, PlayerMode{who, 3}, take});
+        require(shot() && of_kind(w.server->events(), TraceKind::command_rejected).size() == 3,
+                "wrong hand, stale authority and spectator cannot remove the arrow");
+        if (!creative) {
+            std::vector<CommandBody> commands{PlayerMode{who, 2, true}};
+            for (std::uint8_t i = 9; i < 45; ++i)
+                if (i != 36) commands.emplace_back(SetPlayerSlot{who, i, {items::stick, 64}});
+            commands.emplace_back(take);
+            w.step(std::move(commands));
+            require(shot() && of_kind(w.server->events(), TraceKind::command_rejected).size() == 1,
+                    "a full inventory leaves the arrow available");
+            w.step({SetPlayerSlot{who, 37, {}}, take, take});
+        } else {
+            w.step({PlayerMode{who, 0}, PickUp{who, {1}, 36, false}});
+            require(shot() && of_kind(w.server->events(), TraceKind::command_rejected).size() == 1,
+                    "a later mode change does not make a free arrow collectible");
+            w.step({PlayerMode{who, 1}, take, take});
+        }
+        require(!shot() && slot(37) == one &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1 &&
+                of_kind(w.server->events(), TraceKind::entity_removed).size() == 1,
+                "give a normal arrow once or clear creative ammunition without an extra item");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("shield readiness checks the hand, living presence and equipment at the admitting command") {
+    const ItemStack shield{items::shield, 1};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(version, {}, portal_rules);
+        const PlayerShield main{who, 36}, off{who, 45};
+        w.step({main, PlayerPresence{who, {8.5, 1, 8.5}}, PlayerMode{who, 0}, main,
+                SetPlayerSlot{who, 36, shield}, main, PlayerResume{who, 1}, main,
+                SetPlayerSlot{who, 45, shield}, off, PlayerMode{who, 3}, off});
+        const auto rejected = of_kind(w.server->events(), TraceKind::command_rejected);
+        require(rejected.size() == 4 && w.server->player(who)->slots[36] == shield &&
+                w.server->player(who)->slots[45] == shield, "only a held shield on an active body can guard");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("an arrow chooses the first active body and publishes its owner, impact and impulse in order") {
+    constexpr PlayerKey near{340, 19}, behind{301, 402};
+    constexpr Vec3 from{7.5, 1, 2.5}, to{7.5, 1, 6.5};
+    const PlayerBow release{who, 36, 20, 0, 0, 4198};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t mode : {0, 1, 2, 3}) {
+        Actions w(version, {}, portal_rules);
+        w.step({PlayerPresence{who, from}, PlayerPresence{behind, {7.5, 1, 7.5}}, PlayerPresence{near, to},
+                PlayerMode{who, 0}, PlayerMode{behind, 0}, PlayerMode{near, mode, mode == 2},
+                PlayerMove{near, to, -180, 0, true}, SetPlayerSlot{who, 36, {items::bow, 1}},
+                SetPlayerSlot{who, 45, {items::arrow, 1}}, release});
+        const auto active = [&] { return w.server->entity(ow, {1}); };
+        const auto hp = [&](PlayerKey key) { return w.server->player(key)->avatar->living.health; };
+        require(active() && active()->arrow().shot->left_owner && hp(who) == 20 && hp(near) == 20 &&
+                active()->position.z > 5.4, "the first movement leaves the owner without a hit");
+        w.step();
+        const auto events = w.server->events();
+        if (mode == 1) {
+            require(active() && active()->velocity.z < 0 && hp(near) == 20 && hp(behind) == 20 &&
+                    of_kind(events, TraceKind::player_hurt).empty() && of_kind(events, TraceKind::arrow_hit_sound).empty(),
+                    "creative is an invulnerable contact, not a spectator");
+        } else {
+            const auto target = mode == 3 ? behind : near;
+            require(!active() && hp(target) >= 10 && hp(target) <= 14 && hp(mode == 3 ? near : behind) == 20 &&
+                    hp(who) == 20, "only the nearest targetable body takes the critical hit");
+            const auto source = std::ranges::find(events, TraceKind::player_arrow_source, &TraceRecord::kind);
+            require(source != events.end() && events.end() - source >= 5 &&
+                    source->a == who.hi && source->b == who.lo && source->c == 1 &&
+                    source[1].kind == TraceKind::player_hurt && source[1].a == target.hi && source[1].b == target.lo &&
+                    (source[1].c & 255) == static_cast<unsigned>(Harm::arrow) && (source[1].c & hurt_event::fresh) &&
+                    (source[1].c & hurt_event::impulse) && source[2].kind == TraceKind::player_impulse &&
+                    source[3].kind == TraceKind::arrow_hit_sound && source[3].a == 1 &&
+                    source[4].kind == TraceKind::entity_removed, "cause and direct projectile survive removal");
+            if (mode != 3) {
+                const auto yaw = std::bit_cast<float>(static_cast<std::uint32_t>(source[1].c >> 32));
+                require(yaw > 88 && yaw < 92 && static_cast<int>(bits_double(source[2].b) * 8000) == 2201 &&
+                        static_cast<int>(bits_double(source[2].c) * 8000) == 1747, "grounded client impulse and hurt direction");
+            }
+        }
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("an arrow rechecks an active shield on contact and cannot use the previous tick or a stale hand") {
+    constexpr PlayerKey target{1005, 318};
+    constexpr Vec3 from{7.5, 1, 2.5}, to{7.5, 1, 6.5};
+    const PlayerBow release{who, 36, 20, 0, 0, 4198};
+    enum class Guard { ready, released, switched, back };
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (const auto action : {Guard::ready, Guard::released, Guard::switched, Guard::back}) {
+        Actions w(version, {}, portal_rules);
+        const PlayerShield guard{target, 45};
+        w.step({PlayerPresence{who, from}, PlayerPresence{target, to}, PlayerMode{who, 0}, PlayerMode{target, 0},
+                PlayerMove{target, to, action == Guard::back ? 0.f : -180.f, 0, true},
+                SetPlayerSlot{target, 45, {items::shield, 1}}, guard,
+                SetPlayerSlot{who, 36, {items::bow, 1}}, SetPlayerSlot{who, 45, {items::arrow, 1}}, release});
+        std::vector<CommandBody> commands;
+        if (action != Guard::released) commands.emplace_back(guard);
+        if (action == Guard::switched) commands.emplace_back(SetPlayerSlot{target, 45, {items::stick, 1}});
+        w.step(std::move(commands));
+        const auto hits = of_kind(w.server->events(), TraceKind::player_hurt);
+        const auto live = w.server->entity(ow, {1});
+        const auto inv = w.server->player(target);
+        const bool blocked = action == Guard::ready;
+        require(hits.size() == 1 && bool(hits.front().c & hurt_event::blocked) == blocked &&
+                bool(hits.front().c & hurt_event::fresh) != blocked, "only the raised, equipped and facing shield blocks");
+        if (blocked) {
+            require(live && live->velocity.z < 0 && inv->avatar->living.health == 20 && inv->slots[45].damage >= 7 &&
+                    of_kind(w.server->events(), TraceKind::arrow_hit_sound).empty(), "a shield deflects the shot and wears");
+        } else {
+            require(!live && inv->avatar->living.health < 20 && inv->slots[45].damage == 0, "a real hit consumes the shot");
+        }
+        w.recover();
+    }
+}
+
+std::shared_ptr<GameData> arrow_game() {
+    auto data = std::make_shared<GameData>();
+    data->bow.infinity = 21;
+    data->enchantments_of = [](const ComponentPatch&, bool) {
+        return std::vector<std::pair<std::uint32_t, std::int32_t>>{{21, 1}};
+    };
+    data->arrow_effects_of = [](const ItemStack& item) -> std::optional<GameData::ArrowEffects> {
+        if (item.damage || item.empty()) return {};
+        if (item.item == items::spectral_arrow) return GameData::ArrowEffects{{{23, {0, 200}}}};
+        if (item.components.empty()) return {};
+        if (item.item == items::arrow) return GameData::ArrowEffects{};
+        if (item.item != items::tipped_arrow) return {};
+        const int duration = item.components.protocol() == 769 ? 96 : 12;
+        return GameData::ArrowEffects{{{0, {2, duration, true, false, false}}}};
+    };
+    return data;
+}
+
+ComponentPatch marked_arrow(int protocol) {
+    return ComponentPatch::make(protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+}
+
+CIRCUIT_TEST("special arrow selection with infinity preserves the projectile through recovery and returns the same stack once") {
+    constexpr PlayerBow down{who, 36, 20, 0, 90, 9493};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (const bool creative : {false, true})
+        for (const auto item : {items::spectral_arrow, items::tipped_arrow, items::arrow}) {
+            auto data = arrow_game();
+            Actions w(version, data, portal_rules);
+            std::vector<std::byte> raw{std::byte{1}, std::byte{21}, std::byte{1}};
+            if (w.bundle.protocol == 769) raw.push_back(std::byte{1});
+            const ItemStack bow{items::bow, 1, 0, ComponentPatch::make(w.bundle.protocol, {{10, raw}}, {}, {})};
+            const auto tag = marked_arrow(w.bundle.protocol);
+            const ItemStack special{item, 2, 0, tag}, unit{item, 1, 0, tag}, plain{items::arrow, 5};
+            const bool free = creative || item == items::arrow;
+            const auto shot = [&] { return w.server->entity(ow, {1}); };
+            const auto slot = [&](std::uint8_t i) { return w.server->player(who)->slots[i]; };
+            w.step({PlayerPresence{who, {8.5, 1, 8.5}}, PlayerMode{who, static_cast<std::uint8_t>(creative)},
+                    SetPlayerSlot{who, 36, bow}, SetPlayerSlot{who, 37, plain}, SetPlayerSlot{who, 45, special}, down});
+            require(shot() && shot()->arrow().shot && shot()->arrow().shot->projectile == unit &&
+                    shot()->arrow().shot->creative_only == free && slot(37) == plain && slot(45) == (free ? special : unit),
+                    "offhand priority, one projectile and the correct cost");
+            w.recover();
+            for (int tick = 0; tick < 8; ++tick) w.step();
+            require(shot() && shot()->arrow().in_ground && shot()->arrow().shot->projectile == unit,
+                    "carried projectile survives impact and recovery");
+            const PickUp take{who, {1}, 36, creative};
+            if (free && !creative) {
+                w.step({take});
+                require(shot() && slot(45) == special && slot(37) == plain, "a free arrow cannot be farmed");
+            } else {
+                w.step({take, take});
+                const auto inv = w.server->player(who);
+                int total{};
+                for (const auto& stack : inv->slots)
+                    if (stack.item == item && stack.components == tag) total += stack.count;
+                require(!shot() && total == 2 && slot(37) == plain &&
+                        of_kind(w.server->events(), TraceKind::entity_removed).size() == 1,
+                        "single exact pickup or creative removal");
+            }
+            w.recover();
+        }
+}
+
+CIRCUIT_TEST("a special arrow applies its own versioned effect only on an accepted player hit") {
+    constexpr PlayerKey target{340, 19};
+    constexpr PlayerBow release{who, 36, 20, 0, 0, 4198};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (const bool guard : {false, true})
+        for (const auto item : {items::spectral_arrow, items::tipped_arrow}) {
+            Actions w(version, arrow_game(), portal_rules);
+            const bool spectral = item == items::spectral_arrow;
+            const ItemStack arrow{item, 1, 0, spectral ? ComponentPatch{} : marked_arrow(w.bundle.protocol)};
+            const Vec3 to{7.5, 1, 6.5};
+            const PlayerShield block{target, 45};
+            w.step({PlayerPresence{who, {7.5, 1, 2.5}}, PlayerPresence{target, to}, PlayerMode{who, 0}, PlayerMode{target, 0},
+                    PlayerMove{target, to, -180.f, 0, true}, SetPlayerSlot{target, 45, {items::shield, 1}},
+                    SetPlayerSlot{who, 36, {items::bow, 1}}, SetPlayerSlot{who, 45, arrow}, release});
+            require(w.server->entity(ow, {1}) && w.server->entity(ow, {1})->arrow().shot->projectile == arrow &&
+                    w.server->player(who)->slots[45].empty(), "consume the last arrow and carry it in flight");
+            if (guard) w.step({block});
+            else w.step();
+            const auto victim = w.server->player(target);
+            const auto& life = victim->avatar->living;
+            require(w.server->player(who)->avatar->living.effects.empty(), "no effect on owner");
+            if (guard) {
+                require(life.health == 20 && life.effects.empty() && w.server->entity(ow, {1}), "no potion through shield");
+            } else {
+                const auto duration = w.bundle.protocol == 769 ? 96 : 12;
+                const auto expected = spectral ? effects::Level{0, 200} : effects::Level{2, duration, true, false, false};
+                require(life.health < 20 && life.effects.size() == 1 && life.effects.front().id == (spectral ? 23 : 0) &&
+                        life.effects.front().levels.front() == expected, "correct flags, duration and amplifier on impact");
+                w.step();
+                const auto next = w.server->player(target);
+                require(next->avatar->living.effects.front().levels.front().duration == expected.duration - 1,
+                        "the player's living clock ages the effect");
+            }
+            w.recover();
+        }
+}
+
+CIRCUIT_TEST("an unrecognized special arrow cannot spend a fallback arrow or advance the shot") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto data = arrow_game();
+        Actions w(version, data, portal_rules);
+        const ItemStack bow{items::bow, 1}, plain{items::arrow, 1}, bad{items::tipped_arrow, 1};
+        w.step({PlayerPresence{who, {8.5, 1, 8.5}}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, bow},
+                SetPlayerSlot{who, 37, plain}, SetPlayerSlot{who, 45, bad}, PlayerBow{who, 36, 20, 0, 0, 4198}});
+        const auto inv = w.server->player(who);
+        require(!can_draw_bow(*inv, 36, false, data.get()) && inv->slots[36] == bow && inv->slots[37] == plain &&
+                inv->slots[45] == bad && w.saved.state.next_entity_id == 1 &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1,
+                "no silent downgrade, wear or allocation");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("an intangible arrow costs one item without permitting a survival pickup") {
+    constexpr PlayerBow down{who, 36, 20, 0, 90, 9493};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto data = arrow_game();
+        data->arrow_effects_of = [](const ItemStack&) -> std::optional<GameData::ArrowEffects> {
+            return GameData::ArrowEffects{{}, {}, true};
+        };
+        Actions w(version, data, portal_rules);
+        const auto tag = marked_arrow(w.bundle.protocol);
+        const ItemStack two{items::arrow, 2, 0, tag}, one{items::arrow, 1, 0, tag};
+        w.step({PlayerPresence{who, {8.5, 1, 8.5}}, PlayerMode{who, 0},
+                SetPlayerSlot{who, 36, {items::bow, 1}}, SetPlayerSlot{who, 37, two}, down});
+        const auto shot = [&] { return w.server->entity(ow, {1}); };
+        require(shot() && shot()->arrow().shot && shot()->arrow().shot->creative_only &&
+                shot()->arrow().shot->projectile == one && w.server->player(who)->slots[37] == one,
+                "consumption is independent of pickup rights");
+        for (int tick = 0; tick < 8; ++tick) w.step();
+        w.step({PickUp{who, {1}, 36, false}});
+        require(shot() && w.server->player(who)->slots[37] == one, "survival cannot retrieve a marked arrow");
+        w.step({PlayerMode{who, 1}, PickUp{who, {1}, 36, true}});
+        require(!shot() && w.server->player(who)->slots[37] == one, "creative clears the arrow with no extra item");
+        w.recover();
+    }
+}
+
+std::vector<AnimalStrike> animal_results(const Actions& w) {
+    const auto& events = w.server->events();
+    std::vector<AnimalStrike> result;
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        if (events[i].kind != TraceKind::animal_strike) continue;
+        require(i && i + 1 < events.size() && events[i-1].kind == TraceKind::player_attack &&
+                events[i-1].a == who.hi && events[i-1].b == who.lo && events[i-1].c != 0,
+                "a bound attack immediately precedes each result");
+        result.push_back(animal_strike_data(events[i], events[i+1]).value());
+        const bool moved = i + 2 < events.size() && events[i+2].kind == TraceKind::animal_strike_motion;
+        require(moved == bool(result.back().flags & strike::hit), "only applied strikes publish their motion");
+        if (moved) {
+            auto next = events[i+1].key;
+            ++next.seq;
+            require(events[i+2].key == next && events[i+2].pos == events[i].pos &&
+                    events[i+2].dimension == events[i].dimension, "motion stays in the hit root");
+        }
+    }
+    return result;
+}
+
+CIRCUIT_TEST("animal melee retains the target, hit window and exact contact point through recovery") {
+    constexpr Vec3 feet{8.5, 1, 4.5}, target{8.5, 1, 6.5};
+    constexpr PlayerAttackAnimal punch{who, {1}, 30};
+    for (auto version : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {AnimalSpecies::cow, AnimalSpecies::sheep, AnimalSpecies::chicken, AnimalSpecies::pig}) {
+            Actions w(version, {}, portal_rules);
+            SpawnAnimal spawn{kind, target, 0, 600};
+            if (kind == AnimalSpecies::chicken) spawn.egg_lay_time = 3000;
+            w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, spawn});
+            const auto old = w.server->entity(ow, {1}).value();
+            const auto limit = AnimalInjury::maximum(old.kind);
+            w.step({punch, punch});
+            const auto hits = animal_results(w);
+            const auto body = w.server->entity(ow, {1}).value();
+            require(hits.size() == 2 && hits[0].target == old.id && hits[0].species == kind && !hits[0].baby &&
+                    hits[0].feet == target && hits[0].before == limit && hits[0].after == limit - 1 &&
+                    (hits[0].flags & strike::fresh) && !(hits[1].flags & strike::hit) &&
+                    hits[1].before == hits[0].after && hits[1].after == hits[0].after && hits[1].feet == target,
+                    "the next input uses this command's damage without advancing time");
+            require(body.animal().injury.damage == 1 && body.animal().injury.hurt_time == 9 &&
+                    !body.animal().timers.in_love && body.uuid == old.uuid && body.position == target &&
+                    body.velocity.z == 0.4f * (w.bundle.protocol == 769 ? 0.98 : 1.),
+                    "one impulse and one normal animal turn");
+            w.recover();
+            w.step({punch});
+            require(!(animal_results(w).at(0).flags & strike::hit), "restored invulnerability");
+            for (int i = 0; i < 8; ++i) w.step();
+            w.step({punch});
+            require((animal_results(w).at(0).flags & strike::fresh) && w.server->entity(ow, {1})->animal().injury.damage == 2,
+                    "a later unprotected strike takes effect");
+            w.recover();
+        }
+}
+
+CIRCUIT_TEST("animal melee refuses invalid contacts without wearing the selected item") {
+    constexpr Vec3 feet{8.5, 1, 4.5};
+    constexpr PlayerAttackAnimal attack{who, {1}, 30};
+    const ItemStack sword{items::by_name("minecraft:diamond_sword").value(), 1};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(version, {}, portal_rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, sword},
+                SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 6.5}}, SpawnAnimal{AnimalSpecies::sheep, {8.5, 1, 12.5}}});
+        w.step({PlayerAttackAnimal{who, {2}, 0}, PlayerAttackAnimal{who, {2}, 30},
+                PlayerAttackAnimal{who, {3}, 30}, PlayerAttackAnimal{{42, 15}, {1}, 30}});
+        require(of_kind(w.server->events(), TraceKind::command_rejected).size() == 4 && animal_results(w).empty() &&
+                w.server->player(who)->slots[36] == sword && !w.server->entity(ow, {1})->animal().injury.active(),
+                "out of reach at either charge, stale and absent");
+        w.step({PlayerMode{who, 3}, attack});
+        require(of_kind(w.server->events(), TraceKind::command_rejected).size() == 1 && animal_results(w).empty() &&
+                w.server->player(who)->slots[36] == sword, "no spectator damage");
+        w.step({PlayerMode{who, 0}, attack});
+        require(animal_results(w).size() == 1 && w.server->player(who)->slots[36].damage == 1 &&
+                w.server->entity(ow, {1})->animal().injury.damage == 7, "survival resolves at command time");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("animal melee charges one sword per sweep and reports only nearby secondary targets") {
+    constexpr Vec3 feet{8.5, 1, 4.5};
+    const ItemStack sword{items::by_name("minecraft:iron_sword").value(), 1};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(version, {}, portal_rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, sword},
+                SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 6.5}}, SpawnAnimal{AnimalSpecies::sheep, {9.7, 1, 6.5}},
+                SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 7.5}}});
+        w.step({PlayerMove{who, feet, 0, 0, true}, PlayerAttackAnimal{who, {1}, 30}});
+        const auto hits = animal_results(w);
+        require(hits.size() == 2 && (hits[0].flags & strike::sweep) && (hits[1].flags & strike::secondary) &&
+                hits[0].target.value == 1 && hits[0].before - hits[0].after == 6 &&
+                hits[1].target.value == 2 && hits[1].before - hits[1].after == 1 &&
+                !w.server->entity(ow, {3})->animal().injury.active() && w.server->player(who)->slots[36].damage == 1,
+                "the three-block boundary excludes the last animal");
+        const auto motions = of_kind(w.server->events(), TraceKind::animal_strike_motion);
+        const auto older = w.bundle.protocol == 769;
+        require(motions.size() == 2 && std::abs(bits_double(motions[1].a) -
+                    (older ? .20579830523764417 : .10289915261882208)) < 1e-14 &&
+                std::abs(bits_double(motions[1].c) -
+                    (older ? .5429971783763061 : .5714985936585014)) < 1e-14, "version-specific order of pushes");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("animal melee preserves a lethal blow, broken tool, rewards and the dying interval across a restart") {
+    constexpr PlayerAttackAnimal attack{who, {1}, 30};
+    ItemStack axe{items::by_name("minecraft:iron_axe").value(), 1};
+    axe.damage = static_cast<std::uint16_t>(items::max_damage(axe) - 1);
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (int case_id : {0, 1, 2}) {
+        Actions w(version, {}, portal_rules);
+        w.step({PlayerPresence{who, {8.5, 1, 4.5}}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, axe},
+                SetGameRule{"doMobLoot", case_id == 2 ? 0 : 1},
+                SpawnAnimal{AnimalSpecies::sheep, {8.5, 1, 6.5}, case_id == 1 ? -300 : 0}});
+        w.step({attack, attack});
+        const auto hits = animal_results(w);
+        require(hits.size() == 1 && hits[0].after == 0 && (hits[0].flags & strike::killed) &&
+                hits[0].baby == (case_id == 1) && w.server->player(who)->slots[36].empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1 &&
+                w.server->entity(ow, {1})->animal().injury.death_time == 1,
+                "one command, a single lethal hit, then one dying turn");
+        int drops = 0, xp = 0;
+        for (const auto& entity : w.saved.state.level(ow).entities) {
+            if (entity.kind == EntityKind::item) ++drops;
+            if (entity.kind == EntityKind::experience_orb) xp += entity.orb().experience * entity.orb().orbs;
+        }
+        require(case_id == 0 ? drops == 2 && xp >= 1 && xp <= 3 : !drops && !xp, "adult rewards and negative controls");
+        w.recover();
+        for (int i = 1; i < 19; ++i) w.step();
+        require(w.server->entity(ow, {1})->animal().injury.death_time == 19, "last visible dying turn");
+        w.step();
+        require(!w.server->entity(ow, {1}), "removed on turn twenty");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("animal melee stronger hits count only the increase in the current window") {
+    constexpr Vec3 feet{8.5, 1, 4.5}, target{8.5, 1, 6.5};
+    constexpr PlayerAttackAnimal attack{who, {1}, 30};
+    const ItemStack sword{items::by_name("minecraft:iron_sword").value(), 1};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool controlled : {false, true}) {
+        Actions w(version, {}, portal_rules);
+        SpawnAnimal spawn{AnimalSpecies::cow, target};
+        spawn.controlled_cow = controlled;
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, spawn});
+        w.step({attack, attack, SetPlayerSlot{who, 36, sword}, attack});
+        const auto hits = animal_results(w);
+        require(hits.size() == 3 && hits[0].before == 10 && hits[0].after == 9 &&
+                hits[1].before == 9 && hits[1].after == 9 && hits[2].before == 9 && hits[2].after == 4 &&
+                (hits[2].flags & strike::hit) && !(hits[2].flags & strike::fresh) &&
+                w.server->player(who)->slots[36].damage == 1, "the same victim sees cumulative loss six");
+        const auto body = w.server->entity(ow, {1}).value();
+        const auto speeds = of_kind(w.server->events(), TraceKind::animal_strike_motion);
+        require(speeds.size() == 2 && speeds[0].c == double_bits(0.4f) && speeds[1].c == speeds[0].c &&
+                body.animal().injury.hurt_time == 9, "neither a second push nor extra aging");
+        require(body.position.z == target.z + (controlled ? 0.4f : 0) &&
+                body.velocity.z == double(0.4f) * (controlled ? double(0.91f) : (w.bundle.protocol == 769 ? .98 : 1.)),
+                "initial knockback precedes movement, including when AI is disabled");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("weak melee preserves the measured health bits and the protected hit through a cold restart") {
+    constexpr Vec3 feet{8.5, 1, 4.5}, target{8.5, 1, 6.5};
+    constexpr PlayerAttackAnimal weak{who, {1}, 0}, strong{who, {1}, 30};
+    const ItemStack sword{items::by_name("minecraft:iron_sword").value(), 1};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool armed : {false, true}) {
+        Actions w(version, {}, portal_rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SpawnAnimal{AnimalSpecies::cow, target}});
+        if (armed) w.step({SetPlayerSlot{who, 36, sword}});
+        w.step({weak, weak});
+        const auto hits = animal_results(w);
+        // The two observed metadata health fields are 411cac08 and 410cad58.
+        const float hp = std::bit_cast<float>(armed ? 0x410cad58U : 0x411cac08U);
+        const auto body = w.server->entity(ow, {1}).value();
+        require(hits.size() == 2 && hits[0].before == 10 && hits[0].after == hp && hits[1].before == hp &&
+                hits[1].after == hp && !(hits[1].flags & strike::hit) &&
+                body.animal_health() == hp && body.animal_fractions().previous > 0 &&
+                w.server->player(who)->slots[36].damage == (armed ? 1 : 0), "no extra damage or wear");
+        w.recover();
+        w.step({strong});
+        const auto next = animal_results(w).at(0);
+        const auto current = w.server->entity(ow, {1}).value();
+        const auto full = armed ? 6.f : 1.f;
+        require(next.before == hp && next.after == hp - (full - body.animal_last_hit()) &&
+                !(next.flags & strike::fresh) && current.animal_last_hit() == full &&
+                current.animal_health() == next.after && current.animal().injury.hurt_time == 8,
+                "the stronger blow deducts the exact protected amount");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("animal melee measures the current pose against the actual species box") {
+    constexpr Vec3 feet{8.5, 1, 4.5};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(version, {}, portal_rules);
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 10.945}},
+                SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 10.946}}, SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 10.7}, -300},
+                SpawnAnimal{AnimalSpecies::chicken, {8.5, 1, 10.7}, 0, 0, 3000},
+                SpawnAnimal{AnimalSpecies::cow, {8.5, 1, 11.75}}});
+        w.step({PlayerAttackAnimal{who, {1}, 30}, PlayerAttackAnimal{who, {2}, 30}, PlayerAttackAnimal{who, {3}, 30},
+                PlayerAttackAnimal{who, {4}, 30}, PlayerAttackAnimal{who, {5}, 30}});
+        const auto hits = animal_results(w);
+        require(hits.size() == 1 && hits[0].target.value == 1 &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 4,
+                "only the first adult is close enough in survival");
+        w.step({PlayerMode{who, 1}, PlayerAttackAnimal{who, {5}, 30}});
+        require(animal_results(w).at(0).target.value == 5, "creative extends the nearest-point range");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a player snowball consumes only the active hand and sounds before the spawn on both releases") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t slot : {36, 45}) {
+        Actions w(version, {}, portal_rules);
+        const auto other = static_cast<std::uint8_t>(slot == 36 ? 45 : 36);
+        const auto hand = [&] { return w.server->player(who)->slots[slot]; };
+        const ItemStack pair{items::snowball, 2};
+        const PlayerSnowball use{who, slot, -90, 0, 9190};
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, slot, pair}, SetPlayerSlot{who, other, pair}});
+        w.step({use});
+        const auto first = w.server->appearance(ow, {1}).value();
+        require(first.kind == EntityKind::snowball && first.snowball().thrown && first.snowball().thrown->owner == who &&
+                first.snowball().thrown->projectile.empty() && !first.snowball().thrown->left_owner &&
+                first.position.y == feet.y + static_cast<double>(1.62f) - 0.1f &&
+                first.velocity.x > 1.47 && first.velocity.x < 1.53 && std::abs(first.velocity.z) < .03,
+                "eye, explicit yaw, spread, ordinary item and owner");
+        const auto events = w.server->events();
+        const auto sound = std::ranges::find(events, TraceKind::snowball_throw_sound, &TraceRecord::kind);
+        require(sound != events.end() && events.end() - sound >= 5 && sound[0].a == 1 &&
+                sound[0].b == ((68ull << 32) | 28) && sound[0].c >> 32 == 8 &&
+                sound[1].kind == TraceKind::entity_spawned && sound[1].a == 1 &&
+                sound[2].kind == TraceKind::entity_spawn_position && sound[3].kind == TraceKind::entity_spawn_velocity &&
+                sound[4].kind == TraceKind::player_slot_changed, "throw, complete spawn, then committed hand");
+        const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(sound[0].c));
+        require(pitch >= .3333f && pitch <= .5f && hand() == ItemStack{items::snowball, 1} &&
+                w.server->player(who)->slots[other] == pair, "a single consumption and one throw pitch");
+        w.recover();
+        w.step({PlayerMode{who, 2, true}, PlayerSneak{who}, use, use});
+        const auto second = w.server->appearance(ow, {2}).value();
+        require(second.velocity == first.velocity && std::abs(second.position.y - 2.17) < 1e-6 && hand().empty() &&
+                w.saved.state.next_entity_id == 3 && of_kind(w.server->events(), TraceKind::snowball_throw_sound).size() == 1 &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1, "adventure, crouching and stale repeat");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a creative player snowball preserves components and rejects stale, spectator and non-hand input") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(version, {}, portal_rules);
+        const auto patch = ComponentPatch::make(w.bundle.protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+        const ItemStack snow{items::snowball, 7, 0, patch};
+        const PlayerSnowball use{who, 36, 0, -30, 87};
+        w.step({PlayerPresence{who, {7.5, 1, 3.5}}, PlayerMode{who, 1}, SetPlayerSlot{who, 36, snow},
+                SetPlayerSlot{who, 37, snow}});
+        w.step({PlayerSnowball{who, 37, 90, 0, 0}, use});
+        const auto launched = w.server->appearance(ow, {1}).value();
+        require(launched.snowball().thrown && launched.snowball().thrown->projectile == ItemStack{items::snowball, 1, 0, patch} &&
+                launched.velocity.y > .72 && launched.velocity.y < .78 && w.server->player(who)->slots[36] == snow &&
+                of_kind(w.server->events(), TraceKind::player_slot_changed).empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1, "one custom ball, no creative cost");
+        w.recover();
+        w.step({SetPlayerSlot{who, 36, {items::stone, 4}}, use, SetPlayerSlot{who, 36, snow}, PlayerMode{who, 3}, use});
+        require(w.saved.state.next_entity_id == 2 && of_kind(w.server->events(), TraceKind::snowball_throw_sound).empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 2, "recheck the stack and current mode");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("egg throws check each active hand at execution and consume exactly one") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t slot : {36, 45}) {
+        Actions w(version, {}, portal_rules);
+        const auto other = static_cast<std::uint8_t>(slot == 36 ? 45 : 36);
+        const ItemStack pair{items::egg, 2};
+        const PlayerEgg use{who, slot, -90, 0, 9190};
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, slot, pair}, SetPlayerSlot{who, other, pair}});
+        w.step({PlayerSnowball{who, slot, 90, 0, 9190}, use});
+        const auto first = w.server->appearance(ow, {1}).value();
+        require(first.kind == EntityKind::egg && first.egg().thrown && first.egg().thrown->owner == who &&
+                first.egg().thrown->projectile.empty() && !first.egg().thrown->left_owner &&
+                first.position.y == feet.y + static_cast<double>(1.62f) - 0.1f &&
+                first.velocity.x > 1.47 && first.velocity.x < 1.53 && std::abs(first.velocity.z) < .03,
+                "ordinary egg has explicit ownership and no component payload");
+        const auto events = w.server->events();
+        const auto sound = std::ranges::find(events, TraceKind::egg_throw_sound, &TraceRecord::kind);
+        require(sound != events.end() && events.end() - sound >= 5 && sound[0].a == 1 &&
+                sound[1].kind == TraceKind::entity_spawned && sound[1].a == 1 &&
+                sound[2].kind == TraceKind::entity_spawn_position && sound[3].kind == TraceKind::entity_spawn_velocity &&
+                sound[4].kind == TraceKind::player_slot_changed &&
+                of_kind(events, TraceKind::command_rejected).size() == 1 &&
+                w.server->player(who)->slots[slot] == ItemStack{items::egg, 1} && w.server->player(who)->slots[other] == pair,
+                "a mismatched action cannot spend an egg, then sound, spawn and slot");
+        w.recover();
+        w.step({PlayerMode{who, 2, true}, PlayerSneak{who}, use, use});
+        const auto second = w.server->appearance(ow, {2}).value();
+        require(second.velocity == first.velocity && std::abs(second.position.y - 2.17) < 1e-6 &&
+                w.server->player(who)->slots[slot].empty() && w.saved.state.next_entity_id == 3 &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1, "last egg, crouch and empty hand");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("creative throws retain custom and colored eggs independently across restart") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto item : {items::egg, items::blue_egg, items::brown_egg}) {
+        Actions w(version, {}, portal_rules);
+        if (w.bundle.protocol == 769 && item != items::egg) continue;
+        const auto patch = item == items::egg ? ComponentPatch::make(w.bundle.protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {})
+                                              : ComponentPatch{};
+        const ItemStack stack{item, 7, 0, patch};
+        const PlayerEgg use{who, 36, 0, -30, 87};
+        w.step({PlayerPresence{who, {7.5, 1, 3.5}}, PlayerMode{who, 1}, SetPlayerSlot{who, 36, stack},
+                SetPlayerSlot{who, 37, stack}});
+        w.step({PlayerEgg{who, 37, 90, 0, 0}, use});
+        const auto launched = w.server->appearance(ow, {1}).value();
+        require(launched.egg().thrown && launched.egg().thrown->projectile == ItemStack{item, 1, 0, patch} &&
+                launched.velocity.y > .72 && launched.velocity.y < .78 && w.server->player(who)->slots[36] == stack &&
+                of_kind(w.server->events(), TraceKind::player_slot_changed).empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1, "only active slot launches one intact egg");
+        w.recover();
+        w.step({SetPlayerSlot{who, 36, {items::snowball, 4}}, use, SetPlayerSlot{who, 36, stack}, PlayerMode{who, 3}, use});
+        require(w.saved.state.next_entity_id == 2 && of_kind(w.server->events(), TraceKind::egg_throw_sound).empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 2, "require actual eggs and a playing avatar");
+        w.recover();
+    }
+}
+CIRCUIT_TEST("a thrown egg recovers in flight then hatches and accepts seeds with the original identity") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(version, {}, portal_rules);
+        const auto item = w.bundle.protocol == 772 ? items::blue_egg : items::egg;
+        const auto variant = w.bundle.protocol == 772 ? ChickenVariant::cold : ChickenVariant::temperate;
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, {item, 2}},
+                SetPlayerSlot{who, 45, {items::wheat_seeds, 2}}, command({11, 2, 3}, blocks::stone())});
+        w.step({PlayerEgg{who, 36, -90, 0, 14}});
+        require(w.server->player(who)->slots[36] == ItemStack{item, 1} &&
+                w.saved.state.level(ow).entities.at(0).kind == EntityKind::egg &&
+                storage::encode_checkpoint(w.saved).at(11) == std::byte{101}, "durable projectile before impact");
+        w.recover();
+        for (int i = 0; i < 3 && w.saved.state.level(ow).entities.at(0).kind == EntityKind::egg; ++i) w.step();
+        const auto newborn = w.saved.state.level(ow).entities.at(0);
+        require(newborn.id.value == 2 && newborn.kind == EntityKind::chicken && newborn.animal().hatched &&
+                newborn.animal().chicken_variant == variant && newborn.animal().timers.age == -24000 &&
+                w.saved.state.next_entity_id == 3 && storage::encode_checkpoint(w.saved).at(11) == std::byte{102},
+                "the egg becomes one fresh baby with its own identifier");
+        w.recover();
+        w.step({PlayerUseAnimal{who, newborn.id, 1, true}});
+        const auto& fed = w.saved.state.level(ow).entities.at(0);
+        require(fed.id == newborn.id && fed.uuid == newborn.uuid && fed.animal().hatched &&
+                fed.animal().chicken_variant == variant && fed.animal().timers.age > -23000 &&
+                w.server->player(who)->slots[45] == ItemStack{items::wheat_seeds, 1} &&
+                of_kind(w.server->events(), TraceKind::egg_hatched).empty(), "feed the baby exactly once");
+        w.recover();
+    }
+}
+
+
+CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep contacts local") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    for (const auto version : {"java-1.21.4", "java-1.21.8"})
+        for (const auto host : {DimensionId::the_nether, DimensionId::the_end}) {
+            Actions w(version, {}, portal_rules);
+            const auto item = w.bundle.protocol == 772 ? items::brown_egg : items::egg;
+            const auto variant = w.bundle.protocol == 772 ? ChickenVariant::warm : ChickenVariant::temperate;
+            w.step({ticket(2, {}, 0)}, host);
+            w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, {item, 2}},
+                    SetPlayerSlot{who, 45, {items::wheat_seeds, 2}}, command({11, 2, 3}, blocks::stone())}, host);
+            constexpr PlayerEgg use{who, 36, -90, 0, 14};
+            w.step({use});
+            require(w.server->player(who)->slots[36] == ItemStack{item, 2} && w.saved.state.next_entity_id == 1,
+                    "an addressed level must match the actor");
+            w.step({use}, host);
+            const auto before = storage::encode_checkpoint(w.saved);
+            require(w.saved.state.level(host).entities.at(0).kind == EntityKind::egg &&
+                    before.at(11) == std::byte{103} && before.at(15) == std::byte{101} &&
+                    w.server->player(who)->slots[36] == ItemStack{item, 1}, "one local flight and one debit");
+            w.recover();
+            for (int i = 0; i < 3 && w.saved.state.level(host).entities.at(0).kind == EntityKind::egg; ++i) w.step();
+            const auto chick = w.saved.state.level(host).entities.at(0);
+            const auto after = storage::encode_checkpoint(w.saved);
+            require(chick.kind == EntityKind::chicken && chick.id.value == 2 && chick.animal().hatched &&
+                    chick.animal().chicken_variant == variant && chick.animal().timers.age == -24000 &&
+                    after.at(11) == std::byte{103} && after.at(15) == std::byte{102} &&
+                    w.saved.state.level(ow).entities.empty(), "one hatch in the correct dimension");
+            w.recover();
+            const PlayerUseAnimal feed{who, chick.id, 1, true};
+            w.step({feed});
+            require(w.server->player(who)->slots[45] == ItemStack{items::wheat_seeds, 2}, "no cross-level feed");
+            w.step({feed}, host);
+            const auto& fed = w.saved.state.level(host).entities.at(0);
+            require(fed.uuid == chick.uuid && fed.animal().timers.age > -23000 && fed.animal().hatched &&
+                    fed.animal().chicken_variant == variant && w.saved.state.next_entity_id == 3 &&
+                    w.server->player(who)->slots[45] == ItemStack{items::wheat_seeds, 1}, "feed the original chick");
+            w.recover();
+        }
+}
+
+CIRCUIT_TEST("experience bottle throws use the active hand, lifted aim and an independent stream across recovery") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    const ItemStack pair{items::experience_bottle, 2};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t slot : {36, 45}) {
+        Actions w(version, {}, portal_rules);
+        const auto other = static_cast<std::uint8_t>(slot == 36 ? 45 : 36);
+        const PlayerBottle use{who, slot, 0, 0, 9190};
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, slot, pair}, SetPlayerSlot{who, other, pair}});
+        w.step({PlayerEgg{who, slot, 90, 0, 9190}, use});
+        const auto first = w.server->appearance(ow, {1}).value();
+        const auto& thrown = first.experience_bottle().thrown;
+        require(first.kind == EntityKind::experience_bottle && thrown && thrown->owner == who &&
+                thrown->projectile.empty() && !thrown->left_owner && first.seeded &&
+                first.position.y == feet.y + static_cast<double>(1.62f) - 0.1f &&
+                std::abs(first.velocity.x) < .013 && std::abs(first.velocity.y - .2265) < .013 &&
+                std::abs(first.velocity.z - .6624) < .013, "only the vertical component uses the lift");
+        const auto events = w.server->events();
+        const auto sound = std::ranges::find(events, TraceKind::bottle_throw_sound, &TraceRecord::kind);
+        require(sound != events.end() && events.end() - sound >= 5 && sound->a == 1 &&
+                sound[1].kind == TraceKind::entity_spawned && sound[1].a == 1 &&
+                sound[2].kind == TraceKind::entity_spawn_position && sound[3].kind == TraceKind::entity_spawn_velocity &&
+                sound[4].kind == TraceKind::player_slot_changed &&
+                of_kind(events, TraceKind::command_rejected).size() == 1 &&
+                w.server->player(who)->slots[slot] == ItemStack{items::experience_bottle, 1} &&
+                w.server->player(who)->slots[other] == pair, "one launch spends one item after publishing the sound and ball");
+        w.recover();
+        w.step({PlayerMode{who, 2, true}, PlayerSneak{who}, use, use});
+        const auto second = w.server->appearance(ow, {2}).value();
+        require(second.velocity == first.velocity && second.own_random == first.own_random &&
+                std::abs(second.position.y - 2.17) < 1e-6 && w.server->player(who)->slots[slot].empty() &&
+                w.saved.state.next_entity_id == 3 && of_kind(w.server->events(), TraceKind::command_rejected).size() == 1,
+                "same launch stream and lower stance, spent hand cannot throw again");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("creative bottle throws keep a single component copy and recheck the actual stack and game mode") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(version, {}, portal_rules);
+        const auto patch = ComponentPatch::make(w.bundle.protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+        const ItemStack stack{items::experience_bottle, 7, 0, patch};
+        const PlayerBottle use{who, 36, -90, 20, 87};
+        w.step({PlayerPresence{who, {7.5, 1, 3.5}}, PlayerMode{who, 1}, SetPlayerSlot{who, 36, stack},
+                SetPlayerSlot{who, 37, stack}});
+        w.step({PlayerBottle{who, 37, 90, 0, 0}, use});
+        const auto projectile = w.server->appearance(ow, {1}).value();
+        const auto& thrown = projectile.experience_bottle().thrown;
+        require(thrown && thrown->projectile == ItemStack{items::experience_bottle, 1, 0, patch} &&
+                std::abs(projectile.velocity.y) < .013 && std::abs(projectile.velocity.x - .7) < .013 &&
+                w.server->player(who)->slots[36] == stack &&
+                of_kind(w.server->events(), TraceKind::player_slot_changed).empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1, "pitch of twenty gives a level throw");
+        w.recover();
+        w.step({SetPlayerSlot{who, 36, {items::egg, 4}}, use, SetPlayerSlot{who, 36, stack}, PlayerMode{who, 3}, use});
+        require(w.saved.state.next_entity_id == 2 && of_kind(w.server->events(), TraceKind::bottle_throw_sound).empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 2,
+                "hand replacement and spectator mode suppress all effects");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a pearl retains the hand, heading and identity through flight, arrival and journal recovery") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    const ItemStack pair{items::ender_pearl, 2};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t slot : {36, 45}) {
+        Actions w(version, {}, portal_rules);
+        const auto other = static_cast<std::uint8_t>(slot == 36 ? 45 : 36);
+        const PlayerPearl use{who, slot, 0, 0, 9190};
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, slot, pair}, SetPlayerSlot{who, other, pair},
+                place({8, 2, 8}, blocks::stone())});
+        w.step({PlayerBottle{who, slot, 90, 0, 9190}, use});
+        const auto first = w.server->appearance(ow, {1}).value();
+        const auto& thrown = first.ender_pearl().thrown;
+        require(first.kind == EntityKind::ender_pearl && thrown && thrown->owner == who &&
+                thrown->projectile.empty() && !thrown->left_owner && first.seeded &&
+                first.position.y == feet.y + static_cast<double>(1.62f) - 0.1f &&
+                std::abs(first.velocity.x) < .027 && std::abs(first.velocity.y) < .027 &&
+                std::abs(first.velocity.z - 1.5) < .027, "pearl uses the eye and ordinary throw velocity");
+        const auto events = w.server->events();
+        const auto sound = std::ranges::find(events, TraceKind::pearl_throw_sound, &TraceRecord::kind);
+        require(sound != events.end() && events.end() - sound >= 5 && sound->a == 1 &&
+                sound[1].kind == TraceKind::entity_spawned && sound[1].a == 1 &&
+                sound[2].kind == TraceKind::entity_spawn_position && sound[3].kind == TraceKind::entity_spawn_velocity &&
+                sound[4].kind == TraceKind::player_slot_changed &&
+                of_kind(events, TraceKind::command_rejected).size() == 1 &&
+                w.server->player(who)->slots[slot] == ItemStack{items::ender_pearl, 1} &&
+                w.server->player(who)->slots[other] == pair, "throw and consume the selected stack");
+        const auto flying = w.server->entity(ow, {1}).value();
+        require(flying.uuid == first.uuid && flying.position.z > 4.9 && flying.ender_pearl().ticket_delay,
+                "the first live turn differs from the spawn image and creates a ticket");
+        w.recover();
+        w.step();
+        w.recover();
+        w.step();
+        const auto last = w.server->entity(ow, {1}).value().position;
+        w.recover();
+        w.step();
+        const auto a = *w.server->player(who)->avatar;
+        require(!w.server->entity(ow, {1}) && a.position == last && last.z < 8. && last.z > 7.5 &&
+                a.living.health == 15 && of_kind(w.server->events(), TraceKind::pearl_arrival).size() == 1,
+                "arrival uses the previous position and hurts exactly once");
+        w.recover();
+        w.step();
+        require(w.server->player(who)->avatar->living.health == 15 &&
+                of_kind(w.server->events(), TraceKind::pearl_arrival).empty(), "no duplicate impact on replay");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("creative pearls copy exactly one component-bearing item and respect stale hand and mode checks") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(version, {}, portal_rules);
+        const auto patch = ComponentPatch::make(w.bundle.protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+        const ItemStack stack{items::ender_pearl, 7, 0, patch};
+        const PlayerPearl use{who, 36, -90, 0, 87};
+        w.step({PlayerPresence{who, {7.5, 1, 3.5}}, PlayerMode{who, 1}, SetPlayerSlot{who, 36, stack},
+                SetPlayerSlot{who, 37, stack}});
+        w.step({PlayerPearl{who, 37, 90, 0, 0}, use});
+        const auto projectile = w.server->appearance(ow, {1}).value();
+        const auto& thrown = projectile.ender_pearl().thrown;
+        require(thrown && thrown->projectile == ItemStack{items::ender_pearl, 1, 0, patch} &&
+                std::abs(projectile.velocity.y) < .027 && std::abs(projectile.velocity.x - 1.5) < .027 &&
+                w.server->player(who)->slots[36] == stack &&
+                of_kind(w.server->events(), TraceKind::player_slot_changed).empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 1, "creative retains stack");
+        w.recover();
+        w.step({SetPlayerSlot{who, 36, {items::egg, 4}}, use, SetPlayerSlot{who, 36, stack}, PlayerMode{who, 3}, use});
+        require(w.saved.state.next_entity_id == 2 && of_kind(w.server->events(), TraceKind::pearl_throw_sound).empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 2,
+                "hand replacement and spectator mode suppress all effects");
         w.recover();
     }
 }

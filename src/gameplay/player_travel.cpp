@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "player_travel.hpp"
 #include "internal.hpp"
+#include "player_internal.hpp"
+#include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <algorithm>
 #include <bit>
@@ -86,8 +88,18 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
             a.awaiting_credits = true;
             return {};
         }
-        if (dim == DimensionId::the_end)
-            return PlayerTrip{key, DimensionId::overworld, {}, pose.id(), return_target(ctx, key, spawn)};
+        if (dim == DimensionId::the_end) {
+            PlayerTrip trip{key, DimensionId::overworld, {}, pose.id(), return_target(ctx, key, spawn)};
+            if (const auto& point = a.respawn) {
+                if (can_load_spawn(ctx.bundle(), *point)) {
+                    trip.destination = point->dimension;
+                    trip.personal = point->position;
+                } else {
+                    a.respawn.reset();
+                }
+            }
+            return trip;
+        }
         return PlayerTrip{key, DimensionId::the_end, {}, pose.id(), {}};
     }
     if (const auto entry = portal.nether_entry) {
@@ -109,8 +121,24 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
 
 void request_player_landing(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, const PlayerTrip& trip) {
     if (trip.gate) request_gate_column(tickets, now, limits, trip.destination, trip.gate->search);
+    else if (trip.personal) request_return_column(tickets, now, limits, *trip.personal, trip.destination);
     else if (trip.destination == DimensionId::the_end) request_end_platform(tickets, now, limits);
     else request_return_column(tickets, now, limits, trip.spawn);
+}
+
+bool resolve_player_return(RuleContext& ctx, PlayerTrip& trip) {
+    if (!trip.personal) return true;
+    auto& a = ctx.player(trip.key).avatar.value();
+    auto landing = personal_spawn(ctx, a);
+    if (!landing) throw std::logic_error("personal return was not loaded");
+    if (*landing) {
+        trip.landing = **landing;
+        return true;
+    }
+    a.respawn.reset();
+    trip.personal.reset();
+    trip.destination = DimensionId::overworld;
+    return false;
 }
 
 Presence land_player(RuleContext& ctx, const PlayerTrip& trip, float spawn_angle) {
@@ -121,6 +149,10 @@ Presence land_player(RuleContext& ctx, const PlayerTrip& trip, float spawn_angle
         const auto shape = player::body({}, trip.pose);
         a.position = gate_position(a.position, shape.max_x - shape.min_x, shape.max_y, gate.source, to);
         if ((gate.source ? gate.source->along : contracts::Direction::east) != to.along) a.yaw += 90.f;
+    } else if (trip.landing) {
+        a.position = trip.landing->position;
+        a.yaw = trip.landing->yaw;
+        a.pitch = 0;
     } else if (trip.destination == DimensionId::the_end) {
         place_end_platform(ctx);
         a.position = {100.5, 49., 0.5};
@@ -137,5 +169,45 @@ Presence land_player(RuleContext& ctx, const PlayerTrip& trip, float spawn_angle
     a.portal.cooldown = cooldown;
     if (!living::valid(a)) throw std::logic_error("invalid portal landing");
     return {trip.key, a.position, false, a.held};
+}
+
+std::optional<contracts::DimensionId> pearl_source(RuleContext& ctx, contracts::PlayerKey owner, Vec3 to, EntityId id) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || !contracts::within_border(to) || std::abs(to.y) > 4096.)
+        return {};
+    const auto* ball = ctx.peek_entity(id);
+    if (!ball || ball->kind != EntityKind::ender_pearl || ball->position != to ||
+        !ball->ender_pearl().thrown || ball->ender_pearl().thrown->owner != owner)
+        return {};
+    const auto* inv = ctx.peek_player(owner);
+    if (!inv || !inv->avatar) return {};
+    const auto& a = *inv->avatar;
+    if (a.living.dead || a.living.health <= 0 || a.sleeping_at || a.awaiting_credits) return {};
+    return a.dimension;
+}
+
+void leave_for_pearl(RuleContext& ctx, contracts::PlayerKey key) {
+    // The container belongs to the source world. Return the cursor
+    // there so a full inventory drops the overflow in the right level.
+    auto drop = ctx.player(key).avatar->position;
+    drop.y += 1.32;
+    plan_close(ctx, {key, drop, {}}).value()();
+}
+
+void arrive_by_pearl(RuleContext& ctx, contracts::PlayerKey key, Vec3 to) {
+    auto& inv = ctx.player(key);
+    auto& a = *inv.avatar;
+    a.position = to;
+    a.dimension = ctx.dimension();
+    a.fall_distance = 0.;
+    a.on_ground = false;
+    const auto cooldown = a.portal.cooldown;
+    a.portal = {};
+    a.portal.cooldown = cooldown;
+    ctx.record(TraceKind::pearl_arrival, contracts::block_of(to),
+               contracts::double_bits(to.x), contracts::double_bits(to.y), contracts::double_bits(to.z));
+    if (player::hit(ctx, inv, a, Harm::ender_pearl, 5.f).lethal) {
+        player_death(ctx, key, a);
+        ctx.remove_dead_player(key);
+    }
 }
 } // namespace circuit::gameplay::detail

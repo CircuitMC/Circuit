@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/errors.hpp>
 #include <circuit/gameplay/living.hpp>
+#include <optional>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/survival.hpp>
 
@@ -30,8 +31,14 @@ struct Pose {
 struct TickState {
     Pose pose;
     bool turtle_shell{};
+    std::optional<std::uint8_t> guard{}; // this turn only, verified again at impact
 };
 [[nodiscard]] bool wears_turtle_shell(const PlayerInventory&);
+
+// Insert one legal stack into an inventory copy in pickup order. The
+// selected slot is a window index (36..44). Returns the remainder and
+// never records changes. Invalid inputs leave the copy untouched.
+[[nodiscard]] contracts::ItemStack insert(PlayerInventory&, contracts::ItemStack, std::uint8_t selected);
 
 // Indexed by attributes::Attribute, before filtering with attributes::synced.
 // Modifier names from enchantments borrow the supplied game data.

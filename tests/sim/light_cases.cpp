@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
+#include "../support/light_reference.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/runtime/strict.hpp>
 
@@ -79,6 +80,208 @@ CIRCUIT_TEST("retained light drops a departing halo and joins its saved last edi
         scene.step();
         scene.check(right, near, 14);
         scene.check(left, higher, 15);
+    }
+}
+
+CIRCUIT_TEST("a light field without a sky source still propagates block light across its top and column boundaries") {
+    using namespace circuit::gameplay;
+    constexpr BlockPos edge{15, 15, 3}, next{16, 15, 3};
+    std::map<BlockPos, BlockState> states;
+    std::set<ChunkPos> columns{{0, 0}, {1, 0}};
+    const MapLightWorld world(states, columns);
+    LightField dark(0, 16, false), lit(0, 16);
+    for (const auto pos : columns) {
+        dark.load(pos, world);
+        lit.load(pos, world);
+    }
+    const auto check = [&](int value) {
+        const ReferenceLight reference(world, columns, 0, 15, false);
+        for (auto pos : {edge, next, BlockPos{16, 0, 3}}) {
+            for (auto kind : {LightKind::block, LightKind::sky})
+                require(dark.get(kind, pos) == reference.get(kind, pos), "rebuild agrees after each edit");
+            require(!dark.get(LightKind::sky, pos), "no direct or lateral sky source");
+            require(dark.get(LightKind::block, pos) == lit.get(LightKind::block, pos), "unchanged emission");
+        }
+        require(lit.get(LightKind::sky, next) == 15 && dark.get(LightKind::block, next) == value,
+                "open neighbor keeps the default sky and the expected block level");
+    };
+    const auto write = [&](BlockState state) {
+        const auto before = world.block(edge);
+        states[edge] = state;
+        dark.change(edge, before, world);
+        lit.change(edge, before, world);
+    };
+    check(0);
+    write(blocks::stone());
+    check(0);
+    write(registry_block("glowstone"));
+    check(14);
+    write(blocks::air());
+    check(0);
+}
+
+CIRCUIT_TEST("v15 disables sky outside the Overworld while v14 preserves its recorded light samples") {
+    constexpr BlockPos corner{527, 208, 527}, neighbor{528, 208, 528};
+    constexpr ChunkPos home{32, 32}, diagonal{33, 33};
+    for (auto name : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(name, rules);
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = circuit::entity::Uuid{3, 5};
+        auto server = runtime::server_engine_factory()(bundle, 17, {}, &state);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 17, {}, &state);
+        Admissions admit;
+        const auto step = [&](std::vector<CommandBody> bodies = {}) {
+            const auto commands = admit(std::move(bodies), [](auto i) { return level_order[i]; });
+            server->advance(commands);
+            oracle->advance(commands);
+            require(server->dump() == oracle->dump() && server->changes() == oracle->changes() &&
+                    server->events() == oracle->events(), "strict and oracle keep identical live states");
+        };
+        const auto edit = [&](BlockState block) {
+            step(std::vector<CommandBody>(level_order.size(), place(corner, block)));
+            step();
+        };
+        const auto check = [&](int block) {
+            for (auto dim : level_order) {
+                const auto sky = dim == DimensionId::overworld || rules == player_rules ? 15 : 0;
+                const auto verify = [&](BlockPos pos, int emission) {
+                    const auto sample = server->light(dim, pos);
+                    require(sample == oracle->light(dim, pos) && sample.first == emission && sample.second == sky,
+                            "dimension-local source and emission");
+                };
+                verify(neighbor, block);
+                verify({528, bundle.shape(dim).min_y + bundle.shape(dim).height, 528}, 0);
+                const auto sample = server->column({dim, diagonal}).value();
+                require(sample.light_tick && sample.light == oracle->column({dim, diagonal})->light,
+                        "strict and oracle agree on all sky and block nibbles");
+                if (!sky) for (const auto& s : sample.light)
+                    require(std::ranges::all_of(s.sky, [](auto n) { return n == 0; }), "all sky nibbles are zero");
+            }
+        };
+        step({ticket(1, home, 0), ticket(2, home, 0), ticket(3, home, 0)});
+        step();
+        check(0);
+        edit(blocks::stone());
+        check(0);
+        edit(registry_block("glowstone"));
+        check(13);
+        edit(blocks::air());
+        check(0);
+    }
+}
+
+CIRCUIT_TEST("block light crosses a loaded four-column corner above the build ceiling only in v15") {
+    constexpr ChunkPos home{32, 32}, diagonal{33, 33};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, rules);
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = {3, 5};
+        auto server = runtime::server_engine_factory()(bundle, 17, {}, &state);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 17, {}, &state);
+        Admissions admit;
+        const auto ceiling = [&](DimensionId dim) { return dim == DimensionId::overworld ? 320 : 256; };
+        const auto step = [&](std::vector<CommandBody> bodies = {}) {
+            const auto commands = admit(std::move(bodies), [](auto i) { return level_order[i]; });
+            server->advance(commands);
+            oracle->advance(commands);
+            require(server->dump() == oracle->dump() && server->changes() == oracle->changes() &&
+                    server->events() == oracle->events(), "lighting does not add blocks or events");
+        };
+        const auto edit = [&](BlockState block) {
+            std::vector<CommandBody> actions;
+            for (auto dim : level_order) actions.push_back(place({527, ceiling(dim) - 1, 527}, block));
+            step(std::move(actions));
+        };
+        const auto check = [&](bool lit) {
+            for (auto dim : level_order) {
+                const auto count = static_cast<std::size_t>(dim == DimensionId::overworld ? 24 : 16);
+                const bool upper = lit && rules == portal_rules;
+                const auto sky = dim == DimensionId::overworld || rules == player_rules ? 15 : 0;
+                const BlockPos above{528, ceiling(dim), 528};
+                const auto sample = server->light(dim, above);
+                require(sample.first == (upper ? 12 : 0) && sample.second == sky &&
+                        sample == oracle->light(dim, above), "the level above the diagonal corner");
+                const ChunkKey key{dim, diagonal};
+                const auto column = server->column(key).value();
+                require(column.light_tick && column.light.size() == count + upper && column.sections.size() == count &&
+                        column.light == oracle->column(key)->light, "only the light vector can extend above the ceiling");
+                if (!upper) continue;
+                require(!server->block(dim, above), "the light boundary is outside the block store");
+                for (int cx : {32, 33}) for (int cz : {32, 33}) {
+                    const auto neighbor = server->column({dim, {cx, cz}}).value();
+                    require(neighbor.light.size() == count + 1, "all four columns have the upper section");
+                    const auto& light = neighbor.light.back();
+                    for (int y = 0; y < 16; ++y) for (int z = 0; z < 16; ++z) for (int x = 0; x < 16; ++x) {
+                        const int dx = cx == 32 ? 15 - x : x + 1;
+                        const int dz = cz == 32 ? 15 - z : z + 1;
+                        const auto i = (y * 256 + z * 16 + x) / 2;
+                        const auto block = (light.block[i] >> (4 * (x % 2))) & 15;
+                        require(block == std::max(0, 14 - dx - dz - y) && light.sky[i] == 17 * sky,
+                                "corner source radiance and independent sky above the ceiling");
+                    }
+                }
+            }
+        };
+        step({ticket(1, home, 0), ticket(2, home, 0), ticket(3, home, 0)});
+        edit(registry_block("glowstone"));
+        check(false);
+        step();
+        check(true);
+        const auto lit = server->column({DimensionId::overworld, diagonal})->light;
+        edit(blocks::air());
+        require(server->column({DimensionId::overworld, diagonal})->light == lit, "removal waits one tick");
+        step();
+        check(false);
+        require(lit.size() == (rules == portal_rules ? 25U : 24U), "the owned snapshot remains unchanged");
+    }
+}
+
+CIRCUIT_TEST("light coverage follows the sampled 3 by 3 columns and survives palette slot reuse") {
+    constexpr ChunkKey center{level, {-1, -1}}, edge{level, {-3, -1}};
+    constexpr BlockPos bottom{-32, -64, -31}, middle{-15, -17, -5}, top{0, 319, 0};
+    constexpr auto full = std::uint32_t{7} | (7U << 2) | (7U << 23);
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto rules : {player_rules, portal_rules}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, rules);
+        WorldDump empty;
+        empty.next_entity_id = 1;
+        empty.entity_namespace = {3, 5};
+        auto server = runtime::server_engine_factory()(bundle, 17, {}, &empty);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 17, {}, &empty);
+        Admissions admit;
+        const auto step = [&](std::vector<CommandBody> commands = {}) {
+            const auto input = admit(std::move(commands));
+            server->advance(input);
+            oracle->advance(input);
+            require(server->dump() == oracle->dump() && server->changes() == oracle->changes() &&
+                    server->events() == oracle->events(), "independent lighting inputs");
+        };
+        const auto check = [&](ChunkKey key, std::optional<std::uint32_t> expected) {
+            const auto candidate = server->column(key).value();
+            const auto reference = oracle->column(key).value();
+            if (rules == player_rules) expected.reset();
+            require(candidate.light_sections == expected && reference.light_sections == expected,
+                    "the retained and reference light samples have exact coverage");
+            require(candidate.light == reference.light && candidate.light_tick == reference.light_tick,
+                    "coverage does not change the sky or block sample");
+            return candidate;
+        };
+        step({ticket(1, center.pos, 0)});
+        check(center, std::nullopt);
+        step({place(bottom, blocks::stone()), place(middle, blocks::stone()), place(top, blocks::stone())});
+        check(center, 0);
+        step();
+        const auto held = check(center, full);
+        check(edge, std::nullopt); // One column of the neighbourhood is unknown.
+        step({place(bottom, blocks::air()), place(top, blocks::air())});
+        check(center, full);
+        step({place(middle, blocks::air())});
+        check(center, 7U << 2);
+        step();
+        check(center, 0);
+        require(held.light_sections == (rules == player_rules ? std::nullopt : std::optional{full}),
+                "an owned sample keeps its original coverage");
     }
 }
 } // namespace

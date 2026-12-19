@@ -21,7 +21,9 @@ void enchanted(const GameData* data, const PlayerInventory& inv, const PlayerAva
     }
 }
 
-living::Hit hit(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount, bool direct = false, double fall_distance = 0);
+living::Hit hit(RuleContext&, PlayerInventory&, PlayerAvatar&, Harm, float amount, bool direct = false, double fall_distance = 0,
+                std::optional<contracts::BlockPos> source = {});
+void damage_slot(RuleContext&, PlayerInventory&, std::uint8_t slot, std::int32_t amount);
 std::int32_t wear(RuleContext&, const contracts::ItemStack&, std::int32_t amount);
 bool can_crit(RuleContext&, const PlayerAvatar&);
 } // namespace circuit::gameplay::player

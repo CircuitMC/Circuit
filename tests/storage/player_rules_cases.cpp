@@ -480,4 +480,86 @@ CIRCUIT_TEST("avatar history continues an airborne fall, starvation and lethal d
         run.finish_recovery("player_survival_v14");
     }
 }
+
+CIRCUIT_TEST("adventure applies survival health and checks both block permissions at execution") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        runtime::EngineOptions options;
+        options.overworld_floor_y = 0;
+        storage::Checkpoint current{id, std::string(portal_rules), 9, initial(), {}};
+        auto server = runtime::server_engine_factory()(bundle, 9, options, &current.state);
+        auto reference = circuit::oracle::oracle_engine_factory()(bundle, 9, options, &current.state);
+        ReplayLog log{id, std::string(portal_rules), 9, {}, std::string(bundle.rules->block_registry)};
+        Admissions admit;
+        const auto step = [&](std::vector<CommandBody> bodies) {
+            auto bytes = storage::encode_checkpoint(current);
+            const auto restored = storage::decode_checkpoint(bytes, {.expected_entity_namespace = ns}).value();
+            require(current == restored, "cold checkpoint");
+            auto strict = runtime::strict_engine_factory()(bundle, 9, options, &restored.state);
+            auto& input = log.ticks.emplace_back(current.state.time + 1, admit(std::move(bodies)));
+            strict->advance(input.commands);
+            server->advance(input.commands);
+            reference->advance(input.commands);
+            current.state = server->dump();
+            require(reference->dump() == current.state && strict->dump() == current.state &&
+                    strict->trace() == reference->trace() && server->events() == reference->events() &&
+                    strict->changes() == reference->changes(), "server, restored strict and oracle");
+            return of_kind(server->events(), TraceKind::command_rejected).size();
+        };
+        const auto avatar = [&] { return server->player(key).value().avatar.value(); };
+        constexpr BlockPos lever{2, 1, 2}, lamp{3, 1, 2}, base{4, 1, 1};
+        const PlayerMode adventure{key, 2, true};
+        const PlayerUse toggle{key, 36, lever, Direction::up, Direction::north, Direction::north, false, true, 3, 3};
+        auto build = toggle;
+        build.pos = base;
+        require(step({ticket(1, {}, 0), PlayerPresence{key, spawn}, SetPlayerSlot{key, 36, {items::stone, 3}}}) == 0,
+                "start the column before the fixtures");
+        require(step({place(lever, blocks::lever()), place(lamp, blocks::lamp()), place(base, blocks::stone())}) == 0,
+                "loaded interaction targets");
+        require(step({PlayerMode{key, 2}}) == 1 && avatar().game_mode == 1, "legacy tag remains invalid");
+        require(step({PlayerMode{key, 0}, adventure, toggle, PlayerBreak{key, base, true}, build}) == 2,
+                "interact, refuse break and placement");
+        require(avatar().game_mode == 2 && server->block(ow, lamp) == blocks::lamp(true) &&
+                server->block(ow, base) == blocks::stone() && server->block(ow, {4, 2, 1}) == blocks::air() &&
+                server->player(key)->slots[36].count == 3, "block use is independent of item use");
+        auto sneak = toggle;
+        sneak.sneaking = true;
+        auto stale = build;
+        stale.survival = false;
+        require(step({sneak, stale, PlayerBreak{key, base, false}}) == 3, "no bypass by sneaking or creative prediction");
+        const PlayerUseItem pour{key, 36, {2.5, 2.62, 1.5}, 0, 90, 4.5, true, BlockHit{base, Direction::up}};
+        require(step({SetPlayerSlot{key, 36, {items::water_bucket, 1}}, pour}) == 1 &&
+                server->player(key)->slots[36].item == items::water_bucket &&
+                server->block(ow, {4, 2, 1}) == blocks::air(), "no fluid placement from a cached hit");
+        require(step({PlayerMove{key, {3.5, 1, 1.5}, 90, -20, true, true},
+                      PlayerHurt{key, 4, static_cast<std::uint8_t>(Harm::fall)}}) == 0 &&
+                avatar().exhaustion > 0 && avatar().living.health == 16, "survival exhaustion and damage");
+        const auto permission = [&](std::uint16_t type) {
+            // Both records refer to a single stone block. Protocol 769
+            // has a tooltip bit and 772 has two empty matcher collections.
+            std::vector<std::byte> value{std::byte{1}, std::byte{1}, std::byte{2}, std::byte{1},
+                                         std::byte{0}, std::byte{0}};
+            if (bundle.protocol == 769) value.push_back(std::byte{1});
+            else value.resize(8);
+            return ComponentPatch::make(bundle.protocol, {{type, std::move(value)}}, {}, {});
+        };
+        const ItemStack may_place{items::stone, 2, 0, permission(11)};
+        const ItemStack may_break{items::diamond_pickaxe, 1, 0, permission(12)};
+        const PlayerBreak mine{key, {4, 2, 1}, true};
+        require(step({SetPlayerSlot{key, 36, may_place}, build, mine}) == 1 &&
+                server->block(ow, mine.pos) == blocks::stone() && server->player(key)->slots[36].count == 1,
+                "place permission consumes a block without granting break");
+        require(step({SetPlayerSlot{key, 36, may_break}, SetPlayerSlot{key, 36, {items::stone, 1}}, mine}) == 1 &&
+                server->block(ow, mine.pos) == blocks::stone(), "neither the previous hand nor the predicted tool authorizes a break");
+        require(step({SetPlayerSlot{key, 36, may_break}, mine}) == 0 &&
+                server->block(ow, mine.pos) == blocks::air() && server->player(key)->slots[36].damage == 1,
+                "matching tool drops the block and incurs survival wear");
+        require(step({PlayerMode{key, 0}, SetPlayerSlot{key, 36, {items::stone, 3}}, build}) == 0 &&
+                server->block(ow, {4, 2, 1}) == blocks::stone() && server->player(key)->slots[36].count == 2,
+                "same-tick switch to survival restores building");
+        require(step({adventure, PlayerHurt{key, 1000, static_cast<std::uint8_t>(Harm::kill)}, PlayerRespawn{key, spawn}}) == 0 &&
+                avatar().game_mode == 2 && !avatar().living.dead, "respawn preserves adventure");
+        require(decode_replay(encode_replay(log).value()) == log, "adventure intent survives the journal");
+    }
+}
 } // namespace

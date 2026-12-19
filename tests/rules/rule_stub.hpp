@@ -50,6 +50,8 @@ public:
     std::int32_t add_map(MapData) override { unused(); }
     std::int32_t last_map_id() override { unused(); }
     std::vector<Presence> presences() override { unused(); }
+    std::int32_t player_pose(contracts::PlayerKey) const override { unused(); }
+    void remove_dead_player(contracts::PlayerKey) override { unused(); }
     std::optional<std::int32_t> column_top(std::int32_t, std::int32_t) override { unused(); }
     std::uint32_t record(TraceKind, BlockPos, std::uint64_t, std::uint64_t, std::uint64_t) override { unused(); }
     RandomSequence& random_sequence(const std::string&, const SequenceIdHash&) override { unused(); }

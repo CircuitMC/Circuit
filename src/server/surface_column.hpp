@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "preliminary_surface.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/terrain.hpp>
+#include <array>
 #include <map>
 #include <memory>
 #include <optional>
@@ -34,7 +36,9 @@ public:
         std::optional<Sea> sea = {});
     [[nodiscard]] std::span<const std::string> materials() const noexcept;
     [[nodiscard]] bool uses_noise() const noexcept;
-    [[nodiscard]] gameplay::Terrain::Cells paint(contracts::ChunkPos pos, std::span<const double> samples) const;
+    [[nodiscard]] bool needs_preliminary_surface() const noexcept;
+    [[nodiscard]] gameplay::Terrain::Cells paint(contracts::ChunkPos pos, std::span<const double> samples,
+                                                std::optional<PreliminarySurface> corners = {}) const;
 
 private:
     struct Plan;

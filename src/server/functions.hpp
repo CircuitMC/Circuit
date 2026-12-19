@@ -5,6 +5,7 @@
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/version.hpp>
 #include <expected>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -14,9 +15,13 @@
 #include <vector>
 
 namespace circuit::data { class DataPacks; }
+namespace circuit::protocol { struct ComponentContext; }
 namespace circuit::runtime { class Engine; }
 
 namespace circuit::server {
+
+struct ItemMatcher;
+struct ItemSlots;
 
 std::vector<std::string_view> command_words(std::string_view text);
 bool enqueue_placement(std::span<const std::string_view> args, contracts::BlockPos origin,
@@ -41,6 +46,19 @@ struct CommandSource {
     ScoreSource sender{};
     bool pending_scores{};
     bool score_reply_available{true};
+    // Synchronous reads only. Functions never retain a session or inventory.
+    const data::DataPacks* packs{};
+    std::function<std::optional<int>(contracts::PlayerKey, const ItemSlots&, const ItemMatcher&)> inspect{};
+    // Optional diagnostic for one authorized, direct invocation.
+    struct ItemError {
+        std::string_view key{};
+        std::optional<std::size_t> cursor{};
+        std::string name{};
+        bool silent{};
+        std::optional<contracts::BlockPos> position{};
+    };
+    ItemError* item_error{};
+    const protocol::ComponentContext* components{};
 };
 
 struct CommandReport {
@@ -62,11 +80,19 @@ struct CommandReport {
     std::size_t reads{};
     // Direct execute only. Nested writes share one silent marker.
     std::size_t score_receipts{1}, score_sources{1};
+    // Terminal inventory conditions produce separate replies for
+    // successful branches, in execution order.
+    struct ItemTest {
+        bool unless{};
+        std::vector<int> counts;
+    };
+    std::optional<ItemTest> items{};
 };
 
 class Functions {
 public:
-    static Functions compile(const contracts::VersionBundle& bundle, const data::DataPacks& packs);
+    static Functions compile(const contracts::VersionBundle& bundle, const data::DataPacks& packs,
+                             const protocol::ComponentContext* components = nullptr);
     [[nodiscard]] std::size_t size() const noexcept;
     [[nodiscard]] std::size_t tag_count() const noexcept;
     [[nodiscard]] std::span<const std::string> notes() const noexcept;

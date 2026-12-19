@@ -78,8 +78,8 @@ bool full_hive(BlockState s) {
     return (n == "beehive" || n == "bee_nest") && value_of(s, "honey_level") == "5";
 }
 
-void harvest_hive(RuleContext& ctx, BlockPos pos) {
-    pop_resource(ctx, pos, ItemStack{*items::by_name("minecraft:honeycomb"), 3});
+void harvest_hive(RuleContext& ctx, BlockPos pos, bool combs) {
+    if (combs) pop_resource(ctx, pos, ItemStack{*items::by_name("minecraft:honeycomb"), 3});
     set_block(ctx, pos, with_value(ctx.block(pos), "honey_level", "0"));
 }
 

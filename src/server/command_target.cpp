@@ -194,6 +194,7 @@ struct Selector {
                 if (exclude) value.remove_prefix(1);
                 std::int32_t selected{};
                 if (value == "creative") selected = 1;
+                else if (value == "adventure") selected = 2;
                 else if (value == "spectator") selected = 3;
                 else if (value != "survival") return false;
                 if (exclude) {
@@ -266,6 +267,11 @@ bool each_candidate(const Selector& selector, const CommandPlayer* source,
                     std::span<const CommandPlayer> players, const gameplay::Scoreboard* scores,
                     Emit&& emit, bool settled = false) {
     if (!selector.scores.empty() && !scores) return false;
+    // Reject both forms before visiting the roster. In particular, an
+    // unsupported negative filter must not admit every connected player.
+    if ((!source || !source->adventure) &&
+        (selector.mode == 2 || std::ranges::find(selector.excluded_modes, 2) != selector.excluded_modes.end()))
+        return false;
     auto origin = source ? source->position : contracts::Vec3{};
     if (selector.x) origin.x = *selector.x;
     if (selector.y) origin.y = *selector.y;

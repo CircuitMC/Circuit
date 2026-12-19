@@ -137,8 +137,9 @@ void request_end_platform(TicketSet& tickets, Tick now, const contracts::RuleLim
     reserve_destination(tickets, now, limits, DimensionId::the_end, contracts::chunk_of(platform));
 }
 
-void request_return_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, BlockPos spawn) {
-    reserve_destination(tickets, now, limits, DimensionId::overworld, contracts::chunk_of(spawn));
+void request_return_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, BlockPos spawn,
+                           DimensionId level) {
+    reserve_destination(tickets, now, limits, level, contracts::chunk_of(spawn));
 }
 
 void place_end_platform(RuleContext& ctx) {

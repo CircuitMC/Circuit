@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/avatars.hpp>
 #include "../gameplay/entity_turn.hpp"
+#include "../gameplay/arrow_clock.hpp"
+#include "../gameplay/passive_spawn.hpp"
 #include "strict_world.hpp"
 #include "../gameplay/column_access.hpp"
 #include "../gameplay/item_travel.hpp"
 #include "../gameplay/player_travel.hpp"
+#include "../gameplay/player_spawn.hpp"
+#include "../gameplay/pearl_resume.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
@@ -35,13 +39,42 @@ void StrictLevel::update_activity(ChunkPos pos) {
     update(block_entity_columns, data && gameplay::block_ticking(record->simulation) && !data->block_entities.empty());
 }
 
+void StrictWorld::suspend_pearls(PlayerKey key) {
+    const auto* inv = peek_player(key);
+    if (!inv || !inv->avatar) return;
+    const auto origin = dimension();
+    const bool vanish = inv->avatar->living.dead && game_rule("enderPearlsVanishOnDeath");
+    std::vector<std::pair<EntityId, DimensionId>> owned;
+    for (const auto host : contracts::level_order) {
+        const auto& lv = level(host);
+        for (const auto id : lv.pearls) {
+            const auto& flight = lv.by_id.at(id)->ender_pearl();
+            if (flight.thrown->owner == key) owned.emplace_back(id, host);
+        }
+    }
+    // Match the order in which projectiles began their current flights,
+    // regardless of the order in which the dimensions are visited.
+    std::ranges::sort(owned);
+    for (const auto& [id, host] : owned) {
+        enter(host);
+        const auto& e = *active().by_id.at(id);
+        if (!vanish) player(key).pearls.push_back(gameplay::SavedPearl::save(e, host));
+        if (active().find(id)) {
+            const auto reason = vanish ? gameplay::RemovalReason::despawned : gameplay::RemovalReason::unloaded;
+            record(TraceKind::entity_removed, block_of(e.position), id.value, static_cast<std::uint64_t>(reason), 0);
+        }
+        detach_entity(id, vanish);
+    }
+    enter(origin);
+}
+
 void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
     if (failed) throw std::logic_error("strict: previous tick failed");
     if (!gameplay::executable_inputs(inputs, bundle().rules->id))
         throw std::invalid_argument("strict: unsupported command");
     failed = true;
     if (!pending) begin_tick(changes);
-    auto& [weather, ignitions, poses, hands, index] = *pending;
+    auto& [weather, ignitions, poses, hands, index, pearl_returns] = *pending;
     for (const auto& input : inputs) {
         enter(input.dimension);
         root(Phase::commands, index++);
@@ -69,14 +102,28 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                 for (const auto& key : *dead) active().players.erase(key);
                 active().random_order.reset();
             }
+        } else if (const auto* strike = std::get_if<contracts::PlayerAttackAnimal>(&body)) {
+            result = gameplay::apply_attack_animal(*this, *strike, input.admission, hands, poses);
         } else if (gameplay::avatar_input(body)) {
-            const auto p = gameplay::apply_avatar(*this, body, poses, hands);
+            const auto check = gameplay::detail::check_pearl_return(*this, body, header.next_entity_id);
+            const auto p = check ? gameplay::apply_avatar(*this, body, poses, hands) :
+                                   contracts::Result<contracts::PlayerPresence>(std::unexpected(check.error()));
             if (!p) result = std::unexpected(p.error());
             else {
-                if (std::holds_alternative<contracts::PlayerRespawn>(body)) ignitions.erase(p->player);
+                if (!p->present && std::holds_alternative<contracts::PlayerPresence>(body)) {
+                    pearl_returns.erase(p->player);
+                    suspend_pearls(p->player);
+                } else if (p->present) {
+                    if (const auto* inv = peek_player(p->player); inv && !inv->pearls.empty()) pearl_returns.insert(p->player);
+                }
+                auto destination = dimension();
+                if (std::holds_alternative<contracts::PlayerRespawn>(body)) {
+                    ignitions.erase(p->player);
+                    destination = peek_player(p->player)->avatar->dimension;
+                }
                 const bool nearby = bundle().rules->random_ticks == contracts::RandomTickRange::block_ticking_near_player;
                 for (auto& lv : levels) {
-                    if (p->present && lv.get() == &active()) {
+                    if (p->present && lv.get() == &level(destination)) {
                         const auto [at, added] = lv->players.try_emplace(p->player);
                         const auto& old = at->second;
                         if (nearby && (added || old.spectator != p->spectator ||
@@ -91,6 +138,10 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         } else if (std::holds_alternative<contracts::LevelsStarted>(body)) {
             header.started = now();
             gameplay::restart_weather(header.weather);
+            for (auto& lv : levels)
+                for (const auto& entry : lv->by_id)
+                    if (gameplay::restart_tipped_arrow(*entry.second))
+                        lv->store.touch(chunk_of(block_of(entry.second->position)));
         } else if (const auto* bar = std::get_if<contracts::BossMutation>(&body)) {
             const auto& update = boss_updates.emplace_back(input.admission, *bar, bossbars.apply(*bar));
             if (!update.result) result = update.result.error() == gameplay::BossError::capacity
@@ -109,6 +160,8 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         } else if (auto* day = std::get_if<contracts::SetDayTime>(&body)) {
             if (day->time < 0) result = invalid;
             else header.day_time = day->time;
+        } else if (const auto* mode = std::get_if<contracts::SetDefaultGameMode>(&body)) {
+            header.default_game_mode = mode->mode;
         } else if (auto* d = std::get_if<contracts::SetDifficulty>(&body)) {
             if (d->difficulty > contracts::max_difficulty) result = invalid;
             else header.difficulty = d->difficulty;
@@ -117,6 +170,9 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             else gameplay::set_weather(header.weather, *w, weather);
         } else {
             gameplay::apply_command(*this, input, &poses);
+            if (bundle().rules->id == contracts::portal_rules &&
+                gameplay::detail::sync_bed_position(*this, body, active().players))
+                active().random_order.reset();
             continue;
         }
         record(result ? TraceKind::command_applied : TraceKind::command_rejected, {}, input.admission,
@@ -232,6 +288,10 @@ void StrictWorld::return_entities() {
         auto node = lv.by_id.extract(prior);
         node.key() = e.id;
         lv.by_id.insert(std::move(node));
+        if (e.kind == gameplay::EntityKind::ender_pearl) {
+            lv.pearls.erase(prior);
+            lv.pearls.insert(e.id);
+        }
         const auto cell = block_of(e.position);
         appearances.emplace(std::pair{dimension(), e.id}, e);
         record(TraceKind::entity_loaded, cell, e.id.value, prior.value, gameplay::entity_payload(e));
@@ -284,6 +344,17 @@ void StrictWorld::block_events() {
         gameplay::run_block_event(*this, event);
     }
     lv.events.swap(waiting);
+}
+
+bool StrictWorld::hold_pearl(ChunkPos pos) {
+    const auto prior = tickets.list();
+    if (!tickets.hold_pearl(pos, dimension(), header.time, bundle().limits)) return false;
+    active().last_active = header.time;
+    // Apply before another projectile can enter this column. The
+    // ordered list of entity turns has already been captured.
+    update_levels(prior, true);
+    return_entities();
+    return true;
 }
 
 void StrictWorld::tick_entities() {
@@ -370,6 +441,7 @@ void StrictWorld::publish_traveller(std::unique_ptr<Entity> item) {
     const auto target = chunk_of(block_of(e.position));
     if (!lv.store.generation(target)) throw std::logic_error("strict: missing portal landing");
     if (!lv.by_id.emplace(e.id, &e).second) throw std::logic_error("strict: duplicate traveller");
+    if (e.kind == gameplay::EntityKind::ender_pearl) lv.pearls.insert(e.id);
     lv.store.entities(target).push_back(std::move(item));
     lv.update_activity(target);
     appearances.emplace(std::pair{dimension(), e.id}, e);
@@ -457,10 +529,29 @@ CommandPrefix StrictWorld::apply_command_prefix(const std::vector<contracts::Com
 void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
     commands(inputs, changes);
     gameplay::advance_weather(header.weather, game_rule("doWeatherCycle") != 0, pending->weather);
+    bool skipped = false;
+    if (bundle().rules->id == contracts::portal_rules && !level(DimensionId::overworld).players.empty()) {
+        enter(DimensionId::overworld);
+        skipped = gameplay::detail::finish_night(*this, active().players, header.weather, header.day_time);
+    }
     darken = gameplay::sky_darken(header.weather, header.day_time);
     if (game_rule("doDaylightCycle")) {
         if (header.day_time == INT64_MAX) throw std::overflow_error("strict: day time exhausted");
         ++header.day_time;
+    }
+    // Wait for the last command before allocating IDs. A join followed
+    // by another disconnect keeps the flights in the player record.
+    std::vector<std::pair<DimensionId, Entity>> returning;
+    for (const auto owner : pending->pearl_returns) {
+        auto& saved = player(owner).pearls;
+        for (const auto& p : saved) {
+            if (header.next_entity_id == UINT64_MAX ||
+                !tickets.hold_pearl(chunk_of(block_of(p.position)), p.dimension, header.time, bundle().limits))
+                throw std::overflow_error("strict: pearl return exhausted");
+            level(p.dimension).tickets_changed = true;
+            returning.emplace_back(p.dimension, p.resume(owner, {header.next_entity_id++}));
+        }
+        saved.clear();
     }
     // Forward transfers share the destination's ordinary load pass.
     // Delay their presence until its own avatars have taken their turn.
@@ -470,6 +561,11 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         scheduled(TickList::block);
         scheduled(TickList::fluid);
         chunks();
+        for (auto& [host, e] : returning) {
+            if (host != id) continue;
+            active().last_active = header.time;
+            publish_traveller(std::make_unique<Entity>(std::move(e)));
+        }
         if (id == DimensionId::the_nether && !nether_arrivals.empty()) accept_nether_arrivals();
         if (id == DimensionId::the_end && !end_arrivals.empty()) accept_end_arrivals();
         auto& lv = active();
@@ -484,12 +580,22 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         if (lv.loaded.empty()) continue;
         const bool busy = !lv.players.empty() || tickets.keeps_active(id);
         if (busy) lv.last_active = header.time;
+        if (native_plains_habitat && id == DimensionId::overworld && header.time % 400 == 0 &&
+            !lv.players.empty() && game_rule("doMobSpawning")) {
+            std::vector<ChunkPos> habitat;
+            for (const auto& [pos, levels] : lv.loaded)
+                if (lv.runs(pos, header.time, true) && gameplay::player_near(lv.players, pos))
+                    habitat.push_back(pos);
+            root(Phase::chunks, 3);
+            gameplay::animal::natural_groups(*this, overworld_spawn, std::move(habitat));
+        }
         random_ticks();
         block_events();
         if (gameplay::level_awake(busy, header.time, lv.last_active, header.started)) {
             if (contracts::has_player_rules(bundle().rules->id) && !lv.players.empty()) {
                 root(Phase::entities, 0);
-                if (gameplay::tick_avatars(*this, lv.players, pending->poses, header.weather.rain_visible())) lv.random_order.reset();
+                if (gameplay::tick_avatars(*this, lv.players, pending->poses, header.weather.rain_visible(), skipped))
+                    lv.random_order.reset();
                 if (bundle().rules->id == contracts::portal_rules) {
                     const auto departed = std::erase_if(lv.players, [&](const auto& entry) {
                         const auto key = entry.first;
@@ -500,20 +606,27 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                         const auto to = trip->destination;
                         auto& dst = level(to);
                         if (trip->gate) dst.store.find_portal(trip->gate->search);
-                        if (to != DimensionId::overworld) {
+                        if (to != DimensionId::overworld && !trip->personal) {
                             gameplay::detail::request_player_landing(tickets, header.time, bundle().limits, *trip);
                             dst.tickets_changed = true;
                             arrivals.push_back(std::move(*trip));
                         } else {
-                            enter(to);
-                            const auto before = tickets.list();
-                            gameplay::detail::request_player_landing(tickets, header.time, bundle().limits, *trip);
-                            update_levels(before, true);
-                            return_entities();
-                            dst.last_active = header.time;
-                            dst.random_order.reset();
+                            const auto load = [&] {
+                                enter(trip->destination);
+                                const auto before = tickets.list();
+                                gameplay::detail::request_player_landing(tickets, header.time, bundle().limits, *trip);
+                                update_levels(before, true);
+                                return_entities();
+                            };
+                            load();
+                            if (!gameplay::detail::resolve_player_return(*this, *trip)) load();
+                            auto& arrival = active();
+                            arrival.last_active = header.time;
+                            arrival.random_order.reset();
                             auto p = gameplay::detail::land_player(*this, *trip, overworld_spawn_angle);
-                            if (!dst.players.emplace(key, p).second) throw std::logic_error("strict: duplicate returning player");
+                            if (trip->destination == id) incoming.push_back(p);
+                            else if (!arrival.players.emplace(key, p).second)
+                                throw std::logic_error("strict: duplicate returning player");
                             enter(id);
                         }
                         return true;

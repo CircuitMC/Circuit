@@ -30,6 +30,8 @@
 // facing's index) at itself (client/armor2); its other uses, its minecarts
 // ejected off rails and droppers send none.
 #include "internal.hpp"
+#include "shearing.hpp"
+#include <algorithm>
 #include <circuit/gameplay/equipment.hpp>
 #include <array>
 #include <cmath>
@@ -46,7 +48,7 @@ constexpr std::uint32_t dispense_delay = 4;
 constexpr double eject_spread = 0.0172275 * 6;
 
 // What a dispenser does with an item. `keep`: a use the rules do not model
-// (projectiles, fire charges, shears on mobs, golem and wither heads, placing
+// (projectiles, fire charges, golem and wither heads, placing
 // shulker boxes, armor stands, mobs, other fluids and other minecarts); the
 // item stays. The conditional ones eject unless the cell in front is one
 // they act on, which the rules do not model either: boats on water,
@@ -292,13 +294,28 @@ void dispense_from(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t
         if (loaded_in_world(ctx, front) && apply_bone_meal(ctx, front)) set_slot(ctx, pos, slot, less_one(stack));
         return;
     // Flint and steel sets fire, lights or primes in front (dispenser_flint);
-    // shears take a full hive's honeycomb (dispenser_shears; sheep and other
-    // mobs are not modeled). Either wears by one (gone at its durability),
-    // or stays.
+    // Shears prefer a full hive's honeycomb. Otherwise check the front
+    // cell for an eligible sheep. Either use consumes one durability.
     case Use::flint: case Use::shears: {
         if (!loaded_in_world(ctx, front)) return;
-        if (use == Use::flint ? !dispense_fire(ctx, front) : !full_hive(ctx.block(front))) return;
-        if (use == Use::shears) harvest_hive(ctx, front);
+        if (use == Use::flint) {
+            if (!dispense_fire(ctx, front)) return;
+        } else if (full_hive(ctx.block(front))) {
+            harvest_hive(ctx, front);
+        } else {
+            if (ctx.bundle().rules->id != contracts::portal_rules) return;
+            const auto area = physics::Aabb{0, 0, 0, 1, 1, 1}.move(front.x, front.y, front.z);
+            auto candidates = entities_intersecting(ctx, area);
+            // Break unobserved ties by stable runtime identity.
+            std::ranges::sort(candidates);
+            std::optional<Shearing> cut;
+            for (auto id : candidates) {
+                if (const auto* e = ctx.peek_entity(id)) cut = plan_shearing(ctx, *e, stack);
+                if (cut) break;
+            }
+            if (!cut) return;
+            shear(ctx, *cut, {});
+        }
         auto worn = stack;
         if (const auto* info = items::info(worn.item); info && ++worn.damage >= info->max_damage) worn = {};
         set_slot(ctx, pos, slot, worn);

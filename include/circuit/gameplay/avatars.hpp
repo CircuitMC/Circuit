@@ -15,6 +15,7 @@ public:
     void sample(RuleContext&, contracts::PlayerKey, contracts::Vec3 feet, bool spectator);
     void reset_pose(contracts::PlayerKey);
     void forget(contracts::PlayerKey key) { poses_.erase(key); }
+    void guard(contracts::PlayerKey key, std::uint8_t slot) { poses_[key].guard = slot; }
     void sneak(contracts::PlayerKey key, bool held = true) {
         if (held) poses_[key].pose.sneaking = true;
         else if (const auto it = poses_.find(key); it != poses_.end()) it->second.pose.sneaking = false;
@@ -38,6 +39,10 @@ void apply_ignitions(RuleContext&, const Ignitions&);
 // A sweep or reflected damage can remove several presences in one command.
 [[nodiscard]] contracts::Result<std::vector<contracts::PlayerKey>> apply_attack(
     RuleContext&, const contracts::PlayerAttack&, std::uint64_t admission, Ignitions&, const AttackHands&);
-// Returns true when a death removed a presence.
-bool tick_avatars(RuleContext&, std::map<contracts::PlayerKey, Presence>&, const AvatarPoses&, bool raining);
+// Resolve a persistent animal identity at execution time. Read pose and
+// equipment from the same tick-boundary snapshots as other player actions.
+[[nodiscard]] contracts::Result<void> apply_attack_animal(
+    RuleContext&, const contracts::PlayerAttackAnimal&, std::uint64_t admission, const AttackHands&, const AvatarPoses&);
+// Returns true if death or waking changed the active player positions.
+bool tick_avatars(RuleContext&, std::map<contracts::PlayerKey, Presence>&, const AvatarPoses&, bool raining, bool skipped = false);
 } // namespace circuit::gameplay

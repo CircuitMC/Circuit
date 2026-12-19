@@ -49,12 +49,12 @@ Site site(std::uint64_t seed, int x, int y, int z, std::uint8_t slot) {
 constexpr int row = 6, plane = row * row;
 
 // Candidate order is X, then Y, then Z. Exact ties keep the first site.
-std::uint8_t nearest(const Site* base, double x, double y, double z) {
+std::uint8_t nearest(const auto& sample, double x, double y, double z) {
     double best = std::numeric_limits<double>::infinity();
     std::uint8_t winner{};
     for (int i = 0; i < 8; ++i) {
         const int dx = i >> 2, dy = (i >> 1) & 1, dz = i & 1;
-        const auto& p = base[dx + dy * plane + dz * row];
+        const auto& p = sample(dx, dy, dz);
         const double a = x - dx + p.x, b = y - dy + p.y, c = z - dz + p.z;
         const auto distance = c * c + b * b + a * a;
         if (distance < best) {
@@ -70,17 +70,21 @@ bool uniform(const Site* p) {
         if (p[i].slot != p->slot) return false;
     return true;
 }
-} // namespace
 
-std::vector<std::uint8_t> block_biomes(contracts::ChunkPos pos, contracts::WorldShape shape,
-                                       std::int64_t hashed_seed, std::span<const std::uint8_t> window) {
+int check_window(contracts::ChunkPos pos, contracts::WorldShape shape, std::span<const std::uint8_t> window) {
     constexpr int edge = contracts::world_border / 16;
     if (pos.x < -edge || pos.x >= edge || pos.z < -edge || pos.z >= edge)
         throw std::out_of_range("biome column outside the world");
     if (shape.height < 4 || shape.height > 4096 || shape.height % 4 || shape.min_y % 4 ||
         window.size() != static_cast<std::size_t>(shape.height / 4 * plane))
         throw std::invalid_argument("invalid biome window");
-    const int layers = shape.height / 4;
+    return shape.height / 4;
+}
+} // namespace
+
+std::vector<std::uint8_t> block_biomes(contracts::ChunkPos pos, contracts::WorldShape shape,
+                                       std::int64_t hashed_seed, std::span<const std::uint8_t> window) {
+    const auto layers = check_window(pos, shape, window);
     std::vector<Site> sites;
     sites.reserve((layers + 2) * plane);
     // Outside the vertical range the *label* is clamped, but the site
@@ -98,6 +102,9 @@ std::vector<std::uint8_t> block_biomes(contracts::ChunkPos pos, contracts::World
     for (int gy = 0; gy <= layers; ++gy) for (int gz = 0; gz <= 4; ++gz) for (int gx = 0; gx <= 4; ++gx) {
         const auto* box = sites.data() + gy * plane + gz * row + gx;
         const bool same = uniform(box);
+        const auto sample = [box](int dx, int dy, int dz) -> const Site& {
+            return box[dx + dy * plane + dz * row];
+        };
         const int ox = 4 * gx - 2, oy = 4 * gy - 2, oz = 4 * gz - 2;
         const int first = std::max(ox, 0), stop = std::min(16, ox + 4);
         for (int y = std::max(oy, 0); y < std::min(shape.height, oy + 4); ++y) {
@@ -105,11 +112,31 @@ std::vector<std::uint8_t> block_biomes(contracts::ChunkPos pos, contracts::World
                 auto* out = result.data() + 256 * y + 16 * z;
                 if (same) std::fill(out + first, out + stop, box->slot);
                 else for (int x = first; x < stop; ++x)
-                    out[x] = nearest(box, (x - ox) * .25, (y - oy) * .25, (z - oz) * .25);
+                    out[x] = nearest(sample, (x - ox) * .25, (y - oy) * .25, (z - oz) * .25);
             }
         }
     }
     return result;
 }
 
+
+std::array<std::uint8_t, 256> height_biomes(
+    contracts::ChunkPos pos, contracts::WorldShape shape, std::int64_t seed,
+    std::span<const std::uint8_t> window, std::span<const std::uint16_t, 256> heights) {
+    const auto layers = check_window(pos, shape, window);
+    std::array<std::uint8_t, 256> result{};
+    for (int i = 0; i < 256; ++i) {
+        const int y = heights[i];
+        if (y >= shape.height) throw std::invalid_argument("height outside biome window");
+        const int x = (i & 15) + 2, z = (i >> 4) + 2;
+        const int gx = x / 4, gy = (y + 2) / 4 - 1, gz = z / 4;
+        const auto sample = [&](int dx, int dy, int dz) {
+            const auto row_at = std::clamp(gy + dy, 0, layers - 1) * plane + (gz + dz) * row;
+            return site(seed, pos.x * 4 + gx + dx - 1, shape.min_y / 4 + gy + dy,
+                        pos.z * 4 + gz + dz - 1, window[row_at + gx + dx]);
+        };
+        result[i] = nearest(sample, (x % 4) * .25, ((y + 2) % 4) * .25, (z % 4) * .25);
+    }
+    return result;
+}
 } // namespace circuit::server

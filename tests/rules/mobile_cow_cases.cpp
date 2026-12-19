@@ -90,6 +90,7 @@ struct Pasture final : circuit::test::rules::RuleStub {
     EntityId initiator{}, partner{};
     unsigned capacity{2}, crossings{}, relocated{}, records{}, traces{};
     Tick now() const override { return at; }
+    std::vector<circuit::gameplay::Presence> presences() override { return {}; }
     bool final_ids() const noexcept override { return open; }
     bool can_spawn_linked(unsigned n) const override { return n <= capacity; }
     std::int32_t game_rule(std::string_view rule) override {

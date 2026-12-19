@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/contracts/ids.hpp>
+#include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <array>
 #include <cstdint>
@@ -54,9 +55,28 @@ public:
     [[nodiscard]] virtual bool empty(contracts::ChunkPos, std::int32_t) const { return false; }
 };
 
+// Only the Overworld receives sky light in the three supported dimensions.
+// Historical rule sets used the Overworld model in every dimension.
+[[nodiscard]] constexpr bool has_skylight(const contracts::VersionBundle& bundle, contracts::DimensionId level) noexcept {
+    return level == contracts::DimensionId::overworld || !bundle.rules || bundle.rules->id != contracts::portal_rules;
+}
+
+// Current rules propagate block light through the empty section above
+// the build limit. The world's addressable block range is unchanged.
+[[nodiscard]] constexpr bool has_upper_light(const contracts::VersionBundle& bundle) noexcept {
+    return bundle.rules && bundle.rules->id == contracts::portal_rules;
+}
+
+[[nodiscard]] constexpr contracts::WorldShape light_bounds(const contracts::VersionBundle& bundle,
+                                                            contracts::DimensionId level) noexcept {
+    auto shape = bundle.shape(level);
+    if (has_upper_light(bundle)) shape.height += 16;
+    return shape;
+}
+
 class LightField {
 public:
-    LightField(std::int32_t min_y, std::int32_t height);
+    LightField(std::int32_t min_y, std::int32_t height, bool skylight = true);
     LightField(LightField&&) noexcept;
     LightField& operator=(LightField&&) noexcept;
     ~LightField();

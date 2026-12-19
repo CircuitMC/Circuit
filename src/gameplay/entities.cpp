@@ -398,7 +398,8 @@ bool merge_with_neighbours(RuleContext& ctx, EntityId id) {
         if (other == id) continue;
         const auto* a = ctx.peek_entity(id);
         const auto* b = ctx.peek_entity(other);
-        if (!b || !mergeable(*b) || !stacks_merge(a->item().stack, b->item().stack)) continue;
+        if (!b || !mergeable(*b) || a->item_owner() != b->item_owner() ||
+            !stacks_merge(a->item().stack, b->item().stack)) continue;
         if (b->item().stack.count < a->item().stack.count) {
             absorb(ctx, id, other);
         } else {
@@ -696,7 +697,7 @@ void keep_random(Entity& e, const LevelRandom& r) {
     e.own_random = r.state();
 }
 
-void award_experience(RuleContext& ctx, Vec3 at, std::int32_t amount) {
+void award_experience(RuleContext& ctx, Vec3 at, std::int32_t amount, Vec3 outward) {
     // The orbs it comes in (minecraft.wiki "Experience orb"): the largest of
     // these values not above what is left, each in turn.
     static constexpr std::array<std::int32_t, 11> values{2477, 1237, 617, 307, 149, 73, 37, 17, 7, 3, 1};
@@ -725,8 +726,17 @@ void award_experience(RuleContext& ctx, Vec3 at, std::int32_t amount) {
         e.orb().experience = value;
         const auto id = ctx.spawn_entity(e);
         auto* orb = ctx.entity(id);
-        if (ctx.final_ids()) launch_orb(*orb, ctx.bundle().rules->orbs);
-        else orb->orb().launch = true;
+        if (ctx.final_ids()) {
+            launch_orb(*orb, ctx.bundle().rules->orbs);
+            if (outward != Vec3{}) {
+                // Bottle trials bound X and Z by .2 and Y by .4. Reflect
+                // draws into the observed half-space without extra draws.
+                auto& v = orb->velocity;
+                v.y = 2 * v.y - 0.4;
+                if (v.x * outward.x + v.y * outward.y + v.z * outward.z < 0)
+                    v = {-v.x, -v.y, -v.z};
+            }
+        } else orb->orb().launch = true;
         record_spawn(ctx, id, *orb);
     }
 }
@@ -816,13 +826,15 @@ Vec3 mature_position(RuleContext& ctx, Vec3 feet, contracts::AnimalSpecies speci
 
 } // namespace detail
 
-void detail::lay_egg(RuleContext& ctx, Vec3 position, std::uint64_t seed) {
+void detail::lay_egg(RuleContext& ctx, Vec3 position, std::uint64_t seed, ChickenVariant variant) {
     // Circuit derives a separate launch stream from the renewal. The
     // observed range does not identify the servers' random draw order.
     LevelRandom launch(static_cast<std::int64_t>(seed));
     Entity drop;
     drop.position = position;
-    drop.item().stack = {items::egg, 1};
+    const auto item = variant == ChickenVariant::cold ? items::blue_egg :
+                      variant == ChickenVariant::warm ? items::brown_egg : items::egg;
+    drop.item().stack = {item, 1};
     drop.item().pickup_delay = 10;
     drop.item().fire = ctx.bundle().schema.content_release == "1.21.4" ? -1 : 0;
     drop.item().rotation.yaw = launch.next_float() * 360.0f;
@@ -890,7 +902,7 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
          [](const Entity& a, const Entity& b) { return a.tnt() == b.tnt(); }},
         {EntityKind::arrow, "minecraft:arrow", 3, 0.5, 0.5, detail::run_arrow,
          [](const Entity& a, const Entity& b) { return a.arrow() == b.arrow(); }},
-        {EntityKind::snowball, "minecraft:snowball", 2, item_size, item_size, detail::run_snowball,
+        {EntityKind::snowball, "minecraft:snowball", 2, item_size, item_size, detail::run_throwable,
          [](const Entity& a, const Entity& b) { return a.snowball() == b.snowball(); }},
         {EntityKind::minecart, "minecraft:minecart", 1, 0.98f, 0.7f, detail::run_minecart,
          [](const Entity& a, const Entity& b) { return a.minecart() == b.minecart(); }},
@@ -902,14 +914,11 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
         animal_descriptor(EntityKind::cow, "minecraft:cow"),
         animal_descriptor(EntityKind::sheep, "minecraft:sheep"),
         animal_descriptor(EntityKind::pig, "minecraft:pig"),
-        {EntityKind::egg, "minecraft:egg", 1, item_size, item_size,
-         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive egg"); },
+        {EntityKind::egg, "minecraft:egg", 1, item_size, item_size, detail::run_throwable,
          [](const Entity& a, const Entity& b) { return a.egg() == b.egg(); }},
-        {EntityKind::experience_bottle, "minecraft:experience_bottle", 1, item_size, item_size,
-         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive experience bottle"); },
+        {EntityKind::experience_bottle, "minecraft:experience_bottle", 1, item_size, item_size, detail::run_throwable,
          [](const Entity& a, const Entity& b) { return a.experience_bottle() == b.experience_bottle(); }},
-        {EntityKind::ender_pearl, "minecraft:ender_pearl", 1, item_size, item_size,
-         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive ender pearl"); },
+        {EntityKind::ender_pearl, "minecraft:ender_pearl", 1, item_size, item_size, detail::run_throwable,
          [](const Entity& a, const Entity& b) { return a.ender_pearl() == b.ender_pearl(); }},
         {EntityKind::endermite, "minecraft:endermite", 1, .4f, .3f,
          [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive endermite"); },

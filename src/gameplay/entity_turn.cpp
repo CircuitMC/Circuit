@@ -6,8 +6,10 @@
 namespace circuit::gameplay::detail {
 
 void run_breeding_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
-    if (ctx.dimension() != contracts::DimensionId::overworld || !ctx.final_ids())
-        throw std::invalid_argument("breeding activity requires the primary level and final identities");
+    const auto* body = ctx.peek_entity(id);
+    if (!body || !ctx.final_ids() ||
+        (body->has_breeding_activity() && !breeding_host(body->kind, body->animal().activity.origin, ctx.dimension())))
+        throw std::invalid_argument("breeding activity requires a supported host and final identities");
     const auto result = animal::advance_breeding(ctx, id, turn.slot, turn.started);
     if (result) return;
     switch (result.error()) {
