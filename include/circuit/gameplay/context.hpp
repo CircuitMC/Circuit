@@ -7,6 +7,7 @@
 #include <circuit/gameplay/world_types.hpp>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -102,6 +103,10 @@ public:
     [[nodiscard]] contracts::DimensionId dimension() const noexcept { return dimension_; }
     // The build height of the current level.
     [[nodiscard]] const contracts::WorldShape& world() const noexcept { return *shape_; }
+
+    // Read the biome at a block without loading or generating a stored
+    // column. The returned name is borrowed until the next mutation.
+    [[nodiscard]] virtual std::string_view biome_at(BlockPos) const { return {}; }
     // Data-pack data, or nullptr: the rules then use the public registry data.
     [[nodiscard]] const GameData* data() const noexcept { return data_; }
     NeighborUpdater& updater() noexcept { return updater_; }

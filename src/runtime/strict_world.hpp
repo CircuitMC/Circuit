@@ -13,6 +13,8 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 #include <tuple>
 
 namespace circuit::runtime::detail {
@@ -42,6 +44,7 @@ struct StrictLevel {
     StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state);
     ColumnStore store;
     ColumnLevels loaded;
+    std::vector<ChunkPos> prior_inhabited;
     bool reconcile{true};
     bool tickets_changed{true};
     std::vector<ChunkPos> command_writes;
@@ -109,9 +112,10 @@ public:
     std::vector<contracts::TraceRecord> records;
     std::vector<ScoreUpdate> score_updates;
     std::vector<BossUpdate> boss_updates;
+    std::vector<StorageUpdate> storage_updates;
     WorldDump previous;
     WorldDump current;
-    UnchangedColumns unchanged{};
+    ColumnReuseByLevel reuse{};
 
 private:
     StrictLevel& active() const { return level(dimension()); }
@@ -148,6 +152,7 @@ private:
     void tick_block_entities();
 
     Tick now() const override;
+    std::string_view biome_at(BlockPos pos) const override;
     BlockState load_block(BlockPos pos) override;
     void write_block(BlockPos pos, BlockState state) override;
     std::int32_t game_rule(std::string_view name) override;
@@ -215,6 +220,8 @@ private:
     const BlockPos overworld_spawn;
     const float overworld_spawn_angle;
     const bool native_plains_habitat;
+    const std::string flat_biome;
+    const std::int64_t biome_seed;
     const std::uint64_t seed;
     const std::int64_t sequence_seed;
     const std::shared_ptr<const gameplay::GameData> packs;
@@ -222,6 +229,7 @@ private:
     WorldDump header; // Scalar fields, game rules and immutable global images.
     gameplay::Scoreboard scoreboard;
     gameplay::BossBars bossbars;
+    gameplay::CommandStore command_store;
     std::uint8_t darken{};
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
     mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;

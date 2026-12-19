@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "arrow_target.hpp"
+#include "endermite.hpp"
 #include "entity_bearing.hpp"
 #include "internal.hpp"
 #include "player_internal.hpp"
@@ -83,6 +84,8 @@ std::optional<ArrowPlayerHit> first_arrow_player(RuleContext& ctx, const Entity&
         if (!owner(arrow.snowball().thrown)) return {};
     } else if (arrow.kind == EntityKind::egg) {
         if (!owner(arrow.egg().thrown)) return {};
+    } else if (arrow.kind == EntityKind::splash) {
+        if (!owner(arrow.splash().thrown)) return {};
     } else if (arrow.kind == EntityKind::experience_bottle) {
         if (!owner(arrow.experience_bottle().thrown)) return {};
     } else if (arrow.kind == EntityKind::ender_pearl) {
@@ -155,5 +158,59 @@ bool hit_arrow_player(RuleContext& ctx, const Entity& arrow, PlayerKey victim, V
         ctx.remove_dead_player(victim);
     }
     return true;
+}
+
+void endermite_bite(RuleContext& ctx, const Entity& attacker, PlayerKey victim) {
+    const auto presence = ctx.presence_of(victim);
+    const auto* current = ctx.peek_player(victim);
+    if (!presence || !current || !current->avatar || !targetable(ctx, *current->avatar, *presence) ||
+        !survival_like(current->avatar->game_mode) || !ctx.difficulty()) return;
+    auto& inv = ctx.player(victim);
+    auto& a = *inv.avatar;
+    const auto attrs = player::attributes(inv, ctx.data());
+    const double scale = std::max(0., 1. - attributes::value(attrs[static_cast<unsigned>(Attribute::knockback_resistance)]));
+    const auto amount = ctx.difficulty() == 3 ? 3 : 2;
+    const double dx = a.position.x - attacker.position.x;
+    const double dz = a.position.z - attacker.position.z;
+    std::uint64_t flags = static_cast<unsigned>(Harm::mob_attack);
+    damage::Velocity motion{0, -.08 * .98f, 0};
+    bool push{};
+    if (const auto slot = shield_at(ctx, inv, attacker.position)) {
+        const auto& components = inv.slots[*slot].components;
+        if (amount >= 3 && !std::ranges::any_of(components.added(), [](const auto& c) { return c.type == 4; }))
+            player::damage_slot(ctx, inv, *slot, amount + 1);
+        if (a.living.hurt_cooldown <= 10) {
+            a.living.hurt_cooldown = 20;
+            a.living.last_hurt = 0;
+        }
+        flags |= contracts::hurt_event::blocked;
+        // Both observers measured the two opposing knocks in the guard's
+        // movement. The attacking endermite received no counter-impulse.
+        motion = damage::knock(motion, .5 * scale, -dx, -dz, a.on_ground);
+        push = true;
+    } else {
+        const auto hit = player::hit(ctx, inv, a, Harm::mob_attack, static_cast<float>(amount), true);
+        if (!hit.applied) return;
+        if (hit.fresh) flags |= contracts::hurt_event::fresh;
+        if (hit.lethal) flags |= contracts::hurt_event::killed;
+        push = hit.fresh;
+    }
+    push = push && scale > 0 && std::hypot(dx, dz) >= 1e-4;
+    if (push) flags |= contracts::hurt_event::impulse;
+    const auto angle = arrow_angle(-dx, -dz) - a.yaw;
+    flags |= static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(angle)) << 32;
+    const auto cell = contracts::block_of(a.position);
+    ctx.record(TraceKind::endermite_attack, contracts::block_of(attacker.position), attacker.id.value, victim.hi, victim.lo);
+    ctx.record(TraceKind::player_hurt, cell, victim.hi, victim.lo, flags);
+    if (push) {
+        motion = damage::knock(motion, .4f * scale, dx, dz, a.on_ground);
+        const double drag = a.on_ground ? .6f * .91f : .91f;
+        ctx.record(TraceKind::player_impulse, cell, contracts::double_bits(motion.x * drag),
+                   contracts::double_bits((motion.y - .08) * .98f), contracts::double_bits(motion.z * drag));
+    }
+    if (a.living.dead) {
+        player_death(ctx, victim, a);
+        ctx.remove_dead_player(victim);
+    }
 }
 } // namespace circuit::gameplay::detail

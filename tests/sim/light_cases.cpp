@@ -15,9 +15,9 @@ constexpr BlockPos lamp{15, 15, 8}, near{16, 16, 8}, roof{16, 17, 8};
 struct Scene {
     std::unique_ptr<runtime::Engine> server, oracle;
     Admissions admit;
-    explicit Scene(const VersionBundle& b)
-        : server(runtime::server_engine_factory()(b, 1, {}, nullptr)),
-          oracle(circuit::oracle::oracle_engine_factory()(b, 1, {}, nullptr)) {}
+    explicit Scene(const VersionBundle& b, const WorldDump* initial = nullptr)
+        : server(runtime::server_engine_factory()(b, 1, {}, initial)),
+          oracle(circuit::oracle::oracle_engine_factory()(b, 1, {}, initial)) {}
 
     void step(std::vector<CommandBody> batch = {}) {
         const auto input = admit(std::move(batch));
@@ -36,6 +36,36 @@ struct Scene {
         require(sample == oracle->light(level, pos) && sample.first == brightness, "independent light sample");
     }
 };
+
+CIRCUIT_TEST("reference light keeps only identical previous inputs through edits, unload and skipped reads") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        WorldDump initial;
+        initial.entity_namespace = circuit::entity::Uuid{43, 19};
+        initial.next_entity_id = 1;
+        Scene scene(**BundleRegistry::select_for_replay(id, portal_rules), &initial);
+        scene.step({ticket(1, left.pos, 0), ticket(2, {3, 0}, 0)});
+        scene.step({place(lamp, registry_block("glowstone"))});
+        scene.step();
+        scene.check(right, near, 13);
+        const auto original = scene.oracle->column(right).value();
+        scene.step();
+        scene.step();
+        const auto same = scene.oracle->column(right).value();
+        require(same.light == original.light && *same.light_tick == *original.light_tick + 2, "same bytes at a later tick");
+        scene.step({RemoveTicket{1}});
+        scene.check(right, near, 13);
+        scene.step();
+        scene.check(right, near, 0);
+        scene.step({ticket(3, left.pos, 0)});
+        scene.step();
+        scene.check(right, near, 13);
+        scene.step({place(lamp, blocks::air()), place(roof, blocks::stone())});
+        scene.check(right, near, 13);
+        scene.step();
+        scene.check(right, near, 0);
+        require(scene.oracle->light(level, near).second < 15, "same loaded area with a new obstruction");
+    }
+}
 
 CIRCUIT_TEST("retained light propagates through section and column borders after skipped reads") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {

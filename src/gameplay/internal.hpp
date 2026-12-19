@@ -382,6 +382,10 @@ void carve_pumpkin(RuleContext& ctx, BlockPos pos, Direction face, Direction pla
 // A beehive or bee nest full of honey, which shears empty of three honeycomb.
 bool full_hive(BlockState s);
 void harvest_hive(RuleContext& ctx, BlockPos pos, bool combs = true);
+std::optional<ItemStack> water_bottle(RuleContext& ctx);
+// Replace one held container, returning an output that did not fit.
+ItemStack exchange_container(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot,
+                             std::uint8_t selected, ItemStack filled);
 void receive_container(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot, bool survival,
                        contracts::Vec3 eye, ItemStack filled);
 // Tripwire as breaking it with shears leaves it first: disarmed (none when it is not tripwire or already is).
@@ -516,7 +520,12 @@ std::optional<std::uint8_t> shulker_box_color(std::uint16_t item);
 bool is_shulker_box_item(std::uint16_t item);
 ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s);
 bool shulker_keeps_contents(RuleContext& ctx);
-void fill_shulker_box(RuleContext& ctx, BlockPos pos, const ItemStack& item);
+struct ShulkerContents {
+    std::vector<ItemStack> slots;
+    contracts::ComponentPatch components;
+};
+std::optional<ShulkerContents> prepare_shulker_box(RuleContext& ctx, const ItemStack& item);
+void fill_shulker_box(RuleContext& ctx, BlockPos pos, const ShulkerContents& contents);
 bool lid_can_rise(RuleContext& ctx, BlockPos pos, BlockState s);
 
 // ---- composters (composter.cpp) ----
@@ -732,12 +741,14 @@ std::optional<BlockState> with_water(BlockState s, bool wet);
 bool pour_fluid(RuleContext& ctx, BlockPos pos, bool lava);
 std::optional<std::uint16_t> take_fluid(RuleContext& ctx, BlockPos pos);
 contracts::Result<std::function<void()>> plan_pearl(RuleContext&, const contracts::PlayerPearl&, const AvatarPoses*);
+contracts::Result<std::function<void()>> plan_splash(RuleContext&, const contracts::PlayerSplash&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_bottle(RuleContext&, const contracts::PlayerBottle&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_egg(RuleContext&, const contracts::PlayerEgg&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_snowball(RuleContext&, const contracts::PlayerSnowball&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_bow(RuleContext&, const contracts::PlayerBow&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_arrow_pickup(RuleContext&, const contracts::PickUp&, const Entity&);
-contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c);
+contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c,
+                                                      std::uint64_t admission = 0);
 // An empty map used: a new map and its filled map (cartography.cpp).
 contracts::Result<std::function<void()>> plan_use_empty_map(RuleContext& ctx, const contracts::PlayerUseItem& c);
 // A filled map marked to become a new map as it is taken

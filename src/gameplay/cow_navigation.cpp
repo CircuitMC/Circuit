@@ -4,6 +4,7 @@
 #include "entity_bearing.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/sky.hpp>
+#include <circuit/gameplay/world_types.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -161,9 +162,9 @@ choose(const GroundView& terrain, const Cow& self, std::span<const Cow> candidat
 
 bool valid_motion(const GroundView& terrain, const CowMotion& body, WalkingInput input, bool falling = false) {
     const auto v = body.velocity;
-    // Only a passive descent may exceed the one-block steering limit.
-    return inside(terrain, body.position, falling) && contracts::finite(v) &&
-           std::abs(v.x) <= 1 && std::abs(v.z) <= 1 && v.y <= 1 && v.y >= (falling ? -64 : -1) &&
+    // A boosted launch can retain more than one block of momentum
+    // even after expiry. The entire swept volume still requires support.
+    return inside(terrain, body.position, falling) && valid_velocity(v) && (falling || v.y >= -1) &&
            body.yaw >= 0 && body.yaw <= 360 && input >= WalkingInput::damped && input <= WalkingInput::direct &&
            (!body.waypoint || (contracts::within_border(*body.waypoint) && terrain.world.contains_y(body.waypoint->y)));
 }
@@ -311,7 +312,7 @@ walk_route(const GroundView& terrain, CowMotion body, const GroundPath& path, Wa
     else body.waypoint.reset();
     Vec3 speed{trimmed(v.x), trimmed(v.y), trimmed(v.z)};
     if (steer) {
-        const float forward = input == WalkingInput::damped ? speed_attribute * 0.98F : speed_attribute;
+        const auto forward = std::min(1.F, input == WalkingInput::damped ? speed_attribute * 0.98F : speed_attribute);
         const double accel = static_cast<double>(forward) * (body.grounded ? speed_attribute : 0.02F);
         // Quantize the facing before table lookup. Approaching along
         // negative X can leave a small but measurable Z component.
@@ -328,7 +329,7 @@ walk_route(const GroundView& terrain, CowMotion body, const GroundPath& path, Wa
         const float angle = body.yaw * (std::numbers::pi_v<float> / 180.0F);
         speed.x -= accel * table_sin(angle);
         speed.z += accel * table_cos(angle);
-        if (body.grounded && waypoint.y > feet.y && distance < 1) speed.y = 0.42F;
+        if (body.grounded && waypoint.y > feet.y && distance < 1) speed.y = body.effects.jump_velocity();
     }
     return move_body(terrain, body, speed, species);
 }
@@ -337,7 +338,8 @@ std::expected<CowMotion, NavigationError>
 walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& heading, WalkingInput input, bool follow,
                 AnimalSpecies species) {
     if (heading.target == entity::Uuid{}) return std::unexpected(NavigationError::invalid);
-    return walk_route(terrain, body, heading.route, input, follow, species, ground_speed(species), WalkGoal::mate);
+    const auto speed = body.effects.movement_speed(ground_speed(species));
+    return walk_route(terrain, body, heading.route, input, follow, species, speed, WalkGoal::mate);
 }
 
 std::expected<CowMotion, NavigationError>
@@ -359,15 +361,16 @@ follow_food(const GroundView& terrain, CowMotion body, Vec3 target, WalkingInput
     bound.drop = target.y < start->y;
     const auto path = ground_path(terrain, bound, *start, contracts::block_of(target));
     if (path.end != PathEnd::reached) return std::unexpected(NavigationError::unavailable);
-    // Speeds inferred from level approaches after subtracting the
-    // previous velocity. Sheep use the rounded 0.253 value directly.
-    float speed{};
+    // Alternating speed and slowness on an established pursuit
+    // distinguishes the following factors even for sheep and pigs.
+    double factor = 1.;
     switch (species) {
-    case AnimalSpecies::pig: speed = 0.30F; break;
-    case AnimalSpecies::sheep: speed = 0.253F; break;
-    case AnimalSpecies::cow:
-    case AnimalSpecies::chicken: speed = 0.25F; break;
+    case AnimalSpecies::pig: factor = 1.2; break;
+    case AnimalSpecies::sheep: factor = 1.1; break;
+    case AnimalSpecies::cow: factor = 1.25; break;
+    case AnimalSpecies::chicken: break;
     }
+    const auto speed = body.effects.movement_speed(ground_speed(species), factor);
     return walk_route(terrain, body, path, input, true, species, speed, WalkGoal::food);
 }
 } // namespace circuit::gameplay::animal

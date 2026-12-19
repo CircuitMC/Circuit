@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "block_tools.hpp"
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -137,6 +138,40 @@ void grow_amethyst(RuleContext& ctx, BlockPos pos) {
     set_block(ctx, at, BlockState::registered(registry::state_of(*block, props).value()));
 }
 } // namespace
+
+std::optional<ToolChange> copper_tool(const contracts::VersionBundle& bundle, BlockState state, bool wax) {
+    using contracts::ToolUse;
+    if (state.is(BlockType::door) || state.is(BlockType::trapdoor)) {
+        // The eight copper kinds are two parallel oxidation sequences.
+        // The shape update propagates the new variant to the other half.
+        constexpr auto first = static_cast<int>(blocks::DoorKind::copper);
+        constexpr auto sealed = static_cast<int>(blocks::DoorKind::waxed_copper);
+        constexpr auto count = sealed - first;
+        const int kind = state.variant();
+        if (kind < first || kind >= sealed + count) return {};
+        if (wax) {
+            if (kind >= sealed) return {};
+            return ToolChange{state.with_variant(static_cast<std::uint8_t>(kind + count)), ToolUse::wax_on};
+        }
+        if (kind >= sealed)
+            return ToolChange{state.with_variant(static_cast<std::uint8_t>(kind - count)), ToolUse::wax_off};
+        if (kind == first) return {};
+        return ToolChange{state.with_variant(static_cast<std::uint8_t>(kind - 1)), ToolUse::scrape};
+    }
+    if (!state.is(BlockType::other)) return {};
+    auto bare = name_of(state);
+    const bool sealed = bare.starts_with("waxed_");
+    if (sealed) bare.remove_prefix(6);
+    const auto metal = copper_stage(bare);
+    if (!metal || (sealed && wax) || (!wax && !sealed && !metal->first)) return {};
+    const auto name = wax ? "waxed_" + std::string(bare)
+                          : sealed ? std::string(bare) : copper_name(metal->first - 1, metal->second);
+    const auto block = registry::find_block(bundle.schema.content_release, name);
+    if (!block) return {};
+    const auto next = registry::state_of(*block, registry::properties(state.registry_state()));
+    if (!next) return {};
+    return ToolChange{BlockState::registered(*next), wax ? ToolUse::wax_on : sealed ? ToolUse::wax_off : ToolUse::scrape};
+}
 
 // Copper doors (their lower halves) and trapdoors that can still weather:
 // variants 13 to 15 (blocks::door_kinds).

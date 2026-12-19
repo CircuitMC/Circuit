@@ -30,7 +30,14 @@ Aabb sensor(BlockPos pos) {
     return Aabb{px, 0.0, px, 1.0 - px, 0.25, 1.0 - px}.move(pos.x, pos.y, pos.z);
 }
 
+bool senses_endermite(RuleContext& ctx, const Entity& e) {
+    // A dying body still counted on a newly placed weighted plate.
+    // The sensor loses that body when its death turn removes it.
+    return e.kind == EntityKind::endermite && !e.returns && e.has_active_kind(ctx.bundle().rules->id);
+}
+
 bool senses(RuleContext& ctx, BlockState plate, const Entity& e) {
+    if (e.kind == EntityKind::endermite) return senses_endermite(ctx, e);
     if (ctx.bundle().rules->id == contracts::portal_rules && animal_species(e.kind))
         return can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension());
     return plate.is(BlockType::weighted_plate) || plate.variant() < static_cast<std::uint8_t>(blocks::ButtonKind::stone);
@@ -105,7 +112,8 @@ static void press_plates(RuleContext& ctx, Aabb box) {
 }
 
 void check_animal_plates(RuleContext& ctx, const Entity& e) {
-    if (can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension())) press_plates(ctx, entity_box(e));
+    if (senses_endermite(ctx, e) || can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension()))
+        press_plates(ctx, entity_box(e));
 }
 
 void check_player_plates(RuleContext& ctx, const Presence& p) {

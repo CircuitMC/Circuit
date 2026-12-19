@@ -54,14 +54,33 @@ bool shulker_keeps_contents(RuleContext& ctx) {
     return data && data->with_container;
 }
 
-void fill_shulker_box(RuleContext& ctx, BlockPos pos, const ItemStack& item) {
-    auto* be = ctx.block_entity(pos);
+// Finish both projections before committing the placement. A command can
+// supply more slots than fit in a box, including gaps before the last item.
+std::optional<ShulkerContents> prepare_shulker_box(RuleContext& ctx, const ItemStack& item) {
     const auto* data = ctx.data();
-    if (!be || item.components.empty() || !data || !data->container_of || !data->with_container) return;
-    const auto stacks = data->container_of(item.components).value_or(std::vector<ItemStack>{});
-    for (std::size_t k = 0; k < stacks.size() && k < be->slots.size(); ++k) be->slots[k] = stacks[k];
-    // The item's other components (its name) are the box's.
-    if (const auto rest = data->with_container(item.components, {})) be->components = *rest;
+    const bool legacy = ctx.bundle().rules->id != contracts::portal_rules;
+    if (!data || !data->container_of || !data->with_container) return std::nullopt;
+    auto slots = data->container_of(item.components);
+    if (!slots) {
+        if (!legacy) return std::nullopt;
+        slots.emplace();
+    }
+    constexpr auto capacity = container_size(BlockType::shulker_box);
+    if (slots->size() > capacity) {
+        if (!legacy && !std::ranges::all_of(slots->begin() + capacity, slots->end(), &ItemStack::empty))
+            return std::nullopt;
+        slots->resize(capacity);
+    }
+    auto rest = data->with_container(item.components, {});
+    if (!rest && !legacy) return std::nullopt;
+    return ShulkerContents{std::move(*slots), std::move(rest).value_or(contracts::ComponentPatch{})};
+}
+
+void fill_shulker_box(RuleContext& ctx, BlockPos pos, const ShulkerContents& contents) {
+    auto* be = ctx.block_entity(pos);
+    if (!be) return;
+    std::ranges::copy(contents.slots, be->slots.begin());
+    be->components = contents.components;
     container_changed(ctx, pos);
 }
 

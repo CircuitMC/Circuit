@@ -13,13 +13,14 @@ public:
     static std::expected<WorldgenSource, std::string> select(
         const contracts::VersionBundle& bundle, const data::PackOptions& options,
         const data::DataPacks& active, std::string_view preset,
-        const gameplay::FlatLayers& trees = {});
+        const gameplay::FlatLayers& trees = {}, gameplay::ClimateTies ties = gameplay::ClimateTies::column);
 
     [[nodiscard]] bool matches(const contracts::VersionBundle& bundle) const { return bundle.id == release_; }
     [[nodiscard]] const gameplay::FlatLayers& layers() const { return layers_; }
     [[nodiscard]] const std::optional<gameplay::FlatTree>& tree() const { return tree_; }
     [[nodiscard]] std::string entry() const { return "file/" + name_; }
     [[nodiscard]] protocol::nbt::Tag generator(std::uint64_t seed) const;
+    [[nodiscard]] bool matches_generator(std::uint64_t seed, const protocol::nbt::Tag& saved) const;
     [[nodiscard]] std::expected<gameplay::BiomeField::Handle, std::string> biomes(
         const contracts::VersionBundle& bundle, std::uint64_t seed) const;
     [[nodiscard]] std::expected<void, std::string> check_pack(
@@ -27,6 +28,7 @@ public:
     [[nodiscard]] std::expected<void, std::string> write_pack(const std::filesystem::path& world) const;
 
 private:
+    [[nodiscard]] protocol::nbt::Tag make_generator(std::uint64_t seed, bool explicit_scale) const;
     WorldgenSource() = default;
     std::int32_t min_y_{};
     gameplay::FlatLayers layers_;
@@ -34,6 +36,7 @@ private:
     std::string release_, name_, settings_;
     std::string preset_;
     BiomeSource source_;
+    gameplay::ClimateTies ties_{};
     std::shared_ptr<const data::DataPacks> climate_;
     std::map<std::string, std::string> files_;
 };

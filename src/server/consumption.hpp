@@ -8,6 +8,19 @@
 
 namespace circuit::server {
 
+// The same effect flags and instant-level convention apply to consumed
+// and thrown potions. The latter must reject any unrepresentable entry.
+inline bool append_item_effect(gameplay::GameData::ItemEffects& levels,
+                               const protocol::ComponentCodec::ItemEffect& e, bool potion) {
+    using namespace gameplay;
+    if (e.effect < 0 || e.effect >= static_cast<int>(effects::count) || e.amplifier < 0 || e.amplifier > 255) return false;
+    const auto id = static_cast<std::uint8_t>(e.effect);
+    const bool instant = potion && effects::instant(id);
+    if (!instant && (!e.duration || e.duration < effects::infinite)) return false;
+    levels.emplace_back(id, effects::Level{e.amplifier, instant ? 1 : e.duration, e.ambient, e.particles, e.icon});
+    return true;
+}
+
 // Protocol-specific item components are decoded at the server boundary.
 // Both the rules and the presentation need effects in component order.
 inline gameplay::GameData::ItemEffects consumed_effects(const protocol::ComponentCodec& codec,
@@ -18,11 +31,7 @@ inline gameplay::GameData::ItemEffects consumed_effects(const protocol::Componen
     if (!consumable) return levels;
     const auto& patch = stack.components;
     const auto add = [&](const protocol::ComponentCodec::ItemEffect& e) {
-        if (e.effect < 0 || e.effect >= static_cast<int>(effects::count) || e.amplifier < 0 || e.amplifier > 255) return;
-        const auto id = static_cast<std::uint8_t>(e.effect);
-        const bool instant = consumable->special == food::Special::potion && effects::instant(id);
-        if (!instant && (!e.duration || e.duration < effects::infinite)) return;
-        levels.emplace_back(id, effects::Level{e.amplifier, instant ? 1 : e.duration, e.ambient, e.particles, e.icon});
+        append_item_effect(levels, e, consumable->special == food::Special::potion);
     };
     if (consumable->special == food::Special::stew)
         for (const auto& e : codec.stew_effects_of(patch)) add(e);

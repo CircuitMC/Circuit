@@ -136,7 +136,16 @@ void AvatarPoses::sample(RuleContext& ctx, PlayerKey key, Vec3 feet, bool specta
 }
 
 void AvatarPoses::reset_pose(PlayerKey key) {
-    if (const auto it = poses_.find(key); it != poses_.end()) it->second.pose = {};
+    if (const auto it = poses_.find(key); it != poses_.end()) {
+        it->second.pose = {};
+        it->second.movement.reset();
+    }
+}
+
+void AvatarPoses::moved(PlayerKey key, player::TickState::Movement move) {
+    auto& path = poses_[key].movement;
+    if (path && path->level == move.level && path->to == move.from) path->to = move.to;
+    else path = move;
 }
 
 player::TickState AvatarPoses::get(PlayerKey key) const {
@@ -261,7 +270,11 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     }
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
+    const auto from = a.position;
     if (auto r = update(ctx, inv, a, body, poses.get(key).pose); !r) return std::unexpected(r.error());
+    if (from != a.position && std::holds_alternative<PlayerMove>(body) && a.game_mode != 3 &&
+        ctx.bundle().protocol == 772 && ctx.bundle().rules->id == portal_rules)
+        poses.moved(key, {ctx.dimension(), from, a.position});
     if (a.living.dead || a.game_mode == 3) hands.erase(key);
     if (a.living.dead) {
         poses.forget(key);

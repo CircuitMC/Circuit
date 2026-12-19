@@ -26,4 +26,16 @@ struct ItemArgumentError {
 [[nodiscard]] std::optional<protocol::nbt::Tag> item_components(
     const contracts::ItemStack&, const protocol::ContentTables&, const protocol::ComponentCodec&,
     const protocol::ComponentContext&);
+// A complete SNBT literal for command storage. Its numeric and array
+// forms are separate from the accepted item component subset.
+struct MixedList {
+    std::size_t offset{};
+    protocol::nbt::TagType actual{}, expected{};
+};
+[[nodiscard]] std::optional<protocol::nbt::Tag> storage_literal(
+    std::string_view input, bool modern = false, MixedList* error = nullptr);
+// A heterogeneous 772 list stores scalar elements inside single-key
+// compounds. Other list elements are ordinary compounds.
+[[nodiscard]] const protocol::nbt::Tag& storage_element(const protocol::nbt::Tag&);
+[[nodiscard]] protocol::nbt::Tag storage_list(std::vector<protocol::nbt::Tag> elements);
 } // namespace circuit::server

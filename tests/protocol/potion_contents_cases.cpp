@@ -21,8 +21,9 @@ CIRCUIT_TEST("potion contents keep explicit color, effect order and the optional
         const auto applied = patch(w.bytes());
         const auto parsed = codec.potion_contents_of(applied);
         const std::vector<protocol::ComponentCodec::ItemEffect> expected{{0, 2, 96}, {9, 0, 81, true, false, false}};
-        require(parsed && parsed->potion == 13 && parsed->color == 0 && parsed->effects == expected,
-                "an explicit zero color is present");
+        require(parsed && parsed->potion == 13 && parsed->color == 0 && parsed->effects == expected &&
+                parsed->custom_name == "test", "explicit zero color and display suffix are preserved");
+        require(!codec.potion_contents_of({})->custom_name, "a missing suffix stays absent");
         require(codec.potion_effects_of(applied) == expected, "the effects-only projection stays compatible");
         for (auto value = w.bytes(); !value.empty();) {
             value.pop_back();

@@ -185,6 +185,7 @@ public:
     // Refresh only columns that could have changed. The candidate set
     // also includes mutable borrows, so it is not a persistence delta.
     void touch(contracts::ChunkPos pos) { modified_.insert(pos); }
+    [[nodiscard]] bool inhabit(contracts::ChunkPos pos);
     [[nodiscard]] bool modified() const { return !modified_.empty(); }
     [[nodiscard]] bool empty() const { return columns_.empty(); }
     void published() { modified_.clear(); }

@@ -247,6 +247,7 @@ CIRCUIT_TEST("avatar: armor wear, cooldown, immunity, game rule and invalid comm
         s.off = "fireDamage";
         require(s.hurt(Harm::in_fire, 1).has_value() && s.events.empty() && s.p == before, "disabled");
         require(!s.hurt(Harm::magic, std::numeric_limits<float>::infinity()) &&
+                !s.hurt(Harm::mob_attack, 2) &&
                 !s.hurt(static_cast<Harm>(harm_count), 1) && !s.effect("speed", 256, 1) &&
                 !s.effect("speed", 0, -2) && s.p == before, "invalid inputs");
         s.off = {};

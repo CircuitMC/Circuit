@@ -269,7 +269,7 @@ Result<void> apply_attack_animal(RuleContext& ctx, const PlayerAttackAnimal& att
     const auto* inventory = ctx.peek_player(attack.player);
     const auto* target = ctx.peek_entity(attack.target);
     if (!actor || actor->spectator || !inventory || !inventory->avatar || !target ||
-        !can_contact_animal(*target, portal_rules, ctx.dimension()))
+        !animal::melee_candidate(*target, ctx.bundle(), ctx.dimension()))
         return std::unexpected(ErrorCode::not_usable);
     const auto& p = *inventory->avatar;
     if (p.living.dead || !(p.living.health > 0) || p.dimension != ctx.dimension() ||

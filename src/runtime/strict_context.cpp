@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "strict_world.hpp"
+#include <circuit/gameplay/biome_zoom.hpp>
+#include <algorithm>
 #include "../gameplay/player_travel.hpp"
 #include <circuit/gameplay/rules.hpp>
 
@@ -56,6 +58,29 @@ std::uint32_t StrictWorld::record(contracts::TraceKind kind, BlockPos pos, std::
     const auto rank = phase == Phase::commands ? std::uint8_t{} : static_cast<std::uint8_t>(phase_level);
     records.push_back({{header.time, phase, root_index, sequence, rank}, kind, pos, a, b, c, dimension()});
     return sequence++;
+}
+
+std::string_view StrictWorld::biome_at(BlockPos pos) const {
+    if (!contracts::within_border(pos) || !world().contains_y(pos.y)) return {};
+    const auto q = gameplay::biome_zoom::sample(biome_seed, pos);
+    const ChunkPos chunk{q.x >> 2, q.z >> 2};
+    const auto y = std::clamp(q.y - world().min_y / 4, 0, world().height / 4 - 1);
+    const auto index = static_cast<std::size_t>(16 * y + 4 * (q.z & 3) + (q.x & 3));
+#ifdef CIRCUIT_BENCH_RESOURCES
+    if (auto* r = bench::Resources::active) r->request({dimension(), chunk}, r->reads);
+#endif
+    // The selected quart can belong to a neighboring column. Inspect
+    // its saved palette even when its block payload is not ticking.
+    if (const auto* saved = active().store.record(chunk); saved && saved->biomes) {
+        const auto cells = saved->biomes.cells();
+        return saved->biomes.palette()[cells.empty() ? 0 : cells[index]];
+    }
+    if (dimension() == DimensionId::the_nether) return "minecraft:nether_wastes";
+    if (dimension() == DimensionId::the_end) return "minecraft:the_end";
+    if (!spatial || !spatial->biomes()) return flat_biome;
+    if (!contracts::within_border(BlockPos{chunk.x * 16, 0, chunk.z * 16})) return {};
+    const auto& source = spatial->biomes();
+    return source->palette()[source->column(chunk)[index]];
 }
 
 BlockState StrictWorld::load_block(BlockPos pos) {
@@ -319,7 +344,7 @@ bool StrictWorld::land_pearl(PlayerKey key, contracts::Vec3 to, EntityId id) {
     it->second.position = to;
     next.random_order.reset();
     next.last_active = header.time;
-    gameplay::detail::arrive_by_pearl(*this, key, to);
+    gameplay::detail::arrive_by_pearl(*this, key, to, id);
     return true;
 }
 

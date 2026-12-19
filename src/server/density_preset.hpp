@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/data/packs.hpp>
+#include <circuit/gameplay/biomes.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <expected>
@@ -23,6 +24,6 @@ namespace circuit::server {
 // Enable biome sampling only when the caller can preserve the field.
 [[nodiscard]] std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset, std::uint64_t seed,
-    bool allow_biomes = false);
+    bool allow_biomes = false, gameplay::ClimateTies ties = gameplay::ClimateTies::column);
 
 } // namespace circuit::server

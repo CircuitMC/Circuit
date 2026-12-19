@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "cauldron_contact.hpp"
+#include <circuit/contracts/cauldron_contact.hpp>
 #include "animal_internal.hpp"
+#include "endermite.hpp"
 #include "item_travel.hpp"
 #include <limits>
 #include <stdexcept>
@@ -526,10 +529,33 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
                 damage += 4;
                 self->item().fire = std::max(self->item().fire, 300);
             }
+            // Contact is a movement effect, including an unobstructed
+            // zero-distance move. An item pushed out of a wall skips it.
+            // A cauldron neither adds buoyancy nor suppresses a due burn.
+            bool boiled{};
+            const auto feet = self->position;
+            if (!resistant && !inside && ctx.bundle().rules->id == contracts::portal_rules) {
+                const auto vessel = detail::cauldron_contact(ctx, box, self->item().fire > 0, true, start);
+                if (vessel.extinguished) self->item().fire = ctx.bundle().protocol == 769 ? -1 : 0;
+                if (vessel.in_lava) {
+                    boiled = self->item().health > damage;
+                    damage += 4;
+                    self->item().fire = std::max(self->item().fire, 300);
+                }
+            }
             if (legacy_summon && fire < 0 && self->item().fire <= 0 && !detail::in_lava(ctx, box))
                 self->item().fire = -1;
             if (summoned && water_after.inside) self->item().fire = 0;
-            if (detail::hurt_item(ctx, id, damage)) return;
+            if (detail::hurt_item(ctx, id, damage)) {
+                // Only a lethal lava hit plays the ambient sound. The
+                // removed entity no longer supplies its sound position.
+                if (boiled) {
+                    using namespace contracts::cauldron_event;
+                    ctx.record(TraceKind::cauldron_contact, contracts::block_of(feet), id.value, 0,
+                               payload(Action::item_destroyed, feet));
+                }
+                return;
+            }
         }
         if (enter_hoppers(ctx, id)) return;
     }
@@ -852,10 +878,11 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
     const auto feet = timers.age == -1 ? detail::mature_position(ctx, start, species) : start;
     // Both target releases laid eggs under all four combinations of
     // doMobLoot and doEntityDrops. Commit the timer only after spawning.
-    if (next.laid_egg) detail::lay_egg(ctx, feet, next.after.random_state);
+    if (next.laid_egg) detail::lay_egg(ctx, feet, next.after.random_state, e.animal().variant);
     if (feet != start) ctx.relocate_entity(id, feet);
     auto& current = *ctx.entity(id);
     current.animal().timers = next.after.timers;
+    if (current.animal().player_credit) --current.animal().player_credit;
     current.own_random = next.after.random_state;
     current.last_tick = ctx.now();
     ++current.tick_count;
@@ -921,12 +948,12 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
         {EntityKind::ender_pearl, "minecraft:ender_pearl", 1, item_size, item_size, detail::run_throwable,
          [](const Entity& a, const Entity& b) { return a.ender_pearl() == b.ender_pearl(); }},
         {EntityKind::endermite, "minecraft:endermite", 2, .4f, .3f,
-         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive endermite"); },
+         detail::run_endermite,
          [](const Entity& a, const Entity& b) {
              return a.endermite() == b.endermite() && a.animal_effects() == b.animal_effects();
          }},
         {EntityKind::splash, "minecraft:splash_potion", 1, item_size, item_size,
-         [](RuleContext&, EntityId, Entity&) { throw std::invalid_argument("inactive player splash potion"); },
+         detail::run_throwable,
          [](const Entity& a, const Entity& b) { return a.splash() == b.splash(); }},
     };
     static_assert(std::size(descriptors) == entity_kind_count - 1);

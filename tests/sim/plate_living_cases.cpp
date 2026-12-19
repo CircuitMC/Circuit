@@ -150,4 +150,69 @@ CIRCUIT_TEST("players press plates once per turn and absent or spectator avatars
         require(strength(0), "empty plate releases");
     }
 }
+
+CIRCUIT_TEST("endermite feet press living plates inside the measured footprint and share weighted sensors") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Plates p(game);
+        const auto black = blocks::pressure_plate(blocks::ButtonKind::polished_blackstone);
+        p.install({{1, stone}, {3, black}, {5, wood}, {7, stone}, {9, stone}, {11, stone},
+                   {13, blocks::weighted_plate(false)}, {15, blocks::weighted_plate(true)},
+                   {17, stone}, {19, wood}});
+        auto state = p.step({SetDifficulty{2}});
+        const auto mite = [&](double x, double y = 64) {
+            auto& body = state.level(level).entities.emplace_back(EntityKind::endermite);
+            body.assign_spawn_id({state.next_entity_id++});
+            body.uuid = {41, body.id.value};
+            body.position = {x, y, .5};
+            body.seeded = true;
+            body.own_random = 17;
+        };
+        mite(1.5);
+        mite(3.5);
+        mite(5.5);
+        mite(8.1375);
+        mite(10.13751);
+        mite(11.5, 64.25);
+        mite(13.5);
+        mite(16.1375);
+        p.open(state);
+        state = p.step({SpawnItem{{13.5, 64, .5}, {}, {items::stone, 1}, 10000},
+                        SpawnItem{{17.5, 64, .5}, {}, {items::stone, 1}, 10000},
+                        SpawnItem{{19.5, 64, .5}, {}, {items::stone, 1}, 10000}});
+        for (auto x : {1, 3, 5, 7, 19})
+            require(state_at(state, {x, 64, 0}).flag(), "wood, stone and a partial overlap");
+        for (auto x : {9, 11, 17})
+            require(state_at(state, {x, 64, 0}) == stone, "beyond edge, tangent or a dropped item");
+        require(state_at(state, {13, 64, 0}).level() == 2 && state_at(state, {15, 64, 0}).level() == 1,
+                "mixed weight and the edge of the next column");
+        p.open(state);
+        state = p.step({SetDifficulty{0}});
+        for (int i = 1; i < 20; ++i) state = p.step();
+        require(!state_at(state, {1, 64, 0}).flag() && !state_at(state, {15, 64, 0}).level() &&
+                state_at(state, {13, 64, 0}).level() == 1, "only the item remains after peaceful removal");
+    }
+}
+
+CIRCUIT_TEST("a dying endermite still counts on a fresh pressure plate until removal") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Plates p(game);
+        p.install({{1, stone}, {3, blocks::weighted_plate(false)}});
+        auto state = p.step({SetDifficulty{2}});
+        for (auto x : {1.5, 3.5}) {
+            auto& body = state.level(level).entities.emplace_back(EntityKind::endermite);
+            body.assign_spawn_id({state.next_entity_id++});
+            body.uuid = {32, body.id.value};
+            body.position = {x, 64, .5};
+            body.seeded = true;
+            body.endermite().health = 0;
+        }
+        p.open(state);
+        state = p.step({SpawnItem{{3.5, 64, .5}, {}, {items::stone, 1}, 10000}});
+        require(state_at(state, {1, 64, 0}).flag() && state_at(state, {3, 64, 0}).level() == 2, "still in contact");
+        for (int i = 2; i <= 20; ++i) state = p.step();
+        state = p.step();
+        require(!state_at(state, {1, 64, 0}).flag() && state_at(state, {3, 64, 0}).level() == 1,
+                "the next scheduled scan sees the item alone");
+    }
+}
 } // namespace

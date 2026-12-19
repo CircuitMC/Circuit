@@ -5,6 +5,8 @@
 #include "../../src/gameplay/arrow_clock.hpp"
 #include "../../src/gameplay/passive_spawn.hpp"
 #include "oracle.hpp"
+#include <circuit/gameplay/biome_zoom.hpp>
+#include <circuit/runtime/biome_seed.hpp>
 #include "../../src/gameplay/pearl_resume.hpp"
 #include "../../src/gameplay/item_travel.hpp"
 #include "../../src/gameplay/player_travel.hpp"
@@ -47,6 +49,33 @@ public:
 
     // Commands are inputs between ticks: they observe the previous tick's time.
     Tick now() const override { return phase_ == Phase::commands ? o_.time_ - 1 : o_.time_; }
+
+    std::string_view biome_at(BlockPos pos) const override {
+        if (!in_world(world(), pos)) return {};
+        const auto cell = biome_zoom::sample(o_.biome_seed_, pos);
+        const BlockPos first{4 * cell.x, 4 * cell.y, 4 * cell.z};
+        const auto at = contracts::chunk_of(first);
+#ifdef CIRCUIT_BENCH_RESOURCES
+        if (auto* r = bench::Resources::active) r->request({dimension(), at}, r->reads);
+#endif
+        const int h = std::clamp(first.y - world().min_y, 0, world().height - 1);
+        const int x = (first.x - 16 * at.x) / 4, z = (first.z - 16 * at.z) / 4;
+        const auto idx = static_cast<std::size_t>((h / 4 * 4 + z) * 4 + x);
+        const auto& map = o_.at(dimension()).chunks;
+        const auto found = map.find(at);
+        if (found != map.end() && found->second.biomes) {
+            const auto& saved = found->second.biomes;
+            const auto slot = saved.cells().empty() ? 0 : saved.cells()[idx];
+            return saved.palette()[slot];
+        }
+        if (dimension() == DimensionId::the_nether) return "minecraft:nether_wastes";
+        if (dimension() == DimensionId::the_end) return "minecraft:the_end";
+        if (!o_.spatial_ || !o_.spatial_->biomes()) return o_.flat_biome_;
+        if (!contracts::within_border(first)) return {};
+        const auto& field = *o_.spatial_->biomes();
+        const auto cells = field.column(at);
+        return field.palette()[cells[idx]];
+    }
 
     // The oracle never points the cursor: every read comes here.
     BlockState load_block(BlockPos pos) override {
@@ -237,7 +266,7 @@ public:
         moved.position = to;
         lv().presences[key] = moved;
         lv().last_active = now();
-        gameplay::detail::arrive_by_pearl(*this, key, to);
+        gameplay::detail::arrive_by_pearl(*this, key, to, id);
         return true;
     }
     void remove_dead_player(contracts::PlayerKey key) override {
@@ -320,17 +349,20 @@ private:
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, std::shared_ptr<const gameplay::GameData> data,
                std::optional<std::int64_t> level_random_seed, std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
                bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
-               const std::optional<FlatTree>& tree, BlockPos spawn, float heading, Terrain::Handle spatial, bool habitat)
-    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading, std::move(spatial), habitat) {}
+               const std::optional<FlatTree>& tree, BlockPos spawn, float heading, Terrain::Handle spatial, bool habitat,
+               std::string flat_biome)
+    : Oracle(bundle, seed, nullptr, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading, std::move(spatial), habitat, std::move(flat_biome)) {}
 
 Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const WorldDump* state,
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
                bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
-               const std::optional<FlatTree>& tree, BlockPos spawn, float heading, Terrain::Handle spatial, bool habitat)
+               const std::optional<FlatTree>& tree, BlockPos spawn, float heading, Terrain::Handle spatial, bool habitat,
+               std::string flat_biome)
     : terrain_base_(floor_y.value_or(bundle.world.min_y)), live_columns_(live_columns), void_platform_(void_platform),
       spatial_(std::move(spatial)), overworld_spawn_(spawn), overworld_spawn_angle_(heading),
-      native_plains_habitat_(habitat), bundle_(bundle), seed_(seed),
+      native_plains_habitat_(habitat), flat_biome_(std::move(flat_biome)), biome_seed_(runtime::hashed_world_seed(seed)),
+      bundle_(bundle), seed_(seed),
       sequence_seed_(sequence_seed.value_or(static_cast<std::int64_t>(seed))), data_(std::move(data)),
       ctx_(std::make_unique<Context>(*this)) {
     if (!bundle.rules) throw std::invalid_argument("oracle: bundle has no executable rules");
@@ -373,8 +405,9 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
                std::shared_ptr<const gameplay::GameData> data, std::optional<std::int64_t> level_random_seed,
                std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y,
                bool live_columns, std::span<const FlatLayer> layers, bool void_platform,
-               const std::optional<FlatTree>& tree, BlockPos spawn, float heading, Terrain::Handle spatial, bool habitat)
-    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading, std::move(spatial), habitat) {}
+               const std::optional<FlatTree>& tree, BlockPos spawn, float heading, Terrain::Handle spatial, bool habitat,
+               std::string flat_biome)
+    : Oracle(bundle, seed, &state, std::move(data), level_random_seed, sequence_seed, floor_y, live_columns, layers, void_platform, tree, spawn, heading, std::move(spatial), habitat, std::move(flat_biome)) {}
 
 void Oracle::restore(const WorldDump& state) {
     const auto bad = [](std::string_view what) { throw std::invalid_argument(std::format("oracle: invalid state: {}", what)); };
@@ -399,6 +432,10 @@ void Oracle::restore(const WorldDump& state) {
     started_ = state.started;
     for (const auto& [name, value] : state.game_rules)
         if (!check_game_rule(bundle_, {name, value})) bad("game rule");
+    if (!state.command_storage.empty()) {
+        if (bundle_.rules->id != contracts::portal_rules) bad("inactive command storage");
+        if (!command_store_.restore(state.command_storage.image())) bad("command storage");
+    }
     if (!state.bossbars.empty()) {
         if (bundle_.rules->id != contracts::portal_rules) bad("inactive boss bars");
         if (!bossbars_.restore(state.bossbars.image())) bad("boss bars");
@@ -449,7 +486,9 @@ void Oracle::restore(const WorldDump& state) {
                 bad("chunk reload ticks");
             if (c.level != status_of(c.load)) bad("chunk status and load level disagree");
             if (!c.biomes.accepts(l.dimension)) bad("biomes for another dimension");
-            ChunkInfo info{contracts::Generation{c.generation}, c.level, {c.load, c.simulation}, c.saved_at, c.resumes, c.biomes};
+            if (c.inhabited_time < 0 || (c.inhabited_time && !extended_players)) bad("invalid or inactive inhabited time");
+            ChunkInfo info{contracts::Generation{c.generation}, c.level, {c.load, c.simulation}, c.saved_at, c.resumes,
+                           c.biomes, c.inhabited_time};
             if (!lv.chunks.emplace(c.pos, info).second) bad("duplicate column");
         }
         const auto column = [&](BlockPos p) {
@@ -494,7 +533,6 @@ void Oracle::restore(const WorldDump& state) {
             const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
             if (animal_species(e.kind) && (owner == lv.chunks.end() || !circuit::gameplay::valid_animal_height(e, shape) || e.last_tick > time_))
                 bad("stationary animal host or tick");
-            if (e.kind == EntityKind::splash) bad("inactive player splash potion");
             if (!e.supports_animal_variant(bundle_) || !e.supports_egg(bundle_) ||
                 (e.kind == EntityKind::egg && (!e.seeded || e.last_tick > time_)))
                 bad("invalid player egg");
@@ -504,6 +542,9 @@ void Oracle::restore(const WorldDump& state) {
             if (!e.supports_pearl(bundle_) ||
                 (e.kind == EntityKind::ender_pearl && (!e.seeded || e.last_tick > time_)))
                 bad("invalid player ender pearl");
+            if (!e.supports_splash(bundle_) ||
+                (e.kind == EntityKind::splash && (!e.seeded || e.last_tick > time_)))
+                bad("invalid player splash potion");
             if (!e.supports_bottle(bundle_) ||
                 (e.kind == EntityKind::experience_bottle && (!e.seeded || e.last_tick > time_)))
                 bad("invalid player experience bottle");
@@ -637,6 +678,7 @@ void Oracle::start() {
     trace_.clear();
     score_updates_.clear();
     boss_updates_.clear();
+    storage_updates_.clear();
     auto& poses = batch_.emplace(weather_stream(seed_, time_)).poses;
     // Light during this tick follows the blocks as they are now, at its start.
     for (const auto level : contracts::level_order) {
@@ -692,7 +734,7 @@ void Oracle::suspend_pearls(contracts::PlayerKey owner) {
 
 void Oracle::execute(const std::vector<contracts::Command>& commands) {
     if (failed_) throw std::logic_error("oracle: previous tick failed");
-    if (!gameplay::executable_inputs(commands, bundle_.rules->id))
+    if (!gameplay::executable_inputs(commands, bundle_.rules->id, bundle_.id))
         throw std::invalid_argument("oracle: unsupported command");
     if (!batch_ && time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
     failed_ = true;
@@ -741,6 +783,11 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
             restart_weather(weather_);
             for (auto& level : levels_)
                 for (auto& entry : level.entities) restart_tipped_arrow(entry.second);
+        } else if (const auto* write = std::get_if<contracts::CommandStorage>(&c.body)) {
+            const auto outcome = command_store_.apply(*write);
+            storage_updates_.push_back({c.admission, *write, outcome});
+            if (!outcome) ticket_result = std::unexpected(outcome.error() == StorageError::capacity
+                ? contracts::ErrorCode::capacity_exceeded : contracts::ErrorCode::invalid_argument);
         } else if (const auto* bar = std::get_if<contracts::BossMutation>(&c.body)) {
             const auto outcome = bossbars_.apply(*bar);
             boss_updates_.push_back({c.admission, *bar, outcome});
@@ -787,11 +834,13 @@ runtime::CommandPrefix Oracle::apply_command_prefix(const std::vector<contracts:
     const auto first = batch_ ? batch_->roots : 0;
     const auto score_offset = batch_ ? score_updates_.size() : 0;
     const auto boss_offset = batch_ ? boss_updates_.size() : 0;
+    const auto storage_offset = batch_ ? storage_updates_.size() : 0;
     const auto offset = batch_ ? trace_.size() : 0;
     execute(commands);
     auto result = runtime::capture_command_prefix(time_, first, std::span(trace_).subspan(offset), players_);
     result.scores.assign(score_updates_.begin() + score_offset, score_updates_.end());
     result.bossbars.assign(boss_updates_.begin() + boss_offset, boss_updates_.end());
+    result.command_storage.assign(storage_updates_.begin() + storage_offset, storage_updates_.end());
     failed_ = false;
     return result;
 }
@@ -870,6 +919,14 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
                     habitat.push_back(pos);
             ctx_->begin_root(Phase::chunks, 3);
             gameplay::animal::natural_groups(*ctx_, overworld_spawn_, std::move(habitat));
+        }
+        if (bundle_.rules->id == contracts::portal_rules && !at(level).presences.empty()) {
+            auto& lv = at(level);
+            const auto minimum = bundle_.protocol == 772 ? ChunkLevel::block_ticking : ChunkLevel::entity_ticking;
+            for (auto& [pos, chunk] : lv.chunks)
+                if (chunk.level >= minimum && player_near(lv.presences, pos) &&
+                    chunk.inhabited_time != INT64_MAX)
+                    ++chunk.inhabited_time;
         }
         run_random_ticks(level);
         run_block_events(level);
@@ -1007,7 +1064,7 @@ void Oracle::apply_levels(DimensionId level) {
                 }
             }
             auto& arriving = lv.chunks[c];
-            arriving = {generation, want, levels, 0, resumes, arriving.biomes};
+            arriving = {generation, want, levels, 0, resumes, arriving.biomes, arriving.inhabited_time};
             ++lv.light_version;
             ctx_->record(TraceKind::chunk_loaded, origin, generation.value, static_cast<std::uint64_t>(want), 0);
         } else if (want == ChunkLevel::unloaded) {
@@ -1259,6 +1316,7 @@ WorldDump Oracle::dump() const {
     d.game_rules = game_rules_;
     d.scores = ScoreSnapshot(scoreboard_.image());
     d.bossbars = BossSnapshot(bossbars_.image());
+    d.command_storage = StorageSnapshot(command_store_.image());
     d.day_time = day_time_;
     d.difficulty = difficulty_;
     d.default_game_mode = default_game_mode_;
@@ -1279,7 +1337,8 @@ WorldDump Oracle::dump() const {
             l.chunks.push_back({c, info.generation.value, info.level,
                                 info.level == ChunkLevel::unloaded ? contracts::unloaded_level : info.levels.load,
                                 info.level == ChunkLevel::unloaded ? contracts::unloaded_level : info.levels.simulation,
-                                info.level == ChunkLevel::unloaded ? info.saved_at : 0, info.resumes > time_ ? info.resumes : 0, info.biomes});
+                                info.level == ChunkLevel::unloaded ? info.saved_at : 0, info.resumes > time_ ? info.resumes : 0,
+                                info.biomes, info.inhabited_time});
         for (const auto& [p, s] : lv.blocks) l.blocks.push_back({p, s.raw()});
         for (const auto& [p, be] : lv.block_entities) l.block_entities.push_back({p, be});
         for (const auto& [id, e] : lv.entities) l.entities.push_back(e);

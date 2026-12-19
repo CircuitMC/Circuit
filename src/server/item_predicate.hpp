@@ -27,7 +27,12 @@ struct ItemSlot {
 [[nodiscard]] std::optional<ItemSlot> parse_item_slot(std::string_view word, bool modern);
 
 struct ItemFilter {
-    std::vector<std::pair<std::string, std::uint32_t>> registry;
+    struct Entry {
+        std::string_view registry; // A static registry key.
+        std::string name;
+        std::uint32_t id{};
+    };
+    std::vector<Entry> registry;
     std::function<bool(const contracts::ItemStack&)> accept;
 };
 

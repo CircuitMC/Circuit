@@ -25,6 +25,7 @@
 // (where it does not fit, it drops at the player). A creative player keeps
 // the empty bucket and gets the filled one unless they have one already.
 #include "block_ray.hpp"
+#include "container_use.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/adventure.hpp>
 #include <circuit/gameplay/equipment.hpp>
@@ -130,9 +131,9 @@ std::optional<double> enters(Vec3 a, Vec3 b, Vec3 lo, Vec3 hi) {
     return t0;
 }
 
-// The first cell whose fluid source the segment from `a` to `b` meets, by
-// the cells it passes through in order.
-std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b, bool trace_view) {
+// Search up to the first solid hit. Powder snow has an empty movement
+// shape but a full bucket outline. It can precede a more distant source.
+std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b, bool trace_view, bool snow = false) {
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
     BlockPos p{cell(a.x), cell(a.y), cell(a.z)};
     const BlockPos last{cell(b.x), cell(b.y), cell(b.z)};
@@ -151,7 +152,8 @@ std::optional<BlockPos> fluid_on(RuleContext& ctx, Vec3 a, Vec3 b, bool trace_vi
         if (!ctx.world().contains_y(p.y)) {
             if ((step[1] >= 0 && p.y >= ctx.world().min_y + ctx.world().height) || (step[1] <= 0 && p.y < ctx.world().min_y)) return std::nullopt;
         } else if (const auto s = ctx.block(p); !s.is_unloaded()) {
-            if (const auto h = fluid_height(ctx, p, s)) {
+            const bool powder = snow && s.is(BlockType::other) && name_of(s) == "powder_snow";
+            if (const auto h = powder ? std::optional{1.} : fluid_height(ctx, p, s)) {
                 const auto t = enters(a, b, {double(p.x), double(p.y), double(p.z)}, {p.x + 1.0, p.y + *h, p.z + 1.0});
                 if (t && (!trace_view || *t < 1.0)) return p;
             }
@@ -228,6 +230,37 @@ std::optional<std::uint16_t> take_fluid(RuleContext& ctx, BlockPos pos) {
     return filled;
 }
 
+std::optional<ItemStack> water_bottle(RuleContext& ctx) {
+    contracts::ComponentPatch contents;
+    if (const auto* data = ctx.data(); data && data->with_potion) {
+        auto result = data->with_potion({}, "minecraft:water");
+        if (!result) return {};
+        contents = std::move(*result);
+    } else {
+        // Public tables only. Same single potion_contents value as
+        // the two set-slot captures, with no pack-dependent entries.
+        const auto schema = ctx.bundle().schema.component_schema;
+        if (schema != 769 && schema != 772) return {};
+        const std::uint16_t type = schema == 769 ? 41 : 42;
+        std::vector<std::byte> value(5);
+        value[0] = std::byte{1};
+        contents = contracts::ComponentPatch::make(schema, {{type, std::move(value)}}, {}, {});
+    }
+    return ItemStack{items::potion, 1, 0, std::move(contents)};
+}
+
+ItemStack exchange_container(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot, std::uint8_t selected, ItemStack filled) {
+    auto& hand = inv.slots[slot];
+    if (hand.count == 1) {
+        hand = std::move(filled);
+        record_slot(ctx, inv, slot);
+        return {};
+    }
+    --hand.count;
+    record_slot(ctx, inv, slot);
+    return add_to_player(ctx, inv, std::move(filled), selected);
+}
+
 void receive_container(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot, bool survival, Vec3 eye, ItemStack filled) {
     if (!survival) {
         const auto duplicate = [&](const ItemStack& s) {
@@ -238,15 +271,7 @@ void receive_container(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot
         if (std::ranges::none_of(inv.slots, duplicate)) add_to_player(ctx, inv, filled, slot);
         return;
     }
-    auto& hand = inv.slots[slot];
-    if (hand.count == 1) {
-        hand = std::move(filled);
-        record_slot(ctx, inv, slot);
-        return;
-    }
-    --hand.count;
-    record_slot(ctx, inv, slot);
-    if (const auto rest = add_to_player(ctx, inv, filled, slot); !rest.empty()) {
+    if (const auto rest = exchange_container(ctx, inv, slot, slot, std::move(filled)); !rest.empty()) {
         const Vec3 at{eye.x, eye.y - 0.3, eye.z};
         spawn_dropped(ctx, {static_cast<std::int32_t>(std::floor(at.x)), static_cast<std::int32_t>(std::floor(at.y)),
                             static_cast<std::int32_t>(std::floor(at.z))},
@@ -254,7 +279,8 @@ void receive_container(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot
     }
 }
 
-contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c) {
+contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c,
+                                                      std::uint64_t admission) {
     if (c.slot < contracts::hotbar_first || c.slot >= contracts::player_slots) return std::unexpected(ErrorCode::invalid_slot);
     const auto* inventory = ctx.peek_player(c.player);
     const auto held = inventory ? inventory->slots[c.slot] : ItemStack{};
@@ -277,7 +303,9 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
     // goes on and the hand keeps the piece (client/armor, client/armor3).
     // Outside creative mode a worn piece whose enchantment keeps it on (the
     // curse of binding) stays, and nothing changes (client/ench_curses).
-    if (const auto* worn = equipment::wearable(held.item); worn && worn->swappable && !held.empty()) {
+    // Live v15 commands already resolved equipment, including removals.
+    if (const auto* worn = equipment::wearable(held.item);
+        (!c.trace_view || ctx.bundle().rules->id != contracts::portal_rules) && worn && worn->swappable && !held.empty()) {
         const auto to = equipment::inventory_slot(worn->slot, 0);
         return [&ctx, c, to] {
             auto& inv = ctx.player(c.player);
@@ -297,8 +325,9 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
     }
     if (held.item == items::map && !held.empty()) return plan_use_empty_map(ctx, c);
     const bool lava = held.item == items::lava_bucket;
-    const bool bottle = c.trace_view && inventory && inventory->avatar && held.item == items::glass_bottle &&
-                        ctx.bundle().rules->id == contracts::portal_rules;
+    const bool live = c.trace_view && inventory && inventory->avatar && ctx.bundle().rules->id == contracts::portal_rules;
+    const bool bottle = live && held.item == items::glass_bottle;
+    const Collection use{c.player, c.slot, c.survival, c.eye, admission};
     if (held.empty() || (!bottle && !lava && held.item != items::water_bucket && held.item != items::bucket))
         return std::unexpected(ErrorCode::not_usable);
 
@@ -324,30 +353,21 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
         // predicate. A bottle leaves the source and its water ticks alone.
         const auto water = fluid_on(ctx, c.eye, to, true);
         if (!water || is_lava(ctx.block(*water))) return std::unexpected(ErrorCode::not_usable);
-        contracts::ComponentPatch contents;
-        if (const auto* data = ctx.data(); data && data->with_potion) {
-            auto result = data->with_potion({}, "minecraft:water");
-            if (!result) return std::unexpected(ErrorCode::not_usable);
-            contents = std::move(*result);
-        } else {
-            // Public tables only. Same single potion_contents value as
-            // the two set-slot captures, with no pack-dependent entries.
-            const auto schema = ctx.bundle().schema.component_schema;
-            if (schema != 769 && schema != 772) return std::unexpected(ErrorCode::not_usable);
-            const std::uint16_t type = schema == 769 ? 41 : 42;
-            std::vector<std::byte> value(5);
-            value[0] = std::byte{1};
-            contents = contracts::ComponentPatch::make(schema, {{type, std::move(value)}}, {}, {});
-        }
-        return [&ctx, c, full = ItemStack{items::potion, 1, 0, std::move(contents)}] {
-            receive_container(ctx, ctx.player(c.player), c.slot, c.survival, c.eye, full);
-        };
+        auto water_stack = water_bottle(ctx);
+        if (!water_stack) return std::unexpected(ErrorCode::not_usable);
+        return plan_collection(ctx, use, *water, contracts::ContainerUse::bottle_water, std::move(*water_stack));
     }
     if (held.item == items::bucket) {
-        auto target = fluid_on(ctx, c.eye, to, c.trace_view);
+        auto target = fluid_on(ctx, c.eye, to, c.trace_view, live);
         if (!target && hit) target = hit->pos;
         if (!target || !loaded(ctx, *target) || !taken_from(ctx.block(*target)) || !permitted(*target))
             return std::unexpected(ErrorCode::not_usable);
+        if (live) {
+            using enum contracts::ContainerUse;
+            const auto filled = *taken_from(ctx.block(*target));
+            const auto action = filled == items::water_bucket ? take_water : filled == items::lava_bucket ? take_lava : take_snow;
+            return plan_collection(ctx, use, *target, action, {filled, 1});
+        }
         return [&ctx, c, at = *target] {
             const auto filled = take_fluid(ctx, at);
             receive_container(ctx, ctx.player(c.player), c.slot, c.survival, c.eye, {*filled, 1});
@@ -364,6 +384,11 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
         if (!pours(target)) {
             if (target == beside || !pours(beside)) return std::unexpected(ErrorCode::not_usable);
             target = beside;
+        }
+        if (live) {
+            using enum contracts::ContainerUse;
+            const auto action = lava ? pour_lava : ctx.dimension() == contracts::DimensionId::the_nether ? evaporate : pour_water;
+            return plan_collection(ctx, use, target, action, {items::bucket, 1});
         }
         return [&ctx, c, target, lava] {
             pour_fluid(ctx, target, lava);

@@ -2,18 +2,23 @@
 #pragma once
 #include <circuit/runtime/engine.hpp>
 #include <array>
+#include <vector>
 
 namespace circuit::runtime::detail {
 
 bool visible(contracts::TraceKind kind);
 std::optional<gameplay::PlayerInventory> inventory(const gameplay::WorldDump& state, contracts::PlayerKey key);
 
-// Reuse covers column contents only. World settings, level clocks, random
-// streams and presences still need their normal comparison every tick.
-using UnchangedColumns = std::array<bool, contracts::dimension_count>;
+// A clock-only tick can reuse the terrain, entities and pending queues.
+// Keep the changed column keys in order for the two public projections.
+struct ColumnReuse {
+    bool same_payload{};
+    std::vector<contracts::ChunkPos> inhabited;
+};
+using ColumnReuseByLevel = std::array<ColumnReuse, contracts::dimension_count>;
 ChangeFeed project_changes(const gameplay::WorldDump& before, const gameplay::WorldDump& after,
-                           const UnchangedColumns& unchanged);
+                           const ColumnReuseByLevel& reuse);
 PersistenceChanges project_persistence(const gameplay::WorldDump& before, const gameplay::WorldDump& after,
-                                       const UnchangedColumns& unchanged);
+                                       const ColumnReuseByLevel& reuse);
 
 } // namespace circuit::runtime::detail

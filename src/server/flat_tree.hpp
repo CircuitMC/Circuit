@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/data/packs.hpp>
 #include <circuit/gameplay/flat.hpp>
+#include <optional>
 
 namespace circuit::server {
 
@@ -11,6 +12,8 @@ struct TreePlacement {
     gameplay::FlatTree tree;
     std::string id;
     bool biome_filter{};
+    bool ocean_floor{};
+    std::optional<std::int32_t> max_water_depth;
 };
 [[nodiscard]] std::expected<TreePlacement, std::string> read_tree_placement(
     const data::DataPacks&, std::string_view biome);

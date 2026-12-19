@@ -115,7 +115,7 @@ Json selected_generator(const data::DataPacks& packs, std::string_view preset) {
     return field(world, "generator");
 }
 
-Tag biome_source(const BiomeSource& def) {
+Tag biome_source(const BiomeSource& def, bool explicit_scale) {
     auto src = Tag::compound();
     if (def.kind == BiomeSource::Kind::fixed) {
         src.set("type", Tag::string("minecraft:fixed"));
@@ -124,7 +124,7 @@ Tag biome_source(const BiomeSource& def) {
     }
     const bool grid = def.kind == BiomeSource::Kind::checkerboard;
     src.set("type", Tag::string(grid ? "minecraft:checkerboard" : "minecraft:multi_noise"));
-    if (grid && def.scale != 2) src.set("scale", Tag::int_(def.scale));
+    if (grid && (explicit_scale || def.scale != 2)) src.set("scale", Tag::int_(def.scale));
     auto list = Tag::list(grid ? TagType::string : TagType::compound);
     for (std::size_t i = 0; i < def.slots.size(); ++i) {
         auto name = Tag::string(def.names[def.slots[i]]);
@@ -158,7 +158,7 @@ Tag biome_source(const BiomeSource& def) {
 std::expected<WorldgenSource, std::string> WorldgenSource::select(
     const contracts::VersionBundle& bundle, const data::PackOptions& options,
     const data::DataPacks& active, std::string_view preset,
-    const gameplay::FlatLayers& trees) {
+    const gameplay::FlatLayers& trees, gameplay::ClimateTies ties) {
     try {
         const auto required = options.vanilla_jar.empty() ? 1u : 2u;
         if (options.packs.size() != 1 || active.packs().size() != required ||
@@ -201,6 +201,7 @@ std::expected<WorldgenSource, std::string> WorldgenSource::select(
         if (!result.tree_ && (result.source_.kind != BiomeSource::Kind::fixed ||
                               result.source_.names.front() != "minecraft:plains")) {
             result.preset_ = preset;
+            result.ties_ = ties;
             result.climate_ = std::make_shared<const data::DataPacks>(std::move(pack));
         }
         if (manifest.empty())
@@ -272,19 +273,32 @@ std::expected<gameplay::BiomeField::Handle, std::string> WorldgenSource::biomes(
     const contracts::VersionBundle& bundle, std::uint64_t seed) const {
     if (!matches(bundle)) return std::unexpected("different generator version");
     if (!climate_) return gameplay::BiomeField::Handle{};
-    auto terrain = read_spatial_preset(bundle, *climate_, preset_, seed, true);
+    auto terrain = read_spatial_preset(bundle, *climate_, preset_, seed, true, ties_);
     if (!terrain || !(*terrain)->biomes()) return std::unexpected("invalid custom biome source");
     return (*terrain)->biomes();
 }
 
 Tag WorldgenSource::generator(std::uint64_t seed) const {
+    return make_generator(seed, true);
+}
+
+bool WorldgenSource::matches_generator(std::uint64_t seed, const Tag& saved) const {
+    const auto incoming = protocol::nbt::canonical(saved);
+    if (incoming == protocol::nbt::canonical(generator(seed))) return true;
+    // Earlier Circuit saves omitted the default checkerboard scale.
+    // Keep matching every other tag, including list order and duplicates.
+    return !tree_ && source_.kind == BiomeSource::Kind::checkerboard && source_.scale == 2 &&
+           incoming == protocol::nbt::canonical(make_generator(seed, false));
+}
+
+Tag WorldgenSource::make_generator(std::uint64_t seed, bool explicit_scale) const {
     if (tree_) {
         ExportOptions options;
         options.seed = seed;
         options.flat_layers = layers_;
         return flat_generator(min_y_, options, true);
     }
-    auto source = biome_source(source_);
+    auto source = biome_source(source_, explicit_scale);
     auto generator = Tag::compound();
     generator.set("type", Tag::string("minecraft:noise"));
     generator.set("settings", Tag::string(settings_));

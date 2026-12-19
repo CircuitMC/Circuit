@@ -49,6 +49,7 @@ struct BiomeMap {
 // The caller checks each biome definition and the rest of the noise settings.
 [[nodiscard]] std::expected<BiomeMap, std::string> compile_biomes(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, const auth::Json& source,
-    const auth::Json& router, std::uint64_t seed, int cell_width, int cell_height);
+    const auth::Json& router, std::uint64_t seed, int cell_width, int cell_height,
+    gameplay::ClimateTies ties = gameplay::ClimateTies::column);
 
 } // namespace circuit::server

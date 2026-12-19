@@ -46,6 +46,29 @@ struct Census {
 
 } // namespace
 
+contracts::AnimalVariant climate_variant(std::string_view biome) noexcept {
+    using enum contracts::AnimalVariant;
+    if (!biome.starts_with("minecraft:")) return temperate;
+    biome.remove_prefix(10);
+    // No-NBT cow, pig and chicken summons agreed in all 65 uniform
+    // release biomes. Match the registry name, never the local palette ID.
+    static constexpr std::string_view warm_biomes[]{
+        "badlands", "bamboo_jungle", "basalt_deltas", "crimson_forest", "deep_lukewarm_ocean",
+        "desert", "eroded_badlands", "jungle", "lukewarm_ocean", "mangrove_swamp", "nether_wastes",
+        "savanna", "savanna_plateau", "soul_sand_valley", "sparse_jungle", "warm_ocean", "warped_forest",
+        "windswept_savanna", "wooded_badlands"};
+    static constexpr std::string_view cold_biomes[]{
+        "cold_ocean", "deep_cold_ocean", "deep_dark", "deep_frozen_ocean", "end_barrens", "end_highlands",
+        "end_midlands", "frozen_ocean", "frozen_peaks", "frozen_river", "grove", "ice_spikes", "jagged_peaks",
+        "old_growth_pine_taiga", "old_growth_spruce_taiga", "small_end_islands", "snowy_beach", "snowy_plains",
+        "snowy_slopes", "snowy_taiga", "stony_peaks", "taiga", "the_end", "windswept_forest",
+        "windswept_gravelly_hills", "windswept_hills"};
+    static_assert(std::ranges::is_sorted(warm_biomes) && std::ranges::is_sorted(cold_biomes));
+    if (std::ranges::binary_search(warm_biomes, biome)) return warm;
+    if (std::ranges::binary_search(cold_biomes, biome)) return cold;
+    return temperate;
+}
+
 std::optional<Species> plains_species(unsigned draw) noexcept {
     if (draw < 12) return Species::sheep;
     if (draw < 22) return Species::chicken;
@@ -100,6 +123,8 @@ void place_passive(RuleContext& ctx, SpawnSite site, bool cage) {
     if (body.kind == EntityKind::cow)
         p.activity.origin = cage ? BreedOrigin::cage_cow : BreedOrigin::wild_cow;
     else p.activity.origin = cage ? BreedOrigin::cage_flock : BreedOrigin::wild_flock;
+    if (!cage && site.species != Species::sheep && ctx.bundle().protocol == 772)
+        p.variant = climate_variant(ctx.biome_at(contracts::block_of(site.feet)));
     p.activity.yaw = 360.F * ctx.random_float();
     if (body.kind == EntityKind::chicken) p.timers.egg_lay_time = 6000 + ctx.random_int(6000);
     const auto id = ctx.spawn_entity(body);

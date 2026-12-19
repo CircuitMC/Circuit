@@ -1,69 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "biome_zoom.hpp"
-#include <openssl/evp.h>
+#include <circuit/gameplay/biome_zoom.hpp>
 #include <algorithm>
 #include <array>
-#include <bit>
-#include <limits>
 #include <stdexcept>
 
 namespace circuit::server {
-std::int64_t hashed_world_seed(std::uint64_t seed) {
-    // Both the hash input and the truncated digest use little-endian order.
-    std::array<unsigned char, 8> input{};
-    for (std::size_t i = 0; i < input.size(); ++i)
-        input[i] = static_cast<unsigned char>(seed >> (8 * i));
-    std::array<unsigned char, 32> digest{};
-    unsigned int length = 0;
-    if (EVP_Digest(input.data(), input.size(), digest.data(), &length, EVP_sha256(), nullptr) != 1 ||
-        length != digest.size()) throw std::runtime_error("cannot hash the world seed");
-    std::uint64_t value = 0;
-    for (std::size_t i = 0; i < input.size(); ++i)
-        value |= std::uint64_t{digest[i]} << (8 * i);
-    return std::bit_cast<std::int64_t>(value);
-}
-
 namespace {
-// Arithmetic on the unsigned ring also covers negative cell coordinates.
-// Each site owns a jittered centre. It never consumes a world random draw.
-constexpr std::uint64_t mix(std::uint64_t state, std::uint64_t value) {
-    return state * (state * 6364136223846793005ULL + 1442695040888963407ULL) + value;
-}
-
-double jitter(std::uint64_t state) {
-    return (static_cast<double>((state >> 24) & 1023) / 1024. - .5) * .9;
-}
-
-struct Site {
-    double x, y, z;
-    std::uint8_t slot;
-};
-
-Site site(std::uint64_t seed, int x, int y, int z, std::uint8_t slot) {
-    const auto round = [&](std::uint64_t s) { return mix(mix(mix(s, x), y), z); };
-    const auto sx = round(round(seed));
-    const auto sy = mix(sx, seed);
-    return {jitter(sx), jitter(sy), jitter(mix(sy, seed)), slot};
-}
+using gameplay::biome_zoom::Site;
+using gameplay::biome_zoom::nearest;
+using gameplay::biome_zoom::site;
 
 constexpr int row = 6, plane = row * row;
-
-// Candidate order is X, then Y, then Z. Exact ties keep the first site.
-std::uint8_t nearest(const auto& sample, double x, double y, double z) {
-    double best = std::numeric_limits<double>::infinity();
-    std::uint8_t winner{};
-    for (int i = 0; i < 8; ++i) {
-        const int dx = i >> 2, dy = (i >> 1) & 1, dz = i & 1;
-        const auto& p = sample(dx, dy, dz);
-        const double a = x - dx + p.x, b = y - dy + p.y, c = z - dz + p.z;
-        const auto distance = c * c + b * b + a * a;
-        if (distance < best) {
-            best = distance;
-            winner = p.slot;
-        }
-    }
-    return winner;
-}
 
 bool uniform(const Site* p) {
     for (int i : {1, row, row + 1, plane, plane + 1, plane + row, plane + row + 1})

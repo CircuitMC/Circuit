@@ -87,32 +87,82 @@ struct Climate {
     std::vector<Region> regions;
     int height;
 
+    gameplay::ClimateTies ties;
+
+    // Distances are exact on the quantized grid for ordinary climate
+    // samples. Keep the winning region, not just its palette entry.
+    const Region* nearest(const std::array<double, 6>& point, const Region* previous, bool& tied) const {
+        auto best = std::numeric_limits<double>::infinity();
+        const Region* winner = nullptr;
+        tied = false;
+        for (const auto& r : regions) {
+            if (r.cost > best) continue;
+            auto d = r.cost;
+            for (std::size_t a = 0; a < point.size(); ++a) {
+                const double delta = point[a] - std::clamp(point[a], r.low[a], r.high[a]);
+                d += delta * delta;
+                if (d > best) break;
+            }
+            if (d < best) {
+                best = d;
+                winner = &r;
+                tied = false;
+            } else if (d == best) {
+                tied = true;
+                if (&r == previous) winner = &r;
+            }
+        }
+        return winner;
+    }
+
     Field::Cells operator()(contracts::ChunkPos pos, bool window) const {
         std::array<std::vector<double>, 6> fields;
         for (std::size_t a = 0; a < axes.size(); ++a)
             if (const auto& axis = axes[a].function)
                 fields[a] = window ? axis->quart_window(pos) : axis->quart_column(pos);
-        Field::Cells result(height / 4 * (window ? 36 : 16));
-        for (std::size_t i = 0; i < result.size(); ++i) {
-            std::array<double, 6> sample;
+        const auto sample = [&](int i, const Region* previous, bool& tied) {
+            std::array<double, 6> point;
             for (std::size_t a = 0; a < axes.size(); ++a)
-                sample[a] = axes[a].function ? coordinate(static_cast<float>(fields[a][i])) : axes[a].value;
-            // Ties are resolved in declaration order, independent of
-            // which column was sampled immediately before this one.
-            auto best = std::numeric_limits<double>::infinity();
-            for (const auto& r : regions) {
-                if (r.cost >= best) continue;
-                auto d = r.cost;
-                for (std::size_t a = 0; a < sample.size(); ++a) {
-                    const double delta = sample[a] - std::clamp(sample[a], r.low[a], r.high[a]);
-                    d += delta * delta;
-                    if (d >= best) break;
-                }
-                if (d < best) {
-                    best = d;
-                    result[i] = r.slot;
-                    if (d == 0) break;
-                }
+                point[a] = axes[a].function ? coordinate(static_cast<float>(fields[a][i])) : axes[a].value;
+            return nearest(point, previous, tied);
+        };
+        const int side = window ? 6 : 4, margin = window ? 1 : 0;
+        Field::Cells result(height / 4 * side * side);
+        bool tied;
+        if (ties == gameplay::ClimateTies::declaration) {
+            for (std::size_t i = 0; i < result.size(); ++i) result[i] = sample(i, nullptr, tied)->slot;
+            return result;
+        }
+
+        // Walk each section in X, Y, Z order. Start every column from
+        // the same state, even when the first sample is equidistant.
+        const Region* previous = nullptr;
+        for (int base = 0; base < height / 4; base += 4)
+            for (int x = margin; x < margin + 4; ++x)
+                for (int y = base; y < base + 4; ++y)
+                    for (int z = margin; z < margin + 4; ++z) {
+                        const int i = (y * side + z) * side + x;
+                        previous = sample(i, previous, tied);
+                        result[i] = previous->slot;
+                    }
+        if (!window) return result;
+
+        // A border cell belongs to a different column. Unique minima are
+        // local, but a tie needs the history of its own column. Evaluate
+        // each such neighbour at most once and only when necessary.
+        std::array<Field::Cells, 9> neighbours;
+        constexpr int edge = contracts::world_border / 16;
+        for (int z = 0; z < 6; ++z) for (int x = 0; x < 6; ++x) {
+            const int dx = (x == 5) - (x == 0), dz = (z == 5) - (z == 0);
+            if (!dx && !dz) continue;
+            const contracts::ChunkPos owner{pos.x + dx, pos.z + dz};
+            auto& column = neighbours[(dz + 1) * 3 + dx + 1];
+            for (int y = 0; y < height / 4; ++y) {
+                const int i = (y * 6 + z) * 6 + x;
+                result[i] = sample(i, nullptr, tied)->slot;
+                if (!tied || owner.x < -edge || owner.x >= edge || owner.z < -edge || owner.z >= edge) continue;
+                if (column.empty()) column = (*this)(owner, false);
+                result[i] = column[y * 16 + (z + 3) % 4 * 4 + (x + 3) % 4];
             }
         }
         return result;
@@ -175,14 +225,16 @@ std::expected<BiomeSource, std::string> BiomeSource::parse(
 
 std::expected<BiomeMap, std::string> compile_biomes(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, const auth::Json& source,
-    const auth::Json& router, std::uint64_t seed, int cell_width, int cell_height) {
+    const auth::Json& router, std::uint64_t seed, int cell_width, int cell_height,
+    gameplay::ClimateTies ties) {
     try {
         auto profile = BiomeSource::parse(bundle, source);
         if (!profile) return std::unexpected(profile.error());
         const auto make_map = [&](auto sample) -> std::expected<BiomeMap, std::string> {
             const auto shared = std::make_shared<const decltype(sample)>(std::move(sample));
             auto field = Field::create(bundle, seed, profile->names,
-                [shared](contracts::ChunkPos pos) { return (*shared)(pos, false); });
+                [shared](contracts::ChunkPos pos) { return (*shared)(pos, false); },
+                profile->kind == BiomeSource::Kind::climate ? ties : gameplay::ClimateTies::declaration);
             if (!field) return std::unexpected(field.error());
             return BiomeMap{std::move(*field), [shared](contracts::ChunkPos pos) {
                 constexpr auto edge = contracts::world_border / 16;
@@ -196,6 +248,7 @@ std::expected<BiomeMap, std::string> compile_biomes(
             return make_map(checkerboard(*profile, bundle.world.height));
         }
         Climate sampler{};
+        sampler.ties = ties;
         sampler.height = bundle.world.height;
         for (std::size_t i = 0; i < profile->parameters.size(); ++i) {
             const auto& p = profile->parameters[i];

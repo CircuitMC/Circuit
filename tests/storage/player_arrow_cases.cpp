@@ -405,6 +405,77 @@ CIRCUIT_TEST("thrown eggs require the matching version, seeded stream and comple
     }
 }
 
+CIRCUIT_TEST("a saved splash potion retains the complete carried stack and ownership in each level") {
+    for (const auto id : releases) for (auto host : {ow, DimensionId::the_nether, DimensionId::the_end}) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.dimension = host;
+        level.chunks.pop_back();
+        level.entities.pop_back();
+        const ChunkKey home{host, left.pos};
+        const auto original = storage::encode_checkpoint(c);
+        const auto baseline = encode_column(level, 55);
+        auto extra = saving_format(c).value();
+        extra.splashes = true;
+        require(!storage::decode_checkpoint(encode_header(c, extra)), "a marker needs a potion");
+        auto& body = level.entities.back();
+        const auto prior = body;
+        body.set_kind(EntityKind::splash);
+        body.splash().in_water = true;
+        auto& flight = body.splash().thrown.emplace(SnowballThrow{shot.owner, -0.f, 85.f, true, {items::splash_potion, 1}});
+        const auto plain = encode_column(level, 55);
+        require(plain.at(11) == std::byte{111} && plain.at(15) == std::byte{55} &&
+                decode_column(plain, home, 55) == level && !decode_column(plain, home, 54),
+                "independent marker without a custom component");
+        flight.left_owner = false;
+        const auto close = encode_column(level, 55);
+        flight.left_owner = true;
+        const auto difference = std::ranges::mismatch(plain, close);
+        require(difference.in1 != plain.end() && difference.in2 != close.end() && *difference.in1 == std::byte{3} &&
+                *difference.in2 == std::byte{2}, "one complete stack before and after separation");
+        const auto at = static_cast<std::size_t>(difference.in1 - plain.begin());
+        const auto malformed = [&](auto edit) {
+            auto raw = plain;
+            edit(raw);
+            require(!decode_column(raw, home, 55), "invalid splash potion column");
+        };
+        for (const auto flags : {0, 1, 4, 8, 128, 255})
+            malformed([&](auto& b) { b.at(at) = std::byte(flags); });
+        malformed([&](auto& b) { std::fill_n(b.begin() + at - 9, 9, std::byte{}); });
+        malformed([&](auto& b) { std::fill_n(b.begin() + at + 1, 16, std::byte{}); });
+        for (auto offset : {17, 21})
+            malformed([&](auto& b) { std::fill_n(b.begin() + at + offset, 4, std::byte{255}); });
+        malformed([](auto& b) { b.erase(b.begin() + 8, b.begin() + 12); });
+        malformed([](auto& b) { b.at(11) = std::byte{104}; });
+        malformed([&](auto& b) { b.insert(b.begin() + 8, plain.begin() + 8, plain.begin() + 12); });
+        const auto version = BundleRegistry::select_for_replay(id, portal_rules).value()->protocol;
+        const auto patch = [](int v) { return ComponentPatch::make(v, {{0, {std::byte{10}, std::byte{0}}}}, {}, {}); };
+        flight.projectile.components = patch(version == 769 ? 772 : 769);
+        require(!saving_format(c), "no cross-version component data");
+        flight.projectile.components = patch(version);
+        const auto carried = encode_column(level, 55);
+        require(carried != plain && decode_column(carried, home, 55) == level, "the original components survive");
+        const auto packed = storage::encode_checkpoint(c);
+        const auto restored = storage::decode_checkpoint(packed);
+        require(restored == c && storage::encode_checkpoint(*restored) == packed, "canonical world image");
+        bool refused{};
+        try { (void)encode_header(c, {55}); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "cannot drop an in-flight splash potion");
+        c.rules_id = player_rules;
+        require(!saving_format(c), "no older rules");
+        c.rules_id = portal_rules;
+        body.last_tick = c.state.time + 1;
+        require(!saving_format(c), "no future potion turn");
+        body.last_tick = 0;
+        body.seeded = false;
+        body.own_random = 0;
+        require(!saving_format(c), "the original flight stream is required");
+        body = prior;
+        require(storage::encode_checkpoint(c) == original && encode_column(level, 55) == baseline,
+                "old projectile records stay byte-identical");
+    }
+}
+
 CIRCUIT_TEST("a bottle round trip preserves an independent stream and one custom item in every level") {
     for (const auto id : releases) for (auto host : {ow, DimensionId::the_nether, DimensionId::the_end}) {
         auto c = arrows(id);
@@ -488,6 +559,73 @@ CIRCUIT_TEST("a bottle round trip preserves an independent stream and one custom
                 "unmarked saves remain byte-identical");
     }
 }
+CIRCUIT_TEST("endermite pursuit and the protected hit travel with the occupied column") {
+    for (const auto id : releases) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.chunks.pop_back();
+        level.entities.pop_back();
+        const ChunkKey home{ow, left.pos};
+        auto& e = level.entities.back();
+        e.set_kind(EntityKind::endermite);
+        auto& m = e.endermite();
+        m.hurt_time = 8;
+        m.health = 5.5f;
+        const auto idle = storage::encode_checkpoint(c);
+        const auto old = saving_format(c).value();
+        const auto idle_digest = digest(c.state);
+        require(old.endermites && !old.endermite_activity && old.wire() == 107, "before activity");
+        m.activity = {{UINT64_MAX, UINT64_C(4294967309)}, 2.5f, 599, 19, 6, 4, 8, 100};
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto recovered = storage::decode_checkpoint(bytes);
+        require(recovered == c && bytes.at(11) == std::byte{109} && bytes.at(15) == std::byte{107} &&
+                digest(recovered->state) != idle_digest && storage::encode_checkpoint(*recovered) == bytes,
+                "complete identity and independent clocks");
+        bool refused{};
+        try { (void)encode_header(c, old); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "a 107 header cannot represent pursuit");
+        const auto raw = encode_column(level, 55);
+        require(decode_column(raw, home, 55) == level && raw.at(11) == std::byte{109} &&
+                raw.at(15) == std::byte{107}, "column round trip");
+        const auto field = std::ranges::search(raw, protocol::as_bytes("ticks"));
+        require(!field.empty() && field.begin() - raw.begin() > 46, "activity fields are present");
+        const auto start = field.begin() - raw.begin() - 28;
+        const auto invalid = [&](auto edit) {
+            auto altered = raw;
+            edit(altered);
+            require(!decode_column(altered, home, 55), "reject invalid activity");
+        };
+        invalid([&](auto& b) { std::fill_n(b.begin() + start, 16, std::byte{}); });
+        invalid([&](auto& b) { std::fill_n(b.begin() + start, 27, std::byte{}); });
+        invalid([&](auto& b) { std::fill_n(b.begin() + start + 16, 4, std::byte{255}); });
+        invalid([&](auto& b) { b.at(start + 20) = std::byte{3}; });
+        invalid([&](auto& b) { b.at(start + 22) = std::byte{21}; });
+        invalid([&](auto& b) { b.at(start + 23) = std::byte{61}; });
+        invalid([&](auto& b) { b.at(start + 24) = std::byte{11}; });
+        invalid([&](auto& b) { b.at(start + 25) = std::byte{10}; });
+        invalid([&](auto& b) { b.at(start + 26) = std::byte{101}; });
+        invalid([](auto& b) { b.erase(b.begin() + 12, b.begin() + 16); });
+        invalid([](auto& b) { b.erase(b.begin() + 8, b.begin() + 12); });
+        const Path root = "/pursuit";
+        MemoryFilesystem fs;
+        std::set<std::string> damaged;
+        ColumnIndex found;
+        bool unsupported{};
+        const auto all = stage_columns(fs, root, 1, c, {}, nullptr, damaged).value();
+        require(load_columns(fs, root, 1, all.bytes, 55, found, unsupported, damaged) == c && !unsupported,
+                "world header and occupied column");
+        m.activity = {};
+        m.activity.arrow_fire = 79;
+        const auto fire = storage::encode_checkpoint(c);
+        require(fire.at(11) == std::byte{109} && storage::decode_checkpoint(fire) == c &&
+                decode_column(encode_column(level, 55), home, 55) == level && digest(c.state) != idle_digest,
+                "an arrow fire clock alone survives world and column saves");
+        m.activity = {};
+        require(storage::encode_checkpoint(c) == idle && storage::decode_checkpoint(idle) == c &&
+                digest(c.state) == idle_digest, "clearing activity restores 107 bytes and digest");
+    }
+}
+
 CIRCUIT_TEST("endermite columns keep the lifetime and head angles across partial checkpoints") {
     for (const auto id : releases) for (const auto host : {ow, DimensionId::the_nether, DimensionId::the_end}) {
         auto c = arrows(id);

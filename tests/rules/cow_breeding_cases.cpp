@@ -231,6 +231,42 @@ CIRCUIT_TEST("controlled pairs count down exactly one parent and preserve specie
                 "no substitute animal with a recycled identity");
     }
 }
+CIRCUIT_TEST("farm animal variant inheritance keeps the saved stream for identical cows and pigs") {
+    using circuit::contracts::AnimalVariant;
+    for (auto kind : {EntityKind::cow, EntityKind::pig})
+        for (auto left : {AnimalVariant::warm, AnimalVariant::cold, AnimalVariant::temperate})
+            for (auto right : {AnimalVariant::warm, AnimalVariant::cold, AnimalVariant::temperate}) {
+                auto a = cow(1, -.5, true);
+                auto b = cow(2, 1.5, true);
+                for (auto* e : {&a, &b}) {
+                    e->set_kind(kind);
+                    auto& p = e->animal();
+                    p.no_gravity = true;
+                    p.timers = {0, 541, {}, false};
+                    p.activity.origin = BreedOrigin::controlled;
+                    p.variant = e == &a ? left : right;
+                }
+                a.animal().activity = {b.uuid, BreedOrigin::controlled, BreedDecision::evaluate, 57};
+                const std::array<const Entity*, 1> peers{&b};
+                bool from_left{}, from_right{};
+                for (unsigned seed = 0; seed < 32; ++seed) {
+                    a.own_random = LevelRandom(seed * 1009).state();
+                    const auto plan = plan_breed_turn(a, peers, 0, false);
+                    require(plan && plan->birth, "both parents eligible");
+                    const auto& child = plan->birth->calf.animal();
+                    auto expected = LevelRandom::from_state(a.own_random);
+                    if (left != right) (void)expected.next_int(2);
+                    require(plan->own_random == expected.state() && (child.variant == left || child.variant == right) &&
+                            child.timers.age == -24000 && !child.hatched && !child.timers.egg_lay_time &&
+                            plan->after.variant == left && plan->birth->partner_after.variant == right,
+                            "only the new child takes an inherited variant");
+                    from_left |= child.variant == left;
+                    from_right |= child.variant == right;
+                }
+                require(from_left && from_right, "both parental outcomes reachable");
+            }
+}
+
 CIRCUIT_TEST("hatched parents pass one variant to their chick without reusing its hatch or lay clock") {
     for (auto first : {ChickenVariant::warm, ChickenVariant::cold, ChickenVariant::temperate})
         for (auto second : {ChickenVariant::warm, ChickenVariant::cold, ChickenVariant::temperate}) {
