@@ -20,6 +20,7 @@
 #include <optional>
 #include <set>
 #include <span>
+#include <string>
 #include <vector>
 
 // Independent sequential reference executor. It applies every effect
@@ -42,7 +43,7 @@ public:
            std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
            std::span<const gameplay::FlatLayer> layers = {}, bool void_platform = false,
            const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f,
-           gameplay::Terrain::Handle spatial = {}, bool habitat = false);
+           gameplay::Terrain::Handle spatial = {}, bool habitat = false, std::string flat_biome = "minecraft:plains");
     // Continues from a state as dump() gives it. A state the rules never
     // produce (out-of-range values, duplicates, blocks in unknown columns)
     // throws std::invalid_argument naming what is wrong.
@@ -54,7 +55,7 @@ public:
            std::optional<std::int32_t> floor_y = {}, bool live_columns = false,
            std::span<const gameplay::FlatLayer> layers = {}, bool void_platform = false,
            const std::optional<gameplay::FlatTree>& tree = {}, contracts::BlockPos spawn = {}, float heading = 0.f,
-           gameplay::Terrain::Handle spatial = {}, bool habitat = false);
+           gameplay::Terrain::Handle spatial = {}, bool habitat = false, std::string flat_biome = "minecraft:plains");
     ~Oracle();
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
@@ -69,6 +70,7 @@ public:
     [[nodiscard]] gameplay::WorldDump dump() const;
     [[nodiscard]] std::span<const runtime::ScoreUpdate> score_updates() const { return score_updates_; }
     [[nodiscard]] std::span<const runtime::BossUpdate> boss_updates() const { return boss_updates_; }
+    [[nodiscard]] std::span<const runtime::StorageUpdate> storage_updates() const { return storage_updates_; }
     [[nodiscard]] contracts::Tick time() const noexcept { return open() ? time_ - 1 : time_; }
 
 private:
@@ -77,7 +79,7 @@ private:
            std::optional<std::int64_t> sequence_seed, std::optional<std::int32_t> floor_y, bool live_columns,
            std::span<const gameplay::FlatLayer> layers, bool void_platform,
            const std::optional<gameplay::FlatTree>& tree, contracts::BlockPos spawn, float heading,
-           gameplay::Terrain::Handle spatial, bool habitat);
+           gameplay::Terrain::Handle spatial, bool habitat, std::string flat_biome);
     std::optional<entity::IdentityIndex> identities_;
     std::int32_t terrain_base_;
     std::vector<gameplay::BlockState> terrain_;
@@ -87,6 +89,8 @@ private:
     contracts::BlockPos overworld_spawn_;
     float overworld_spawn_angle_;
     bool native_plains_habitat_;
+    std::string flat_biome_;
+    std::int64_t biome_seed_;
     std::optional<gameplay::FlatGrove> grove_;
     gameplay::FlatDecorations decorations_;
     class Context;
@@ -98,6 +102,7 @@ private:
         contracts::Tick saved_at{}; // unloaded: the tick from which its pending ticks wait
         contracts::Tick resumes{};  // loaded: scheduled ticks and block entities run from this tick
         gameplay::ColumnBiomes biomes{};
+        std::int64_t inhabited_time{};
     };
     using TickKey = std::pair<contracts::BlockPos, gameplay::BlockType>;
     // One level's state: plain global containers, as the serial order sees them.
@@ -160,7 +165,9 @@ private:
     gameplay::Scoreboard scoreboard_;
     std::vector<runtime::ScoreUpdate> score_updates_;
     gameplay::BossBars bossbars_;
+    gameplay::CommandStore command_store_;
     std::vector<runtime::BossUpdate> boss_updates_;
+    std::vector<runtime::StorageUpdate> storage_updates_;
     gameplay::SequenceSettings sequence_settings_; // kept as restored; no command changes them
     std::int64_t day_time_{};
     std::uint8_t difficulty_{};

@@ -34,6 +34,7 @@ bool world_changed(const gameplay::WorldDump& before, const gameplay::WorldDump&
         || before.default_game_mode != after.default_game_mode
         || before.game_rules != after.game_rules || before.tickets != after.tickets || before.players != after.players
         || before.scores != after.scores || before.bossbars != after.bossbars
+        || before.command_storage != after.command_storage
         || before.maps != after.maps || before.last_map_id != after.last_map_id;
 }
 
@@ -135,12 +136,16 @@ ChangeFeed changes_between(const gameplay::WorldDump& before, const gameplay::Wo
 }
 
 ChangeFeed detail::project_changes(const gameplay::WorldDump& before, const gameplay::WorldDump& after,
-                                   const UnchangedColumns& unchanged) {
+                                   const ColumnReuseByLevel& reuse) {
     ChangeFeed feed;
     for (const auto level : contracts::level_order) {
         const auto& a = before.level(level);
         const auto& b = after.level(level);
-        if (unchanged[static_cast<std::size_t>(level)]) continue;
+        const auto& same = reuse[static_cast<std::size_t>(level)];
+        if (same.same_payload) {
+            for (const auto pos : same.inhabited) feed.chunks.push_back({level, pos});
+            continue;
+        }
         using Block = decltype(a.blocks)::value_type;
         diff_sorted(a.blocks, b.blocks, by_pos, [&](const Block* old, const Block* now) {
             if (now) feed.blocks.push_back({level, now->first, *gameplay::BlockState::decode(now->second)});
@@ -164,7 +169,7 @@ PersistenceChanges persistence_between(const gameplay::WorldDump& before, const 
 }
 
 PersistenceChanges detail::project_persistence(const gameplay::WorldDump& before, const gameplay::WorldDump& after,
-                                               const UnchangedColumns& unchanged) {
+                                               const ColumnReuseByLevel& reuse) {
     PersistenceChanges dirty;
     dirty.world = world_header_changed(before, after);
     for (const auto level : contracts::level_order) {
@@ -175,7 +180,11 @@ PersistenceChanges detail::project_persistence(const gameplay::WorldDump& before
         };
         if (present(before) != present(after) || level_changed(a, b)) dirty.levels.push_back(level);
 
-        if (unchanged[static_cast<std::size_t>(level)]) continue;
+        const auto& same = reuse[static_cast<std::size_t>(level)];
+        if (same.same_payload) {
+            for (const auto pos : same.inhabited) dirty.columns.push_back({level, pos});
+            continue;
+        }
         std::set<ChunkPos> changed;
         const auto mark = [&]<class T, class Equal = std::equal_to<>>(const std::vector<T>& left, const std::vector<T>& right,
                                                                      auto key, auto owner, Equal equal = {}) {

@@ -270,6 +270,14 @@ const ColumnStore::Column* ColumnStore::loaded(ChunkPos pos) const {
     return &it->second;
 }
 
+bool ColumnStore::inhabit(ChunkPos pos) {
+    visit(pos);
+    auto& age = columns_.at(pos).record.inhabited_time;
+    if (age == INT64_MAX) return false;
+    ++age;
+    return true;
+}
+
 const LevelDump::Chunk* ColumnStore::record(ChunkPos pos) const {
     visit(pos);
     const auto it = columns_.find(pos);
@@ -473,7 +481,8 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
             for (auto& entity : column.payload->entities) entity->returns = now + gameplay::entity_return;
             if (!column.payload->entities.empty()) returning_.insert(pos);
         }
-        record = {pos, generation->value, next, levels.load, levels.simulation, 0, now + gameplay::reload_resume, record.biomes};
+        record = {pos, generation->value, next, levels.load, levels.simulation, 0, now + gameplay::reload_resume,
+                  record.biomes, record.inhabited_time};
         resumes_.emplace(record.resumes, pos);
         return;
     }
@@ -486,7 +495,8 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
         returning_.erase(pos);
         if (column.payload)
             for (auto& entity : column.payload->entities) entity->returns = 0;
-        record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, live_columns ? now : now + 1, 0, record.biomes};
+        record = {pos, record.generation, next, contracts::unloaded_level, contracts::unloaded_level, live_columns ? now : now + 1, 0,
+                  record.biomes, record.inhabited_time};
     } else {
         record.level = next;
         record.load = levels.load;

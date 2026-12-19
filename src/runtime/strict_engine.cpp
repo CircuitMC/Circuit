@@ -139,7 +139,7 @@ public:
         // The sample now visible was affected by the preceding tick's
         // changes, including those that nobody queried at the time.
         light_sources_ = std::move(changes_);
-        changes_ = project_changes(world_.previous, world_.current, world_.unchanged);
+        changes_ = project_changes(world_.previous, world_.current, world_.reuse);
         events_.reset();
         persistence_.reset();
         candidates_.reset();
@@ -157,6 +157,14 @@ public:
     std::span<const BossUpdate> boss_updates() const override {
         require_complete();
         return world_.boss_updates;
+    }
+    gameplay::StorageSnapshot storage_snapshot() const override {
+        require_complete();
+        return world_.current.command_storage;
+    }
+    std::span<const StorageUpdate> storage_updates() const override {
+        require_complete();
+        return world_.storage_updates;
     }
     gameplay::ScoreSnapshot score_snapshot() const override {
         require_complete();
@@ -195,7 +203,7 @@ public:
     }
     const PersistenceChanges& persistence() const override {
         require_complete();
-        if (!persistence_) persistence_ = project_persistence(world_.previous, world_.current, world_.unchanged);
+        if (!persistence_) persistence_ = project_persistence(world_.previous, world_.current, world_.reuse);
         return *persistence_;
     }
     const std::vector<ChunkKey>& light_candidates() const override {

@@ -6,6 +6,7 @@
 #include <circuit/gameplay/rng.hpp>
 #include <algorithm>
 #include <bit>
+#include <numbers>
 #include <stdexcept>
 
 namespace circuit::gameplay::detail {
@@ -193,9 +194,34 @@ void leave_for_pearl(RuleContext& ctx, contracts::PlayerKey key) {
     plan_close(ctx, {key, drop, {}}).value()();
 }
 
-void arrive_by_pearl(RuleContext& ctx, contracts::PlayerKey key, Vec3 to) {
+namespace {
+void spawn_endermite(RuleContext& ctx, EntityId pearl, const PlayerAvatar& owner) {
+    if (!ctx.game_rule("doMobSpawning") || !ctx.final_ids() || !ctx.can_spawn_linked(1)) return;
+    // The level is the projectile's, but the coordinates and rotation are
+    // the owner's before arrival. This also holds for a return from the Nether.
+    const auto pos = owner.position;
+    if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(pos)))) return;
+    // Both releases produced about one child per twenty eligible landings.
+    // For replay use the shot's remaining stream. The recordings do not
+    // identify the server's stream or the precise head angle distribution.
+    auto random = own_random(*ctx.peek_entity(pearl));
+    if (random.next_float() >= .05f) return;
+    Entity child(EntityKind::endermite);
+    child.position = pos;
+    auto& m = child.endermite();
+    m.yaw = owner.yaw;
+    m.pitch = owner.pitch;
+    m.head_yaw = random.next_float() * (2.f * std::numbers::pi_v<float>);
+    keep_random(child, random);
+    const auto id = ctx.spawn_entity(child);
+    record_spawn(ctx, id, *ctx.peek_entity(id));
+}
+} // namespace
+
+void arrive_by_pearl(RuleContext& ctx, contracts::PlayerKey key, Vec3 to, EntityId id) {
     auto& inv = ctx.player(key);
     auto& a = *inv.avatar;
+    spawn_endermite(ctx, id, a);
     a.position = to;
     a.dimension = ctx.dimension();
     a.fall_distance = 0.;

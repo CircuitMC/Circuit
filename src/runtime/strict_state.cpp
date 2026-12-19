@@ -3,6 +3,7 @@
 #include <circuit/gameplay/avatars.hpp>
 #include "../gameplay/entity_turn.hpp"
 #include "strict_world.hpp"
+#include <circuit/runtime/biome_seed.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
@@ -86,6 +87,8 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
     const auto& shape = bundle.shape(state.dimension);
     std::set<std::uint64_t> suborders;
     for (const auto& c : state.chunks) {
+        if (c.inhabited_time < 0 || (c.inhabited_time && bundle.rules->id != contracts::portal_rules))
+            invalid("invalid or inactive inhabited time");
         if (c.level != gameplay::ChunkLevel::unloaded) {
             if (c.saved_at) invalid("save tick on loaded column");
             loaded.emplace(c.pos, gameplay::ChunkLevels{c.load, c.simulation});
@@ -129,6 +132,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
       void_start_platform(options.void_start_platform),
       overworld_spawn(options.overworld_spawn), overworld_spawn_angle(options.overworld_spawn_angle),
       native_plains_habitat(options.native_plains_habitat),
+      flat_biome(options.flat_biome), biome_seed(hashed_world_seed(world_seed)),
       seed(world_seed),
       sequence_seed(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))), packs(options.data) {
     if (!bundle.rules) throw std::invalid_argument("strict: bundle has no executable rules");
@@ -209,6 +213,11 @@ void StrictWorld::restore(const WorldDump& state) {
     header.time = state.time;
     header.started = state.started;
     header.next_entity_id = state.next_entity_id;
+    if (!state.command_storage.empty()) {
+        if (bundle().rules->id != contracts::portal_rules || !command_store.restore(state.command_storage.image()))
+            invalid("inactive or invalid command storage");
+        header.command_storage = state.command_storage;
+    }
     if (!state.bossbars.empty()) {
         if (bundle().rules->id != contracts::portal_rules || !bossbars.restore(state.bossbars.image()))
             invalid("inactive or invalid boss bars");
@@ -243,7 +252,6 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!present.insert(p.player).second) invalid("duplicate presence");
         for (const auto& e : l.entities) {
             validate_entity(e, shape, state);
-            if (e.kind == gameplay::EntityKind::splash) invalid("inactive player splash potion");
             if (!e.supports_animal_variant(bundle()) || !e.supports_egg(bundle()) ||
                 (e.kind == gameplay::EntityKind::egg && (!e.seeded || e.last_tick > state.time)))
                 invalid("invalid player egg");
@@ -253,6 +261,9 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!e.supports_pearl(bundle()) ||
                 (e.kind == gameplay::EntityKind::ender_pearl && (!e.seeded || e.last_tick > state.time)))
                 invalid("invalid player ender pearl");
+            if (!e.supports_splash(bundle()) ||
+                (e.kind == gameplay::EntityKind::splash && (!e.seeded || e.last_tick > state.time)))
+                invalid("invalid player splash potion");
             if (!e.supports_bottle(bundle()) ||
                 (e.kind == gameplay::EntityKind::experience_bottle && (!e.seeded || e.last_tick > state.time)))
                 invalid("invalid player experience bottle");
@@ -306,15 +317,27 @@ WorldDump StrictWorld::snapshot(bool initial) {
     canonicalize_snapshot(out);
     for (auto id : contracts::level_order) {
         auto& src = level(id);
-        const auto was_unchanged = std::exchange(unchanged[static_cast<std::size_t>(id)], initial || !src.store.modified());
+        auto& columns = reuse[static_cast<std::size_t>(id)];
+        const auto was_unchanged = std::exchange(columns.same_payload, initial || !src.store.modified());
         if (src.store.empty() && src.players.empty() && !src.last_active && src.sequences.empty()) continue;
         auto& dst = out.level(id);
-        // The two dumps rotate at tick start. After two consecutive
-        // unchanged ticks the older buffer already has the right columns.
-        if (!initial && !src.store.modified() && !src.store.empty()) {
-            if (was_unchanged) dst = std::move(current.level(id));
-            else dst = std::as_const(previous).level(id);
+        // The buffers rotate at tick start. An unchanged payload can be
+        // two ticks old. Repair both sets of clocks on that path, including
+        // columns the last player just left.
+        const auto publish_clock = [&](ChunkPos pos) {
+            auto it = std::ranges::lower_bound(dst.chunks, pos, {}, &LevelDump::Chunk::pos);
+            if (it == dst.chunks.end() || it->pos != pos) throw std::logic_error("strict: missing inhabited column");
+            it->inhabited_time = src.store.record(pos)->inhabited_time;
+        };
+        if (!initial && columns.same_payload && !src.store.empty()) {
+            if (was_unchanged) {
+                dst = std::move(current.level(id));
+                for (auto pos : src.prior_inhabited) publish_clock(pos);
+            } else {
+                dst = std::as_const(previous).level(id);
+            }
         }
+        for (auto pos : columns.inhabited) publish_clock(pos);
         src.store.published();
         dst.last_active = src.last_active;
         dst.random = src.random.state();

@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "splash.hpp"
+#include "entity_bearing.hpp"
+#include "internal.hpp"
+#include "player_internal.hpp"
+#include <circuit/gameplay/avatars.hpp>
+#include <circuit/gameplay/level_random.hpp>
+#include <circuit/gameplay/living.hpp>
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <numbers>
+
+namespace circuit::gameplay::detail {
+namespace {
+using contracts::PlayerKey;
+
+void harm_player(RuleContext& ctx, PlayerInventory& inv, const Entity& potion, float amount) {
+    auto& avatar = *inv.avatar;
+    const auto result = player::hit(ctx, inv, avatar, Harm::magic, amount, true);
+    if (!result.applied) return;
+
+    const auto& thrown = potion.splash().thrown;
+    const auto owner = thrown ? thrown->owner : PlayerKey{};
+    const auto cell = contracts::block_of(avatar.position);
+    double dx = avatar.position.x - potion.position.x;
+    double dz = avatar.position.z - potion.position.z;
+    const bool centered = std::hypot(dx, dz) < 1e-4;
+    const float angle = centered ? 0.0f : arrow_angle(-dx, -dz) - avatar.yaw;
+    auto flags = static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(angle)) << 32;
+    flags |= static_cast<std::uint64_t>(Harm::magic);
+    if (result.fresh) flags |= contracts::hurt_event::fresh;
+    if (result.lethal) flags |= contracts::hurt_event::killed;
+    double scale = 0;
+    if (result.fresh) {
+        const auto values = player::attributes(inv, ctx.data());
+        const auto& resistance = values[static_cast<unsigned>(attributes::Attribute::knockback_resistance)];
+        scale = 1.0 - attributes::value(resistance);
+        if (scale > 0) flags |= contracts::hurt_event::impulse;
+    }
+    ctx.record(TraceKind::player_splash_source, contracts::block_of(potion.position), owner.hi, owner.lo, potion.id.value);
+    ctx.record(TraceKind::player_hurt, cell, inv.player.hi, inv.player.lo, flags);
+    if (scale <= 0) return;
+    if (centered) {
+        // Center hits have a zero hurt angle but a full horizontal push.
+        // Keep that direction stable over replay, independent of bystanders.
+        auto rng = own_random(potion);
+        const auto seed = static_cast<std::uint64_t>(rng.next_int()) ^ inv.player.hi ^ std::rotl(inv.player.lo, 17);
+        LevelRandom direction(std::bit_cast<std::int64_t>(seed));
+        const double theta = direction.next_double() * (2 * std::numbers::pi);
+        dx = std::cos(theta);
+        dz = std::sin(theta);
+    }
+    const auto v = damage::knock({0, -0.0784, 0}, 0.4f * scale, dx, dz, avatar.on_ground);
+    const double drag = avatar.on_ground ? 0.6f * 0.91f : 0.91f;
+    ctx.record(TraceKind::player_impulse, cell, contracts::double_bits(v.x * drag),
+               contracts::double_bits((v.y - 0.08) * 0.98f), contracts::double_bits(v.z * drag));
+}
+} // namespace
+
+void splash_player(RuleContext& ctx, PlayerKey target, const Entity& potion, double strength,
+                   const GameData::SplashEffects& contents) {
+    if (!(strength > 0 && strength <= 1) || contents.effects.empty()) return;
+    const auto* current = ctx.peek_player(target);
+    if (!current || !current->avatar || current->avatar->living.dead ||
+        current->avatar->game_mode == 3 || current->avatar->dimension != ctx.dimension() ||
+        current->avatar->awaiting_credits) return;
+    auto& inv = ctx.player(target);
+    auto& a = *inv.avatar;
+    for (auto [id, level] : contents.effects) {
+        const auto announce = [&](const effects::Level& applied, bool added) {
+            const auto bits = contracts::splash_effect::pack(id, applied.amplifier, applied.duration, applied.ambient,
+                                                              applied.particles, applied.icon, added);
+            ctx.record(TraceKind::player_splash_effect, contracts::block_of(a.position), target.hi, target.lo, bits);
+        };
+        if (!effects::instant(id)) {
+            level.duration = splash_duration(level.duration, strength);
+            if (level.duration != effects::infinite && level.duration <= 20) continue;
+            const bool added = !living::amplifier(a.living, id);
+            if (living::give(a.living, id, level)) {
+                const auto& active = a.living.effects;
+                const auto visible = std::ranges::find(active, id, &effects::Effect::id);
+                announce(visible->levels.front(), added);
+            }
+        } else if (id == 22) {
+            const auto before = a.food;
+            const auto saturation = a.saturation;
+            const auto points = std::min(level.amplifier + 1, 20);
+            a.food = std::min(20, a.food + points);
+            a.saturation = std::min(static_cast<float>(a.food), a.saturation + 2.0f * points);
+            if (before != a.food || saturation != a.saturation) announce(level, false);
+        } else {
+            const float amount = splash_amount(id, level.amplifier, strength);
+            if (amount <= 0) continue;
+            if (id == 5) {
+                const auto before = a.living.health;
+                living::heal(a.living, amount);
+                if (before != a.living.health) announce(level, false);
+            } else {
+                harm_player(ctx, inv, potion, amount);
+            }
+            if (a.living.dead) {
+                player_death(ctx, target, a);
+                ctx.remove_dead_player(target);
+                return;
+            }
+        }
+    }
+    living::finish_tick(a.living);
+}
+} // namespace circuit::gameplay::detail

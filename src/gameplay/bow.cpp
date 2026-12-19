@@ -176,6 +176,7 @@ SnowballThrow& set_throw(Entity& ball) {
     if constexpr (Kind == egg) return ball.egg().thrown.emplace();
     if constexpr (Kind == bottle) return ball.experience_bottle().thrown.emplace();
     if constexpr (Kind == pearl) return ball.ender_pearl().thrown.emplace();
+    if constexpr (Kind == splash) return ball.splash().thrown.emplace();
 }
 } // namespace
 
@@ -205,6 +206,11 @@ static contracts::Result<std::function<void()>> plan_throw(RuleContext& ctx, con
     if (stack.empty() || stack.damage ||
         (!stack.components.empty() && stack.components.protocol() != ctx.bundle().protocol))
         return std::unexpected(ErrorCode::not_usable);
+    if constexpr (Kind == contracts::ThrownItem::splash) {
+        const auto* data = ctx.data();
+        if (!data || !data->splash_effects_of || !data->splash_effects_of(stack))
+            return std::unexpected(ErrorCode::not_usable);
+    }
     const auto pose = poses->get(use.player).pose.id();
     auto at = a.position;
     at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
@@ -222,7 +228,7 @@ static contracts::Result<std::function<void()>> plan_throw(RuleContext& ctx, con
     thrown.owner = use.player;
     thrown.yaw = arrow_angle(v.z, v.x);
     thrown.pitch = arrow_angle(std::hypot(v.x, v.z), v.y);
-    if (stack.item != plain || !stack.components.empty()) {
+    if (Kind == contracts::ThrownItem::splash || stack.item != plain || !stack.components.empty()) {
         thrown.projectile = stack;
         thrown.projectile.count = 1;
     }
@@ -248,6 +254,11 @@ contracts::Result<std::function<void()>> plan_snowball(RuleContext& ctx, const c
 }
 
 contracts::Result<std::function<void()>> plan_pearl(RuleContext& ctx, const contracts::PlayerPearl& use,
+                                                    const AvatarPoses* poses) {
+    return plan_throw(ctx, use, poses);
+}
+
+contracts::Result<std::function<void()>> plan_splash(RuleContext& ctx, const contracts::PlayerSplash& use,
                                                     const AvatarPoses* poses) {
     return plan_throw(ctx, use, poses);
 }

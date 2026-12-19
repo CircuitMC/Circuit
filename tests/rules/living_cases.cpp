@@ -186,4 +186,26 @@ CIRCUIT_TEST("ender pearl damage obeys the fall rule without landing damage or a
     require(hurt(shield, pearl, 5).absorbed == 5 && shield.absorption == 3 && shield.health == 20,
             "absorption precedes ordinary health");
 }
+
+CIRCUIT_TEST("mob attacks use physical armor, resistance and the ordinary hurt cooldown") {
+    constexpr auto mob = Harm::mob_attack;
+    static_assert(static_cast<unsigned>(mob) == 21);
+    require(player::damage_type(mob) == "minecraft:mob_attack" && damage_rule(mob).empty(),
+            "attack damage is independent of fall and fire switches");
+    LivingState plain;
+    require(hurt(plain, mob, 2).fresh && !hurt(plain, mob, 2).applied &&
+            !hurt(plain, mob, 3).fresh && plain.health == 17, "only the stronger excess gets through");
+    LivingState armored;
+    std::array<circuit::contracts::ItemStack, circuit::contracts::player_slots> slots{};
+    slots[6] = {items::netherite_chestplate, 1};
+    const auto gear = equipped(slots, 0);
+    const auto hit = hurt(armored, mob, 2, gear, {.game_mode = 2});
+    require(hit.fresh && hit.armor_wear == 1 && armored.health > 18 && armored.health < 20, "adventure armor absorbs a bite");
+    LivingState protected_life;
+    give(protected_life, id("resistance"), {0, 200});
+    require(hurt(protected_life, mob, 2, gear, {.protection = 4}).fresh &&
+            protected_life.health > armored.health, "resistance and protection reduce the rest");
+    LivingState immune;
+    require(!hurt(immune, mob, 2, gear, {.game_mode = 1}).applied && immune == LivingState{}, "creative is immune");
+}
 } // namespace

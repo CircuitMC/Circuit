@@ -4,6 +4,10 @@
 #include <circuit/gameplay/rules.hpp>
 #include "plate_internal.hpp"
 
+namespace circuit::gameplay::animal {
+void check_cauldron(RuleContext&, contracts::EntityId, contracts::Vec3 opening);
+}
+
 namespace circuit::gameplay::detail {
 
 // slot counts all entries in this level's sealed opening list, even if
@@ -27,12 +31,19 @@ void run_breeding_turn(RuleContext&, contracts::EntityId, EntityTurn);
 
 inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
     if (ctx.bundle().rules->id == contracts::portal_rules) {
-        if (const auto* e = ctx.peek_entity(id); e && animal_species(e->kind)) {
+        if (const auto* e = ctx.peek_entity(id); e && (animal_species(e->kind) || e->kind == EntityKind::endermite)) {
             if (e->last_tick == ctx.now()) return;
-            if (e->has_breeding_activity() || e->animal().fixed_motion()) run_breeding_turn(ctx, id, turn);
+            const auto opening = e->position;
+            if (e->kind != EntityKind::endermite &&
+                (e->has_breeding_activity() || e->animal().fixed_motion() ||
+                 e->animal().timers.arrow_fire || !e->animal_effects().empty()))
+                run_breeding_turn(ctx, id, turn);
             else run_entity(ctx, id);
-            if (const auto* after = ctx.peek_entity(id); after && after->last_tick == ctx.now())
-                check_animal_plates(ctx, *after);
+            if (const auto* after = ctx.peek_entity(id); after && after->last_tick == ctx.now()) {
+                animal::check_cauldron(ctx, id, opening);
+                // A lethal contact can insert items and experience.
+                check_animal_plates(ctx, *ctx.peek_entity(id));
+            }
             return;
         }
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "splash_contact.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -183,10 +184,10 @@ bool lightable(BlockState s) {
     return value_of(s, "lit") == "false" && value_of(s, "waterlogged") != "true";
 }
 
-BlockState lit(BlockState s) {
+BlockState lit(BlockState s, bool on = true) {
     auto props = registry::properties(s.registry_state());
     for (auto& [k, v] : props)
-        if (k == "lit") v = "true";
+        if (k == "lit") v = on ? "true" : "false";
     const auto block = registry::block_of(s.registry_state());
     const auto state = block ? registry::state_of(*block, props) : std::nullopt;
     return state ? BlockState::registered(*state) : s;
@@ -215,6 +216,19 @@ int ignite_odds_at(RuleContext& ctx, BlockPos pos) {
 } // namespace
 
 bool is_fire(BlockState s) { return s.is(BlockType::other) && name_of(s) == "fire"; }
+
+void extinguish_splash(RuleContext& ctx, BlockPos pos) {
+    if (!ctx.world().contains_y(pos.y) || !ctx.chunk_generation(contracts::chunk_of(pos))) return;
+    const auto state = ctx.block(pos);
+    if (is_fire(state) || is_soul_fire(state)) {
+        set_block(ctx, pos, blocks::air());
+    } else if (state.is(BlockType::other)) {
+        const auto name = name_of(state);
+        if ((name == "campfire" || name == "soul_campfire" || name.ends_with("candle") ||
+             name.ends_with("candle_cake")) && value_of(state, "lit") == "true")
+            set_block(ctx, pos, lit(state, false));
+    }
+}
 
 std::optional<bool> fire_item(std::uint16_t item) {
     static const auto flint = items::by_name("minecraft:flint_and_steel"), charge = items::by_name("minecraft:fire_charge");

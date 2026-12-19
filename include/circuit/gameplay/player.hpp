@@ -32,6 +32,13 @@ struct TickState {
     Pose pose;
     bool turtle_shell{};
     std::optional<std::uint8_t> guard{}; // this turn only, verified again at impact
+    // Keep an accepted move distinct from a later teleport. Its path
+    // matters only for this tick's 1.21.8 block contacts.
+    struct Movement {
+        contracts::DimensionId level;
+        contracts::Vec3 from, to;
+    };
+    std::optional<Movement> movement{};
 };
 [[nodiscard]] bool wears_turtle_shell(const PlayerInventory&);
 

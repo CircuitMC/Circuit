@@ -29,11 +29,11 @@ public:
           oracle_(state ? std::make_unique<Oracle>(bundle, seed, *state, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
                                                   options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain,
-                                                  options.native_plains_habitat)
+                                                  options.native_plains_habitat, options.flat_biome)
                         : std::make_unique<Oracle>(bundle, seed, options.data, options.level_random_seed, options.sequence_seed,
                                                   options.overworld_floor_y, options.chunk_lifecycle == runtime::ChunkLifecycle::live,
                                                   options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain,
-                                                  options.native_plains_habitat)),
+                                                  options.native_plains_habitat, options.flat_biome)),
           after_(oracle_->dump()), before_(after_) {}
 
     runtime::CommandPrefix apply_command_prefix(const std::vector<contracts::Command>& commands) override {
@@ -42,6 +42,18 @@ public:
 
     void advance(const std::vector<contracts::Command>& commands) override {
         oracle_->advance(commands);
+        // This cache describes before_, one turn behind the new dump. Its
+        // only world inputs are loaded columns and block states. Compare
+        // the two complete snapshots, independently of the runtime feed.
+        std::erase_if(light_, [&](const auto& entry) {
+            const auto* old = find_level(before_, entry.first);
+            const auto* next = find_level(after_, entry.first);
+            return !old || !next || old->blocks != next->blocks ||
+                   !std::ranges::equal(old->chunks, next->chunks, [](const auto& a, const auto& b) {
+                       return a.pos == b.pos && (a.level == gameplay::ChunkLevel::unloaded) ==
+                                                (b.level == gameplay::ChunkLevel::unloaded);
+                   });
+        });
         before_ = std::move(after_);
         after_ = oracle_->dump();
         // The light observed this tick comes from the preceding tick's
@@ -51,7 +63,6 @@ public:
         candidates_.reset();
         events_.reset();
         dirty_.reset();
-        light_.clear();
     }
     contracts::Tick time() const override { return oracle_->time(); }
     const std::vector<contracts::TraceRecord>& trace() const override {
@@ -69,6 +80,14 @@ public:
     std::span<const runtime::BossUpdate> boss_updates() const override {
         require_complete();
         return oracle_->boss_updates();
+    }
+    gameplay::StorageSnapshot storage_snapshot() const override {
+        require_complete();
+        return after_.command_storage;
+    }
+    std::span<const runtime::StorageUpdate> storage_updates() const override {
+        require_complete();
+        return oracle_->storage_updates();
     }
     gameplay::ScoreSnapshot score_snapshot() const override {
         require_complete();
@@ -171,6 +190,11 @@ public:
                     result.light_sections = mask;
                 }
             }
+            auto& packed = light_[key.dimension].packed;
+            if (const auto hit = packed.find(key.pos); hit != packed.end()) {
+                result.light = hit->second;
+                return result;
+            }
             result.light.resize(gameplay::light_bounds(bundle_, key.dimension).sections());
             for (std::size_t i = 0; i < result.light.size(); ++i) {
                 const auto origin = chunk_origin(key.pos, shape.min_y + static_cast<int>(i) * 16);
@@ -189,6 +213,7 @@ public:
             if (result.light.size() > sections.size() &&
                 std::ranges::all_of(result.light.back().block, [](auto byte) { return byte == 0; }))
                 result.light.pop_back();
+            packed.emplace(key.pos, result.light);
         }
         return result;
     }
@@ -280,6 +305,7 @@ private:
         std::optional<test::DumpLightWorld> world;
         std::int32_t top{};
         std::map<ChunkPos, test::ReferenceLight> columns;
+        std::map<ChunkPos, std::vector<runtime::SectionLight>> packed;
     };
 
     const contracts::VersionBundle& bundle_;

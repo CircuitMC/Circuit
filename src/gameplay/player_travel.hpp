@@ -31,5 +31,5 @@ void request_player_landing(TicketSet&, Tick now, const contracts::RuleLimits&, 
 // closes the old window before moving the presence and resolving damage.
 [[nodiscard]] std::optional<contracts::DimensionId> pearl_source(RuleContext&, contracts::PlayerKey, Vec3, EntityId);
 void leave_for_pearl(RuleContext&, contracts::PlayerKey);
-void arrive_by_pearl(RuleContext&, contracts::PlayerKey, Vec3);
+void arrive_by_pearl(RuleContext&, contracts::PlayerKey, Vec3, EntityId);
 } // namespace circuit::gameplay::detail

@@ -9,7 +9,9 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/runtime/strict.hpp>
+#include <chrono>
 #include <limits>
+#include <optional>
 
 namespace circuit::test::avatar {
 using net::Bytes;
@@ -19,11 +21,24 @@ inline constexpr PlayerKey player{1, 5};
 inline constexpr Vec3 spawn{0.5, 0., 0.5};
 inline constexpr auto start = [](const auto&) { return spawn; };
 
+// A reference light update can take longer than a keepalive timeout on
+// instrumented builds. Drive the synthetic client from the world clock,
+// including the tests that split process() and publish() across a prefix.
+struct TickSessions : view::Sessions {
+    using Sessions::Sessions;
+
+    std::uint64_t process(net::Inbox& inbox, net::Outbox& out, const runtime::Engine& world,
+                          const Dispatch& fallback = {}, std::optional<Clock::time_point> now = {}) {
+        const auto tick = Clock::time_point{} + std::chrono::milliseconds(50 * world.time());
+        return Sessions::process(inbox, out, world, fallback, now.value_or(tick));
+    }
+};
+
 struct Host {
     const VersionBundle& bundle;
     CommandQueue queue;
     std::unique_ptr<runtime::Engine> engine;
-    view::Sessions sessions;
+    TickSessions sessions;
     server::Wire wire;
     MemoryNetwork network;
     MemoryOutbox out{network};

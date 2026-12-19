@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "block_ray.hpp"
+#include "splash_contact.hpp"
 #include "arrow_target.hpp"
 #include "animal_internal.hpp"
 #include "cow_breeding.hpp"
@@ -192,6 +193,7 @@ void break_bottle(RuleContext& ctx, const Entity& e, Vec3 impact, std::uint32_t 
 
 auto& throwable_data(auto& e) {
     if (e.kind == EntityKind::ender_pearl) return e.ender_pearl().thrown;
+    if (e.kind == EntityKind::splash) return e.splash().thrown;
     if (e.kind == EntityKind::experience_bottle) return e.experience_bottle().thrown;
     return e.kind == EntityKind::egg ? e.egg().thrown : e.snowball().thrown;
 }
@@ -348,11 +350,13 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
         }
     }
     const bool bottle = e.kind == EntityKind::experience_bottle;
+    const bool splash = e.kind == EntityKind::splash;
     ++e.tick_count;
     const bool in_water = pearl ? e.ender_pearl().in_water :
+                          splash ? e.splash().in_water :
                           bottle ? e.experience_bottle().in_water : water_at(ctx, entity_box(e)).inside;
     const double drag = in_water ? static_cast<double>(0.8f) : static_cast<double>(0.99f);
-    const double gravity = bottle ? bottle_gravity : snowball_gravity;
+    const double gravity = splash ? 0.05 : bottle ? bottle_gravity : snowball_gravity;
     e.velocity = {e.velocity.x * drag, (e.velocity.y - gravity) * drag, e.velocity.z * drag};
     const auto start = e.position;
     const Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
@@ -362,15 +366,19 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
         if (const auto target = nearest_target(ctx, e, hit ? hit->fraction : 1.0)) {
             const auto t = target->fraction;
             const Vec3 at{start.x + t * e.velocity.x, start.y + t * e.velocity.y, start.z + t * e.velocity.z};
-            if (target->animal.value && !bottle) animal::hit_snowball_animal(ctx, e, target->animal, at);
-            // Player contact consumes the projectile without hurting the player.
-            burst(ctx, id, e, at, target->animal.value ? 1 : 2);
+            if (splash) {
+                break_splash(ctx, e, at, target->animal, target->player, nullptr);
+            } else {
+                if (target->animal.value && !bottle) animal::hit_snowball_animal(ctx, e, target->animal, at);
+                burst(ctx, id, e, at, target->animal.value ? 1 : 2);
+            }
             remove(ctx, id, at, RemovalReason::despawned);
             return;
         }
     }
     if (hit) {
-        if (thrown) burst(ctx, id, e, hit->at, 0, hit->axis);
+        if (splash) break_splash(ctx, e, hit->at, {}, {}, &*hit);
+        else if (thrown) burst(ctx, id, e, hit->at, 0, hit->axis);
         moved(ctx, id, start, hit->at);
         target_hit(ctx, hit->block, hit->at, hit->axis, false);
         dripleaf_hit(ctx, hit->block);
@@ -388,6 +396,7 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
             if (!owner || !entity_box(*ball).intersects(player::body(owner->position, ctx.player_pose(shot->owner))))
                 throwable_data(*ctx.entity(id))->left_owner = true;
         }
+        if (splash) ctx.entity(id)->splash().in_water = water_at(ctx, entity_box(*ball)).inside;
         if (bottle) ctx.entity(id)->experience_bottle().in_water = water_at(ctx, entity_box(*ball)).inside;
         entity_inside(ctx, *ball);
         if (pearl) {

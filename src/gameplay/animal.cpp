@@ -48,7 +48,11 @@ std::uint64_t birth_random(contracts::EntityId id) noexcept {
 
 std::optional<Snapshot> initialize(const contracts::SpawnAnimal& spawn, contracts::EntityId id,
                                    contracts::WorldShape shape) noexcept {
-    if (spawn.controlled_cow || spawn.mobile_cow || spawn.controlled_livestock || spawn.mobile_livestock) return std::nullopt;
+    if (spawn.variant > contracts::AnimalVariant::cold ||
+        (spawn.variant != contracts::AnimalVariant::temperate && spawn.species == contracts::AnimalSpecies::sheep))
+        return std::nullopt;
+    if (spawn.natural || spawn.controlled_cow || spawn.mobile_cow ||
+        spawn.controlled_livestock || spawn.mobile_livestock) return std::nullopt;
     if (!contracts::within_border(spawn.position) || !shape.contains_position_y(spawn.position.y) ||
         !contracts::valid_animal(spawn.species, spawn.egg_lay_time.has_value()) ||
         id.value == 0 || id.value == std::numeric_limits<std::uint64_t>::max()) return std::nullopt;

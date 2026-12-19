@@ -4,6 +4,7 @@
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/contracts/animal_health.hpp>
+#include <circuit/contracts/cauldron_contact.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <algorithm>
 #include <iterator>
@@ -1111,105 +1112,703 @@ std::vector<Ticket> pearl_tickets(const WorldDump& state) {
     return tickets;
 }
 
-CIRCUIT_TEST("a disconnected pearl moves into player data and rejoins in its original level with a new ID") {
-    constexpr PlayerKey owner{17, 20};
-    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto host : {level, DimensionId::the_nether, DimensionId::the_end}) {
-        Range range(game);
-        range.step({PlayerPresence{owner, {1.5, 64, 1.5}}, PlayerPresence{{23, 37}, {2.5, 64, 1.5}}});
-        auto state = range.step({ticket(3, {70, 0}, 0)}, host);
-        auto& flying = pearl(state, host, {1121.5, 200, 1.5}, {.375, .125, .25});
-        flying.ender_pearl().thrown->projectile = named(items::ender_pearl, 1, "mine", 0, range.bundle.protocol);
-        const auto uuid = flying.uuid;
-        range.open(state);
-        state = range.step();
-        const auto prior = state.level(host).entities.at(0);
-        const auto saved = SavedPearl::save(prior, host);
-        const auto first = range.admit({PlayerPresence{owner, {}, false, false}});
-        (void)range.strict->apply_command_prefix(first);
-        (void)range.oracle->apply_command_prefix(first);
-        require(range.strict->entity_occupied(uuid) && range.oracle->entity_occupied(uuid), "held across command groups");
-        state = range.step({RemoveTicket{3}}, host);
-        const auto gone = of_kind(range.strict->events(), TraceKind::entity_removed);
-        require(state.level(host).entities.empty() && gone.size() == 1 && gone.front().a == prior.id.value &&
-                gone.front().dimension == host && gone.front().b == static_cast<std::uint64_t>(RemovalReason::unloaded) &&
-                range.strict->player(owner)->pearls == std::vector{saved}, "only the player retains this flight");
-        range.open(state);
-        state = range.step({PlayerPresence{{uuid.high, uuid.low}, {1.5, 64, 1.5}}});
-        require(of_kind(range.strict->events(), TraceKind::command_rejected).size() == 1 &&
-                range.strict->entity_occupied(uuid) && range.oracle->entity_occupied(uuid), "a player may not claim this UUID");
-        for (int n = 0; n < 43; ++n) state = range.step();
-        require(pearl_tickets(state).empty() && state.level(host).entities.empty() &&
-                range.strict->player(owner)->pearls == std::vector{saved}, "original ticket expires while offline");
-        range.open(state);
-        const auto next = state.next_entity_id;
-        state = range.step({PlayerResume{owner, 0}});
-        const auto resumed = state.level(host).entities.at(0);
-        const auto spawned = of_kind(range.strict->events(), TraceKind::entity_spawned);
-        require(resumed.id.value == next && next != prior.id.value && resumed.uuid == uuid &&
-                resumed.own_random == saved.own_random && resumed.ender_pearl().thrown->owner == owner &&
-                resumed.ender_pearl().thrown->projectile == saved.projectile && range.strict->player(owner)->pearls.empty() &&
-                !state.has_saved_pearls() && pearl_tickets(state).size() == 1 && spawned.size() == 1 &&
-                spawned[0].a == next && spawned[0].dimension == host, "new appearance in the original level");
-        range.open(state);
-        for (int i = 0; i < 4 && !state.level(host).entities.at(0).tick_count; ++i) state = range.step();
-        const auto& active = state.level(host).entities.at(0);
-        const Vec3 expected{saved.velocity.x * .99f, (saved.velocity.y - .03) * .99f, saved.velocity.z * .99f};
-        require(active.tick_count == 1 && active.id.value == next && active.velocity == expected &&
-                active.position == Vec3{saved.position.x + expected.x, saved.position.y + expected.y, saved.position.z + expected.z},
-                "continued from the same position and motion");
-    }
+Entity& endermite(WorldDump& state, Vec3 at, PlayerKey focus = {}) {
+    auto& body = state.level(level).entities.emplace_back(EntityKind::endermite);
+    body.assign_spawn_id({state.next_entity_id++});
+    body.uuid = {97, body.id.value};
+    body.position = at;
+    body.seeded = true;
+    body.own_random = 0;
+    body.endermite().activity.target = focus;
+    return body;
 }
 
-CIRCUIT_TEST("pearl returns preserve flight order across levels and wait for the last connection command") {
-    constexpr PlayerKey owner{17, 20};
-    constexpr PlayerPresence leave{owner, {}, false, false};
-    constexpr auto end = DimensionId::the_end;
-    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
-        Range range(game);
-        range.step({PlayerPresence{owner, {2, 66, 1}}});
-        auto state = range.step({ticket(3, {}, 0)}, end);
-        const auto first = pearl(state, end, {8, 127, 1}, {}).uuid;
-        const auto second = pearl(state, level, {9, 116, 1}, {}).uuid;
-        const auto peer = pearl(state, end, {11, 145, 1}, {}).uuid;
-        state.level(end).entities.back().ender_pearl().thrown->owner = {9, 71};
-        range.open(state);
-        state = range.step({leave, PlayerResume{owner, 0}, leave});
-        const auto offline = range.strict->player(owner)->pearls;
-        require(offline.size() == 2 && offline.front().uuid == first && offline.back().uuid == second &&
-                state.next_entity_id == 4 && state.level(level).entities.empty() &&
-                state.level(end).entities.size() == 1 && state.level(end).entities.front().uuid == peer &&
-                of_kind(range.strict->events(), TraceKind::entity_spawned).empty(), "no transition for the other owner");
-        range.open(state);
-        state = range.step({PlayerPresence{owner, {2, 66, 1}}, PlayerResume{owner, 0}});
-        require(!state.has_saved_pearls() && state.next_entity_id == 6 &&
-                state.level(end).entities.at(1).id.value == 4 && state.level(end).entities.at(1).uuid == first &&
-                state.level(level).entities.at(0).id.value == 5 && state.level(level).entities.at(0).uuid == second,
-                "reactivate once in the player's original list order");
-        state = range.step({PlayerPresence{owner, {3, 64, 2}}}, end);
-        require(!state.has_saved_pearls() && state.next_entity_id == 6 &&
-                of_kind(range.strict->events(), TraceKind::entity_removed).empty(), "ordinary level transfer keeps both flights");
-    }
+std::shared_ptr<GameData> potion_data(std::uint8_t effect, int duration, int amplifier = 0, bool water = false) {
+    auto data = std::make_shared<GameData>();
+    data->splash_effects_of = [=](const ItemStack& stack) -> std::optional<GameData::SplashEffects> {
+        require(stack == ItemStack{items::splash_potion, 1}, "the whole carried stack is decoded at impact");
+        GameData::SplashEffects contents;
+        contents.water = water;
+        if (!water) contents.effects.emplace_back(effect, effects::Level{amplifier, duration});
+        contents.instant = effect == 5 || effect == 6;
+        contents.color = 0xff123456U;
+        return contents;
+    };
+    return data;
 }
 
-CIRCUIT_TEST("a pearl held by a remote owner continues beyond the level idle window") {
-    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
-        Range range(game);
-        constexpr auto nether = DimensionId::the_nether;
-        range.step({PlayerPresence{{17, 20}, {1.5, 64, 1.5}}});
-        auto state = range.step({ticket(3, {50, 0}, 0)}, nether);
-        pearl(state, nether, {800.5, 1700, .5}, {.001, 0, 0});
-        range.open(state);
-        double x = 800.5, dx = .001;
-        for (int turn = 1; turn <= 450; ++turn) {
-            if (turn == 300) range.open(state);
-            state = turn == 2 ? range.step({RemoveTicket{3}}, nether) : range.step();
-            dx *= .99f;
-            x += dx;
-            const auto& e = state.level(nether).entities.at(0);
-            require(e.tick_count == static_cast<unsigned>(turn) && e.position.x == x && e.velocity.x == dx,
-                    "another dimension's owner keeps the projectile moving");
+void add_potion(WorldDump& state, Vec3 start = {4.5, 64.55, 7.5}, Vec3 speed = {0, -.9, 0}) {
+    auto& body = Range::add(state, start, speed);
+    body.set_kind(EntityKind::splash);
+    body.seeded = true;
+    body.own_random = 7751;
+    body.splash().thrown = SnowballThrow{{17, 20}, 0, 90, true, {items::splash_potion, 1}};
+}
+
+Entity& splash_body(WorldDump& state, EntityKind kind, Vec3 feet) {
+    if (kind == EntityKind::endermite) return endermite(state, feet);
+    auto& body = walking_target(state, kind, feet);
+    body.animal().activity = {};
+    body.animal().timers.no_ai = true;
+    body.animal().no_gravity = true;
+    return body;
+}
+
+WorldDump splash_floor(Range& range) {
+    std::vector<CommandBody> commands{SetDifficulty{2}, SetGameRule{"doMobLoot", 0}};
+    for (int x = 3; x <= 10; ++x) commands.emplace_back(place({x, 63, 7}, blocks::stone()));
+    return range.step(std::move(commands));
+}
+
+CIRCUIT_TEST("splash potion clocks use feet in 1.21.4 and box gaps in 1.21.8") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::sheep, EntityKind::chicken, EntityKind::endermite}) {
+            Range range(game);
+            const bool modern = range.bundle.protocol == 772;
+            const bool small = kind == EntityKind::endermite || kind == EntityKind::chicken;
+            const auto expected = modern ? (small ? 66500 : 71500) : 60000;
+            auto seed = splash_floor(range);
+            splash_body(seed, kind, {5.5, 64, 7.5});
+            add_potion(seed);
+            range.options.data = potion_data(0, 80000);
+            range.open(seed);
+            const auto hit = range.step();
+            const auto& bodies = hit.level(level).entities;
+            require(bodies.size() == 1 && bodies.front().animal_effects() ==
+                    std::vector<effects::Effect>{{0, {{0, expected}}}}, "one block from the struck floor");
+            const auto seen = range.strict->events();
+            const auto applied = of_kind(seen, TraceKind::animal_splash_effect);
+            const auto contact = of_kind(seen, TraceKind::splash_hit);
+            require(applied.size() == 1 && applied.front().a == 1 && applied.front().b == 1 &&
+                    splash_effect::level{applied.front().c}.duration() == expected &&
+                    splash_effect::level{applied.front().c}.added() && contact.size() == 1 &&
+                    contact.front().pos == BlockPos{4, 64, 7} && contact.front().a == 2 &&
+                    contact.front().b == 2002 && contact.front().c == 0xff123456U,
+                    "defer the public level when the creature has already taken its turn");
+            const auto next = range.step();
+            require(next.level(level).entities.front().animal_effects().front().levels.front().duration == expected - 1,
+                    "one elapsed tick on a previously uninjured creature");
+            range.open(hit);
+            require(range.step() == next, "reload resumes exactly once");
         }
     }
+}
+
+CIRCUIT_TEST("splash potion damage is indirect magic and does not embed a projectile") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::endermite}) {
+            Range range(game);
+            auto seed = splash_floor(range);
+            splash_body(seed, kind, {5.5, 64, 7.5});
+            add_potion(seed);
+            range.options.data = potion_data(6, 1);
+            range.open(seed);
+            const auto hit = range.step();
+            const auto& enemy = hit.level(level).entities.front();
+            const bool mite = kind == EntityKind::endermite;
+            const auto health = mite ? enemy.endermite().health : enemy.animal_health();
+            require(health == (mite ? 3.f : 5.f) && enemy.velocity.x == .4f && enemy.velocity.z == 0 &&
+                    enemy.animal_effects().empty(), "rounded loss and a radial push");
+            const auto seen = range.strict->events();
+            const auto source = std::ranges::find(seen, TraceKind::player_splash_source, &TraceRecord::kind);
+            require(source != seen.end() && seen.end() - source >= 3 && source->a == 17 && source->b == 20 &&
+                    source->c == 2 && source[1].kind == TraceKind::animal_splash_hurt && source[1].a == 1 &&
+                    source[1].b == encode_animal_health(health) && source[1].c == encode_animal_health(health + 5) &&
+                    source[2].kind == TraceKind::splash_hit && source[2].b == 2007 &&
+                    of_kind(seen, TraceKind::animal_arrow_hurt).empty() &&
+                    of_kind(seen, TraceKind::player_arrow_source).empty(), "source, victim, burst");
+        }
+    }
+}
+
+CIRCUIT_TEST("splash potion direct effects retain the twenty tick cutoff and one advance per victim") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (int ticks : {20, 21, -1}) for (bool first : {false, true}) {
+            Range range(game);
+            auto seed = splash_floor(range);
+            const auto throw_at_head = [&] { add_potion(seed, {4.5, 66.3, 7.5}, {0, -2.6, 0}); };
+            if (first) throw_at_head();
+            splash_body(seed, EntityKind::cow, {4.5, 64, 7.5});
+            if (!first) throw_at_head();
+            range.options.data = potion_data(0, ticks);
+            range.open(seed);
+            const auto state = range.step();
+            const auto& list = state.level(level).entities.at(0).animal_effects();
+            const auto changes = of_kind(range.strict->events(), TraceKind::animal_splash_effect);
+            if (ticks == 20) {
+                require(list.empty() && changes.empty(), "twenty ticks is below admission");
+            } else {
+                require(list.size() == 1 && list.at(0).levels.at(0).duration == (ticks < 0 || !first ? ticks : ticks - 1) &&
+                        changes.size() == 1 && changes.at(0).b == !first, "the receiving slot advances once");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("splash potion pulses begin on the next eligible creature turn and survive restoration") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::cow, EntityKind::endermite}) {
+        Range range(game);
+        auto seed = splash_floor(range);
+        splash_body(seed, kind, {4.5, 64, 7.5});
+        add_potion(seed, {4.5, 66.3, 7.5}, {0, -2.6, 0});
+        range.options.data = potion_data(18, 50);
+        range.open(seed);
+        const auto hit = range.step();
+        require(of_kind(range.strict->events(), TraceKind::animal_magic_hurt).empty(), "no instant poison");
+        const auto pulse = range.step();
+        const auto& body = pulse.level(level).entities.at(0);
+        const auto amount = kind == EntityKind::cow ? body.animal_health() : body.endermite().health;
+        require(amount == (kind == EntityKind::cow ? 9 : 7) &&
+                body.animal_effects().at(0).levels.at(0).duration == 49 &&
+                of_kind(range.strict->events(), TraceKind::animal_magic_hurt).size() == 1, "one pulse");
+        range.open(hit);
+        require(range.step() == pulse, "resume before the first pulse");
+    }
+}
+
+CIRCUIT_TEST("splash potion water keeps the same strict four block reach in both releases") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) for (double distance : {3.999, 4., 4.125}) {
+        Range range(game);
+        auto seed = splash_floor(range);
+        auto& mite = endermite(seed, {4.5 + distance, 64, 7.5});
+        mite.endermite().activity.arrow_fire = 99;
+        add_potion(seed);
+        range.options.data = potion_data(0, 0, 0, true);
+        range.open(seed);
+        const auto hit = range.step();
+        const auto& body = hit.level(level).entities.front();
+        require(body.endermite().activity.arrow_fire == (distance < 4 ? 0 : 98) &&
+                body.endermite().health == 8 && body.animal_effects().empty(), "feet decide whether water reaches fire");
+    }
+}
+
+CIRCUIT_TEST("splash potion water extinguishes the neighboring fire and lit blocks but skips diagonals") {
+    for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        splash_floor(range);
+        const auto fire = registry_block("fire");
+        const auto lit = registry_block("candle", {{"lit", "true"}});
+        const auto dark = registry_block("candle");
+        const BlockPos west{3, 64, 7}, east{5, 64, 7}, diagonal{5, 64, 8};
+        auto seed = range.step({place({5, 63, 8}, blocks::stone()), place(west, fire), place(east, lit), place(diagonal, lit)});
+        require(range.strict->block(level, west) == fire && range.strict->block(level, east) == lit &&
+                range.strict->block(level, diagonal) == lit, "distinct lit targets");
+        add_potion(seed);
+        range.options.data = potion_data(0, 0, 0, true);
+        range.open(seed);
+        range.step();
+        require(range.strict->block(level, west) == blocks::air() && range.strict->block(level, east) == dark &&
+                range.strict->block(level, diagonal) == lit, "only the orthogonal cells are reached");
+    }
+}
+
+CIRCUIT_TEST("splash potion kills award experience at the feet once and respect the loot rule") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool loot : {true, false}) {
+        for (auto kind : {EntityKind::cow, EntityKind::endermite}) {
+            Range range(game);
+            auto seed = range.step({SetDifficulty{2}, SetGameRule{"doMobLoot", loot ? 1 : 0},
+                                    PlayerPresence{{17, 20}, {12.5, 64, 7.5}}, PlayerMode{{17, 20}, 1},
+                                    place({4, 63, 7}, blocks::stone())});
+            constexpr Vec3 feet{4.5, 64, 7.5};
+            splash_body(seed, kind, feet);
+            add_potion(seed, {4.5, 66.3, 7.5}, {0, -2.6, 0});
+            range.options.data = potion_data(6, 1, 1);
+            range.open(seed);
+            const auto hit = range.step();
+            const auto& entities = hit.level(level).entities;
+            const bool mite = kind == EntityKind::endermite;
+            require((mite ? entities.front().endermite().health : entities.front().animal_health()) == 0,
+                    "one lethal direct hit");
+            int sum{};
+            for (const auto& e : entities) {
+                if (e.kind != EntityKind::experience_orb) continue;
+                require(e.position == feet && !e.tick_count, "reward at the feet before any motion");
+                sum += e.orb().experience * e.orb().orbs;
+            }
+            require(loot ? sum >= (mite ? 3 : 1) && sum <= 3 : entities.size() == 1,
+                    "cow gives one to three points and an endermite gives three");
+            const auto seen = range.strict->events();
+            const auto death = std::ranges::find(seen, TraceKind::animal_splash_hurt, &TraceRecord::kind);
+            const auto burst = std::ranges::find(seen, TraceKind::splash_hit, &TraceRecord::kind);
+            require(death < burst && burst != seen.end() && !death->b &&
+                    (std::ranges::find(death, burst, TraceKind::entity_spawned, &TraceRecord::kind) != burst) == loot,
+                    "death precedes the reward and the splash event");
+            range.open(hit);
+            require(range.step().next_entity_id == hit.next_entity_id, "no second roll after restore");
+        }
+    }
+}
+
+CIRCUIT_TEST("splash potion effects in the same tick preserve the protected hit and allow healing") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::endermite}) for (bool heal : {false, true}) {
+            Range range(game);
+            auto seed = splash_floor(range);
+            auto& victim = splash_body(seed, kind, {5.5, 64, 7.5});
+            const bool mite = kind == EntityKind::endermite;
+            if (mite) victim.endermite().health = 7;
+            else require(victim.set_animal_health(7, 3), "prior three-point hit with expired protection");
+            add_potion(seed);
+            add_potion(seed);
+            auto data = potion_data(6, 1);
+            // The effect belongs to the carried stack even when both bottles
+            // arrive during the same turn.
+            if (heal) {
+                seed.level(level).entities.back().splash().thrown->projectile.components =
+                    ComponentPatch::make(range.bundle.protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+                data->splash_effects_of = [](const ItemStack& item) {
+                    GameData::SplashEffects mix;
+                    mix.effects.emplace_back(item.components.empty() ? 6 : 5, effects::Level{0, 1});
+                    return mix;
+                };
+            }
+            range.options.data = data;
+            range.open(seed);
+            const auto hit = range.step();
+            const auto& body = hit.level(level).entities.front();
+            const auto life = mite ? body.endermite().health : body.animal_health();
+            require(life == (!heal ? 2 : !mite && range.bundle.protocol == 772 ? 6 : 5) &&
+                    of_kind(range.strict->events(), TraceKind::animal_splash_hurt).size() == 1 &&
+                    of_kind(range.strict->events(), TraceKind::splash_hit).size() == 2,
+                    "the second damage is resisted but healing stacks with the first loss");
+            auto restored = hit;
+            add_potion(restored);
+            range.open(restored);
+            const auto next = range.step();
+            const auto& again = next.level(level).entities.front();
+            require((mite ? again.endermite().health : again.animal_health()) == life &&
+                    of_kind(range.strict->events(), TraceKind::animal_splash_hurt).empty() &&
+                    of_kind(range.strict->events(), TraceKind::splash_hit).size() == 1,
+                    "restoring either result retains the original protection window");
+            range.open(next);
+        }
+    }
+}
+
+WorldDump mite_range(Range& range, bool loot = true, bool player = false) {
+    std::vector<CommandBody> commands{SetDifficulty{2}, SetGameRule{"doMobLoot", loot ? 1 : 0}};
+    if (player) {
+        commands.emplace_back(PlayerPresence{{17, 20}, {12.5, 64, 7.5}});
+        commands.emplace_back(PlayerMode{{17, 20}, 1});
+    }
+    for (int x = 3; x <= 12; ++x) commands.emplace_back(place({x, 63, 7}, blocks::stone()));
+    auto state = range.step(std::move(commands));
+    auto& target = endermite(state, {4.5, 64, 7.5});
+    target.on_ground = true;
+    target.velocity.y = -.0784000015258789;
+    return state;
+}
+
+CIRCUIT_TEST("endermite projectile contacts use one direct source and a separate bottle break") {
+    constexpr Vec3 start{3.5, 64.15, 7.5}, speed{1.5, 0, 0};
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto kind : {EntityKind::arrow, EntityKind::snowball, EntityKind::egg, EntityKind::ender_pearl,
+                          EntityKind::experience_bottle}) {
+            Range range(game);
+            auto state = mite_range(range);
+            if (kind == EntityKind::arrow) plain_arrow(state, start, speed.x);
+            else if (kind == EntityKind::snowball) snow(state, start, speed);
+            else if (kind == EntityKind::egg) {
+                auto& egg = falling_egg(state, 0x12345678ULL);
+                egg.position = start;
+                egg.velocity = speed;
+            } else if (kind == EntityKind::ender_pearl) pearl(state, level, start, speed);
+            else bottle(state, start, speed);
+            range.open(state);
+            state = range.step();
+            const auto events = range.strict->events();
+            const auto& body = state.level(level).entities.at(0);
+            const auto& m = body.endermite();
+            const auto hit = std::ranges::find(events, TraceKind::endermite_projectile_hurt, &TraceRecord::kind);
+            require(of_kind(events, TraceKind::animal_arrow_hurt).empty() &&
+                    of_kind(events, TraceKind::animal_snowball_hit).empty(), "never a livestock record");
+            if (kind == EntityKind::experience_bottle) {
+                const auto popped = of_kind(events, TraceKind::bottle_hit);
+                require(hit == events.end() && popped.size() == 1 && popped.front().c == 1 &&
+                        !m.hurt_time && m.health == 8 && body.velocity == Vec3{0, -.0784000015258789, 0},
+                        "the bottle connects without a wound");
+                continue;
+            }
+            const auto loss = kind == EntityKind::arrow ? 3U : 0U;
+            require(hit != events.end() && hit - events.begin() >= 2 && hit->a == 1 && hit->b == 8 - loss && hit->c == 8 &&
+                    hit->pos == BlockPos{4, 64, 7} && hit[-2].kind == TraceKind::animal_arrow_sound &&
+                    hit[-2].a == 1 && hit[-2].c == (512ULL << 32) && hit[-1].kind == TraceKind::player_arrow_source &&
+                    hit[-1].a == 17 && hit[-1].b == 20 && hit[-1].c == 2, "location, owner, victim");
+            require(m.health == 8 - loss && m.hurt_time == 10 && m.activity.last_hit == loss &&
+                    body.velocity == Vec3{.4f, .36080000519752503, 0} && body.on_ground,
+                    "a grounded body receives the contact impulse");
+            range.open(state);
+            state = range.step();
+            const auto& moved = state.level(level).entities.at(0);
+            require(moved.endermite().hurt_time == 9 && !moved.on_ground &&
+                    moved.velocity == Vec3{.2184000286221508, .2751840104494096, 0},
+                    "ground friction then gravity on the next turn");
+        }
+}
+
+CIRCUIT_TEST("a protected endermite absorbs only stronger projectiles and the rest still retire or bounce") {
+    constexpr Vec3 start{3.5, 64.15, 7.5};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool first : {false, true}) {
+        for (double speed : {0., 1.5, 2.}) {
+            Range range(game);
+            auto state = mite_range(range);
+            if (first) plain_arrow(state, start, 1.5);
+            else snow(state, start);
+            if (speed) plain_arrow(state, start, speed);
+            else snow(state, start);
+            range.open(state);
+            state = range.step();
+            const auto& list = state.level(level).entities;
+            const auto& m = list.at(0).endermite();
+            const auto hits = of_kind(range.strict->events(), TraceKind::endermite_projectile_hurt);
+            const bool accepted = speed > (first ? 1.5 : 0.);
+            const bool bounce = first && speed == 1.5;
+            const auto loss = static_cast<unsigned>(std::max(first ? 3. : 0., 2 * speed));
+            require(m.health == 8 - loss && m.activity.last_hit == loss && m.hurt_time == 10 &&
+                    list.at(0).velocity == Vec3{.4f, .36080000519752503, 0} && hits.size() == 1U + accepted,
+                    "one impulse and only the damage difference");
+            require(list.size() == 1U + bounce && (!bounce || (list.at(1).kind == EntityKind::arrow &&
+                    list.at(1).velocity.x < 0)), "equal arrow bounces, weak throws break");
+            if (accepted) {
+                const auto sounds = of_kind(range.strict->events(), TraceKind::animal_arrow_sound);
+                require(sounds.size() == 2 && (sounds.back().c & 1024U) && hits.back().b == 8 - loss &&
+                        hits.back().c == (first ? 5U : 8U), "stronger arrow has a guarded contact");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("a fatal arrow awards one three-point orb at the endermite before removal") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool loot : {true, false}) {
+        Range range(game);
+        auto state = mite_range(range, loot, true);
+        plain_arrow(state, {3.5, 64.15, 7.5}, 4.1);
+        range.open(state);
+        state = range.step();
+        const auto& actors = state.level(level).entities;
+        const auto events = range.strict->events();
+        const auto hit = std::ranges::find(events, TraceKind::endermite_projectile_hurt, &TraceRecord::kind);
+        require(hit != events.end() && !hit->b && hit->c == 8 && hit - events.begin() >= 2 && (hit[-2].c & 256U) &&
+                !actors.at(0).endermite().health && !actors.at(0).endermite().death_time &&
+                actors.size() == 1U + loot, "mortal wound on an already advanced target");
+        if (loot) {
+            const auto& orb = actors.at(1);
+            require(orb.kind == EntityKind::experience_orb && orb.orb().experience == 3 && orb.orb().orbs == 1 &&
+                    orb.position == Vec3{4.5, 64, 7.5} && !orb.tick_count &&
+                    events.end() - hit > 1 && hit[1].kind == TraceKind::entity_spawned && hit[1].a == orb.id.value,
+                    "one immediate orb after the hit");
+        }
+        range.open(state);
+        for (int i = 1; i <= 20; ++i) {
+            state = range.step();
+            require(of_kind(range.strict->events(), TraceKind::entity_spawned).empty(), "the corpse gives no extra reward");
+        }
+        require(state.level(level).entities.size() == static_cast<std::size_t>(loot), "remove only the corpse");
+    }
+}
+
+CIRCUIT_TEST("endermite arrow fire keeps the guarded opening pulse and a later wet turn puts it out") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        auto state = mite_range(range);
+        plain_arrow(state, {3.5, 64.15, 7.5}, 1.5);
+        state.level(level).entities.back().arrow().fire = 80;
+        range.open(state);
+        state = range.step();
+        require(state.level(level).entities.at(0).endermite().activity.arrow_fire == 100, "new five-second burn");
+        for (int i = 1; i <= 21; ++i) {
+            if (i == 1 || i == 21) range.open(state);
+            state = range.step();
+            const auto& m = state.level(level).entities.at(0).endermite();
+            const auto burns = of_kind(range.strict->events(), TraceKind::animal_arrow_burn);
+            require(m.activity.arrow_fire == 100 - i && m.health == (i < 21 ? 5 : 4) &&
+                    m.hurt_time == (i < 21 ? std::max(0, 10 - i) : 9) &&
+                    burns.size() == static_cast<std::size_t>(i == 21), "one pulse after protection");
+        }
+        const auto pos = block_of(state.level(level).entities.at(0).position);
+        state = range.step({place(pos, blocks::water_source())});
+        require(!state.level(level).entities.at(0).endermite().activity.arrow_fire, "water clears the clock");
+    }
+}
+
+CIRCUIT_TEST("the two measured endermite approaches retain their distinct ground acceleration across reload") {
+    constexpr PlayerKey target{17, 20};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        const bool old = range.bundle.protocol == 769;
+        std::vector<CommandBody> floor{SetDifficulty{2}, PlayerPresence{target, {1.5, 64, 7.5}}, PlayerMode{target, 0}};
+        for (int x = 0; x <= 11; ++x) floor.emplace_back(place({x, 63, 7}, blocks::stone()));
+        auto state = range.step(std::move(floor));
+        auto& body = endermite(state, {10.5, 64, 7.5}, target);
+        body.endermite().yaw = 90;
+        body.on_ground = true;
+        body.velocity.y = -.0784000015258789;
+        for (int turn = 1; turn <= 30; ++turn) {
+            if (turn == 1 || turn == 2 || turn == 6 || turn == 16) range.open(state);
+            state = range.step();
+            const auto& e = state.level(level).entities.at(0);
+            require(e.endermite().activity.target == target && e.on_ground && e.position.y == 64 &&
+                    e.velocity.y == -.0784000015258789 && of_kind(range.strict->events(), TraceKind::endermite_attack).empty(),
+                    "approach on the same floor");
+            if (turn == 1) {
+                const auto x = old ? 10.438749998807907 : 10.4375;
+                const auto z = old ? 7.500005872270481 : 7.500005992112619;
+                require(e.position == Vec3{x, 64, z} && e.velocity.x == (old ? -.0334425045353175 : -.03412500396370888) &&
+                        std::abs(e.endermite().pitch + 9.400386f) < .0001f, "first measured step and eye angle");
+            } else if (turn == 2) {
+                require(e.position.x == (old ? 10.344057493080497 : 10.340874996036291), "saved steering");
+            } else if (turn == 30) {
+                require(e.position.x == (old ? 6.614893461315654 : 6.5356056499290585) &&
+                        e.velocity.x == (old ? -.07366191359099505 : -.0751652164870738), "thirty consecutive moves");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("an endermite bite rechecks guard, difficulty and the direction of the attacking body") {
+    constexpr PlayerKey victim{17, 20};
+    constexpr Vec3 feet{5.5, 64, 2.5}, enemy{5.5, 64, 3.3};
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto [difficulty, raised, away, stale] :
+             {std::tuple{1, false, false, false}, {2, false, false, false}, {3, false, false, false},
+              {2, true, false, false}, {3, true, false, false}, {2, true, true, false}, {2, true, false, true}}) {
+            Range range(game);
+            auto state = range.step({SetDifficulty{static_cast<std::uint8_t>(difficulty)},
+                                     place({5, 63, 2}, blocks::stone()), place({5, 63, 3}, blocks::stone()),
+                                     PlayerPresence{victim, feet}, PlayerMode{victim, 0},
+                                     SetPlayerSlot{victim, 45, {items::shield, 1}}});
+            endermite(state, enemy, victim);
+            range.open(state);
+            std::vector<CommandBody> actions{PlayerMove{victim, feet, away ? 180.f : 0.f, 0, true}};
+            if (raised) actions.emplace_back(PlayerShield{victim, 45});
+            if (stale) actions.emplace_back(SetPlayerSlot{victim, 45, {items::stick, 1}});
+            state = range.step(std::move(actions));
+            const bool blocked = raised && !away && !stale;
+            const auto events = range.strict->events();
+            const auto at = std::ranges::find(events, TraceKind::endermite_attack, &TraceRecord::kind);
+            require(at != events.end() && events.end() - at >= 3 && at->pos == block_of(enemy) &&
+                    at->a == 1 && at->b == victim.hi && at->c == victim.lo &&
+                    at[1].kind == TraceKind::player_hurt && at[1].a == victim.hi && at[1].b == victim.lo &&
+                    (at[1].c & 255) == static_cast<unsigned>(Harm::mob_attack) &&
+                    bool(at[1].c & hurt_event::blocked) == blocked && bool(at[1].c & hurt_event::fresh) != blocked &&
+                    (at[1].c & hurt_event::impulse) && at[2].kind == TraceKind::player_impulse,
+                    "one hostile source and one adjacent player reaction");
+            const auto inv = range.strict->player(victim).value();
+            require(inv.avatar->living.health == (blocked ? 20 : difficulty == 3 ? 17 : 18) &&
+                    inv.slots[45].damage == (blocked && difficulty == 3 ? 4 : 0) &&
+                    state.level(level).entities.at(0).endermite().activity.attack_delay == 20,
+                    "normal and easy bites cost two, hard costs three");
+            const auto v = Vec3{bits_double(at[2].a), bits_double(at[2].b), bits_double(at[2].c)};
+            require(v.x == 0 && static_cast<int>(v.y * 8000) == (blocked ? 2508 : 2201) &&
+                    static_cast<int>(v.z * 8000) == (blocked ? -655 : -1747),
+                    "the first visible movement includes the player's own step");
+            if (!blocked) require(v.y == .2751840104494096 && v.z == -.2184000286221508, "bare contact motion");
+            range.open(state);
+            range.step();
+            require(of_kind(range.strict->events(), TraceKind::endermite_attack).empty(), "restored attack cooldown");
+        }
+}
+
+CIRCUIT_TEST("endermite bites need a reachable living target and retain a twenty-turn interval") {
+    constexpr PlayerKey victim{17, 20};
+    constexpr Vec3 feet{5.5, 64, 2.5}, enemy{5.5, 64, 3.3};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        auto state = range.step({SetDifficulty{2}, SetGameRule{"naturalRegeneration", 0},
+                                 PlayerPresence{victim, feet}, PlayerMode{victim, 2, true},
+                                 place({5, 63, 2}, blocks::stone()), place({5, 63, 3}, blocks::stone())});
+        endermite(state, enemy);
+        for (int i = 0; i <= 20; ++i) {
+            auto& body = state.level(level).entities.at(0);
+            body.position = enemy;
+            body.velocity = {};
+            range.open(state);
+            state = range.step();
+            const auto found = of_kind(range.strict->events(), TraceKind::endermite_attack);
+            require(found.size() == unsigned(i == 0 || i == 20), "deterministic acquisition and attack interval");
+        }
+        require(range.strict->player(victim)->avatar->living.health == 16, "two adventure hits");
+        state = range.step({PlayerMode{victim, 1}});
+        require(state.level(level).entities.at(0).endermite().activity.target == PlayerKey{}, "creative releases the target");
+        state = range.step({PlayerMode{victim, 0}, place({5, 64, 3}, blocks::glass())});
+        auto& body = state.level(level).entities.at(0);
+        body.position = {5.5, 64, 4.3};
+        body.endermite().activity = {};
+        body.own_random = 0;
+        range.open(state);
+        state = range.step();
+        require(state.level(level).entities.at(0).endermite().activity.target == PlayerKey{},
+                "a glass obstacle prevents acquisition");
+    }
+}
+
+CIRCUIT_TEST("endermite melee compares the expanded horizontal faces and requires vertical overlap and sight") {
+    constexpr PlayerKey target{17, 20};
+    constexpr Vec3 feet{1.5, 64, 7.5};
+    struct Sample { Vec3 position; bool connects; bool wall{}; };
+    constexpr Sample samples[]{
+        {{2.828125, 64, 7.5}, true}, {{2.83, 64, 7.5}, false},
+        {{2.8282, 64, 7.5}, true}, {{2.8283300000000002, 64, 7.5}, false},
+        {{2.8282856634137614, 64, 7.5}, true}, {{2.828285663413762, 64, 7.5}, false},
+        {{2.825, 64, 8.825}, true}, {{1.5, 64, 8.825}, true}, {{1.5, 64, 8.85}, false},
+        {{2.4, 65.78, 7.5}, true}, {{2.4, 65.8, 7.5}, false},
+        {{2.8, 64, 7.5}, true}, {{2.8, 64, 7.5}, false, true},
+    };
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const auto& sample : samples) {
+        Range range(game);
+        auto state = range.step({SetDifficulty{2}, PlayerPresence{target, feet}, PlayerMode{target, 0}});
+        endermite(state, sample.position, target);
+        range.open(state);
+        std::vector<CommandBody> actions;
+        if (sample.wall) actions.emplace_back(place({2, 65, 7}, blocks::glass()));
+        range.step(std::move(actions));
+        const auto attacks = of_kind(range.strict->events(), TraceKind::endermite_attack);
+        require(attacks.size() == static_cast<std::size_t>(sample.connects) &&
+                range.strict->player(target)->avatar->living.health == (sample.connects ? 18.f : 20.f),
+                "the box and the eye ray must both reach the live player");
+    }
+}
+
+CIRCUIT_TEST("arrow fire can finish a wounded endermite after a reload but immersion prevents the pulse") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool wet : {false, true}) {
+        Range range(game);
+        auto state = mite_range(range, true, true);
+        state.level(level).entities.at(0).endermite().health = 4;
+        plain_arrow(state, {3.5, 64.15, 7.5}, 1.5);
+        state.level(level).entities.back().arrow().fire = 80;
+        range.open(state);
+        state = range.step();
+        require(state.level(level).entities.at(0).endermite().health == 1, "contact leaves one point");
+        for (int turn = 0; turn < 20; ++turn) {
+            std::vector<CommandBody> inputs;
+            if (!turn && wet) inputs.emplace_back(place({4, 64, 7}, blocks::water_source()));
+            state = range.step(std::move(inputs));
+        }
+        const auto& target = state.level(level).entities.at(0);
+        const auto at = target.position;
+        require(target.endermite().health == 1 && target.endermite().activity.arrow_fire == (wet ? 0 : 80),
+                "only the dry target keeps its pending pulse");
+        range.open(state);
+        state = range.step();
+        const auto& actors = state.level(level).entities;
+        const auto events = range.strict->events();
+        const auto hit = std::ranges::find(events, TraceKind::animal_arrow_burn, &TraceRecord::kind);
+        if (wet) {
+            require(hit == events.end() && actors.size() == 1 && actors.at(0).endermite().health == 1,
+                    "there is no delayed damage after water");
+        } else {
+            require(hit != events.end() && hit != events.begin() && hit[-1].kind == TraceKind::animal_arrow_sound &&
+                    (hit[-1].c & 256U) && hit->a == 1 && !hit->b && hit->c == 1 &&
+                    events.end() - hit > 1 && hit[1].kind == TraceKind::entity_spawned && actors.size() == 2 &&
+                    !actors.at(0).endermite().health && actors.at(1).kind == EntityKind::experience_orb &&
+                    actors.at(1).orb().experience == 3 && actors.at(1).position == at,
+                    "award the orb once at the position of the lethal pulse");
+        }
+    }
+}
+
+CIRCUIT_TEST("a force-loaded endermite despawns strictly beyond the nearest player's 128-block radius") {
+    constexpr PlayerKey observer{17, 20};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        range.step({ticket(3, {8, 0}, 0)});
+        auto state = range.step({SetDifficulty{2}, PlayerPresence{observer, {129.5, 64, 2.5}}, PlayerMode{observer, 1}});
+        endermite(state, {1.5, 64, 2.5});
+        range.open(state);
+        state = range.step();
+        require(state.level(level).entities.size() == 1, "128 is inclusive");
+        range.open(state);
+        state = range.step({PlayerPresence{observer, {129.6, 64, 2.5}}});
+        require(state.level(level).entities.empty() && of_kind(range.strict->events(), TraceKind::entity_removed).size() == 1,
+                "a force ticket alone does not prevent despawn");
+    }
+}
+
+CIRCUIT_TEST("an endermite falls from rest and expires on its 2400th active turn") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto host : {level, DimensionId::the_nether, DimensionId::the_end}) {
+            Range range(game);
+            if (host != level) range.step({ticket(3, {}, 1)}, host);
+            auto state = range.step({SetDifficulty{2}, place({5, 63, 2}, blocks::stone())}, host);
+            auto& fresh = state.level(host).entities.emplace_back(EntityKind::endermite);
+            fresh.assign_spawn_id({state.next_entity_id++});
+            fresh.uuid = {99, fresh.id.value};
+            fresh.position = {5.5, 64.5, 2.5};
+            fresh.seeded = true;
+            fresh.own_random = 412;
+            fresh.endermite().yaw = -127;
+            fresh.endermite().pitch = 29;
+            fresh.endermite().lifetime = 2392;
+            range.open(state);
+            constexpr double speed[] = {-.0784000015258789, -.1552320045166016, -.230527368912964,
+                                        -.30431682745754424, -.0784000015258789, -.0784000015258789, -.0784000015258789};
+            constexpr double falls[] = {0, .0784f, .233632f, .46415937f, 0, 0, 0};
+            double y = 64.5;
+            for (unsigned i = 0; i != 7; ++i) {
+                if (i) y = std::max(64., y + speed[i - 1]);
+                state = range.step();
+                const auto& e = state.level(host).entities.at(0);
+                require(e.kind == EntityKind::endermite && e.position == Vec3{5.5, y, 2.5} &&
+                        e.velocity == Vec3{0, speed[i], 0} && e.on_ground == (i >= 4) &&
+                        e.fall_distance == falls[i] && e.last_tick == state.time && e.tick_count == i + 1 &&
+                        e.endermite().lifetime == 2393 + i && e.endermite().pitch == 0 &&
+                        e.endermite().yaw == -127 && e.own_random == 412, "observed free fall and grounded clock");
+                if (i == 2 || i == 6) range.open(state);
+            }
+            const auto before = state;
+            state = range.step();
+            require(state.level(host).entities.empty() && of_kind(range.strict->events(), TraceKind::entity_removed).size() == 1,
+                    "expires after the last saved turn");
+            state = before;
+            state.level(host).entities.front().endermite().lifetime = 0;
+            range.open(state);
+            state = range.step({SetDifficulty{0}});
+            require(state.level(host).entities.empty(), "peaceful removes a newborn on its first turn");
+        }
+}
+
+CIRCUIT_TEST("a pearl spawns an endermite at the old coordinates in the arrival level") {
+    constexpr PlayerKey owner{17, 20};
+    constexpr Vec3 to{8.75, 64.5, 4.25}, from{9.25, -60, 9.75};
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (auto host : {level, DimensionId::the_nether, DimensionId::the_end})
+            for (auto [enabled, chance, spawn] : {std::tuple{true, 0ULL, true}, {false, 0ULL, false},
+                                                 {true, 1ULL << 47, false}}) {
+                Range range(game);
+                range.step({SetDifficulty{2}, PlayerPresence{owner, from}, PlayerMode{owner, 1},
+                            SetGameRule{"doMobSpawning", enabled ? 1 : 0}});
+                if (host != level) range.step({ticket(3, {}, 0)}, host);
+                auto state = range.step({place({10, 64, 4}, blocks::stone())}, host);
+                auto& a = *state.players.at(0).avatar;
+                a.yaw = -127;
+                a.pitch = 29;
+                pearl(state, host, to, {1.5, 0, 0}).own_random = chance;
+                range.open(state);
+                state = range.step();
+                const auto& events = range.strict->events();
+                const auto& dest = state.level(host);
+                require(dest.entities.size() == unsigned(spawn) && dest.presences.at(0).position == to &&
+                        of_kind(events, TraceKind::pearl_arrival).size() == 1 &&
+                        of_kind(events, TraceKind::entity_spawned).size() == unsigned(spawn) &&
+                        (host == level || state.level(level).entities.empty()), "only an eligible landing may spawn");
+                if (!spawn) continue;
+                const auto hit = std::ranges::find(events, TraceKind::pearl_hit, &TraceRecord::kind);
+                require(hit != events.end() && events.end() - hit >= 5 &&
+                        hit[1].kind == TraceKind::entity_spawned && hit[1].dimension == host &&
+                        hit[1].pos == block_of(from) && hit[1].a == 2 &&
+                        hit[2].kind == TraceKind::entity_spawn_position && hit[3].kind == TraceKind::entity_spawn_velocity &&
+                        hit[4].kind == TraceKind::pearl_arrival, "the complete birth precedes arrival");
+                const auto& born = dest.entities.at(0);
+                require(born.kind == EntityKind::endermite && born.position == from && born.velocity == Vec3{} &&
+                        !born.tick_count && !born.endermite().lifetime && born.endermite().yaw == -127 &&
+                        born.endermite().pitch == 29 && born.endermite().health == 8 &&
+                        range.strict->appearance(host, born.id) == born, "birth has no movement turn");
+                range.open(state);
+                state = range.step();
+                const auto& next = state.level(host).entities.at(0);
+                require(next.endermite().lifetime == 1 && next.velocity.y == -.0784000015258789 &&
+                        of_kind(range.strict->events(), TraceKind::entity_spawned).empty(), "a single child survives restore");
+            }
 }
 
 CIRCUIT_TEST("a flying pearl holds new columns in its own level and lets old tickets expire") {
@@ -1378,4 +1977,425 @@ CIRCUIT_TEST("a lethal pearl records the destination and retires both presences 
         require(range.strict->player(owner)->avatar == a, "death survives restore");
     }
 }
+CIRCUIT_TEST("a disconnected pearl moves into player data and rejoins in its original level with a new ID") {
+    constexpr PlayerKey owner{17, 20};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto host : {level, DimensionId::the_nether, DimensionId::the_end}) {
+        Range range(game);
+        range.step({PlayerPresence{owner, {1.5, 64, 1.5}}, PlayerPresence{{23, 37}, {2.5, 64, 1.5}}});
+        auto state = range.step({ticket(3, {70, 0}, 0)}, host);
+        auto& flying = pearl(state, host, {1121.5, 200, 1.5}, {.375, .125, .25});
+        flying.ender_pearl().thrown->projectile = named(items::ender_pearl, 1, "mine", 0, range.bundle.protocol);
+        const auto uuid = flying.uuid;
+        range.open(state);
+        state = range.step();
+        const auto prior = state.level(host).entities.at(0);
+        const auto saved = SavedPearl::save(prior, host);
+        const auto first = range.admit({PlayerPresence{owner, {}, false, false}});
+        (void)range.strict->apply_command_prefix(first);
+        (void)range.oracle->apply_command_prefix(first);
+        require(range.strict->entity_occupied(uuid) && range.oracle->entity_occupied(uuid), "held across command groups");
+        state = range.step({RemoveTicket{3}}, host);
+        const auto gone = of_kind(range.strict->events(), TraceKind::entity_removed);
+        require(state.level(host).entities.empty() && gone.size() == 1 && gone.front().a == prior.id.value &&
+                gone.front().dimension == host && gone.front().b == static_cast<std::uint64_t>(RemovalReason::unloaded) &&
+                range.strict->player(owner)->pearls == std::vector{saved}, "only the player retains this flight");
+        range.open(state);
+        state = range.step({PlayerPresence{{uuid.high, uuid.low}, {1.5, 64, 1.5}}});
+        require(of_kind(range.strict->events(), TraceKind::command_rejected).size() == 1 &&
+                range.strict->entity_occupied(uuid) && range.oracle->entity_occupied(uuid), "a player may not claim this UUID");
+        for (int n = 0; n < 43; ++n) state = range.step();
+        require(pearl_tickets(state).empty() && state.level(host).entities.empty() &&
+                range.strict->player(owner)->pearls == std::vector{saved}, "original ticket expires while offline");
+        range.open(state);
+        const auto next = state.next_entity_id;
+        state = range.step({PlayerResume{owner, 0}});
+        const auto resumed = state.level(host).entities.at(0);
+        const auto spawned = of_kind(range.strict->events(), TraceKind::entity_spawned);
+        require(resumed.id.value == next && next != prior.id.value && resumed.uuid == uuid &&
+                resumed.own_random == saved.own_random && resumed.ender_pearl().thrown->owner == owner &&
+                resumed.ender_pearl().thrown->projectile == saved.projectile && range.strict->player(owner)->pearls.empty() &&
+                !state.has_saved_pearls() && pearl_tickets(state).size() == 1 && spawned.size() == 1 &&
+                spawned[0].a == next && spawned[0].dimension == host, "new appearance in the original level");
+        range.open(state);
+        for (int i = 0; i < 4 && !state.level(host).entities.at(0).tick_count; ++i) state = range.step();
+        const auto& active = state.level(host).entities.at(0);
+        const Vec3 expected{saved.velocity.x * .99f, (saved.velocity.y - .03) * .99f, saved.velocity.z * .99f};
+        require(active.tick_count == 1 && active.id.value == next && active.velocity == expected &&
+                active.position == Vec3{saved.position.x + expected.x, saved.position.y + expected.y, saved.position.z + expected.z},
+                "continued from the same position and motion");
+    }
+}
+
+CIRCUIT_TEST("pearl returns preserve flight order across levels and wait for the last connection command") {
+    constexpr PlayerKey owner{17, 20};
+    constexpr PlayerPresence leave{owner, {}, false, false};
+    constexpr auto end = DimensionId::the_end;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        range.step({PlayerPresence{owner, {2, 66, 1}}});
+        auto state = range.step({ticket(3, {}, 0)}, end);
+        const auto first = pearl(state, end, {8, 127, 1}, {}).uuid;
+        const auto second = pearl(state, level, {9, 116, 1}, {}).uuid;
+        const auto peer = pearl(state, end, {11, 145, 1}, {}).uuid;
+        state.level(end).entities.back().ender_pearl().thrown->owner = {9, 71};
+        range.open(state);
+        state = range.step({leave, PlayerResume{owner, 0}, leave});
+        const auto offline = range.strict->player(owner)->pearls;
+        require(offline.size() == 2 && offline.front().uuid == first && offline.back().uuid == second &&
+                state.next_entity_id == 4 && state.level(level).entities.empty() &&
+                state.level(end).entities.size() == 1 && state.level(end).entities.front().uuid == peer &&
+                of_kind(range.strict->events(), TraceKind::entity_spawned).empty(), "no transition for the other owner");
+        range.open(state);
+        state = range.step({PlayerPresence{owner, {2, 66, 1}}, PlayerResume{owner, 0}});
+        require(!state.has_saved_pearls() && state.next_entity_id == 6 &&
+                state.level(end).entities.at(1).id.value == 4 && state.level(end).entities.at(1).uuid == first &&
+                state.level(level).entities.at(0).id.value == 5 && state.level(level).entities.at(0).uuid == second,
+                "reactivate once in the player's original list order");
+        state = range.step({PlayerPresence{owner, {3, 64, 2}}}, end);
+        require(!state.has_saved_pearls() && state.next_entity_id == 6 &&
+                of_kind(range.strict->events(), TraceKind::entity_removed).empty(), "ordinary level transfer keeps both flights");
+    }
+}
+
+CIRCUIT_TEST("a pearl held by a remote owner continues beyond the level idle window") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        constexpr auto nether = DimensionId::the_nether;
+        range.step({PlayerPresence{{17, 20}, {1.5, 64, 1.5}}});
+        auto state = range.step({ticket(3, {50, 0}, 0)}, nether);
+        pearl(state, nether, {800.5, 1700, .5}, {.001, 0, 0});
+        range.open(state);
+        double x = 800.5, dx = .001;
+        for (int turn = 1; turn <= 450; ++turn) {
+            if (turn == 300) range.open(state);
+            state = turn == 2 ? range.step({RemoveTicket{3}}, nether) : range.step();
+            dx *= .99f;
+            x += dx;
+            const auto& e = state.level(nether).entities.at(0);
+            require(e.tick_count == static_cast<unsigned>(turn) && e.position.x == x && e.velocity.x == dx,
+                    "another dimension's owner keeps the projectile moving");
+        }
+    }
+}
+
+int reward_at(const WorldDump& state, Vec3 feet) {
+    int points{};
+    for (const auto& body : state.level(level).entities) {
+        if (body.kind != EntityKind::experience_orb) continue;
+        require(body.position == feet && !body.tick_count, "the reward starts at the victim before its first turn");
+        points += body.orb().experience * body.orb().orbs;
+    }
+    return points;
+}
+
+CIRCUIT_TEST("player kill credit for a fatal arrow requires a present shooter and an adult with drops enabled") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::sheep, EntityKind::chicken}) {
+            for (int trial = 0; trial != 5; ++trial) {
+                Range range(game);
+                if (trial) range.step({PlayerPresence{{17, 20}, {12.5, 64, 7.5}},
+                                       PlayerMode{{17, 20}, static_cast<std::uint8_t>(trial == 2 ? 3 : 1)}});
+                if (trial == 4) range.step({SetGameRule{"doMobLoot", 0}});
+                const auto hit = fixed_shot(range, kind, false, trial == 3, false, 0, 5.2);
+                const auto& victim = hit.level(level).entities.front();
+                require(!victim.animal_health() && !victim.animal().player_credit, "the body retains no award");
+                const auto points = reward_at(hit, victim.position);
+                require(trial == 1 || trial == 2 ? points >= 1 && points <= 3 : !points,
+                        "the spectator is still a known source but an absent owner gives no new credit");
+                range.open(hit);
+                require(range.step().next_entity_id == hit.next_entity_id, "no second award after restore");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("player kill credit refreshes on zero loss contact and counts only the victim's turns") {
+    constexpr Vec3 start{3.5, 64.15, 7.5}, velocity{1.5, 0, 0};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::endermite}) for (bool present : {false, true}) {
+            Range range(game);
+            auto state = splash_floor(range);
+            if (present) state = range.step({PlayerPresence{{17, 20}, {12.5, 64, 7.5}}, PlayerMode{{17, 20}, 1}});
+            auto& victim = splash_body(state, kind, {4.5, 64, 7.5});
+            const bool mite = kind == EntityKind::endermite;
+            (mite ? victim.endermite().player_credit : victim.animal().player_credit) = 15;
+            snow(state, start, velocity);
+            range.open(state);
+            state = range.step();
+            const auto remaining = [&]() {
+                const auto& body = state.level(level).entities.front();
+                return mite ? body.endermite().player_credit : body.animal().player_credit;
+            };
+            const int count = present ? 100 : 14;
+            require(remaining() == count, "a missing owner does not refresh or discard earlier credit");
+            range.open(state);
+            for (int tick = 1; tick <= count + 1; ++tick) {
+                state = range.step();
+                require(remaining() == std::max(0, count - tick), "one countdown, no underflow after expiry");
+                if (tick == count - 1) range.open(state);
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("player kill credit expires between opening fire and wither on the hundredth turn") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        for (auto kind : {EntityKind::cow, EntityKind::endermite}) for (bool fire : {false, true}) {
+            for (std::uint8_t credit = 0; credit <= 2; ++credit) {
+                Range range(game);
+                auto state = range.step({SetDifficulty{2}, SetGameRule{"doMobLoot", 1}, place({4, 63, 7}, blocks::stone())});
+                constexpr Vec3 feet{4.5, 64, 7.5};
+                auto& body = splash_body(state, kind, feet);
+                const bool mite = kind == EntityKind::endermite;
+                if (mite) {
+                    body.endermite().health = 1;
+                    body.endermite().player_credit = credit;
+                    if (fire) body.endermite().activity.arrow_fire = 100;
+                } else {
+                    require(body.set_animal_health(1, 1), "one point left with expired protection");
+                    body.animal().player_credit = credit;
+                    if (fire) body.animal().timers.arrow_fire = 100;
+                }
+                if (!fire) require(body.set_splash_effects({{19, {{0, 40}}}}), "a wither pulse is due");
+                range.open(state);
+                const auto death = range.step();
+                const auto& corpse = death.level(level).entities.front();
+                require(!(mite ? corpse.endermite().health : corpse.animal_health()) &&
+                        !(mite ? corpse.endermite().player_credit : corpse.animal().player_credit), "credit clears on death");
+                const auto points = reward_at(death, feet);
+                const bool credited = credit > (fire ? 0 : 1);
+                require(credited ? points >= (mite ? 3 : 1) && points <= 3 : points == 0,
+                        "only the fire pulse keeps the final turn");
+                range.open(death);
+                require(range.step().next_entity_id == death.next_entity_id, "the recovered corpse has no further reward");
+            }
+        }
+    }
+}
+
+
+CIRCUIT_TEST("creature fire survives a weaker burning arrow, pulses while healthy and clears in water") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::cow, EntityKind::endermite}) {
+        const bool mite = kind == EntityKind::endermite;
+        for (std::uint16_t fire : std::array<std::uint16_t, 4>{79, 154, 421, 32767}) {
+            Range range(game);
+            auto state = splash_floor(range);
+            auto& body = splash_body(state, kind, {4.5, 64, 7.5});
+            const auto clock = [mite](auto& e) -> auto& {
+                return mite ? e.endermite().activity.arrow_fire : e.animal().timers.arrow_fire;
+            };
+            clock(body) = fire;
+            plain_arrow(state, {3.5, 64.15, 7.5}, 1.5);
+            state.level(level).entities.back().arrow().fire = 80;
+            range.open(state);
+            state = range.step();
+            auto& hit = state.level(level).entities.front();
+            require(clock(hit) == std::max(100, fire - 1) &&
+                    (mite ? hit.endermite().health == 5 : hit.animal_health() == 7),
+                    "a burning arrow can extend the remaining clock, never shorten it");
+            range.open(state);
+            state = range.step({place({4, 64, 7}, blocks::water_source())});
+            require(!clock(state.level(level).entities.front()), "immersion removes either clock");
+        }
+        Range range(game);
+        auto state = splash_floor(range);
+        auto& body = splash_body(state, kind, {4.5, 64, 7.5});
+        (mite ? body.endermite().activity.arrow_fire : body.animal().timers.arrow_fire) = 1200;
+        range.open(state);
+        for (int t = 1; t <= 21; ++t) {
+            state = range.step();
+            const auto& target = state.level(level).entities.front();
+            const auto life = mite ? target.endermite().health : target.animal_health();
+            const auto remaining = mite ? target.endermite().activity.arrow_fire : target.animal().timers.arrow_fire;
+            require(life == (mite ? 8 : 10) - (t <= 20 ? 1 : 2) && remaining == 1200 - t,
+                    "the first pulse creates a wound and the next pulse follows twenty turns later");
+            if (t == 20) range.open(state);
+        }
+    }
+}
+
+BlockState animal_pot(const Range& range, std::string_view name, int fill = 0) {
+    const auto block = registry::find_block(range.bundle.schema.content_release, name).value();
+    const std::array props{registry::Property{"level", std::to_string(fill)}};
+    return BlockState::registered(fill ? registry::state_of(block, props).value() : registry::block(block).default_state);
+}
+
+constexpr std::array pot_animals{EntityKind::cow, EntityKind::pig, EntityKind::sheep,
+                                 EntityKind::chicken, EntityKind::endermite};
+constexpr BlockPos pot_cell{4, 64, 7};
+constexpr Vec3 pot_feet{4.5, 64.5, 7.5};
+auto& pot_fire(auto& body) {
+    return body.kind == EntityKind::endermite ? body.endermite().activity.arrow_fire : body.animal().timers.arrow_fire;
+}
+
+CIRCUIT_TEST("creature cauldron contacts apply four points every ten turns including after recovery") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : pot_animals) {
+        Range range(game);
+        const auto lava = animal_pot(range, "lava_cauldron");
+        auto state = splash_floor(range);
+        splash_body(state, kind, pot_feet);
+        range.open(state);
+        const bool mite = kind == EntityKind::endermite;
+        const int life = mite || kind == EntityKind::sheep ? 8 : kind == EntityKind::chicken ? 4 : 10;
+        const int lethal = 1 + 10 * ((life - 1) / 4);
+        for (int tick = 1; tick <= lethal + 20; ++tick) {
+            state = tick == 1 ? range.step({place(pot_cell, lava)}) : range.step();
+            const auto events = range.strict->events();
+            const bool hit = tick <= lethal && tick % 10 == 1;
+            const auto lit = of_kind(events, TraceKind::cauldron_contact);
+            require(tick == 1 ? lit.size() == 1 && lit[0].a == 1 && lit[0].b == 0 &&
+                        cauldron_event::action(lit[0]) == cauldron_event::Action::creature_ignited : lit.empty(),
+                    "one ignition across contact, reload and removal");
+            require(of_kind(events, TraceKind::animal_lava_hurt).size() == (hit ? 1 : 0) &&
+                    of_kind(events, TraceKind::animal_arrow_burn).empty(), "only the contact hits are audible");
+            const auto& list = state.level(level).entities;
+            if (tick == lethal + 20) {
+                require(list.empty(), "death completes exactly once after twenty turns");
+                continue;
+            }
+            const auto& target = list.front();
+            const auto hp = mite ? target.endermite().health : target.animal_health();
+            require(hp == std::max(0, life - 4 * ((tick + 9) / 10)) && pot_fire(target) == 300,
+                    "no additional opening burn while in lava");
+            require(state_at(state, pot_cell) == lava, "lava never loses a layer");
+            if (tick == 1 || tick == 10 || tick == lethal) range.open(state);
+        }
+    }
+}
+
+CIRCUIT_TEST("creature cauldron extinguishing consumes a single water or powder layer despite mobGriefing") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : pot_animals) {
+        for (auto name : {"water_cauldron", "powder_snow_cauldron"}) for (int layers : {1, 2, 3}) {
+            Range range(game);
+            auto state = splash_floor(range);
+            pot_fire(splash_body(state, kind, pot_feet)) = 53;
+            range.open(state);
+            const auto initial = animal_pot(range, name, layers);
+            const auto expected = layers == 1 ? animal_pot(range, "cauldron") : animal_pot(range, "water_cauldron", layers-1);
+            state = range.step({SetGameRule{"mobGriefing", 0}, place(pot_cell, initial)});
+            require(!pot_fire(state.level(level).entities.front()) && state_at(state, pot_cell) == expected,
+                    "powder becomes water and the last layer empties the vessel");
+            const auto event = of_kind(range.strict->events(), TraceKind::cauldron_contact);
+            require(event.size() == 1 && event[0].a == 1 && event[0].b == 0, "only the contact which put out the fire");
+            range.open(state);
+            const auto next = range.step();
+            require(state_at(next, pot_cell) == expected &&
+                    of_kind(range.strict->events(), TraceKind::cauldron_contact).empty(), "unlit animals consume nothing");
+        }
+    }
+}
+
+CIRCUIT_TEST("creature cauldron contact distinguishes a resistant body, a protected hit and a long initial fire") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::cow, EntityKind::endermite}) {
+        for (int mode : {0, 1, 2, 3}) {
+            Range range(game);
+            const bool mite = kind == EntityKind::endermite;
+            auto state = splash_floor(range);
+            auto& victim = splash_body(state, kind, pot_feet);
+            const auto full = mite ? 8.f : 10.f;
+            if (!mode) require(victim.set_splash_effects({{effects::id("fire_resistance").value(), {{0, 100}}}}),
+                               "a healthy resistant animal");
+            if (mode == 1) pot_fire(victim) = 421;
+            if (mode == 2) pot_fire(victim) = 60;
+            if (mode == 3) {
+                if (mite) {
+                    auto& m = victim.endermite();
+                    m.health -= 2;
+                    m.hurt_time = 10;
+                    m.activity.last_hit = 2;
+                } else {
+                    require(victim.set_animal_health(full - 2, 2), "partially protected animal");
+                    victim.animal().injury.hurt_time = 10;
+                }
+            }
+            range.open(state);
+            state = range.step({place(pot_cell, animal_pot(range, "lava_cauldron"))});
+            const auto& target = state.level(level).entities.front();
+            const auto contact = of_kind(range.strict->events(), TraceKind::cauldron_contact);
+            require(contact.size() == (!mode || mode == 3 ? 1 : 0), "resistance prevents injury but still lights the body");
+            require(pot_fire(target) == (mode == 1 ? 420 : 300), "a contact extends but cannot shorten the fire");
+            require((mite ? target.endermite().health : target.animal_health()) == full - (mode ? 4 : 0) &&
+                    (mite ? target.endermite().hurt_time : target.animal().injury.hurt_time) ==
+                        (!mode ? 0 : mode == 1 ? 10 : 9), "a protected hit adds only the difference");
+            const auto sounds = of_kind(range.strict->events(), TraceKind::animal_arrow_sound);
+            require(sounds.size() == (!mode ? 0 : mode == 2 ? 2 : 1) &&
+                    (!mode || bool(sounds.back().c & 1024) == (mode > 1)), "only the opening impact starts a fresh wound");
+            range.open(state);
+        }
+    }
+}
+
+CIRCUIT_TEST("creature cauldron deaths keep cooked drops and an existing player reward on the contact step") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::chicken, EntityKind::endermite}) {
+        Range range(game);
+        const bool mite = kind == EntityKind::endermite;
+        auto state = range.step({SetDifficulty{2}, SetGameRule{"doMobLoot", 1}, place({4, 63, 7}, blocks::stone())});
+        auto& victim = splash_body(state, kind, pot_feet);
+        if (mite) {
+            victim.endermite().health = 4;
+            victim.endermite().player_credit = 2;
+        } else victim.animal().player_credit = 2;
+        range.open(state);
+        state = range.step({place(pot_cell, animal_pot(range, "lava_cauldron"))});
+        const auto points = reward_at(state, pot_feet);
+        const auto& list = state.level(level).entities;
+        require(points <= 3 && points >= (mite ? 3 : 1), "active credit follows the death at the feet");
+        require(mite || std::ranges::any_of(list, [](const auto& e) {
+            return e.kind == EntityKind::item && e.item().stack.item == items::cooked_chicken;
+        }), "the fatal hit is already burning when the table rolls");
+        range.open(state);
+        require(range.step().next_entity_id == state.next_entity_id, "no second drop on recovery");
+    }
+}
+
+CIRCUIT_TEST("endermite landings use the active jump boost and award one fatal reward across recovery") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (int height : {4, 5, 8}) {
+        for (int boost : {0, 1, 3}) for (bool wounded : {false, true}) {
+            Range range(game);
+            auto state = range.step({SetDifficulty{2}, SetGameRule{"doMobLoot", 1}, place({4, 63, 7}, blocks::stone())});
+            auto& actor = endermite(state, {4.5, 64. + height, 7.5});
+            const auto start = wounded ? 2.f : 8.f;
+            actor.endermite().health = start;
+            actor.endermite().player_credit = 60;
+            if (boost) require(actor.set_splash_effects({{7, {{boost - 1, 80}}}}), "airborne jump boost");
+            range.open(state);
+            for (int turn = 1; turn <= 20; ++turn) {
+                state = range.step();
+                if (turn == 7) range.open(state);
+                if (state.level(level).entities.front().on_ground) break;
+            }
+            const auto& body = state.level(level).entities.front();
+            const auto hp = std::max(0.f, start - std::max(0, height - 3 - boost));
+            require(body.position == Vec3{4.5, 64, 7.5} && body.on_ground && body.fall_distance == 0 &&
+                    body.endermite().health == hp && !body.endermite().death_time, "observed landing loss");
+            require(of_kind(range.strict->events(), TraceKind::animal_fall_hurt).size() == (hp < start ? 1 : 0),
+                    "only a successful impact emits damage");
+            require(reward_at(state, body.position) == (hp ? 0 : 3), "a fatal landing rewards at the feet");
+            range.open(state);
+            require(range.step().next_entity_id == state.next_entity_id, "recovery cannot repeat the landing");
+        }
+    }
+}
+
+CIRCUIT_TEST("endermite landings keep the release distance on both sides of eight blocks") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto height : {7.99999, 8., 8.00001}) {
+        Range range(game);
+        const bool modern = range.bundle.protocol == 772;
+        auto state = splash_floor(range);
+        endermite(state, {4.5, 64. + height, 7.5});
+        range.open(state);
+        for (int step = 1; step <= 15; ++step) state = range.step();
+        const auto& before = state.level(level).entities.front();
+        require(!before.on_ground &&
+                before.fall_distance == (modern ? 7.559544861316681 : 7.559544563293457),
+                "float displacements accumulate in the version's stored precision");
+        range.open(state);
+        state = range.step();
+        const auto& after = state.level(level).entities.front();
+        const bool short_fall = modern && height < 8.;
+        require(after.on_ground && !after.fall_distance && after.endermite().health == (short_fall ? 4.f : 3.f),
+                "only the shorter modern fall costs four points");
+    }
+}
+
 } // namespace

@@ -506,4 +506,78 @@ CIRCUIT_TEST("a sheep following wheat holds its jump bearing until it resumes gr
     }
 }
 
+
+CIRCUIT_TEST("animal movement effects combine before rounding all four adult food speeds") {
+    using circuit::gameplay::AnimalMotionEffects;
+    using enum AnimalSpecies;
+    // Observed displacement minus previous velocity on a level approach.
+    // Each half records the two release profiles in order.
+    struct Sample {
+        AnimalMotionEffects active;
+        std::array<double, 3> damped, direct; // cow or chicken, pig, sheep
+    };
+    constexpr Sample trials[]{
+        {{}, {.0612500011920929, .0882000123739246, .0627288150224019},
+             {.0625, .0900000071525575, .0640089955363274}},
+        {{1}, {.0882000123739246, .1270080092353821, .0903295133930584},
+              {.0900000071525575, .1296000102996829, .0921729680490878}},
+        {{2}, {.1200499961197377, .1728720167427068, .1229484973736026},
+              {.1224999958276748, .1764000140190128, .1254576439183810}},
+        {{0, 1}, {.0442531296357514, .0637244983767270, .0453215718787283},
+                 {.0451562525331973, .0650249975681305, .0462465011976933}},
+        {{0, 4}, {.0097999991595743, .0141119980816840, .0100366116039503},
+                 {.0099999988079071, .0143999975681305, .0102414398890115}},
+        {{1, 1}, {.0637244983767269, .0917632776624867, .0652630695964722},
+                 {.0650249975681304, .0936359964981082, .0665949678773083}},
+        {{1, 8}, {}, {}}
+    };
+    const auto terrain = arena();
+    for (const auto input : {WalkingInput::damped, WalkingInput::direct}) {
+        for (const auto species : {cow, chicken, pig, sheep}) for (const auto& trial : trials) {
+            CowMotion motion{{-3.5, -56, .5}, {0., -.0784, 0.}, true};
+            motion.effects = trial.active;
+            const auto moved = follow_food(terrain, motion, {3.5, -56, .5}, input, species);
+            const auto& expected = input == WalkingInput::damped ? trial.damped : trial.direct;
+            const auto stride = expected[species == pig ? 1 : species == sheep ? 2 : 0];
+            require(moved && std::abs(moved->position.x - motion.position.x - stride) < 2e-14,
+                    "the goal ratio precedes float rounding and the older profile damps input");
+        }
+        for (auto level : {15, 16, 20, 25}) {
+            CowMotion motion{{-3.5, -56, .5}, {0., -.0784, 0.}, true};
+            motion.effects.speed = static_cast<std::uint16_t>(level);
+            const auto moved = follow_food(terrain, motion, {3.5, -56, .5}, input, cow);
+            const double expected = level == 15 ? (input == WalkingInput::damped ? .98f : 1.f) :
+                                    level == 16 ? 1.0500000715255737 : level == 20 ? 1.25 : 1.5;
+            require(moved && std::abs(moved->position.x - motion.position.x - expected) < 2e-14,
+                    "forward input stops growing at one, the speed attribute still scales it");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal movement effects boost the first upward step and preserve dormant levels") {
+    using circuit::gameplay::AnimalMotionEffects;
+    namespace effects = circuit::gameplay::effects;
+    std::vector<effects::Effect> active{{0, {{1, 1}, {0, 40}}}, {1, {{2, 40}}}, {7, {{0, 40}}}};
+    require(AnimalMotionEffects::read(active) == AnimalMotionEffects{2, 3, 1}, "only the strongest layer");
+    effects::tick(active[0]);
+    require(AnimalMotionEffects::read(active) == AnimalMotionEffects{1, 3, 1}, "resume at the next level");
+    for (const auto input : {WalkingInput::damped, WalkingInput::direct}) {
+        for (auto species : {AnimalSpecies::cow, AnimalSpecies::pig, AnimalSpecies::sheep, AnimalSpecies::chicken}) {
+            for (std::uint16_t level : std::array<std::uint16_t, 3>{0, 1, 3}) {
+                auto terrain = arena(1);
+                CowMotion body{{-1.5, -56, .5}, {0., -.0784, 0.}, true};
+                body.effects.jump_boost = level;
+                for (int i = 1; i <= 16; ++i) {
+                    const auto next = follow_food(terrain, body, {3.5, -55, .5}, input, species);
+                    require(next.has_value(), "reachable dry rise");
+                    body = *next;
+                    if (!body.grounded) break;
+                }
+                const double expected = level == 0 ? .42f : level == 1 ? .52f : .72f;
+                require(!body.grounded && body.position.y == -56. + expected, "the first upward displacement");
+            }
+        }
+    }
+}
+
 } // namespace

@@ -70,7 +70,7 @@ void StrictWorld::suspend_pearls(PlayerKey key) {
 
 void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
     if (failed) throw std::logic_error("strict: previous tick failed");
-    if (!gameplay::executable_inputs(inputs, bundle().rules->id))
+    if (!gameplay::executable_inputs(inputs, bundle().rules->id, bundle().id))
         throw std::invalid_argument("strict: unsupported command");
     failed = true;
     if (!pending) begin_tick(changes);
@@ -142,6 +142,10 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                 for (const auto& entry : lv->by_id)
                     if (gameplay::restart_tipped_arrow(*entry.second))
                         lv->store.touch(chunk_of(block_of(entry.second->position)));
+        } else if (const auto* write = std::get_if<contracts::CommandStorage>(&body)) {
+            const auto& update = storage_updates.emplace_back(input.admission, *write, command_store.apply(*write));
+            if (!update.result) result = update.result.error() == gameplay::StorageError::capacity
+                ? std::unexpected(contracts::ErrorCode::capacity_exceeded) : invalid;
         } else if (const auto* bar = std::get_if<contracts::BossMutation>(&body)) {
             const auto& update = boss_updates.emplace_back(input.admission, *bar, bossbars.apply(*bar));
             if (!update.result) result = update.result.error() == gameplay::BossError::capacity
@@ -495,12 +499,19 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
             if (auto& cache = lights[static_cast<std::size_t>(id)])
                 cache->refresh(id, changes, level(id).store, previous.time);
     }
-    for (auto& lv : levels) lv->store.resume(header.time);
+    for (auto id : contracts::level_order) {
+        auto& lv = level(id);
+        lv.store.resume(header.time);
+        auto& updated = reuse[static_cast<std::size_t>(id)].inhabited;
+        lv.prior_inhabited.swap(updated);
+        updated.clear();
+    }
     if (identities) identities->begin(previous);
     appearances.clear();
     records.clear();
     score_updates.clear();
     boss_updates.clear();
+    storage_updates.clear();
     auto& poses = pending.emplace(gameplay::weather_stream(seed, header.time)).poses;
     if (contracts::has_player_rules(bundle().rules->id)) {
         for (auto id : contracts::level_order) {
@@ -517,11 +528,13 @@ CommandPrefix StrictWorld::apply_command_prefix(const std::vector<contracts::Com
     const auto first = pending ? pending->next_root : 0;
     const auto score_offset = pending ? score_updates.size() : 0;
     const auto boss_offset = pending ? boss_updates.size() : 0;
+    const auto storage_offset = pending ? storage_updates.size() : 0;
     const auto offset = pending ? records.size() : 0;
     commands(inputs, changes);
     auto result = capture_command_prefix(header.time, first, std::span(records).subspan(offset), inventories);
     result.scores.assign(score_updates.begin() + score_offset, score_updates.end());
     result.bossbars.assign(boss_updates.begin() + boss_offset, boss_updates.end());
+    result.command_storage.assign(storage_updates.begin() + storage_offset, storage_updates.end());
     failed = false;
     return result;
 }
@@ -588,6 +601,15 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                     habitat.push_back(pos);
             root(Phase::chunks, 3);
             gameplay::animal::natural_groups(*this, overworld_spawn, std::move(habitat));
+        }
+        if (bundle().rules->id == contracts::portal_rules && !lv.players.empty()) {
+            auto& updated = reuse[static_cast<std::size_t>(id)].inhabited;
+            // Both versions use the load ticket, even outside simulation
+            // distance. Only 1.21.8 includes the first outer ring.
+            const auto maximum = bundle().protocol == 772 ? 32 : 31;
+            for (const auto& [pos, levels] : lv.loaded)
+                if (levels.load <= maximum && gameplay::player_near(lv.players, pos) && lv.store.inhabit(pos))
+                    updated.push_back(pos);
         }
         random_ticks();
         block_events();
@@ -657,6 +679,8 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
     if (!score_updates.empty()) header.scores = gameplay::ScoreSnapshot(scoreboard.image());
     if (std::ranges::any_of(boss_updates, [](const auto& write) { return write.result.has_value(); }))
         header.bossbars = gameplay::BossSnapshot(bossbars.image());
+    if (std::ranges::any_of(storage_updates, [](const auto& write) { return write.result.has_value(); }))
+        header.command_storage = gameplay::StorageSnapshot(command_store.image());
     current = snapshot();
     pending.reset();
     failed = false;

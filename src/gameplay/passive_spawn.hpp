@@ -2,8 +2,11 @@
 #pragma once
 #include <circuit/gameplay/context.hpp>
 #include "cow_group.hpp"
+#include <string_view>
 
 namespace circuit::gameplay::animal {
+
+[[nodiscard]] contracts::AnimalVariant climate_variant(std::string_view biome) noexcept;
 
 // Only the four supported plains animals have an active walking profile.
 // Other draws must retain their share of the distribution.

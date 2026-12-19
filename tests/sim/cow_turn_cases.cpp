@@ -6,8 +6,11 @@
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/wool.hpp>
 #include <circuit/runtime/strict.hpp>
+#include <algorithm>
+#include <array>
 
 namespace {
 using namespace circuit::test;
@@ -1666,6 +1669,97 @@ CIRCUIT_TEST("a second landing uses a fresh distance and descending chickens are
     }
 }
 
+SpawnAnimal farm_adult(AnimalSpecies kind, AnimalVariant variant, int mode, double x) {
+    const bool cow = kind == AnimalSpecies::cow;
+    SpawnAnimal body{.species = kind, .position = {x, 64, 5.5}, .controlled_cow = cow && mode == 1,
+                     .mobile_cow = cow && mode == 2, .controlled_livestock = !cow && mode == 1,
+                     .mobile_livestock = !cow && mode == 2, .variant = variant};
+    if (kind == AnimalSpecies::chicken) body.egg_lay_time = 6677;
+    return body;
+}
+
+CIRCUIT_TEST("farm animal variants survive walking and a controlled birth across the column edge") {
+    for (auto kind : {AnimalSpecies::cow, AnimalSpecies::pig, AnimalSpecies::chicken}) {
+        for (int mode : {1, 2}) {
+            Pasture herd("java-1.21.8");
+            herd.step({ticket(2, {}, 1), SetGameRule{"doMobLoot", 0}});
+            std::vector<CommandBody> floor;
+            for (int x = 12; x <= 20; ++x)
+                for (int z = 4; z <= 6; ++z) floor.emplace_back(place({x, 63, z}, blocks::stone()));
+            herd.step(std::move(floor));
+            auto a = farm_adult(kind, AnimalVariant::cold, mode, 15.5);
+            auto b = farm_adult(kind, AnimalVariant::warm, mode, 17.5);
+            a.in_love = b.in_love = 600;
+            auto state = herd.step({a, b});
+            require(state.next_entity_id == 3, "the adults are present");
+            for (int i = 1; i < 57; ++i) state = herd.step();
+            const auto birth = herd.step();
+            const auto& family = birth.level(primary).entities;
+            require(family.size() == 3 && family.at(0).animal().variant == a.variant &&
+                    family.at(1).animal().variant == b.variant && family.at(2).kind == *animal_kind(kind),
+                    "adults retain their appearance and only one child appears");
+            const auto& offspring = family.at(2).animal();
+            require((offspring.variant == a.variant || offspring.variant == b.variant) &&
+                    offspring.timers.age == -24000 && !offspring.hatched &&
+                    offspring.timers.egg_lay_time.has_value() == (kind == AnimalSpecies::chicken),
+                    "inherit the variant independently of species timers");
+            herd.open(state);
+            require(herd.step() == birth, "reload repeats the same draw and identity at birth");
+        }
+    }
+}
+
+CIRCUIT_TEST("farm animal variants select the laid egg in all three adult profiles and preserve a young timer") {
+    for (int mode : {0, 1, 2}) for (auto variant : {AnimalVariant::cold, AnimalVariant::warm, AnimalVariant::temperate}) {
+        Pasture herd("java-1.21.8");
+        herd.step({ticket(2, {}, 1), SetGameRule{"doMobLoot", 0}, SetGameRule{"doEntityDrops", 0}});
+        herd.step({place({15, 63, 5}, blocks::stone())});
+        auto hen = farm_adult(AnimalSpecies::chicken, variant, mode, 15.5);
+        hen.egg_lay_time = 1;
+        auto chick = farm_adult(AnimalSpecies::chicken, variant, 0, 8.5);
+        chick.age = -5;
+        chick.egg_lay_time = 1;
+        const auto laid = herd.step({hen, chick});
+        const auto& actors = laid.level(primary).entities;
+        const auto item = variant == AnimalVariant::cold ? items::blue_egg :
+                          variant == AnimalVariant::warm ? items::brown_egg : items::egg;
+        require(actors.size() == 3 && actors.at(0).animal().variant == variant &&
+                actors.at(1).animal().timers.egg_lay_time == 1 && actors.at(1).animal().timers.age == -4 &&
+                actors.at(2).kind == EntityKind::item && actors.at(2).item().stack.item == item,
+                "adult lays the selected egg and the young timer stays at one");
+        const auto delay = actors.at(0).animal().timers.egg_lay_time.value();
+        require(delay >= 6000 && delay < 12000, "a fresh timer");
+        herd.open(laid);
+        const auto next = herd.step();
+        const auto& adult = next.level(primary).entities.at(0).animal();
+        require(adult.timers.egg_lay_time == delay - 1 && adult.variant == variant, "ordinary renewal after restore");
+    }
+}
+
+CIRCUIT_TEST("a 1.21.4 world rejects a farm animal variant before admitting any part of a batch") {
+    Pasture herd("java-1.21.4");
+    const auto seed = herd.step({ticket(2, {}, 1)});
+    for (const auto& factory : {rt::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+        for (auto kind : {AnimalSpecies::cow, AnimalSpecies::pig, AnimalSpecies::chicken}) {
+            const auto base = farm_adult(kind, AnimalVariant::temperate, 0, 4.5);
+            const auto extra = farm_adult(kind, AnimalVariant::warm, 0, 8.5);
+            auto engine = factory(herd.bundle, 41, {}, &seed);
+            bool rejected{};
+            try { engine->advance({{1, base}, {2, extra}}); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected && engine->dump() == seed && engine->events().empty(),
+                    "no identity, time or event before rejection");
+            engine->advance({{1, base}});
+            auto invalid = engine->dump();
+            invalid.level(primary).entities.at(0).animal().variant = AnimalVariant::cold;
+            rejected = false;
+            try { (void)factory(herd.bundle, 41, {}, &invalid); }
+            catch (const std::invalid_argument&) { rejected = true; }
+            require(rejected, "an incompatible variant cannot enter through restore");
+        }
+    }
+}
+
 CIRCUIT_TEST("natural spawning is unavailable without the fixed plains runtime") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Pasture herd(game);
@@ -2083,4 +2177,135 @@ CIRCUIT_TEST("a cooling adult's wheat route yields to a willing partner without 
                 "mate selection supersedes food steering without a second meal");
     }
 }
+
+CIRCUIT_TEST("natural animal summons select the observed neighboring biome and retain it after recovery") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (int mode = 0; mode < 4; ++mode) {
+        Pasture herd(game);
+        rt::EngineOptions options;
+        const bool generated = mode >= 2;
+        if (!generated) options.flat_biome = "minecraft:desert";
+        // At seed zero, (0,-60,-5) selects quart (-1,-15,-2), across the
+        // western column boundary. Only this one cell is cold.
+        constexpr ChunkPos neighbor{-1, -1};
+        constexpr auto index = 16 + 2 * 4 + 3;
+        if (generated) {
+            const std::array names{std::string("minecraft:plains"), std::string("minecraft:frozen_river")};
+            const auto source = BiomeField::create(herd.bundle, 0, names, [=](ChunkPos at) {
+                BiomeField::Cells cells(24 * 64);
+                if (at == neighbor) cells[index] = 1;
+                return cells;
+            }).value();
+            const std::array materials{std::string("minecraft:stone")};
+            options.terrain = Terrain::create(herd.bundle, 0, materials,
+                [](ChunkPos) { return Terrain::Cells(384 * 256); }, source).value();
+        }
+        const auto open = [&](const WorldDump& state) {
+            herd.strict = rt::strict_engine_factory()(herd.bundle, 0, options, &state);
+            herd.oracle = circuit::oracle::oracle_engine_factory()(herd.bundle, 0, options, &state);
+            require(herd.strict->dump() == herd.oracle->dump(), "identical saved starting palette");
+        };
+        open(herd.strict->dump());
+        herd.step({ticket(2, {}, 1)});
+        auto prior = herd.step({place({0, -61, -5}, blocks::stone())});
+        if (mode == 1 || mode == 3) {
+            auto& columns = prior.level(primary).chunks;
+            const auto found = std::ranges::find(columns, neighbor, &LevelDump::Chunk::pos);
+            require(found != columns.end(), "adjacent column loaded");
+            if (mode == 1) {
+                BiomeField::Cells cells(24 * 64);
+                cells[index] = 1;
+                found->biomes = ColumnBiomes::create(primary, {"minecraft:plains", "minecraft:taiga"}, cells).value();
+            } else {
+                found->biomes = ColumnBiomes::create(primary, {"minecraft:mangrove_swamp"}, {}).value();
+            }
+        }
+        const auto expected = herd.bundle.protocol == 769 ? AnimalVariant::temperate :
+                              mode == 1 || mode == 2 ? AnimalVariant::cold : AnimalVariant::warm;
+        for (auto species : {AnimalSpecies::cow, AnimalSpecies::pig, AnimalSpecies::chicken}) {
+            open(prior);
+            const SpawnAnimal request{.species = species, .position = {.5, -60, -4.5}, .natural = true};
+            auto arrived = herd.step({request});
+            require(arrived.level(primary).entities.size() == 1, "one accepted natural animal");
+            const auto& body = arrived.level(primary).entities.front();
+            const auto& p = body.animal();
+            const auto timer = p.timers.egg_lay_time;
+            require(animal_species(body.kind) == species && p.variant == expected &&
+                    !p.no_gravity && !p.timers.no_ai && !p.timers.age && !p.timers.in_love &&
+                    (species == AnimalSpecies::chicken ? timer && *timer >= 5999 && *timer < 12000 : !timer),
+                    "the adult inherits its environment with a fresh chicken timer only when needed");
+            open(prior);
+            require(herd.step({request}) == arrived, "replaying the same command also reproduces the timer");
+            const auto next = herd.step();
+            open(arrived);
+            require(herd.step() == next && next.level(primary).entities.front().animal().variant == expected,
+                    "recovery retains the resolved variant without another random draw");
+            open(prior);
+            auto explicit_input = request;
+            explicit_input.natural = false;
+            explicit_input.mobile_cow = species == AnimalSpecies::cow;
+            explicit_input.mobile_livestock = !explicit_input.mobile_cow;
+            if (species == AnimalSpecies::chicken) explicit_input.egg_lay_time = 7711;
+            const auto legacy = herd.step({explicit_input});
+            require(legacy.level(primary).entities.size() == 1 &&
+                    legacy.level(primary).entities.front().animal().variant == AnimalVariant::temperate,
+                    "an explicit compound still defaults to temperate");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal movement effects expire before steering while a held meal remains visible") {
+    constexpr PlayerKey who{18, 4};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture herd(game);
+        herd.step({ticket(2, {}, 1)});
+        std::vector<CommandBody> setup;
+        for (int x = 11; x <= 21; ++x) for (int z = 4; z <= 6; ++z)
+            setup.emplace_back(place({x, 63, z}, blocks::stone()));
+        setup.emplace_back(PlayerPresence{who, {19.5, 64, 5.5}});
+        setup.emplace_back(PlayerMode{who, 0});
+        setup.emplace_back(SetPlayerSlot{who, hotbar_first, {items::wheat, 1}});
+        herd.step(std::move(setup));
+        auto adult = walking_cow(12.5);
+        adult.in_love = 0;
+        auto state = herd.step({adult});
+        for (int t = 0; t < 8 && !state.level(primary).entities.front().animal().food_follow.active; ++t)
+            state = herd.step();
+        auto& cow = state.level(primary).entities.front();
+        require(cow.animal().food_follow.active && cow.velocity.x > .003, "established approach");
+        require(cow.set_splash_effects({{0, {{0, 2}}}}), "two turns of speed");
+        for (int t = 0; t < 3; ++t) {
+            herd.open(state);
+            const auto before = state.level(primary).entities.front();
+            state = herd.step();
+            const auto& body = state.level(primary).entities.front();
+            const bool old = herd.bundle.protocol == 769;
+            const double impulse = t == 0 ? (old ? .0882000123739246 : .0900000071525575)
+                                           : (old ? .0612500011920929 : .0625);
+            require(body.animal_effects().empty() == (t > 0) &&
+                    std::abs(body.position.x - before.position.x - before.velocity.x - impulse) < 2e-14,
+                    "expiry precedes the input for this turn");
+        }
+    }
+}
+
+CIRCUIT_TEST("animal movement effects raise safe landing distance after an airborne checkpoint") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::cow, EntityKind::sheep, EntityKind::pig}) {
+        for (int height : {4, 5, 8}) for (int boost : {1, 3}) {
+            Pasture herd(game);
+            auto state = ledge(herd, kind, height, true, false);
+            require(state.level(primary).entities.front().set_splash_effects({{7, {{boost - 1, 80}}}}),
+                    "jump boost on a healthy walking body");
+            herd.open(state);
+            for (int t = 1; t <= 18; ++t) {
+                state = herd.step();
+                if (t == 7) herd.open(state);
+            }
+            const auto& body = state.level(primary).entities.front();
+            require(body.on_ground && body.position.y == 64 &&
+                    body.animal().injury.damage == std::max(0, height - 3 - boost),
+                    "each level forgives one additional block of descent");
+        }
+    }
+}
+
 } // namespace

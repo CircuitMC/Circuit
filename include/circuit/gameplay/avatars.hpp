@@ -14,6 +14,7 @@ class AvatarPoses {
 public:
     void sample(RuleContext&, contracts::PlayerKey, contracts::Vec3 feet, bool spectator);
     void reset_pose(contracts::PlayerKey);
+    void moved(contracts::PlayerKey, player::TickState::Movement);
     void forget(contracts::PlayerKey key) { poses_.erase(key); }
     void guard(contracts::PlayerKey key, std::uint8_t slot) { poses_[key].guard = slot; }
     void sneak(contracts::PlayerKey key, bool held = true) {

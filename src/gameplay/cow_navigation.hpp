@@ -2,6 +2,7 @@
 #pragma once
 #include "cow_pairing.hpp"
 #include "ground_path.hpp"
+#include <circuit/gameplay/animal_motion.hpp>
 #include <expected>
 #include <optional>
 #include <span>
@@ -28,6 +29,7 @@ struct CowMotion {
     // Only the current waypoint is retained across calls. Reset it on a
     // target change or when a new approach starts.
     std::optional<contracts::BlockPos> waypoint{};
+    AnimalMotionEffects effects{};
     bool operator==(const CowMotion&) const = default;
 };
 
@@ -45,10 +47,10 @@ coast_cow(const GroundView&, CowMotion, contracts::AnimalSpecies species = contr
 walk_toward_cow(const GroundView&, CowMotion, const CowHeading&, WalkingInput, bool follow = true,
                 contracts::AnimalSpecies species = contracts::AnimalSpecies::cow);
 
-// Measured grass steps for adult wheat followers. Level ground
-// remains the only supported food route for other species.
+// All four adult followers can take a one-block dry step.
 [[nodiscard]] constexpr int food_step_height(contracts::AnimalSpecies species) noexcept {
-    return species == contracts::AnimalSpecies::cow || species == contracts::AnimalSpecies::sheep ? 1 : 0;
+    using enum contracts::AnimalSpecies;
+    return species == cow || species == sheep || species == pig || species == chicken ? 1 : 0;
 }
 
 // The route must reach a loaded standing cell. A removed player's last

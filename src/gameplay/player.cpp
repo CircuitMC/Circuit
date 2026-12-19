@@ -2,6 +2,8 @@
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "internal.hpp"
+#include "cauldron_contact.hpp"
+#include <circuit/contracts/cauldron_contact.hpp>
 #include "player_internal.hpp"
 #include "fall.hpp"
 #include <circuit/gameplay/food.hpp>
@@ -111,7 +113,7 @@ bool blocked(RuleContext& ctx, const PlayerAvatar& p, Vec3 to, Vec3 delta, std::
 }
 
 struct Contact {
-    bool water{}, submerged{}, lava{}, cactus{}, bush{}, grown{}, snow{};
+    bool water{}, submerged{}, lava{}, cactus{}, bush{}, grown{}, snow{}, cauldron{};
     int fire{};
 };
 
@@ -124,10 +126,17 @@ bool eyes_in_water(RuleContext& ctx, Vec3 feet, std::int32_t pose) {
 
 Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
     Contact out;
-    cells(body(feet, pose).deflate(1e-5), [&](BlockPos cell) {
+    const auto inset = body(feet, pose).deflate(1e-5);
+    // Preserve the exact rim boundary for the cauldron test. Adding
+    // the inset to -59.00001 would round the feet into the next cell.
+    auto bounds = inset;
+    if (newer(ctx)) bounds.min_y = feet.y;
+    cells(bounds, [&](BlockPos cell) {
         const auto s = read(ctx, cell);
         if (s.is_air()) return;
         const auto name = name_of(s);
+        if (name.ends_with("_cauldron")) out.cauldron = true;
+        if (cell.y + 1. <= inset.min_y) return;
         if (name == "fire") out.fire = std::max(out.fire, 1);
         if (name == "soul_fire") out.fire = 2;
         if (name == "powder_snow") out.snow = true;
@@ -203,9 +212,11 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
     living::Defense out{p.game_mode, rule.empty() || ctx.game_rule(rule) != 0};
     const auto* data = ctx.data();
     if (!out.enabled || !data) return out;
-    const auto type = damage_type(harm);
+    const bool splash = direct && harm == Harm::magic;
+    const auto type = splash ? "minecraft:indirect_magic" : damage_type(harm);
     enchantments::DamageContext source{type};
     if (harm == Harm::arrow) source = {type, false, "minecraft:player", "minecraft:player", "minecraft:arrow"};
+    else if (splash) source = {type, false, "minecraft:player", "minecraft:player", "minecraft:potion"};
     else if (direct) source = {type, true, "minecraft:player", "minecraft:player", "minecraft:player"};
     const bool bypass = std::ranges::binary_search(data->damage_bypassing_enchantments, type);
     enchanted(data, inv, p, [&](std::size_t, const enchantments::Effects& e, std::int32_t level) {
@@ -379,7 +390,42 @@ bool exposed_to_rain(RuleContext& ctx, Vec3 feet, std::int32_t pose) {
     return true;
 }
 
-void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool raining) {
+void vessel(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool creative,
+            const std::optional<Vec3>& previous) {
+    using namespace contracts::cauldron_event;
+    auto& life = p.living;
+    // The liquid and wall boundary uses the entity dimensions widened
+    // from floats. In particular, x=.425 barely overlaps the near rim.
+    const auto height = static_cast<float>(body({}, pose.id()).max_y);
+    const auto shape = physics::box_at(p.position, .6f, height);
+    const auto contact = detail::cauldron_contact(ctx, shape, life.fire_ticks > 0, true, previous);
+    const auto record = [&](Action action) {
+        ctx.record(contracts::TraceKind::cauldron_contact, contracts::block_of(p.position), inv.player.hi, inv.player.lo,
+                   payload(action, p.position));
+    };
+    if (contact.extinguished) {
+        life.fire_ticks = damage::not_burning;
+        record(Action::player_extinguished);
+    }
+    if (creative) {
+        life.fire_ticks = contact.in_lava ? 1 : damage::not_burning;
+    } else if (contact.in_lava) {
+        // Heat acts as block contact. It does not make the player swim,
+        // halve their fall distance or suppress periodic fire damage.
+        const auto result = hit(ctx, inv, p, Harm::lava, 4);
+        // A due fire pulse may already own the hurt animation. The
+        // additional damage still sounds, even inside the hurt window.
+        if (result.applied && !result.fresh && !result.lethal)
+            ctx.record(contracts::TraceKind::player_hurt, contracts::block_of(p.position),
+                       inv.player.hi, inv.player.lo, static_cast<unsigned>(Harm::lava));
+        if (result.applied) record(Action::player_lava);
+        if (!life.dead)
+            life.fire_ticks = std::min(32767, damage::touch_lava(life.fire_ticks, bonus(ctx, inv, p, Attribute::burning_time)));
+    }
+}
+
+void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose pose, bool raining,
+                 const std::optional<Vec3>& previous) {
     auto& s = p.living;
     const auto c = contact(ctx, p.position, pose.id());
     const auto burn = [&] {
@@ -388,6 +434,8 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
         if (b.hurts && !c.lava) hit(ctx, inv, p, Harm::on_fire, 1);
     };
     const auto blocks = [&] {
+        if (s.dead) return;
+        if (c.cauldron) vessel(ctx, inv, p, pose, false, previous);
         if (s.dead) return;
         if (c.fire) {
             const auto time = bonus(ctx, inv, p, Attribute::burning_time);
@@ -543,9 +591,14 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
     auto& s = p.living;
     if (s.dead) return;
     living::begin_tick(s);
-    if (survival_like(p.game_mode)) environment(ctx, inv, p, input.pose, raining);
+    std::optional<Vec3> previous;
+    if (input.movement && input.movement->level == ctx.dimension() && input.movement->to == p.position)
+        previous = input.movement->from;
+    if (survival_like(p.game_mode)) environment(ctx, inv, p, input.pose, raining, previous);
     else {
-        s.fire_ticks = damage::not_burning;
+        if (p.game_mode == 1 && ctx.bundle().rules->id == contracts::portal_rules)
+            vessel(ctx, inv, p, input.pose, true, previous);
+        else s.fire_ticks = damage::not_burning;
         s.air = damage::breathe(s.air, false).air;
         s.frozen_ticks = damage::frost(s.frozen_ticks, false);
         if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);

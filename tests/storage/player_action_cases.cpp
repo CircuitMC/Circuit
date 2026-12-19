@@ -1326,7 +1326,7 @@ CIRCUIT_TEST("a world default mode is global and independent of player modes acr
         w.step({PlayerPresence{who, {8.5, 1, 3.5}}, PlayerMode{who, 2, true}, SetDefaultGameMode{3}, SetDefaultGameMode{1}});
         const auto both = storage::encode_checkpoint(w.saved);
         require(w.server->globals().default_game_mode == 1 && w.server->player(who)->avatar->game_mode == 2 &&
-                both.at(11) == std::byte{89} && both.at(15) == std::byte{88}, "last command wins without touching an avatar");
+                both.at(11) == std::byte{113} && both.at(15) == std::byte{89} && both.at(19) == std::byte{88}, "last command wins without touching an avatar");
         w.recover();
         w.step({SetDefaultGameMode{2}});
         w.recover();
@@ -1413,7 +1413,9 @@ CIRCUIT_TEST("a released bow consumes the live arrow and wear once and preserves
         require(full.arrow().shot && full.arrow().shot->critical && !full.arrow().shot->creative_only &&
                 full.velocity.z > 2.94 && full.velocity.z < 3.06 && std::abs(full.position.y - 2.17) < 1e-6 &&
                 slot(hand).damage == 2 && slot(other).empty() && slot(9) == arrows, "adventure uses the crouched eye and last arrow");
-        require(storage::encode_checkpoint(w.saved).at(11) == std::byte{90}, "arrow header wraps the adventure player");
+        const auto arrow_header = storage::encode_checkpoint(w.saved);
+        require(arrow_header.at(11) == std::byte{113} && arrow_header.at(15) == std::byte{90} &&
+                arrow_header.at(19) == std::byte{88}, "inhabited time, arrow and adventure player");
         w.step({SetPlayerSlot{who, hand, {items::bow, 1, 383}}, release(65535), release(20)});
         const auto broken = of_kind(w.server->events(), TraceKind::player_bow_broken);
         require(broken.size() == 1 && broken[0].a == who.hi && broken[0].b == who.lo && broken[0].c == hand &&
@@ -1771,6 +1773,93 @@ std::vector<AnimalStrike> animal_results(const Actions& w) {
     return result;
 }
 
+void pearl_target(Actions& w, ItemStack held = {}, bool loot = true) {
+    constexpr Vec3 origin{8.5, 1, 3.5};
+    w.step({SetDifficulty{2}, SetGameRule{"doMobLoot", loot ? 1 : 0}, PlayerPresence{who, origin},
+            PlayerMode{who, 1}, SetPlayerSlot{who, 36, {items::ender_pearl, 1}}, place({8, 2, 8}, blocks::stone())});
+    w.step({PlayerPearl{who, 36, 0, 0, 34}});
+    w.step({SetPlayerSlot{who, 36, held}});
+    for (int i = 0; i < 4 && w.server->entity(ow, {1}); ++i) w.step();
+    const auto e = w.server->entity(ow, {2}).value();
+    require(e.kind == EntityKind::endermite && e.position == origin && e.endermite().health == 8, "live pearl target");
+}
+
+std::vector<AnimalStrike> endermite_results(const Actions& w) {
+    const auto& events = w.server->events();
+    std::vector<AnimalStrike> result;
+    for (std::size_t i = 0; i < events.size(); ++i) {
+        if (events[i].kind != TraceKind::endermite_hurt) continue;
+        require(i && i + 1 < events.size() && events[i - 1].kind == TraceKind::player_attack &&
+                events[i - 1].a == who.hi && events[i - 1].b == who.lo && events[i - 1].c != 0,
+                "the command and its result stay adjacent");
+        result.push_back(endermite_strike_data(events[i], events[i + 1]).value());
+        const bool moves = i + 2 < events.size() && events[i + 2].kind == TraceKind::animal_strike_motion;
+        require(moves == bool(result.back().flags & strike::hit), "one motion per applied hit");
+    }
+    return result;
+}
+
+CIRCUIT_TEST("an endermite protects the actual melee amount through journal recovery and a stronger blow") {
+    constexpr PlayerAttackAnimal weak{who, {2}, 0}, full{who, {2}, 30};
+    constexpr Vec3 from{8.5, 1, 1.5};
+    const ItemStack sword{items::by_name("minecraft:iron_sword").value(), 1};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool armed : {false, true}) {
+        Actions w(game, {}, portal_rules);
+        pearl_target(w, armed ? sword : ItemStack{});
+        w.step({PlayerPresence{who, from}, PlayerMode{who, 0}, weak, weak});
+        const auto hits = endermite_results(w);
+        const auto expected = armed ? 6.f : 1.f;
+        const auto first = w.server->entity(ow, {2}).value();
+        const auto motion = of_kind(w.server->events(), TraceKind::animal_strike_motion);
+        require(hits.size() == 2 && hits[0].target == first.id && hits[0].before == 8 &&
+                hits[0].after < 8 && hits[0].after > 8 - expected && hits[1].after == hits[0].after &&
+                (hits[0].flags & strike::fresh) && !(hits[1].flags & strike::hit) &&
+                first.endermite().hurt_time == 9 && first.endermite().activity.last_hit > 0 &&
+                motion.size() == 1 && bits_double(motion[0].c) == .4f &&
+                w.server->player(who)->slots[36].damage == (armed ? 1 : 0), "one impulse and one wear");
+        w.recover();
+        w.step({full});
+        const auto again = endermite_results(w).at(0);
+        const auto body = w.server->entity(ow, {2}).value();
+        require(!(again.flags & strike::fresh) && (again.flags & strike::hit) && again.before == hits[0].after &&
+                again.after == again.before - (expected - first.endermite().activity.last_hit) &&
+                body.endermite().hurt_time == 8 && body.endermite().activity.last_hit == expected,
+                "the stronger amount takes effect without restarting the clock");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("a fatal endermite strike gives one three-point orb and a single delayed removal") {
+    constexpr PlayerAttackAnimal hit{who, {2}, 30};
+    constexpr Vec3 from{8.5, 1, 1.5};
+    const ItemStack axe{items::by_name("minecraft:iron_axe").value(), 1};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool loot : {false, true}) {
+        Actions w(game, {}, portal_rules);
+        pearl_target(w, axe, loot);
+        w.step({PlayerPresence{who, from}, PlayerMode{who, 0}, hit, hit});
+        const auto first = endermite_results(w);
+        const auto e = w.server->entity(ow, {2}).value();
+        const auto orb = w.server->appearance(ow, {3});
+        require(first.size() == 1 && (first[0].flags & strike::killed) && first[0].after == 0 &&
+                e.endermite().death_time == 1 && of_kind(w.server->events(), TraceKind::command_rejected).size() == 1,
+                "a corpse cannot be struck a second time");
+        require(bool(orb) == loot && (!orb || (orb->kind == EntityKind::experience_orb &&
+                orb->position == first[0].feet && orb->orb().experience == 3 && orb->orb().orbs == 1)),
+                "experience is awarded at the exact feet when enabled");
+        w.recover();
+        for (int i = 2; i <= 19; ++i) w.step();
+        require(w.server->entity(ow, {2})->endermite().death_time == 19, "last death turn");
+        w.recover();
+        w.step();
+        const auto gone = of_kind(w.server->events(), TraceKind::entity_removed);
+        require(!w.server->entity(ow, {2}) && std::ranges::count_if(gone, [](const auto& r) {
+            return r.a == 2 && r.b == static_cast<unsigned>(RemovalReason::hurt) &&
+                   r.c == static_cast<unsigned>(EntityKind::endermite);
+        }) == 1, "only the twentieth turn retires the body");
+        w.recover();
+    }
+}
+
 CIRCUIT_TEST("animal melee retains the target, hit window and exact contact point through recovery") {
     constexpr Vec3 feet{8.5, 1, 4.5}, target{8.5, 1, 6.5};
     constexpr PlayerAttackAnimal punch{who, {1}, 30};
@@ -2084,15 +2173,17 @@ CIRCUIT_TEST("a thrown egg recovers in flight then hatches and accepts seeds wit
         w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, {item, 2}},
                 SetPlayerSlot{who, 45, {items::wheat_seeds, 2}}, command({11, 2, 3}, blocks::stone())});
         w.step({PlayerEgg{who, 36, -90, 0, 14}});
+        const auto flight = storage::encode_checkpoint(w.saved);
         require(w.server->player(who)->slots[36] == ItemStack{item, 1} &&
                 w.saved.state.level(ow).entities.at(0).kind == EntityKind::egg &&
-                storage::encode_checkpoint(w.saved).at(11) == std::byte{101}, "durable projectile before impact");
+                flight.at(11) == std::byte{113} && flight.at(15) == std::byte{101}, "durable projectile before impact");
         w.recover();
         for (int i = 0; i < 3 && w.saved.state.level(ow).entities.at(0).kind == EntityKind::egg; ++i) w.step();
         const auto newborn = w.saved.state.level(ow).entities.at(0);
+        const auto hatch = storage::encode_checkpoint(w.saved);
         require(newborn.id.value == 2 && newborn.kind == EntityKind::chicken && newborn.animal().hatched &&
                 newborn.animal().variant == variant && newborn.animal().timers.age == -24000 &&
-                w.saved.state.next_entity_id == 3 && storage::encode_checkpoint(w.saved).at(11) == std::byte{102},
+                w.saved.state.next_entity_id == 3 && hatch.at(11) == std::byte{113} && hatch.at(15) == std::byte{102},
                 "the egg becomes one fresh baby with its own identifier");
         w.recover();
         w.step({PlayerUseAnimal{who, newborn.id, 1, true}});
@@ -2123,7 +2214,7 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
             w.step({use}, host);
             const auto before = storage::encode_checkpoint(w.saved);
             require(w.saved.state.level(host).entities.at(0).kind == EntityKind::egg &&
-                    before.at(11) == std::byte{103} && before.at(15) == std::byte{101} &&
+                    before.at(11) == std::byte{113} && before.at(15) == std::byte{103} && before.at(19) == std::byte{101} &&
                     w.server->player(who)->slots[36] == ItemStack{item, 1}, "one local flight and one debit");
             w.recover();
             for (int i = 0; i < 3 && w.saved.state.level(host).entities.at(0).kind == EntityKind::egg; ++i) w.step();
@@ -2131,7 +2222,7 @@ CIRCUIT_TEST("eggs hatch in the thrower's level across two restarts and keep con
             const auto after = storage::encode_checkpoint(w.saved);
             require(chick.kind == EntityKind::chicken && chick.id.value == 2 && chick.animal().hatched &&
                     chick.animal().variant == variant && chick.animal().timers.age == -24000 &&
-                    after.at(11) == std::byte{103} && after.at(15) == std::byte{102} &&
+                    after.at(11) == std::byte{113} && after.at(15) == std::byte{103} && after.at(19) == std::byte{102} &&
                     w.saved.state.level(ow).entities.empty(), "one hatch in the correct dimension");
             w.recover();
             const PlayerUseAnimal feed{who, chick.id, 1, true};
@@ -2255,6 +2346,32 @@ CIRCUIT_TEST("a pearl retains the hand, heading and identity through flight, arr
     }
 }
 
+CIRCUIT_TEST("a recovered pearl continues its own stream into the endermite birth and first turn") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Actions w(version, {}, portal_rules);
+        w.step({SetDifficulty{2}, PlayerPresence{who, feet}, PlayerMode{who, 1},
+                SetPlayerSlot{who, 36, {items::ender_pearl, 1}}, place({8, 2, 8}, blocks::stone())});
+        w.step({PlayerPearl{who, 36, 0, 0, 34}});
+        const auto shot = w.server->entity(ow, {1}).value();
+        require(shot.kind == EntityKind::ender_pearl && shot.own_random == 208476670200346ULL,
+                "recorded spread and throw pitch");
+        w.recover();
+        for (int i = 0; i < 5 && w.server->entity(ow, {1}); ++i) w.step();
+        const auto child = w.server->entity(ow, {2}).value();
+        require(!w.server->entity(ow, {1}) && child.kind == EntityKind::endermite &&
+                child.seeded && child.own_random == 178893454446436ULL && child.uuid != shot.uuid &&
+                child.position == feet && !child.endermite().lifetime &&
+                std::abs(child.endermite().head_yaw - 3.9933235f) < .000001f, "two draws after launch");
+        w.recover();
+        w.step();
+        const auto next = w.server->entity(ow, {2}).value();
+        require(next.uuid == child.uuid && next.endermite().lifetime == 1 && next.own_random == child.own_random,
+                "a restored birth is not drawn twice");
+        w.recover();
+    }
+}
+
 CIRCUIT_TEST("creative pearls copy exactly one component-bearing item and respect stale hand and mode checks") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Actions w(version, {}, portal_rules);
@@ -2276,6 +2393,89 @@ CIRCUIT_TEST("creative pearls copy exactly one component-bearing item and respec
         require(w.saved.state.next_entity_id == 2 && of_kind(w.server->events(), TraceKind::pearl_throw_sound).empty() &&
                 of_kind(w.server->events(), TraceKind::command_rejected).size() == 2,
                 "hand replacement and spectator mode suppress all effects");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("splash potion flight keeps one stack through restart and applies only once at the ground") {
+    constexpr Vec3 feet{8.5, 1, 3.5};
+    constexpr std::uint32_t argb = 0xff4c2e87;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (std::uint8_t slot : {36, 45}) {
+        auto data = std::make_shared<GameData>();
+        data->splash_effects_of = [](const ItemStack& stack) -> std::optional<GameData::SplashEffects> {
+            if (stack.item != items::splash_potion) return {};
+            return GameData::SplashEffects{{{6, {0, 1}}, {0, {0, 3600}}, {1, {0, 20}}}, argb, false, true};
+        };
+        Actions w(version, data, portal_rules);
+        const auto patch = slot == 36 ? ComponentPatch{} :
+            ComponentPatch::make(w.bundle.protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+        const ItemStack stack{items::splash_potion, 1, 0, patch};
+        const auto other = static_cast<std::uint8_t>(slot == 36 ? 45 : 36);
+        const PlayerSplash use{who, slot, 0, 90, 9190};
+        w.step({PlayerPresence{who, feet}, PlayerMode{who, 0}, SetPlayerSlot{who, slot, stack},
+                SetPlayerSlot{who, other, stack}, place({8, 0, 3}, blocks::stone())});
+        w.step({use, use});
+        const auto first = w.server->appearance(ow, {1}).value();
+        const auto& thrown = first.splash().thrown;
+        require(first.kind == EntityKind::splash && thrown && thrown->owner == who && thrown->projectile == stack &&
+                first.position.y == feet.y + static_cast<double>(1.62f) - 0.1f &&
+                std::abs(first.velocity.y + .5) < .01 && std::abs(first.velocity.x) < .01 &&
+                std::abs(first.velocity.z) < .01, "downward throw from the eye");
+        const auto events = w.server->events();
+        const auto sound = std::ranges::find(events, TraceKind::splash_throw_sound, &TraceRecord::kind);
+        require(sound != events.end() && events.end() - sound >= 5 && sound->a == 1 &&
+                sound[1].kind == TraceKind::entity_spawned && sound[2].kind == TraceKind::entity_spawn_position &&
+                sound[3].kind == TraceKind::entity_spawn_velocity && sound[4].kind == TraceKind::player_slot_changed &&
+                of_kind(events, TraceKind::command_rejected).size() == 1 && w.server->player(who)->slots[slot].empty() &&
+                w.server->player(who)->slots[other] == stack, "only the first survival throw spends a bottle");
+        w.recover();
+        for (int n = 0; n < 6 && w.server->entity(ow, {1}); ++n) w.step();
+        const auto hits = of_kind(w.server->events(), TraceKind::splash_hit);
+        const auto sources = of_kind(w.server->events(), TraceKind::player_splash_source);
+        const auto updates = of_kind(w.server->events(), TraceKind::player_splash_effect);
+        require(updates.size() == 1 && updates[0].a == who.hi && updates[0].b == who.lo, "one visible effect");
+        const splash_effect::level applied{updates[0].c};
+        require(applied.id() == 0 && applied.amplifier() == 0 && applied.added() && !applied.ambient() &&
+                applied.particles() && applied.icon() && applied.duration() > 3500 && applied.duration() <= 3600,
+                "snapshot the actual level before a later countdown");
+        const auto inventory = w.server->player(who).value();
+        const auto& avatar = *inventory.avatar;
+        require(!w.server->entity(ow, {1}) && hits.size() == 1 && hits[0].a == 1 && hits[0].b == 2007 &&
+                hits[0].c == argb && sources.size() == 1 && sources[0].a == who.hi && sources[0].b == who.lo &&
+                sources[0].c == 1 && avatar.living.health == 14 && avatar.living.effects.size() == 1 &&
+                avatar.living.effects.front().id == 0 && avatar.living.effects.front().levels.front().duration > 3500,
+                "one direct magic hit, speed, no twenty-tick slowness");
+        w.recover();
+        w.step();
+        require(of_kind(w.server->events(), TraceKind::splash_hit).empty() &&
+                of_kind(w.server->events(), TraceKind::player_splash_source).empty() &&
+                w.server->player(who)->avatar->living.health == 14, "no duplicate impact after recovery");
+        w.recover();
+    }
+}
+
+CIRCUIT_TEST("splash potion launch validates the held item and decoded contents before allocating an ID") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto data = std::make_shared<GameData>();
+        data->splash_effects_of = [](const ItemStack& stack) -> std::optional<GameData::SplashEffects> {
+            if (!stack.components.empty()) return {};
+            return GameData::SplashEffects{};
+        };
+        Actions w(version, data, portal_rules);
+        const auto patch = ComponentPatch::make(w.bundle.protocol, {{0, {std::byte{10}, std::byte{0}}}}, {}, {});
+        const ItemStack plain{items::splash_potion, 1};
+        const ItemStack bad{items::splash_potion, 1, 0, patch};
+        const PlayerSplash use{who, 36, -90, 0, 87};
+        w.step({PlayerPresence{who, {7.5, 1, 3.5}}, PlayerMode{who, 1}, SetPlayerSlot{who, 36, bad},
+                SetPlayerSlot{who, 37, plain}});
+        w.step({PlayerSplash{who, 37, 90, 0, 7}, use, SetPlayerSlot{who, 36, {items::potion, 1}}, use});
+        require(w.saved.state.next_entity_id == 1 && of_kind(w.server->events(), TraceKind::splash_throw_sound).empty() &&
+                of_kind(w.server->events(), TraceKind::command_rejected).size() == 3, "rejected without effects");
+        w.step({SetPlayerSlot{who, 36, plain}, use, use});
+        require(w.saved.state.next_entity_id == 3 && w.server->player(who)->slots[36] == plain &&
+                of_kind(w.server->events(), TraceKind::splash_throw_sound).size() == 2 &&
+                w.server->appearance(ow, {2})->splash().thrown->projectile == plain,
+                "creative throws keep the original and launch separate stacks");
         w.recover();
     }
 }
