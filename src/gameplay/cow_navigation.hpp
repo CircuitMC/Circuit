@@ -30,6 +30,7 @@ struct CowMotion {
     // target change or when a new approach starts.
     std::optional<contracts::BlockPos> waypoint{};
     AnimalMotionEffects effects{};
+    bool no_gravity{};
     bool operator==(const CowMotion&) const = default;
 };
 
@@ -41,7 +42,7 @@ struct CowMotion {
 [[nodiscard]] std::expected<CowMotion, NavigationError>
 coast_cow(const GroundView&, CowMotion, contracts::AnimalSpecies species = contracts::AnimalSpecies::cow);
 
-// One gravity-enabled approach step on ordinary stone. The caller supplies
+// One approach step on ordinary stone. The caller supplies
 // the sensor result for this turn. No timer, courtship or world is changed.
 [[nodiscard]] std::expected<CowMotion, NavigationError>
 walk_toward_cow(const GroundView&, CowMotion, const CowHeading&, WalkingInput, bool follow = true,

@@ -22,7 +22,7 @@ bool valid_inventory(const PlayerInventory& p) {
     using namespace gameplay;
     const auto stack = [](const contracts::ItemStack& item) {
         if (!item.item) return !item.count && !item.damage && item.components.empty();
-        return items::valid(item.item) && item.count && item.count <= items::max_stack(item) && item.damage <= items::max_damage(item);
+        return items::valid(item.item) && item.count && item.count <= items::max_stack(item) && items::valid_damage(item);
     };
     const auto slots = [&](const auto& list) { return std::ranges::all_of(list, stack); };
     return stack(p.cursor) && slots(p.slots) && slots(p.table) && slots(p.cutter) && slots(p.smith) &&
@@ -253,7 +253,9 @@ void StrictWorld::restore(const WorldDump& state) {
         for (const auto& e : l.entities) {
             validate_entity(e, shape, state);
             if (!e.supports_animal_variant(bundle()) || !e.supports_animal_attacker(bundle()) ||
-                !e.supports_animal_effect_profile(bundle()) || !e.supports_egg(bundle()) ||
+                !e.supports_animal_effect_profile(bundle()) || !e.supports_animal_traits(bundle()) ||
+                !e.supports_animal_name(bundle()) ||
+                !e.supports_egg(bundle()) ||
                 (e.kind == gameplay::EntityKind::egg && (!e.seeded || e.last_tick > state.time)))
                 invalid("invalid player egg");
             if (!e.supports_endermite(bundle()) ||

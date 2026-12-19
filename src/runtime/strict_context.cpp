@@ -138,7 +138,7 @@ std::optional<contracts::Generation> StrictWorld::chunk_generation(ChunkPos chun
 }
 
 bool StrictLevel::pending(TickList list, BlockPos pos, BlockType type, std::uint32_t target) const {
-    if (list != TickList::block || type != BlockType::other) return scheduled.contains({list, pos, type, 0});
+    if (list == TickList::block && type != BlockType::other) return scheduled.contains({list, pos, type, 0});
     // A historical key has no recorded species. It occupies this position
     // until drained. Never infer its original block from the current state.
     const auto first = scheduled.lower_bound({list, pos, type, 0});
@@ -148,13 +148,21 @@ bool StrictLevel::pending(TickList list, BlockPos pos, BlockType type, std::uint
     return !target || !id || id == target || (id < target && scheduled.contains({list, pos, type, target}));
 }
 
-std::uint32_t StrictWorld::tick_target(TickList list, BlockPos pos, BlockType type) {
-    if (list != TickList::block || type != BlockType::other || bundle().rules->id != contracts::portal_rules) return 0;
-    return gameplay::registry_tick_target(block(pos));
+std::uint32_t StrictWorld::tick_target(TickList list, BlockPos pos, BlockType& type) {
+    if (bundle().rules->id != contracts::portal_rules) return 0;
+    if (list == TickList::fluid && identities) {
+        const auto key = gameplay::fluid_ticks::target(block(pos));
+        if (key) type = gameplay::fluid_ticks::is_water(key) ? BlockType::water : BlockType::other;
+        return key;
+    }
+    return list == TickList::block && type == BlockType::other ? gameplay::registry_tick_target(block(pos)) : 0;
 }
 
 bool StrictWorld::has_tick(TickList list, BlockPos pos, BlockType type) {
-    return active().pending(list, pos, type, tick_target(list, pos, type)) ||
+    const auto original = type;
+    const auto target = tick_target(list, pos, type);
+    return (type != original && active().scheduled.contains({list, pos, original, 0})) ||
+           active().pending(list, pos, type, target) ||
            (list == TickList::block && active().drained.contains({pos, type}));
 }
 

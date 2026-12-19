@@ -49,6 +49,7 @@ std::string_view kind_name(TraceKind kind) {
     case TraceKind::endermite_attack: return "endermite_attack";
     case TraceKind::endermite_projectile_hurt: return "endermite_projectile_hurt";
     case TraceKind::tool_use: return "tool_use";
+    case TraceKind::cake_use: return "cake_use";
     case TraceKind::vessel_use: return "vessel_use";
     case TraceKind::container_use: return "container_use";
     case TraceKind::cauldron_contact: return "cauldron_contact";
@@ -81,6 +82,8 @@ std::string_view kind_name(TraceKind kind) {
     case TraceKind::animal_arrow_hurt: return "animal_arrow_hurt";
     case TraceKind::animal_arrow_burn: return "animal_arrow_burn";
     case TraceKind::animal_lava_hurt: return "animal_lava_hurt";
+    case TraceKind::animal_environment_hurt: return "animal_environment_hurt";
+    case TraceKind::creature_drown: return "creature_drown";
     case TraceKind::animal_magic_hurt: return "animal_magic_hurt";
     case TraceKind::animal_arrow_sound: return "animal_arrow_sound";
     case TraceKind::player_give: return "player_give";

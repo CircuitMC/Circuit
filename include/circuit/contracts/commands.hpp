@@ -482,6 +482,9 @@ struct ConsumeItem {
     // Tag 57 resolves the held item's components during consumption. Tag
     // 42 retains separate follow-up effect commands in existing histories.
     bool with_components{};
+    // Tag 100 resolves food, consumable and use_remainder together. It
+    // also applies any supported potion, stew or bottle effects once.
+    bool resolved{};
     bool operator==(const ConsumeItem&) const = default;
 };
 
@@ -760,6 +763,7 @@ struct Command {
     if (const auto* item = std::get_if<InsertItem>(&body)) return item->replace;
     if (const auto* item = std::get_if<SpawnItem>(&body)) return item->command_summon || item->no_gravity;
     if (const auto* set = std::get_if<SetBlock>(&body)) return set->command_placement || set->spawner;
+    if (const auto* eat = std::get_if<ConsumeItem>(&body)) return eat->resolved;
     if (const auto* item = std::get_if<PlayerUseItem>(&body)) return item->trace_view;
     if (const auto* use = std::get_if<PlayerUse>(&body)) return use->cooling || use->wear_stream.has_value();
     if (const auto* mine = std::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
@@ -791,6 +795,13 @@ struct Command {
         return level && hit->player != PlayerKey{} && hit->target.value && hit->target.value != UINT64_MAX && hit->charge_ticks >= 0;
     if (const auto* shield = std::get_if<PlayerShield>(&body))
         return level && shield->player != PlayerKey{} && shield->slot >= hotbar_first && shield->slot <= offhand_slot;
+    if (const auto* eat = std::get_if<ConsumeItem>(&body); eat && eat->resolved) {
+        const auto protocol = eat->stack.components.protocol();
+        return level && !eat->with_components && eat->player != PlayerKey{} &&
+               eat->slot >= hotbar_first && eat->slot <= offhand_slot && !eat->stack.empty() &&
+               eat->stack.count <= max_stack_size && (protocol == 769 || protocol == 772) &&
+               within_border(eat->eye) && eat->eye.y >= -4096 && eat->eye.y <= 4098;
+    }
     const auto aimed = [level](const auto& action) {
         return level && action.player != PlayerKey{} && action.slot >= hotbar_first && action.slot <= offhand_slot &&
                std::abs(action.yaw) <= 360.0f && std::abs(action.pitch) <= 90.0f;
@@ -884,6 +895,11 @@ struct Command {
         return false;
     if ((std::holds_alternative<PlayerGive>(command.body) || std::holds_alternative<PlayerAttackAnimal>(command.body)) &&
         rules != portal_rules) return false;
+    if (const auto* eat = std::get_if<ConsumeItem>(&command.body); eat && eat->resolved) {
+        if (rules != portal_rules) return false;
+        const auto version = eat->stack.components.protocol() == 769 ? "java-1.21.4" : "java-1.21.8";
+        if (!bundle_id.empty() && bundle_id != version) return false;
+    }
     if (std::holds_alternative<PlayerShield>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<PlayerPearl>(command.body) && rules != portal_rules) return false;
     if (std::holds_alternative<PlayerSplash>(command.body) && rules != portal_rules) return false;

@@ -58,7 +58,20 @@ public:
     [[nodiscard]] bool displaced_water(contracts::BlockPos pos, BlockState generated) const {
         return displaced_water_ && displaced_water_(pos, generated);
     }
-    [[nodiscard]] Cells column(contracts::ChunkPos pos) const;
+    // Aquifer reactions use the original source fields even across
+    // column boundaries. Each caller receives a fresh, local site probe.
+    using ContactProbe = std::function<bool(contracts::BlockPos)>;
+    using ContactField = std::function<ContactProbe(contracts::ChunkPos)>;
+    struct FluidUpdate {
+        contracts::BlockPos pos;
+        BlockState state;
+        bool operator==(const FluidUpdate&) const = default;
+    };
+    using FluidUpdates = std::vector<FluidUpdate>;
+    [[nodiscard]] static std::expected<Handle, std::string> with_fluid_contacts(Handle ground, ContactField field);
+    // Only first installation consumes the queue. Regeneration for a
+    // saved column uses its persisted queue, even when that queue is empty.
+    [[nodiscard]] Cells column(contracts::ChunkPos pos, FluidUpdates* pending = nullptr) const;
 
 private:
     Terrain() = default;
@@ -69,6 +82,7 @@ private:
     contracts::WorldShape shape_{};
     std::vector<BlockState> palette_;
     Sample sample_;
+    std::function<Cells(contracts::ChunkPos, FluidUpdates*)> contacts_;
     std::function<bool(contracts::BlockPos, BlockState)> displaced_water_;
     BiomeField::Handle biomes_;
 };

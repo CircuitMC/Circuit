@@ -184,4 +184,72 @@ CIRCUIT_TEST("a tree across a step follows its root and cannot undo a saved edit
                 "the root still grows at the original height and the saved block wins");
     }
 }
+
+CIRCUIT_TEST("aquifer contacts and queued jobs survive reversed requests and a cold reload at a seam") {
+    for (auto id : versions) {
+        const auto& b = **BundleRegistry::select_for_replay(id, portal_rules);
+        WorldDump initial;
+        initial.next_entity_id = 1;
+        initial.entity_namespace = circuit::entity::Uuid{7, 9};
+        auto source = [&] {
+            const std::array palette{std::string("minecraft:water"), std::string("minecraft:lava")};
+            auto raw = Ground::create(b, seed, palette, [](ChunkPos pos) {
+                Ground::Cells cells(384 * 256);
+                if (pos == west.pos) {
+                    for (int z : {0, 8}) {
+                        cells[15 + z * 16 + 512] = 1;
+                        cells[15 + z * 16 + 256] = 2;
+                        cells[15 + z * 16] = 2;
+                    }
+                    cells[15 + 4 * 16 + 512] = 1;
+                }
+                if (pos == east.pos) {
+                    cells[256] = cells[257] = 2;
+                    cells[4 * 16 + 512] = 2;
+                }
+                return cells;
+            }).value();
+            return Ground::with_fluid_contacts(raw, [](ChunkPos c) {
+                return [c](BlockPos p) {
+                    require(chunk_of(p) == c, "a site probe is confined to its source column");
+                    return p.z == 0;
+                };
+            }).value();
+        };
+        Pair forward(b, &initial), reverse(b, &initial);
+        forward.options.terrain = source();
+        reverse.options.terrain = source();
+        forward.open(&initial);
+        reverse.open(&initial);
+        forward.advance(forward.admit({load(1, west.pos)}));
+        reverse.advance(reverse.admit({load(2, east.pos)}));
+        const auto left = forward.advance(forward.admit({load(2, east.pos)}));
+        const auto right = reverse.advance(reverse.admit({load(1, west.pos)}));
+        require(left.overworld().blocks == right.overworld().blocks, "raw neighbours are independent of arrival direction");
+        require(state_at(left, {-1, -63, 0}) == blocks::water_falling() &&
+                state_at(left, {-1, -64, 0}) == blocks::obsidian() &&
+                state_at(left, {0, -63, 0}) == blocks::obsidian() &&
+                state_at(left, {0, -62, 4}) == blocks::obsidian() &&
+                state_at(left, {-1, -63, 8}) == blocks::obsidian(), "vertical, horizontal and falling contacts");
+        auto work = [](const WorldDump& world) {
+            std::vector<std::pair<BlockPos, std::uint32_t>> result;
+            for (const auto& job : world.overworld().ticks) {
+                require(job.list == TickList::fluid && job.tick.registry_target == fluid_ticks::target(state_at(world, job.tick.pos)),
+                        "precise jobs on the surviving fluids only");
+                result.emplace_back(job.tick.pos, job.tick.registry_target);
+            }
+            std::ranges::sort(result);
+            return result;
+        };
+        const auto expected = work(left);
+        require(expected.size() == 6 && work(right) == expected, "same six water and lava jobs on both sides");
+        const auto cold = forward.advance(forward.admit({RemoveTicket{1}, RemoveTicket{2}}));
+        forward.options.terrain = source();
+        forward.open(&cold);
+        const auto reload = forward.advance(forward.admit({load(3, east.pos), load(4, west.pos)}));
+        require(work(reload) == expected && reload.overworld().next_suborder == left.overworld().next_suborder,
+                "a cold column cannot inject fresh fluid jobs");
+        for (int i = 0; i < 7; ++i) forward.advance({});
+    }
+}
 } // namespace

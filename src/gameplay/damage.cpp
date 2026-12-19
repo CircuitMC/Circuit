@@ -3,6 +3,7 @@
 // drown and freeze (client/drown).
 #include <circuit/gameplay/damage.hpp>
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace circuit::gameplay::damage {
@@ -86,9 +87,11 @@ Burn burn(std::int32_t ticks) noexcept {
 // as it would reach -20 (then 0, told as 0 at the next tick); 4 a tick
 // back out of water and with water breathing under it.
 Breath breathe(std::int32_t air, bool losing) noexcept {
-    if (!losing) return {std::min(air + 4, max_air), false};
-    if (--air <= -20) return {0, true};
-    return {air, false};
+    // Imported creatures can already be above the cap or below
+    // the pulse. Both releases trigger only on reaching exactly -20.
+    if (!losing) return {air < max_air ? std::min(air + 4, max_air) : air, false};
+    const auto next = std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(air) - 1U);
+    return next == -20 ? Breath{0, true} : Breath{next, false};
 }
 
 // client/drown: 1 to 140 a tick in powder snow, 138 down to 0 by two out of

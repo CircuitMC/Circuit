@@ -856,6 +856,108 @@ CIRCUIT_TEST("an offline pearl has a UUID and a flight level independent of its 
     require(!world.valid_saved_pearls(bundle), "the same owner cannot have active and suspended pearls");
 }
 
+
+CIRCUIT_TEST("creature air pulses exactly at minus twenty and retains imported excess") {
+    const auto check = [](std::int32_t air, bool wet, std::int32_t after, bool hurt = false) {
+        const auto out = damage::breathe(air, wet);
+        require(out.air == after && out.drowns == hurt, "signed air and one drowning threshold");
+    };
+    check(301, false, 301);
+    check(301, true, 300);
+    check(299, false, 300);
+    check(-19, true, 0, true);
+    check(-20, true, -21);
+    check(-24, false, -20);
+    check(-32768, true, -32769);
+    check(INT32_MIN, true, INT32_MAX);
+    check(INT32_MAX, false, INT32_MAX);
+    check(INT32_MIN, false, INT32_MIN + 4);
+}
+
+CIRCUIT_TEST("creature air belongs to live payloads and reserves a distinct source for environmental damage") {
+    namespace c = circuit::contracts;
+    namespace hit = c::animal_arrow_event;
+    using enum c::TraceKind;
+    for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::chicken, EntityKind::sheep, EntityKind::endermite}) {
+        WorldDump state;
+        auto& actor = state.level(c::DimensionId::overworld).entities.emplace_back(of(kind));
+        const auto original = actor;
+        const auto plain = digest(state);
+        for (auto value : {INT32_MIN, -32769, -20, -19, 0, 299, 301, 32767, INT32_MAX}) {
+            actor.air = value;
+            require(!entity_payload_fault(actor) && actor != original && digest(state) != plain &&
+                    !actor.has_active_kind(c::player_rules), "the full signed tracked air value is part of identity");
+        }
+        actor.air = damage::max_air;
+        require(actor == original && digest(state) == plain, "full air leaves the previous identity unchanged");
+    }
+    auto item = of(EntityKind::item);
+    item.air = 299;
+    require(entity_payload_fault(item).has_value() && !item.has_active_kind(c::portal_rules),
+            "other kinds cannot silently acquire a creature clock");
+    unsigned code = 0;
+    for (const auto cause : {hit::Environment::drown, hit::Environment::in_wall, hit::Environment::cactus,
+                             hit::Environment::hot_floor, hit::Environment::in_fire, hit::Environment::campfire,
+                             hit::Environment::freeze, hit::Environment::sweet_berry_bush}) {
+        const auto source = hit::environment_flags(cause);
+        require(source == (++code << 14) && !(source & (hit::resisted | hit::wither | hit::instant_damage)),
+                "new sources leave the original encodings and lower flags intact");
+        const auto y = UINT64_C(0xfffffffe00000000);
+        require(hit::environment(y | source) == cause && hit::valid_source(animal_environment_hurt, y | source) &&
+                hit::valid_source(animal_environment_hurt, source | hit::resisted) &&
+                !hit::valid_source(animal_environment_hurt, source | (1U << 18)) &&
+                !hit::valid_source(animal_environment_hurt, source | hit::instant_damage) &&
+                !hit::valid_source(animal_environment_hurt, source | hit::wither) &&
+                !hit::valid_source(animal_environment_hurt, source | hit::resisted | 256) &&
+                !hit::valid_source(animal_lava_hurt, source) && !hit::valid_source(animal_magic_hurt, source) &&
+                !hit::valid_source(player_arrow_source, source), "the environment owns only its documented bits");
+    }
+    for (const auto wrong : {0U, 9U << 14, 15U << 14, 17U << 14, 1U << 31})
+        require(!hit::valid_source(animal_environment_hurt, wrong), "unknown environmental source");
+}
+
+CIRCUIT_TEST("endermite traits preserve independent AI, gravity, persistence and exceptional lifetimes") {
+    namespace c = circuit::contracts;
+    WorldDump dump;
+    auto& actor = dump.level(c::DimensionId::overworld).entities.emplace_back(of(EntityKind::endermite));
+    auto& m = actor.endermite();
+    const auto original = actor;
+    const auto plain = digest(dump);
+    const EndermiteTraits held{.no_ai = true, .no_gravity = true, .persistent = true, .left_handed = true,
+                              .restored_hurt = 8, .follow_bonus = -0.};
+    require(actor.set_endermite_traits(held) && actor.endermite_traits() == held && digest(dump) != plain,
+            "a held animal may have no name");
+    const auto minus = digest(dump);
+    m.traits.follow_bonus = 0.;
+    require(digest(dump) != minus && m.traits != held, "both signed bonus values survive");
+    m.traits.follow_bonus.reset();
+    const auto check = [&](std::int32_t value) {
+        m.set_lifetime(value);
+        const auto outside = value < 0 || value >= EndermitePayload::expires;
+        require(m.saved_lifetime() == value && m.lifetime == (outside ? 0 : value) &&
+                m.traits.extended_lifetime.has_value() == outside && !entity_payload_fault(actor),
+                "only exceptional values use the extension");
+        auto copy = original;
+        require(copy.restore_fields(actor.kind, actor.fields()) && copy == actor, "the public record includes all traits");
+    };
+    for (auto value : {INT32_MIN, -2, -1, 0, 1, 2399, 2400, INT32_MAX}) check(value);
+    const auto record = actor;
+    const auto invalid = [&](auto edit) {
+        auto fields = actor.fields();
+        edit(*fields.endermite);
+        require(!actor.restore_fields(actor.kind, fields) && actor == record, "no partial trait replacement");
+    };
+    invalid([](auto& body) { body.lifetime = 1; });
+    invalid([](auto& body) { body.traits.extended_lifetime = 2399; });
+    invalid([](auto& body) { body.traits.follow_bonus = std::numeric_limits<double>::infinity(); });
+    invalid([](auto& body) { body.traits.restored_hurt = 11; });
+    invalid([](auto& body) { body.hurt_time = 4; });
+    invalid([](auto& body) { body.health = 0.f; });
+    m.set_lifetime(original.endermite().saved_lifetime());
+    require(!of(EntityKind::cow).set_endermite_traits(held) && actor.set_endermite_traits({}) &&
+            actor == original && digest(dump) == plain, "the original state and identity are unchanged");
+}
+
 CIRCUIT_TEST("an endermite has an independent lifetime and rotation record") {
     static_assert(sizeof(EndermitePayload) <= sizeof(AnimalPayload));
     namespace c = circuit::contracts;

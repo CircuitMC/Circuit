@@ -433,7 +433,8 @@ std::vector<ScheduledTick> ColumnStore::drain(TickList list, Tick now, std::size
 
 void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick now,
                              const std::function<void()>& drop_cursor, bool live_columns,
-                             const gameplay::Terrain* terrain) {
+                             const gameplay::Terrain* terrain, gameplay::Terrain::FluidUpdates* pending) {
+    if (pending) pending->clear();
     visit(pos);
     const auto next = gameplay::status_of(levels.load);
     auto it = columns_.find(pos);
@@ -445,7 +446,7 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
             // The source has checked all palette slots and the full height.
             if (dimension_ != contracts::DimensionId::overworld || !flat_.entries.empty())
                 throw std::logic_error("unexpected spatial terrain source");
-            const auto columns = terrain->column(pos);
+            const auto columns = terrain->column(pos, pending);
             const auto palette = terrain->palette();
             for (int dy = 0; dy < shape_.sections(); ++dy) {
                 const auto* cells = columns.data() + dy * 4096;

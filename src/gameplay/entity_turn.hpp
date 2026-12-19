@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <bit>
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include "animal_attacker.hpp"
+#include "animal_environment.hpp"
 #include "animal_resistance.hpp"
 #include "plate_internal.hpp"
 
@@ -37,8 +39,13 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
         if (const auto* e = ctx.peek_entity(id); e && (animal_species(e->kind) || e->kind == EntityKind::endermite)) {
             if (e->last_tick == ctx.now()) return;
             const auto opening = e->position;
+            if (!e->returns) {
+                animal::check_breathing(ctx, *e);
+                // A lethal hit can add drops and move the entity table.
+                e = ctx.peek_entity(id);
+            }
             if (e->kind != EntityKind::endermite &&
-                (e->has_breeding_activity() || e->animal().fixed_motion() ||
+                (e->has_breeding_activity() || e->animal().fixed_motion() || e->animal_traits().held_motion ||
                  e->animal().timers.arrow_fire || !e->animal_effects().empty()))
                 run_breeding_turn(ctx, id, turn);
             else run_entity(ctx, id);
@@ -51,13 +58,28 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
                 if (profile.high_hit && !protected_creature(*after)) next_profile.high_hit = 0;
                 if (profile.detached && !profile.has_speed(after->animal_effects())) next_profile.speed_base = true;
                 const bool hurt = after->kind != EntityKind::endermite && after->animal().restored_hurt;
-                if (hurt || next_source != attacker || next_profile != profile) {
+                const auto traits = after->animal_traits();
+                auto next_traits = traits;
+                if (traits.mobile && traits.angles()) {
+                    // AI resets the loaded pitch on its first successful
+                    // turn. Keep a signed yaw until steering changes it.
+                    next_traits.pitch = 0;
+                    const auto& brain = after->animal().activity;
+                    if (brain.walking() && brain.yaw_bits() != std::bit_cast<std::uint32_t>(traits.steering_yaw()))
+                        next_traits.yaw = 0;
+                }
+                if (traits.held_motion && after->animal().no_gravity && after->velocity == contracts::Vec3{} &&
+                    !after->fall_distance) next_traits.held_motion = false;
+                if (hurt || next_source != attacker || next_profile != profile || next_traits != traits) {
                     auto& live = *ctx.entity(id);
                     if (hurt) --live.animal().restored_hurt;
                     if (next_source != attacker) assign_attacker(live, next_source);
                     if (next_profile != profile && !live.set_animal_effect_profile(next_profile))
                         throw std::logic_error("invalid animal profile transition");
+                    if (next_traits != traits && !live.set_animal_traits(next_traits))
+                        throw std::logic_error("invalid animal motion transition");
                 }
+                animal::check_floor(ctx, *ctx.peek_entity(id), opening);
                 animal::check_cauldron(ctx, id, opening);
                 // A lethal contact can insert items and experience.
                 check_animal_plates(ctx, *ctx.peek_entity(id));

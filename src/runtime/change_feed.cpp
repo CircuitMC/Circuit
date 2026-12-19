@@ -90,7 +90,7 @@ bool detail::visible(contracts::TraceKind kind) {
     case command_applied: case command_rejected:
     case pearl_hit:
     case endermite_hurt: case endermite_attack: case endermite_projectile_hurt:
-    case tool_use: case vessel_use: case container_use: case cauldron_contact:
+    case tool_use: case cake_use: case vessel_use: case container_use: case cauldron_contact:
     case splash_hit: case splash_extinguished: case animal_splash_hurt:
     case bottle_hit:
     case pearl_throw_sound: case pearl_arrival:
@@ -109,6 +109,8 @@ bool detail::visible(contracts::TraceKind kind) {
     case animal_love_started: case animal_bred: case animal_void_hurt: case sheep_sheared: case sheep_grazing:
     case sheep_dyed: case sheep_wool_changed:
     case animal_magic_hurt: case animal_arrow_sound: case animal_lava_hurt:
+    case animal_environment_hurt:
+    case creature_drown:
     case player_give: case give_feedback: case animal_strike: case animal_strike_sound: case animal_strike_motion:
     case animal_fall_hurt: case animal_arrow_hurt: case animal_arrow_burn: case animal_landing_particles: case spawner_reset:
     case chunk_loaded: case chunk_unloaded: case chunk_level_changed:

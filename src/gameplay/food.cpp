@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The items players eat and drink (client/eat).
-#include <circuit/gameplay/food.hpp>
+#include "food.hpp"
+#include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <array>
@@ -101,6 +103,30 @@ std::optional<std::uint16_t> remainder(std::uint16_t item) {
     const auto* c = of(item);
     if (!c || c->remainder.empty()) return std::nullopt;
     return items::by_name("minecraft:" + std::string(c->remainder));
+}
+
+void apply(RuleContext& ctx, PlayerAvatar& p, const Use& meal) {
+    if (meal.special == Special::clear_effects) living::clear(p.living);
+    if (meal.special == Special::remove_poison) living::clear(p.living, effects::id("poison"));
+    for (const auto& e : meal.effects) {
+        if (e.probability < 1 && ctx.random_float() >= e.probability) continue;
+        if (const auto id = effects::id(e.effect)) living::give(p.living, *id, {e.amplifier, e.duration});
+    }
+    if (meal.food) {
+        p.food += std::min(meal.nutrition, 20 - p.food);
+        p.saturation = std::min(p.saturation + meal.saturation, static_cast<float>(p.food));
+    }
+    for (const auto& action : meal.actions) {
+        if (const auto* group = std::get_if<ApplyEffects>(&action)) {
+            if (group->probability < 1 && ctx.random_float() >= group->probability) continue;
+            for (const auto& [id, level] : group->effects) living::give(p.living, id, level);
+        } else if (const auto* group = std::get_if<RemoveEffects>(&action)) {
+            for (auto id : group->effects) living::clear(p.living, id);
+        } else if (std::holds_alternative<ClearEffects>(action)) {
+            living::clear(p.living);
+        }
+    }
+    living::finish_tick(p.living);
 }
 
 bool use_sound(std::int32_t ticks, std::int32_t left) noexcept {

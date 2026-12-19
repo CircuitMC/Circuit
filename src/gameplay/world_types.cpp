@@ -6,6 +6,7 @@
 #include <circuit/contracts/trace.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/throwable.hpp>
+#include <circuit/protocol/nbt.hpp>
 #include <cmath>
 #include <algorithm>
 #include <bit>
@@ -15,6 +16,12 @@
 
 namespace circuit::gameplay {
 using contracts::ErrorCode;
+
+std::uint32_t fluid_ticks::target(BlockState state) {
+    if (state.is(BlockType::water)) return state.level() == 0 && !state.flag() ? water : flowing_water;
+    if (gameplay::is_lava(state)) return is_lava_source(state) ? lava : flowing_lava;
+    return detail::is_bubble_column(state) || waterlogged_block(state) ? water : 0;
+}
 
 std::uint32_t registry_tick_target(BlockState state) noexcept {
     if (!state.is(BlockType::other)) return 0;
@@ -28,8 +35,11 @@ bool matches_tick_target(const ScheduledTick& tick, BlockState state) noexcept {
 
 bool valid_tick_target(const contracts::VersionBundle& bundle, TickList list, const ScheduledTick& tick) {
     if (!tick.registry_target) return true;
-    if (list != TickList::block || tick.block != BlockType::other || !bundle.rules || bundle.rules->id != contracts::portal_rules)
-        return false;
+    if (!bundle.rules || bundle.rules->id != contracts::portal_rules) return false;
+    if (list == TickList::fluid)
+        return (tick.block == BlockType::water && fluid_ticks::is_water(tick.registry_target)) ||
+               (tick.block == BlockType::other && fluid_ticks::is_lava(tick.registry_target));
+    if (list != TickList::block || tick.block != BlockType::other) return false;
     const auto block = registry::block_of(tick.registry_target);
     if (!block || registry::block(*block).default_state != tick.registry_target) return false;
     const auto name = registry::game_name(*block);
@@ -318,9 +328,17 @@ std::string text(const Entity& e) {
                        fields.pickup_delay, e.returns, fields.carried.raw(), fields.fall_time, fields.fuse, fields.health, fields.in_ground, fields.life, fields.fire, fields.variant, fields.status, fields.last_dy, fields.in_water, e.piston_tick,
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
+    if (e.air != damage::max_air) result += std::format(" air={}", e.air);
     if (const auto& mite = fields.endermite)
         result += std::format(" endermite lifetime={} rotation=({},{},{}) health={} hurt={} death={}",
-                              mite->lifetime, mite->yaw, mite->pitch, mite->head_yaw, mite->health, mite->hurt_time, mite->death_time);
+                              mite->saved_lifetime(), mite->yaw, mite->pitch, mite->head_yaw,
+                              mite->health, mite->hurt_time, mite->death_time);
+    if (const auto& m = fields.endermite; m && m->traits.present()) {
+        const auto& t = m->traits;
+        result += std::format(" no_ai={} no_gravity={} persistent={} left_handed={} restored_hurt={}",
+                              t.no_ai, t.no_gravity, t.persistent, t.left_handed, t.restored_hurt);
+        if (t.follow_bonus) result += std::format(" follow_bonus={}", *t.follow_bonus);
+    }
     if (const auto& m = fields.endermite; m && m->active()) {
         const auto& a = m->activity;
         result += std::format(" target={}:{} protected={} idle={} bite={} unseen={} search={} step={} arrow_fire={}",
@@ -379,6 +397,14 @@ std::string text(const Entity& e) {
                                   fields.animal->hatched);
         if (fields.animal->farm_variant(e.kind))
             result += std::format(" farm_variant={}", static_cast<unsigned>(fields.animal->variant));
+        if (const auto& traits = fields.animal_traits; traits.present()) {
+            result += std::format(" mobile_import={} persistent={} left_handed={}", traits.mobile,
+                                  traits.persistent, traits.left_handed);
+            if (traits.follow_bonus) result += std::format(" follow_bonus={}", *traits.follow_bonus);
+            if (traits.angles()) result += std::format(" rotation={},{}", traits.yaw, traits.pitch);
+            if (traits.held_motion) result += " held_motion";
+            if (traits.floating) result += " floating";
+        }
         if (fields.animal->restored_hurt) result += std::format(" restored_hurt={}", fields.animal->restored_hurt);
         if (const auto impact = fields.animal->snow_contact) result += std::format(" snow_contact={}", *impact);
         if (const auto color = fields.animal->wool_color) result += std::format(" wool_color={}", color);
@@ -709,10 +735,34 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(fields.stack.components.hash());
             h.add(e.tick_count); h.add(static_cast<std::uint32_t>(fields.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(fields.pickup_delay);
             h.add(e.returns); h.add(fields.carried.raw()); h.add(fields.fall_time); h.add(static_cast<std::uint32_t>(fields.fuse)); h.add(static_cast<std::uint32_t>(fields.health));
+            if (e.air != damage::max_air) {
+                h.add(0x4372656174416972ULL);
+                h.add(static_cast<std::uint32_t>(e.air));
+            }
             // Wounded bodies already include fire in their injury word.
             if (fields.animal && !fields.animal->injury.active() && fields.animal->timers.arrow_fire) {
                 h.add(0x4372656174466972ULL);
                 h.add(fields.animal->timers.arrow_fire);
+            }
+            if (const auto& display = fields.animal_name; display.present()) {
+                h.add(0x416e696d4e616d65ULL);
+                h.add(display.text.hash());
+                h.add(display.visible);
+                h.add(display.persistent);
+            }
+            if (const auto& traits = fields.animal_traits; traits.present()) {
+                h.add(0x416e696d616c5472ULL);
+                h.add(traits.mobile);
+                h.add(traits.persistent);
+                h.add(traits.left_handed);
+                h.add(traits.follow_bonus.has_value());
+                if (traits.follow_bonus) h.add(std::bit_cast<std::uint64_t>(*traits.follow_bonus));
+                if (traits.angles() || traits.held_motion || traits.floating) {
+                    h.add(0x416e696d506f7365ULL);
+                    h.add(traits.angles());
+                    h.add(traits.held_motion);
+                    h.add(traits.floating);
+                }
             }
             if (const auto& profile = fields.animal_profile; profile.present()) {
                 h.add(0x46726f7a656e4661ULL);
@@ -761,6 +811,18 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(std::bit_cast<std::uint32_t>(mite->health));
                 h.add(mite->hurt_time);
                 h.add(mite->death_time);
+                if (const auto& t = mite->traits; t.present()) {
+                    h.add(0x456e646d69746503ULL);
+                    h.add(t.no_ai);
+                    h.add(t.no_gravity);
+                    h.add(t.persistent);
+                    h.add(t.left_handed);
+                    h.add(t.restored_hurt);
+                    h.add(t.extended_lifetime.has_value());
+                    if (t.extended_lifetime) h.add(static_cast<std::uint32_t>(*t.extended_lifetime));
+                    h.add(t.follow_bonus.has_value());
+                    if (t.follow_bonus) h.add(std::bit_cast<std::uint64_t>(*t.follow_bonus));
+                }
                 if (mite->active()) {
                     const auto& a = mite->activity;
                     h.add(0x456e646d69746502ULL);
@@ -1147,6 +1209,8 @@ struct Entity::Extra {
         AnimalFractions fractions;
         AnimalAttacker attacker;
         AnimalEffectProfile profile;
+        AnimalTraits traits;
+        AnimalName display;
     };
     std::variant<Retained, Animal> value;
 };
@@ -1236,6 +1300,103 @@ void AnimalEffectProfile::reconcile(std::span<const effects::Effect> before,
     if (!detached || has_speed(after)) speed_base = false;
 }
 
+void Entity::install_animal_extra(AnimalFractions fractions, std::vector<effects::Effect> list,
+                                  AnimalAttacker attacker, AnimalEffectProfile profile, AnimalTraits traits,
+                                  const AnimalName& display) {
+    if (list.empty() && !fractions.present() && !attacker.present() && !profile.present() && !traits.present() &&
+        !display.present())
+        extra_.reset();
+    else extra_ = std::make_shared<Extra>(Extra::Animal{std::move(list), fractions, attacker, profile, traits, display});
+}
+
+bool AnimalName::valid_text(const contracts::ComponentPatch& patch) {
+    if (patch.empty()) return true;
+    if ((patch.protocol() != 769 && patch.protocol() != 772) ||
+        patch.added().size() != 1 || patch.added().front().type != custom_name || !patch.removed().empty() ||
+        patch.typed() != contracts::ComponentPatch::Typed{} || patch.value_bytes() > (1U << 20)) return false;
+    using namespace protocol::nbt;
+    const auto& bytes = patch.added().front().value;
+    protocol::Reader in(bytes);
+    const auto root = read_network(in, {.reject_duplicate_keys = true});
+    if (!root || in.remaining()) return false;
+    if (root->type() == TagType::string) return true;
+    if (root->type() != TagType::compound && root->type() != TagType::list) return false;
+    return root->type() == TagType::compound ? !root->keys().empty() : !root->items().empty();
+}
+
+const AnimalName& Entity::animal_display() const noexcept {
+    static const AnimalName unnamed;
+    const auto* data = extra_ ? std::get_if<Extra::Animal>(&extra_->value) : nullptr;
+    return data ? data->display : unnamed;
+}
+
+bool Entity::set_animal_name(contracts::ComponentPatch name, bool visible, bool persistent) {
+    if (!matches_kind() || (!animal_species(kind) && kind != EntityKind::endermite) ||
+        (persistent && (name.empty() || (animal_species(kind) && !animal_traits().persistent))) ||
+        !AnimalName::valid_text(name)) return false;
+    AnimalName display{std::move(name), visible, persistent};
+    if (display != animal_display()) {
+        install_animal_extra(animal_fractions(), animal_effects(), animal_attacker(), animal_effect_profile(),
+                             animal_traits(), display);
+    }
+    return true;
+}
+
+bool Entity::supports_animal_name(const contracts::VersionBundle& bundle) const noexcept {
+    const auto& display = animal_display();
+    return !display.present() || (bundle.rules && bundle.rules->id == contracts::portal_rules &&
+        (bundle.protocol == 769 || bundle.protocol == 772) &&
+        (display.text.empty() || display.text.protocol() == bundle.protocol));
+}
+
+EndermiteTraits Entity::endermite_traits() const noexcept {
+    return kind == EntityKind::endermite && matches_kind() ? endermite().traits : EndermiteTraits{};
+}
+
+bool Entity::set_endermite_traits(EndermiteTraits traits) {
+    if (kind != EntityKind::endermite || !matches_kind() || !endermite().valid_traits(traits)) return false;
+    endermite().traits = traits;
+    return true;
+}
+
+AnimalTraits Entity::animal_traits() const noexcept {
+    const auto* data = extra_ ? std::get_if<Extra::Animal>(&extra_->value) : nullptr;
+    return data ? data->traits : AnimalTraits{};
+}
+
+bool Entity::valid_animal_traits(const AnimalTraits& traits) const noexcept {
+    if (!matches_kind() || !animal_species(kind) || !traits.valid()) return false;
+    if (!traits.persistent && animal_display().persistent) return false;
+    if (!traits.present()) return true;
+    const auto& body = animal();
+    using enum animal::BreedOrigin;
+    if (!traits.mobile)
+        return body.timers.no_ai && body.activity.origin == stationary && (body.no_gravity || traits.held_motion);
+    if (body.hatched || body.no_gravity != traits.floating || body.timers.no_ai) return false;
+    if (body.activity.walking() && traits.angles() &&
+        body.activity.yaw_bits() != std::bit_cast<std::uint32_t>(traits.steering_yaw())) return false;
+    switch (body.activity.origin) {
+    case born: return true;
+    case mobile: case walking_born: return kind == EntityKind::cow;
+    case walking_flock: case flock_born: return kind != EntityKind::cow;
+    default: return false;
+    }
+}
+
+bool Entity::set_animal_traits(AnimalTraits traits) {
+    if (!valid_animal_traits(traits)) return false;
+    if (traits != animal_traits()) {
+        install_animal_extra(animal_fractions(), animal_effects(), animal_attacker(), animal_effect_profile(), traits, animal_display());
+    }
+    return true;
+}
+
+bool Entity::supports_animal_traits(const contracts::VersionBundle& bundle) const noexcept {
+    const auto traits = animal_traits();
+    return !traits.present() || (bundle.rules && bundle.rules->id == contracts::portal_rules &&
+        (bundle.protocol == 769 || bundle.protocol == 772) && valid_animal_traits(traits));
+}
+
 AnimalEffectProfile Entity::animal_effect_profile() const noexcept {
     const auto* data = extra_ ? std::get_if<Extra::Animal>(&extra_->value) : nullptr;
     return data ? data->profile : AnimalEffectProfile{};
@@ -1256,10 +1417,7 @@ bool Entity::valid_animal_effect_profile(const AnimalEffectProfile& profile) con
 bool Entity::set_animal_effect_profile(AnimalEffectProfile profile) {
     if (!valid_animal_effect_profile(profile)) return false;
     if (profile == animal_effect_profile()) return true;
-    const auto source = animal_attacker();
-    if (!profile.present() && !source.present() && !animal_fractions().present() && animal_effects().empty())
-        extra_.reset();
-    else extra_ = std::make_shared<Extra>(Extra::Animal{animal_effects(), animal_fractions(), source, profile});
+    install_animal_extra(animal_fractions(), animal_effects(), animal_attacker(), profile, animal_traits(), animal_display());
     return true;
 }
 
@@ -1294,9 +1452,7 @@ bool Entity::set_animal_attacker(AnimalAttacker value) {
     const bool dead = mite ? !endermite().health : animal().injury.dead(kind);
     if (!value.valid(tick_count, mite ? endermite().player_credit : animal().player_credit, dead)) return false;
     if (value == animal_attacker()) return true;
-    const auto profile = animal_effect_profile();
-    if (!value.present() && !profile.present() && !animal_fractions().present() && animal_effects().empty()) extra_.reset();
-    else extra_ = std::make_shared<Extra>(Extra::Animal{animal_effects(), animal_fractions(), value, profile});
+    install_animal_extra(animal_fractions(), animal_effects(), value, animal_effect_profile(), animal_traits(), animal_display());
     return true;
 }
 
@@ -1329,8 +1485,7 @@ void Entity::keep_animal_extra(AnimalFractions fractions, std::vector<effects::E
     const auto attacker = animal_attacker();
     auto profile = animal_effect_profile();
     profile.reconcile(animal_effects(), list);
-    if (list.empty() && !fractions.present() && !attacker.present() && !profile.present()) extra_.reset();
-    else extra_ = std::make_shared<Extra>(Extra::Animal{std::move(list), fractions, attacker, profile});
+    install_animal_extra(fractions, std::move(list), attacker, profile, animal_traits(), animal_display());
 }
 
 bool Entity::set_animal_effects(std::vector<effects::Effect> list) {
@@ -1383,9 +1538,9 @@ auto& animal_payload(EntityKind kind, auto& payload) {
     }
 }
 
-bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& payload) {
+bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& payload, const AnimalTraits& traits) {
     if (payload.restored_hurt && (payload.restored_hurt > 10 || payload.injury.dead(kind) || payload.injury.hurt_time ||
-                                  payload.snow_contact || payload.activity != animal::BreedActivity{})) return false;
+                                  payload.snow_contact || (!traits.mobile && payload.activity != animal::BreedActivity{}))) return false;
     if (payload.player_credit > player_credit_ticks || (payload.player_credit && payload.injury.dead(kind))) return false;
     if (!payload.valid_variant(kind)) return false;
     if (!payload.valid_snow_contact(kind, e.velocity)) return false;
@@ -1399,12 +1554,16 @@ bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& p
     if (payload.food_follow.present() && !payload.activity.walking()) return false;
     if (payload.activity != animal::BreedActivity{}) {
         e.kind = kind; // During decode the header still has the old variant.
-        return animal::valid_breeding_activity(e, payload);
+        return animal::valid_breeding_activity(e, payload, traits.floating);
     }
     const auto species = *animal_species(kind);
-    const bool motion = payload.fixed_motion() ? valid_velocity(e.velocity) : e.velocity == Vec3{};
-    return payload.no_gravity && e.seeded && motion && !e.piston_tick && e.piston_push == Vec3{} &&
-           e.fall_distance == 0 && animal::valid({species, payload.timers, e.own_random});
+    const bool motion = (traits.held_motion || payload.fixed_motion()) ? valid_velocity(e.velocity) : e.velocity == Vec3{};
+    if (traits.held_motion) {
+        if (payload.no_gravity && e.velocity == Vec3{} && !e.fall_distance) return false;
+        if (!std::isfinite(e.fall_distance) || e.fall_distance < 0) return false;
+    } else if (!payload.no_gravity || e.fall_distance) return false;
+    return e.seeded && motion && !e.piston_tick && e.piston_push == Vec3{} &&
+           animal::valid({species, payload.timers, e.own_random});
 }
 } // namespace
 
@@ -1468,6 +1627,8 @@ EntityFields Entity::fields() const {
     f.stack = saved_stack();
     f.animal_attacker = animal_attacker();
     f.animal_profile = animal_effect_profile();
+    f.animal_traits = animal_traits();
+    f.animal_name = animal_display();
     f.last_dy = saved_last_dy();
     f.yaw = saved_yaw();
     switch (kind) {
@@ -1586,7 +1747,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
     case EntityKind::minecart: next.minecart() = {f.in_water, f.yaw, f.flipped}; break;
     case EntityKind::boat: next.boat() = {f.variant, f.status, f.last_dy}; break;
     case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep: case EntityKind::pig:
-        if (!f.animal || !valid_animal_record(*this, k, *f.animal)) return false;
+        if (!f.animal || !valid_animal_record(*this, k, *f.animal, f.animal_traits)) return false;
         // These records have no legacy encodings with inactive metadata.
         if (f.stack != ItemStack{} || std::signbit(f.last_dy) || std::signbit(f.yaw)) return false;
         next.animal() = *f.animal;
@@ -1595,6 +1756,8 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
             (next.animal().injury.active() || !next.set_splash_effects(f.splash_effects))) return false;
         break;
     }
+    if (f.animal_traits.present() && !next.set_animal_traits(f.animal_traits)) return false;
+    if (const auto& d = f.animal_name; d.present() && !next.set_animal_name(d.text, d.visible, d.persistent)) return false;
     if (f.animal_profile.present()) {
         next.tick_count = tick_count;
         if (!next.set_animal_effect_profile(f.animal_profile)) return false;
@@ -1662,6 +1825,12 @@ bool Entity::supports_egg(const contracts::VersionBundle& bundle) const noexcept
 
 std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     if (!e.matches_kind()) return "entity state of another kind";
+    if (e.air != damage::max_air && !animal_species(e.kind) && e.kind != EntityKind::endermite)
+        return "air on unsupported entity";
+    if (e.animal_display().present() && !animal_species(e.kind) && e.kind != EntityKind::endermite)
+        return "name on nonliving entity";
+    if (const auto traits = e.animal_traits(); traits.present() && !e.valid_animal_traits(traits))
+        return "invalid animal traits";
     if (const auto profile = e.animal_effect_profile(); profile.present() && !e.valid_animal_effect_profile(profile))
         return "invalid animal effect profile";
     if (const auto source = e.animal_attacker(); source.present()) {
@@ -1675,7 +1844,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     case EntityKind::item: {
         const auto& it = e.item();
         if (!items::valid(it.stack.item) || it.stack.count < 1 || it.stack.count > items::max_stack(it.stack)
-            || it.stack.damage > items::max_damage(it.stack) || it.pickup_delay > item_pickup_never)
+            || !items::valid_damage(it.stack) || it.pickup_delay > item_pickup_never)
             return "entity stack";
         if (!it.rotation.finite()) return "item rotation";
         if (!it.portal.valid() || (it.portal.active() && !valid_velocity(e.velocity))) return "item portal state";
@@ -1737,6 +1906,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         const auto& m = e.endermite();
         if (m.player_credit > player_credit_ticks || (m.player_credit && !m.health)) return "endermite player credit";
         if (m.lifetime >= EndermitePayload::expires) return "endermite lifetime";
+        if (!m.valid_traits(m.traits)) return "endermite traits";
         if (!std::isfinite(m.yaw) || !std::isfinite(m.head_yaw) || !(std::abs(m.pitch) <= 90.f))
             return "endermite rotation";
         if (!(m.health >= 0.f && m.health <= 8.f) || std::signbit(m.health) ||
@@ -1803,7 +1973,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         }
         break;
     case EntityKind::chicken: case EntityKind::cow: case EntityKind::sheep: case EntityKind::pig:
-        if (!valid_animal_record(e, e.kind, e.animal())) return "stationary animal state";
+        if (!valid_animal_record(e, e.kind, e.animal(), e.animal_traits())) return "stationary animal state";
         if (!e.animal_fractions().valid(e.kind, e.animal().injury)) return "fractional animal health";
         break;
     }

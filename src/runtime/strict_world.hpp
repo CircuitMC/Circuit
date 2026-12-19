@@ -168,7 +168,7 @@ private:
     std::uint8_t difficulty() override { return header.difficulty; }
     Sky sky() override { return {header.day_time, darken}; }
     std::optional<contracts::Generation> chunk_generation(ChunkPos chunk) override;
-    [[nodiscard]] std::uint32_t tick_target(TickList list, BlockPos pos, BlockType type);
+    [[nodiscard]] std::uint32_t tick_target(TickList list, BlockPos pos, BlockType& type);
     bool has_tick(TickList list, BlockPos pos, BlockType block) override;
     void add_tick(TickList list, BlockPos pos, BlockType block, Tick due, std::int8_t priority, std::uint32_t) override;
     bool has_block_event(const BlockEvent& e) override { return active().queued.contains(e); }

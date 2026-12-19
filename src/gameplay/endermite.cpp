@@ -90,6 +90,10 @@ void pursue_player(RuleContext& ctx, Entity& e, Vec3& speed) {
     if (step.y > from.y && dx * dx + dz * dz < 1.) speed.y = effects.jump_velocity();
 }
 
+bool persistent_endermite(const Entity& e) {
+    return e.endermite().traits.persistent || e.animal_display().persistent;
+}
+
 bool sense_endermite(RuleContext& ctx, Entity& e) {
     auto& m = e.endermite();
     auto& a = m.activity;
@@ -111,6 +115,7 @@ bool sense_endermite(RuleContext& ctx, Entity& e) {
         const double distance = square(p.position.x - e.position.x) + square(p.position.y - e.position.y) +
                                 square(p.position.z - e.position.z);
         nearest = std::min(nearest, distance);
+        if (m.traits.no_ai) continue;
         if (distance > best || (a.target != contracts::PlayerKey{} && p.player != a.target)) continue;
         const auto* inv = ctx.peek_player(p.player);
         if (!inv || !inv->avatar) continue;
@@ -124,8 +129,9 @@ bool sense_endermite(RuleContext& ctx, Entity& e) {
         seen = clear;
         best = distance;
     }
-    if (std::isfinite(nearest) && nearest > square(128.)) return false;
-    if (nearest <= square(32.)) a.idle_ticks = 0;
+    const bool persistent = persistent_endermite(e);
+    if (!persistent && std::isfinite(nearest) && nearest > square(128.)) return false;
+    if (persistent || nearest <= square(32.)) a.idle_ticks = 0;
     else if (std::isfinite(nearest) && a.idle_ticks < 601) ++a.idle_ticks;
     if (!focus || (!seen && a.unseen == 60)) {
         a.target = {};
@@ -194,7 +200,7 @@ void advance_magic(RuleContext& ctx, Entity& e) {
                             m.player_credit = 0;
                         }
                         m.activity.last_hit = 1;
-                        if (!prior) m.hurt_time = 10;
+                        if (!prior) begin_endermite_hurt(m);
                         const auto source = it->id == 19 ? contracts::animal_arrow_event::wither : 0U;
                         arrow_sound_origin(ctx, e, e.position, !after, prior != 0, source | resistance_flag(e));
                         ctx.record(TraceKind::animal_magic_hurt, contracts::block_of(e.position), e.id.value,
@@ -208,39 +214,6 @@ void advance_magic(RuleContext& ctx, Entity& e) {
         else ++it;
     }
     if (!e.set_splash_effects(std::move(active))) throw std::logic_error("invalid endermite effect tick");
-}
-
-// Record the hit at the victim's feet before movement. The first pulse
-// is guarded by the arrow wound. A later pulse consumes one tick of its
-// own protection before the end of this entity turn.
-void advance_arrow_fire(RuleContext& ctx, Entity& e) {
-    auto& m = e.endermite();
-    auto& fire = m.activity.arrow_fire;
-    if (!fire) return;
-    if (water_at(ctx, entity_box(e)).inside) {
-        fire = 0;
-        return;
-    }
-    const bool pulse = fire % 20 == 0;
-    --fire;
-    if (!pulse || !m.health || m.hurt_time ||
-        std::ranges::find(e.animal_effects(), effects::id("fire_resistance").value(), &effects::Effect::id) !=
-            e.animal_effects().end()) return;
-    const auto before = m.health;
-    const auto after = std::max(0.f, before - animal_damage(e, 1.f));
-    const bool drops = !after && m.player_credit && ctx.game_rule("doMobLoot");
-    if (drops && (!ctx.final_ids() || !ctx.can_spawn_linked(1))) return;
-    m.health = after;
-    m.hurt_time = 10;
-    if (!after) {
-        m.activity = {.arrow_fire = fire};
-        m.player_credit = 0;
-    }
-    m.activity.last_hit = 1;
-    arrow_sound_origin(ctx, e, e.position, !after, false, resistance_flag(e));
-    ctx.record(TraceKind::animal_arrow_burn, contracts::block_of(e.position), e.id.value,
-               contracts::encode_animal_health(after), contracts::encode_animal_health(before));
-    if (drops) award_experience(ctx, e.position, 3);
 }
 
 // Movement clears fall distance on contact. Keep the opening distance
@@ -259,7 +232,7 @@ void land_endermite(RuleContext& ctx, EntityId id, double distance) {
     if (reward && (!ctx.final_ids() || !ctx.can_spawn_linked(1)))
         throw std::overflow_error("cannot reserve endermite landing experience");
     m.health = after;
-    m.hurt_time = 10;
+    begin_endermite_hurt(m);
     if (!after) {
         m.activity = {.arrow_fire = m.activity.arrow_fire};
         m.player_credit = 0;
@@ -287,7 +260,7 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     m.health = std::max(0.f, before - animal_damage(body, amount - prior));
     const auto v = projectile.velocity;
     if (!guarded) {
-        m.hurt_time = 10;
+        begin_endermite_hurt(m);
         const auto speed = body.velocity;
         const auto force = damage::knock({speed.x, speed.y, speed.z}, .4f, v.x, v.z, body.on_ground);
         body.velocity = {force.x, force.y, force.z};
@@ -309,7 +282,7 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     if (!m.health) {
         m.activity = {.arrow_fire = m.activity.arrow_fire};
         m.player_credit = 0;
-    } else if (live && !live->spectator) {
+    } else if (!m.traits.no_ai && live && !live->spectator) {
         const auto* player = ctx.peek_player(owner);
         if (player && player->avatar && survival_like(player->avatar->game_mode) &&
             player->avatar->dimension == ctx.dimension() && !player->avatar->living.dead) {
@@ -347,12 +320,16 @@ void run_endermite(RuleContext& ctx, EntityId id, Entity& e) {
         ctx.remove_entity(id);
     };
     ++e.tick_count;
-    // Natural pearl spawns do not persist past turn 2399, even across a reload.
-    if (!ctx.difficulty() || ++m.lifetime == EndermitePayload::expires) {
+    // Persistence freezes age, but does not revive an already expired
+    // creature. Check the signed disk value before incrementing it.
+    const auto age = m.saved_lifetime();
+    const bool keep = persistent_endermite(e);
+    if (!ctx.difficulty() || age >= EndermitePayload::expires || (!keep && age == EndermitePayload::expires - 1)) {
         remove(RemovalReason::despawned);
         return;
     }
-    advance_arrow_fire(ctx, e);
+    if (!keep) m.set_lifetime(age + 1);
+    if (m.traits.restored_hurt) --m.traits.restored_hurt;
     if (m.hurt_time && !--m.hurt_time) m.activity.last_hit = 0;
     if (m.player_credit) --m.player_credit;
     if (m.health && !e.animal_effects().empty()) advance_magic(ctx, e);
@@ -362,10 +339,20 @@ void run_endermite(RuleContext& ctx, EntityId id, Entity& e) {
     }
     // In the observed free fall the first turn changes the velocity but
     // leaves the feet at the birth position. Landing clips before gravity.
-    m.pitch = 0;
+    if (!m.traits.no_ai) m.pitch = 0;
     auto p = e.position;
     if (m.health && !sense_endermite(ctx, e)) {
         remove(RemovalReason::despawned);
+        return;
+    }
+    // Both releases keep NoAI creatures at their current feet. The
+    // older release still damps stored motion with double precision.
+    if (m.traits.no_ai) {
+        if (ctx.bundle().protocol == 769) {
+            e.velocity.x *= .98;
+            e.velocity.y *= .98;
+            e.velocity.z *= .98;
+        }
         return;
     }
     auto v = e.velocity;
@@ -388,7 +375,7 @@ void run_endermite(RuleContext& ctx, EntityId id, Entity& e) {
         if (ctx.bundle().rules->falls != contracts::FallDistance::with_landing)
             e.fall_distance = static_cast<float>(e.fall_distance);
     }
-    e.velocity = {v.x * drag, (v.y - .08) * .98f, v.z * drag};
+    e.velocity = {v.x * drag, (v.y - (m.traits.no_gravity ? 0. : .08)) * .98f, v.z * drag};
     if (contracts::block_of(p) != contracts::block_of(e.position)) m.activity.waypoint = 0;
     const bool landing = e.on_ground && opening > 0;
     if (p == e.position) {
