@@ -265,7 +265,8 @@ CIRCUIT_TEST("per-column biome palettes reject the wrong dimension, truncated in
         l.chunks.resize(1);
         l.blocks.clear();
         BiomeField::Cells indices(ColumnBiomes::cell_count(dim));
-        indices.back() = 1;
+        require(!indices.empty(), "every dimension has at least one biome cell");
+        indices.at(indices.size() - 1) = 1;
         l.chunks.front().biomes = ColumnBiomes::create(dim, {"minecraft:desert", "minecraft:plains"}, indices).value();
         const ChunkKey key{dim, l.chunks.front().pos};
         const auto good = encode_column(l, 55);

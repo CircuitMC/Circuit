@@ -114,7 +114,9 @@ enum class TraceKind : std::uint8_t {
     sheep_sheared = 41,         // pos = feet, a = sheep ID, b/c = player key (zero for a dispenser)
     sheep_grazing = 42,         // pos = feet, a = sheep ID starting to graze
     player_sleep = 43,          // pos = pillow, a/b = player, c = packed status and player counts
-    animal_fall_hurt = 44,      // pos = landing, a = animal ID, b/c = health after/before impact
+    // pos = landing, a = animal ID, b/c = health after/before impact.
+    // A fully resisted fall marks b with bit 63 and amplifier bits 48..55.
+    animal_fall_hurt = 44,
     player_blast = 45,          // after explosion: a/b = player key, then player_impulse (also when zero)
     spawner_reset = 46,        // pos = cage, a = 1, b = 0 reset, 1 delivery, 2 reconfigure, c = 0
     // A dry, full block landing. pos is the integral foot cell,
@@ -148,10 +150,12 @@ enum class TraceKind : std::uint8_t {
     endermite_hurt = 75,
     // A hostile bite. pos = attacker feet, a = endermite ID, b/c =
     // player key. The following player_hurt contains the defense result.
+    // A zero key marks a swing with no damage and no player_hurt.
     endermite_attack = 76,
     // After animal_arrow_sound (species and young bits clear) and
     // player_arrow_source. Same victim fields as animal_arrow_hurt.
-    // Equal health values mark a zero-damage thrown contact.
+    // Equal health values mark either a zero-damage thrown contact
+    // or a projectile explicitly marked as fully resisted.
     endermite_projectile_hurt = 77,
     // Successful item transformation. pos = clicked block, a/b =
     // player key, c = ToolUseEvent payload.
@@ -166,6 +170,15 @@ enum class TraceKind : std::uint8_t {
     // a lost item. pos = feet cell, a/b = player key or entity id/0,
     // c = cauldron_event::payload.
     cauldron_contact = 88,
+    // Water quenched this body before the splash broke. pos = feet,
+    // a/b = player key or entity id/0, c = splash_extinguish::payload.
+    splash_extinguished = 89,
+    // An adult placed by a spawn egg calls immediately after its three
+    // appearance records. pos = feet cell, a = actor entity ID, b/c = user key.
+    spawn_egg_sound = 90,
+    // The three immediately preceding records name the child. The user
+    // swings after the birth. pos = feet, a = hand (0/1), b/c = user key.
+    spawn_egg_child = 91,
     splash_throw_sound = 79,   // same encoding as arrow_shot_sound
     // One successful dye. The receiver excludes the initiating player.
     sheep_dyed = 62,            // pos = feet, a = sheep ID, b/c = player key
@@ -178,7 +191,9 @@ enum class TraceKind : std::uint8_t {
 // animal_magic_hurt carries a source. Both bits clear means poison.
 namespace animal_arrow_event {
 inline constexpr std::uint32_t wither = 1U << 11, instant_damage = 1U << 12;
+inline constexpr std::uint32_t resisted = 1U << 13; // a positive hit fully reduced by Resistance
 [[nodiscard]] constexpr bool valid_source(TraceKind next, std::uint64_t c) noexcept {
+    if ((static_cast<std::uint32_t>(c) >> 14) || ((c & resisted) && (c & 256))) return false;
     const auto source = c & (wither | instant_damage);
     if (next == TraceKind::animal_magic_hurt) return source != (wither | instant_damage);
     return !source && (next == TraceKind::animal_arrow_burn || next == TraceKind::animal_lava_hurt ||
@@ -201,6 +216,7 @@ namespace strike {
 inline constexpr std::uint64_t hit = 1, fresh = 2, killed = 4, critical = 8, strong = 16, sprint = 32, sweep = 64,
                                secondary = 128, enchanted = 256, blocked = 512, disabled = 1024, thorns = 2048,
                                impulse = 4096, knockback = 8192; // a primary hit applied extra knockback, ending the sprint
+inline constexpr std::uint64_t resisted = 1ULL << 14; // animal strikes only, with unchanged health
 } // namespace strike
 
 // The low byte is gameplay::Harm. Only a fresh impact or a death
@@ -257,6 +273,29 @@ struct TraceRecord {
     DimensionId dimension{}; // the level of `pos` (and of the entity or chunk the record names)
     bool operator==(const TraceRecord&) const = default;
 };
+
+// Feedback must belong to the same successful appearance. In particular,
+// an entity load, an earlier command or an ID reused in another level cannot
+// supply the body or position for this cue.
+[[nodiscard]] constexpr bool spawn_egg_appearance(std::span<const TraceRecord> group) noexcept {
+    using enum TraceKind;
+    if (group.size() != 4 || group[0].kind != entity_spawned || group[1].kind != entity_spawn_position ||
+        group[2].kind != entity_spawn_velocity || group[0].key.phase != Phase::commands || !group[0].a ||
+        group[0].a == UINT64_MAX || (!group[3].b && !group[3].c))
+        return false;
+    auto key = group[0].key;
+    for (const auto& record : group.subspan(1)) {
+        if (++key.seq == 0 || key != record.key || record.dimension != group[0].dimension ||
+            record.pos != group[0].pos)
+            return false;
+    }
+    if (group[3].kind == spawn_egg_sound) return group[0].a == group[3].a;
+    return group[3].kind == spawn_egg_child && group[3].a <= 1;
+}
+
+[[nodiscard]] constexpr bool spawn_egg_call(std::span<const TraceRecord> group) noexcept {
+    return spawn_egg_appearance(group) && group[3].kind == TraceKind::spawn_egg_sound;
+}
 
 constexpr std::uint64_t pack_chunk(ChunkPos c) noexcept {
     return (static_cast<std::uint64_t>(static_cast<std::uint32_t>(c.x)) << 32) | static_cast<std::uint32_t>(c.z);

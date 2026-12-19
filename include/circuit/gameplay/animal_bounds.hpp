@@ -11,14 +11,17 @@ inline constexpr std::int32_t legacy_walking_min_y = -64;
     return level == contracts::DimensionId::overworld ? legacy_walking_min_y : 0;
 }
 
-// Offspring may mature, follow food and breed in their own dimension.
-// This grants no new command, habitat or spawner origin.
+// Offspring can grow and breed in their own dimension. The two special
+// adult profiles belong only to eggs placed in the Nether or the End.
+// A summon, natural group or cage cannot migrate by changing its column.
 [[nodiscard]] constexpr bool breeding_host(EntityKind kind, animal::BreedOrigin origin,
                                             contracts::DimensionId level) noexcept {
-    if (level == contracts::DimensionId::overworld) return true;
-    return contracts::valid_dimension(static_cast<std::uint8_t>(level)) &&
-           kind == EntityKind::chicken &&
-           (origin == animal::BreedOrigin::born || origin == animal::BreedOrigin::flock_born);
+    using enum animal::BreedOrigin;
+    if (level == contracts::DimensionId::overworld) return origin != egg_cow && origin != egg_flock;
+    if (!contracts::valid_dimension(static_cast<std::uint8_t>(level)) || !animal_species(kind)) return false;
+    if (origin == born) return true;
+    if (kind == EntityKind::cow) return origin == walking_born || origin == egg_cow;
+    return origin == flock_born || origin == egg_flock;
 }
 
 // An animal subject to gravity can fall below the terrain without leaving the horizontal

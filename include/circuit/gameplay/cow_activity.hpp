@@ -14,7 +14,10 @@ namespace circuit::gameplay::animal {
 // while following the same route and steering rules as a summoned adult.
 enum class CowOrigin : std::uint8_t {
     stationary, controlled, born, mobile, walking_born = 4, walking_flock = 5, flock_born = 6,
-    wild_cow = 7, wild_flock = 8, cage_cow = 9, cage_flock = 10
+    wild_cow = 7, wild_flock = 8, cage_cow = 9, cage_flock = 10,
+    // Off-world spawn eggs keep their own admission origin. Existing
+    // walking summons and configured cages remain Overworld records.
+    egg_cow = 11, egg_flock = 12
 };
 enum class CowDecision : std::uint8_t { opening, skip, evaluate };
 
@@ -34,13 +37,17 @@ struct CowActivity {
     [[nodiscard]] constexpr bool from_spawner() const noexcept {
         return origin == CowOrigin::cage_cow || origin == CowOrigin::cage_flock;
     }
+    [[nodiscard]] constexpr bool from_spawn_egg() const noexcept {
+        return origin == CowOrigin::egg_cow || origin == CowOrigin::egg_flock;
+    }
     [[nodiscard]] constexpr bool flock_walking() const noexcept {
         return origin == CowOrigin::walking_flock || origin == CowOrigin::flock_born ||
-               origin == CowOrigin::wild_flock || origin == CowOrigin::cage_flock;
+               origin == CowOrigin::wild_flock || origin == CowOrigin::cage_flock || origin == CowOrigin::egg_flock;
     }
     [[nodiscard]] constexpr bool walking() const noexcept {
         return origin == CowOrigin::mobile || origin == CowOrigin::walking_born ||
-               origin == CowOrigin::wild_cow || origin == CowOrigin::cage_cow || flock_walking();
+               origin == CowOrigin::wild_cow || origin == CowOrigin::cage_cow || origin == CowOrigin::egg_cow ||
+               flock_walking();
     }
     [[nodiscard]] constexpr std::uint32_t yaw_bits() const noexcept {
         return std::bit_cast<std::uint32_t>(yaw);

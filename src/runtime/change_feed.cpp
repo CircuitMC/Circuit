@@ -91,11 +91,12 @@ bool detail::visible(contracts::TraceKind kind) {
     case pearl_hit:
     case endermite_hurt: case endermite_attack: case endermite_projectile_hurt:
     case tool_use: case vessel_use: case container_use: case cauldron_contact:
-    case splash_hit: case animal_splash_hurt:
+    case splash_hit: case splash_extinguished: case animal_splash_hurt:
     case bottle_hit:
     case pearl_throw_sound: case pearl_arrival:
     case splash_throw_sound: case bottle_throw_sound:
     case egg_throw_sound: case egg_hit: case egg_hatched:
+    case spawn_egg_sound: case spawn_egg_child:
     case snowball_throw_sound: case snowball_hit: case animal_snowball_hit:
     case arrow_shot_sound: case arrow_hit_sound: case arrow_faded: case player_bow_broken:
     case player_splash_source: case player_splash_effect: case animal_splash_effect:

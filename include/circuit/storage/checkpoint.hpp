@@ -14,10 +14,16 @@
 #include <vector>
 
 // Checkpoint files: the canonical state of an engine between ticks, with the
-// identity needed to continue it. Read formats 1 to 115. Write base 53, 54
+// identity needed to continue it. Read formats 1 to 118. Write base 53, 54
 // or 55. A stored biome palette requires 75 and v15. Its sorted
 // keys precede the quart indices in each chunk. Zero keys mean use
 // the configured source and one key needs no indices.
+// Effect records (118, v15) retain frozen farm animal attributes,
+// a pending poison expiry or an over-limit hit on livestock or a mite.
+// Animal attacker records (117, v15) append flags and the selected
+// UUID and timestamp fields to every farm animal and endermite.
+// A restored animation (116, v15) appends one byte to each farm
+// animal. It cannot overlap a native protected injury.
 // Creature fire (115, v15) adds a two-byte counter after player
 // credit for a long burn or fire on an uninjured farm animal.
 // Markers 92 and 109 retain the old short clocks.

@@ -553,7 +553,8 @@ CIRCUIT_TEST("settled canopy and scheduled neighbor can share one index without 
             return b.is(BlockType::other) && registry_tick_target(b) == species;
         });
         require(found != level.blocks.end(), "generated leaf across the region boundary");
-        level.ticks = {{TickList::block, {found->first, BlockType::other, 9, 0, 1, species}}};
+        level.ticks.clear();
+        level.ticks.push_back({TickList::block, {found->first, BlockType::other, 9, 0, 1, species}});
         const auto mixed = check(disk, c, landscape, 10, 0);
         auto wrong = mixed.bytes;
         wrong[7] = std::byte{8};

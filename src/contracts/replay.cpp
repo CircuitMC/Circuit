@@ -193,6 +193,8 @@ private:
 // Tags 91 through 94 record snowball, egg, experience bottle and ender pearl throws.
 // Tag 97 records splash potions using the same hand, rotation and stream layout.
 // Tag 98 records a no-NBT animal summon with species and position alone.
+// Tag 99 records a cooling hand, using tag 25's fields and an optional
+// wear stream. Tags 25, 47 and 60 never imply a running cooldown.
 // Each throw has an independent random stream.
 // Tag 90 carries a sheep profile and a nonzero wool color.
 // Tag 89 assigns one container slot, using the same payload as additive tag 2.
@@ -241,6 +243,7 @@ std::uint8_t tag_of(const CommandBody& body) {
     }
     if (const auto* use = std::get_if<PlayerUseAnimal>(&body)) return use->inspect_hand ? 68 : 64;
     if (std::holds_alternative<PlayerFeedAnimal>(body)) return 65;
+    if (const auto* use = std::get_if<PlayerUse>(&body); use && use->cooling) return 99;
     if (const auto* use = std::get_if<PlayerUse>(&body); use && use->wear_stream) return 60;
     if (const auto* mine = std::get_if<PlayerBreak>(&body); mine && mine->wear_stream) return 61;
     if (const auto* item = std::get_if<SpawnItem>(&body); item && item->command_summon)
@@ -625,6 +628,7 @@ void encode_command(Writer& w, const Command& c) {
             w.put(std::bit_cast<std::uint32_t>(body.cursor_y));
             w.put(std::bit_cast<std::uint32_t>(body.cursor_z));
             w.put(std::bit_cast<std::uint32_t>(body.yaw));
+            if (body.cooling) w.put(static_cast<std::uint8_t>(body.wear_stream.has_value()));
             if (body.wear_stream) w.put(*body.wear_stream);
         } else if constexpr (std::is_same_v<T, PlayerUseItem>) {
             w.player(body.player);
@@ -1095,7 +1099,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         return true;
     }
     case 6: { RemoveTicket b; if (!r.get(b.ticket)) return false; c.body = b; return true; }
-    case 7: case 24: case 25: case 47: case 60: {
+    case 7: case 24: case 25: case 47: case 60: case 99: {
         PlayerUse b;
         std::uint8_t face{}, horizontal{}, look{}, sneaking{}, survival{};
         if (!r.player(b.player) || !r.get(b.slot) || !r.pos(b.pos) || !r.get(face) || !r.get(horizontal) || !r.get(look)
@@ -1111,7 +1115,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
             for (const float v : {b.cursor_x, b.cursor_y, b.cursor_z})
                 if (!(v >= 0.0f && v <= 1.0f)) return false;
         }
-        if (tag == 25 || tag == 47 || tag == 60) {
+        if (tag == 25 || tag == 47 || tag == 60 || tag == 99) {
             std::uint32_t yaw{};
             if (!r.get(yaw)) return false;
             b.yaw = std::bit_cast<float>(yaw);
@@ -1127,9 +1131,12 @@ bool decode_command(Reader& r, Command& c, bool player_commands) {
         b.sneaking = sneaking == 1;
         b.survival = survival == 1;
         b.spared = tag == 47;
-        if (tag == 60 && !r.get(b.wear_stream.emplace())) return false;
+        std::uint8_t stream = tag == 60;
+        b.cooling = tag == 99;
+        if (b.cooling && (!r.get(stream) || stream > 1)) return false;
+        if (stream && !r.get(b.wear_stream.emplace())) return false;
         c.body = b;
-        return true;
+        return !b.cooling || valid_player_extension(c.body, c.dimension);
     }
     case 26: case 67: {
         PlayerUseItem b;

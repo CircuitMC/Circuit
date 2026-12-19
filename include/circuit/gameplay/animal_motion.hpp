@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/gameplay/animal_effect_profile.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <algorithm>
@@ -12,10 +13,11 @@ struct AnimalMotionEffects {
     std::uint16_t speed{}, slowness{}, jump_boost{};
     bool operator==(const AnimalMotionEffects&) const = default;
 
-    [[nodiscard]] static AnimalMotionEffects read(std::span<const effects::Effect> active) noexcept {
+    [[nodiscard]] static AnimalMotionEffects read(std::span<const effects::Effect> active,
+                                                  std::uint8_t detached = 0) noexcept {
         AnimalMotionEffects result;
         for (const auto& effect : active) {
-            if (effect.levels.empty()) continue;
+            if (effect.levels.empty() || (AnimalEffectProfile::attribute(effect.id) & detached)) continue;
             const auto level = static_cast<std::uint16_t>(effect.levels.front().amplifier + 1);
             switch (effect.id) {
             case speed_id: result.speed = level; break;
