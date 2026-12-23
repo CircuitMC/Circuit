@@ -1372,7 +1372,8 @@ std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_pr
             std::ranges::any_of(catalog.scripts, [](const auto& e) { return e.second.mine; }))
             return std::unexpected("flat mineshafts require the actual layers");
         protocol::Writer source;
-        if (packs.fingerprint().size() == 64) {
+        // "none" is the fingerprint of an empty stack, which names no source.
+        if (!packs.packs().empty()) {
             source.i32(version.protocol).i64(std::bit_cast<std::int64_t>(seed)).string(packs.fingerprint(), 64)
                   .string(biome, contracts::max_storage_id_bytes).i32(surface)
                   .varint(static_cast<std::int32_t>(sets.size()));

@@ -516,7 +516,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
     if ((v != 5 && v != 6) || !floor || !r.raw(24)) // spawn XYZ, admission and ticket counters
         return std::unexpected("compact structures need explicit flat layers");
     const auto identity = r.string(64);
-    if (!identity || identity->size() != 64 || r.boolean() != true)
+    if (!identity || identity->empty() || *identity == "none" || r.boolean() != true)
         return std::unexpected("invalid structure source identity");
     const auto count = r.length(bundle_.world.height, 2);
     if (!count || !*count) return std::unexpected("missing structure layers");
@@ -549,7 +549,11 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
 
 void World::select_data(gameplay::ClimateTies ties, bool stage_structures) {
     if (!data_) {
-        loaded_ = load_world_data(config_);
+        // Reading the data validates the options as a whole. The preset has
+        // already moved to its own member, for a new and a saved world.
+        auto named = config_;
+        if (named.density_preset.empty()) named.density_preset = density_preset_;
+        loaded_ = load_world_data(named);
         data_ = loaded_.get();
     }
     check_selection(config_, bundle_, *data_);
