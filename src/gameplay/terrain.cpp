@@ -418,7 +418,8 @@ Terrain::Cells Terrain::column(contracts::ChunkPos pos, FluidUpdates* pending) c
         if (!extra.empty()) {
             // Later features and cooling can replace a proposed spring.
             // A queued aquifer update already owns the site's first turn.
-            std::vector<bool> queued(cells.size());
+            // Turns of blocks have a list of their own.
+            std::vector<bool> queued(cells.size()), blocks;
             const auto index = [&](contracts::BlockPos p) {
                 if (contracts::chunk_of(p) != pos || !shape_.contains_y(p.y))
                     throw std::invalid_argument("source update outside the generated column");
@@ -427,6 +428,13 @@ Terrain::Cells Terrain::column(contracts::ChunkPos pos, FluidUpdates* pending) c
             for (const auto& update : *updates) queued[index(update.pos)] = true;
             for (const auto& update : extra) {
                 const auto i = index(update.pos);
+                if (update.block) {
+                    if (blocks.empty()) blocks.resize(cells.size());
+                    if (blocks[i] || palette_[cells[i]] != update.state) continue;
+                    blocks[i] = true;
+                    updates->push_back(update);
+                    continue;
+                }
                 if (queued[i] || palette_[cells[i]] != update.state) continue;
                 if (!update.state.is(BlockType::water) && !is_lava(update.state))
                     throw std::invalid_argument("feature update is not a fluid");
