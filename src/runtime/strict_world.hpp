@@ -116,6 +116,7 @@ public:
     WorldDump previous;
     WorldDump current;
     ColumnReuseByLevel reuse{};
+    CloseWork work;
 
 private:
     StrictLevel& active() const { return level(dimension()); }

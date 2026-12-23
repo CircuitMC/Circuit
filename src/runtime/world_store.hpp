@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/terrain.hpp>
+#include <circuit/runtime/engine.hpp>
 #include <algorithm>
 #include <array>
 #include <set>
@@ -190,7 +191,7 @@ public:
     [[nodiscard]] bool modified() const { return !modified_.empty(); }
     [[nodiscard]] bool empty() const { return columns_.empty(); }
     void published() { modified_.clear(); }
-    void refresh(gameplay::LevelDump& dst, const gameplay::LevelDump& previous, contracts::Tick now) const;
+    void refresh(gameplay::LevelDump& dst, const gameplay::LevelDump& previous, contracts::Tick now, CloseWork& work) const;
 
     // Rules may retain pointers across other insertions and removals in
     // the same root. Keep the per-column lists dense and the pointees fixed.

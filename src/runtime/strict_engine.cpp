@@ -206,6 +206,10 @@ public:
         if (!persistence_) persistence_ = project_persistence(world_.previous, world_.current, world_.reuse);
         return *persistence_;
     }
+    CloseWork close_work() const override {
+        require_complete();
+        return world_.work;
+    }
     const std::vector<ChunkKey>& light_candidates() const override {
         require_complete();
         if (!candidates_) {

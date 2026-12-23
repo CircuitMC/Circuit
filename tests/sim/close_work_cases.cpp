@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The work of closing a tick follows what the tick changed. These cases
+// count the inspected columns, cells and records instead of measuring time.
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/runtime/strict.hpp>
+#include <memory>
+#include <vector>
+
+namespace {
+using namespace circuit::test;
+using circuit::runtime::CloseWork;
+using circuit::runtime::Engine;
+constexpr auto surface = DimensionId::overworld;
+constexpr auto versions = {"java-1.21.4", "java-1.21.8"};
+constexpr int layers = 4;
+
+struct Site {
+    const VersionBundle& bundle;
+    circuit::runtime::EngineOptions options;
+    std::unique_ptr<Engine> engine;
+    Admissions admit;
+
+    explicit Site(const VersionBundle& b, const WorldDump* initial = nullptr) : bundle(b) {
+        options.chunk_lifecycle = circuit::runtime::ChunkLifecycle::live;
+        options.flat_layers = {{"minecraft:stone", layers}};
+        engine = circuit::runtime::server_engine_factory()(b, 7, options, initial);
+    }
+    void step(std::vector<CommandBody> bodies = {}) { engine->advance(admit(std::move(bodies))); }
+    void rest(int ticks) { while (ticks--) step(); }
+
+    [[nodiscard]] BlockPos ground(int x, int z) const { return {x, bundle.world.min_y + layers - 1, z}; }
+    [[nodiscard]] CommandBody item() const {
+        SpawnItem item;
+        item.position = {.5, bundle.world.min_y + layers + .1, .5};
+        item.stack = {1, 1};
+        item.pickup_delay = 32767;
+        item.age = -32768;
+        return item;
+    }
+};
+
+CommandBody area(std::uint32_t id, ChunkPos center, int radius) {
+    AddTicket t{id, center, static_cast<std::uint8_t>(radius)};
+    t.type = TicketType::forced;
+    t.level = 31;
+    return t;
+}
+
+CIRCUIT_TEST("closing a tick with one resting item costs the same in every size of loaded world") {
+    for (auto version : versions) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(version);
+        std::optional<CloseWork> resting, placed;
+        for (int radius : {0, 2, 4}) {
+            Site site(bundle);
+            site.step({area(1, {0, 0}, radius), SetGameRule{"randomTickSpeed", 0}});
+            site.rest(25);
+            require(site.engine->close_work() == CloseWork{}, "an idle tick inspects nothing");
+            site.step({site.item()});
+            site.rest(5);
+            const auto work = site.engine->close_work();
+            require(site.engine->changes().entities.size() == 1, "the item is the only change");
+            require(work.columns == 1 && work.blocks == 0 && work.records == 1, "one column with one entity");
+            if (!resting) resting = work;
+            require(work == *resting, "resting work independent of the loaded area");
+            site.step({place(site.ground(3, 3), blocks::air())});
+            const auto edit = site.engine->close_work();
+            require(site.engine->changes().blocks.size() == 1, "the edit is the only block change");
+            require(edit.columns == 1 && edit.blocks <= 4096, "one section of one column");
+            if (!placed) placed = edit;
+            require(edit == *placed, "edit work independent of the loaded area");
+        }
+    }
+}
+
+CIRCUIT_TEST("closing a tick ignores untouched maps, absent players and unloaded columns") {
+    for (auto version : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        std::optional<CloseWork> small;
+        for (int count : {0, 40}) {
+            WorldDump initial;
+            initial.entity_namespace = circuit::entity::Uuid{4, 17};
+            initial.next_entity_id = 1;
+            initial.last_map_id = count - 1;
+            for (int i = 0; i < count; ++i) {
+                initial.maps.emplace_back().id = i;
+                auto& p = initial.players.emplace_back();
+                p.player = {1, static_cast<std::uint64_t>(i + 1)};
+                p.slots[9] = {1, 1};
+            }
+            Site site(bundle, &initial);
+            site.step({area(1, {0, 0}, 0), SetGameRule{"randomTickSpeed", 0}});
+            site.step({site.item()});
+            // Walk away and leave the visited columns behind.
+            for (int i = 1; i <= count / 10; ++i) {
+                site.step({area(2, {40 * i, 0}, 1)});
+                site.step({RemoveTicket{2}});
+            }
+            site.rest(25);
+            const auto state = site.engine->dump();
+            require(state.maps.size() == static_cast<std::size_t>(count) && state.players.size() == state.maps.size() &&
+                    state.overworld().chunks.size() == 25u + (count / 10) * 49, "nothing saved is lost");
+            const auto work = site.engine->close_work();
+            require(site.engine->changes().entities.size() == 1, "the item is the only change");
+            if (!small) small = work;
+            require(work == *small && work.records == 1, "untouched records are not visited");
+        }
+    }
+}
+} // namespace

@@ -564,7 +564,7 @@ void ColumnStore::append_to(LevelDump& level, Tick now) const {
     for (const auto& [pos, column] : columns_) append_column(level, pos, now);
 }
 
-void ColumnStore::refresh(LevelDump& dst, const LevelDump& previous, Tick now) const {
+void ColumnStore::refresh(LevelDump& dst, const LevelDump& previous, Tick now, CloseWork& work) const {
     // Both ends of a move are touched. Remove the old payload by its
     // previous owner before reading the new payload, even across unloads.
     const auto retain = [&](auto& target, const auto& source, auto column) {
@@ -581,6 +581,9 @@ void ColumnStore::refresh(LevelDump& dst, const LevelDump& previous, Tick now) c
     retain(dst.entities, previous.entities, [](const auto& e) {
         return contracts::chunk_of(contracts::block_of(e.position));
     });
+    work.columns += previous.chunks.size();
+    work.blocks += previous.blocks.size();
+    work.records += previous.block_entities.size() + previous.entities.size() + previous.ticks.size();
     for (auto pos : modified_) append_column(dst, pos, now);
 }
 

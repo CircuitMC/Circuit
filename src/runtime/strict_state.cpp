@@ -307,15 +307,17 @@ void StrictWorld::restore(const WorldDump& state) {
 }
 
 WorldDump StrictWorld::snapshot(bool initial) {
+    work = {};
     auto out = header;
     out.tickets = tickets.list();
     for (const auto& [key, p] : inventories) out.players.push_back(p);
     for (const auto& [key, m] : maps) out.maps.push_back(m);
+    work.records += inventories.size() + maps.size();
     for (auto id : contracts::level_order) {
         auto& src = level(id);
         if (initial) src.store.append_to(out.level(id), header.time);
         else if (src.store.modified())
-            src.store.refresh(out.level(id), std::as_const(previous).level(id), header.time);
+            src.store.refresh(out.level(id), std::as_const(previous).level(id), header.time, work);
     }
     canonicalize_snapshot(out);
     for (auto id : contracts::level_order) {
