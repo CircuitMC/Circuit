@@ -162,5 +162,82 @@ CIRCUIT_TEST("an entity name that no client can decode is left out of its metada
         require(h.wire.player_data(7, {}, &broken) == h.wire.player_data(7, {}, &clear), "shown without a name");
     }
 }
+
+CIRCUIT_TEST("impossible jump charges and command block settings are ignored") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 1);
+        h.join();
+        h.tick();
+        const auto jump = h.bundle.protocol == 769 ? 5 : 3;
+        for (int charge : {101, -1, INT32_MAX, INT32_MIN})
+            h.input(h.play("player_command").varint(1).varint(jump).varint(charge).take());
+        for (int mode : {-1, 3, INT32_MAX})
+            h.input(h.play("set_command_block").position({1, 0, 0}).string("say a", 32767).varint(mode).u8(0).take());
+        h.input(h.play("set_command_block").position({1, 0, 0}).string("say a", 32767).varint(0).u8(255).take());
+        h.tick();
+        require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, "the player stays connected");
+        h.move(0.7);
+        h.tick();
+        require(h.engine->player(player)->avatar->position.x == 0.7, "later input is still read");
+    }
+}
+
+CIRCUIT_TEST("item use, trades, signs, command blocks and vehicles survive extreme values") {
+    constexpr float nan = std::numeric_limits<float>::quiet_NaN(), infinite = std::numeric_limits<float>::infinity();
+    constexpr double far = std::numeric_limits<double>::max(), none = std::numeric_limits<double>::quiet_NaN();
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 0, true, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick({SetDifficulty{2}});
+        h.tick();
+        h.selected({});
+        const auto alive = [&](std::string_view after) {
+            h.tick();
+            require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, after);
+        };
+        const std::uint16_t thrown[]{items::snowball, items::trident, items::crossbow, items::bow,
+                                     items::fishing_rod, items::ender_pearl, items::wind_charge, items::egg,
+                                     items::splash_potion, items::firework_rocket, items::brush};
+        for (const auto kind : thrown) for (const auto yaw : {nan, infinite, -infinite, 3.4e38f, -1e20f, 1e-40f}) {
+            h.tick({SetPlayerSlot{player, 36, {kind, 1}}});
+            h.input(h.play("use_item").varint(0).varint(1).f32(yaw).f32(-yaw).take());
+            h.input(h.play("player_action").varint(5).position({0, 0, 0}).u8(0).varint(0).take());
+            alive(items::info(kind)->name);
+        }
+        h.tick({seller({ComponentPatch{}})});
+        const auto births = h.selected({h.packet("add_entity")});
+        require(!births.empty(), "a seller in view");
+        h.input(touch(h, number_of(births.back())));
+        alive("opening a trade");
+        for (int index : {-1, 1, 255, 256, INT32_MAX, INT32_MIN}) {
+            h.input(h.play("select_trade").varint(index).take());
+            alive("a trade that is not offered");
+        }
+        for (int button : {-128, -1, 2, 40, 99, 127}) for (int slot : {-32768, -999, -1, 2, 39, 32767})
+            for (int mode : {0, 1, 2, 3, 4, 5, 6}) {
+                h.input(h.play("container_click").varint(1).varint(0).i16(static_cast<std::int16_t>(slot))
+                            .i8(static_cast<std::int8_t>(button)).varint(mode).varint(0).varint(0).take());
+                h.sessions.process(h.network, h.out, *h.engine);
+            }
+        alive("impossible clicks in a trade");
+        h.input(h.play("container_close").varint(1).take());
+        constexpr std::array<std::array<int, 3>, 3> places{{{1, 0, 0}, {33554431, 2047, 33554431}, {-33554432, -2048, -33554432}}};
+        for (const auto& [x, y, z] : places) {
+            auto sign = h.play("sign_update");
+            sign.position({x, y, z}).boolean(true);
+            for (int i = 0; i < 4; ++i) sign.string(std::string(384, 'w'), 384);
+            h.input(sign.take());
+            h.input(h.play("set_command_block").position({x, y, z}).string(std::string(32767, 'w'), 32767).varint(2).u8(7).take());
+            h.input(h.play("set_command_minecart").varint(INT32_MAX).string("say a", 32767).boolean(true).take());
+            alive("edits far from anything");
+        }
+        for (const auto value : {none, far, -far, 3.0e7, 1e-300}) {
+            h.input(h.play("move_vehicle").f64(value).f64(value).f64(value).f32(nan).f32(infinite).boolean(true).take());
+            h.input(h.play("paddle_boat").boolean(true).boolean(true).take());
+        }
+        h.tick();
+        require(h.engine->player(player).has_value(), "the world goes on");
+    }
+}
 } // namespace
 } // namespace circuit::test

@@ -322,7 +322,7 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         TRY(command, r.string(32767));
         TRY(mode, r.varint());
         TRY(flags, r.u8());
-        if (*mode < 0 || *mode > 2 || *flags > 7) return std::unexpected(CodecError::malformed);
+        if (*mode < 0 || *mode > 2 || *flags > 7) return std::optional<Intent>{}; // no such settings
         return done(intent::CommandBlock{*pos, *mode, std::move(*command), *flags});
     }
     if (id == i.sb_sign_update) {
@@ -409,7 +409,7 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         if (*action == start) return done(intent::Sprint{true});
         if (*action == start + 1) return done(intent::Sprint{false});
         if (*action == start + 2) {
-            if (*boost < 0 || *boost > 100) return std::unexpected(CodecError::malformed);
+            if (*boost < 0 || *boost > 100) return std::optional<Intent>{}; // no such jump
             return done(intent::MountJump{static_cast<std::uint8_t>(*boost), false});
         }
         if (*action == start + 3) return done(intent::MountJump{0, true});
