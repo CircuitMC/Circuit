@@ -81,8 +81,10 @@ struct Field {
     TerrainNoise bank;
     float scale;
     double sample(Site p) const {
-        return bank.sample(p.x * static_cast<double>(scale), p.y * static_cast<double>(scale),
-                           p.z * static_cast<double>(scale));
+        // The product keeps single precision. It decides choices near an edge
+        // of the palette, where a second sample lies far from the origin.
+        return bank.sample(static_cast<float>(p.x) * scale, static_cast<float>(p.y) * scale,
+                           static_cast<float>(p.z) * scale);
     }
 };
 
