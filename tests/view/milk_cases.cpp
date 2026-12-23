@@ -466,13 +466,13 @@ CIRCUIT_TEST("frozen inventory rejects a wrong command binding or incomplete rec
         refuse(commands, group);
         h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::steps, h.out);
         auto wrong = commands;
-        std::get<PlayerUseAnimal>(wrong.front().body).player = {2, 9};
+        contracts::get<PlayerUseAnimal>(wrong.front().body).player = {2, 9};
         refuse(wrong, group);
         wrong = commands;
         ++wrong.front().admission;
         refuse(wrong, group);
         wrong = commands;
-        std::get<PlayerUseAnimal>(wrong.front().body).inspect_hand = false;
+        contracts::get<PlayerUseAnimal>(wrong.front().body).inspect_hand = false;
         refuse(wrong, group);
         wrong.front().body = PlayerFeedAnimal{player, {1}, 0};
         refuse(wrong, group);

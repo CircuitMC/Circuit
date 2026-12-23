@@ -19,7 +19,7 @@ Tag wrap(Tag tag) {
 
 void pending(Subject& s, const CommandQueue& queue) {
     (void)queue.all_pending([&](auto, const CommandBody& body, DimensionId level) {
-        if (const auto* edit = std::get_if<WaypointChange>(&body);
+        if (const auto* edit = contracts::get_if<WaypointChange>(&body);
             edit && s.level == level && edit->player == s.player && edit->entity == s.actor)
             edit->apply(s.settings);
         return true;

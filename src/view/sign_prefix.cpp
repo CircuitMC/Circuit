@@ -34,8 +34,8 @@ void SignEdits::inspect(const Command& command, std::span<const TraceRecord> gro
         return;
     }
     if (group.front().kind != command_applied || group.size() < 2) invalid();
-    const auto* use = std::get_if<PlayerUse>(&command.body);
-    const auto* edit = std::get_if<PlayerSignUpdate>(&command.body);
+    const auto* use = contracts::get_if<PlayerUse>(&command.body);
+    const auto* edit = contracts::get_if<PlayerSignUpdate>(&command.body);
     const bool placement = use && use->place_sign_only;
     const auto pos = edit ? edit->pos : placement ? use->pos.relative(use->face) : use->pos;
     const auto actor = edit ? edit->player : use->player;

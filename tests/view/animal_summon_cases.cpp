@@ -34,8 +34,8 @@ CIRCUIT_TEST("stationary animal summon records exact positions and timers in adm
         require(tick.commands.size() == expected.size(), "one typed input per supported command");
         for (std::size_t i = 0; i < expected.size(); ++i) {
             const auto& c = tick.commands[i];
-            require(c.dimension == level && std::get_if<SpawnAnimal>(&c.body) &&
-                    std::get<SpawnAnimal>(c.body) == expected[i], "species, centered block coordinates and signed timers");
+            require(c.dimension == level && contracts::get_if<SpawnAnimal>(&c.body) &&
+                    contracts::get<SpawnAnimal>(c.body) == expected[i], "species, centered block coordinates and signed timers");
         }
         const ReplayLog replay{version, std::string(player_rules), 7, {tick}, std::string(h.bundle.rules->block_registry)};
         require(decode_replay(encode_replay(replay).value()) == replay, "typed commands survive replay");
@@ -77,7 +77,7 @@ CIRCUIT_TEST("stationary animal summon refuses unsupported behavior and malforme
         h.sessions.process(h.network, h.out, *h.engine);
         const auto queued = h.queue.drain();
         const auto feet = h.engine->player(player)->avatar->position;
-        require(queued.size() == 1 && std::get<SpawnAnimal>(queued.front().body).position == Vec3{feet.x + 2, 0, 2.5},
+        require(queued.size() == 1 && contracts::get<SpawnAnimal>(queued.front().body).position == Vec3{feet.x + 2, 0, 2.5},
                 "a relative column");
     }
 }

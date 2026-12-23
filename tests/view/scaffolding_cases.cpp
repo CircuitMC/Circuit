@@ -48,7 +48,7 @@ CIRCUIT_TEST("scaffolding sound, inside hits and extended targets survive a froz
                 h.sessions.process(h.network, h.out, *closed);
                 const auto commands = h.queue.drain();
                 require(commands.size() == 1, "one frozen input");
-                const auto& use = std::get<PlayerUse>(commands.front().body);
+                const auto& use = contracts::get<PlayerUse>(commands.front().body);
                 require(use.scaffold_only && use.scaffold_inside == bool(step), "restricted hit retains the inside bit");
                 const auto receipt = h.engine->apply_command_prefix(commands);
                 for (unsigned fault = 0; fault < 4; ++fault) {

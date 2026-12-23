@@ -46,7 +46,7 @@ CIRCUIT_TEST("endermite melee resolves a visible number and rechecks that the ta
         h.out.flush();
         auto commands = h.queue.drain();
         require(commands.size() == 2 && commands.front().admission == first, "ignore an unknown number");
-        const auto& initial = std::get<PlayerAttackAnimal>(commands.front().body);
+        const auto& initial = contracts::get<PlayerAttackAnimal>(commands.front().body);
         require(initial.charge_ticks > 0 && initial == PlayerAttackAnimal{player, {1}, initial.charge_ticks, false} &&
                 commands.back() == Command{first + 1, PlayerAttackAnimal{player, {1}, 0, false}},
                 "same persistent target and no second charge");

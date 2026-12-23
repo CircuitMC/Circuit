@@ -390,7 +390,7 @@ CIRCUIT_TEST("shared cooldown snapshots a block click even when the group expire
                 "the player timer has expired");
         int clicks = 0;
         (void)h.queue.all_pending([&](auto, const CommandBody& body, auto) {
-            if (const auto* action = std::get_if<PlayerUse>(&body)) {
+            if (const auto* action = contracts::get_if<PlayerUse>(&body)) {
                 require(action->cooling && action->slot == hotbar_first, "the server recorded a cooling hand");
                 ++clicks;
             }

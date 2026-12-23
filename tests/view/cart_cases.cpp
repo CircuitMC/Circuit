@@ -61,10 +61,10 @@ CIRCUIT_TEST("frozen minecart placement, interaction, transfer and close publish
             const auto commands = h.queue.drain();
             require(commands.size() == 1, "one mobile command");
             const auto& body = commands.front().body;
-            if (!step) require(std::get<PlayerUse>(body).cart_only, "placement carries the rail intent");
-            if (step == 1) require(std::get<PlayerCart>(body).target == cart, "opens by simulation id");
-            if (step == 2) require(std::get<ContainerClick>(body).cart == cart, "clicks by simulation id");
-            if (step == 3) require(std::get<CloseContainer>(body).cart == cart, "closes without a fixed container");
+            if (!step) require(contracts::get<PlayerUse>(body).cart_only, "placement carries the rail intent");
+            if (step == 1) require(contracts::get<PlayerCart>(body).target == cart, "opens by simulation id");
+            if (step == 2) require(contracts::get<ContainerClick>(body).cart == cart, "clicks by simulation id");
+            if (step == 3) require(contracts::get<CloseContainer>(body).cart == cart, "closes without a fixed container");
             const auto receipt = h.engine->apply_command_prefix(commands);
             require(receipt.events.front().kind == TraceKind::command_applied, "mobile action accepted");
             if (!step) {
@@ -160,7 +160,7 @@ CIRCUIT_TEST("frozen device cart placement reports the correct kind and delays f
         h.sessions.process(h.network, h.out, *baseline);
         const auto place_cart = h.queue.drain();
         const auto item = furnace ? CartItem::furnace : CartItem::tnt;
-        require(place_cart.size() == 1 && std::get<PlayerUse>(place_cart.front().body).cart_item == item,
+        require(place_cart.size() == 1 && contracts::get<PlayerUse>(place_cart.front().body).cart_item == item,
                 "only the corresponding rail intent");
         const auto birth = h.engine->apply_command_prefix(place_cart);
         require(birth.cart_births.size() == 1, "an immutable cold appearance");
@@ -182,7 +182,7 @@ CIRCUIT_TEST("frozen device cart placement reports the correct kind and delays f
             h.input(h.play("interact").varint(number).varint(0).varint(1).boolean(false).take());
             h.sessions.process(h.network, h.out, *baseline);
             const auto stoke = h.queue.drain();
-            require(stoke.size() == 1 && std::get<PlayerCart>(stoke.front().body) ==
+            require(stoke.size() == 1 && contracts::get<PlayerCart>(stoke.front().body) ==
                     PlayerCart{player, id, 1, false, 0, true}, "offhand stoke without an inventory window");
             const auto result = h.engine->apply_command_prefix(stoke);
             require(result.slots.size() == 1 && result.slots[0].value == ItemStack{items::charcoal, 1},

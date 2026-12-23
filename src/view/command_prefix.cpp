@@ -34,109 +34,109 @@ void include_grants(std::vector<std::uint32_t>& known, const std::vector<std::ui
 }
 
 PlayerKey actor(const CommandBody& body, bool& used) {
-    if (const auto* grant = std::get_if<KnowRecipes>(&body)) {
+    if (const auto* grant = contracts::get_if<KnowRecipes>(&body)) {
         used = true;
         return grant->player;
     }
-    if (const auto* input = std::get_if<PlayerUseAnimal>(&body); input && input->inspect_hand) {
+    if (const auto* input = contracts::get_if<PlayerUseAnimal>(&body); input && input->inspect_hand) {
         used = true;
         return input->player;
     }
-    if (const auto* ride = std::get_if<PlayerMount>(&body)) {
+    if (const auto* ride = contracts::get_if<PlayerMount>(&body)) {
         used = true;
         return ride->player;
     }
-    if (const auto* boat = std::get_if<PlayerBoat>(&body)) {
+    if (const auto* boat = contracts::get_if<PlayerBoat>(&body)) {
         used = true;
         return boat->player;
     }
-    if (const auto* visit = std::get_if<PlayerVisit>(&body)) {
+    if (const auto* visit = contracts::get_if<PlayerVisit>(&body)) {
         used = true;
         return visit->player;
     }
-    if (const auto* trade = std::get_if<PlayerMerchant>(&body)) {
+    if (const auto* trade = contracts::get_if<PlayerMerchant>(&body)) {
         used = true;
         return trade->player;
     }
-    if (const auto* cart = std::get_if<PlayerCart>(&body)) {
+    if (const auto* cart = contracts::get_if<PlayerCart>(&body)) {
         used = true;
         return cart->player;
     }
-    if (const auto* click = std::get_if<ContainerClick>(&body); click && click->cart.value) {
+    if (const auto* click = contracts::get_if<ContainerClick>(&body); click && click->cart.value) {
         used = true;
         return click->player;
     }
-    if (const auto* close = std::get_if<CloseContainer>(&body); close && close->cart.value) {
+    if (const auto* close = contracts::get_if<CloseContainer>(&body); close && close->cart.value) {
         used = true;
         return close->player;
     }
-    if (const auto* ignite = std::get_if<PlayerIgniteCreeper>(&body)) {
+    if (const auto* ignite = contracts::get_if<PlayerIgniteCreeper>(&body)) {
         used = true;
         return ignite->player;
     }
-    if (const auto* bucket = std::get_if<PlayerUseItem>(&body); bucket && bucket->fish_bucket) {
+    if (const auto* bucket = contracts::get_if<PlayerUseItem>(&body); bucket && bucket->fish_bucket) {
         used = true;
         return bucket->player;
     }
-    if (const auto* drop = std::get_if<DropItem>(&body); drop && drop->bundle_index >= 0) {
+    if (const auto* drop = contracts::get_if<DropItem>(&body); drop && drop->bundle_index >= 0) {
         used = true;
         return drop->player;
     }
-    if (const auto* hand = std::get_if<PlayerUse>(&body); hand && hand->restricted()) {
+    if (const auto* hand = contracts::get_if<PlayerUse>(&body); hand && hand->restricted()) {
         used = true;
         return hand->player;
     }
-    if (const auto* glide = std::get_if<PlayerGlide>(&body)) {
+    if (const auto* glide = contracts::get_if<PlayerGlide>(&body)) {
         used = true;
         return glide->player;
     }
-    if (const auto* boost = std::get_if<PlayerBoost>(&body)) {
+    if (const auto* boost = contracts::get_if<PlayerBoost>(&body)) {
         used = true;
         return boost->player;
     }
-    if (const auto* rod = std::get_if<PlayerFishing>(&body)) {
+    if (const auto* rod = contracts::get_if<PlayerFishing>(&body)) {
         used = true;
         return rod->player;
     }
-    if (const auto* bow = std::get_if<PlayerCrossbow>(&body)) {
+    if (const auto* bow = contracts::get_if<PlayerCrossbow>(&body)) {
         used = true;
         return bow->player;
     }
-    if (const auto* spear = std::get_if<PlayerTrident>(&body)) {
+    if (const auto* spear = contracts::get_if<PlayerTrident>(&body)) {
         used = true;
         return spear->player;
     }
-    if (const auto* horn = std::get_if<PlayerHorn>(&body)) {
+    if (const auto* horn = contracts::get_if<PlayerHorn>(&body)) {
         used = true;
         return horn->player;
     }
-    if (const auto* action = std::get_if<PlayerStatistic>(&body)) {
+    if (const auto* action = contracts::get_if<PlayerStatistic>(&body)) {
         used = true;
         return action->player;
     }
-    if (const auto* binding = std::get_if<BindPlayerName>(&body)) {
+    if (const auto* binding = contracts::get_if<BindPlayerName>(&body)) {
         used = true;
         return binding->player;
     }
-    if (const auto* program = std::get_if<EditCommandBlock>(&body)) {
+    if (const auto* program = contracts::get_if<EditCommandBlock>(&body)) {
         used = true;
         return program->player;
     }
-    if (const auto* edit = std::get_if<PlayerSignUpdate>(&body)) {
+    if (const auto* edit = contracts::get_if<PlayerSignUpdate>(&body)) {
         used = true;
         return edit->player;
     }
-    if (const auto* turn = std::get_if<PlayerFrozenTick>(&body)) {
+    if (const auto* turn = contracts::get_if<PlayerFrozenTick>(&body)) {
         used = true;
         return turn->player;
     }
-    if (const auto* step = std::get_if<PlayerSpinTick>(&body)) {
+    if (const auto* step = contracts::get_if<PlayerSpinTick>(&body)) {
         used = true;
         return step->player;
     }
-    if (const auto* input = std::get_if<PlayerMove>(&body)) return input->player;
-    if (const auto* input = std::get_if<PlayerSneak>(&body)) return input->player;
-    if (const auto* input = std::get_if<PlayerResume>(&body)) return input->player;
+    if (const auto* input = contracts::get_if<PlayerMove>(&body)) return input->player;
+    if (const auto* input = contracts::get_if<PlayerSneak>(&body)) return input->player;
+    if (const auto* input = contracts::get_if<PlayerResume>(&body)) return input->player;
     throw std::logic_error("unsupported frozen command");
 }
 // Validate the complete spawn triple before publishing any packet or
@@ -441,9 +441,9 @@ struct TradeImages {
     void inspect(const Command& command, std::span<const TraceRecord> group, PlayerKey owner,
                  const VersionBundle& bundle, const auto* previous, auto& spawned) {
         using enum TraceKind;
-        const auto* visit = std::get_if<PlayerVisit>(&command.body);
-        const auto* trade = std::get_if<PlayerMerchant>(&command.body);
-        const auto* move = std::get_if<PlayerMove>(&command.body);
+        const auto* visit = contracts::get_if<PlayerVisit>(&command.body);
+        const auto* trade = contracts::get_if<PlayerMerchant>(&command.body);
+        const auto* move = contracts::get_if<PlayerMove>(&command.body);
         if (group.empty() || (!trade && !visit && !move)) invalid();
         if (group.front().kind == command_rejected) {
             if (group.size() != 1) invalid();
@@ -603,73 +603,73 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
     std::map<PlayerKey, Knowledge> journals;
     bool used = false;
     for (const auto& command : admitted) {
-        const auto* grant = std::get_if<KnowRecipes>(&command.body);
+        const auto* grant = contracts::get_if<KnowRecipes>(&command.body);
         if (grant && (bundle_.rules->id != portal_rules || !config_.data ||
                       !runtime::frozen_recipe_grant(*grant, config_.data->game.get())))
             throw std::logic_error("unsupported frozen recipe grant");
-        const auto* glide = std::get_if<PlayerGlide>(&command.body);
-        const auto* boost = std::get_if<PlayerBoost>(&command.body);
+        const auto* glide = contracts::get_if<PlayerGlide>(&command.body);
+        const auto* boost = contracts::get_if<PlayerBoost>(&command.body);
         if ((glide || boost) && (bundle_.rules->id != portal_rules ||
                                  !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen gliding action");
-        const auto* ignite = std::get_if<PlayerIgniteCreeper>(&command.body);
+        const auto* ignite = contracts::get_if<PlayerIgniteCreeper>(&command.body);
         if (ignite && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen creeper interaction");
-        const auto* place = std::get_if<StoredPlacement>(&command.body);
-        const auto* rod = std::get_if<PlayerFishing>(&command.body);
+        const auto* place = contracts::get_if<StoredPlacement>(&command.body);
+        const auto* rod = contracts::get_if<PlayerFishing>(&command.body);
         if (rod && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen rod");
-        const auto* hand = std::get_if<PlayerUse>(&command.body);
-        const bool horn = std::holds_alternative<PlayerHorn>(command.body);
+        const auto* hand = contracts::get_if<PlayerUse>(&command.body);
+        const bool horn = contracts::holds_alternative<PlayerHorn>(command.body);
         if (horn && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen horn");
-        if (std::holds_alternative<BindPlayerName>(command.body) &&
+        if (contracts::holds_alternative<BindPlayerName>(command.body) &&
             (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen login name");
-        const auto* programmer = std::get_if<EditCommandBlock>(&command.body);
-        const bool data_write = std::holds_alternative<ChangeBlockData>(command.body);
-        const bool programming = programmer || data_write || std::holds_alternative<BindPlayerName>(command.body);
+        const auto* programmer = contracts::get_if<EditCommandBlock>(&command.body);
+        const bool data_write = contracts::holds_alternative<ChangeBlockData>(command.body);
+        const bool programming = programmer || data_write || contracts::holds_alternative<BindPlayerName>(command.body);
         if ((programmer || data_write) &&
             (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen command block edit");
-        const auto* edit = std::get_if<PlayerSignUpdate>(&command.body);
+        const auto* edit = contracts::get_if<PlayerSignUpdate>(&command.body);
         if (edit && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen sign submission");
         const bool interaction = hand && hand->block_only();
-        const bool reveal = std::holds_alternative<ResolveLoot>(command.body);
+        const bool reveal = contracts::holds_alternative<ResolveLoot>(command.body);
         if (reveal && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen loot inspection");
-        const auto* stat = std::get_if<PlayerStatistic>(&command.body);
+        const auto* stat = contracts::get_if<PlayerStatistic>(&command.body);
         if (stat && (bundle_.rules->id != portal_rules || stat->action != StatisticAction::death_screen ||
                      !valid_player_extension(command.body, command.dimension) || !turns.insert(stat->player).second))
             throw std::logic_error("invalid frozen statistics input");
-        const auto* boat = std::get_if<PlayerBoat>(&command.body);
-        const auto* cart = std::get_if<PlayerCart>(&command.body);
-        const auto* click = std::get_if<ContainerClick>(&command.body);
-        const auto* close = std::get_if<CloseContainer>(&command.body);
-        const auto* mount = std::get_if<PlayerMount>(&command.body);
-        const auto* touch = std::get_if<PlayerUseAnimal>(&command.body);
+        const auto* boat = contracts::get_if<PlayerBoat>(&command.body);
+        const auto* cart = contracts::get_if<PlayerCart>(&command.body);
+        const auto* click = contracts::get_if<ContainerClick>(&command.body);
+        const auto* close = contracts::get_if<CloseContainer>(&command.body);
+        const auto* mount = contracts::get_if<PlayerMount>(&command.body);
+        const auto* touch = contracts::get_if<PlayerUseAnimal>(&command.body);
         const bool mobile = mount || boat || cart || (hand && hand->cart_only) || (click && click->cart.value) ||
                             (close && close->cart.value);
         if (mobile && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen minecart action");
-        const bool counter = std::holds_alternative<PlayerMerchant>(command.body) ||
-                             std::holds_alternative<PlayerVisit>(command.body);
+        const bool counter = contracts::holds_alternative<PlayerMerchant>(command.body) ||
+                             contracts::holds_alternative<PlayerVisit>(command.body);
         if (counter && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen merchant request");
         const bool local = programming || mobile || (touch && touch->inspect_hand) || counter || horn || edit || stat || place || reveal || grant || glide || boost || ignite || rod || interaction ||
-                           std::holds_alternative<PlayerMove>(command.body) ||
-                           std::holds_alternative<PlayerSneak>(command.body) ||
-                           std::holds_alternative<PlayerResume>(command.body) ||
-                           std::holds_alternative<PlayerFrozenTick>(command.body);
+                           contracts::holds_alternative<PlayerMove>(command.body) ||
+                           contracts::holds_alternative<PlayerSneak>(command.body) ||
+                           contracts::holds_alternative<PlayerResume>(command.body) ||
+                           contracts::holds_alternative<PlayerFrozenTick>(command.body);
         if (command.admission <= last || !valid_dimension(static_cast<std::uint8_t>(command.dimension)) ||
             (command.dimension != DimensionId::overworld && (bundle_.rules->id != portal_rules || !local)))
             throw std::logic_error("invalid frozen command admission");
-        const auto* drop = std::get_if<DropItem>(&command.body);
+        const auto* drop = contracts::get_if<DropItem>(&command.body);
         if (drop && (bundle_.rules->id != portal_rules || drop->bundle_index < 0 ||
                      !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen drop");
-        const auto* bucket = std::get_if<PlayerUseItem>(&command.body);
+        const auto* bucket = contracts::get_if<PlayerUseItem>(&command.body);
         if (bucket && (!bucket->fish_bucket || bundle_.rules->id != portal_rules ||
                        !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen bucket use");
@@ -677,9 +677,9 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         if (hand && ((!hand->launch_only && !interaction && !hand->cart_only) || bundle_.rules->id != portal_rules ||
                      !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen block use");
-        const auto* spear = std::get_if<PlayerTrident>(&command.body);
-        const auto* step = std::get_if<PlayerSpinTick>(&command.body);
-        const auto* turn = std::get_if<PlayerFrozenTick>(&command.body);
+        const auto* spear = contracts::get_if<PlayerTrident>(&command.body);
+        const auto* step = contracts::get_if<PlayerSpinTick>(&command.body);
+        const auto* turn = contracts::get_if<PlayerFrozenTick>(&command.body);
         if (turn && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension) ||
                      !turns.insert(turn->player).second))
             throw std::logic_error("invalid frozen player turn");
@@ -687,13 +687,13 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         if ((spear || step) && (bundle_.rules->id != portal_rules ||
                                 !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen trident action");
-        const auto* bow = std::get_if<PlayerCrossbow>(&command.body);
+        const auto* bow = contracts::get_if<PlayerCrossbow>(&command.body);
         if (bow && (bundle_.rules->id != portal_rules || !valid_player_extension(command.body, command.dimension)))
             throw std::logic_error("unsupported frozen crossbow action");
         const auto start = index;
-        const auto* write = std::get_if<ScoreMutation>(&command.body);
-        const auto* change = std::get_if<BossMutation>(&command.body);
-        const auto* storage = std::get_if<CommandStorage>(&command.body);
+        const auto* write = contracts::get_if<ScoreMutation>(&command.body);
+        const auto* change = contracts::get_if<BossMutation>(&command.body);
+        const auto* storage = contracts::get_if<CommandStorage>(&command.body);
         const auto owner = (write || change || storage || place || reveal || data_write) ? PlayerKey{} : actor(command.body, used);
         if (reveal || data_write) used = true;
         const runtime::PlacementUpdate* placement{};
@@ -1175,14 +1175,14 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
                  gameplay::fish_species(static_cast<gameplay::EntityKind>(event.c)) != FishSpecies::none))
                 fish_event = true;
             if (event.kind == TraceKind::animal_love_started) {
-                const auto* use = std::get_if<PlayerUseAnimal>(&command.body);
+                const auto* use = contracts::get_if<PlayerUseAnimal>(&command.body);
                 if (!may_feed || !use || !event.a || use->target.value != event.a || event.b || event.c)
                     throw std::logic_error("invalid frozen animal feedback");
                 notices.emplace_back(std::in_place_type<AnimalNotice>, use->target);
                 may_feed = false;
             }
             if (event.kind == TraceKind::sheep_dyed) {
-                const auto* use = std::get_if<PlayerUseAnimal>(&command.body);
+                const auto* use = contracts::get_if<PlayerUseAnimal>(&command.body);
                 if (!may_feed || !use || use->target.value != event.a || owner != PlayerKey{event.b, event.c} ||
                     bundle_.rules->id != portal_rules)
                     throw std::logic_error("invalid frozen dye action");
@@ -1195,7 +1195,7 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
                 throw std::logic_error("orphan frozen sheep color");
             if (event.kind == TraceKind::merchant_closed) {
                 if (release_trade || !event.c || owner != PlayerKey{event.a, event.b} ||
-                    (!counter && !turn && !std::holds_alternative<PlayerMove>(command.body)))
+                    (!counter && !turn && !contracts::holds_alternative<PlayerMove>(command.body)))
                     throw std::logic_error("unexpected frozen trade refund");
                 release_trade = true;
             }
@@ -1671,7 +1671,7 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
         prefix_->snapshot.changed.push_back(target);
     }
     for (const auto& command : admitted) {
-        const auto* drop = std::get_if<DropItem>(&command.body);
+        const auto* drop = contracts::get_if<DropItem>(&command.body);
         if (!drop) continue;
         const auto owner = online_.find({drop->player.hi, drop->player.lo});
         if (owner == online_.end()) continue;

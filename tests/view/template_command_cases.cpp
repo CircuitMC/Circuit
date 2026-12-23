@@ -113,7 +113,7 @@ CIRCUIT_TEST("local template admission crosses negative seams and keeps explicit
         const std::array values{blocks::stone(), blocks::air(), log};
         for (std::size_t i = 0; i < rows.size(); ++i) {
             require(rows[i].admission == first+i && rows[i].dimension == level &&
-                    std::get<SetBlock>(rows[i].body) == SetBlock{positions[i], values[i].raw(), {}, true},
+                    contracts::get<SetBlock>(rows[i].body) == SetBlock{positions[i], values[i].raw(), {}, true},
                     "admissions follow source order after the full transform");
         }
         h.sessions.prepare_tick(*h.engine);
@@ -173,11 +173,11 @@ CIRCUIT_TEST("template function placement stages clocks and rejects late unloade
         require(ok && ok->steps == 5 && ok->writes == 5 && ok->admissions == 6 && ok->clocks.size() == 1 &&
                 ok->clocks.front().admission == 2, "nested template uses one plan at the exact limits");
         const auto rows = queue.drain();
-        require(rows.size() == 6 && std::get<SetDayTime>(rows.front().body).time == 1000 &&
-                std::get<SetBlock>(rows[1].body).pos == BlockPos{2,3,2} &&
-                std::get<SetBlock>(rows[2].body).pos == BlockPos{2,3,2} &&
-                std::get<SetBlock>(rows[3].body).pos == BlockPos{3,3,2} &&
-                std::get<SetBlock>(rows[5].body).pos == BlockPos{3,3,2}, "the clock and repeated cells retain their order");
+        require(rows.size() == 6 && contracts::get<SetDayTime>(rows.front().body).time == 1000 &&
+                contracts::get<SetBlock>(rows[1].body).pos == BlockPos{2,3,2} &&
+                contracts::get<SetBlock>(rows[2].body).pos == BlockPos{2,3,2} &&
+                contracts::get<SetBlock>(rows[3].body).pos == BlockPos{3,3,2} &&
+                contracts::get<SetBlock>(rows[5].body).pos == BlockPos{3,3,2}, "the clock and repeated cells retain their order");
         require(!run("place template probe:seam"), "a drained unpublished snapshot cannot certify loaded columns");
     }
 }
@@ -217,7 +217,7 @@ CIRCUIT_TEST("place template validates names, versions and deterministic argumen
         require(skipped && skipped->skipped == 1 && !run("place template probe:seam", true) &&
                 !queue.size() && queue.next_admission() == 2, "implicit relative coordinates wait for confirmed movement");
         const auto result = run("execute positioned 7 3 7 if loaded ~ ~ ~ run place template probe:seam ~ ~ ~ 180 left_right", true);
-        require(result && result->writes == 3 && std::get<SetBlock>(queue.drain().back().body).pos == BlockPos{4,4,9},
+        require(result && result->writes == 3 && contracts::get<SetBlock>(queue.drain().back().body).pos == BlockPos{4,4,9},
                 "explicit position fixes the frame before a half turn");
     }
 }
@@ -245,8 +245,8 @@ CIRCUIT_TEST("local template anchors preserve the branch frame and reject a miss
         require(run("execute rotated 90 0 anchored eyes run function probe:stamp").value().writes == 3,
                 "inherited heading and eyes");
         const auto rows = queue.drain();
-        require(std::get<SetBlock>(rows.at(0).body).pos == BlockPos{1, 5, 0} &&
-                std::get<SetBlock>(rows.at(2).body).pos == BlockPos{4, 6, 2},
+        require(contracts::get<SetBlock>(rows.at(0).body).pos == BlockPos{1, 5, 0} &&
+                contracts::get<SetBlock>(rows.at(2).body).pos == BlockPos{4, 6, 2},
                 "rotation positions the origin but does not rotate the template");
     }
 }

@@ -111,7 +111,7 @@ CIRCUIT_TEST("adventure requires v15 and enough room for all selected players") 
         current.command("gamemode adventure");
         current.sessions.process(current.network, current.out, *current.engine);
         const auto entries = current.queue.drain();
-        require(entries.size() == 1 && std::get<PlayerMode>(entries.front().body) == PlayerMode{player, 2, true},
+        require(entries.size() == 1 && contracts::get<PlayerMode>(entries.front().body) == PlayerMode{player, 2, true},
                 "use the distinct v15 operation even when writing only one target");
     }
 }

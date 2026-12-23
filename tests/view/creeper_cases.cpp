@@ -329,7 +329,7 @@ CIRCUIT_TEST("creeper frozen ignition verifies the owner and debit and replays n
         h.sessions.process(h.network, h.out, *closed);
         const auto commands = h.queue.drain();
         require(commands.size() == 1, "one ignition admission");
-        const auto& ignite = std::get<PlayerIgniteCreeper>(commands.front().body);
+        const auto& ignite = contracts::get<PlayerIgniteCreeper>(commands.front().body);
         require(ignite.player == player && ignite.hand == 1 && ignite.target == initial.overworld().entities.front().id,
                 "the selected hand is an intent");
         const auto receipt = h.engine->apply_command_prefix(commands);

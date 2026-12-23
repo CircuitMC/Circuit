@@ -30,8 +30,8 @@ CIRCUIT_TEST("operator item summon retains absolute coordinates, stack and count
         require(tick.commands.size() == expected.size(), "one input per accepted stack");
         for (std::size_t i = 0; i < expected.size(); ++i) {
             const auto& c = tick.commands[i];
-            require(c.dimension == level && std::get_if<SpawnItem>(&c.body) &&
-                    std::get<SpawnItem>(c.body) == expected[i], "command provenance and unchanged contents");
+            require(c.dimension == level && contracts::get_if<SpawnItem>(&c.body) &&
+                    contracts::get<SpawnItem>(c.body) == expected[i], "command provenance and unchanged contents");
         }
         const ReplayLog replay{version, std::string(player_rules), 7, {tick}, std::string(h.bundle.rules->block_registry)};
         require(decode_replay(encode_replay(replay).value()) == replay, "item commands survive replay");
@@ -64,7 +64,7 @@ CIRCUIT_TEST("operator item summon preserves explicit three-axis motion and ordi
         const auto commands = h.queue.drain();
         require(commands.size() == expected.size(), "all supported item shapes");
         for (std::size_t i = 0; i < expected.size(); ++i) {
-            const auto& item = std::get<SpawnItem>(commands[i].body);
+            const auto& item = contracts::get<SpawnItem>(commands[i].body);
             require(item == expected[i], "known stack defaults and exact motion");
             for (auto v : {item.velocity.x, item.velocity.y, item.velocity.z})
                 require(v != 0.0 || !std::signbit(v), "zero launch speed is normalized");
@@ -126,7 +126,7 @@ CIRCUIT_TEST("operator item summon rejects malformed, unsupported and repeated f
             h.command(egg);
             h.sessions.process(h.network, h.out, *h.engine);
             const auto commands = h.queue.drain();
-            require(commands.size() == 1 && std::get<SpawnItem>(commands.front().body).stack ==
+            require(commands.size() == 1 && contracts::get<SpawnItem>(commands.front().body).stack ==
                     ItemStack{items::by_name("minecraft:blue_egg").value(), 16}, "version-specific item table");
         }
     }
@@ -162,7 +162,7 @@ CIRCUIT_TEST("only an authorized v15 summon can queue an explicit item gravity f
             require(tick.commands.size() == expected.size(), "each valid summon is admitted once");
             for (std::size_t j = 0; j < expected.size(); ++j) {
                 const auto& c = tick.commands[j];
-                require(c.admission == first + j && c.dimension == level && std::get<SpawnItem>(c.body) == expected[j],
+                require(c.admission == first + j && c.dimension == level && contracts::get<SpawnItem>(c.body) == expected[j],
                         "gravity is independent of motion, timers and stack");
             }
             const ReplayLog log{version, std::string(rules), 7, {tick}, std::string(h.bundle.rules->block_registry)};

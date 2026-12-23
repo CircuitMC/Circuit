@@ -415,7 +415,7 @@ void tick_sleep(RuleContext& ctx, PlayerKey key, PlayerAvatar& a, bool skipped) 
 }
 
 bool sync_bed_position(RuleContext& ctx, const CommandBody& body, std::map<PlayerKey, Presence>& players) {
-    const auto* click = std::get_if<PlayerUse>(&body);
+    const auto* click = contracts::get_if<PlayerUse>(&body);
     if (!click) return false;
     const auto* p = ctx.peek_player(click->player);
     if (!p || !p->avatar || !p->avatar->sleeping_at) return false;

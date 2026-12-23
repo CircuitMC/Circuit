@@ -52,7 +52,7 @@ CIRCUIT_TEST("frozen tripwire placement publishes each hook once and rejects cor
                 .f32(.5f).f32(.5f).f32(1.f).boolean(false).boolean(false).varint(1).take());
         h.sessions.process(h.network, h.out, *closed);
         const auto commands = h.queue.drain();
-        require(commands.size() == 1 && std::get<PlayerUse>(commands.front().body).tripwire_only, "one hand placement");
+        require(commands.size() == 1 && contracts::get<PlayerUse>(commands.front().body).tripwire_only, "one hand placement");
         const auto receipt = h.engine->apply_command_prefix(commands);
         const auto cues = of_kind(receipt.events, TraceKind::tripwire_sound);
         require(cues.size() == 2 && cues[0].pos == far && cues[1].pos == BlockPos{0, 0, 2}, "remote hook first");

@@ -116,7 +116,7 @@ void check_spawn(const char* version, std::span<const Scenario> examples, std::s
         std::size_t at{};
         require(h.queue.size() == writes.size() && h.queue.next_admission() == first + writes.size() &&
                 h.queue.all_pending([&](auto id, const auto& body, auto dimension) {
-                    const auto* point = std::get_if<SetPlayerSpawn>(&body);
+                    const auto* point = contracts::get_if<SetPlayerSpawn>(&body);
                     return point && dimension == example.dimension && id == first + at && *point == writes[at++];
                 }), example.command);
         if (!writes.empty()) {
@@ -211,7 +211,7 @@ CIRCUIT_TEST("personal spawn preflights all selected profiles, syntax and queue 
         test.h.command("spawnpoint other ~-0.75 ~1.5 ~0.75 -360");
         test.process();
         require(test.h.queue.size() == 1 && test.h.queue.all_pending([](auto, const auto& body, auto) {
-            const auto* point = std::get_if<SetPlayerSpawn>(&body);
+            const auto* point = contracts::get_if<SetPlayerSpawn>(&body);
             return point && *point == SetPlayerSpawn{other, {-4, -59, 7}, 0} && !std::signbit(point->angle);
         }), "negative zero is normalized before validation");
     }
