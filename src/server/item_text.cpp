@@ -171,8 +171,8 @@ Tag text_fields(const Tag& tag) {
 }
 
 std::optional<Bytes> text_value(const ComponentCodec& codec, std::uint16_t type, const Tag& value,
-                                const ComponentContext& context) {
-    const bool legacy = codec.protocol() == 769;
+                                const ComponentContext& context, bool structured) {
+    const bool legacy = codec.protocol() == 769 && !structured;
     const bool lore = codec.type_name(type) == "lore";
     if (lore && (value.type() != TagType::list || value.items().size() > 256)) return {};
     const auto lines = lore ? std::span{value.items()} : std::span{&value, 1};
