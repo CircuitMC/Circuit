@@ -444,6 +444,17 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
         if (e.kind == contracts::TraceKind::lead_change) leashing.insert(e.key.root);
     for (const auto& e : result.events)
         if (e.kind == contracts::TraceKind::merchant_closed) closing.insert(e.key.root);
+    // An experience orb draws its first motion from the identity it gets at
+    // birth, after the snapshot. The spawn records hold the final motion.
+    const auto birth = [&](std::size_t i, gameplay::Entity image) {
+        if (image.kind != gameplay::EntityKind::experience_orb) return image;
+        if (i + 2 >= result.events.size() || result.events[i + 2].kind != contracts::TraceKind::entity_spawn_velocity)
+            throw std::logic_error("missing frozen orb motion");
+        const auto& motion = result.events[i + 2];
+        image.velocity = {std::bit_cast<double>(motion.a), std::bit_cast<double>(motion.b),
+                          std::bit_cast<double>(motion.c)};
+        return image;
+    };
     for (std::size_t i = 0; i < result.events.size(); ++i) {
         const auto& event = result.events[i];
         const auto* input = event.key.phase == contracts::Phase::commands && event.key.root >= first_root &&
@@ -488,7 +499,7 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                     (!it->second.village_family() && it->second.kind != gameplay::EntityKind::experience_orb &&
                      it->second.kind != gameplay::EntityKind::item))
                     throw std::logic_error("invalid frozen trade birth");
-                result.trade_births.push_back(it->second);
+                result.trade_births.push_back(birth(i, it->second));
             }
             const auto* mount = std::get_if<PlayerMount>(&input->body);
             const bool horse = event.kind == TraceKind::mount_board || event.kind == TraceKind::mount_leave ||
@@ -636,7 +647,7 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                     (it->second.kind != gameplay::EntityKind::item &&
                      it->second.kind != gameplay::EntityKind::experience_orb))
                     throw std::logic_error("invalid frozen player drop");
-                result.frozen_drops.push_back(it->second);
+                result.frozen_drops.push_back(birth(i, it->second));
             } else if (event.kind == contracts::TraceKind::death_protection) {
                 const auto it = protections.find(event.key);
                 if (it == protections.end()) throw std::logic_error("missing frozen protection");
@@ -651,6 +662,8 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                 (it->second.kind != fishing_bobber && it->second.kind != item && it->second.kind != experience_orb) ||
                 std::to_underlying(it->second.kind) != event.c || gameplay::entity_payload(it->second) != event.b)
                 throw std::logic_error("inconsistent frozen fishing appearance");
+            // Fishing receipts keep the orb as it was before that draw. Their
+            // reader repeats the draw to check the motion.
             result.fishing_entities.push_back(it->second);
         }
         if (input && std::holds_alternative<contracts::PlayerSpinTick>(input->body)) {
@@ -668,7 +681,7 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                      it->second.kind != gameplay::EntityKind::experience_orb) ||
                     std::to_underlying(it->second.kind) != event.c)
                     throw std::logic_error("inconsistent frozen Riptide drop");
-                result.spin_drops.push_back(it->second);
+                result.spin_drops.push_back(birth(i, it->second));
             }
         }
         const bool shot = event.kind == contracts::TraceKind::crossbow_shot_sound;
