@@ -12,6 +12,18 @@ end
 set_warnings("allextra")
 set_policy("build.fence", true)
 
+-- Function names and line numbers are enough for back traces and sanitizer
+-- reports. Descriptions of types and variables make debug builds many
+-- times larger. `xmake f --full_symbols=y` keeps them for a debugger.
+option("full_symbols")
+    set_default(false)
+    set_showmenu(true)
+    set_description("Describe types and variables in debug information")
+option_end()
+if not is_mode("release") and not has_config("full_symbols") then
+    add_cxflags("-g1", {force = true})
+end
+
 -- PACE, the network library (networking only; the compute scheduler is
 -- Circuit's own). An exact release: only the integrator moves it.
 local pace_version = "1.2.0"
