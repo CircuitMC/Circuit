@@ -4,10 +4,13 @@
 #include "structure_json.hpp"
 #include "structure_resource.hpp"
 #include "nested_argument.hpp"
+#include "registries.hpp"
 #include "trial_data.hpp"
 #include <circuit/evidence/content.hpp>
 #include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
+#include <algorithm>
+#include <utility>
 
 namespace circuit::server::jigsaw {
 namespace {
@@ -71,7 +74,14 @@ void storage(const VersionBundle& bundle, const Tag& data, BlockEntity& box) {
     const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
     const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
     if (!tables || !codec) bad("missing trial item tables");
-    const protocol::ComponentContext context{tables->item_count(),tables->block_count()};
+    // Templates name enchantments and other synchronized entries. A mansion
+    // room, for example, keeps an enchanted axe in its chest.
+    const auto* base = synced_registries(bundle.schema.registries);
+    if (!base) bad("missing trial item registries");
+    auto registries = *base;
+    if (std::ranges::find(registries, enchantment_registry().registry, &RegistryEntries::registry) == registries.end())
+        registries.push_back(enchantment_registry());
+    const auto context = component_context(bundle, std::move(registries));
     nested_argument::Components reader{*tables,*codec,context};
     if (pot) {
         const auto stack = reader.stack(*contents);
