@@ -6,6 +6,7 @@
 #include <expected>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -49,6 +50,13 @@ struct PlayerTargetHints {
     std::vector<std::string_view> options;
 };
 [[nodiscard]] PlayerTargetHints player_target_hints(std::string_view token);
+
+// The size of the selector or name at the start of a command's remaining
+// text, or npos when its option list has no end. Options may contain
+// spaces, quoted text and nested lists.
+[[nodiscard]] std::size_t player_target_size(std::string_view text);
+// The same selector without the optional spaces around its options.
+[[nodiscard]] std::string compact_player_target(std::string_view token);
 
 // A recognized parsing failure has a translated key and a precise cursor.
 // Other failures retain their command's generic diagnostic.

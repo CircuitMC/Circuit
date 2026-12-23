@@ -2,6 +2,7 @@
 #include "sessions.hpp"
 #include "command_error.hpp"
 #include "command_feedback.hpp"
+#include "../server/command_target.hpp"
 #include <circuit/protocol/codec.hpp>
 #include <chrono>
 
@@ -20,9 +21,12 @@ bool public_message(std::string_view root) {
 std::optional<std::string_view> content(std::string_view command, std::string_view root) {
     if (!public_message(root) && root != "say") return {};
     auto split = command.find(' ');
-    if (split != command.npos && (root == "msg" || root == "tell" || root == "w"))
-        split = command.find(' ', split + 1);
-    if (split == command.npos || split + 1 == command.size()) return {};
+    if (split != command.npos && (root == "msg" || root == "tell" || root == "w")) {
+        const auto target = server::player_target_size(command.substr(split + 1));
+        if (target == command.npos) return {};
+        split += 1 + target;
+    }
+    if (split == command.npos || split + 1 >= command.size() || command[split] != ' ') return {};
     return command.substr(split + 1);
 }
 } // namespace
