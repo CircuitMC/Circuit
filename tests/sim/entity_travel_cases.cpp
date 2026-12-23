@@ -152,6 +152,21 @@ CIRCUIT_TEST("projectiles and crystals leave in the turn that touches the portal
     }
 }
 
+CIRCUIT_TEST("a falling block passes a portal before it slows down") {
+    for (auto game : games) {
+        Transit trial(game);
+        ignite(trial, lower, across, 11);
+        ignite(trial, surface, near, 12);
+        auto sand = plain(EntityKind::falling_block, inside);
+        sand.falling().carried = registry_block("sand");
+        put(trial, surface, {sand});
+        const auto state = trial.advance({});
+        const auto* after = find(state, lower);
+        require(after && after->falling().fall_time == 2 && after->gateway_wait == 299, "two turns in one tick");
+        require(std::abs(after->velocity.y - (-0.04 - 0.04) * 0.98) < 1.e-12, "the first turn ended at the portal");
+    }
+}
+
 CIRCUIT_TEST("kinds outside portal travel stay where they are") {
     for (auto game : games) {
         Transit trial(game);
