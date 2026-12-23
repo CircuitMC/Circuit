@@ -518,7 +518,9 @@ bool use_bookshelf(RuleContext& ctx, PlayerInventory& inv, BlockPos pos, std::si
 // kept; a placed box filled from its item; and whether its lid can rise.
 std::optional<std::uint8_t> shulker_box_color(std::uint16_t item);
 bool is_shulker_box_item(std::uint16_t item);
-ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s);
+// `spilled` receives the contents when no item can hold them, for example
+// because one of them is nested as deeply as an item may be.
+ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<ItemStack>& spilled);
 bool shulker_keeps_contents(RuleContext& ctx);
 struct ShulkerContents {
     std::vector<ItemStack> slots;

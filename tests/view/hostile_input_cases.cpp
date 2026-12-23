@@ -324,6 +324,46 @@ CIRCUIT_TEST("a persistent world logs every tick of a flood of large creative st
     }
 }
 
+CIRCUIT_TEST("command text of any script is echoed or ignored up to the packet's own limit") {
+    for (auto version : releases) {
+        for (const bool allowed : {false, true}) {
+            Host h(version, portal_rules, nullptr, 1, allowed);
+            h.join();
+            h.tick();
+            const auto chat = h.packet("system_chat");
+            (void)h.selected({chat});
+            std::size_t echoed = 0;
+            // One, two and three bytes a unit, and a pair of units that takes
+            // four bytes here and six in a tag, whose strings hold 65535.
+            for (const std::string_view letter : {"a", "\xC3\xA9", "\xE2\x82\xAC", "\xF0\x90\x8D\x88"}) {
+                const std::size_t units = letter.size() == 4 ? 2 : 1;
+                for (const std::string_view root : {"", "say ", "me ", "msg Alice ", "tellraw @s ", "title @s title ", "data get entity ",
+                        "data modify storage a:b c set value ", "data get storage a:b ", "scoreboard objectives add ", "bossbar add a:b ",
+                        "item replace entity @s ", "give ", "gamerule ", "time ", "function ", "execute ", "forceload ", "tp ", "help ",
+                        "gamemode ", "difficulty ", "seed ", "effect ", "attribute "}) {
+                    for (const std::size_t limit : {std::size_t{1024}, std::size_t{98301}}) {
+                        std::string text(root);
+                        std::size_t used = root.size();
+                        while (text.size() + letter.size() <= limit && used + units <= 32767) {
+                            text += letter;
+                            used += units;
+                        }
+                        h.command(text);
+                    }
+                }
+                h.tick();
+                h.tick();
+                echoed += h.selected({chat}).size();
+                require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, "the connection stays open");
+            }
+            require(echoed > 0, "errors quote the input");
+            h.give(36, items::stone);
+            h.tick();
+            require(h.engine->player(player)->slots[36].item == items::stone, "later input is accepted");
+        }
+    }
+}
+
 CIRCUIT_TEST("random play packets never leave the session loop as an exception") {
     for (auto version : releases) {
         for (std::uint64_t seed = 1; seed <= 6; ++seed) {

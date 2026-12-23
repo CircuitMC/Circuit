@@ -147,7 +147,12 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
     }
     // A shulker box drops one of itself that keeps its contents and name
     // (shulker_boxes, client/shulker).
-    if (destroyed.is(BlockType::shulker_box) && shulker_keeps_contents(ctx)) return {shulker_box_item(ctx, pos, destroyed)};
+    if (destroyed.is(BlockType::shulker_box) && shulker_keeps_contents(ctx)) {
+        std::vector<ItemStack> out;
+        auto box = shulker_box_item(ctx, pos, destroyed, out);
+        out.insert(out.begin(), std::move(box));
+        return out;
+    }
     // An ender chest drops by its loot table (itself with Silk Touch, else obsidian).
     if (destroyed.is(BlockType::ender_chest) || destroyed.is(BlockType::chiseled_bookshelf))
         if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity)) return std::move(*drops);
