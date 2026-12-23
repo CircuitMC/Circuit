@@ -23,7 +23,7 @@ void Sessions::check_jukebox(const Command& command, std::span<const TraceRecord
                              std::map<EntityView::Target, gameplay::Entity>& spawned, BlockUseNotice& notice) const {
     using enum TraceKind;
     const auto fail = [] { throw std::logic_error("inconsistent frozen jukebox interaction"); };
-    const auto& use = std::get<PlayerUse>(command.body);
+    const auto& use = contracts::get<PlayerUse>(command.body);
     if (events.front().kind == command_rejected) {
         if (events.size() != 1) fail();
         return;

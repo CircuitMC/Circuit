@@ -24,7 +24,7 @@ std::vector<Draw> pending(Host& h) {
     h.sessions.process(h.network, h.out, *h.engine);
     std::vector<Draw> draws;
     (void)h.queue.all_pending([&](auto admission, const CommandBody& body, auto dimension) {
-        if (const auto* shot = std::get_if<PlayerBow>(&body)) {
+        if (const auto* shot = contracts::get_if<PlayerBow>(&body)) {
             require(dimension == level, "the current level");
             draws.push_back({*shot, admission});
         }
@@ -92,7 +92,7 @@ CIRCUIT_TEST("survival and adventure bows require ammunition while creative perm
         release(old);
         require(pending(old).empty() && old.queue.size() == 1 &&
                     old.queue.all_pending([](auto, const CommandBody& body, auto) {
-                        return std::holds_alternative<PlayerUseItem>(body);
+                        return contracts::holds_alternative<PlayerUseItem>(body);
                     }), "earlier rules preserve the use-item path");
     }
 }

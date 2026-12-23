@@ -112,7 +112,7 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
         client.avatar->respawning || !commands_.all_pending([&](auto, const contracts::CommandBody& body, auto) {
             // Gear, the held stack and active effects can change before the
             // next publication. A different player's motion cannot change them.
-            return std::visit([&](const auto& action) {
+            return contracts::visit([&](const auto& action) {
                 using T = std::decay_t<decltype(action)>;
                 if constexpr (std::same_as<T, contracts::PlayerMove> || std::same_as<T, contracts::PlayerSneak>)
                     return true;

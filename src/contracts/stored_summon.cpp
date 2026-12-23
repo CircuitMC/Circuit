@@ -6,12 +6,12 @@ namespace circuit::contracts {
 bool StoredSummon::assign(Command source) {
     if (source.admission || !valid_dimension(static_cast<std::uint8_t>(source.dimension))) return false;
     const auto& body = source.body;
-    if (!std::holds_alternative<SpawnItem>(body) && !std::holds_alternative<SpawnGroundMob>(body) &&
-        !std::holds_alternative<SpawnResident>(body) &&
-        !std::holds_alternative<SpawnSpider>(body) && !std::holds_alternative<SpawnCreeper>(body) &&
-        !std::holds_alternative<SpawnFish>(body) && !std::holds_alternative<SpawnZombie>(body) &&
-        !std::holds_alternative<SpawnSkeleton>(body) && !std::holds_alternative<SpawnAnimal>(body) &&
-        !std::holds_alternative<SummonEntity>(body)) return false;
+    if (!contracts::holds_alternative<SpawnItem>(body) && !contracts::holds_alternative<SpawnGroundMob>(body) &&
+        !contracts::holds_alternative<SpawnResident>(body) &&
+        !contracts::holds_alternative<SpawnSpider>(body) && !contracts::holds_alternative<SpawnCreeper>(body) &&
+        !contracts::holds_alternative<SpawnFish>(body) && !contracts::holds_alternative<SpawnZombie>(body) &&
+        !contracts::holds_alternative<SpawnSkeleton>(body) && !contracts::holds_alternative<SpawnAnimal>(body) &&
+        !contracts::holds_alternative<SummonEntity>(body)) return false;
     if (!supports_extension(source, portal_rules)) return false;
     actor_ = std::make_shared<const Command>(std::move(source));
     return true;

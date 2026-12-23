@@ -86,7 +86,7 @@ CIRCUIT_TEST("bell placement excludes the actor and frozen ringing defers the sw
                 h.sessions.process(h.network, h.out, *closed);
                 const auto commands = h.queue.drain();
                 require(commands.size() == 1, "one frozen input");
-                const auto& use = std::get<PlayerUse>(commands.front().body);
+                const auto& use = contracts::get<PlayerUse>(commands.front().body);
                 require(use.mount_bell_only == mounting && use.ring_bell_only != mounting, "restricted hand action");
                 const auto receipt = h.engine->apply_command_prefix(commands);
                 auto bad = receipt;

@@ -88,7 +88,7 @@ CIRCUIT_TEST("sponge placement keeps both passes audible but excludes its actor 
             auto closed = engine_under_test()(h.bundle, 7, options, &before);
             h.sessions.process(h.network, h.out, *closed);
             const auto commands = h.queue.drain();
-            require(commands.size() == 1 && std::get<PlayerUse>(commands.front().body).sponge_only,
+            require(commands.size() == 1 && contracts::get<PlayerUse>(commands.front().body).sponge_only,
                     "frozen surface placement");
             const auto receipt = h.engine->apply_command_prefix(commands);
             auto bad = receipt;

@@ -2813,15 +2813,15 @@ bool apply_inventory(RuleContext& ctx, const contracts::CommandBody& body) {
         (*effect)();
         return true;
     };
-    if (const auto* xp = std::get_if<contracts::ChangeExperience>(&body))
+    if (const auto* xp = contracts::get_if<contracts::ChangeExperience>(&body))
         return ctx.presence_of(xp->player) && commit(plan(ctx, *xp));
-    if (const auto* give = std::get_if<contracts::PlayerGive>(&body))
+    if (const auto* give = contracts::get_if<contracts::PlayerGive>(&body))
         return commit(plan(ctx, *give, nullptr));
-    if (const auto* slot = std::get_if<contracts::SetPlayerSlot>(&body)) {
+    if (const auto* slot = contracts::get_if<contracts::SetPlayerSlot>(&body)) {
         if (!ctx.presence_of(slot->player)) return false;
         return commit(plan(ctx, *slot));
     }
-    if (const auto* insert = std::get_if<contracts::InsertItem>(&body)) return commit(plan(ctx, *insert));
+    if (const auto* insert = contracts::get_if<contracts::InsertItem>(&body)) return commit(plan(ctx, *insert));
     return false;
 }
 
@@ -2830,16 +2830,16 @@ contracts::Result<std::function<void()>> detail::plan_discard(RuleContext& ctx, 
 }
 
 contracts::Result<std::function<void()>> plan_summon(RuleContext& ctx, const contracts::CommandBody& body) {
-    if (const auto* actor = std::get_if<contracts::SpawnItem>(&body)) return plan(ctx, *actor);
-    if (const auto* actor = std::get_if<contracts::SpawnResident>(&body)) return plan(ctx, *actor);
-    if (const auto* actor = std::get_if<contracts::SpawnGroundMob>(&body)) return plan(ctx, *actor);
-    if (const auto* actor = std::get_if<contracts::SpawnSpider>(&body)) return plan(ctx, *actor);
-    if (const auto* actor = std::get_if<contracts::SpawnCreeper>(&body)) return plan(ctx, *actor);
-    if (const auto* actor = std::get_if<contracts::SpawnFish>(&body)) return plan(ctx, *actor);
-    if (const auto* actor = std::get_if<contracts::SpawnZombie>(&body)) return plan(ctx, *actor);
-    if (const auto* actor = std::get_if<contracts::SpawnSkeleton>(&body)) return plan(ctx, *actor);
-    if (const auto* actor = std::get_if<contracts::SpawnAnimal>(&body)) return plan(ctx, *actor);
-    if (const auto* actor = std::get_if<contracts::SummonEntity>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SpawnItem>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SpawnResident>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SpawnGroundMob>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SpawnSpider>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SpawnCreeper>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SpawnFish>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SpawnZombie>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SpawnSkeleton>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SpawnAnimal>(&body)) return plan(ctx, *actor);
+    if (const auto* actor = contracts::get_if<contracts::SummonEntity>(&body)) return plan(ctx, *actor);
     return std::unexpected(contracts::ErrorCode::unknown_command);
 }
 
@@ -2864,17 +2864,17 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
             return a.game_mode != 3 && survival_like(a.game_mode) == survival &&
                    (use.slot == contracts::offhand_slot || use.slot == contracts::hotbar_first + a.held);
         };
-        const auto* use = std::get_if<contracts::PlayerUse>(&command.body);
-        const auto* item = std::get_if<contracts::PlayerUseItem>(&command.body);
-        const auto* mine = std::get_if<contracts::PlayerBreak>(&command.body);
-        const auto* eat = std::get_if<contracts::ConsumeItem>(&command.body);
+        const auto* use = contracts::get_if<contracts::PlayerUse>(&command.body);
+        const auto* item = contracts::get_if<contracts::PlayerUseItem>(&command.body);
+        const auto* mine = contracts::get_if<contracts::PlayerBreak>(&command.body);
+        const auto* eat = contracts::get_if<contracts::ConsumeItem>(&command.body);
         if ((use && !matches(*use, use->survival)) || (item && !matches(*item, item->survival)) ||
             (mine && !matches(*mine, mine->survival)) || (eat && !matches(*eat, !eat->creative))) {
             ctx.record(TraceKind::command_rejected, {}, command.admission, static_cast<std::uint64_t>(ErrorCode::not_usable));
             return;
         }
     }
-    const auto planned = std::visit(overloaded{
+    const auto planned = contracts::visit(overloaded{
         [&](const contracts::PlayerVisit& body) { return plan(ctx, body, poses); },
         [&](const contracts::PlayerIgniteCreeper& body) { return plan(ctx, body, poses, command.admission); },
         [&](const contracts::PlayerUseAnimal& body) { return plan(ctx, body, poses, command.admission); },
@@ -2906,7 +2906,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     // command in this very tick, or emptied when the action commits.
     std::optional<Criterion> interaction;
     if (ctx.bundle().rules->id == contracts::portal_rules) {
-        if (const auto* use = std::get_if<contracts::PlayerUse>(&command.body)) {
+        if (const auto* use = contracts::get_if<contracts::PlayerUse>(&command.body)) {
             const auto* before = ctx.peek_player(use->player);
             if (before && before->avatar) {
                 auto& fact = interaction.emplace();
@@ -2930,9 +2930,9 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
                                         contracts::hotbar_first + player->avatar->held];
             if (animal_species(target->kind)) fact.baby = target->animal().timers.age < 0;
         };
-        if (const auto* action = std::get_if<contracts::PlayerUseAnimal>(&command.body)) touch(*action);
-        if (const auto* feed = std::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed);
-        if (const auto* visit = std::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit);
+        if (const auto* action = contracts::get_if<contracts::PlayerUseAnimal>(&command.body)) touch(*action);
+        if (const auto* feed = contracts::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed);
+        if (const auto* visit = contracts::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit);
     }
     (*planned)();
     if (interaction) {

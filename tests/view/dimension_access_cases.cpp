@@ -39,13 +39,13 @@ CIRCUIT_TEST("admission checks the observed column and vertical limits in the se
         f.process();
         const auto commands = f.h.queue.drain();
         require(commands.size() == 4, "only the lower face of the foreign world is out of bounds");
-        const auto& one = std::get<PlayerUse>(commands[0].body);
-        const auto& two = std::get<PlayerUse>(commands[1].body);
+        const auto& one = contracts::get<PlayerUse>(commands[0].body);
+        const auto& two = contracts::get<PlayerUse>(commands[1].body);
         require(commands[0].dimension == destination && one.player == player && one.pos == BlockPos{0, 0, 2} &&
                 commands[1].dimension == level && two.player == f.sessions.find(f.b)->key() &&
                 two.pos == BlockPos{0, -1, 2}, "same column, different lower bounds");
-        require(commands[2].dimension == destination && std::get<PlayerResume>(commands[2].body).player == player &&
-                commands[3].dimension == level && std::get<PlayerResume>(commands[3].body).player == two.player,
+        require(commands[2].dimension == destination && contracts::get<PlayerResume>(commands[2].body).player == player &&
+                commands[3].dimension == level && contracts::get<PlayerResume>(commands[3].body).player == two.player,
                 "private slot selection follows the owner's avatar");
     }
 }
@@ -65,8 +65,8 @@ CIRCUIT_TEST("a cached attack number is unusable across worlds and resolves agai
         const auto commands = f.h.queue.drain();
         require(commands.size() == 2 && commands[0].dimension == end && commands[1].dimension == end,
                 "both attacks belong to the shared destination");
-        const auto& one = std::get<PlayerAttack>(commands[0].body);
-        const auto& two = std::get<PlayerAttack>(commands[1].body);
+        const auto& one = contracts::get<PlayerAttack>(commands[0].body);
+        const auto& two = contracts::get<PlayerAttack>(commands[1].body);
         require(one.player == player && one.target == f.sessions.find(f.b)->key() && two.player == one.target &&
                 two.target == player, "stable player identities after resubscription");
     }
@@ -91,7 +91,7 @@ CIRCUIT_TEST("a delayed survival dig cannot finish at matching coordinates in an
         f.sessions.prepare_tick(*f.h.engine);
         require(!Probe::delayed(f.sessions, f.a), "do not retain the pending break");
         for (const auto& command : f.h.queue.drain())
-            require(!std::holds_alternative<PlayerBreak>(command.body), "no replacement break at destination");
+            require(!contracts::holds_alternative<PlayerBreak>(command.body), "no replacement break at destination");
     }
 }
 

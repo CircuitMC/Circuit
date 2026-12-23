@@ -92,10 +92,10 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         const auto& body = input.body;
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(input.dimension))) result = invalid;
         else if (identities && !identities->admit(body)) result = std::unexpected(contracts::ErrorCode::occupied);
-        else if (auto* add = std::get_if<contracts::AddTicket>(&body)) {
+        else if (auto* add = contracts::get_if<contracts::AddTicket>(&body)) {
             result = tickets.add(*add, dimension(), header.time, bundle().limits);
             if (result) active().tickets_changed = true;
-        } else if (auto* remove = std::get_if<contracts::RemoveTicket>(&body)) {
+        } else if (auto* remove = contracts::get_if<contracts::RemoveTicket>(&body)) {
             // IDs are global. The command can remove a different level's ticket.
             result = tickets.remove(remove->ticket);
             if (result) {
@@ -104,26 +104,26 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                 if (prior != previous.tickets.end() && prior->id == remove->ticket)
                     level(prior->dimension).tickets_changed = true;
             }
-        } else if (const auto* a = std::get_if<contracts::PlayerAttack>(&body)) {
+        } else if (const auto* a = contracts::get_if<contracts::PlayerAttack>(&body)) {
             const auto dead = gameplay::apply_attack(*this, *a, input.admission, ignitions, hands);
             if (!dead) result = std::unexpected(dead.error());
             else if (!dead->empty()) {
                 for (const auto& key : *dead) active().players.erase(key);
                 active().random_order.reset();
             }
-        } else if (const auto* boat = std::get_if<contracts::PlayerBoat>(&body);
+        } else if (const auto* boat = contracts::get_if<contracts::PlayerBoat>(&body);
                    boat && boat->action == contracts::PlayerBoat::Action::strike) {
             result = gameplay::apply_boat_attack(*this, *boat, input.admission, hands, poses);
-        } else if (const auto* cart = std::get_if<contracts::PlayerCart>(&body); cart && cart->attack) {
+        } else if (const auto* cart = contracts::get_if<contracts::PlayerCart>(&body); cart && cart->attack) {
             result = gameplay::apply_cart_attack(*this, *cart, input.admission, hands, poses);
-        } else if (const auto* strike = std::get_if<contracts::PlayerAttackAnimal>(&body)) {
+        } else if (const auto* strike = contracts::get_if<contracts::PlayerAttackAnimal>(&body)) {
             const auto dead = gameplay::apply_attack_animal(*this, *strike, input.admission, ignitions, hands, poses);
             if (!dead) result = std::unexpected(dead.error());
             else if (!dead->empty()) {
                 for (const auto& key : *dead) active().players.erase(key);
                 active().random_order.reset();
             }
-        } else if (const auto* move = std::get_if<contracts::PlayerTransport>(&body)) {
+        } else if (const auto* move = contracts::get_if<contracts::PlayerTransport>(&body)) {
             if (!transport_player(*move, input.dimension)) result = std::unexpected(contracts::ErrorCode::not_usable);
         } else if (gameplay::avatar_input(body)) {
             const auto check = gameplay::detail::check_pearl_return(*this, body, header.next_entity_id);
@@ -132,7 +132,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                                    contracts::Result<contracts::PlayerPresence>(std::unexpected(check.error()));
             if (!p) result = std::unexpected(p.error());
             else {
-                if (!p->present && std::holds_alternative<contracts::PlayerPresence>(body)) {
+                if (!p->present && contracts::holds_alternative<contracts::PlayerPresence>(body)) {
                     pearl_returns.erase(p->player);
                     if (!parked.empty()) gameplay::detail::boats::park(*this, p->player, std::move(parked),
                         [this](EntityId id) { detach_entity(id, false); });
@@ -145,7 +145,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                     if (const auto* inv = peek_player(p->player); inv && (!inv->pearls.empty() || !inv->saved_boat.empty())) pearl_returns.insert(p->player);
                 }
                 auto destination = dimension();
-                if (std::holds_alternative<contracts::PlayerRespawn>(body)) {
+                if (contracts::holds_alternative<contracts::PlayerRespawn>(body)) {
                     ignitions.erase(p->player);
                     destination = peek_player(p->player)->avatar->dimension;
                 }
@@ -166,7 +166,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                     }
                 }
             }
-        } else if (std::holds_alternative<contracts::LevelsStarted>(body)) {
+        } else if (contracts::holds_alternative<contracts::LevelsStarted>(body)) {
             header.started = now();
             gameplay::restart_weather(header.weather);
             for (auto& lv : levels) {
@@ -178,20 +178,20 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                 for (const auto& entry : lv->lines)
                     cut_lines.insert(lv->by_id.at(entry.second)->uuid);
             }
-        } else if (const auto* place = std::get_if<contracts::StoredPlacement>(&body)) {
+        } else if (const auto* place = contracts::get_if<contracts::StoredPlacement>(&body)) {
             auto outcome = gameplay::apply_stored_placement(*this, input.admission, *place, scoreboard,
                                                            command_store, placement_budget, store_number);
             placement_updates.emplace_back(input.admission, *place, std::move(outcome));
             continue;
-        } else if (const auto* write = std::get_if<contracts::CommandStorage>(&body)) {
+        } else if (const auto* write = contracts::get_if<contracts::CommandStorage>(&body)) {
             const auto& update = storage_updates.emplace_back(input.admission, *write, command_store.apply(*write));
             if (!update.result) result = update.result.error() == gameplay::StorageError::capacity
                 ? std::unexpected(contracts::ErrorCode::capacity_exceeded) : invalid;
-        } else if (const auto* bar = std::get_if<contracts::BossMutation>(&body)) {
+        } else if (const auto* bar = contracts::get_if<contracts::BossMutation>(&body)) {
             const auto& update = boss_updates.emplace_back(input.admission, *bar, bossbars.apply(*bar));
             if (!update.result) result = update.result.error() == gameplay::BossError::capacity
                 ? std::unexpected(contracts::ErrorCode::capacity_exceeded) : invalid;
-        } else if (const auto* score = std::get_if<contracts::ScoreMutation>(&body)) {
+        } else if (const auto* score = contracts::get_if<contracts::ScoreMutation>(&body)) {
             auto& update = score_updates.emplace_back(input.admission, *score, scoreboard.apply(*score));
             if (update.result) update.profiles = gameplay::score_events::labels(*this, scoreboard, *score);
             if (const auto* op = std::get_if<contracts::ScoreMutation::Operate>(&score->write)) {
@@ -200,23 +200,23 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             }
             if (!update.result) result = update.result.error() == gameplay::ScoreError::capacity
                 ? std::unexpected(contracts::ErrorCode::capacity_exceeded) : invalid;
-        } else if (auto* rule = std::get_if<contracts::SetGameRule>(&body)) {
+        } else if (auto* rule = contracts::get_if<contracts::SetGameRule>(&body)) {
             result = gameplay::check_game_rule(bundle(), *rule, packs && packs->minecart_improvements);
             if (result) gameplay::set_game_rule(bundle(), header.game_rules, *rule);
-        } else if (auto* day = std::get_if<contracts::SetDayTime>(&body)) {
+        } else if (auto* day = contracts::get_if<contracts::SetDayTime>(&body)) {
             if (day->time < 0) result = invalid;
             else header.day_time = day->time;
-        } else if (const auto* mode = std::get_if<contracts::SetDefaultGameMode>(&body)) {
+        } else if (const auto* mode = contracts::get_if<contracts::SetDefaultGameMode>(&body)) {
             header.default_game_mode = mode->mode;
-        } else if (const auto* home = std::get_if<contracts::SetWorldSpawn>(&body)) {
+        } else if (const auto* home = contracts::get_if<contracts::SetWorldSpawn>(&body)) {
             header.world_spawn = *home;
-        } else if (const auto* setting = std::get_if<contracts::SetCommandBlocks>(&body)) {
+        } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&body)) {
             header.command_blocks = setting->enabled;
             header.forced_modes = setting->force_modes;
-        } else if (auto* d = std::get_if<contracts::SetDifficulty>(&body)) {
+        } else if (auto* d = contracts::get_if<contracts::SetDifficulty>(&body)) {
             if (d->difficulty > contracts::max_difficulty) result = invalid;
             else header.difficulty = d->difficulty;
-        } else if (auto* w = std::get_if<contracts::SetWeather>(&body)) {
+        } else if (auto* w = contracts::get_if<contracts::SetWeather>(&body)) {
             if (static_cast<std::uint8_t>(w->kind) >= contracts::weather_kind_count || w->duration < 0) result = invalid;
             else gameplay::set_weather(header.weather, *w, weather);
         } else {

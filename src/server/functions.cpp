@@ -1474,7 +1474,7 @@ bool CommandSource::entity_reads_ready(const CommandQueue& commands) const {
     return settled && commands.next_admission() >= *settled &&
            commands.next_admission() - *settled == commands.size() &&
            commands.all_pending([](auto, const auto& body, auto) {
-               return std::holds_alternative<contracts::CommandStorage>(body);
+               return contracts::holds_alternative<contracts::CommandStorage>(body);
            });
 }
 
@@ -1741,10 +1741,10 @@ bool readable(const CommandSource& source, const CommandQueue& queue) {
     auto pending = queue;
     for (const auto& command : pending.drain()) {
         const auto& body = command.body;
-        if (!std::holds_alternative<PlayerMove>(body) && !std::holds_alternative<PlayerSneak>(body) &&
-            !std::holds_alternative<PlayerResume>(body) && !std::holds_alternative<SetDayTime>(body) &&
-            !std::holds_alternative<SetWeather>(body) && !std::holds_alternative<SetGameRule>(body) &&
-            !std::holds_alternative<SetDifficulty>(body) && !std::holds_alternative<CommandStorage>(body)) return false;
+        if (!contracts::holds_alternative<PlayerMove>(body) && !contracts::holds_alternative<PlayerSneak>(body) &&
+            !contracts::holds_alternative<PlayerResume>(body) && !contracts::holds_alternative<SetDayTime>(body) &&
+            !contracts::holds_alternative<SetWeather>(body) && !contracts::holds_alternative<SetGameRule>(body) &&
+            !contracts::holds_alternative<SetDifficulty>(body) && !contracts::holds_alternative<CommandStorage>(body)) return false;
     }
     return true;
 }
@@ -2076,7 +2076,7 @@ struct Plan {
         auto& pending = storage ? queued_storage : queued_scores;
         if (!pending)
             pending = !queue.all_pending([storage](auto, const CommandBody& body, auto) {
-                const auto* placement = std::get_if<StoredPlacement>(&body);
+                const auto* placement = contracts::get_if<StoredPlacement>(&body);
                 return !placement || std::ranges::none_of(placement->stores, [storage](const StoreDestination& dest) {
                     return storage ? std::holds_alternative<StorePath>(dest.target)
                                    : std::holds_alternative<std::vector<ScoreKey>>(dest.target);
@@ -2091,7 +2091,7 @@ struct Plan {
             return std::unexpected("Placement results are pending. Retry after publication.");
         if (!checked_scores) {
             if (source.pending_scores || !queue.all_pending([](auto, const CommandBody& body, auto) {
-                    return !std::holds_alternative<ScoreMutation>(body);
+                    return !contracts::holds_alternative<ScoreMutation>(body);
                 }))
                 return std::unexpected("Score writes are pending. Retry after publication.");
             checked_scores = true;

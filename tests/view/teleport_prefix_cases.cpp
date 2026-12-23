@@ -102,11 +102,11 @@ CIRCUIT_TEST("a teleport prefix verifies each ticket, target, root and verdict b
         const auto receipt = h.engine->apply_command_prefix(commands);
         const auto bad_command = [&](auto edit) { auto copy = commands; edit(copy); deny(h, copy, receipt); };
         bad_command([](auto& c) { c.pop_back(); });
-        bad_command([](auto& c) { std::get<RemoveTicket>(c[0].body).ticket++; });
-        bad_command([](auto& c) { std::get<AddTicket>(c[2].body).radius++; });
-        bad_command([](auto& c) { std::get<AddTicket>(c[3].body).center.x--; });
-        bad_command([](auto& c) { std::get<PlayerPresence>(c.back().body).player.hi++; });
-        bad_command([](auto& c) { std::get<PlayerPresence>(c.back().body).position.x++; });
+        bad_command([](auto& c) { contracts::get<RemoveTicket>(c[0].body).ticket++; });
+        bad_command([](auto& c) { contracts::get<AddTicket>(c[2].body).radius++; });
+        bad_command([](auto& c) { contracts::get<AddTicket>(c[3].body).center.x--; });
+        bad_command([](auto& c) { contracts::get<PlayerPresence>(c.back().body).player.hi++; });
+        bad_command([](auto& c) { contracts::get<PlayerPresence>(c.back().body).position.x++; });
         bad_command([](auto& c) { c[1].dimension = DimensionId::the_end; });
         bad_command([](auto& c) { c[0].admission++; });
         const auto bad_receipt = [&](auto edit) { auto copy = receipt; edit(copy); deny(h, commands, copy); };
