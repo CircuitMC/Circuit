@@ -47,6 +47,10 @@ bool source_fields(const Tag& source, const Entity& actor, const VersionBundle& 
             if (value != Tag::int_(0) && value != Tag::int_(-1)) return false;
         } else if (name == "Leashed") {
             if (value != Tag::boolean(false)) return false;
+        } else if (name == "Fire" && bundle.protocol == 772) {
+            // Older records say -1 for an actor that never burned. This
+            // release has no such state.
+            if (value != Tag::short_(-1) && value != Tag::short_(0)) return false;
         } else if (name == "FallDistance" && bundle.protocol == 769) {
             if (value != Tag::float_(0)) return false;
         } else if (name == "fall_distance" && bundle.protocol == 772) {
@@ -106,7 +110,7 @@ std::optional<Entity> create_actor(const Tag& body, Vec3 feet, float yaw, gamepl
     m.left_handed = flag("LeftHanded");
     m.persistent = flag("PersistenceRequired");
     if (const auto* hp = body.find("Health")) m.health = static_cast<float>(hp->real());
-    if (const auto* fire = body.find("Fire")) m.edit_equipped().cooled = fire->integer() == -1;
+    if (const auto* fire = body.find("Fire")) m.edit_equipped().cooled = bundle.protocol == 769 && fire->integer() == -1;
     anvil::equipped::Stacks items{load_item, save_item, {}, {}};
     if (!anvil::equipped::load_profile(body, actor, bundle.protocol, items) ||
         !source_fields(body, actor, bundle)) return {};
