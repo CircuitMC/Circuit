@@ -20,7 +20,7 @@ GATE_PROGRAMS=(evidence_tests simulation_tests storage_tests rules_tests anvil_t
                data_tests contract_tests net_tests)
 
 # The programs that take minutes, split so that no shard bounds the side-by-side run.
-GATE_DEFAULT_SHARDS="evidence_tests=4 simulation_tests=4 storage_tests=3"
+GATE_DEFAULT_SHARDS="evidence_tests=4 simulation_tests=4 storage_tests=3 content_tests=8"
 
 GATE_CASE_CHECK=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/cases.py
 

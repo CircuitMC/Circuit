@@ -21,7 +21,7 @@ T4 also requires a review of stage-specific evidence.
 - **Compiler crashes.** When a build stops with an internal compiler error, it is continued from where it stopped, at most twice, and the build step says how often that happened. The log keeps every attempt, so the warning count still covers every file. No other failure is retried: a test program that dies is a failed step.
 - **Timing.** Every step line carries its seconds; the programs line gives the side-by-side time and the sum of the single times. The longest program bounds the side-by-side time, so more than a few programs at a time gain little until that program is split into shards.
 
-The programs that take minutes run as shards (`CIRCUIT_TEST_SHARD=i/n`, `i` from 0 to `n - 1`), each shard its own step: `evidence_tests` and `simulation_tests` in four, `storage_tests` in three. `CIRCUIT_GATE_SHARDS="evidence_tests=8 storage_tests=2"` replaces that list and an empty value turns shards off. A shard may run zero cases only when its slice of the inventory is empty. `CIRCUIT_GATE_TEST_TIMEOUT` and `CIRCUIT_GATE_BUILD_TIMEOUT` bound a program and a build in seconds (defaults 7200 and 3600).
+The programs that take minutes run as shards (`CIRCUIT_TEST_SHARD=i/n`, `i` from 0 to `n - 1`), each shard its own step: `evidence_tests` and `simulation_tests` in four, `storage_tests` in three, `content_tests` in eight. `CIRCUIT_GATE_SHARDS="evidence_tests=8 storage_tests=2"` replaces that list and an empty value turns shards off. A shard may run zero cases only when its slice of the inventory is empty. `CIRCUIT_GATE_TEST_TIMEOUT` and `CIRCUIT_GATE_BUILD_TIMEOUT` bound a program and a build in seconds (defaults 7200 and 3600).
 
 ## Engine matrix
 
