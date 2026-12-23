@@ -368,12 +368,15 @@ private:
         if (!work_) return nbt::read_network(r);
         auto t = nbt::read_network(r, {.max_tags = *work_});
         const auto count = [](const auto& self, const nbt::Tag& v) -> std::size_t {
-            std::size_t n = 1;
+            // A name is allocated, indexed and sorted.
+            std::size_t n = 1 + 2 * v.keys().size();
             for (const auto& item : v.items()) n += self(self, item);
             return n;
         };
         // A failed read may have cost up to the whole allowance.
-        *work_ -= t ? std::min(*work_, count(count, *t)) : *work_;
+        const auto used = t ? count(count, *t) : *work_;
+        if (used > *work_) t = std::unexpected(protocol::CodecError::too_large);
+        *work_ -= std::min(*work_, used);
         return t;
     }
     bool fail(std::string message) {

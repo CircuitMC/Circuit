@@ -2084,8 +2084,9 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         // when it holds something (client/shulker; where it appears is not
         // compared).
         std::optional<ItemStack> box;
+        std::vector<ItemStack> spilled;
         if (s.is(BlockType::shulker_box) && detail::shulker_keeps_contents(ctx))
-            box = detail::shulker_box_item(ctx, c.pos, s);
+            box = detail::shulker_box_item(ctx, c.pos, s, spilled);
         const auto* held_contents = box ? ctx.peek_block_entity(c.pos) : nullptr;
         const bool filled = held_contents && (held_contents->loot ||
             std::ranges::any_of(held_contents->slots, [](const ItemStack& st) { return !st.empty(); }));
@@ -2119,6 +2120,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
             for (const auto& item : pieces) detail::pop_resource(ctx, c.pos, item);
         } else if (box && (c.survival || filled)) {
             detail::pop_resource(ctx, c.pos, *box);
+            for (const auto& stack : spilled) detail::pop_resource(ctx, c.pos, stack);
         } else if (c.survival) {
             if (kept) {
                 for (const auto& d : *kept) detail::pop_resource(ctx, c.pos, d);
