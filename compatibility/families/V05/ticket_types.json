@@ -23,6 +23,6 @@
     "The live command is limited to the overworld. It and the converter reject a loading ring outside the world border.",
     "Crash recovery uses the live ticket list and durable log. The 1.21.4 save behavior for repeated commands has only been compared across clean stops.",
     "Settled spawn rings match both observations. Circuit loads synchronously. The observed delay varies within each official release, even when reloading the same columns.",
-    "the player, forced, start and portal tickets are compared; those of ender pearls, teleports and the dragon are created without a comparison"
+    "the player, forced, start and portal tickets are compared; those of teleports and the dragon are created without a comparison. A pearl that stays in a column it flew into renews its hold after 39 turns, on both official servers after 40, so the column goes one tick early; the hold itself and a resting pearl's renewals agree with the recordings"
   ]
 }
