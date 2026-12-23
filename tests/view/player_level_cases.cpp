@@ -113,12 +113,13 @@ CIRCUIT_TEST("saved dimension, cooldown, death location and player inputs surviv
             h.input(h.play("move_player_pos_rot").f64(-17.5).f64(66).f64(16.5).f32(23).f32(7).u8(0).take());
             h.input(h.play("set_carried_item").i16(2).take());
             h.tick();
-            const auto body = h.engine->player(player)->avatar.value();
+            auto body = h.engine->player(player)->avatar.value();
             require(body.held == 2 && body.position.x == -17.5 && body.yaw == 23 && body.pitch == 7,
                     "movement and held slot were admitted in that level");
             h.network.leave(h.id);
             h.tick();
             const auto last = h.engine->dump();
+            body.clear_motion(); // movement of the last ticks ends with the session
             require(last.level(d).presences.empty() && last.tickets.empty() && last.players.front().avatar == body,
                     "logout removes both tickets and the presence but keeps the player");
         }

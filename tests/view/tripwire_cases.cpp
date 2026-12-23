@@ -36,6 +36,7 @@ CIRCUIT_TEST("frozen tripwire placement publishes each hook once and rejects cor
         const auto hook = block("tripwire_hook");
         const auto string = BlockState::registered(registry::block(block("tripwire")).default_state);
         const std::array<registry::Property, 1> face{{{"facing", "north"}}};
+        h.tick(); // the player's arrival loads the column
         h.tick({place(base, blocks::stone()), place({0, 0, 6}, blocks::stone()),
                 place(far, BlockState::registered(registry::state_of(hook, face).value())),
                 place({0, 0, 4}, string), place({0, 0, 3}, string),

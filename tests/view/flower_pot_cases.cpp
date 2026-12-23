@@ -11,6 +11,7 @@ CIRCUIT_TEST("frozen flower pots validate the species, dropped plant and one-tim
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
         h.join();
+        h.tick(); // the joining player's chunks load
         const auto empty = flower_pot::state(h.bundle.schema.content_release, 0).value();
         const auto poppy = flower_pot::state(h.bundle.schema.content_release, items::poppy).value();
         std::vector<CommandBody> fill{place(planter, empty)};

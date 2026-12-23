@@ -313,6 +313,9 @@ CIRCUIT_TEST("a borrowed fill checks every staged start before committing and ne
             const auto receipt = strict->apply_command_prefix(input);
             require(receipt == reference->apply_command_prefix(input) && receipt.placements.size() == 1,
                     "the real admission result is shared by strict and the reference implementation");
+            // The rest of the tick closes the prefix. Nothing else is due.
+            strict->advance(input);
+            reference->advance(input);
             const auto result = receipt.placements.front().result;
             const auto state = strict->dump();
             require(state == reference->dump() && strict->persistence() == reference->persistence() &&
@@ -373,9 +376,6 @@ CIRCUIT_TEST("fresh structure writes survive a changed cell, unloading and recon
     }
 }
 
-CIRCUIT_TEST("structure set settings explicitly opt in to the v15 flat generator") {
-    const std::string profile = "entity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\nplayer-rules=v15\n";
-    const std::string flat = "data-pack=lab\nlevel-type=minecraft:flat\ngenerator-settings="
 CIRCUIT_TEST("a flat structure world with omitted columns reopens from its original pack") {
     for (const std::string version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
@@ -423,6 +423,9 @@ generator-settings={"biome":"minecraft:plains","lakes":false,"features":false,"l
     }
 }
 
+CIRCUIT_TEST("structure set settings explicitly opt in to the v15 flat generator") {
+    const std::string profile = "entity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\nplayer-rules=v15\n";
+    const std::string flat = "data-pack=lab\nlevel-type=minecraft:flat\ngenerator-settings="
         R"({"biome":"minecraft:plains","lakes":false,"features":false,"layers":[{"block":"minecraft:stone","height":128}],)"
         R"("structure_overrides":)";
     const auto config = [&](std::string name) {

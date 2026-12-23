@@ -83,6 +83,7 @@ CIRCUIT_TEST("frozen trial egg contact validates its cell and replays the debit 
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
         h.join();
+        h.tick(); // the joining player's chunks load
         h.tick({place(target, registry_block("trial_spawner")),
                 SetPlayerSlot{player, hotbar_first, {items::pig_spawn_egg, 2}}});
         h.tick();

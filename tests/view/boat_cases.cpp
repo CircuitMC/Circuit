@@ -290,9 +290,17 @@ CIRCUIT_TEST("frozen boarding and steering bind player and vehicle snapshots and
         const auto baseline = engine_under_test()(h.bundle, 7, options, &initial);
         h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
         using Ride = PlayerBoat::Action;
+        // The crossing below also moves the driver's tickets. They are no
+        // part of a prefix and wait for the tick that settles it.
+        std::vector<Command> tickets;
         const auto commit = [&](Ride kind, bool accepted = true) {
             h.sessions.process(h.network, h.out, *baseline);
-            const auto commands = h.queue.drain();
+            auto commands = h.queue.drain();
+            const auto rides = std::ranges::stable_partition(commands, [](const Command& c) {
+                return !std::holds_alternative<AddTicket>(c.body) && !std::holds_alternative<RemoveTicket>(c.body);
+            });
+            tickets.insert(tickets.end(), rides.begin(), rides.end());
+            commands.erase(rides.begin(), rides.end());
             require(commands.size() == 1 && std::get<PlayerBoat>(commands.front().body).action == kind,
                     "single boat command");
             const auto receipt = h.engine->apply_command_prefix(commands);
@@ -329,7 +337,8 @@ CIRCUIT_TEST("frozen boarding and steering bind player and vehicle snapshots and
         leave_boat(h);
         commit(Ride::leave);
         check_seat(h, number, false);
-        h.engine->advance({});
+        require(tickets.size() == 4, "one crossing replaces both tickets");
+        h.engine->advance(tickets);
         h.sessions.publish(*h.engine, h.out);
         h.out.flush();
         require(h.selected({h.packet("player_position"), h.packet("move_vehicle"), h.packet("set_passengers")}).empty(),
