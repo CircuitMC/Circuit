@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "growth.hpp"
 #include "explorer_chart.hpp"
 #include "pale_heart.hpp"
 #include "hive.hpp"
@@ -263,7 +264,9 @@ Plan use_block(RuleContext& ctx, const contracts::UseBlock& c, contracts::Player
             detail::pop_bone_meal(ctx, pos);
             vibration::block(ctx, vibration::Event::block_change, pos, actor);
         };
-    default: return std::unexpected(ErrorCode::not_usable);
+    default:
+        if (detail::growth::live(ctx) && detail::growth::dragon_egg(s)) return [&ctx, pos = c.pos, s] { detail::growth::teleport_egg(ctx, pos, s); };
+        return std::unexpected(ErrorCode::not_usable);
     }
 }
 
@@ -1705,7 +1708,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
         }
         if (is_opening(clicked.type()) && opens_by_hand(clicked))
             return [&ctx, c, clicked] { detail::use_opening(ctx, c.pos, clicked, c.horizontal, c.player); };
-        if (usable(clicked)) return use_block(ctx, contracts::UseBlock{c.pos}, c.player);
+        if (usable(clicked) || (detail::growth::live(ctx) && detail::growth::dragon_egg(clicked))) return use_block(ctx, contracts::UseBlock{c.pos}, c.player);
         // A chiseled bookshelf's front: a book into the slot clicked, or its
         // book out; elsewhere, or an empty slot with another item, the held
         // item's own use (client/bookshelf).
