@@ -20,7 +20,7 @@ CIRCUIT_TEST("container replacement changes only the tag of a direct slot insert
     require(std::ranges::equal(bytes, expected) && decode_tick_input(bytes, {}, true, true, true, false) == tick,
             "tag 2 remains a non-player input with the original payload");
     require(supports_extensions(tick.commands, player_rules), "direct additions keep their rule set");
-    std::get<InsertItem>(tick.commands.front().body).replace = true;
+    circuit::contracts::get<InsertItem>(tick.commands.front().body).replace = true;
     bytes[20] = std::byte{89};
     require(encode_tick_input(tick) == bytes && encode_tick_input(tick, {}) == bytes &&
             decode_tick_input(bytes) == tick, "tag 89 reuses the complete stack representation");
@@ -65,7 +65,7 @@ CIRCUIT_TEST("slot assignment carries cleared and component stacks only in curre
         require(decode_replay(bytes) == log, "v15 round trip");
         log.rules_id = player_rules;
         require(!encode_replay(log), "no v14 encoding");
-        for (auto& command : log.ticks.front().commands) std::get<InsertItem>(command.body).replace = false;
+        for (auto& command : log.ticks.front().commands) circuit::contracts::get<InsertItem>(command.body).replace = false;
         auto old = encode_replay(log).value();
         require(decode_replay(old) == log, "historical structural checks are unchanged");
         constexpr std::size_t last_record = 32;

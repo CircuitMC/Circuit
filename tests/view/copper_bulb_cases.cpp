@@ -89,7 +89,7 @@ CIRCUIT_TEST("a powered copper bulb switches for both clients and plays placemen
             auto closed = engine_under_test()(h.bundle, 7, options, &before);
             h.sessions.process(h.network, h.out, *closed);
             const auto commands = h.queue.drain();
-            require(commands.size() == 1 && std::get<PlayerUse>(commands[0].body).place_item ==
+            require(commands.size() == 1 && contracts::get<PlayerUse>(commands[0].body).place_item ==
                     items::waxed_oxidized_copper_bulb, "restricted placement names the precise item");
             const auto receipt = h.engine->apply_command_prefix(commands);
             for (int i : {1, 2}) {

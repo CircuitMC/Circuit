@@ -26,10 +26,10 @@ std::array<CommandBody, 8> extensions() {
 
 std::array<CommandBody, 7> malformed() {
     auto inputs = extensions();
-    std::get<SpawnAnimal>(inputs[0]).egg_lay_time = 0;
-    std::get<PlayerUse>(inputs[1]).spared = true;
-    std::get<PlayerBreak>(inputs[2]).spared = true;
-    std::get<SpawnItem>(inputs[5]).velocity.x = 2;
+    circuit::contracts::get<SpawnAnimal>(inputs[0]).egg_lay_time = 0;
+    circuit::contracts::get<PlayerUse>(inputs[1]).spared = true;
+    circuit::contracts::get<PlayerBreak>(inputs[2]).spared = true;
+    circuit::contracts::get<SpawnItem>(inputs[5]).velocity.x = 2;
     return {inputs[0], inputs[1], inputs[2], SpawnAnimal{AnimalSpecies::chicken, {0, 1, 0}}, inputs[5],
             PlayerUseAnimal{{7, 19}, {1}, 2}, PlayerFeedAnimal{{7, 19}, {1}, 2}};
 }

@@ -52,11 +52,11 @@ CIRCUIT_TEST("summon resolves loaded columns and records the command in its send
         require(batch.size() == 5 && batch[0].dimension == other && batch[1].dimension == other &&
                 batch[2].dimension == level && batch[3].dimension == level && batch[4].dimension == level,
                 "only supported and available targets reach the queue");
-        require(std::get<SpawnAnimal>(batch[0].body).position == Vec3{2.5, 0, 1.5} &&
-                std::get<SpawnItem>(batch[1].body).position == Vec3{3.5, 255.5, 1.5} &&
-                std::get<SpawnAnimal>(batch[2].body).position.y == -1 &&
-                std::get<SpawnItem>(batch[3].body).position.y == 256 &&
-                std::get<SpawnAnimal>(batch[4].body).controlled_cow, "exact positions and activity profile");
+        require(contracts::get<SpawnAnimal>(batch[0].body).position == Vec3{2.5, 0, 1.5} &&
+                contracts::get<SpawnItem>(batch[1].body).position == Vec3{3.5, 255.5, 1.5} &&
+                contracts::get<SpawnAnimal>(batch[2].body).position.y == -1 &&
+                contracts::get<SpawnItem>(batch[3].body).position.y == 256 &&
+                contracts::get<SpawnAnimal>(batch[4].body).controlled_cow, "exact positions and activity profile");
         f.h.engine->advance(batch);
         const auto state = f.h.engine->dump();
         require(state.level(other).entities.size() == 2 && state.level(level).entities.size() == 3 &&

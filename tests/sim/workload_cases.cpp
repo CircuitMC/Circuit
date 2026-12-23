@@ -41,13 +41,13 @@ every 1 0 use 5 0 0
     std::uint64_t id = 0;
     for (const auto& tick : ticks)
         for (const auto& cmd : tick.commands) require(cmd.admission == ++id, "global execution order");
-    require(ticks[0].commands.size() == 4 && std::get<AddTicket>(ticks[0].commands[0].body).ticket == 7,
+    require(ticks[0].commands.size() == 4 && contracts::get<AddTicket>(ticks[0].commands[0].body).ticket == 7,
             "ticket before fixture rules");
-    require(ticks[1].commands.size() == 2 && std::get<SetBlock>(ticks[1].commands[0].body).pos.x == 2
-            && std::get<SetGameRule>(ticks[1].commands[1].body).value == 3, "action before rule override");
+    require(ticks[1].commands.size() == 2 && contracts::get<SetBlock>(ticks[1].commands[0].body).pos.x == 2
+            && contracts::get<SetGameRule>(ticks[1].commands[1].body).value == 3, "action before rule override");
     const auto& third = ticks[2].commands;
-    require(third.size() == 4 && std::get<SetBlock>(third[0].body).pos.x == 1 && std::get<SetBlock>(third[1].body).pos.x == 3
-            && std::get<UseBlock>(third[2].body).pos.x == 4 && std::get<UseBlock>(third[3].body).pos.x == 5,
+    require(third.size() == 4 && contracts::get<SetBlock>(third[0].body).pos.x == 1 && contracts::get<SetBlock>(third[1].body).pos.x == 3
+            && contracts::get<UseBlock>(third[2].body).pos.x == 4 && contracts::get<UseBlock>(third[3].body).pos.x == 5,
             "fixed actions first and file order within each group");
     require(ticks[3].commands.size() == 1 && ticks[4].commands.size() == 2, "absolute phases continue across settle");
 }

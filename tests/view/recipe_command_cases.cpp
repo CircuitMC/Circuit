@@ -119,7 +119,7 @@ void limits(const char* version, const std::shared_ptr<const server::ServerData>
     require(h.queue.size() == 2 && test.poll(0).size() == 2 && test.poll(1).size() == 1 && test.poll(2).empty(),
             "charge only actual crafting changes");
     require(h.queue.all_pending([](auto, const auto& body, auto) {
-        const auto* update = std::get_if<KnowRecipes>(&body);
+        const auto* update = contracts::get_if<KnowRecipes>(&body);
         return update && update->known && !update->replace && update->recipes.size() == 1;
     }), "one crafting admission per changed recipient");
     test.commit();
@@ -128,7 +128,7 @@ void limits(const char* version, const std::shared_ptr<const server::ServerData>
     h.queue = CommandQueue(3, h.queue.next_admission());
     test.command("recipe take @a diamond_sword");
     require(h.queue.size() == 3 && h.queue.all_pending([](auto, const auto& body, auto) {
-        const auto* update = std::get_if<KnowRecipes>(&body);
+        const auto* update = contracts::get_if<KnowRecipes>(&body);
         return update && !update->known && update->recipes.size() == 1;
     }), "all three still had the recipe");
     test.commit();

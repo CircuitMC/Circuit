@@ -85,7 +85,7 @@ CIRCUIT_TEST("campfire clicks coalesce per batch, validate the receipt and do no
                 auto closed = engine_under_test()(h.bundle, 7, options, &state);
                 h.sessions.process(h.network, h.out, *closed);
                 const auto commands = h.queue.drain();
-                require(commands.size() == 2 && std::get<PlayerUse>(commands.front().body).cook_only,
+                require(commands.size() == 2 && contracts::get<PlayerUse>(commands.front().body).cook_only,
                         "two restricted cooking requests");
                 const auto receipt = h.engine->apply_command_prefix(commands);
                 require(receipt.campfires.size() == 1 && receipt.campfires.at({level, at}).at(1).item == items::beef,

@@ -129,7 +129,7 @@ CIRCUIT_TEST("frozen player feedback validates the complete receipt and consumes
         h.pause();
         const auto batch = h.requests();
         require(batch.size() == 2 && std::ranges::all_of(batch, [](const auto& request) {
-            return std::holds_alternative<PlayerFrozenTick>(request.body);
+            return contracts::holds_alternative<PlayerFrozenTick>(request.body);
         }), "one player turn for each connected client");
         auto receipt = h.engine->apply_command_prefix(batch);
         const auto& saved = receipt.frozen_players.at(player);
@@ -201,7 +201,7 @@ CIRCUIT_TEST("frozen player feedback keeps a wither pulse in its dimension acros
         h.pause();
         const auto batch = h.requests();
         require(batch.size() == 2 && std::ranges::count_if(batch, [&](const Command& request) {
-            const auto* tick = std::get_if<PlayerFrozenTick>(&request.body);
+            const auto* tick = contracts::get_if<PlayerFrozenTick>(&request.body);
             return tick && tick->player == player && request.dimension == other;
         }) == 1, "one request uses the destination dimension");
         const auto receipt = h.engine->apply_command_prefix(batch);

@@ -222,7 +222,7 @@ CIRCUIT_TEST("fish bucket pours before equipment and starts its cooldown after t
                 h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
                 h.sessions.process(h.network, h.out, *closed);
                 const auto commands = h.queue.drain();
-                require(commands.size() == 1 && std::get<PlayerUseItem>(commands.front().body).fish_bucket,
+                require(commands.size() == 1 && contracts::get<PlayerUseItem>(commands.front().body).fish_bucket,
                         "the equip component does not turn the pour into an ordinary use");
                 h.sessions.commit_prefix(commands, h.engine->apply_command_prefix(commands));
                 h.sessions.publish(*closed, h.out);
@@ -261,8 +261,8 @@ CIRCUIT_TEST("fish bucket frozen release, recapture, second release and reconnec
             const auto commands = h.queue.drain();
             require(commands.size() == 1, "one command per frozen use");
             const auto& action = commands.front().body;
-            require(take ? std::get<PlayerUseAnimal>(action).inspect_hand :
-                           std::get<PlayerUseItem>(action).fish_bucket, "record the requested interaction");
+            require(take ? contracts::get<PlayerUseAnimal>(action).inspect_hand :
+                           contracts::get<PlayerUseItem>(action).fish_bucket, "record the requested interaction");
             auto result = h.engine->apply_command_prefix(commands);
             require(result.slots.size() == 1 && result.slots.front().value.item == (take ? items::cod_bucket : items::bucket),
                     "one successful hand exchange");
@@ -299,7 +299,7 @@ CIRCUIT_TEST("fish bucket frozen release, recapture, second release and reconnec
                     }
                 });
                 auto stale = commands;
-                std::get<PlayerUseItem>(stale.front().body).fish_bucket = false;
+                contracts::get<PlayerUseItem>(stale.front().body).fish_bucket = false;
                 bool refused = false;
                 try { h.sessions.commit_prefix(stale, result); }
                 catch (const std::logic_error&) { refused = true; }
@@ -388,9 +388,9 @@ CIRCUIT_TEST("frozen recipe grants can precede a fish release and independent pl
         h.sessions.prepare_frozen_players(*closed);
         const auto batch = h.queue.drain();
         const auto grants = std::ranges::count_if(batch, [](const Command& input) {
-            return std::holds_alternative<KnowRecipes>(input.body);
+            return contracts::holds_alternative<KnowRecipes>(input.body);
         });
-        require(grants >= 2 && std::holds_alternative<KnowRecipes>(batch.front().body),
+        require(grants >= 2 && contracts::holds_alternative<KnowRecipes>(batch.front().body),
                 "both players have inventory unlocks ahead of the hand use");
         auto receipt = h.engine->apply_command_prefix(batch);
         require(receipt.recipe_grants.size() == 2 && receipt.frozen_players.size() == 2 &&

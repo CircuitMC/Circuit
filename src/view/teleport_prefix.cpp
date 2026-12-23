@@ -40,17 +40,17 @@ bool Sessions::teleport_group(std::span<const Command> admitted) const {
         if (id != next++ || !valid_dimension(static_cast<std::uint8_t>(dimension)) || !projects(dimension)) return false;
         if (!tickets) ticket_world = dimension;
         if (dimension != ticket_world) return false;
-        if (const auto* remove = std::get_if<RemoveTicket>(&body)) {
+        if (const auto* remove = contracts::get_if<RemoveTicket>(&body)) {
             if (tickets >= 2) return false;
             removals[tickets++] = remove;
             return true;
         }
-        if (const auto* add = std::get_if<AddTicket>(&body)) {
+        if (const auto* add = contracts::get_if<AddTicket>(&body)) {
             if (tickets < 2 || tickets >= 4) return false;
             added[tickets++ - 2] = add;
             return true;
         }
-        const auto* presence = std::get_if<PlayerPresence>(&body);
+        const auto* presence = contracts::get_if<PlayerPresence>(&body);
         if (!presence || (tickets && tickets != 4)) return false;
         const auto action = actions_.find(id);
         if (action == actions_.end() || !action->second.teleport || !action->second.local_teleport) return false;

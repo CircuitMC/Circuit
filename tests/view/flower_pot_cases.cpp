@@ -31,7 +31,7 @@ CIRCUIT_TEST("frozen flower pots validate the species, dropped plant and one-tim
                     .varint(1).f32(.5f).f32(1.f).f32(.5f).boolean(false).boolean(false).varint(step + 1).take());
             h.sessions.process(h.network, h.out, *closed);
             const auto commands = h.queue.drain();
-            require(commands.size() == 1 && std::get<PlayerUse>(commands.front().body).flower_pot_only,
+            require(commands.size() == 1 && contracts::get<PlayerUse>(commands.front().body).flower_pot_only,
                     "one frozen flower pot intent");
             const auto receipt = h.engine->apply_command_prefix(commands);
             require(receipt.block_use_drops.size() == static_cast<std::size_t>(step), "exact overflow count");

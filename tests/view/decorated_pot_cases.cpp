@@ -139,7 +139,7 @@ CIRCUIT_TEST("paused brushing uses the live player clock but only the first stro
             h.sessions.process(h.network, h.out, *closed);
             const auto commands = h.queue.drain();
             if (pulse == 5 || pulse == 15) {
-                require(commands.size() == 1 && std::get<PlayerUse>(commands.front().body).brush_only,
+                require(commands.size() == 1 && contracts::get<PlayerUse>(commands.front().body).brush_only,
                         "exactly one stroke per pulse");
                 const auto receipt = h.engine->apply_command_prefix(commands);
                 require(of_kind(receipt.events, TraceKind::brush_stroke).size() == 1 &&
@@ -243,7 +243,7 @@ CIRCUIT_TEST("frozen decorated pot receipt checks the stack and defers only the 
             h.click();
             h.sessions.process(h.network, h.out, *closed);
             const auto commands = h.queue.drain();
-            require(commands.size() == 1 && std::get<PlayerUse>(commands.front().body).decorated_pot_only,
+            require(commands.size() == 1 && contracts::get<PlayerUse>(commands.front().body).decorated_pot_only,
                     "one restricted intent");
             const auto receipt = h.engine->apply_command_prefix(commands);
             const auto cues = of_kind(receipt.events, TraceKind::decorated_pot_use);
