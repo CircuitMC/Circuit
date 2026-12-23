@@ -1802,6 +1802,8 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
     return result;
 }
 
+bool Functions::known(std::string_view name) const { return index_->ids.contains(std::string(name)); }
+
 std::size_t Functions::size() const noexcept { return index_ ? index_->available : 0; }
 const std::vector<std::string>* Functions::lines(std::string_view name) const {
     const auto found = index_->ids.find(std::string(name));
@@ -4613,6 +4615,7 @@ struct Plan {
             auto inventory = inventory_for(*current);
             if (!inventory) return std::unexpected(inventory.error());
             if (!queue_body(target, op)) return std::unexpected("Too many movement admissions.");
+            report.travels |= target != current->dimension;
             ++slot_writes;
             ++count;
             if (op.mode == Mode::rotate) continue;

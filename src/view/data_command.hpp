@@ -29,7 +29,7 @@ namespace circuit::view {
     const protocol::ContentTables&, const server::Wire&);
 
 [[nodiscard]] protocol::nbt::Tag storage_data_query(const protocol::nbt::Tag& value, std::string_view id,
-    std::string_view path, std::optional<std::string_view> multiplier);
+    std::string_view path, std::optional<std::string_view> multiplier, bool modern);
 // Compact SNBT for diagnostic arguments and numeric string sources.
 [[nodiscard]] std::optional<std::string> storage_text(const protocol::nbt::Tag&);
 [[nodiscard]] std::optional<protocol::nbt::Tag> player_data_source(const gameplay::PlayerInventory&,

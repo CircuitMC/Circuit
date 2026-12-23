@@ -92,11 +92,11 @@ storage::Result<StorageAnswer> storage::evaluate(
     if (!root) return std::unexpected(root.error());
     const Path target{command.target.token, command.target.steps};
     if (command.query) {
-        if (target.steps.empty()) return StorageAnswer{storage_data_query(*root, command.id, {}, {})};
+        if (target.steps.empty()) return StorageAnswer{storage_data_query(*root, command.id, {}, {}, modern)};
         auto values = select(std::move(*root), target);
         if (!values) return std::unexpected(values.error());
         if (values->size() != 1) return std::unexpected(CommandError{translated("commands.data.get.multiple")});
-        return StorageAnswer{storage_data_query(values->front(), command.id, target.text, command.scale)};
+        return StorageAnswer{storage_data_query(values->front(), command.id, target.text, command.scale, modern)};
     }
     if (!input && command.source && !command.source->id.empty()) input = current.read(command.source->id);
     auto resolved = resolved_edit(command, modern, std::move(input));

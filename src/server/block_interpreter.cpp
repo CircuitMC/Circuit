@@ -9,6 +9,9 @@
 #include "../view/title.hpp"
 #include "../view/calendar_feedback.hpp"
 #include "../view/command_echo.hpp"
+#include "../view/command_error.hpp"
+#include "../view/command_help.hpp"
+#include "../view/command_node.hpp"
 #include "../view/operation_feedback.hpp"
 #include <circuit/gameplay/placement.hpp>
 #include <circuit/protocol/nbt_text.hpp>
@@ -26,6 +29,7 @@
 #include <algorithm>
 #include <charconv>
 #include <format>
+#include <set>
 #include <stdexcept>
 
 namespace circuit::server {
@@ -327,6 +331,7 @@ namespace {
 struct Codecs {
     std::optional<Wire> wire;
     std::optional<BlockPalette> palette;
+    std::set<std::string, std::less<>> roots; // of the commands a block may use
 };
 
 // Runs the lines of plain functions one after the other, so each one sees
@@ -554,7 +559,29 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         return answer;
     };
     auto planned = data.functions.execute(command, caller, queue);
-    if (!planned) return reply(source, memory, 0, "Unknown or incomplete command");
+    if (!planned) {
+        using namespace view::command_feedback;
+        if (codecs.roots.empty()) {
+            view::ExtraCommands all;
+            all.effects = all.spawnpoint = all.recipes = all.spectate = all.attributes = all.items = all.clear = true;
+            all.default_mode = all.give = all.data = all.advancements = all.loot = all.locate = all.teams = true;
+            all.dialogs = all.waypoints = all.operations = true;
+            all.permission = 2;
+            const auto menu = view::operator_menu(world.bundle(), 2, true, true, all).help;
+            for (const auto child : menu->nodes.front().children) codecs.roots.insert(menu->nodes.at(child).name);
+        }
+        std::optional<CommandError> why;
+        if (!codecs.roots.contains(words.front())) why = CommandError{translated("command.unknown.command"), 0};
+        else if (const auto id = Script::called(words); !id.empty() && !data.functions.known(Script::named(id)))
+            why = CommandError{translated("arguments.function.unknown", strings({Script::named(id)}))};
+        if (why && !quiet) {
+            // The later of the two lines stays: the place of the error.
+            auto lines = diagnostic(command, *why, modern);
+            last = lines.context ? std::move(*lines.context) : std::move(lines.message);
+            return finish(0);
+        }
+        return reply(source, memory, 0, "Unknown or incomplete command");
+    }
     if (!planned->scheduled.empty()) report(view::command_feedback::function_schedule(planned->scheduled));
     // Validate the complete audience and budget before publishing any
     // writes. Messages retain execution order, even under nested forks.

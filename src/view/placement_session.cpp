@@ -50,6 +50,8 @@ void Sessions::placement_commit(const runtime::PlacementUpdate& update, net::Out
 
 void Sessions::late_replies(net::Outbox& out) {
     for (const auto& reply : std::exchange(late_replies_, {})) placement_reply(reply.request, reply.command, reply.result, out);
+    for (auto& [peer, line] : std::exchange(late_lines_, {}))
+        if (players_.contains(peer)) echo(peer, out).send(peer, std::move(line));
 }
 
 void Sessions::placement_reply(const PlacementRequest& request, const StoredPlacement& command,

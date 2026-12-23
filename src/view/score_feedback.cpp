@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "score_feedback.hpp"
+#include "title.hpp"
 #include "command_feedback.hpp"
 #include "operation_feedback.hpp"
 #include "team_text.hpp"
@@ -374,6 +375,14 @@ std::optional<command_feedback::CommandError> misread(std::string_view text, con
         if (!selector || selector->single()) return {};
         return Fault{translated("argument.entity.toomany"), from + end};
     };
+    // What the reader of text components has to say about the rest.
+    const auto component = [&](std::size_t i) -> std::optional<Fault> {
+        const auto from = static_cast<std::size_t>(words[i].data() - text.data());
+        const ResolveText any = [](const auto&) { return Tag::string(""); };
+        auto read = command_component(text.substr(from), from, names.modern, &any);
+        if (read) return {};
+        return std::move(read.error());
+    };
     const auto n = words.size();
     if (!n) return {};
     if (words[0] == "scoreboard") {
@@ -383,11 +392,13 @@ std::optional<command_feedback::CommandError> misread(std::string_view text, con
             if (verb == "add") {
                 if (n < 5) return incomplete();
                 if (!server::valid_criterion(server::full_criterion(words[4]), names.modern ? 772 : 769)) return at(4, "argument.criteria.invalid", {plain(words[4])});
+                if (n > 5) return component(5);
             } else if (verb == "setdisplay") {
                 if (n < 4) return incomplete();
                 if (!std::ranges::contains(slots, words[3])) return behind(3, "argument.scoreboardDisplaySlot.invalid", {plain(words[3])});
             } else if (verb == "modify") {
                 if (n < 5 || (n < 6 && words[4] != "numberformat")) return incomplete();
+                if (words[4] == "displayname") return component(5);
                 if (words[4] == "rendertype" && words[5] != "hearts" && words[5] != "integer") return at(5, "command.unknown.argument");
             } else if (verb == "remove" && n < 4) return incomplete();
         } else if (words[1] == "players") {
@@ -418,8 +429,10 @@ std::optional<command_feedback::CommandError> misread(std::string_view text, con
         if ((verb == "add" || verb == "remove" || verb == "empty" || verb == "join" || verb == "leave") && n < 3) return incomplete();
         if (verb == "join" && n > 4) return at(4, "command.unknown.argument");
         if (verb == "join" && n == 4 && text.ends_with(' ')) return behind(3, "command.unknown.argument");
+        if (verb == "add" && n > 3) return component(3);
         if (verb == "modify") {
             if (n < 5) return incomplete();
+            if (words[3] == "displayName" || words[3] == "prefix" || words[3] == "suffix") return component(4);
             if (words[3] == "color" && !std::ranges::contains(team_colors, words[4]))
                 return behind(4, "argument.color.invalid", {plain(words[4])});
             const auto listed = [&](const auto& values) { return std::ranges::contains(values, words[4]); };

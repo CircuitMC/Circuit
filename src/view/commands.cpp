@@ -1041,8 +1041,12 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             read_hud(sender.id, std::move(reply), out);
         }
         for (const auto admission : result->births) track_summon(admission, sender.id);
-        for (const auto& said : result->statements)
-            out.send(sender.id, wire_.system_chat(command_feedback::statement(said, actor_name, bundle_.protocol == 772)));
+        for (const auto& said : result->statements) {
+            auto line = wire_.system_chat(command_feedback::statement(said, actor_name, bundle_.protocol == 772));
+            // An advancement for the journey is announced first.
+            if (result->travels) late_lines_.emplace_back(sender.id, std::move(line));
+            else out.send(sender.id, std::move(line));
+        }
         if (result->silent_return || !result->births.empty() || !result->statements.empty()) return;
         switch (result->reply) {
         case Reply::data:

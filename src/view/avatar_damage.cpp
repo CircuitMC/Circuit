@@ -452,7 +452,7 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
         mob.set("translate", Tag::string(translation));
         with.push(std::move(mob));
     }
-    if (harm == Harm::bad_respawn_point) {
+    if (harm == Harm::bad_respawn_point || harm == Harm::bare_bad_respawn_point) {
         auto hover = Tag::compound();
         hover.set("action", Tag::string("show_text"));
         hover.set(modern ? "value" : "contents", Tag::string("MCPE-28723"));

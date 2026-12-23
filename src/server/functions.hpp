@@ -240,6 +240,7 @@ struct CommandReport {
     // Spoken sources only: finished actions, and entities whose names are
     // known once they exist.
     std::vector<Statement> statements{};
+    bool travels{}; // a player changes the dimension
     std::vector<std::uint64_t> births{};
     struct FunctionResult {
         std::string name;
@@ -288,6 +289,7 @@ public:
     // The commands of a function, or of a tag as calls of its members. Null
     // for one that is unknown, rejected or has macro lines.
     [[nodiscard]] const std::vector<std::string>* lines(std::string_view name) const;
+    [[nodiscard]] bool known(std::string_view name) const;
 
     // Only for an authorized local command. Validate and enqueue the entire
     // call in source order. Actual effects are decided in the tick.

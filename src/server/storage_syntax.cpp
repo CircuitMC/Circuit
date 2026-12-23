@@ -33,6 +33,8 @@ struct Request {
         return i < words.size() ? words[i].data() - text.data() : text.size();
     }
     std::unexpected<Error> syntax(std::size_t i) const {
+        // The separator is there, but nothing follows it.
+        if (i >= words.size() && text.ends_with(' ')) return std::unexpected(Error{"command.unknown.argument", text.size() - 1});
         return std::unexpected(Error{
             i < words.size() ? "command.unknown.argument" : "command.unknown.command", offset(i)});
     }
@@ -56,8 +58,10 @@ struct Request {
         auto value = snbt::read(text, offset(i), modern);
         if (!value) return std::unexpected(Error{.failure = std::move(value.error())});
         if (value->end != text.size()) {
-            const bool separated = text[value->end] == ' ';
-            const auto next = value->end + (separated && value->end + 1 < text.size());
+            // An unquoted word of 1.21.8 takes the spaces after it along.
+            const bool behind = value->end && text[value->end - 1] == ' ';
+            const bool separated = text[value->end] == ' ' || behind;
+            const auto next = value->end + (separated && !behind && value->end + 1 < text.size());
             return std::unexpected(Error{separated ? "command.unknown.argument" : "command.expected.separator", next});
         }
         return std::move(value->tag);

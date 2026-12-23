@@ -14,6 +14,12 @@
 
 namespace circuit::server::text {
 namespace {
+bool bare_word(std::string_view text) {
+    constexpr std::string_view letters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ_";
+    return !text.empty() && letters.contains(text.front()) && text.find_first_not_of(letters) == text.npos &&
+           text != "true" && text != "false" && text != "null";
+}
+
 using auth::Json;
 using protocol::nbt::TagType;
 constexpr int max_depth = 16;
@@ -271,6 +277,8 @@ struct Resolver {
                 if (modern && value.type() == TagType::string) own = value;
                 else if (!modern && value.type() == TagType::string)
                     if (const auto json = Json::parse(value.text(), max_depth)) own = Reader{tables}.component(*json, depth + 1);
+                // The reader of 1.21.4 also takes a bare word for a string.
+                if (!own && !modern && value.type() == TagType::string && bare_word(value.text())) own = value;
                 if (!own) return std::unexpected("");
                 auto shown = run(*own, depth + 1);
                 if (!shown) return shown;

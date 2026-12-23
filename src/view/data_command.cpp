@@ -382,6 +382,9 @@ bool simple(std::string_view name) {
                                == std::string_view::npos;
 }
 
+// Keys shown without quotation marks may also contain dots.
+constexpr std::string_view bare_key = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_-+.";
+
 // Match a field path and list or position selectors. Missing
 // fields prune that branch before checking whether the result is unique.
 struct Selection {
@@ -497,6 +500,27 @@ struct Display {
         budget -= s.size();
         return true;
     }
+    // The quotation mark and the text between two of them.
+    std::optional<std::pair<char, std::string>> escape(std::string_view value) {
+        if (value.size() > budget) return {};
+        const auto quote = value.find_first_of("'\"");
+        const char delimiter = quote != value.npos && value[quote] == '"' ? '\'' : '"';
+        std::string escaped;
+        for (const unsigned char c : value) {
+            // The grammar of 1.21.8 has escapes for these.
+            constexpr std::string_view controls = "\b\f\n\r\t", names = "bfnrt";
+            if (const auto at = controls.find(static_cast<char>(c)); modern && at != controls.npos) {
+                (escaped += '\\') += names[at];
+                continue;
+            }
+            if (c < 32 || c == 127) return {};
+            if (c == delimiter || c == '\\') escaped.push_back('\\');
+            escaped.push_back(static_cast<char>(c));
+        }
+        if (escaped.size() > budget) return {};
+        budget -= escaped.size();
+        return std::pair{delimiter, std::move(escaped)};
+    }
     // Render the shortest round-trip value in its original precision.
     // The SNBT exponent threshold and spelling differ from general format.
     template<class T>
@@ -571,27 +595,11 @@ struct Display {
         }
         case TagType::string:
             if (stacks || storage) {
-                const auto& value = t.text();
-                if (value.size() > budget) return false;
-                const auto quote = value.find_first_of("'\"");
-                const char delimiter = quote != value.npos && value[quote] == '"' ? '\'' : '"';
-                std::string escaped;
-                for (const unsigned char c : value) {
-                    // The grammar of 1.21.8 has escapes for these.
-                    constexpr std::string_view controls = "\b\f\n\r\t", names = "bfnrt";
-                    if (const auto at = controls.find(static_cast<char>(c)); modern && at != controls.npos) {
-                        (escaped += '\\') += names[at];
-                        continue;
-                    }
-                    if (c < 32 || c == 127) return false;
-                    if (c == delimiter || c == '\\') escaped.push_back('\\');
-                    escaped.push_back(static_cast<char>(c));
-                }
-                if (escaped.size() > budget) return false;
-                budget -= escaped.size();
-                literal(std::string(1, delimiter));
-                extra.push(label("green", std::move(escaped)));
-                literal(std::string(1, delimiter));
+                auto written = escape(t.text());
+                if (!written) return false;
+                literal(std::string(1, written->first));
+                extra.push(label("green", std::move(written->second)));
+                literal(std::string(1, written->first));
                 return true;
             }
             if (!text(t.text())) return false;
@@ -614,13 +622,15 @@ struct Display {
             if (i) literal(", ");
             if (!list) {
                 const auto& key = t.keys()[i];
-                if (!text(key)) return false;
-                auto name = label("aqua", key);
-                if (!simple(key)) {
+                const auto written = escape(key);
+                if (!written) return false;
+                auto name = label("aqua", written->second);
+                if (!simple(key) && (key.empty() || key.find_first_not_of(bare_key) != key.npos)) {
+                    const std::string mark(1, written->first);
                     auto quoted = Tag::list(TagType::compound);
                     quoted.push(std::move(name));
-                    quoted.push(wrap(Tag::string("\"")));
-                    name = parts(std::move(quoted), "\"");
+                    quoted.push(wrap(Tag::string(mark)));
+                    name = parts(std::move(quoted), mark);
                 }
                 extra.push(std::move(name));
                 literal(": ");
@@ -726,8 +736,8 @@ Tag query(const Tag& root, std::string_view path, std::optional<std::string_view
 } // namespace
 
 Tag storage_data_query(const Tag& value, std::string_view id, std::string_view path,
-                       std::optional<std::string_view> multiplier) {
-    return describe(value, path, multiplier, wrap(Tag::string(std::string(id))), Record::storage);
+                       std::optional<std::string_view> multiplier, bool modern) {
+    return describe(value, path, multiplier, wrap(Tag::string(std::string(id))), Record::storage, modern);
 }
 
 std::optional<std::string> storage_text(const Tag& tag) {

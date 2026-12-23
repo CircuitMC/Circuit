@@ -905,6 +905,7 @@ private:
         gameplay::PlacementResult result;
     };
     std::vector<LateReply> late_replies_;
+    std::vector<std::pair<net::ConnId, net::Bytes>> late_lines_;
     void placement_reply(const PlacementRequest&, const contracts::StoredPlacement&, const gameplay::PlacementResult&, net::Outbox&);
     void late_replies(net::Outbox&);
     std::size_t placement_scores_{}, placement_storage_{};
