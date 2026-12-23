@@ -315,7 +315,10 @@ private:
         const auto existing = std::ranges::find(out_.blocks, id);
         if (existing != out_.blocks.end()) return static_cast<int>(existing - out_.blocks.begin()) + 1;
         const gameplay::FlatLayer test{std::string(id), 1};
-        if (!builtin_ && !gameplay::expand_flat_layers(bundle_, {&test, 1})) unsupported(id);
+        // A spatial surface may hold falling sediment, like a built-in one.
+        const bool sediment = definitions_ &&
+            (id == "minecraft:sand" || id == "minecraft:red_sand" || id == "minecraft:gravel");
+        if (!builtin_ && !sediment && !gameplay::expand_flat_layers(bundle_, {&test, 1})) unsupported(id);
         if (out_.blocks.size() >= 255) unsupported("surface material count");
         out_.blocks.emplace_back(id);
         return static_cast<int>(out_.blocks.size());

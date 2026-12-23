@@ -465,7 +465,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
             deposits.clear();
         }
         auto ground = Terrain::create(bundle, seed, materials, std::move(substrate), biomes.field,
-                                      sea.level, decoration.builtin ? Materials::natural : Materials::layered,
+                                      sea.level, Materials::natural,
                                       std::move(decoration.weather), std::move(decoration.populations),
                                       biomes.initial_spawn_chunk, std::move(survey));
         if (!ground) return ground;

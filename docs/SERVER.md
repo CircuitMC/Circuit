@@ -1069,6 +1069,8 @@ To use the End biome selector in a custom Overworld profile, set `biome_source` 
 
 The central biome includes chunks exactly 64 chunks from the origin. In each chunk outside this radius, horizontal samples share one erosion value at the chunk centre for every four-block height interval. The separate `final_density` still controls the shape of the ground. This option only selects biomes for the custom profile.
 
+On v15, the default block and the surface rules of a spatial preset may also use `sand`, `red_sand` and `gravel`. They stay where the generator puts them until a neighboring block changes.
+
 The surface rule condition `{"type":"minecraft:temperature"}` selects blocks with a local temperature below 0.15. Dry biome definitions accept base temperatures from −0.5 through 2. Above sea level plus 17 blocks, altitude and the horizontal position both affect the result. The biome is sampled at each block, including underground. This rule changes the material selected during generation. Weather, freezing water and the frozen-ocean temperature modifier have separate rules.
 
 For a forest boundary, add named tree placements to each wooded biome's vegetation list (index 9). To keep a tree's roots in the biomes that list it, end its placement sequence with a biome check after the heightmap. You can also use ore placements at index 6. Leave the other lists empty.
