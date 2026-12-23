@@ -254,6 +254,10 @@ std::optional<Bytes> Components::component(std::uint16_t type, const Tag& value,
         if (auto bytes = codec.from_save(type, Tag::compound(), context)) return std::move(*bytes);
         return {};
     }
+    if (enchanted && key == "enchantments") {
+        if (auto bytes = codec.from_save(type, value, context)) return std::move(*bytes);
+        return {};
+    }
     if (!mirror(key) || (key == "custom_data" && value.type() != TagType::compound)) return {};
     if (item_metadata::accepts(key)) return item_metadata::encode(codec, type, value, context);
     auto tracked = context;

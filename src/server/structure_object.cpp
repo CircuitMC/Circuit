@@ -83,6 +83,7 @@ void storage(const VersionBundle& bundle, const Tag& data, BlockEntity& box) {
         registries.push_back(enchantment_registry());
     const auto context = component_context(bundle, std::move(registries));
     nested_argument::Components reader{*tables,*codec,context};
+    reader.enchanted = true;
     if (pot) {
         const auto stack = reader.stack(*contents);
         if (!stack) bad("invalid decorated pot item");
