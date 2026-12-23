@@ -96,6 +96,8 @@ bool snow_replaced(std::uint32_t block, BlockState s, Direction face, bool click
 // A snow layer of one layer: any block a player places replaces it.
 bool single_snow_layer(BlockState s);
 std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block, const contracts::PlayerUse& c, BlockPos target);
+std::optional<BlockState> item_placement(RuleContext& ctx, BlockState initial, const contracts::ComponentPatch& patch,
+                                         bool empty_entity = false);
 // The other block a placed block brings: a tall flower's upper half above
 // it, a bed's head ahead of its foot.
 std::optional<std::pair<BlockPos, BlockState>> second_part(BlockState placed, BlockPos pos);
@@ -511,21 +513,22 @@ void bookshelf_slot_changed(RuleContext& ctx, BlockPos pos, std::size_t slot);
 std::optional<std::size_t> bookshelf_slot_at(BlockState s, Direction face, float x, float y, float z);
 bool use_bookshelf(RuleContext& ctx, PlayerInventory& inv, BlockPos pos, std::size_t slot, std::uint8_t hand, bool survival);
 
-// ---- shulker boxes (shulker.cpp) ----
+// ---- container placement and shulker boxes (shulker.cpp) ----
 // A shulker box item's color (nullopt for other items); whether an item is
 // a shulker box (which shulker boxes refuse); the item a box drops (its
 // contents and name kept, when the server encodes them); whether they are
-// kept; a placed box filled from its item; and whether its lid can rise.
+// kept; a placed container filled from its item; and whether a lid can rise.
 std::optional<std::uint8_t> shulker_box_color(std::uint16_t item);
 bool is_shulker_box_item(std::uint16_t item);
 ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s);
 bool shulker_keeps_contents(RuleContext& ctx);
-struct ShulkerContents {
+struct ContainerContents {
     std::vector<ItemStack> slots;
     contracts::ComponentPatch components;
 };
-std::optional<ShulkerContents> prepare_shulker_box(RuleContext& ctx, const ItemStack& item);
-void fill_shulker_box(RuleContext& ctx, BlockPos pos, const ShulkerContents& contents);
+bool has_block_payload(const contracts::ComponentPatch& patch) noexcept;
+std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemStack& item, BlockType kind);
+void fill_container(RuleContext& ctx, BlockPos pos, const ContainerContents& contents);
 bool lid_can_rise(RuleContext& ctx, BlockPos pos, BlockState s);
 
 // ---- composters (composter.cpp) ----
@@ -748,6 +751,9 @@ contracts::Result<std::function<void()>> plan_snowball(RuleContext&, const contr
 contracts::Result<std::function<void()>> plan_bow(RuleContext&, const contracts::PlayerBow&, const AvatarPoses*);
 contracts::Result<std::function<void()>> plan_arrow_pickup(RuleContext&, const contracts::PickUp&, const Entity&);
 // An egg can act on a block, a source under the crosshair or a matching parent.
+std::optional<contracts::ComponentPatch> animal_item_name(const ItemStack&, int protocol, bool configured_egg = false);
+contracts::Result<std::function<void()>> plan_name_tag(RuleContext&, contracts::PlayerKey, std::uint8_t slot,
+                                                       const Entity&, const ItemStack&, bool creative);
 contracts::Result<std::function<void()>> plan_spawn_egg(RuleContext&, const contracts::PlayerUse&, BlockState);
 contracts::Result<std::function<void()>> plan_spawn_egg(RuleContext&, const contracts::PlayerUseItem&, BlockPos);
 contracts::Result<std::function<void()>> plan_spawn_offspring(RuleContext&, contracts::PlayerKey, std::uint8_t slot,

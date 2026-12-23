@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "cake.hpp"
 #include <algorithm>
 #include <array>
 
@@ -44,6 +45,10 @@ bool set_block(RuleContext& ctx, BlockPos pos, BlockState next) {
     if (replaced && has_block_entity(next.type())) ctx.create_block_entity(pos, next.type());
     on_placed(ctx, pos, next, prev);
     notify_neighbors(ctx, pos, std::nullopt, prev);
+    // A comparator can also read a cake through a neighboring conductor.
+    if ((prev.is(BlockType::other) || next.is(BlockType::other)) && ctx.bundle().rules->id == contracts::portal_rules &&
+        cake::signal(prev) != cake::signal(next))
+        container_changed(ctx, pos);
     shape_updates(ctx, pos, prev, next);
     return true;
 }
@@ -221,6 +226,8 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         else if (is_stairs(s)) stairs_shape_update(ctx, target, s, *d);
         else if (is_attached_stem(s) && attached_stem_shape_update(ctx, target, s, *d)) {}
         else if (is_bamboo(s) && bamboo_shape_update(ctx, target, s, *d)) {}
+        else if (*d == Direction::down && ctx.bundle().rules->id == contracts::portal_rules &&
+                 cake::signal(s) && !cake::supported(ctx, target, s)) destroy_block(ctx, target);
         else if (needs_support(s)) support_shape_update(ctx, target, s, *d);
         else if (is_farmland(s)) farmland_shape_update(ctx, target, *d);
         else if (is_fire(s) || is_soul_fire(s)) fire_shape_update(ctx, target, s);

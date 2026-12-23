@@ -117,13 +117,10 @@ const Wearable* wearable(std::uint16_t item) {
 
 std::optional<contracts::ItemStack> worn_down(const contracts::ItemStack& piece, std::int32_t amount, bool fire) {
     const auto* worn = wearable(piece.item);
-    const auto most = item_wear::limit(piece);
-    if (piece.empty() || !worn || !worn->wears || most <= 0 || amount < 1) return std::nullopt;
+    if (piece.empty() || !worn || !worn->wears || amount < 1) return std::nullopt;
     if (fire && detail::fire_resistant(piece)) return std::nullopt;
-    const auto damage = static_cast<std::int64_t>(piece.damage) + amount;
-    if (damage >= most) return contracts::ItemStack{};
     auto out = piece;
-    out.damage = static_cast<std::uint16_t>(damage);
+    if (!item_wear::apply(out, amount)) return std::nullopt;
     return out;
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "shearing.hpp"
+#include "item_wear.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -17,8 +18,12 @@ std::optional<Shearing> plan_shearing(RuleContext& ctx, const Entity& e, const I
     if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.final_ids() || e.kind != EntityKind::sheep ||
         !can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension()) ||
         e.animal().timers.age < 0 || e.animal().sheared ||
-        tool.item != items::shears || tool.count != 1 || !tool.components.empty() || tool.damage >= items::max_damage(tool) ||
+        tool.item != items::shears || tool.count != 1 || !item_wear::fits(tool, ctx.bundle().protocol) ||
         !ctx.world().contains_position_y(e.position.y + 1.0)) return {};
+    // A missing counter or an unbreakable marker prevents wear, not use.
+    // Other components can change wool loot or consume a different stream.
+    for (const auto& added : tool.components.added()) if (added.type < 1 || added.type > 4) return {};
+    for (const auto removed : tool.components.removed()) if (removed < 1 || removed > 4) return {};
     auto next = ctx.preview_random_sequence(sequence, hash);
     if (!next) return {};
     const auto wool = 1u + static_cast<unsigned>(next->next_int(3));

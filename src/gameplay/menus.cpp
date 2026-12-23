@@ -6,6 +6,7 @@
 // protocol pages and compared with the official server through a protocol
 // client).
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/wool.hpp>
@@ -106,7 +107,7 @@ bool smith_takes(const RuleContext& ctx, std::size_t slot, std::uint16_t item) {
 // Whether a grindstone's input takes an item: one that wears, or holds
 // enchantments.
 bool grinds(const RuleContext& ctx, const ItemStack& s) {
-    if (items::max_damage(s) > 0) return true;
+    if (item_wear::limit(s)) return true;
     const auto* data = ctx.data();
     return data && data->enchantments_of
         && (!data->enchantments_of(s.components, false).empty() || !data->enchantments_of(s.components, true).empty());
@@ -124,11 +125,12 @@ ItemStack ground(const GameData& data, const ItemStack& a, const ItemStack& b) {
     ItemStack made;
     std::vector<const ItemStack*> inputs;
     if (!a.empty() && !b.empty()) {
-        const int most = items::max_damage(a);
+        const int most = item_wear::limit(a);
         if (a.item != b.item || most <= 0 || items::max_stack(a) > 1) return {};
         made = a;
         made.count = 1;
-        made.damage = static_cast<std::uint16_t>(std::max(most - ((most - a.damage) + (most - b.damage) + most * 5 / 100), 0));
+        const int damage = most - ((most - a.damage) + (most - b.damage) + most * 5 / 100);
+        if (!items::set_damage(made, damage)) return {};
         inputs = {&a, &b};
     } else {
         const auto& only = a.empty() ? b : a;

@@ -54,9 +54,15 @@ bool shulker_keeps_contents(RuleContext& ctx) {
     return data && data->with_container;
 }
 
+bool has_block_payload(const contracts::ComponentPatch& patch) noexcept {
+    if (patch.empty()) return false;
+    const auto id = patch.protocol() == 769 ? 49 : 51;
+    return std::ranges::any_of(patch.added(), [id](const auto& component) { return component.type == id; });
+}
+
 // Finish both projections before committing the placement. A command can
-// supply more slots than fit in a box, including gaps before the last item.
-std::optional<ShulkerContents> prepare_shulker_box(RuleContext& ctx, const ItemStack& item) {
+// supply more slots than fit in the destination, including leading gaps.
+std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemStack& item, BlockType kind) {
     const auto* data = ctx.data();
     const bool legacy = ctx.bundle().rules->id != contracts::portal_rules;
     if (!data || !data->container_of || !data->with_container) return std::nullopt;
@@ -65,18 +71,22 @@ std::optional<ShulkerContents> prepare_shulker_box(RuleContext& ctx, const ItemS
         if (!legacy) return std::nullopt;
         slots.emplace();
     }
-    constexpr auto capacity = container_size(BlockType::shulker_box);
+    const auto capacity = container_size(kind);
     if (slots->size() > capacity) {
         if (!legacy && !std::ranges::all_of(slots->begin() + capacity, slots->end(), &ItemStack::empty))
             return std::nullopt;
         slots->resize(capacity);
     }
     auto rest = data->with_container(item.components, {});
-    if (!rest && !legacy) return std::nullopt;
-    return ShulkerContents{std::move(*slots), std::move(rest).value_or(contracts::ComponentPatch{})};
+    if (!legacy) {
+        if (!rest) return std::nullopt;
+        if (data->placed_container) rest = data->placed_container(*rest);
+        if (!rest || has_block_payload(*rest)) return std::nullopt;
+    }
+    return ContainerContents{std::move(*slots), std::move(rest).value_or(contracts::ComponentPatch{})};
 }
 
-void fill_shulker_box(RuleContext& ctx, BlockPos pos, const ShulkerContents& contents) {
+void fill_container(RuleContext& ctx, BlockPos pos, const ContainerContents& contents) {
     auto* be = ctx.block_entity(pos);
     if (!be) return;
     std::ranges::copy(contents.slots, be->slots.begin());

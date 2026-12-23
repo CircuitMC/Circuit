@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "cake.hpp"
 #include <algorithm>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -127,7 +128,10 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
     // An explosion needs no tool (stone gives cobblestone).
     if (!exploded && !harvests(destroyed, tool, ctx.data())) return {};
     if (destroyed.is(BlockType::other)) {
+        const auto candles = ctx.bundle().rules->id == contracts::portal_rules ? cake::candles(destroyed) : std::nullopt;
+        if (candles && !ctx.game_rule("doTileDrops")) return {};
         if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity)) return std::move(*drops);
+        if (candles) return {*candles};
         // Without a table the rules evaluate (no data packs, or one they do not
         // compile yet), blocks that need support drop as their rules say.
         if (const auto own = supported_drop(destroyed)) return {*own};

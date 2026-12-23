@@ -4,6 +4,7 @@
 // and "Anvil mechanics"; compared with both official servers through a
 // protocol client).
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include "level_cost.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -95,13 +96,13 @@ Forged forge(const GameData& data, const ItemStack& left, const ItemStack& right
     if (!right.empty()) {
         const auto stored = data.enchantments_of(right.components, true);
         const bool book = right.item == items::enchanted_book && !stored.empty();
-        const int most = items::max_damage(left);
+        const int most = item_wear::limit(left);
         const auto repairs = data.repair_materials.find(left.item);
         if (most > 0 && repairs != data.repair_materials.end() && std::ranges::binary_search(repairs->second, right.item)) {
             int repair = std::min<int>(made.damage, most / 4);
             if (repair <= 0) return {};
             for (; repair > 0 && materials < right.count; ++materials, ++cost) {
-                made.damage = static_cast<std::uint16_t>(made.damage - repair);
+                if (!items::set_damage(made, made.damage - repair)) return {};
                 repair = std::min<int>(made.damage, most / 4);
             }
         } else {
@@ -109,7 +110,7 @@ Forged forge(const GameData& data, const ItemStack& left, const ItemStack& right
             if (most > 0 && !book) {
                 const int damage = std::max(0, most - ((most - left.damage) + (most - right.damage) + most * 12 / 100));
                 if (damage < made.damage) {
-                    made.damage = static_cast<std::uint16_t>(damage);
+                    if (!items::set_damage(made, damage)) return {};
                     cost += 2;
                 }
             }

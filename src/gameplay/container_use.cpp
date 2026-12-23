@@ -100,15 +100,13 @@ ContainerPlan plan_shear_hive(RuleContext& ctx, const contracts::PlayerUse& use,
     if (!event) return std::unexpected(ErrorCode::out_of_reach);
     const bool combs = ctx.game_rule("doTileDrops");
     if (combs && (!ctx.final_ids() || !ctx.can_spawn_linked(1))) return std::unexpected(ErrorCode::not_usable);
-    return [&ctx, use, event = *event, combs, wear, broken] {
+    return [&ctx, use, event = *event, combs, wear] {
         ctx.record(TraceKind::container_use, use.pos, use.player.hi, use.player.lo, event);
         harvest_hive(ctx, use.pos, combs);
         if (!wear) return;
         auto& inv = ctx.player(use.player);
         auto& stack = inv.slots[use.slot];
-        if (broken) stack = {};
-        else ++stack.damage;
-        record_slot(ctx, inv, use.slot);
+        if (item_wear::one(stack)) record_slot(ctx, inv, use.slot);
     };
 }
 

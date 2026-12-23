@@ -2,9 +2,9 @@
 #include "internal.hpp"
 #include "passive_spawn.hpp"
 #include <circuit/contracts/game_mode.hpp>
-#include <circuit/contracts/instrument.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/game_data.hpp>
 #include <algorithm>
 
 namespace circuit::gameplay::detail {
@@ -15,29 +15,23 @@ using contracts::ErrorCode;
 using contracts::PlayerKey;
 using Plan = contracts::Result<std::function<void()>>;
 
-// Keep inert custom data and a possible use timer on the stack. In particular,
-// never ignore an entity_data override or silently drop a custom entity name.
-bool supported(const ItemStack& item, int protocol) {
-    if (item.empty() || item.damage || item.count > items::max_stack(item)) return false;
-    const auto& patch = item.components;
-    if (patch.empty()) return true;
-    const auto removed = contracts::removes_use_cooldown(patch);
-    if (patch.protocol() != protocol || patch.removed().size() != static_cast<std::size_t>(removed)) return false;
-    std::size_t allowed = 0;
-    if (!patch.added().empty() && patch.added().front().type == 0) {
-        const auto& tag = patch.added().front().value;
-        if (tag.empty() || tag.front() != std::byte{10}) return false;
-        ++allowed;
-    }
-    if (!removed && contracts::use_cooldown(patch)) ++allowed;
-    return patch.added().size() == allowed;
-}
-
 struct Hand {
     PlayerKey player;
     std::uint8_t slot;
     EntityKind kind;
     bool consume;
+    contracts::ComponentPatch name;
+    std::optional<EggData> profile;
+
+    void label(Entity& body, bool placed) const {
+        // Only a placement applies embedded entity fields. A matching
+        // offspring inherits the item's own display name, if any.
+        const auto* data = placed && profile ? &*profile : nullptr;
+        const auto& text = data && !data->name.empty() ? data->name : name;
+        const bool visible = data && data->visible;
+        if ((!text.empty() || visible) && !body.set_animal_name(text, visible))
+            throw std::logic_error("invalid checked egg name");
+    }
 
     void finish(RuleContext& ctx) const {
         if (!consume) return;
@@ -60,8 +54,21 @@ std::optional<Hand> current(RuleContext& ctx, PlayerKey player, std::uint8_t slo
         return {};
     const auto& held = inv->slots[slot];
     const auto kind = spawn_egg_kind(held.item);
-    if (!kind || !supported(held, ctx.bundle().protocol)) return {};
-    return Hand{player, slot, *kind, a.game_mode != 1};
+    if (!kind) return {};
+    const auto protocol = ctx.bundle().protocol;
+    const auto type = EggData::component(protocol);
+    std::optional<EggData> profile;
+    if (type && std::ranges::any_of(held.components.added(), [&](const auto& f) { return f.type == *type; })) {
+        const auto* game = ctx.data();
+        if (!game || !game->egg_data_of || held.components.protocol() != protocol) return {};
+        profile = game->egg_data_of(held.components);
+        if (!profile || (!animal_species(profile->kind) && profile->kind != EntityKind::endermite) ||
+            (!profile->name.empty() && (profile->name.protocol() != protocol || !AnimalName::valid_text(profile->name))))
+            return {};
+    }
+    const auto name = animal_item_name(held, protocol, profile.has_value());
+    if (!name) return {};
+    return Hand{player, slot, profile ? profile->kind : *kind, a.game_mode != 1, *name, std::move(profile)};
 }
 
 bool can_add(RuleContext& ctx, contracts::Vec3 feet) {
@@ -83,16 +90,51 @@ std::uint8_t coat(RuleContext& ctx, AnimalVariant climate) {
     return climate == AnimalVariant::cold ? 15 : climate == AnimalVariant::warm ? 12 : 0;
 }
 
-Plan adult(RuleContext& ctx, Hand hand, contracts::Vec3 feet) {
-    if (!can_add(ctx, feet)) return std::unexpected(ErrorCode::not_usable);
+bool can_apply(const RuleContext& ctx, const EggData& data) {
+    if (data.kind == EntityKind::endermite)
+        return !data.age && !data.color && !data.variant && !data.egg_lay_time &&
+               data.lifetime < EndermitePayload::expires;
+    if (data.lifetime || (data.color && (data.kind != EntityKind::sheep || *data.color > 15)) ||
+        (data.egg_lay_time && data.kind != EntityKind::chicken) ||
+        (data.variant && (ctx.bundle().protocol != 772 || data.kind == EntityKind::sheep ||
+                          *data.variant > AnimalVariant::cold))) return false;
+    // A complete stationary profile and configured walking adults currently
+    // use Overworld origins. Other levels can keep plain placements and
+    // grow a child with the existing local offspring history.
+    return ctx.dimension() == contracts::DimensionId::overworld ||
+           (!data.no_ai && (data.age < 0 || (!data.no_gravity && !data.persistent)));
+}
+
+void apply_stock(Entity& body, const EggData& data, float yaw, contracts::DimensionId level) {
+    auto& stock = body.animal();
+    if (data.variant) stock.variant = *data.variant;
+    if (data.egg_lay_time) stock.timers.egg_lay_time = *data.egg_lay_time;
+    if (data.color) stock.wool_color = *data.color;
+    stock.timers.age = data.age;
+    if (level != contracts::DimensionId::overworld && data.age >= 0) return;
+    stock.timers.no_ai = data.no_ai;
+    stock.no_gravity = data.no_gravity;
+    if (data.no_ai || data.age < 0) {
+        stock.activity = {};
+        if (!data.no_ai) stock.activity.origin = animal::BreedOrigin::born;
+    }
+    AnimalTraits traits;
+    traits.mobile = !data.no_ai;
+    traits.persistent = data.persistent;
+    traits.held_motion = data.no_ai && !data.no_gravity;
+    traits.floating = !data.no_ai && data.no_gravity;
+    traits.yaw = yaw;
+    if (!body.set_animal_traits(traits)) throw std::logic_error("invalid checked egg traits");
+}
+
+Plan place_entity(RuleContext& ctx, Hand hand, contracts::Vec3 feet) {
+    if (!can_add(ctx, feet) || (hand.profile && !can_apply(ctx, *hand.profile)))
+        return std::unexpected(ErrorCode::not_usable);
     auto climate = AnimalVariant::temperate;
-    if (hand.kind != EntityKind::endermite) {
-        if (ctx.dimension() != contracts::DimensionId::overworld) return std::unexpected(ErrorCode::unsupported);
-        if (ctx.bundle().protocol == 772) {
-            const auto biome = ctx.biome_at(contracts::block_of(feet));
-            if (biome.empty()) return std::unexpected(ErrorCode::not_usable);
-            climate = animal::climate_variant(biome);
-        }
+    if (hand.kind != EntityKind::endermite && ctx.bundle().protocol == 772) {
+        const auto biome = ctx.biome_at(contracts::block_of(feet));
+        if (biome.empty()) return std::unexpected(ErrorCode::not_usable);
+        climate = animal::climate_variant(biome);
     }
     return [&ctx, hand, feet, climate] {
         Entity body{hand.kind};
@@ -101,16 +143,39 @@ Plan adult(RuleContext& ctx, Hand hand, contracts::Vec3 feet) {
         if (hand.kind == EntityKind::endermite) {
             auto& mite = body.endermite();
             mite.yaw = mite.head_yaw = yaw;
+            if (hand.profile) {
+                EndermiteTraits traits;
+                traits.no_ai = hand.profile->no_ai;
+                traits.no_gravity = hand.profile->no_gravity;
+                traits.persistent = hand.profile->persistent;
+                if (!body.set_endermite_traits(traits)) throw std::logic_error("invalid checked endermite traits");
+                mite.set_lifetime(hand.profile->lifetime);
+            }
             keep_random(body, LevelRandom{ctx.random_draws([](LevelRandom& random) { return random.next_long(); })});
         } else {
             auto& stock = body.animal();
-            stock.activity.origin = hand.kind == EntityKind::cow ? animal::BreedOrigin::mobile :
-                                                                    animal::BreedOrigin::walking_flock;
+            // Overworld walkers use the normal origin and explicit
+            // persistence. Other dimensions retain the local egg origins.
+            using enum animal::BreedOrigin;
+            const bool cow = hand.kind == EntityKind::cow;
+            stock.activity.origin = ctx.dimension() == contracts::DimensionId::overworld
+                ? (cow ? mobile : walking_flock) : (cow ? egg_cow : egg_flock);
             stock.activity.yaw = yaw;
             if (hand.kind == EntityKind::sheep) stock.wool_color = coat(ctx, climate);
             else stock.variant = climate;
             if (hand.kind == EntityKind::chicken) stock.timers.egg_lay_time = 6000 + ctx.random_int(6000);
+            // Keep the same random consumption as the unconfigured egg.
+            if (hand.profile) apply_stock(body, *hand.profile, yaw, ctx.dimension());
+            else if (ctx.dimension() == contracts::DimensionId::overworld) {
+                // An ordinary egg, even a named one, produces a member
+                // of the local population. A later name tag can exempt it.
+                AnimalTraits traits;
+                traits.mobile = true;
+                traits.persistent = false;
+                if (!body.set_animal_traits(traits)) throw std::logic_error("invalid egg population traits");
+            }
         }
+        hand.label(body, true);
         const auto id = ctx.spawn_entity(body);
         record_spawn(ctx, id, *ctx.peek_entity(id));
         ctx.record(TraceKind::spawn_egg_sound, contracts::block_of(feet), id.value, hand.player.hi, hand.player.lo);
@@ -161,13 +226,13 @@ Plan plan_spawn_egg(RuleContext& ctx, const contracts::PlayerUse& use, BlockStat
             if (surface <= target.y + 1) height = std::max(height, surface);
         }
     }
-    return adult(ctx, *hand, {target.x + .5, height, target.z + .5});
+    return place_entity(ctx, *hand, {target.x + .5, height, target.z + .5});
 }
 
 Plan plan_spawn_egg(RuleContext& ctx, const contracts::PlayerUseItem& use, BlockPos source) {
     const auto hand = current(ctx, use.player, use.slot);
     if (!hand || use.reach > (hand->consume ? 4.5 : 5.)) return std::unexpected(ErrorCode::not_usable);
-    return adult(ctx, *hand, {source.x + .5, static_cast<double>(source.y), source.z + .5});
+    return place_entity(ctx, *hand, {source.x + .5, static_cast<double>(source.y), source.z + .5});
 }
 
 Plan plan_spawn_offspring(RuleContext& ctx, PlayerKey player, std::uint8_t slot, const Entity& parent) {
@@ -187,6 +252,7 @@ Plan plan_spawn_offspring(RuleContext& ctx, PlayerKey player, std::uint8_t slot,
         baby.wool_color = color;
         baby.variant = variant;
         if (hand.kind == EntityKind::chicken) baby.timers.egg_lay_time = 6000 + ctx.random_int(6000);
+        hand.label(child, false);
         const auto id = ctx.spawn_entity(child);
         record_spawn(ctx, id, *ctx.peek_entity(id));
         ctx.record(TraceKind::spawn_egg_child, contracts::block_of(feet), hand.slot == contracts::offhand_slot,

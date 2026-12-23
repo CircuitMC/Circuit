@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "cake.hpp"
 #include <algorithm>
 
 namespace circuit::gameplay::detail {
@@ -22,6 +23,8 @@ std::uint8_t rear_input(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (is_container(b.type())) return container_signal(ctx, behind);
     if (b.is(BlockType::lectern)) return lectern_signal(ctx, behind);
     if (b.is(BlockType::composter)) return b.level();
+    if (ctx.bundle().rules->id == contracts::portal_rules)
+        if (const auto output = cake::signal(b)) return *output;
     if (contracts::has_player_rules(ctx.bundle().rules->id) && has_portal_eye(b)) return 15;
     // A detector rail is read too: 0, as no minecart has contents.
     if (is_detector_rail(b)) return 0;
@@ -34,6 +37,8 @@ std::uint8_t rear_input(RuleContext& ctx, BlockPos pos, BlockState s) {
         else if (ctx.block(further).is(BlockType::composter)) power = ctx.block(further).level();
         else if (contracts::has_player_rules(ctx.bundle().rules->id) && has_portal_eye(ctx.block(further))) power = 15;
         else if (is_detector_rail(ctx.block(further))) power = 0;
+        else if (ctx.bundle().rules->id == contracts::portal_rules)
+            power = cake::signal(ctx.block(further)).value_or(power);
     }
     return power;
 }

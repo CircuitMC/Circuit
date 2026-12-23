@@ -2,10 +2,13 @@
 // Blocks that items place, as the server's placement used them since M4,
 // oriented by the player and the clicked face.
 #include "internal.hpp"
+#include "cake.hpp"
 #include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <bit>
+#include <charconv>
 #include <cmath>
+#include <circuit/gameplay/game_data.hpp>
 #include <string>
 #include <vector>
 
@@ -217,7 +220,7 @@ namespace circuit::gameplay::player {
 contracts::ItemStack insert(PlayerInventory& inv, contracts::ItemStack stack, std::uint8_t selected) {
     if (selected < contracts::hotbar_first || selected >= contracts::offhand_slot ||
         stack.empty() || !items::valid(stack.item) || stack.count > items::max_stack(stack) ||
-        stack.damage > items::max_damage(stack) || (stack.damage && stack.count != 1))
+        !items::valid_damage(stack) || (stack.damage && stack.count != 1))
         return stack;
     return detail::add_unrecorded(inv, stack, selected);
 }
@@ -370,6 +373,10 @@ std::optional<std::uint32_t> building_block(RuleContext& ctx, std::uint16_t item
     const auto name = info->name == "minecraft:bamboo" ? "bamboo_sapling" : info->name == "minecraft:glow_berries" ? "cave_vines" : info->name;
     const auto block = registry::find_block(ctx.bundle().schema.content_release, name);
     if (!block || !BlockState::decode(BlockState::registered(registry::block(*block).default_state).raw())) return std::nullopt;
+    if (cake::placeable(*block)) {
+        if (ctx.bundle().rules->id != contracts::portal_rules) return std::nullopt;
+        return block;
+    }
     if (building_kind(*block) == Building::none) return std::nullopt;
     return block;
 }
@@ -415,6 +422,10 @@ bool doubles_slab(std::uint32_t block, BlockState s, const contracts::PlayerUse&
 std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block, const contracts::PlayerUse& c, BlockPos target) {
     const auto here = ctx.block(target);
     auto s = BlockState::registered(registry::block(block).default_state);
+    if (cake::placeable(block)) {
+        if (!cake::supported(ctx, target, s)) return std::nullopt;
+        return cake::placed(s, here);
+    }
     // Snow placed into snow is a layer more.
     if (registry::game_name(block) == "snow" && snow_replaced(block, here, c.face, false))
         return with(here, {{"layers", std::to_string(std::stoi(value_of(here, "layers")) + 1)}});
@@ -530,4 +541,74 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     }
 }
 
+namespace {
+// A numeric block property accepts a signed decimal spelling, including
+// leading zeroes. Enum and boolean values use their exact registry spelling.
+std::string placement_value(std::string_view current, std::string_view requested) {
+    if (!current.empty() && current.front() >= '0' && current.front() <= '9' && !requested.empty()) {
+        auto digits = requested;
+        if (digits.front() == '+') digits.remove_prefix(1);
+        if (!digits.empty() && (digits.front() != '-' || requested.front() == '-')) {
+            int number{};
+            const auto [last, ec] = std::from_chars(digits.data(), digits.data() + digits.size(), number);
+            if (ec == std::errc{} && last == digits.data() + digits.size()) return std::to_string(number);
+        }
+    }
+    return std::string(requested);
+}
+} // namespace
+
+std::optional<BlockState> item_placement(RuleContext& ctx, BlockState initial, const contracts::ComponentPatch& patch,
+                                         bool empty_entity) {
+    // Older recordings never applied the patch. A generic block entity
+    // cannot preserve extra components on a subsequent break.
+    if (patch.empty()) return initial;
+    if (ctx.bundle().rules->id != contracts::portal_rules) return empty_entity ? std::nullopt : std::optional(initial);
+    if (patch.protocol() != ctx.bundle().protocol) return {};
+    const auto state_type = patch.protocol() == 769 ? 63 : 67;
+    const auto bees_type = state_type + 1;
+    bool has_state = false;
+    for (const auto& field : patch.added()) {
+        if (field.type == state_type) has_state = true;
+        else if (field.type == bees_type) {
+            // Until occupants can be released and saved, accept only the
+            // canonical empty list. Do not turn a full nest into an empty one.
+            if (field.value.size() != 1 || field.value.front() != std::byte{}) return {};
+        } else if (empty_entity) return {};
+    }
+    if (empty_entity)
+        for (const auto type : patch.removed())
+            if (type != state_type && type != bees_type) return {};
+    if (!has_state) return initial;
+    const auto* data = ctx.data();
+    if (!data || !data->block_state_of) return {};
+    const auto overrides = data->block_state_of(patch);
+    if (!overrides) return {};
+    if (overrides->empty()) return initial;
+    const auto original = physics::registry_state_of(initial);
+    if (!original) return {};
+    const auto block = registry::block_of(*original);
+    if (!block) return {};
+    auto properties = registry::properties(*original);
+    auto result = *original;
+    for (const auto& [name, value] : *overrides) {
+        const auto property = std::ranges::find(properties, name, &registry::Property::first);
+        if (property == properties.end()) continue;
+        auto candidate = placement_value(property->second, value);
+        if (candidate == property->second) continue;
+        candidate.swap(property->second);
+        if (const auto state = registry::state_of(*block, properties)) result = *state;
+        else candidate.swap(property->second);
+    }
+    if (result == *original) return initial;
+    if (initial.is(BlockType::other)) {
+        const auto registered = BlockState::registered(result);
+        return BlockState::decode(registered.raw()) ? std::optional(registered) : std::nullopt;
+    }
+    // A dedicated rule must keep its own block type. A state the compact
+    // model cannot express must not silently fall back to decoration.
+    const auto modeled = physics::modeled_state_of(result);
+    if (!modeled || modeled->type() != initial.type()) return {};
+    return modeled;
+}
 } // namespace circuit::gameplay::detail

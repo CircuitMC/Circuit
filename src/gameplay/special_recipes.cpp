@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include <circuit/gameplay/game_data.hpp>
+#include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/maps.hpp>
 #include <algorithm>
 #include <array>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -74,6 +76,30 @@ std::int32_t mixed(std::optional<std::int32_t> base, std::span<const std::uint32
     const auto scaled = [&](int v) { return static_cast<std::int32_t>(static_cast<float>(v) * gain); };
     return scaled(ar) << 16 | scaled(ag) << 8 | scaled(ab);
 }
+// Both official crafters use each input's own remaining durability. They
+// copy only the higher maximum to a fresh item, even for custom tools, and
+// discard unbreakable and unrelated overrides before keeping the curses.
+std::optional<ItemStack> repaired(const ItemStack& a, const ItemStack& b) {
+    if (a.item != b.item || a.count != 1 || b.count != 1 || !items::has_damage(a) || !items::has_damage(b)) return {};
+    const auto left = items::max_damage(a);
+    const auto right = items::max_damage(b);
+    const auto most = std::max(left, right);
+    if (std::min(left, right) <= 0 || most > std::numeric_limits<std::uint16_t>::max()) return {};
+    const auto& source = left >= right ? a.components : b.components;
+    ItemStack made{a.item, 1};
+    if (most != items::max_damage(made)) {
+        const auto added = source.added();
+        const auto it = std::ranges::find(added, 2, &contracts::ComponentPatch::Added::type);
+        if (it == added.end()) return {};
+        made.components = contracts::ComponentPatch::make(source.protocol(), {*it}, {},
+                                                           {.max_stack_size = {}, .max_damage = most});
+    }
+    const int damage = std::max(0, most - ((left - a.damage) + (right - b.damage) + most * 5 / 100));
+    if (items::has_damage(made)) {
+        if (!items::set_damage(made, damage)) return {};
+    } else if (!items::assign_damage(made, source.protocol(), damage)) return {};
+    return made;
+}
 } // namespace
 
 std::optional<SpecialMade> special_crafting(const GameData& data, std::span<const ItemStack> grid, const MapLookup& maps) {
@@ -88,10 +114,9 @@ std::optional<SpecialMade> special_crafting(const GameData& data, std::span<cons
             if (used.size() != 2) break;
             const auto& a = grid[used[0]];
             const auto& b = grid[used[1]];
-            const int most = items::max_damage(a);
-            if (a.item != b.item || most <= 0 || items::max_stack(a) > 1) break;
-            ItemStack made{a.item, 1};
-            made.damage = static_cast<std::uint16_t>(std::max(most - ((most - a.damage) + (most - b.damage) + most * 5 / 100), 0));
+            auto result = repaired(a, b);
+            if (!result) break;
+            auto& made = *result;
             // The curses of both, each at its higher level.
             if (data.enchantments_of && data.with_enchantments) {
                 std::vector<std::pair<std::uint32_t, std::int32_t>> curses;
@@ -103,7 +128,7 @@ std::optional<SpecialMade> special_crafting(const GameData& data, std::span<cons
                         else it->second = std::max(it->second, level);
                     }
                 if (!curses.empty()) {
-                    const auto patch = data.with_enchantments(contracts::ComponentPatch{}, false, curses, false, 0);
+                    const auto patch = data.with_enchantments(made.components, false, curses, false, 0);
                     if (!patch) break;
                     made.components = *patch;
                 }

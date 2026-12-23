@@ -16,7 +16,9 @@ constexpr int radius = 8;
 constexpr int diameter = 2 * radius + 1;
 
 bool counted(const Entity& body) {
-    if (!animal_species(body.kind) || body.animal().injury.dead(body.kind)) return false;
+    if (!animal_species(body.kind) || body.animal().injury.dead(body.kind) || body.animal_display().persistent)
+        return false;
+    if (const auto traits = body.animal_traits(); traits.present()) return !traits.persistent;
     const auto& a = body.animal().activity;
     return a.wild() || a.from_spawner() || a.origin == BreedOrigin::born || a.origin == BreedOrigin::walking_born ||
            a.origin == BreedOrigin::flock_born;

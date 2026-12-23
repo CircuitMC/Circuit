@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "item_wear.hpp"
 #include "entity_bearing.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/avatars.hpp>
@@ -313,10 +314,7 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
         if (creative || (effects.infinity && selected.item == items::arrow)) ammo.reset();
     }
     const bool restricted = !ammo || resolved->intangible;
-    // Both schemas assign type 4 to the unbreakable marker. The optional
-    // 769 tooltip flag does not affect durability.
-    const bool durable = std::ranges::any_of(held.components.added(), [](const auto& entry) { return entry.type == 4; });
-    const bool wear = !creative && !durable && items::max_damage(held) > 0 && !spares_durability(held, ctx.data(), bow.stream);
+    const bool wear = !creative && item_wear::limit(held) && !spares_durability(held, ctx.data(), bow.stream);
     auto arrow = launch(bow, at, charge, restricted, effects);
     arrow.arrow().shot->projectile = std::move(projectile);
     auto audio = own_random(arrow);
@@ -328,9 +326,7 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
         auto& inventory = ctx.player(bow.player);
         if (wear) {
             auto& hand = inventory.slots[bow.slot];
-            if (static_cast<int>(hand.damage) + 1 >= items::max_damage(hand)) hand = {};
-            else ++hand.damage;
-            record_slot(ctx, inventory, bow.slot);
+            if (item_wear::one(hand)) record_slot(ctx, inventory, bow.slot);
             if (hand.empty()) ctx.record(TraceKind::player_bow_broken, contracts::block_of(origin), bow.player.hi, bow.player.lo, bow.slot);
         }
         if (ammo) {

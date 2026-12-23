@@ -884,4 +884,73 @@ CIRCUIT_TEST("offline pearls stay in the player header across untouched column g
         require(storage::encode_checkpoint(c) == baseline, "unmarked players remain byte-identical");
     }
 }
+
+CIRCUIT_TEST("endermite traits round-trip in an occupied column with names and signed lifetime") {
+    for (const auto id : releases) for (const auto host : {ow, DimensionId::the_nether, DimensionId::the_end}) {
+        auto c = arrows(id);
+        auto& level = c.state.level(ow);
+        level.dimension = host;
+        level.chunks.pop_back();
+        level.entities.pop_back();
+        const ChunkKey home{host, left.pos};
+        auto& e = level.entities.back();
+        e.set_kind(EntityKind::endermite);
+        const auto idle = storage::encode_checkpoint(c);
+        require(idle.at(11) == std::byte{107}, "the original idle layout");
+        require(e.set_animal_name({}, true), "visible without a name");
+        e.endermite().activity.arrow_fire = 119;
+        const auto prior = saving_format(c).value();
+        const auto old = storage::encode_checkpoint(c);
+        const auto old_column = encode_column(level, 55);
+        require(prior.wire() == 120 && !prior.endermite_traits, "a display alone needs no new flags");
+        require(e.set_endermite_traits({true, true, true, true, 8, -2, -0.}), "full set including signed zero");
+        const auto bytes = storage::encode_checkpoint(c);
+        const auto row = encode_column(level, 55);
+        const auto restored = storage::decode_checkpoint(bytes);
+        require(bytes.at(11) == std::byte{121} && bytes.at(15) == std::byte{120} && restored == c &&
+                storage::encode_checkpoint(*restored) == bytes && digest(restored->state) == digest(c.state) &&
+                row.size() == old_column.size() + 18 && decode_column(row, home, 55) == level,
+                "all fields survive alongside the fire and display");
+        bool refused{};
+        try { (void)encode_header(c, prior); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "an older header cannot conceal the traits");
+        const auto pattern = protocol::Writer().u8(127).f64(-0.).u8(8).i32(-2).take();
+        const auto field = std::ranges::search(row, pattern);
+        require(!field.empty(), "canonical order and signed bits");
+        const auto at = field.begin() - row.begin();
+        const auto reject = [&](auto damage) {
+            auto bad = row;
+            damage(bad);
+            require(!decode_column(bad, home, 55), "a corrupt trait record cannot enter a cold column");
+        };
+        reject([&](auto& b) { b.at(at) = std::byte{255}; });
+        reject([&](auto& b) { b.at(at) = std::byte{111}; });
+        reject([&](auto& b) { std::fill_n(b.begin() + at + 1, 8, std::byte{255}); });
+        reject([&](auto& b) { b.at(at + 9) = std::byte{0}; });
+        reject([&](auto& b) { b.at(at + 9) = std::byte{11}; });
+        reject([&](auto& b) { std::fill_n(b.begin() + at + 10, 4, std::byte{}); });
+        reject([&](auto& b) { b.erase(b.begin() + at + 13); });
+        reject([&](auto& b) { b.erase(b.begin() + 8, b.begin() + 12); });
+        reject([&](auto& b) { b.insert(b.begin() + 8, row.begin() + 8, row.begin() + 12); });
+        const Path root = "/mite-traits";
+        MemoryFilesystem fs;
+        std::set<std::string> damaged;
+        ColumnIndex found;
+        bool unsupported{};
+        const auto all = stage_columns(fs, root, 1, c, {}, nullptr, damaged).value();
+        const std::set<ChunkKey> none;
+        const auto next = stage_columns(fs, root, 1, c, all.columns, &none, damaged).value();
+        require(next.columns == all.columns && load_columns(fs, root, 1, next.bytes, 55, found, unsupported, damaged) == c &&
+                !unsupported && found == all.columns, "reuse the original cold column");
+        for (const auto age : {INT32_MIN, -1, 0, 2399, 2400, INT32_MAX}) {
+            e.endermite().set_lifetime(age);
+            require(e.endermite().saved_lifetime() == age && storage::decode_checkpoint(storage::encode_checkpoint(c)) == c &&
+                    decode_column(encode_column(level, 55), home, 55) == level, "signed lifetime boundary");
+        }
+        require(e.set_endermite_traits({}) && storage::encode_checkpoint(c) == old &&
+                encode_column(level, 55) == old_column, "restore the exact previous bytes");
+        e.endermite().activity = {};
+        require(e.set_animal_name({}, false) && storage::encode_checkpoint(c) == idle, "restore marker 107");
+    }
+}
 } // namespace

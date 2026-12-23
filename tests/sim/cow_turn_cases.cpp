@@ -2341,4 +2341,38 @@ CIRCUIT_TEST("restored animal hurt expires once per turn and yields to a fresh p
     }
 }
 
+
+CIRCUIT_TEST("shearing uses component damage only after a successful cut and keeps inert tools across reload") {
+    constexpr PlayerKey who{3, 8};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Pasture farm(game);
+        const auto protocol = farm.bundle.protocol;
+        const auto cap = ComponentPatch::make(protocol, {{2, {std::byte{2}}}}, {},
+                                              {.max_stack_size = {}, .max_damage = 2});
+        ItemStack exhausted{items::shears, 1, 0, cap};
+        require(items::assign_damage(exhausted, protocol, 21), "over-limit shears");
+        const auto protected_tool = ComponentPatch::make(protocol, {{4, protocol == 769 ? std::vector{std::byte{1}} :
+                                                                                           std::vector<std::byte>{}}}, {}, {});
+        const std::array<ItemStack, 5> tools{{
+            {items::shears, 1, 0, ComponentPatch::make(protocol, {}, {2}, {})},
+            {items::shears, 1, 0, ComponentPatch::make(protocol, {}, {3}, {})},
+            {items::shears, 1, 0, protected_tool}, {items::shears, 1, 0, cap}, exhausted}};
+        const auto seed = farm.step({ticket(1, {}, 1)});
+        for (std::size_t i = 0; i < tools.size(); ++i) {
+            farm.open(seed);
+            farm.step({PlayerPresence{who, {8.5, 64, 6.5}}, PlayerMode{who, 0}, SetPlayerSlot{who, 36, tools[i]},
+                       SpawnAnimal{AnimalSpecies::sheep, {8.5, 64, 4.5}}});
+            auto result = farm.step({PlayerUseAnimal{who, {1}, 0, true}});
+            require(of_kind(farm.strict->trace(), TraceKind::sheep_sheared).size() == 1, "a successful cut");
+            auto expected = tools[i];
+            if (i == 3) expected.damage = 1;
+            if (i == 4) expected = {};
+            require(result.players.at(0).slots[36] == expected, "only genuine damage consumes durability");
+            farm.open(result);
+            result = farm.step({PlayerUseAnimal{who, {1}, 0, true}});
+            require(result.players.at(0).slots[36] == expected && of_kind(farm.strict->trace(), TraceKind::sheep_sheared).empty(),
+                    "a second use on the shorn sheep has no effect");
+        }
+    }
+}
 } // namespace

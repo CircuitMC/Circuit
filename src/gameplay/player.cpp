@@ -7,7 +7,7 @@
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "player_internal.hpp"
 #include "fall.hpp"
-#include <circuit/gameplay/food.hpp>
+#include "food.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/rules.hpp>
@@ -297,13 +297,8 @@ std::int32_t wear(RuleContext& ctx, const ItemStack& stack, std::int32_t amount)
 void damage_slot(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot, std::int32_t amount) {
     auto& stack = inv.slots[slot];
     if (!amount || stack.empty() || !survival_like(inv.avatar->game_mode)) return;
-    const auto limit = items::max_damage(stack);
-    if (limit <= 0) return;
     const auto lost = player::wear(ctx, stack, amount);
-    if (!lost) return;
-    if (stack.damage + lost >= limit) stack = {};
-    else stack.damage = static_cast<std::uint16_t>(stack.damage + lost);
-    detail::record_slot(ctx, inv, slot);
+    if (item_wear::apply(stack, lost)) detail::record_slot(ctx, inv, slot);
 }
 
 static void record_hurt(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar& p, Harm harm,
@@ -571,17 +566,13 @@ Result<void> effect(RuleContext& ctx, PlayerInventory&, PlayerAvatar& p, std::ui
 void consume(RuleContext& ctx, PlayerAvatar& p, std::uint16_t item) {
     const auto* c = food::of(item);
     if (!c || p.living.dead) return;
-    if (c->special == food::Special::clear_effects) living::clear(p.living);
-    if (c->special == food::Special::remove_poison) living::clear(p.living, effects::id("poison"));
-    for (const auto& e : c->effects) {
-        if (e.probability < 1 && ctx.random_float() >= e.probability) continue;
-        if (const auto id = effects::id(e.effect)) living::give(p.living, *id, {e.amplifier, e.duration});
-    }
-    if (c->food()) {
-        p.food = std::min(p.food + c->nutrition, 20);
-        p.saturation = std::min(p.saturation + c->saturation(), static_cast<float>(p.food));
-    }
-    living::finish_tick(p.living);
+    food::Use meal;
+    meal.food = c->food();
+    meal.nutrition = c->nutrition;
+    meal.saturation = c->saturation();
+    meal.effects = c->effects;
+    meal.special = c->special;
+    food::apply(ctx, p, meal);
 }
 
 bool wears_turtle_shell(const PlayerInventory& inv) {

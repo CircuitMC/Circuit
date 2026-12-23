@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "cake.hpp"
 #include "item_wear.hpp"
 #include "block_tools.hpp"
 #include "vessel_use.hpp"
@@ -16,7 +17,7 @@
 #include <circuit/gameplay/experience.hpp>
 #include <circuit/gameplay/equip_use.hpp>
 #include <circuit/gameplay/equipment.hpp>
-#include <circuit/gameplay/food.hpp>
+#include "food.hpp"
 #include <circuit/gameplay/player.hpp>
 #include "player_spawn.hpp"
 #include <circuit/gameplay/survival.hpp>
@@ -42,7 +43,7 @@ Result<void> check_loaded(RuleContext& ctx, BlockPos pos) {
 }
 
 bool valid_stack(ItemStack s) {
-    return items::valid(s.item) && s.count >= 1 && s.count <= items::max_stack(s);
+    return items::valid(s.item) && s.count >= 1 && s.count <= items::max_stack(s) && items::valid_damage(s);
 }
 
 // Each command validates completely before its effect starts, so a rejected
@@ -147,7 +148,7 @@ Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
             be->kind != ctx.block(c.pos).type() || be->slots.size() != container_size(be->kind))
             return std::unexpected(ErrorCode::unsupported);
         if (after.empty() ? after != ItemStack{} :
-            !valid_stack(after) || after.damage > items::max_damage(after) ||
+            !valid_stack(after) ||
             (after.damage && items::max_stack(after) != 1) ||
             (!after.components.empty() && after.components.protocol() != ctx.bundle().protocol))
             return std::unexpected(ErrorCode::invalid_argument);
@@ -288,22 +289,31 @@ Plan plan(RuleContext& ctx, const contracts::UseBlock& c);
 // clicked cell when it is replaceable or a slab the click doubles, else
 // beside it.
 Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemStack& held, BlockState clicked, std::uint32_t block) {
-    const bool replace = replaceable(clicked) || detail::doubles_slab(block, clicked, c, true) || detail::snow_replaced(block, clicked, c.face, true);
+    const bool cake_or_candle = detail::cake::placeable(block);
+    if (cake_or_candle) {
+        const auto* inv = ctx.peek_player(c.player);
+        if (!inv || !detail::cake::active(ctx, c, *inv)) return std::unexpected(ErrorCode::not_usable);
+    }
+    const bool replace = replaceable(clicked) || detail::doubles_slab(block, clicked, c, true) ||
+                         detail::snow_replaced(block, clicked, c.face, true) ||
+                         (cake_or_candle && detail::cake::stacks(block, clicked, c));
     const auto target = replace ? c.pos : c.pos.relative(c.face);
     const std::uint8_t bit = replace ? 1 : 2;
     if ((c.reach & bit) == 0) return std::unexpected(ErrorCode::out_of_reach);
     if (auto ok = check_loaded(ctx, target); !ok) return std::unexpected(ok.error());
     const auto here = ctx.block(target);
     if (!replaceable(here)
-        && !(target == c.pos ? replace : detail::doubles_slab(block, here, c, false) || detail::snow_replaced(block, here, c.face, false)))
+        && !(target == c.pos ? replace : detail::doubles_slab(block, here, c, false) ||
+                                        detail::snow_replaced(block, here, c.face, false) ||
+                                        (cake_or_candle && detail::cake::stacks(block, here, c))))
         return std::unexpected(ErrorCode::occupied);
     const auto placed = detail::placed_building(ctx, block, c, target);
     if (!placed) return std::unexpected(ErrorCode::unsupported);
-    const auto state = *placed;
-    // Its block entity would not keep an item's components (contents, a
-    // name, patterns): such an item places nothing.
-    if (!held.components.empty() && state.is(BlockType::other) && !registry::block_entity_type(state.registry_state()).empty())
-        return std::unexpected(ErrorCode::unsupported);
+    const bool empty_entity = !held.components.empty() && placed->is(BlockType::other) &&
+                              !registry::block_entity_type(placed->registry_state()).empty();
+    const auto projected = detail::item_placement(ctx, *placed, held.components, empty_entity);
+    if (!projected) return std::unexpected(ErrorCode::unsupported);
+    const auto state = *projected;
     if (detail::has_collision(state) && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
     // A tall flower needs room for its upper half, a bed for its head.
     const auto second = detail::second_part(state, target);
@@ -319,7 +329,8 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (s.is(BlockType::other) && !registry::block_entity_type(s.registry_state()).empty() && !ctx.peek_block_entity(pos))
             ctx.create_block_entity(pos, BlockType::other);
     };
-    return [&ctx, target, state, second, with_entity, c, held] {
+    return [&ctx, target, state, second, with_entity, c, cake_or_candle] {
+        if (cake_or_candle) detail::cake::placement(ctx, c, target, state);
         if (c.survival) {
             auto& inv = ctx.player(c.player);
             auto& slot = inv.slots[c.slot];
@@ -331,7 +342,7 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
     };
 }
 
-enum class AnimalAction { milk, feed, shear, dye, offspring, inspect_hand };
+enum class AnimalAction { milk, feed, shear, dye, offspring, name, inspect_hand };
 
 struct AnimalContact {
     const Entity& target;
@@ -348,7 +359,7 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
     const auto pose = poses->get(c.player).pose.id();
     if (pose != 0 && pose != 5) return std::unexpected(ErrorCode::unsupported);
     const auto* animal = ctx.peek_entity(c.target);
-    if (!animal || !can_contact_animal(*animal, ctx.bundle().rules->id, ctx.dimension()))
+    if (!animal || !gameplay::animal::melee_candidate(*animal, ctx.bundle(), ctx.dimension()))
         return std::unexpected(ErrorCode::not_usable);
     const bool adult_cow = animal->kind == EntityKind::cow && animal->animal().timers.age >= 0;
     if (requested == AnimalAction::milk && !adult_cow) return std::unexpected(ErrorCode::not_usable);
@@ -370,12 +381,15 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
     const bool shear = coat && held.item == items::shears;
     const bool dye = coat && !animal->animal().sheared && wool::dye_color(held.item).has_value();
     const bool offspring = requested == AnimalAction::inspect_hand && ctx.bundle().rules->id == contracts::portal_rules &&
-                           spawn_egg_kind(held.item) == animal->kind;
-    if (!valid_stack(held) || (held.damage && !shear) || (!offspring && !held.components.empty()))
+                           spawn_egg_kind(held.item).has_value(); // The resolved id must match in plan_spawn_offspring.
+    const bool name = requested == AnimalAction::inspect_hand && ctx.bundle().rules->id == contracts::portal_rules &&
+                      held.item == items::name_tag && !a.sleeping_at && !a.awaiting_credits;
+    if (animal->kind == EntityKind::endermite && !name) return std::unexpected(ErrorCode::not_usable);
+    if (!valid_stack(held) || (held.damage && !shear) || (!offspring && !name && !shear && !held.components.empty()))
         return std::unexpected(ErrorCode::not_usable);
     const bool milk = requested != AnimalAction::feed && adult_cow && held.item == items::bucket;
     const bool feed = requested != AnimalAction::milk && detail::breeding_food(animal->kind, held.item);
-    if (!milk && !feed && !shear && !dye && !offspring) return std::unexpected(ErrorCode::not_usable);
+    if (!milk && !feed && !shear && !dye && !offspring && !name) return std::unexpected(ErrorCode::not_usable);
 
     // Eye height and actor dimensions are widened from floats. Exact
     // equality at the nearest point is out of reach in both modes.
@@ -385,7 +399,7 @@ Result<AnimalContact> animal_contact(RuleContext& ctx, const auto& c, const Avat
     const auto dz = eye.z - std::clamp(eye.z, box.min_z, box.max_z);
     if (dx * dx + dy * dy + dz * dz >= (creative ? 64.0 : 36.0)) return std::unexpected(ErrorCode::not_usable);
 
-    const auto action = offspring ? AnimalAction::offspring :
+    const auto action = name ? AnimalAction::name : offspring ? AnimalAction::offspring :
                         shear ? AnimalAction::shear : dye ? AnimalAction::dye :
                         milk ? AnimalAction::milk : AnimalAction::feed;
     return AnimalContact{*animal, *inv, eye, slot, action};
@@ -407,6 +421,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
     const auto& eye = contact->eye;
     const std::uint8_t selected = contracts::hotbar_first + a.held;
     const bool creative = a.game_mode == 1;
+    if (contact->action == AnimalAction::name)
+        return detail::plan_name_tag(ctx, c.player, slot, contact->target, held, creative);
     if (contact->action == AnimalAction::dye) {
         const auto color = *wool::dye_color(held.item);
         if (contact->target.animal().wool_color == color) return std::unexpected(ErrorCode::not_usable);
@@ -534,6 +550,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     const auto clicked = ctx.block(c.pos);
     if (ctx.bundle().rules->id == contracts::portal_rules && inventory && inventory->avatar &&
         clicked.is(BlockType::other)) {
+        if (auto action = detail::cake::interact(ctx, c, *inventory, clicked)) return std::move(*action);
         if (auto action = detail::plan_spawn_block(ctx, c, *inventory, clicked)) return std::move(*action);
     }
     // Flint and steel or a fire charge wears by one (unless unbreaking spared
@@ -750,6 +767,10 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     }
     auto state = held.empty() ? std::nullopt : detail::placed_by(held.item, c);
     if (!state && held.item == items::tnt) state = detail::tnt_block(ctx);
+    const bool current = ctx.bundle().rules->id == contracts::portal_rules;
+    const bool container = state && (state->is(BlockType::shulker_box) || state->is(BlockType::chest) ||
+                                      state->is(BlockType::barrel) || state->is(BlockType::hopper) || state->is(BlockType::dispenser));
+    if (current && !container && detail::has_block_payload(held.components)) return std::unexpected(ErrorCode::unsupported);
     if (!state && !held.empty())
         if (const auto building = detail::building_block(ctx, held.item)) return plan_building(ctx, c, held, clicked, *building);
     if (!state) return std::unexpected(ErrorCode::not_usable);
@@ -780,12 +801,16 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     case BlockType::note_block: state = detail::tuned_note_block(ctx, target, *state); break;
     default: break;
     }
-    std::optional<detail::ShulkerContents> box;
-    if (state->is(BlockType::shulker_box) && !held.components.empty()) {
-        box = detail::prepare_shulker_box(ctx, held);
+    if (current && !held.components.empty()) {
+        state = detail::item_placement(ctx, *state, held.components);
+        if (!state) return std::unexpected(ErrorCode::unsupported);
+    }
+    std::optional<detail::ContainerContents> box;
+    if (container && (current || state->is(BlockType::shulker_box)) && !held.components.empty()) {
+        box = detail::prepare_container(ctx, held, state->type());
         // Historical replays without a codec placed the empty block
         // without issuing an extra comparator update.
-        if (!box && ctx.bundle().rules->id == contracts::portal_rules) return std::unexpected(ErrorCode::unsupported);
+        if (!box && current) return std::unexpected(ErrorCode::unsupported);
     }
     return [&ctx, target, s = *state, c, held, box = std::move(box)] {
         // In survival the item is used up.
@@ -796,8 +821,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
             detail::record_slot(ctx, inv, c.slot);
         }
         set_block(ctx, target, s);
-        // A shulker box takes its item's contents and name.
-        if (box) detail::fill_shulker_box(ctx, target, *box);
+        if (box) detail::fill_container(ctx, target, *box);
         // A beacon keeps its item's name (its components), which it drops with.
         if (s.is(BlockType::beacon) && !held.components.empty())
             if (auto* be = ctx.block_entity(target)) be->components = held.components;
@@ -1004,7 +1028,7 @@ std::int32_t mend(RuleContext& ctx, const contracts::PlayerKey key, std::uint8_t
             const auto slot = static_cast<equipment::Slot>(s);
             const auto at = equipment::inventory_slot(slot, static_cast<std::uint8_t>(selected - contracts::hotbar_first));
             const auto& stack = inventory->slots[at];
-            if (stack.empty() || stack.damage == 0 || items::max_damage(stack) <= 0) continue;
+            if (stack.empty() || stack.damage == 0 || !item_wear::limit(stack)) continue;
             bool repairs = false;
             for (const auto& [id, level] : data->enchantments_of(stack.components, false)) {
                 const auto e = data->enchantment_effects.find(id);
@@ -1020,7 +1044,7 @@ std::int32_t mend(RuleContext& ctx, const contracts::PlayerKey key, std::uint8_t
         auto& stack = player.slots[at];
         const auto repair = std::min<std::int64_t>(durability, stack.damage);
         if (repair <= 0) return 0;
-        stack.damage = static_cast<std::uint16_t>(stack.damage - repair);
+        if (!items::set_damage(stack, static_cast<std::int32_t>(stack.damage - repair))) return points;
         detail::record_slot(ctx, player, at);
         points -= static_cast<std::int32_t>(repair * points / durability);
     }
@@ -1152,7 +1176,33 @@ Plan plan(RuleContext& ctx, const contracts::ConsumeItem& c) {
     if (held.empty() || held.item != c.stack.item || held.damage != c.stack.damage || !(held.components == c.stack.components))
         return std::unexpected(ErrorCode::not_usable);
     GameData::ItemEffects levels;
-    if (c.with_components) {
+    std::optional<food::Use> meal;
+    if (c.resolved) {
+        if (c.with_components || ctx.bundle().rules->id != contracts::portal_rules)
+            return std::unexpected(ErrorCode::unknown_command);
+        const auto* data = ctx.data();
+        const auto& avatar = inventory->avatar;
+        if (!avatar || avatar->living.dead || avatar->game_mode == 3 || avatar->sleeping_at ||
+            c.creative != (avatar->game_mode == 1) || held.components.protocol() != ctx.bundle().protocol ||
+            !food::modified(held.components) || !data || !data->consumption_of)
+            return std::unexpected(ErrorCode::not_usable);
+        meal = data->consumption_of(held);
+        if (!meal || !meal->modified || meal->ticks < 0 ||
+            (!meal->remainder.empty() && (!valid_stack(meal->remainder) ||
+             (!meal->remainder.components.empty() && meal->remainder.components.protocol() != ctx.bundle().protocol))))
+            return std::unexpected(ErrorCode::not_usable);
+        // A zero-nutrition food still checks hunger and may add saturation.
+        // Never admit a negative result that cannot survive a checkpoint.
+        if (meal->food && ((!c.creative && !meal->always && avatar->food == 20) ||
+                          meal->nutrition < 0 || !std::isfinite(meal->saturation) ||
+                          avatar->saturation + meal->saturation < 0))
+            return std::unexpected(ErrorCode::not_usable);
+        using enum food::Special;
+        if (meal->special == potion || meal->special == stew || meal->special == ominous) {
+            if (!data->item_effects_of) return std::unexpected(ErrorCode::not_usable);
+            levels = data->item_effects_of(held);
+        }
+    } else if (c.with_components) {
         const auto* data = ctx.data();
         const auto* consumable = food::of(held.item);
         using enum food::Special;
@@ -1165,25 +1215,30 @@ Plan plan(RuleContext& ctx, const contracts::ConsumeItem& c) {
     auto selected = c.slot == contracts::offhand_slot ? contracts::hotbar_first : c.slot;
     for (const auto& presence : ctx.presences())
         if (presence.player == c.player && presence.held < 9) selected = static_cast<std::uint8_t>(contracts::hotbar_first + presence.held);
-    return [&ctx, c, selected, levels = std::move(levels)] {
+    return [&ctx, c, selected, meal = std::move(meal), levels = std::move(levels)] {
         auto& inv = ctx.player(c.player);
-        if (inv.avatar) player::consume(ctx, *inv.avatar, c.stack.item);
+        if (!meal && inv.avatar) player::consume(ctx, *inv.avatar, c.stack.item);
         if (!levels.empty()) {
             auto& life = inv.avatar->living;
             for (const auto& [id, level] : levels) living::give(life, id, level);
-            living::finish_tick(life);
+            if (!meal) living::finish_tick(life);
         }
+        // Potion, stew and omen components have already taken effect
+        // when the first explicit consumable action runs.
+        if (meal) food::apply(ctx, *inv.avatar, *meal);
         if (c.creative) return;
         auto& slot = inv.slots[c.slot];
-        const auto left = food::remainder(c.stack.item);
+        ItemStack left;
+        if (meal) left = meal->remainder;
+        else if (const auto item = food::remainder(c.stack.item)) left = {*item, 1};
         if (--slot.count == 0) {
-            slot = left ? ItemStack{*left, 1, 0} : ItemStack{};
+            slot = left;
             detail::record_slot(ctx, inv, c.slot);
             return;
         }
         detail::record_slot(ctx, inv, c.slot);
-        if (!left) return;
-        if (const auto rest = detail::add_to_player(ctx, inv, ItemStack{*left, 1, 0}, selected); !rest.empty()) {
+        if (left.empty()) return;
+        if (const auto rest = detail::add_to_player(ctx, inv, left, selected); !rest.empty()) {
             const contracts::Vec3 at{c.eye.x, c.eye.y - 0.3, c.eye.z};
             detail::spawn_dropped(ctx, {static_cast<std::int32_t>(std::floor(at.x)), static_cast<std::int32_t>(std::floor(at.y)),
                                         static_cast<std::int32_t>(std::floor(at.z))},
@@ -1229,12 +1284,11 @@ Plan plan(RuleContext& ctx, const contracts::WearHeld& c) {
         const auto* inventory = ctx.peek_player(c.player);
         if (!inventory) return;
         const auto& stack = inventory->slots[c.slot];
-        const auto most = item_wear::limit(stack);
-        if (stack.empty() || stack.item != c.item || most <= 0) return;
+        if (stack.item != c.item) return;
+        auto worn = stack;
+        if (!item_wear::apply(worn, c.amount)) return;
         auto& inv = ctx.player(c.player);
-        const auto damage = static_cast<std::int64_t>(stack.damage) + c.amount;
-        if (damage >= most) inv.slots[c.slot] = contracts::ItemStack{};
-        else inv.slots[c.slot].damage = static_cast<std::uint16_t>(damage);
+        inv.slots[c.slot] = std::move(worn);
         detail::record_slot(ctx, inv, c.slot);
     };
 }

@@ -2,6 +2,7 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <algorithm>
@@ -205,6 +206,84 @@ CIRCUIT_TEST("component limits apply to flint and steel without consuming a remo
                         place({6,65,6}, blocks::air()), ignite});
         require(state.players.at(0).slots[36].empty() && !g.strict->block(level, {6,65,6}).value().is_air(),
                 "the last use breaks at the configured limit");
+    }
+}
+
+CIRCUIT_TEST("component damage distinguishes absent, explicit zero and exhausted tools through recovery") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        Grant g(id);
+        const auto protocol = g.bundle.protocol;
+        const auto overrides = ComponentPatch::make(protocol, {{1, {std::byte{1}}}, {2, {std::byte{20}}}}, {},
+                                                    {.max_stack_size = 1, .max_damage = 20});
+        const ItemStack plain{items::stone, 1, 0, overrides};
+        ItemStack explicit_zero = plain;
+        require(items::assign_damage(explicit_zero, protocol, 0) && items::has_damage(explicit_zero) &&
+                !items::has_damage(plain) && explicit_zero != plain, "only the explicit stone has damage");
+        auto first = g.step({SetPlayerSlot{owner, 36, plain}, WearHeld{owner, 36, items::stone, 3},
+                             SetPlayerSlot{owner, 37, explicit_zero}, WearHeld{owner, 37, items::stone, 3}});
+        const auto& slots = first.players.at(0).slots;
+        require(slots[36] == plain && slots[37].damage == 3 && items::raw_damage(slots[37]) == 3 &&
+                slots[37].components == overrides, "only the explicit damage component can change");
+        g.open(first);
+        const ItemStack missing{items::diamond_pickaxe, 1, 0, ComponentPatch::make(protocol, {}, {3}, {})};
+        ItemStack exhausted{items::diamond_pickaxe, 1, 0, overrides};
+        require(items::assign_damage(exhausted, protocol, 2147483647) && exhausted.damage == 20, "clamped for use");
+        auto second = g.step({SetPlayerSlot{owner, 36, missing}, WearHeld{owner, 36, missing.item, 4},
+                              SetPlayerSlot{owner, 37, exhausted}});
+        require(second.players.at(0).slots[36] == missing && second.players.at(0).slots[37] == exhausted &&
+                items::raw_damage(second.players.at(0).slots[37]) == 2147483647, "saved raw damage survives admission");
+        g.open(second);
+        auto wrong = exhausted;
+        --wrong.damage;
+        const auto next = g.step({SetPlayerSlot{owner, 36, wrong}, WearHeld{owner, 37, exhausted.item, 1}});
+        require(next.players.at(0).slots[36] == missing && next.players.at(0).slots[37].empty() &&
+                of_kind(g.strict->trace(), TraceKind::command_rejected).size() == 1,
+                "reject contradictory counters and break the exhausted stack on first wear");
+        g.open(next);
+    }
+}
+
+CIRCUIT_TEST("component damage crafting combines distinct limits and resets the raw value in either order") {
+    GameData data;
+    data.special.push_back({recipes::Special::Kind::repair_item, "minecraft:repair_item"});
+    for (auto protocol : {769, 772}) {
+        const auto make = [protocol](std::uint16_t id, int limit, int raw) {
+            auto comp = ComponentPatch::make(protocol, {{1, {std::byte{1}}}, {2, {static_cast<std::byte>(limit)}}}, {},
+                                             {.max_stack_size = 1, .max_damage = limit});
+            ItemStack stack{id, 1, 0, comp};
+            require(items::assign_damage(stack, protocol, raw), "valid repair input");
+            return stack;
+        };
+        const auto output = [&](ItemStack a, ItemStack b) {
+            const ItemStack pair[]{a, b};
+            return crafted(data, {2, 1, pair});
+        };
+        for (auto id : {items::diamond_pickaxe, items::stone}) {
+            const auto a = make(id, 20, 21);
+            const auto b = make(id, 60, 57);
+            const auto made = output(a, b);
+            require(made == output(b, a) && made.item == id && made.count == 1 && items::max_damage(made) == 60 &&
+                    items::raw_damage(made) == 54 && !made.components.typed().max_stack_size,
+                    "zero plus three plus three remaining, no copied stack-size override");
+            const auto almost = make(id, 20, 17);
+            require(items::raw_damage(output(a, almost)) == 16 && items::raw_damage(output(a, a)) == 19,
+                    "discard excess raw damage even for two exhausted inputs");
+            auto intact = make(id, 20, 0);
+            require(items::raw_damage(output(intact, intact)) == 0, "retain explicit zero on non-tools");
+            intact.count = 2;
+            require(output(intact, a).empty(), "only single items");
+        }
+        const auto b = make(items::diamond_pickaxe, 20, 18);
+        for (auto absent : {2, 3}) {
+            const ItemStack a{b.item, 1, 0, ComponentPatch::make(protocol, {}, {static_cast<std::uint16_t>(absent)}, {})};
+            require(output(a, b).empty() && output(b, a).empty(), "both maximum and damage must exist");
+        }
+        auto unbreakable = make(items::diamond_pickaxe, 20, 21);
+        unbreakable.components = ComponentPatch::make(protocol,
+            {{2, {std::byte{20}}}, {3, {std::byte{21}}}, {4, protocol == 769 ? std::vector{std::byte{1}} : std::vector<std::byte>{}}},
+            {}, {.max_stack_size = {}, .max_damage = 20});
+        require(items::raw_damage(output(unbreakable, b)) == 17 && output(b, unbreakable).components.added().size() == 1,
+                "crafting consumes unbreakable inputs and strips the marker");
     }
 }
 } // namespace
