@@ -917,10 +917,13 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
             const auto& prior = clients_.at(id).avatar;
             if (prior && prior->previous && prior->previous->awaiting_credits) continue;
             avatar_prepare(p, engine);
-            const auto& a = *clients_.at(id).avatar;
-            if (bundle_.rules->id == portal_rules && !a.respawning && a.previous && a.previous->living.dead &&
-                !commands_.admit(PlayerStatistic{p.key(), StatisticAction::death_screen}, p.dimension))
-                throw std::overflow_error("death screen admission failed");
+            auto& a = *clients_.at(id).avatar;
+            // Each tick on the death screen counts once. Those a full queue
+            // refuses are counted as soon as there is room.
+            if (bundle_.rules->id == portal_rules && !a.respawning && a.previous && a.previous->living.dead) {
+                for (++a.death_turns; a.death_turns && commands_.can_admit(1); --a.death_turns)
+                    (void)commands_.admit(PlayerStatistic{p.key(), StatisticAction::death_screen}, p.dimension);
+            } else a.death_turns = 0;
             if (p.profile.game_mode == 3 || (a.previous && a.previous->living.dead)) continue;
         }
         // Early finish requests wait for the full break duration. A

@@ -45,6 +45,40 @@ SpawnResident seller(const std::vector<ComponentPatch>& goods) {
     return worker;
 }
 
+CIRCUIT_TEST("the death screen waits for room in a full command queue and loses no tick") {
+    using enum StatisticKind;
+    for (auto version : releases) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        h.tick({PlayerHurt{player, 100, static_cast<std::uint8_t>(Harm::kill)}});
+        require(h.engine->player(player)->avatar->living.dead, "the player waits on the death screen");
+        const auto played = [&] { return h.engine->player(player)->statistics.get(custom, "minecraft:play_time"); };
+        h.tick();
+        const auto before = played();
+        for (int i = 0; i < 3; ++i) {
+            h.queue = CommandQueue(0, h.queue.next_admission());
+            h.tick();
+        }
+        require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, "the player stays connected");
+        require(played() == before, "nothing was admitted");
+        h.queue = CommandQueue(2, h.queue.next_admission());
+        h.tick();
+        require(played() == before + 2, "as many ticks as the queue has room for");
+        h.queue = CommandQueue(65536, h.queue.next_admission());
+        h.tick();
+        require(played() == before + 5, "every tick is counted once");
+        h.tick();
+        require(played() == before + 6, "nothing is counted again");
+        h.queue = CommandQueue(0, h.queue.next_admission());
+        h.tick();
+        h.queue = CommandQueue(65536, h.queue.next_admission());
+        h.input(h.play("client_command").varint(0).take());
+        for (int i = 0; i < 3; ++i) h.tick();
+        require(!h.engine->player(player)->avatar->living.dead, "the player returns to life");
+    }
+}
+
 CIRCUIT_TEST("a merchant with more component data than a frame holds still shows every trade") {
     for (auto version : releases) {
         Host h(version, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
