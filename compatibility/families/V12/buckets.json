@@ -22,9 +22,7 @@
   ],
   "note": "Players and dispensers can fill and empty water and lava buckets. With the v14 player rules, a generic interaction can milk a visible, stationary adult cow using a plain empty bucket in either hand.",
   "deviations": [
-    "The two-version fluid comparison failed. The Java 1.21.4 client saw air above a double slab in one of three runs. Java 1.21.8 matched all three runs.",
-    "In one Java 1.21.8 recording, a crouching player reported sneaking only on the second use, with a client tick end between the two uses. The player obtained one milk bucket. With shorter gaps, two fresh runs on each server yielded two milk buckets.",
-    "In a separate timing test, 15 of 20 scheduled pairs on each release matched both the slot contents in order and the number of updates before the second use. One matching pair on Java 1.21.8 missed its requested timing window on the official server.",
+    "A client cannot choose where a server turn ends, so two uses with the same schedule can fill one bucket or two, on an official server too. Circuit's answers left at least 8 ms after its turn in the timing test, those of the official servers at once. The official servers also send a player their own sneaking flag, Circuit does not.",
     "Fish, axolotl and tadpole buckets, placing powder snow and modified bucket stacks remain outside this comparison."
   ]
 }

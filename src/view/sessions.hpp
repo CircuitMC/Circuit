@@ -194,7 +194,11 @@ private:
         net::ConnId id;
         contracts::Vec3 destination;
         std::int32_t pose;
+        bool flight; // counts toward the hovering check
     };
+    // A client's own position report. Only the first refused report of a
+    // turn is answered, the ones after it wait for the confirmation.
+    void report_move(Player& player, const server::intent::Move& move, const runtime::Engine&);
     void request_move(Player& player, const server::intent::Move& move, bool reported = false);
     void request_animal(Player&, const server::intent::Interact&, const runtime::Engine&);
     void flight_report(const runtime::Engine&, const MotionReport&);
@@ -339,6 +343,16 @@ private:
         std::int32_t teleport{1};
         bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{}, committed_position{};
         std::optional<contracts::PlayerMove> motion{};
+        // Where the last request of `motion` sets off, and the reports held
+        // back because the blocks of the last tick seem to refuse it. The
+        // inbox bounds them. The receipt of that request releases or drops
+        // them at the end of the turn.
+        struct Departure {
+            contracts::Vec3 position;
+            bool on_ground{};
+        };
+        std::optional<Departure> departure{};
+        std::vector<server::intent::Move> withheld{};
         // A key change is immediate for movement. The eye height on an
         // entity use is sampled before this entire inbound prefix.
         std::optional<bool> sneak_before_key{}, reported_sneak{};

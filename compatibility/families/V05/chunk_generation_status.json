@@ -5,5 +5,10 @@
     "WG1"
   ],
   "impl": "missing",
-  "evidence": "none"
+  "evidence": "mismatch",
+  "cases": [
+    "trace/spawn_chunk_radius",
+    "trace/chunk_level_rings"
+  ],
+  "note": "The stages of generation are not implemented and no recording shows them. The two traces compare when a new column becomes available: Circuit publishes it in the tick of its ticket, the official servers 1 to 8 ticks later, varying between runs."
 }

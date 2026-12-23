@@ -1,9 +1,10 @@
 {
   "kind": "black_box",
   "versions": [
-    "java-1.21.4"
+    "java-1.21.4",
+    "java-1.21.8"
   ],
   "location": "external: circuit-clienttest/buckets.js",
-  "status": "failing",
-  "description": "Compare all 28 rows for water and lava, including empty and filled buckets, pouring on slabs, looking at the sky and inventory changes in creative and survival. Earlier differences on rows 2 and 10 showed water at level 4 where the official server showed air. Those rows matched on all three rechecks. The first release run matched all 28 rows. A repeat with the same executable matched 27. On row 15 the client saw air above a double oak slab instead of a water source. A debug run matched all 28 rows. The cause remains unknown."
+  "status": "passing",
+  "description": "Compare all 28 rows for water and lava, including empty and filled buckets, pouring on slabs, looking at the sky and inventory changes in creative and survival. The program reads the client's blocks a fixed time after each use. One earlier run on 1.21.4 showed air above a double oak slab in row 15. Pausing an official server of either version for 1.1 s at the teleport or the click before gives the same row there. When the program waits for the server's answer to a later command instead, all 28 rows match with that pause on both versions."
 }

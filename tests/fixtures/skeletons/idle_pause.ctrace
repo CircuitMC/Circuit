@@ -1,0 +1,111 @@
+circuit-trace 2
+title A dimension without players or forced chunks pauses its entities after 300 ticks
+game-version 1.21.8
+source circuit_reference
+harness -
+mechanisms chunk_tickets redstone_lamp piston hopper item_entity
+gamerule spawnChunkRadius 2
+area 0 0 0 15 10 15
+ticks 700
+random-tick-speed 0
+changes ordered
+chunks observed
+entities observed
+load none
+observe -1 -1 1 1
+
+at 1 command forceload add 100 100
+at 1 set 1 0 1 minecraft:stone
+at 1 set 1 0 2 minecraft:stone
+at 1 set 1 0 3 minecraft:stone
+at 1 set 1 0 4 minecraft:stone
+at 1 set 1 0 5 minecraft:stone
+at 1 set 2 0 1 minecraft:stone
+at 1 set 2 0 2 minecraft:stone
+at 1 set 2 0 3 minecraft:stone
+at 1 set 2 0 4 minecraft:stone
+at 1 set 2 0 5 minecraft:stone
+at 1 set 3 0 1 minecraft:stone
+at 1 set 3 0 2 minecraft:stone
+at 1 set 3 0 3 minecraft:stone
+at 1 set 3 0 4 minecraft:stone
+at 1 set 3 0 5 minecraft:stone
+at 1 set 4 0 1 minecraft:stone
+at 1 set 4 0 2 minecraft:stone
+at 1 set 4 0 3 minecraft:stone
+at 1 set 4 0 4 minecraft:stone
+at 1 set 4 0 5 minecraft:stone
+at 1 set 5 0 1 minecraft:stone
+at 1 set 5 0 2 minecraft:stone
+at 1 set 5 0 3 minecraft:stone
+at 1 set 5 0 4 minecraft:stone
+at 1 set 5 0 5 minecraft:stone
+at 1 set 6 0 1 minecraft:stone
+at 1 set 6 0 2 minecraft:stone
+at 1 set 6 0 3 minecraft:stone
+at 1 set 6 0 4 minecraft:stone
+at 1 set 6 0 5 minecraft:stone
+at 1 set 7 0 1 minecraft:stone
+at 1 set 7 0 2 minecraft:stone
+at 1 set 7 0 3 minecraft:stone
+at 1 set 7 0 4 minecraft:stone
+at 1 set 7 0 5 minecraft:stone
+at 1 set 8 0 1 minecraft:stone
+at 1 set 8 0 2 minecraft:stone
+at 1 set 8 0 3 minecraft:stone
+at 1 set 8 0 4 minecraft:stone
+at 1 set 8 0 5 minecraft:stone
+at 1 set 9 0 1 minecraft:stone
+at 1 set 9 0 2 minecraft:stone
+at 1 set 9 0 3 minecraft:stone
+at 1 set 9 0 4 minecraft:stone
+at 1 set 9 0 5 minecraft:stone
+at 1 set 10 0 1 minecraft:stone
+at 1 set 10 0 2 minecraft:stone
+at 1 set 10 0 3 minecraft:stone
+at 1 set 10 0 4 minecraft:stone
+at 1 set 10 0 5 minecraft:stone
+at 1 set 11 0 1 minecraft:stone
+at 1 set 11 0 2 minecraft:stone
+at 1 set 11 0 3 minecraft:stone
+at 1 set 11 0 4 minecraft:stone
+at 1 set 11 0 5 minecraft:stone
+at 1 set 12 0 1 minecraft:stone
+at 1 set 12 0 2 minecraft:stone
+at 1 set 12 0 3 minecraft:stone
+at 1 set 12 0 4 minecraft:stone
+at 1 set 12 0 5 minecraft:stone
+at 1 set 13 0 1 minecraft:stone
+at 1 set 13 0 2 minecraft:stone
+at 1 set 13 0 3 minecraft:stone
+at 1 set 13 0 4 minecraft:stone
+at 1 set 13 0 5 minecraft:stone
+at 1 set 14 0 1 minecraft:stone
+at 1 set 14 0 2 minecraft:stone
+at 1 set 14 0 3 minecraft:stone
+at 1 set 14 0 4 minecraft:stone
+at 1 set 14 0 5 minecraft:stone
+at 5 command forceload remove 100 100
+at 10 set 2 1 2 minecraft:redstone_lamp[lit=false]
+at 10 set 1 1 2 minecraft:redstone_block
+at 10 set 5 1 2 minecraft:piston[extended=false,facing=up]
+at 10 set 8 1 2 minecraft:chest[facing=north,type=single,waterlogged=false]
+at 10 set 8 2 2 minecraft:hopper[enabled=true,facing=down]
+at 12 set 4 1 2 minecraft:redstone_block
+at 12 insert 8 2 2 0 minecraft:redstone 5
+at 12 spawn-item 11.5 6.0 2.5 0 0 0 minecraft:stone 1
+at 20 set 1 1 2 minecraft:air
+slot 70 8 1 2 0 empty 0
+at 400 set 2 1 2 minecraft:redstone_lamp[lit=false]
+at 400 set 1 1 2 minecraft:redstone_block
+at 400 set 5 1 4 minecraft:piston[extended=false,facing=up]
+at 400 set 8 1 4 minecraft:chest[facing=north,type=single,waterlogged=false]
+at 400 set 8 2 4 minecraft:hopper[enabled=true,facing=down]
+at 402 set 4 1 4 minecraft:redstone_block
+at 402 insert 8 2 4 0 minecraft:redstone 5
+at 402 spawn-item 11.5 6.0 4.5 0 0 0 minecraft:stone 1
+at 410 set 1 1 2 minecraft:air
+slot 460 8 1 4 0 empty 0
+at 600 command forceload add 100 100
+at 610 set 2 1 2 minecraft:redstone_block
+at 612 set 2 1 2 minecraft:air

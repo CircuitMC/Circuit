@@ -510,6 +510,31 @@ void Sessions::request_animal(Player& p, const server::intent::Interact& use, co
     else submit(commands_, p.dimension, {PlayerSneak{p.key(), sampled}, command, PlayerSneak{p.key(), active}});
 }
 
+void Sessions::report_move(Player& p, const server::intent::Move& move, const runtime::Engine& engine) {
+    auto& c = clients_.at(p.id);
+    if (c.correction) return;
+    const auto* avatar = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
+    // A lone report needs no foresight, its receipt arrives in time. Check
+    // an earlier one of the same turn before anything can build on it.
+    if (c.withheld.empty() && c.motion && c.departure && avatar && c.motion->position != c.departure->position) {
+        auto from = *avatar;
+        from.position = c.departure->position;
+        from.on_ground = c.departure->on_ground;
+        const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
+        const auto shapes = [&](BlockPos at) -> std::span<const gameplay::registry::Box> {
+            if (!within_border(at) || !bundle_.shape(p.dimension).contains_y(at.y)) return {};
+            const auto state = engine.block(p.dimension, at);
+            if (!state) return {};
+            return gameplay::physics::collision_boxes(*state, bundle_.schema.content_release);
+        };
+        if (gameplay::player::refuses(from, c.motion->position, pose.id(), shapes)) c.withheld.push_back(move);
+    } else if (!c.withheld.empty()) c.withheld.push_back(move);
+    if (!c.withheld.empty()) return;
+    c.departure = c.motion ? Client::Departure{c.motion->position, c.motion->on_ground}
+                           : Client::Departure{p.position, avatar && avatar->on_ground};
+    request_move(p, move, true);
+}
+
 void Sessions::request_move(Player& p, const server::intent::Move& move, bool reported) {
     auto& c = clients_.at(p.id);
     // Even a rotation or ground report would submit the old position after
@@ -539,9 +564,10 @@ void Sessions::request_move(Player& p, const server::intent::Move& move, bool re
         c.avatar->sneak_submitted = true;
     } else submit(commands_, p.dimension, {request});
     c.motion = request;
-    if (reported && !config_.allow_flight && c.avatar && survival_like(p.profile.game_mode)) {
+    if (reported && c.avatar) {
         const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
-        reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose.id()});
+        reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose.id(),
+                            !config_.allow_flight && survival_like(p.profile.game_mode)});
     }
 }
 
@@ -653,6 +679,8 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         const auto& avatar = *inventory->avatar;
         auto& c = clients_.at(id);
+        const auto withheld = std::exchange(c.withheld, {});
+        c.departure.reset();
         bool submitted_respawn{};
         if (c.avatar && c.avatar->waiting_for_spawn && *c.avatar->waiting_for_spawn < engine.time()) {
             if (!avatar.living.dead && !avatar.awaiting_credits) c.avatar->waiting_for_spawn.reset();
@@ -795,6 +823,12 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         if (c.correction) {
             c.correction = false;
             send_position(p, out);
+        } else if (!p.awaiting_position) {
+            // The request they follow was accepted after all.
+            for (const auto& move : withheld) {
+                if (!commands_.can_admit(2)) break;
+                report_move(p, move, engine);
+            }
         }
         if (from_floor) c.avatar->flight.grounded_teleport = engine.time();
         if (health_after_position) out.send(id, wire_.set_health(health, avatar.food, avatar.saturation));

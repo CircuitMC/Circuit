@@ -12,6 +12,9 @@
   "cases": [
     "trace/ring_blocks",
     "trace/unload_reload",
+    "trace/spawn_radius_falls",
+    "trace/spawn_radius_levels",
+    "trace/spawn_chunk_radius",
     "observation/chunk_levels",
     "anvil/forced_chunks"
   ],

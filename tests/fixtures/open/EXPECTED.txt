@@ -1,2 +1,6 @@
 # Official traces Circuit does not match yet: file, outcome and the location of the first mismatch.
 # evidence_tests fails when an outcome changes; a trace that passes moves to the harness directory.
+chunk_level_rings.ctrace FAIL tick 1 chunk (18, -2)
+ring_hopper.ctrace FAIL tick 100 event 0 (line 722)
+spawn_chunk_radius.ctrace FAIL tick 40 chunk (-4, -4)
+spawn_radius_rings.ctrace FAIL tick 80 entity probe (line 874)
